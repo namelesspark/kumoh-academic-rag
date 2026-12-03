@@ -8,6 +8,7 @@
 규칙 줄을 `####` 아래로 옮기면 다른 절로 옮긴 것으로 보고 누락으로 친다.
 HTML 주석과 코드 블록 안 글은 규칙이 아니라 예문이므로 걷어 내고 읽는다. 코드 블록 안의 `<!--`는 주석을 열지 않는다(#230).
 `visible_lines()`는 펜스와 주석만 줄 단위로 따지고 목록·인용문 같은 다른 마크다운 구조는 해석하지 않는다.
+줄 앞 공백 1~3칸은 화면 모양을 바꾸지 않으므로 걷어 내고 비교한다. 들여쓴 제목도 절 경계로, 들여쓴 복사본도 중복으로 잡는다.
 `discover -s api/tests`에서 모듈 경로가 달라지므로 도우미는 다른 테스트 모듈에서 가져오지 않는다.
 빠른 실행 링·답변 모드 절의 `### 동작 줄이기`는 제목 줄 전체를 비교하므로 이 절로 잘못 잡지 않는다.
 """
@@ -24,6 +25,7 @@ PARENT_BOUNDARY = re.compile(r"#{1,2}(?=[ \t]|$)")
 SECTION_BOUNDARY = re.compile(r"#{1,4}(?=[ \t]|$)")
 FENCE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})")
 CLOSING_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")
+LEADING_SPACES = re.compile(r"^ {1,3}(?! )")
 # 낱말만 보면 「한 번만」을 「여러 번」으로 바꿔도 통과하므로 줄 전체를 비교한다.
 BASE_RULE_LINES = (
     "- 첫 표시에는 미디어 쿼리(화면 조건 객체)의 현재 `matches` 값을 그대로 적용한다.",
@@ -100,11 +102,19 @@ def visible_lines(text):
             pending = out
             continue
         pending = ""
-        # 줄 끝 공백은 화면에 보이지 않으므로 걷어 내고 비교한다.
-        lines.append(out.rstrip(" \t"))
+        lines.append(shown(out))
     if in_comment and pending:
-        lines.append(pending.rstrip(" \t"))
+        lines.append(shown(pending))
     return lines
+
+
+def shown(line):
+    """화면에 보이는 모양으로 줄을 맞춘다.
+
+    줄 끝 공백은 보이지 않는다. 줄 앞 공백 1~3칸도 제목·목록·문단 모양을 바꾸지 않으므로 걷어 낸다(#239 교차 검토).
+    탭이나 네 칸 이상 들여쓰기는 코드 블록이 될 수 있어 그대로 둔다.
+    """
+    return LEADING_SPACES.sub("", line.rstrip(" \t"), count=1)
 
 
 def block_after(lines, heading, boundary):
@@ -314,6 +324,38 @@ class ReducedMotionDocTest(unittest.TestCase):
                 hidden = self.replaced(targets[0], f"{targets[0]}\n{wrapped}")
                 with self.subTest(line=line[:20], hidden=wrapped[:4]):
                     self.assertEqual(reduced_motion_doc_problems(hidden), [])
+
+    def test_indented_copy_still_counts_as_duplicate(self):
+        # 교차 검토 재현(#239): #88 제목 아래 빈 줄 다음에 `-` 앞 공백을 넣어 복사해도 화면에는 같은 항목이 두 번 보인다.
+        target = "## 채팅 화면과 가운데 축 (#88)\n"
+        for line in (*RULE_LINES, TARGET_LINE):
+            for indent in (" ", "  ", "   "):
+                copied = self.replaced(target, f"{target}\n{indent}{line}\n")
+                with self.subTest(line=line[:20], indent=len(indent)):
+                    self.assertTrue(reduced_motion_doc_problems(copied))
+        # 빈 줄 뒤 네 칸 들여쓰기는 코드 블록이라 보이는 규칙이 아니다.
+        for line in RULE_LINES:
+            with self.subTest(line=line[:20], indent=4):
+                self.assertEqual(reduced_motion_doc_problems(self.replaced(target, f"{target}\n    {line}\n")), [])
+
+    def test_rule_moved_under_indented_heading_fails(self):
+        # 교차 검토 재현(#239): 규칙을 지우고 다음 `##` 직전에 공백으로 들여쓴 새 제목을 달아 그 아래로 옮긴다.
+        for rule in RULE_LINES:
+            removed = self.replaced(f"{rule}\n", "")
+            for heading in (" ### 예시", "  ### 예시", "   #### 예시"):
+                moved = removed.replace(
+                    "\n## 시연 화면 검증 기록", f"\n{heading}\n\n{rule}\n\n## 시연 화면 검증 기록", 1
+                )
+                with self.subTest(rule=rule[:20], heading=heading):
+                    self.assertNotEqual(moved, removed)
+                    self.assertTrue(reduced_motion_doc_problems(moved))
+
+    def test_indented_section_heading_still_found(self):
+        # 같은 이유로 하위 절 제목을 공백 세 칸 이하로 들여써도 화면에는 같은 제목이므로 맞는 문서로 본다.
+        for indent in (" ", "   "):
+            modified = self.replaced(f"{SECTION_HEADING}\n", f"{indent}{SECTION_HEADING}\n")
+            with self.subTest(indent=len(indent)):
+                self.assertEqual(reduced_motion_doc_problems(modified), [])
 
     def test_chat_view_section_links_to_rules(self):
         # 채팅 화면 전환 설명(#88)에서 #239 규칙 절로 가는 안내 줄이 보이는 글로 한 번 있어야 한다.
