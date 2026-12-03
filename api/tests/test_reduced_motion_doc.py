@@ -9,17 +9,20 @@
 비유하면 위조지폐를 하나하나 감별하는 대신, 정해진 규격의 종이만 받는 것이다.
 
 1. 문서 전체: 줄은 마크다운처럼 `\\n`·`\\r`에서만 나누고, U+2028 같은 다른 구분 문자는 쓰지 않는다.
-   HTML 주석은 한 줄 안에서 열고 닫는 줄 전체 주석(`<!-- 메모 -->`)만 쓴다. 이 주석은 그 줄만 숨기므로 판정이 어긋나지 않는다.
-   여러 줄 주석과 글 중간의 주석, 줄 맨 앞 HTML 태그는 막는다.
+   HTML 주석은 줄 맨 앞 `<!--`로 시작해 `-->`로 끝나는 줄에서 닫는 모양(한 줄이든 여러 줄이든)만 쓴다.
+   마크다운도 이 모양은 그 줄들만 숨기므로 판정이 어긋나지 않는다. 들여쓰거나 목록 안에서 연 주석, 글 중간의 주석,
+   `-->` 뒤에 글이 남는 주석, 닫히지 않은 주석, 줄 맨 앞 HTML 태그는 막는다.
    코드 블록 펜스(```·~~~ 줄)는 줄 맨 앞에서만 열고 닫으며, 여는 줄의 꼬리표에 `·~를 넣지 않고, 끝까지 닫는다.
    그러면 「코드 블록·줄 전체 주석이 아닌 줄」이 곧 화면에 보이는 줄이 된다.
-2. `## 접근성` 구역(다음 `#`·`##` 제목 앞까지): 빈 줄, 줄 전체 주석, `###`~`######` 소제목, `- ` 목록 줄,
+2. `## 접근성` 구역(다음 `#`·`##` 제목 앞까지): 빈 줄, 1번 모양의 주석, `###`~`######` 소제목, `- ` 목록 줄,
    기호로 시작하지 않는 문단 줄만 둔다. 코드 블록·들여쓴 줄·인용·`*`·번호 목록·표·밑줄 제목·구분선·HTML 태그는 막는다.
    목록 줄 바로 아래 문단 줄도 막는다(앞 항목에 이어 붙어 규칙 뜻이 바뀐다).
    하위 절은 다음 제목에서 끝나며, 규칙 줄은 그 안에 보이는 줄로 글자 그대로 한 번씩 있어야 한다.
-3. 중복: 원문 전체를 정규화한 뒤 규칙 본문을 센다. 정규화는 링크 주소·참조 이름 지우기, 문자 참조 풀기,
-   태그·주석 지우기, 글자·숫자만 남기기 순서다. 글머리를 바꾸거나 링크를 걸거나 인용 여러 줄로 나누거나
-   주석·태그로 쪼개거나 코드 블록에 넣은 복사본도 중복으로 친다. 줄 전체 주석 안의 복사본은 보이지 않으므로 세지 않는다.
+3. 중복: 주석 줄을 뺀 원문(코드 블록 포함)을 정규화한 뒤 규칙 본문을 센다. 정규화는 링크 주소·제목 지우기
+   (괄호 깊이를 세는 스캐너), 참조 이름 지우기, 문자 참조 풀기, 태그 지우기, 한글 음절만 남기기 순서다.
+   한글만 비교하므로 영문·기호로 된 숨은 조각(주소, 태그, 강조 기호, 글머리, 인용 표시)은 하나씩 따지지 않아도 빠진다.
+   글머리를 바꾸거나 링크를 걸거나 인용 여러 줄로 나누거나 태그로 쪼개거나 코드 블록에 넣은 복사본도 중복으로 친다.
+   주석 안의 복사본은 보이지 않으므로 세지 않는다.
 
 판정이 틀리면 늘 엄격한 쪽(실패)으로 틀리게 했다. 코드 블록 안의 `<!--`·`## `은 예문이라 막지 않는다(#230).
 `discover -s api/tests`에서 모듈 경로가 달라지므로 도우미는 다른 테스트 모듈에서 가져오지 않는다.
@@ -28,7 +31,6 @@
 
 import html
 import re
-import unicodedata
 import unittest
 from pathlib import Path
 
@@ -47,8 +49,6 @@ SUBHEADING = re.compile(r"#{3,6} \S.*")
 FENCE_OPEN = re.compile(r"(`{3,}|~{3,})[^`~]*")
 # 들여쓰기·목록·인용 표시 뒤의 펜스. 목록 안 코드 블록인지 애매하므로 문서 어디서든 막는다.
 FENCE_LIKE = re.compile(r"[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*(?:`{3,}|~{3,})")
-# 한 줄 안에서 열고 닫는 줄 전체 주석. 마크다운은 이 줄만 HTML 블록으로 숨긴다.
-WHOLE_COMMENT = re.compile(r"<!--(?:(?!-->).)*-->")
 # 줄 맨 앞 HTML 태그. `<details>`·`<script>`처럼 뒤 글을 접거나 숨길 수 있다.
 HTML_LINE = re.compile(r"[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*<[A-Za-z/!?]")
 # 구역 안에서 허용하는 목록 줄과 문단 줄.
@@ -61,9 +61,11 @@ LINE_BREAK = re.compile(r"\r\n|\r|\n")
 SEPARATORS = tuple(map(chr, (0x0B, 0x0C, 0x1C, 0x1D, 0x1E, 0x85, 0x2028, 0x2029)))
 OTHER_SEPARATOR = re.compile("[" + "".join(SEPARATORS) + "]")
 ZERO_WIDTH_SPACE = chr(0x200B)
-# 정규화에 쓰는 표현. 링크 주소 `](주소 "제목")`(괄호 한 겹까지)와 참조 이름 `][이름]`은 화면에 보이지 않는다.
-LINK_TARGET = re.compile(r"\]\((?:[^()\n]|\([^()\n]*\))*\)|\]\[[^\]\n]*\]")
+# 정규화에 쓰는 표현. 참조 이름 `][이름]`과 태그는 화면에 보이지 않는다. 링크 주소는 `strip_link_targets()`가 지운다.
+REFERENCE_LABEL = re.compile(r"\]\[(?:\\.|[^\]\\\n])*\]")
 INLINE_TAG = re.compile(r"<[^<>\n]*>")
+# 한글 음절(가~힣). 보이지 않는 문자를 소스에 넣지 않도록 코드값으로 만든다.
+HANGUL_FIRST, HANGUL_LAST = chr(0xAC00), chr(0xD7A3)
 
 # 낱말만 보면 「한 번만」을 「여러 번」으로 바꿔도 통과하므로 줄 전체를 비교한다.
 BASE_RULE_LINES = (
@@ -100,11 +102,20 @@ def scan(notes):
     """문서 전체 규칙(1번)을 본다. `(줄 종류, 줄 끝 공백을 뗀 줄)` 목록과 문제 목록을 돌려준다."""
     items, problems = [], []
     fence = None
+    comment_start = None
     # 교차 검토 재현(#239): `str.splitlines()`는 U+2028 같은 문자에서도 줄을 나누지만 마크다운은 `\n`·`\r`에서만 나눈다.
     for number, raw in enumerate(LINE_BREAK.split(notes), 1):
         if OTHER_SEPARATOR.search(raw):
             problems.append(f"{number}번째 줄: 마크다운이 줄 끝으로 보지 않는 구분 문자를 쓰지 않는다.")
         line = raw.rstrip(" \t")
+        if comment_start is not None:
+            # 여러 줄 주석 안은 펜스 모양 줄까지 모두 숨은 줄이다. `-->`가 든 줄에서 닫힌다.
+            items.append((COMMENT, line))
+            if "-->" in line:
+                comment_start = None
+                if not line.endswith("-->"):
+                    problems.append(f"{number}번째 줄: 주석을 닫는 `-->` 뒤에 글을 두지 않는다.")
+            continue
         if fence is not None:
             char, size = fence
             if re.fullmatch(rf"{re.escape(char)}{{{size},}}", line):
@@ -113,12 +124,17 @@ def scan(notes):
                 problems.append(f"{number}번째 줄: 코드 블록을 닫는 펜스는 줄 맨 앞에 둔다.")
             items.append((FENCE, line))
             continue
-        # 교차 검토 재현(#239): 규칙과 상관없는 줄 전체 주석은 예전처럼 허용하고, 그 줄만 숨은 줄로 친다.
-        if WHOLE_COMMENT.fullmatch(line):
+        # 교차 검토 재현(#239): 줄 맨 앞 `<!--`로 시작해 `-->`로 끝나는 줄에서 닫히는 주석은 한 줄이든 여러 줄이든
+        # 예전처럼 허용하고, 그 줄들만 숨은 줄로 친다. 마크다운도 이 모양은 그 줄들만 HTML 블록으로 숨긴다.
+        if line.startswith("<!--"):
             items.append((COMMENT, line))
+            if "-->" not in line[2:]:
+                comment_start = number
+            elif not line.endswith("-->"):
+                problems.append(f"{number}번째 줄: 주석을 닫는 `-->` 뒤에 글을 두지 않는다.")
             continue
         if "<!--" in line or "-->" in line:
-            problems.append(f"{number}번째 줄: HTML 주석은 한 줄 안에서 열고 닫는 줄 전체 주석으로만 쓴다.")
+            problems.append(f"{number}번째 줄: HTML 주석은 줄 맨 앞 `<!--`로 시작하는 주석으로만 쓴다.")
         if HTML_LINE.match(line):
             problems.append(f"{number}번째 줄: 줄 맨 앞에 HTML 태그를 두지 않는다.")
         opened = FENCE_OPEN.fullmatch(line)
@@ -131,25 +147,73 @@ def scan(notes):
         items.append((TEXT, line))
     if fence is not None:
         problems.append("닫히지 않은 코드 블록이 있다.")
+    if comment_start is not None:
+        problems.append(f"{comment_start}번째 줄에서 연 주석이 닫히지 않았다.")
     return items, problems
+
+
+def strip_link_targets(text):
+    """`](주소 "제목")`의 주소·제목을 지우고 `]`만 남긴다.
+
+    교차 검토 재현(#239): 정규식은 괄호를 정해진 겹까지만 짝지어 `a_(b(c))` 같은 주소를 놓쳤다.
+    여기서는 앞에서부터 읽으며 괄호 깊이를 세고, 따옴표 제목과 `<…>` 주소, `\\` 탈출 문자는 통째로 건너뛴다.
+    빈 줄을 만나거나 끝까지 괄호가 닫히지 않으면 링크가 아니므로 그대로 둔다.
+    """
+    out, index = [], 0
+    while True:
+        start = text.find("](", index)
+        if start < 0:
+            out.append(text[index:])
+            return "".join(out)
+        out.append(text[index : start + 1])
+        cursor, depth = start + 2, 1
+        if text.startswith("<", cursor):
+            close = text.find(">", cursor)
+            if close >= 0 and "\n" not in text[cursor:close]:
+                cursor = close + 1
+        while cursor < len(text) and depth:
+            char = text[cursor]
+            if text.startswith("\n\n", cursor):
+                break
+            if char == "\\":
+                cursor += 2
+                continue
+            if char in "\"'":
+                close = text.find(char, cursor + 1)
+                if close >= 0 and "\n\n" not in text[cursor:close]:
+                    cursor = close + 1
+                    continue
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            cursor += 1
+        if depth:
+            out.append("(")
+            index = start + 2
+        else:
+            index = cursor
 
 
 def normalized(text):
     """화면에 같은 글로 보이는 변형을 한 모양으로 맞춘다(3번).
 
-    링크 주소와 참조 이름을 지우고(#239 교차 검토), 문자 참조를 풀고 태그와 한 줄 주석을 지운 뒤 글자(L)와 숫자(N)만 남긴다.
-    기호·공백·보이지 않는 문자·줄 앞 `>`·글머리를 하나씩 따지면 빠지는 모양이 생기므로 아예 비교에서 뺀다.
+    교차 검토가 되풀이된 원인(#239): 보이지 않는 조각(링크 주소, 태그, 참조 이름, 강조 기호, 글머리)을 정규식으로
+    하나씩 지우면 다루지 못한 모양마다 복사본을 놓쳤다. 그래서 한글 음절만 남겨 비교한다. 영문·숫자·기호로 된
+    숨은 조각은 따로 따지지 않아도 빠진다. 한글이 들어갈 수 있는 숨은 조각(링크 주소·제목, 참조 이름, 태그 속성)만
+    먼저 걷어 내고, 문자 참조는 풀어서 `&#49444;` 같은 한글 참조도 같은 글자로 센다.
     """
-    text = INLINE_TAG.sub("", html.unescape(LINK_TARGET.sub("]", text)))
-    return "".join(char for char in text if unicodedata.category(char)[0] in "LN")
+    text = INLINE_TAG.sub("", html.unescape(REFERENCE_LABEL.sub("]", strip_link_targets(text))))
+    return "".join(char for char in text if HANGUL_FIRST <= char <= HANGUL_LAST)
 
 
 def body_of(line):
     return line[2:] if line.startswith("- ") else line
 
 
-def duplicate_problems(notes, lines):
-    flat = normalized(notes)
+def duplicate_problems(items, lines):
+    """줄 전체 주석·여러 줄 주석은 화면에 보이지 않으므로 빼고, 나머지(코드 블록 포함) 원문에서 본문을 센다."""
+    flat = normalized("\n".join(line for kind, line in items if kind != COMMENT))
     return [f"문서 전체에 {line[:30]!r}… 글이 한 번만 있어야 한다." for line in lines if flat.count(normalized(body_of(line))) > 1]
 
 
@@ -211,7 +275,7 @@ def reduced_motion_doc_problems(notes):
     problems += [f"{SECTION_HEADING!r}에 규칙 줄 {rule!r}이(가) 한 번 있어야 한다." for rule in RULE_LINES if section.count(rule) != 1]
     if section.count(TARGET_LINE) != 1:
         problems.append(f"{SECTION_HEADING!r}에 적용 대상 문장이 한 번 있어야 한다.")
-    return problems + duplicate_problems(notes, (*RULE_LINES, TARGET_LINE))
+    return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE))
 
 
 def chat_view_link_problems(notes):
@@ -222,7 +286,7 @@ def chat_view_link_problems(notes):
         return problems + [f"{CHAT_VIEW_HEADING!r} 제목이 문서에 한 번 있어야 한다."]
     if [line for kind, line in block if kind == TEXT].count(CHAT_VIEW_LINK_LINE) != 1:
         problems.append(f"{CHAT_VIEW_HEADING!r}에 안내 줄이 한 번 있어야 한다.")
-    return problems + duplicate_problems(notes, (CHAT_VIEW_LINK_LINE,))
+    return problems + duplicate_problems(items, (CHAT_VIEW_LINK_LINE,))
 
 
 class ReducedMotionDocTest(unittest.TestCase):
@@ -283,19 +347,24 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "규칙 줄 사이": self.replaced(f"{RULE_LINES[0]}\n", f"{RULE_LINES[0]}\n<!-- 메모 -->\n"),
                 "문서 끝": f"{self.notes.rstrip()}\n\n<!-- 메모 -->\n",
                 "펜스 모양 글이 든 주석": self.before_parent("<!-- ``` -->\n"),
+                # 최신 교차 검토 재현: 예전 검사기처럼 여러 줄 주석도 건너뛴다.
+                "상위 절 앞 여러 줄 주석": self.before_parent("<!--\nExample\n-->\n"),
+                "여는 줄에 글이 든 여러 줄 주석": self.before_parent("<!-- 메모\nExample\n-->\n"),
+                "펜스 줄이 든 여러 줄 주석": self.before_parent("<!--\n```\n## 예문 제목\n-->\n"),
+                "하위 절 안 여러 줄 주석": self.replaced(f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n<!--\n메모\n-->\n"),
+                "규칙 줄 사이 여러 줄 주석": self.replaced(f"{RULE_LINES[0]}\n", f"{RULE_LINES[0]}\n<!--\n메모\n-->\n"),
             }
         )
 
-    def test_copy_in_whole_line_comment_is_not_duplicate(self):
-        # 줄 전체 주석은 화면에 보이지 않으므로, 그 안의 복사본은 중복이 아니다. 정규화가 주석을 통째로 지운다.
+    def test_copy_in_comment_is_not_duplicate(self):
+        # 주석은 화면에 보이지 않으므로, 그 안의 복사본은 중복이 아니다. 주석 줄은 비교 전에 뺀다.
         targets = ("## 채팅 화면과 가운데 축 (#88)\n", "## 시연 화면 검증 기록 (2026-11-14)\n")
-        self.assert_all_pass(
-            {
-                f"{target.strip()[:12]} {line[:12]}": self.replaced(target, f"{target}\n<!-- {line} -->\n")
-                for target in targets
-                for line in (*RULE_LINES, TARGET_LINE)
-            }
-        )
+        cases = {}
+        for target in targets:
+            for line in (*RULE_LINES, TARGET_LINE):
+                cases[f"한 줄 {target.strip()[:12]} {line[:12]}"] = self.replaced(target, f"{target}\n<!-- {line} -->\n")
+                cases[f"여러 줄 {target.strip()[:12]} {line[:12]}"] = self.replaced(target, f"{target}\n<!--\n{line}\n-->\n")
+        self.assert_all_pass(cases)
 
     # --- 규칙 줄 삭제·중복·뜻 바꿈 ----------------------------------------------------------
 
@@ -422,6 +491,15 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "제목 든 링크": f'- [{head}](https://example.invalid/ "제목"){tail}',
                 "괄호 든 링크": f"- [{head}](https://example.invalid/a_(b)){tail}",
                 "참조 링크": f"- [{head}][참조]{tail}",
+                # 최신 교차 검토 재현: 주소 안 괄호가 두 겹 이상이다.
+                "두 겹 괄호 링크": f"- [{head}](https://example.invalid/a_(b(c))){tail}",
+                "세 겹 괄호 링크": f"- [{head}](https://example.invalid/a_(b(c(d)))){tail}",
+                "꺾쇠 주소 링크": f"- [{head}](<https://example.invalid/a(b>){tail}",
+                "한글 주소 링크": f"- [{head}](https://example.invalid/설명){tail}",
+                "괄호 든 따옴표 제목": f'- [{head}](https://example.invalid/ "가)나"){tail}',
+                "괄호 제목": f"- [{head}](https://example.invalid/ (제목)){tail}",
+                "여러 줄 제목": f'- [{head}](https://example.invalid/ "제목\n이어짐"){tail}',
+                "탈출 문자 든 주소": f"- [{head}](https://example.invalid/a\\)b){tail}",
                 "코드 블록": f"```text\n{line}\n```",
                 "인용 코드 블록": f"> ```text\n> {line}\n> ```",
                 # 교차 검토 재현: 인용 안 펜스 뒤 빈 줄 다음에 `>` 없이 복사한다.
@@ -476,8 +554,9 @@ class ReducedMotionDocTest(unittest.TestCase):
         snippets = {
             "코드 예시": "```text\n## 예문 제목\n```\n",
             "코드 예시 속 주석 표식": "```html\n<!-- 예문\n```\n",
-            "여러 줄 주석": "<!--\n메모\n-->\n",
             "글 중간 주석": "메모 <!-- 숨김 --> 글\n",
+            "주석 뒤 글": "<!-- 숨김 --> 글\n",
+            "여러 줄 주석 닫는 줄 뒤 글": "<!--\n숨김\n--> 글\n",
             "구분선": "---\n",
             "밑줄 제목": "Example\n-------\n",
             "들여쓴 제목": " ### 예시\n",
@@ -499,10 +578,12 @@ class ReducedMotionDocTest(unittest.TestCase):
         # 구역 밖이라도 뒤 글 전체를 숨기거나 판정을 어긋나게 할 수 있는 모양은 문서 어디서든 막는다.
         self.assert_all_fail(
             {
-                "상위 절 앞 여러 줄 주석": self.before_parent("<!--\n메모\n-->\n"),
-                "상위 절 앞 주석 속 펜스": self.before_parent("<!--\n```\n-->\n"),
                 "상위 절 앞 닫히지 않은 주석": self.before_parent("<!-- 메모\n"),
+                "문서 끝 닫히지 않은 여러 줄 주석": f"{self.notes.rstrip()}\n\n<!--\n메모\n",
                 "상위 절 앞 주석 뒤 글": self.before_parent("<!-- 메모 --> 글\n"),
+                "상위 절 앞 여러 줄 주석 닫는 줄 뒤 글": self.before_parent("<!--\n메모\n--> 글\n"),
+                "상위 절 앞 들여쓴 주석": self.before_parent("  <!--\n메모\n-->\n"),
+                "상위 절 앞 목록 안 주석": self.before_parent("- <!--\n메모\n-->\n"),
                 "상위 절 앞 들여쓴 펜스": self.before_parent("  ```\n예문\n  ```\n"),
                 "상위 절 앞 목록 안 펜스": self.before_parent("- ```text\n  Example\n ```\n"),
                 "꼬리표에 백틱": self.before_parent("```a`b\n예문\n```\n"),
