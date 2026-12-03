@@ -106,11 +106,23 @@ CHAPTER = r"""
 - 월 경계 일정: 두 달에 걸친 일정은 두 달 목록에 한 번씩 나오고, 두 달 모두 원래 기간과 출처를 보여 준다. 가상 일정 2028-12-31~2029-01-02는 12월과 1월 목록에 한 번씩 있다.
 - 빈 달: 일정이 없는 달에는 「{월}에는 일정이 없어요」 꼴의 안내를 ko·en·zh로 보여 준다. 이전·다음 달 버튼은 그대로 쓸 수 있다.
 - 같은 달과 초점: 월 보기↔목록 보기 전환과 언어 변경 뒤에도 표시 월은 그대로다. 머리 줄 버튼을 Enter·Space로 누르면 초점은 누른 버튼에 남는다. 월 보기로 돌아오면 날짜 격자의 탭 정지점은 하나이고 화살표·Home/End·PageUp/PageDown 이동도 그대로다.
+- 달 이동 뒤 초점: 머리 줄 `‹`·`›`로 달을 넘기면 초점은 누른 버튼에 남는다. PageUp·PageDown이나 달 경계를 넘는 화살표로 넘기면 초점은 새 달에 다시 그린 새 날짜 버튼으로 간다. 어느 쪽이든 격자에서 `tabIndex=0`인 날짜 버튼은 하나다.
 - 언어 변경 뒤 초점: ko·en·zh를 바꿔 다시 그려도 머리 줄 버튼(`‹`·`›`·보기 전환)은 같은 요소라 초점이 그대로 남는다. 월 보기에서 표시 월 기준 날짜 버튼에 있던 초점은 다시 그린 같은 날짜 버튼으로 옮겨 준다. 목록 보기 줄과 월 보기 고른 날 목록의 출처 링크에 있던 초점도 다시 그린 같은 일정의 같은 출처 링크로 돌아온다. 주소와 제목이 같은 출처가 여럿이어도 원래 링크로 돌아오고, 다시 그린 화면에 그 링크가 없으면 초점을 옮기지 않는다. 언어 메뉴에서 언어를 고르면 다시 그리는 동안 달력이 초점을 가져가지 않고, 메뉴가 닫히며 초점은 언어 버튼으로 간다.
 - 남은 일정 기준: 테크모 상태(`found`/`hold`)는 지금처럼 오늘 이후에 끝나는 일정(`remaining`)으로 정하고, 패널이 돌려주는 남은 일정 수도 바꾸지 않는다. 표시 월 기준으로 바뀌는 것은 목록 범위뿐이다.
 - 첫 표시 월: 이번 달에 걸치는 일정이 있으면(지난 일정 포함) 이번 달, 없으면 첫 남은 일정의 시작 달, 남은 일정도 없으면 전체 일정 가운데 가장 늦은 종료일이 속한 달, 응답이 비었으면 이번 달이다. 목록 보기도 이 달에서 시작한다.
 - 요청 1건: 패널을 한 번 연 뒤 월 이동·보기 전환·언어 변경을 이어 해도 일정 요청은 1건이다. 위 「응답 한 번」 규칙이 목록 보기에도 그대로 걸린다.
 - 날짜 계산 라이브러리는 쓰지 않는다. 비교식 하나면 되고, 외부 스크립트를 쓰지 않는다는 규칙에도 맞는다.
+### 고른 날짜와 표시 월 (#233)
+- 세 값: 표시 월은 격자와 목록 보기가 보여 주는 달, 고른 날짜(`selected`)는 고른 날 목록의 기준 날짜, 초점 날짜(`focused`)는 격자의 탭 정지점인 날짜 버튼이다. 셋은 따로 움직인다.
+- 고른 날짜가 바뀔 때: 날짜 버튼을 누를 때(클릭·Enter·Space)만 바뀐다. 머리 줄 `‹`·`›` 버튼과 PageUp·PageDown, 달 경계를 넘는 화살표 이동은 표시 월과 초점만 옮긴다.
+- 목록 숨김: 고른 날짜가 표시 월 격자에 없거나 목록 보기이면 고른 날 목록(`.acal-day-list`)에 `hidden`을 걸고 자식을 비운다. 다른 달 일정과 출처 링크가 남지 않고, 격자에 `aria-selected="true"`인 칸도 없다.
+- 목록 복원: 고른 날짜가 있는 원래 달로 돌아오거나 새 날짜를 고르면 그 날짜의 목록을 다시 그리고 `hidden`을 푼다. 새 날짜를 고른 뒤 예전 달로 돌아가면 새로 고른 날짜를 기준으로 다시 숨긴다.
+- 판단은 한 곳: `chat.js`의 함수 하나가 목록 표시 여부를 정하고, `draw()`의 두 보기와 날짜 선택이 모두 이 함수를 부른다. 목록 보기에서는 마지막에 그린 달의 날짜 칸 지도(`days`)가 남아 있어서, 지도보다 보기를 먼저 본다.
+- 말일 보정: PageUp·PageDown으로 짧은 달에 가면 초점은 그 달 말일로 옮기지만 고른 날짜는 그대로다. 초점과 선택이 다른 칸에 있을 수 있다.
+  가상 예: 2028-03-31을 고르고 PageUp으로 2월에 가면 초점은 2월 29일이고 목록은 숨는다. PageDown으로 3월에 돌아오면 초점은 3월 29일이고 목록은 31일 일정을 보여 준다.
+- 요청과 계산: 숨김과 복원은 받아 둔 응답으로 다시 그리므로 위 「응답 한 번」·「요청 1건」 규칙이 그대로 걸린다. 날짜 계산·CSS·요청 경로는 바꾸지 않았다.
+- 참고: W3C 접근성 작성 예제(APG, ARIA Authoring Practices Guide)의 날짜 선택기에서 탭 정지점 하나와 달 이동 뒤 초점 규칙만 참고했다. 그 예제는 날짜를 고르면 대화 상자를 닫는 구조라 인라인 일정 패널에 그대로 맞지 않고, 가져온 코드는 없다.
+- 검사: `api/tests/test_calendar_source_kind_doc.py`가 장 전체 사본 비교와 별도로 숨김·복원·선택 규칙 문장이 한 번씩 있는지 본다. 문장 하나를 빼거나 옛 「두 폭 모두 보인다」 문장으로 되돌리면 실패한다.
 ### 배치
 - 주 줄(`.acal-week`)은 `repeat(7, minmax(max(44px, 2.75rem), 1fr))` 열과 `2.25rem 1.375rem 1.375rem minmax(1.375rem, auto)` 행이다(기본 글꼴 16px에서 36·22·22px).
   날짜 칸은 네 행을 모두 덮고(`grid-row: 1 / 5`), 숫자는 1행, 막대는 2·3행, 「+N개」는 4행이다.
@@ -130,8 +142,8 @@ CHAPTER = r"""
 - 막대 위치는 인라인 style 없이 `data-col` → `grid-column-start`, `data-span` → `grid-column-end: span N`, `data-lane` 0·1 → `grid-row` 2·3 선택자로만 정한다.
   페이지 보안 정책이 `default-src 'self'`이고, 선언만 읽어도 배치를 검사할 수 있어서다. 막대는 칸 위에 겹쳐 그리고 `pointer-events: none`이라 막대를 눌러도 그 아래 날짜가 골라진다.
 - 긴 이름은 막대 끝에서 잘린다. 말줄임(`text-overflow`)은 전역 검사(`motion_layout.test.mjs`)가 두 요소 밖에서 막아 쓰지 않는다. 전체 이름은 고른 날 목록에 있다.
-- 좁은 패널 전환은 화면 폭이 아니라 `.acal`의 안쪽 폭으로 한다(`@container acal (width < 560px)`). 막대·점·고른 날 목록은 스크립트가 늘 함께 그리고,
-  좁으면 막대를 숨기고 날짜 버튼 아래 줄에 점을 보인다. 고른 날 목록은 두 폭 모두 보인다.
+- 좁은 패널 전환은 화면 폭이 아니라 `.acal`의 안쪽 폭으로 한다(`@container acal (width < 560px)`). 막대와 점은 스크립트가 늘 함께 그리고,
+  좁으면 막대를 숨기고 날짜 버튼 아래 줄에 점을 보인다. 고른 날 목록은 고른 날짜가 표시 월에 있는 월 보기에서만 두 폭 모두 보인다(위 #233 절).
 - 「+N개」(`.acal-more`)는 넓은 보기에서만 보인다. 막대 두 줄 기준으로 센 값이라 점만 남는 좁은 칸에서는 막대와 함께 숨긴다(#146).
   「+N개」는 시각용 배지라 날짜 버튼 이름에 넣지 않는다. 배지와 `data-more`, `aria-hidden`은 그대로 두고, 이름은 그날 전체 일정 수를 읽는다(#149).
 ### 날짜 버튼 이름 (#149)
@@ -183,6 +195,33 @@ CHAPTER = r"""
 - `test_chat_versions_style.py`의 #140 절 범위는 #143 머리 주석에서 끝나게 고쳤다. 전에는 파일 끝까지라 뒤에 붙인 절이 #140 규칙으로 검사됐다.
 - 배치와 대비는 선언과 색 계산으로만 확인했고, 브라우저에서 직접 재지는 않았다.
 """
+
+# #233 표시 규칙 문장. 사본 비교와 따로, 문장 하나가 빠지거나 두 번 들어가면 어느 규칙인지 바로 알려 준다.
+SELECTION_RULES = (
+    "날짜 버튼을 누를 때(클릭·Enter·Space)만 바뀐다.",
+    "머리 줄 `‹`·`›` 버튼과 PageUp·PageDown, 달 경계를 넘는 화살표 이동은 표시 월과 초점만 옮긴다.",
+    "고른 날짜가 표시 월 격자에 없거나 목록 보기이면 고른 날 목록(`.acal-day-list`)에 `hidden`을 걸고 자식을 비운다.",
+    "고른 날짜가 있는 원래 달로 돌아오거나 새 날짜를 고르면 그 날짜의 목록을 다시 그리고 `hidden`을 푼다.",
+    "초점과 선택이 다른 칸에 있을 수 있다.",
+    "고른 날 목록은 고른 날짜가 표시 월에 있는 월 보기에서만 두 폭 모두 보인다",
+    "머리 줄 `‹`·`›`로 달을 넘기면 초점은 누른 버튼에 남는다.",
+    "PageUp·PageDown이나 달 경계를 넘는 화살표로 넘기면 초점은 새 달에 다시 그린 새 날짜 버튼으로 간다.",
+)
+
+# 조건 없이 늘 보인다고 적은 옛 문장.
+OLD_ALWAYS_VISIBLE = "고른 날 목록은 두 폭 모두 보인다."
+
+
+def rule_problems(lines):
+    """장 줄 목록에서 한 번씩 있지 않은 규칙 문장과 남은 옛 문장. 장이 없으면 모든 규칙."""
+    if lines is None:
+        return list(SELECTION_RULES)
+    text = "\n".join(lines)
+    problems = [rule for rule in SELECTION_RULES if text.count(squeeze(rule)) != 1]
+    if OLD_ALWAYS_VISIBLE in text:
+        problems.append(OLD_ALWAYS_VISIBLE)
+    return problems
+
 
 # 옛 주석 두 문장(「열쇠말이 없으면 중립」, 「열쇠말이 없으면 data-kind가 neutral」)에 함께 든 글자.
 # 줄바꿈·공백이 끼어도 같은 글자로 본다. 새 주석은 「열쇠말이 없어도」·「없으면 공식 학사일정 출처」로 쓴다.
@@ -256,6 +295,10 @@ class CalendarSourceKindDocTest(unittest.TestCase):
     def test_calendar_chapter_matches_the_snapshot(self):
         self.assertEqual(chapter_lines(self.notes), snapshot_lines())
 
+    def test_selection_rules_appear_once(self):
+        self.assertEqual(rule_problems(chapter_lines(self.notes)), [])
+        self.assertEqual(rule_problems(snapshot_lines()), [])
+
     def test_official_url_matches_the_service_source(self):
         self.assertIsNotNone(self.url)
         self.assertEqual(chapter_urls(chapter_lines(self.notes)), {self.url})
@@ -308,6 +351,20 @@ class ReviewReproTest(unittest.TestCase):
         for case, (old, new) in cases.items():
             with self.subTest(case=case):
                 self.assertNotEqual(chapter_lines(self.changed(old, new)), snapshot_lines())
+
+    def test_missing_or_reverted_selection_rule_fails(self):
+        for rule in SELECTION_RULES:
+            with self.subTest(rule=rule):
+                removed = chapter_lines(self.changed(rule, ""))
+                self.assertIn(rule, rule_problems(removed))
+                self.assertNotEqual(removed, snapshot_lines())
+        reverted = chapter_lines(self.changed(
+            "고른 날 목록은 고른 날짜가 표시 월에 있는 월 보기에서만 두 폭 모두 보인다(위 #233 절).",
+            OLD_ALWAYS_VISIBLE,
+        ))
+        self.assertIn(OLD_ALWAYS_VISIBLE, rule_problems(reverted))
+        doubled = chapter_lines(self.changed("### 배치\n", f"- {SELECTION_RULES[2]}\n\n### 배치\n"))
+        self.assertIn(SELECTION_RULES[2], rule_problems(doubled))
 
     def test_intro_moved_to_another_section_fails(self):
         intro = next(line for line in self.notes.split("\n") if line.startswith("팀 피드백(2026-11-18) 6단계다."))
