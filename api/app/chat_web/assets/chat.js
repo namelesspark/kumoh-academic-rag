@@ -5027,7 +5027,12 @@ function renderCalendar(content, result, current) {
     return events.filter(event => event.start <= day && event.end >= day);
   }
 
-  function drawDayList() {
+  function updateDayList() {
+    dayList.hidden = listView || !days.has(selected);
+    if (dayList.hidden) {
+      dayList.replaceChildren();
+      return;
+    }
     const matches = eventsOnDay(selected);
     const heading = element("h5", null, calendarDateLabel(new Date(selected), "{month} {day}일 일정"));
     const rows = matches.length ? matches.map(eventRow) : [element("p", "hint", t("고른 날에 일정이 없어요."))];
@@ -5039,7 +5044,7 @@ function renderCalendar(content, result, current) {
     selected = day;
     days.get(day).cell.setAttribute("aria-selected", "true");
     moveFocus(day);
-    drawDayList();
+    updateDayList();
   }
 
   function moveFocus(day) {
@@ -5056,7 +5061,7 @@ function renderCalendar(content, result, current) {
   function navigate(amount) {
     const target = shiftCalendarMonth(new Date(focused), amount);
     if (target.getUTCFullYear() < 0 || target.getUTCFullYear() > 9999) return;
-    focused = selected = +target;
+    focused = +target;
     draw();
   }
 
@@ -5152,14 +5157,13 @@ function renderCalendar(content, result, current) {
     if (title.textContent !== monthLabel) title.textContent = monthLabel;
     scopeTitle.textContent = t("{year}학년도 {semester}학기", calendarScope);
     root.dataset.view = listView ? "list" : "month";
-    dayList.hidden = listView;
     previous.setAttribute("aria-label", t("이전 달"));
     next.setAttribute("aria-label", t("다음 달"));
     toggle.textContent = t(listView ? "월 보기" : "목록 보기");
     toggle.setAttribute("aria-pressed", String(listView));
     if (listView) {
       const matches = events.filter(event => event.start < nextMonthStart && event.end >= first);
-      dayList.replaceChildren();
+      updateDayList();
       body.replaceChildren(...(matches.length ? matches.map(eventRow) :
         [element("p", "hint", t("{month}에는 일정이 없어요.", { month: monthLabel }))]));
       return;
@@ -5181,7 +5185,7 @@ function renderCalendar(content, result, current) {
     for (let week = +first - first.getUTCDay() * calendarDayMs; week <= last; week += 7 * calendarDayMs) {
       grid.append(drawWeek(week, +first, last));
     }
-    drawDayList();
+    updateDayList();
     body.replaceChildren(weekdays, grid);
   }
 
