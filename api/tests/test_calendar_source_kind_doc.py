@@ -7,7 +7,8 @@
 「다시 요청한다」「요청」 같은 금지 낱말로 반대 문장을 막았다. 그러자 「서버에서 일정을 불러온다」처럼
 다른 말로 쓴 반대 문장이 같은 장의 다른 절에 들어와도 통과했다(교차 검토 재현). 같은 뜻을 쓰는 말은
 끝이 없어 낱말 목록으로는 닫히지 않는다. 사본과 줄 단위로 비교하면 어떤 말로 줄을 더하거나 고치거나
-옮겨도 실패하고, 마크다운 해석도 필요 없다. 줄 안의 공백은 하나로 줄여 비교한다.
+옮겨도 실패하고, 마크다운 해석도 필요 없다. 줄 안의 공백은 하나로 줄여 비교하되, 백틱 사이 코드 글자의
+공백은 그대로 비교한다(화면 문구 `{date} {weekday} · 일정 {count}건`의 공백 두 칸을 놓친 교차 검토 지적).
 
 #143 장을 고칠 때는 사본도 함께 고친다. 실패 메시지의 차이 목록이 바뀐 줄을 보여 준다.
 
@@ -288,8 +289,18 @@ def squeeze(line):
     return " ".join(line.split())
 
 
+def squeeze_outside_code(line):
+    """백틱 사이(코드 글자)는 그대로 두고, 그 밖의 공백만 하나로 줄인다.
+
+    교차 검토 지적: 줄 전체를 `squeeze()`로 줄이면 `{date} {weekday}`처럼 화면 문구와 글자 그대로 맞춰야 할
+    코드 글자 안 공백이 두 칸으로 바뀌어도 사본과 같다고 보았다. 백틱으로 나눈 홀수 번째 조각이 코드 글자다.
+    """
+    parts = line.strip().split("`")
+    return "`".join(part if index % 2 else re.sub(r"\s+", " ", part) for index, part in enumerate(parts))
+
+
 def snapshot_lines():
-    return [squeeze(line) for line in CHAPTER.split("\n") if line.strip()]
+    return [squeeze_outside_code(line) for line in CHAPTER.split("\n") if line.strip()]
 
 
 def chapter_lines(text):
@@ -299,7 +310,7 @@ def chapter_lines(text):
         return None
     start = lines.index(CALENDAR_HEADING) + 1
     end = next((i for i in range(start, len(lines)) if re.match(r"#{1,2} ", lines[i])), len(lines))
-    return [squeeze(line) for line in lines[start:end] if line.strip()]
+    return [squeeze_outside_code(line) for line in lines[start:end] if line.strip()]
 
 
 def service_url(source):
@@ -329,6 +340,10 @@ class CalendarSourceKindDocTest(unittest.TestCase):
         cls.notes = UI_NOTES.read_text(encoding="utf-8")
         cls.url = service_url(SERVICE.read_text(encoding="utf-8"))
         cls.css = CHAT_CSS.read_text(encoding="utf-8")
+
+    def test_code_spaces_are_kept_while_prose_spaces_are_squeezed(self):
+        self.assertEqual(squeeze_outside_code("  - 문구는   `{date}  {weekday}`와  `a b`다.  "), "- 문구는 `{date}  {weekday}`와 `a b`다.")
+        self.assertNotEqual(squeeze_outside_code("`{date}  {weekday}`"), squeeze_outside_code("`{date} {weekday}`"))
 
     def test_calendar_chapter_matches_the_snapshot(self):
         self.assertEqual(chapter_lines(self.notes), snapshot_lines())
@@ -385,6 +400,8 @@ class ReviewReproTest(unittest.TestCase):
             "섞인 단어 예시 뒤집기": ("둘 다 `enroll`이다.", "둘 다 `exam`이다."),
             "띄어 쓴 예시 삭제": ("「수강신청·시험」과 「수강 신청·시험」은 둘 다", "「수강신청·시험」은"),
             "응답 한 번 줄을 다른 장으로": (f"\n{rule}", f"\n- 가상 자리"),
+            "번역 문구 안 공백 두 칸": ("`{date} {weekday} · 일정 {count}건`", "`{date}  {weekday} · 일정 {count}건`"),
+            "단수 문구 안 공백 두 칸": ("`{date} {weekday} · 일정 1건`", "`{date} {weekday}  · 일정 1건`"),
         }
         for case, (old, new) in cases.items():
             with self.subTest(case=case):
