@@ -1,13 +1,16 @@
 """`## 접근성` 안 「동작 줄이기 설정 변경」 절(#221)이 합의한 규칙 줄 세 개를 지키는지 본다.
 빠른 실행 링을 넣은 적용 대상 문장(#227)도 줄 전체로 비교해, 대상 하나만 빠져도 실패하게 한다.
 첫 화면↔채팅 전환 규칙 다섯 줄(#239)도 같은 절에 한 번씩 있어야 하며, 기존 세 줄과 같은 변형 검사를 받는다.
-규칙 줄과 적용 대상 문장은 보이는 문서 전체에서도 한 번만 나와야 한다. 다른 절에 복사본을 남기면 실패한다.
+규칙 줄과 적용 대상 문장은 보이는 문서 전체에서도 한 번만 나와야 한다. 글머리를 뺀 본문이 든 줄을 세므로
+`*`·`+`·번호 글머리, 인용, 들여쓴 코드 줄로 남긴 복사본도 실패한다.
 
 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. 스크립트의 실제 등록 모양은 웹 테스트가 따로 본다.
 `## 접근성` 절은 줄 맨 앞 `#`·`##` 제목에서 끝나고, 하위 절은 줄 맨 앞 `#`~`####` 제목에서 끝난다.
-규칙 줄을 `####` 아래로 옮기면 다른 절로 옮긴 것으로 보고 누락으로 친다.
+문단 바로 아래 `=`·`-`만 있는 줄(밑줄 제목)도 두 절을 모두 닫는다. 빈 줄 뒤 `---`는 구분선이라 닫지 않는다.
+규칙 줄을 `####`나 밑줄 제목 아래로 옮기면 다른 절로 옮긴 것으로 보고 누락으로 친다.
 HTML 주석과 코드 블록 안 글은 규칙이 아니라 예문이므로 걷어 내고 읽는다. 코드 블록 안의 `<!--`는 주석을 열지 않는다(#230).
-`visible_lines()`는 펜스와 주석만 줄 단위로 따지고 목록·인용문 같은 다른 마크다운 구조는 해석하지 않는다.
+`visible_lines()`는 펜스와 주석을 줄 단위로 따진다. 목록·인용 표시 뒤에서 여는 펜스도 블록으로 보고(#239),
+그 밖의 목록·인용문 구조는 해석하지 않는다.
 줄 앞 공백 1~3칸은 화면 모양을 바꾸지 않으므로 걷어 내고 비교한다. 들여쓴 제목도 절 경계로, 들여쓴 복사본도 중복으로 잡는다.
 `discover -s api/tests`에서 모듈 경로가 달라지므로 도우미는 다른 테스트 모듈에서 가져오지 않는다.
 빠른 실행 링·답변 모드 절의 `### 동작 줄이기`는 제목 줄 전체를 비교하므로 이 절로 잘못 잡지 않는다.
@@ -24,8 +27,13 @@ SECTION_HEADING = "### 동작 줄이기 설정 변경"
 PARENT_BOUNDARY = re.compile(r"#{1,2}(?=[ \t]|$)")
 SECTION_BOUNDARY = re.compile(r"#{1,4}(?=[ \t]|$)")
 FENCE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})")
-CLOSING_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")
+# 펜스 앞에 올 수 있는 목록 표시(`-`·`*`·`+`·`1.`·`1)`)와 인용 표시(`>`). 블록을 닫는 줄의 들여쓰기 한도를 정할 때 쓴다.
+CONTAINER = re.compile(r"(?: {0,3}(?:>[ ]?|(?:[-*+]|\d{1,9}[.)])[ ]+))*")
+QUOTE_MARK = re.compile(r" {0,3}>[ ]?")
 LEADING_SPACES = re.compile(r"^ {1,3}(?! )")
+# 밑줄 제목(setext): 문단 줄 바로 아래 `=`나 `-`만 있는 줄이 윗줄들을 1·2단계 제목으로 만든다.
+SETEXT_UNDERLINE = re.compile(r"=+|-+")
+NOT_PARAGRAPH = re.compile(r"$|#{1,6}(?:[ \t]|$)|>|(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)| {4}|\t")
 # 낱말만 보면 「한 번만」을 「여러 번」으로 바꿔도 통과하므로 줄 전체를 비교한다.
 BASE_RULE_LINES = (
     "- 첫 표시에는 미디어 쿼리(화면 조건 객체)의 현재 `matches` 값을 그대로 적용한다.",
@@ -62,10 +70,11 @@ def visible_lines(text):
 
     한 줄씩 읽으며 펜스 상태와 주석 상태를 함께 따진다(#230). 코드 블록 안의 `<!--`는 예문이라 주석을 열지 않고,
     주석 안의 펜스 모양 줄은 블록을 열지 않는다. 펜스는 주석 밖에서 시작하는 줄에서만 연다.
-    공백 세 칸 이하로 시작하고 여는 펜스와 같은 글자로만 된 줄(길이는 같거나 길게)이 블록을 닫는다.
-    블록 안의 「```text」 줄이나 네 칸 이상 들여쓴 펜스 줄은 글로 본다.
+    여는 펜스와 같은 글자로만 된 줄(길이는 같거나 길게)이 블록을 닫는다. 맨 앞에서 연 블록은 공백 세 칸까지,
+    `- ```text`처럼 목록 표시 뒤에서 연 블록은 표시 폭에 세 칸을 더한 들여쓰기까지 허용한다.
+    인용(`>`) 안에서 연 블록은 닫는 줄의 `>`를 같은 수만큼 걷어 내고 본다.
+    블록 안의 「```text」 줄이나 허용 폭보다 깊이 들여쓴 펜스 줄은 글로 본다.
     여러 줄 주석은 여는 표식 앞 글과 닫는 표식 뒤 글을 한 줄로 잇는다.
-    목록·인용문 같은 다른 마크다운 구조는 따지지 않는다.
     """
     lines = []
     fence = None
@@ -73,14 +82,25 @@ def visible_lines(text):
     pending = ""
     for raw in text.splitlines():
         if fence is not None:
-            closing = CLOSING_FENCE.fullmatch(raw)
-            if closing and closing.group(1)[0] == fence[0] and len(closing.group(1)) >= len(fence):
+            marker, quotes, indent = fence
+            # 인용 안에서 연 블록은 닫는 줄도 같은 수의 `>`를 먼저 걷어 낸다.
+            body = raw
+            for _ in range(quotes):
+                mark = QUOTE_MARK.match(body)
+                if not mark:
+                    break
+                body = body[mark.end() :]
+            closing = re.fullmatch(rf" {{0,{indent + 3}}}(`{{3,}}|~{{3,}})[ \t]*", body)
+            if closing and closing.group(1)[0] == marker[0] and len(closing.group(1)) >= len(marker):
                 fence = None
             continue
         if not in_comment:
-            opened = FENCE.match(raw)
+            # 교차 검토 재현(#239): `- ```text`처럼 목록·인용 표시 뒤에서 여는 펜스도 코드 블록이다.
+            prefix = CONTAINER.match(raw).group(0)
+            opened = FENCE.match(raw, len(prefix))
             if opened:
-                fence = opened.group(1)
+                quotes = prefix.count(">")
+                fence = (opened.group(1), quotes, len(QUOTE_MARK.sub("", prefix)))
                 continue
         out = pending if in_comment else ""
         rest = raw
@@ -123,8 +143,21 @@ def block_after(lines, heading, boundary):
     if len(starts) != 1:
         return None
     start = starts[0]
-    end = next((index for index in range(start + 1, len(lines)) if boundary.match(lines[index])), len(lines))
-    return lines[start + 1 : end]
+    for index in range(start + 1, len(lines)):
+        if boundary.match(lines[index]):
+            return lines[start + 1 : index]
+        # 교차 검토 재현(#239): `Example` 아래 `-------`는 밑줄 제목이라 절을 닫는다. 제목은 바로 위 문단 전체다.
+        if SETEXT_UNDERLINE.fullmatch(lines[index]) and is_paragraph(lines[index - 1]) and index - 1 > start:
+            first = index - 1
+            while first - 1 > start and is_paragraph(lines[first - 1]):
+                first -= 1
+            return lines[start + 1 : first]
+    return lines[start + 1 :]
+
+
+def is_paragraph(line):
+    """빈 줄·`#` 제목·인용·목록·들여쓴 코드가 아닌 문단 줄인지. 밑줄 제목은 문단 아래에만 붙는다."""
+    return not NOT_PARAGRAPH.match(line) and not SETEXT_UNDERLINE.fullmatch(line)
 
 
 def reduced_motion_doc_problems(notes):
@@ -142,9 +175,11 @@ def reduced_motion_doc_problems(notes):
     if section.count(TARGET_LINE) != 1:
         problems.append(f"{SECTION_HEADING!r}에 적용 대상 문장이 한 번 있어야 한다.")
     # 교차 검토 재현(#239): 절 안의 원문을 두고 같은 줄을 다른 절에 복사해도 보이는 규칙이 두 번이 된다.
+    # 글머리를 `*`·`+`·`1.`로 바꾸거나 인용·코드 줄로 붙여도 같은 글이 보이므로, 글머리를 뺀 본문이 든 줄 수를 센다.
     for line in (*RULE_LINES, TARGET_LINE):
-        if lines.count(line) > 1:
-            problems.append(f"보이는 문서 전체에 {line[:30]!r}… 줄이 한 번만 있어야 한다.")
+        body = line[2:] if line.startswith("- ") else line
+        if sum(body in shown_line for shown_line in lines) > 1:
+            problems.append(f"보이는 문서 전체에 {line[:30]!r}… 글이 한 번만 있어야 한다.")
     return problems
 
 
@@ -333,10 +368,58 @@ class ReducedMotionDocTest(unittest.TestCase):
                 copied = self.replaced(target, f"{target}\n{indent}{line}\n")
                 with self.subTest(line=line[:20], indent=len(indent)):
                     self.assertTrue(reduced_motion_doc_problems(copied))
-        # 빈 줄 뒤 네 칸 들여쓰기는 코드 블록이라 보이는 규칙이 아니다.
+        # 빈 줄 뒤 네 칸 들여쓰기는 코드 예시지만 같은 글이 화면에 보이므로 복사본으로 친다.
         for line in RULE_LINES:
             with self.subTest(line=line[:20], indent=4):
-                self.assertEqual(reduced_motion_doc_problems(self.replaced(target, f"{target}\n    {line}\n")), [])
+                self.assertTrue(reduced_motion_doc_problems(self.replaced(target, f"{target}\n    {line}\n")))
+
+    def test_copy_with_other_list_marker_fails(self):
+        # 교차 검토 재현(#239): 원문을 둔 채 #88 절에 글머리만 바꿔 복사해도 같은 항목이 두 번 보인다.
+        target = "## 채팅 화면과 가운데 축 (#88)\n"
+        for rule in RULE_LINES:
+            for marker in ("* ", "+ ", "1. ", "2) ", "> - "):
+                copied = self.replaced(target, f"{target}\n{marker}{rule[2:]}\n")
+                with self.subTest(rule=rule[:20], marker=marker):
+                    self.assertTrue(reduced_motion_doc_problems(copied))
+
+    def test_rule_moved_under_setext_heading_fails(self):
+        # 교차 검토 재현(#239): 규칙을 지우고 다음 `##` 직전에 `Example`과 밑줄을 달아 그 아래로 옮긴다.
+        for rule in RULE_LINES:
+            removed = self.replaced(f"{rule}\n", "")
+            for underline in ("-------", "=======", "-"):
+                moved = removed.replace(
+                    "\n## 시연 화면 검증 기록", f"\nExample\n{underline}\n\n{rule}\n\n## 시연 화면 검증 기록", 1
+                )
+                with self.subTest(rule=rule[:20], underline=underline):
+                    self.assertNotEqual(moved, removed)
+                    self.assertTrue(reduced_motion_doc_problems(moved))
+        # 적용 대상 문장 바로 아래 밑줄을 달면 그 문단 전체가 제목이 되므로 절 본문에서 빠진다.
+        with self.subTest(case="적용 대상 문단을 제목으로"):
+            self.assertTrue(reduced_motion_doc_problems(self.replaced(f"{TARGET_LINE}\n", f"{TARGET_LINE}\n---\n")))
+
+    def test_thematic_break_after_blank_line_keeps_section(self):
+        # 빈 줄 뒤 `---`는 밑줄 제목이 아니라 구분선이라 절을 닫지 않는다.
+        modified = self.replaced(f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n---\n")
+        self.assertEqual(reduced_motion_doc_problems(modified), [])
+
+    def test_rule_only_in_code_block_inside_list_fails(self):
+        # 교차 검토 재현(#239): 원문을 목록 항목 안 코드 예시로만 바꾸면 규칙이 아니라 예문으로 보인다.
+        for rule in RULE_LINES:
+            cases = {
+                "목록 안 백틱": f"- ```text\n  {rule}\n  ```\n",
+                "목록 안 물결": f"* ~~~\n  {rule}\n  ~~~\n",
+                "번호 목록 안": f"1. ```\n   {rule}\n   ```\n",
+                "인용 안": f"> ```\n> {rule}\n> ```\n",
+            }
+            for case, wrapped in cases.items():
+                with self.subTest(rule=rule[:20], case=case):
+                    self.assertTrue(reduced_motion_doc_problems(self.replaced(f"{rule}\n", wrapped)))
+
+    def test_code_block_inside_list_closes_before_rules(self):
+        # 목록 안 코드 예시가 제대로 닫히면 뒤의 실제 규칙은 계속 보인다.
+        example = "- 예시:\n  ```text\n  <!-- 예문\n  ```\n\n"
+        modified = self.replaced(f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n{example}")
+        self.assertEqual(reduced_motion_doc_problems(modified), [])
 
     def test_rule_moved_under_indented_heading_fails(self):
         # 교차 검토 재현(#239): 규칙을 지우고 다음 `##` 직전에 공백으로 들여쓴 새 제목을 달아 그 아래로 옮긴다.
