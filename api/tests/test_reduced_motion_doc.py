@@ -8,14 +8,18 @@
 프로젝트와 표준 라이브러리에는 마크다운 해석기가 없으므로, 흉내 내기를 그만두고 애매한 모양 자체를 막는다.
 비유하면 위조지폐를 하나하나 감별하는 대신, 정해진 규격의 종이만 받는 것이다.
 
-1. 문서 전체: 줄은 마크다운처럼 `\n`·`\r`에서만 나누고, U+2028 같은 다른 구분 문자는 쓰지 않는다.
-   HTML 주석과 줄 맨 앞 HTML 태그를 쓰지 않는다. 코드 블록 펜스(```·~~~ 줄)는 줄 맨 앞에서만 열고 닫으며,
-   여는 줄의 꼬리표에 `·~를 넣지 않고, 끝까지 닫는다. 그러면 「코드 블록 밖 줄」이 곧 화면에 보이는 줄이 된다.
-2. `## 접근성` 구역(다음 `#`·`##` 제목 앞까지): 빈 줄, `###`~`######` 소제목, `- ` 목록 줄, 기호로 시작하지 않는 문단 줄만 둔다.
-   코드 블록·들여쓴 줄·인용·`*`·번호 목록·표·밑줄 제목·구분선·HTML 태그는 막는다. 목록 줄 바로 아래 문단 줄도 막는다
-   (앞 항목에 이어 붙어 규칙 뜻이 바뀐다). 하위 절은 다음 제목에서 끝나며, 규칙 줄은 그 안에 글자 그대로 한 번씩 있어야 한다.
-3. 중복: 원문 전체를 정규화(문자 참조 풀기, 태그 지우기, 글자·숫자만 남기기)한 뒤 규칙 본문을 센다.
-   글머리를 바꾸거나 인용 여러 줄로 나누거나 주석·태그로 쪼개거나 코드 블록에 넣은 복사본도 중복으로 친다.
+1. 문서 전체: 줄은 마크다운처럼 `\\n`·`\\r`에서만 나누고, U+2028 같은 다른 구분 문자는 쓰지 않는다.
+   HTML 주석은 한 줄 안에서 열고 닫는 줄 전체 주석(`<!-- 메모 -->`)만 쓴다. 이 주석은 그 줄만 숨기므로 판정이 어긋나지 않는다.
+   여러 줄 주석과 글 중간의 주석, 줄 맨 앞 HTML 태그는 막는다.
+   코드 블록 펜스(```·~~~ 줄)는 줄 맨 앞에서만 열고 닫으며, 여는 줄의 꼬리표에 `·~를 넣지 않고, 끝까지 닫는다.
+   그러면 「코드 블록·줄 전체 주석이 아닌 줄」이 곧 화면에 보이는 줄이 된다.
+2. `## 접근성` 구역(다음 `#`·`##` 제목 앞까지): 빈 줄, 줄 전체 주석, `###`~`######` 소제목, `- ` 목록 줄,
+   기호로 시작하지 않는 문단 줄만 둔다. 코드 블록·들여쓴 줄·인용·`*`·번호 목록·표·밑줄 제목·구분선·HTML 태그는 막는다.
+   목록 줄 바로 아래 문단 줄도 막는다(앞 항목에 이어 붙어 규칙 뜻이 바뀐다).
+   하위 절은 다음 제목에서 끝나며, 규칙 줄은 그 안에 보이는 줄로 글자 그대로 한 번씩 있어야 한다.
+3. 중복: 원문 전체를 정규화한 뒤 규칙 본문을 센다. 정규화는 링크 주소·참조 이름 지우기, 문자 참조 풀기,
+   태그·주석 지우기, 글자·숫자만 남기기 순서다. 글머리를 바꾸거나 링크를 걸거나 인용 여러 줄로 나누거나
+   주석·태그로 쪼개거나 코드 블록에 넣은 복사본도 중복으로 친다. 줄 전체 주석 안의 복사본은 보이지 않으므로 세지 않는다.
 
 판정이 틀리면 늘 엄격한 쪽(실패)으로 틀리게 했다. 코드 블록 안의 `<!--`·`## `은 예문이라 막지 않는다(#230).
 `discover -s api/tests`에서 모듈 경로가 달라지므로 도우미는 다른 테스트 모듈에서 가져오지 않는다.
@@ -33,6 +37,9 @@ UI_NOTES = Path(__file__).resolve().parents[2] / "web" / "docs" / "UI_NOTES.md"
 PARENT_HEADING = "## 접근성"
 SECTION_HEADING = "### 동작 줄이기 설정 변경"
 
+# 줄 종류. 코드 블록(펜스 줄 포함)과 줄 전체 주석은 화면에 보이는 글로 치지 않는다.
+TEXT, FENCE, COMMENT = "text", "fence", "comment"
+
 HEADING = re.compile(r"#{1,6}(?:[ \t]|$)")
 PARENT_END = re.compile(r"#{1,2}(?:[ \t]|$)")
 SUBHEADING = re.compile(r"#{3,6} \S.*")
@@ -40,6 +47,8 @@ SUBHEADING = re.compile(r"#{3,6} \S.*")
 FENCE_OPEN = re.compile(r"(`{3,}|~{3,})[^`~]*")
 # 들여쓰기·목록·인용 표시 뒤의 펜스. 목록 안 코드 블록인지 애매하므로 문서 어디서든 막는다.
 FENCE_LIKE = re.compile(r"[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*(?:`{3,}|~{3,})")
+# 한 줄 안에서 열고 닫는 줄 전체 주석. 마크다운은 이 줄만 HTML 블록으로 숨긴다.
+WHOLE_COMMENT = re.compile(r"<!--(?:(?!-->).)*-->")
 # 줄 맨 앞 HTML 태그. `<details>`·`<script>`처럼 뒤 글을 접거나 숨길 수 있다.
 HTML_LINE = re.compile(r"[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*<[A-Za-z/!?]")
 # 구역 안에서 허용하는 목록 줄과 문단 줄.
@@ -47,9 +56,13 @@ LIST_ITEM = re.compile(r"- (?![ \t>#<|]|[-*+](?:[ \t]|$)|\d{1,9}[.)](?:[ \t]|$)|
 PARAGRAPH = re.compile(r"(?![ \t>#<|=~*_+-]|\d{1,9}[.)](?:[ \t]|$)|`{3})\S")
 INLINE_FORBIDDEN = re.compile(r"<[A-Za-z/!?]|\|")
 # 마크다운의 줄 끝은 `\r\n`·`\r`·`\n`뿐이다. 다른 줄·문단 구분 문자는 판정이 어긋나므로 막는다.
+# 보이지 않는 문자를 소스에 직접 넣지 않도록 코드값으로 만든다.
 LINE_BREAK = re.compile(r"\r\n|\r|\n")
-OTHER_SEPARATOR = re.compile("[\x0b\x0c\x1c-\x1e\x85  ]")
-# 정규화에 쓰는 표현.
+SEPARATORS = tuple(map(chr, (0x0B, 0x0C, 0x1C, 0x1D, 0x1E, 0x85, 0x2028, 0x2029)))
+OTHER_SEPARATOR = re.compile("[" + "".join(SEPARATORS) + "]")
+ZERO_WIDTH_SPACE = chr(0x200B)
+# 정규화에 쓰는 표현. 링크 주소 `](주소 "제목")`(괄호 한 겹까지)와 참조 이름 `][이름]`은 화면에 보이지 않는다.
+LINK_TARGET = re.compile(r"\]\((?:[^()\n]|\([^()\n]*\))*\)|\]\[[^\]\n]*\]")
 INLINE_TAG = re.compile(r"<[^<>\n]*>")
 
 # 낱말만 보면 「한 번만」을 「여러 번」으로 바꿔도 통과하므로 줄 전체를 비교한다.
@@ -84,7 +97,7 @@ CHAT_VIEW_LINK_LINE = "전환 도중 설정을 켤 때 첫 화면↔채팅 전�
 
 
 def scan(notes):
-    """문서 전체 규칙(1번)을 본다. `(코드 블록 밖인지, 줄 끝 공백을 뗀 줄)` 목록과 문제 목록을 돌려준다."""
+    """문서 전체 규칙(1번)을 본다. `(줄 종류, 줄 끝 공백을 뗀 줄)` 목록과 문제 목록을 돌려준다."""
     items, problems = [], []
     fence = None
     # 교차 검토 재현(#239): `str.splitlines()`는 U+2028 같은 문자에서도 줄을 나누지만 마크다운은 `\n`·`\r`에서만 나눈다.
@@ -98,20 +111,24 @@ def scan(notes):
                 fence = None
             elif re.fullmatch(rf"[ \t]+{re.escape(char)}{{{size},}}", line):
                 problems.append(f"{number}번째 줄: 코드 블록을 닫는 펜스는 줄 맨 앞에 둔다.")
-            items.append((False, line))
+            items.append((FENCE, line))
+            continue
+        # 교차 검토 재현(#239): 규칙과 상관없는 줄 전체 주석은 예전처럼 허용하고, 그 줄만 숨은 줄로 친다.
+        if WHOLE_COMMENT.fullmatch(line):
+            items.append((COMMENT, line))
             continue
         if "<!--" in line or "-->" in line:
-            problems.append(f"{number}번째 줄: HTML 주석은 쓰지 않는다.")
+            problems.append(f"{number}번째 줄: HTML 주석은 한 줄 안에서 열고 닫는 줄 전체 주석으로만 쓴다.")
         if HTML_LINE.match(line):
             problems.append(f"{number}번째 줄: 줄 맨 앞에 HTML 태그를 두지 않는다.")
         opened = FENCE_OPEN.fullmatch(line)
         if opened:
             fence = (opened.group(1)[0], len(opened.group(1)))
-            items.append((False, line))
+            items.append((FENCE, line))
             continue
         if FENCE_LIKE.match(line):
             problems.append(f"{number}번째 줄: 코드 블록 펜스는 줄 맨 앞에서만 연다.")
-        items.append((True, line))
+        items.append((TEXT, line))
     if fence is not None:
         problems.append("닫히지 않은 코드 블록이 있다.")
     return items, problems
@@ -120,10 +137,10 @@ def scan(notes):
 def normalized(text):
     """화면에 같은 글로 보이는 변형을 한 모양으로 맞춘다(3번).
 
-    문자 참조를 풀고 태그를 지운 뒤 글자(L)와 숫자(N)만 남긴다. 기호·공백·보이지 않는 문자·줄 앞 `>`·글머리를
-    하나씩 따지면 빠지는 모양이 생기므로(#239 교차 검토) 아예 비교에서 뺀다.
+    링크 주소와 참조 이름을 지우고(#239 교차 검토), 문자 참조를 풀고 태그와 한 줄 주석을 지운 뒤 글자(L)와 숫자(N)만 남긴다.
+    기호·공백·보이지 않는 문자·줄 앞 `>`·글머리를 하나씩 따지면 빠지는 모양이 생기므로 아예 비교에서 뺀다.
     """
-    text = INLINE_TAG.sub("", html.unescape(text))
+    text = INLINE_TAG.sub("", html.unescape(LINK_TARGET.sub("]", text)))
     return "".join(char for char in text if unicodedata.category(char)[0] in "LN")
 
 
@@ -137,13 +154,13 @@ def duplicate_problems(notes, lines):
 
 
 def block_from(items, heading):
-    """코드 블록 밖 `heading` 줄 다음부터 다음 `#`·`##` 제목 앞까지. 제목이 한 번이 아니면 None."""
-    starts = [index for index, (is_text, line) in enumerate(items) if is_text and line == heading]
+    """보이는 `heading` 줄 다음부터 다음 보이는 `#`·`##` 제목 앞까지. 제목이 한 번이 아니면 None."""
+    starts = [index for index, (kind, line) in enumerate(items) if kind == TEXT and line == heading]
     if len(starts) != 1:
         return None
     start = starts[0]
     end = next(
-        (index for index in range(start + 1, len(items)) if items[index][0] and PARENT_END.match(items[index][1])),
+        (index for index in range(start + 1, len(items)) if items[index][0] == TEXT and PARENT_END.match(items[index][1])),
         len(items),
     )
     return items[start + 1 : end]
@@ -153,10 +170,10 @@ def shape_problems(region):
     """`## 접근성` 구역의 줄 모양(2번)을 본다."""
     problems = []
     previous = ""
-    for is_text, line in region:
-        if not is_text:
+    for kind, line in region:
+        if kind == FENCE:
             problems.append(f"{PARENT_HEADING!r} 구역에는 코드 블록을 두지 않는다: {line[:20]!r}")
-        elif not line or LIST_ITEM.match(line):
+        elif kind == COMMENT or not line or LIST_ITEM.match(line):
             pass
         elif HEADING.match(line):
             if not SUBHEADING.fullmatch(line):
@@ -166,9 +183,10 @@ def shape_problems(region):
                 problems.append(f"목록 줄 바로 아래 문단 줄은 앞 항목에 붙는다: {line[:20]!r}")
         else:
             problems.append(f"{PARENT_HEADING!r} 구역에 허용하지 않는 줄 모양: {line[:20]!r}")
-        if is_text and INLINE_FORBIDDEN.search(line):
+        if kind == TEXT and INLINE_FORBIDDEN.search(line):
             problems.append(f"{PARENT_HEADING!r} 구역에는 HTML 태그나 표 기호를 쓰지 않는다: {line[:20]!r}")
-        previous = line if is_text else ""
+        # 줄 전체 주석은 HTML 블록이라 앞 목록을 닫는다. 그 뒤 문단 줄은 앞 항목에 붙지 않는다.
+        previous = line if kind == TEXT else ""
     return problems
 
 
@@ -178,15 +196,18 @@ def reduced_motion_doc_problems(notes):
     region = block_from(items, PARENT_HEADING)
     if region is None:
         return problems + [f"{PARENT_HEADING!r} 제목이 문서에 한 번 있어야 한다."]
-    if sum(1 for is_text, line in items if is_text and line == SECTION_HEADING) != 1:
+    if sum(1 for kind, line in items if kind == TEXT and line == SECTION_HEADING) != 1:
         return problems + [f"{SECTION_HEADING!r} 제목이 문서에 한 번 있어야 한다."]
     problems += shape_problems(region)
-    starts = [index for index, (is_text, line) in enumerate(region) if is_text and line == SECTION_HEADING]
+    starts = [index for index, (kind, line) in enumerate(region) if kind == TEXT and line == SECTION_HEADING]
     if not starts:
         return problems + [f"{SECTION_HEADING!r} 절이 {PARENT_HEADING!r} 안에 있어야 한다."]
     start = starts[0]
-    end = next((index for index in range(start + 1, len(region)) if region[index][0] and HEADING.match(region[index][1])), len(region))
-    section = [line for is_text, line in region[start + 1 : end] if is_text]
+    end = next(
+        (index for index in range(start + 1, len(region)) if region[index][0] == TEXT and HEADING.match(region[index][1])),
+        len(region),
+    )
+    section = [line for kind, line in region[start + 1 : end] if kind == TEXT]
     problems += [f"{SECTION_HEADING!r}에 규칙 줄 {rule!r}이(가) 한 번 있어야 한다." for rule in RULE_LINES if section.count(rule) != 1]
     if section.count(TARGET_LINE) != 1:
         problems.append(f"{SECTION_HEADING!r}에 적용 대상 문장이 한 번 있어야 한다.")
@@ -194,12 +215,12 @@ def reduced_motion_doc_problems(notes):
 
 
 def chat_view_link_problems(notes):
-    """#88 절에 안내 줄이 코드 블록 밖에 한 번 있고, 문서 전체에서도 한 번인지 본다."""
+    """#88 절에 안내 줄이 보이는 줄로 한 번 있고, 문서 전체에서도 한 번인지 본다."""
     items, problems = scan(notes)
     block = block_from(items, CHAT_VIEW_HEADING)
     if block is None:
         return problems + [f"{CHAT_VIEW_HEADING!r} 제목이 문서에 한 번 있어야 한다."]
-    if [line for is_text, line in block if is_text].count(CHAT_VIEW_LINK_LINE) != 1:
+    if [line for kind, line in block if kind == TEXT].count(CHAT_VIEW_LINK_LINE) != 1:
         problems.append(f"{CHAT_VIEW_HEADING!r}에 안내 줄이 한 번 있어야 한다.")
     return problems + duplicate_problems(notes, (CHAT_VIEW_LINK_LINE,))
 
@@ -220,11 +241,20 @@ class ReducedMotionDocTest(unittest.TestCase):
         end = self.notes.index("\n## ", start)
         return self.notes[start : end + 1]
 
+    def before_parent(self, text):
+        return self.replaced(f"{PARENT_HEADING}\n", f"{text}\n{PARENT_HEADING}\n")
+
     def assert_all_fail(self, cases):
         for case, modified in cases.items():
             with self.subTest(case=case):
                 self.assertNotEqual(modified, self.notes)
                 self.assertTrue(reduced_motion_doc_problems(modified))
+
+    def assert_all_pass(self, cases):
+        for case, modified in cases.items():
+            with self.subTest(case=case):
+                self.assertNotEqual(modified, self.notes)
+                self.assertEqual(reduced_motion_doc_problems(modified), [])
 
     # --- 맞는 문서 ---------------------------------------------------------------------------
 
@@ -236,15 +266,36 @@ class ReducedMotionDocTest(unittest.TestCase):
 
     def test_markup_outside_region_is_allowed(self):
         # 구역 밖 코드 블록 안의 `<!--`·`## ` 예문은 문서를 숨기지 않으므로 막지 않는다(#230).
+        cases = {}
         for fence in ("```", "~~~"):
-            example = f"{fence}html\n<!-- 여는 표식만 있는 예문\n## 예문 제목\n{fence}\n\n"
-            cases = {
-                "상위 절 앞": self.replaced(f"{PARENT_HEADING}\n", f"{example}{PARENT_HEADING}\n"),
-                "문서 끝": f"{self.notes.rstrip()}\n\n{example}",
+            example = f"{fence}html\n<!-- 여는 표식만 있는 예문\n## 예문 제목\n{fence}\n"
+            cases[f"상위 절 앞 {fence}"] = self.before_parent(example)
+            cases[f"문서 끝 {fence}"] = f"{self.notes.rstrip()}\n\n{example}"
+        self.assert_all_pass(cases)
+
+    def test_whole_line_comment_is_allowed(self):
+        # 최신 교차 검토 재현: 규칙과 상관없는 줄 전체 주석은 그 줄만 숨기므로 예전처럼 통과해야 한다.
+        self.assert_all_pass(
+            {
+                "상위 절 앞": self.before_parent("<!-- Example -->\n"),
+                "상위 절 바로 앞 빈 줄 없이": self.replaced(f"{PARENT_HEADING}\n", f"<!-- Example -->\n{PARENT_HEADING}\n"),
+                "하위 절 안": self.replaced(f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n<!-- 메모 -->\n"),
+                "규칙 줄 사이": self.replaced(f"{RULE_LINES[0]}\n", f"{RULE_LINES[0]}\n<!-- 메모 -->\n"),
+                "문서 끝": f"{self.notes.rstrip()}\n\n<!-- 메모 -->\n",
+                "펜스 모양 글이 든 주석": self.before_parent("<!-- ``` -->\n"),
             }
-            for case, modified in cases.items():
-                with self.subTest(fence=fence, case=case):
-                    self.assertEqual(reduced_motion_doc_problems(modified), [])
+        )
+
+    def test_copy_in_whole_line_comment_is_not_duplicate(self):
+        # 줄 전체 주석은 화면에 보이지 않으므로, 그 안의 복사본은 중복이 아니다. 정규화가 주석을 통째로 지운다.
+        targets = ("## 채팅 화면과 가운데 축 (#88)\n", "## 시연 화면 검증 기록 (2026-11-14)\n")
+        self.assert_all_pass(
+            {
+                f"{target.strip()[:12]} {line[:12]}": self.replaced(target, f"{target}\n<!-- {line} -->\n")
+                for target in targets
+                for line in (*RULE_LINES, TARGET_LINE)
+            }
+        )
 
     # --- 규칙 줄 삭제·중복·뜻 바꿈 ----------------------------------------------------------
 
@@ -293,6 +344,7 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "다른 절 제목과 같은 이름": self.replaced(f"{SECTION_HEADING}\n", "### 동작 줄이기\n"),
                 "하위 절 제목 중복": self.replaced(f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n{SECTION_HEADING}\n"),
                 "하위 절 제목 들여씀": self.replaced(f"{SECTION_HEADING}\n", f" {SECTION_HEADING}\n"),
+                "하위 절 제목 주석": self.replaced(f"{SECTION_HEADING}\n", f"<!-- {SECTION_HEADING} -->\n"),
                 "상위 절 제목 삭제": self.replaced(f"{PARENT_HEADING}\n", "## 접근 방식\n"),
                 "상위 절 제목 중복": self.replaced(f"{PARENT_HEADING}\n", f"{PARENT_HEADING}\n\n{PARENT_HEADING}\n"),
                 "절 통째 삭제": self.replaced(self.section_text(), ""),
@@ -343,6 +395,7 @@ class ReducedMotionDocTest(unittest.TestCase):
         for line in (*RULE_LINES, TARGET_LINE):
             body = body_of(line)
             middle = body.index(" ")
+            head, tail = body[:middle], body[middle:]
             variants = {
                 "그대로": line,
                 "끝 공백": f"{line} ",
@@ -355,16 +408,20 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "괄호 번호 글머리": f"2) {body}",
                 "인용 목록": f"> - {body}",
                 "굵게": f"- **{body}**",
-                "줄 바꿈": f"- {body[:middle]}\n  {body[middle + 1:]}",
-                # 최신 교차 검토 재현: 인용 목록을 두 줄로 나눠 둘째 줄 앞에도 `>`를 둔다.
-                "인용 이어진 줄": f"> - {body[:middle]}\n>   {body[middle + 1:]}",
-                "인용 이어진 줄 붙임": f"> - {body[:middle]}\n>{body[middle + 1:]}",
-                # 최신 교차 검토 재현: 복사본 중간에 빈 주석을 끼운다.
-                "주석으로 쪼갬": f"- {body[:middle]} <!-- -->{body[middle:]}",
-                "태그로 쪼갬": f"- {body[:middle]} <span></span>{body[middle:]}",
-                "보이지 않는 문자": f"- {body[:middle]} ​{body[middle + 1:]}",
+                "줄 바꿈": f"- {head}\n {tail}",
+                # 교차 검토 재현: 인용 목록을 두 줄로 나눠 둘째 줄 앞에도 `>`를 둔다.
+                "인용 이어진 줄": f"> - {head}\n>  {tail}",
+                "인용 이어진 줄 붙임": f"> - {head}\n>{tail.lstrip()}",
+                # 교차 검토 재현: 복사본 중간에 빈 주석을 끼운다.
+                "주석으로 쪼갬": f"- {head} <!-- -->{tail}",
+                "태그로 쪼갬": f"- {head} <span></span>{tail}",
+                "보이지 않는 문자": f"- {head} {ZERO_WIDTH_SPACE}{tail.lstrip()}",
                 "문자 참조": f"- &#{ord(body[0])};{body[1:]}",
-                "한 줄 주석": f"<!-- {line} -->",
+                # 최신 교차 검토 재현: 첫 단어에 링크를 건다. 주소 글자는 화면에 보이지 않는다.
+                "링크": f"- [{head}](https://example.invalid/){tail}",
+                "제목 든 링크": f'- [{head}](https://example.invalid/ "제목"){tail}',
+                "괄호 든 링크": f"- [{head}](https://example.invalid/a_(b)){tail}",
+                "참조 링크": f"- [{head}][참조]{tail}",
                 "코드 블록": f"```text\n{line}\n```",
                 "인용 코드 블록": f"> ```text\n> {line}\n> ```",
                 # 교차 검토 재현: 인용 안 펜스 뒤 빈 줄 다음에 `>` 없이 복사한다.
@@ -391,18 +448,19 @@ class ReducedMotionDocTest(unittest.TestCase):
         }
         for rule in RULE_LINES:
             wrappers = {
-                "한 줄 주석": f"<!-- {rule} -->\n",
+                "줄 전체 주석": f"<!-- {rule} -->\n",
                 "한 줄 코드 블록": f"```\n{rule}\n```\n",
                 "블록 안 여는 펜스 모양 줄": f"```text\n```text\n{rule}\n```\n",
                 "블록 안 들여쓴 펜스 줄": f"```text\n    ```\n{rule}\n```\n",
-                "예문 블록 뒤 한 줄 주석": f"```html\n<!--\n```\n<!-- {rule} -->\n",
+                "예문 블록 뒤 줄 전체 주석": f"```html\n<!--\n```\n<!-- {rule} -->\n",
                 "주석 안 펜스 뒤": f"<!--\n```\n{rule}\n-->\n",
+                "주석 뒤에 붙인 규칙": f"<!-- 메모 --> {rule}\n",
                 "목록 안 코드 블록": f"- ```text\n  {rule}\n  ```\n",
                 "번호 목록 안 코드 블록": f"1. ```\n   {rule}\n   ```\n",
                 "인용 안 코드 블록": f"> ```\n> {rule}\n> ```\n",
                 # 교차 검토 재현: 목록 아래 네 칸 들여쓴 펜스.
                 "목록 아래 네 칸 펜스": f"- Example\n\n    ```text\n  {rule}\n    ```\n",
-                # 최신 교차 검토 재현: 한 칸 들여쓴 펜스가 목록 밖에서 새 코드 블록을 연다.
+                # 교차 검토 재현: 한 칸 들여쓴 펜스가 목록 밖에서 새 코드 블록을 연다.
                 "한 칸 들여쓴 펜스": f"- ```text\n  Example\n ```\n{rule}\n",
                 "접는 HTML 블록": f"<details>\n\n{rule}\n\n</details>\n",
                 "스크립트 블록": f"<script>\n{rule}\n</script>\n",
@@ -418,7 +476,8 @@ class ReducedMotionDocTest(unittest.TestCase):
         snippets = {
             "코드 예시": "```text\n## 예문 제목\n```\n",
             "코드 예시 속 주석 표식": "```html\n<!-- 예문\n```\n",
-            "주석 메모": "<!-- 메모 -->\n",
+            "여러 줄 주석": "<!--\n메모\n-->\n",
+            "글 중간 주석": "메모 <!-- 숨김 --> 글\n",
             "구분선": "---\n",
             "밑줄 제목": "Example\n-------\n",
             "들여쓴 제목": " ### 예시\n",
@@ -438,35 +497,35 @@ class ReducedMotionDocTest(unittest.TestCase):
 
     def test_hidden_markup_anywhere_fails(self):
         # 구역 밖이라도 뒤 글 전체를 숨기거나 판정을 어긋나게 할 수 있는 모양은 문서 어디서든 막는다.
-        before_parent = lambda text: self.replaced(f"{PARENT_HEADING}\n", f"{text}\n{PARENT_HEADING}\n")
         self.assert_all_fail(
             {
-                "상위 절 앞 주석": before_parent("<!-- 메모 -->\n"),
-                "상위 절 앞 주석 속 펜스": before_parent("<!--\n```\n-->\n"),
-                "상위 절 앞 들여쓴 펜스": before_parent("  ```\n예문\n  ```\n"),
-                "상위 절 앞 목록 안 펜스": before_parent("- ```text\n  Example\n ```\n"),
-                "꼬리표에 백틱": before_parent("```a`b\n예문\n```\n"),
-                "들여쓴 닫는 펜스": before_parent("```\n예문\n  ```\n```\n"),
+                "상위 절 앞 여러 줄 주석": self.before_parent("<!--\n메모\n-->\n"),
+                "상위 절 앞 주석 속 펜스": self.before_parent("<!--\n```\n-->\n"),
+                "상위 절 앞 닫히지 않은 주석": self.before_parent("<!-- 메모\n"),
+                "상위 절 앞 주석 뒤 글": self.before_parent("<!-- 메모 --> 글\n"),
+                "상위 절 앞 들여쓴 펜스": self.before_parent("  ```\n예문\n  ```\n"),
+                "상위 절 앞 목록 안 펜스": self.before_parent("- ```text\n  Example\n ```\n"),
+                "꼬리표에 백틱": self.before_parent("```a`b\n예문\n```\n"),
+                "들여쓴 닫는 펜스": self.before_parent("```\n예문\n  ```\n```\n"),
                 "문서 앞 HTML 블록": f"<details>\n\n{self.notes}",
                 "문서 끝 닫히지 않은 코드 블록": f"{self.notes.rstrip()}\n\n```\n예문\n",
             }
         )
 
     def test_unicode_line_separator_fails(self):
-        # 최신 교차 검토 재현: `## 접근성` 앞에 `~~~text` U+2028 `~~~` 한 줄, 다음 `##` 제목 뒤에 `Example` U+2028 `~~~`와
+        # 교차 검토 재현: `## 접근성` 앞에 `~~~text` U+2028 `~~~` 한 줄, 다음 `##` 제목 뒤에 `Example` U+2028 `~~~`와
         # `~~~`를 둔다. 마크다운은 접근성 절 전체를 코드 블록에 넣지만 예전 검사기는 U+2028을 줄 끝으로 읽었다.
+        line_separator = chr(0x2028)
         heading = "## 시연 화면 검증 기록 (2026-11-14)\n"
-        reproduced = self.replaced(f"{PARENT_HEADING}\n", f"~~~text ~~~\n{PARENT_HEADING}\n").replace(
-            heading, f"{heading}Example ~~~\n~~~\n", 1
+        reproduced = self.replaced(f"{PARENT_HEADING}\n", f"~~~text{line_separator}~~~\n{PARENT_HEADING}\n").replace(
+            heading, f"{heading}Example{line_separator}~~~\n~~~\n", 1
         )
         cases = {"재현": reproduced}
-        for separator in (" ", " ", "\x0b", "\x0c", "\x85", "\x1c", "\x1d", "\x1e"):
+        for separator in SEPARATORS:
             cases[f"구분 문자 {ord(separator):04X}"] = self.replaced(
                 f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n메모{separator}### 숨은 제목\n"
             )
-            cases[f"구역 밖 구분 문자 {ord(separator):04X}"] = self.replaced(
-                f"{PARENT_HEADING}\n", f"메모{separator}예문\n\n{PARENT_HEADING}\n"
-            )
+            cases[f"구역 밖 구분 문자 {ord(separator):04X}"] = self.before_parent(f"메모{separator}예문\n")
         self.assert_all_fail(cases)
 
     def test_crlf_document_still_passes(self):
@@ -479,12 +538,19 @@ class ReducedMotionDocTest(unittest.TestCase):
 
     def test_chat_view_link_missing_or_hidden_fails(self):
         link = CHAT_VIEW_LINK_LINE
+        head, tail = link.split(" ", 1)
         cases = {
             "삭제": self.replaced(f"{link}\n", ""),
             "중복": self.replaced(f"{link}\n", f"{link}\n{link}\n"),
             "주석": self.replaced(f"{link}\n", f"<!-- {link} -->\n"),
             "코드 블록": self.replaced(f"{link}\n", f"```\n{link}\n```\n"),
-            "다른 절에 복사": self.replaced("## 시연 화면 검증 기록 (2026-11-14)\n", f"## 시연 화면 검증 기록 (2026-11-14)\n\n* {link}\n"),
+            "다른 절에 복사": self.replaced(
+                "## 시연 화면 검증 기록 (2026-11-14)\n", f"## 시연 화면 검증 기록 (2026-11-14)\n\n* {link}\n"
+            ),
+            "다른 절에 링크 건 복사": self.replaced(
+                "## 시연 화면 검증 기록 (2026-11-14)\n",
+                f"## 시연 화면 검증 기록 (2026-11-14)\n\n[{head}](https://example.invalid/) {tail}\n",
+            ),
         }
         for case, modified in cases.items():
             with self.subTest(case=case):
