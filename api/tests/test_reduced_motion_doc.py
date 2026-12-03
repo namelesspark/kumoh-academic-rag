@@ -12,8 +12,11 @@
 1. 숨은 줄: 공용 도우미의 `block_lines`로 최상위 코드 블록과 HTML 블록(주석 포함)을 찾는다. 줄은 `split_lines`로
    CommonMark 줄 끝(LF·CRLF·CR)에서만 나눈다. HTML 주석 블록 가운데 마지막 줄이 `-->`로 끝나는 것만 「주석」으로 치고,
    `-->` 뒤에 글이 남는 블록은 그 글이 화면에 보이므로 일반 HTML 블록으로 친다.
-2. 제목: 숨지 않은 줄에서 들여쓰기·인용 `>`·글머리를 뗀 뒤 `#` 제목을 찾고, 밑줄 제목(문단 바로 아래 `=`·`-`만 있는 줄)은
-   그 위 문단 첫 줄을 1·2단계 경계로 센다. 목록·인용 안 제목까지 세면 절이 짧아지는 쪽(실패 쪽)으로만 틀린다.
+   문단 중간에서 연 주석(`글 <!--`)이 `-->`까지 덮는 같은 문단의 뒤 줄도 숨은 줄로 친다. 코드 조각 안의 표식은 글자다.
+2. 제목: 절 경계와 「같은 제목이 또 있는가」는 숨지 않은 줄에서 들여쓰기·인용 `>`·글머리를 뗀 넉넉한 기준으로 센다.
+   목록·인용 안 제목까지 세면 절이 짧아지거나 제목이 겹치는 쪽(실패 쪽)으로만 틀린다. 반면 찾는 제목 자체는
+   공백 세 칸 이하 들여쓰기에서만 인정한다. 공백 네 칸·탭 들여쓰기는 코드 블록이나 문단 이어 쓰기라 제목이 아니다.
+   밑줄 제목(문단 바로 아래 `=`·`-`만 있는 줄)은 그 위 문단 첫 줄을 1·2단계 경계로 센다.
 3. `## 접근성` 구역(다음 1·2단계 경계 앞까지): 빈 줄, 코드 블록·주석(예문), `###`~`######` 소제목, `- ` 목록 줄,
    기호로 시작하지 않는 문단 줄만 둔다. 주석이 아닌 HTML 블록, 들여쓴 줄, 인용, `*`·번호 목록, 표, 밑줄 제목, 구분선은 막는다.
    글 줄은 공용 도우미의 `inline_problem`으로 코드 조각 밖 `[`·`]`·`<`·`\\`를 막아 링크·HTML·이스케이프가 끼지 않게 한다.
@@ -21,7 +24,8 @@
    규칙 줄은 그 안에 보이는 줄로 글자 그대로 한 번씩 있어야 한다.
 4. 중복: 주석을 뺀 원문(코드 블록 포함)에서 규칙 본문을 센다. 두 가지 정규화로 각각 세어 큰 쪽을 쓴다.
    - `plain`: 문자 참조만 풀고 한글 음절만 남긴다. 영문·기호로 된 숨은 조각(주소, 태그, 강조 기호, 글머리)은 저절로 빠진다.
-   - `normalized`: 명세 순서(주소 → 공백 뒤 제목 → 닫는 괄호)로 읽어 형식이 맞는 링크 꼬리와 참조 이름, 태그를 지운 뒤
+   - `normalized`: 주석을 `-->`까지(여러 줄 포함) 먼저 지우고, 명세 순서(주소 → 공백 뒤 제목 → 닫는 괄호)로 읽어
+     형식이 맞는 링크 꼬리와 참조 이름, 태그를 지운 뒤
      한글 음절만 남긴다. 한글 주소·제목을 끼운 복사본을 잡는다.
    지우기는 복사본을 더 찾는 데만 쓰이고, 덜 찾게 만들지는 못한다. 주석 안 복사본은 보이지 않으므로 세지 않는다.
 """
@@ -39,7 +43,8 @@ PARENT_HEADING = "## 접근성"
 SECTION_HEADING = "### 동작 줄이기 설정 변경"
 
 # 줄 종류. 코드 블록과 주석은 예문으로 건너뛰고, 주석이 아닌 HTML 블록은 구역 안에서 막는다.
-TEXT, FENCE, COMMENT, HTML = "text", "fence", "comment", "html"
+# INLINE은 문단 중간에서 연 주석(`글 <!--`)이 덮은 줄이다. 보이는 줄로 치지 않지만 중복은 센다.
+TEXT, FENCE, COMMENT, HTML, INLINE = "text", "fence", "comment", "html", "inline"
 
 HEADING = re.compile(r"(#{1,6})(?:[ \t]|$)")
 # 제목을 찾을 때 떼어 낼 앞부분(들여쓰기·인용 `>`·글머리).
@@ -51,7 +56,11 @@ LIST_ITEM = re.compile(r"- (?![ \t>#<|]|[-*+](?:[ \t]|$)|\d{1,9}[.)](?:[ \t]|$)|
 PARAGRAPH = re.compile(r"(?![ \t>#<|=~*_+-]|\d{1,9}[.)](?:[ \t]|$)|`{3})\S")
 # 정규화에 쓰는 표현. 참조 이름 `][이름]`과 태그는 화면에 보이지 않는다.
 REFERENCE_LABEL = re.compile(r"\]\[(?:\\.|[^\]\\\n])*\]")
+# 교차 검토 재현(#239): 주석 안의 `>`에서 태그 지우기가 끊기지 않도록 주석은 `-->`까지(여러 줄 포함) 먼저 지운다.
+INLINE_COMMENT = re.compile(r"<!--.*?-->", re.S)
 INLINE_TAG = re.compile(r"<[^<>\n]*>")
+# 문단 안 주석 표식을 찾을 때 코드 조각(`…`) 안의 표식은 글자이므로 먼저 걷어 낸다.
+CODE_SPAN = re.compile(r"(`+)(.*?[^`])\1(?!`)")
 # 한글 음절(가~힣)과 보이지 않는 문자는 소스에 직접 넣지 않도록 코드값으로 만든다.
 HANGUL_FIRST, HANGUL_LAST = chr(0xAC00), chr(0xD7A3)
 NOT_HANGUL = re.compile(f"[^{HANGUL_FIRST}-{HANGUL_LAST}]+")
@@ -110,7 +119,34 @@ def classify(notes):
             index = last + 1
             continue
         index += 1
+    # 교차 검토 재현(#239): `Example <!--`처럼 문단 중간에서 연 주석은 `-->`까지 같은 문단의 뒤 줄을 숨긴다.
+    # 주석 안에서 시작한 줄은 통째로 숨은 줄로 친다(보이는 줄로 세지 않는 쪽, 곧 실패 쪽으로 틀린다).
+    # 문단은 빈 줄과 블록에서 끝나며, 닫히지 않은 표식은 거기서 접는다.
+    inside = False
+    for index, line in enumerate(lines):
+        if kinds[index] != TEXT or is_blank(line):
+            inside = False
+            continue
+        if inside:
+            kinds[index] = INLINE
+        inside = inline_comment_open(line, inside)
     return [(kind, line.rstrip(" \t")) for kind, line in zip(kinds, lines)]
+
+
+def inline_comment_open(line, inside):
+    """줄 끝에서 문단 안 주석이 열려 있는지. 코드 조각 안의 표식은 무시한다."""
+    rest = CODE_SPAN.sub("", line)
+    while True:
+        if inside:
+            close = rest.find("-->")
+            if close < 0:
+                return True
+            rest, inside = rest[close + 3 :], False
+        else:
+            opening = rest.find("<!--")
+            if opening < 0:
+                return False
+            rest, inside = rest[opening + 4 :], True
 
 
 # --- 2. 제목 -----------------------------------------------------------------------------------
@@ -140,12 +176,25 @@ def boundaries(items):
     return found
 
 
-def block_from(items, marks, heading):
-    """(제목 줄 번호, 끝 줄 번호). 보이는 `heading` 제목이 한 번이 아니면 None. 끝은 다음 1·2단계 경계다."""
-    starts = [index for index, (kind, line) in enumerate(items) if kind == TEXT and heading_part(line) == heading]
-    if len(starts) != 1:
+def heading_index(items, heading):
+    """`heading` 제목의 줄 번호. 없거나 두 번 이상이거나 진짜 제목이 아니면 None.
+
+    같은 제목이 또 있는지는 들여쓰기·인용·글머리를 뗀 넉넉한 기준으로 센다(많이 세면 실패 쪽).
+    그 하나가 진짜 제목인지는 공백 세 칸 이하 들여쓰기에서만 인정한다. 교차 검토 재현(#239):
+    공백 네 칸 들여쓴 줄은 코드 블록이나 문단 이어 쓰기라 제목이 아니다.
+    """
+    found = [index for index, (kind, line) in enumerate(items) if kind == TEXT and heading_part(line) == heading]
+    if len(found) != 1:
         return None
-    start = starts[0]
+    line = items[found[0]][1]
+    return found[0] if indent_columns(line) <= 3 and line.lstrip(" ") == heading else None
+
+
+def block_from(items, marks, heading):
+    """(제목 줄 번호, 끝 줄 번호). `heading` 제목이 없으면 None. 끝은 다음 1·2단계 경계다."""
+    start = heading_index(items, heading)
+    if start is None:
+        return None
     end = min((index for index, level in marks.items() if index > start and level <= 2), default=len(items))
     return start, end
 
@@ -268,6 +317,7 @@ def plain(text):
 
 def normalized(text):
     """링크 꼬리·참조 이름·태그를 지운 뒤 한글 음절만 남긴다."""
+    text = INLINE_COMMENT.sub("", text)
     return plain(INLINE_TAG.sub("", REFERENCE_LABEL.sub("]", strip_link_targets(text))))
 
 
@@ -296,14 +346,13 @@ def reduced_motion_doc_problems(notes):
     block = block_from(items, marks, PARENT_HEADING)
     if block is None:
         return [f"{PARENT_HEADING!r} 제목이 숨지 않은 줄로 한 번 있어야 한다."]
-    if sum(1 for kind, line in items if kind == TEXT and heading_part(line) == SECTION_HEADING) != 1:
+    start = heading_index(items, SECTION_HEADING)
+    if start is None:
         return [f"{SECTION_HEADING!r} 제목이 숨지 않은 줄로 한 번 있어야 한다."]
     parent, end = block
     problems = shape_problems(items[parent + 1 : end])
-    starts = [index for index in range(parent + 1, end) if items[index][0] == TEXT and heading_part(items[index][1]) == SECTION_HEADING]
-    if not starts:
+    if not parent < start < end:
         return problems + [f"{SECTION_HEADING!r} 절이 {PARENT_HEADING!r} 안에 있어야 한다."]
-    start = starts[0]
     section_end = min((index for index in marks if start < index < end), default=end)
     section = [line for kind, line in items[start + 1 : section_end] if kind == TEXT]
     problems += [f"{SECTION_HEADING!r}에 규칙 줄 {rule!r}이(가) 한 번 있어야 한다." for rule in RULE_LINES if section.count(rule) != 1]
@@ -363,6 +412,20 @@ class ReducedMotionDocTest(unittest.TestCase):
 
     def test_chat_view_section_links_to_rules(self):
         self.assertEqual(chat_view_link_problems(self.notes), [])
+
+    def test_chat_view_link_survives_harmless_markup(self):
+        # 코드 조각 안의 `<!--`는 글자이고, 한 줄 안에서 닫힌 문장 속 주석은 뒤 줄을 숨기지 않는다.
+        # 공백 세 칸까지 들여쓴 제목은 마크다운도 제목으로 본다.
+        link = CHAT_VIEW_LINK_LINE
+        cases = {
+            "앞 줄 코드 조각 속 주석 표식": self.notes.replace(f"{link}\n", f"`<!--` 표식은 예문이다.\n{link}\n", 1),
+            "앞 줄에서 닫힌 문장 속 주석": self.notes.replace(f"{link}\n", f"메모 <!-- 숨김 --> 글\n{link}\n", 1),
+            "제목 세 칸 들여씀": self.notes.replace(f"{CHAT_VIEW_HEADING}\n", f"   {CHAT_VIEW_HEADING}\n", 1),
+        }
+        for case, modified in cases.items():
+            with self.subTest(case=case):
+                self.assertNotEqual(modified, self.notes)
+                self.assertEqual(chat_view_link_problems(modified), [])
 
     def test_code_block_example_is_allowed(self):
         # 코드 블록 안의 `<!--`·`## ` 예문은 문서를 숨기지 않으므로 막지 않는다(#230).
@@ -487,6 +550,10 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "다른 절 제목과 같은 이름": self.replaced(f"{SECTION_HEADING}\n", "### 동작 줄이기\n"),
                 "하위 절 제목 중복": self.replaced(f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n{SECTION_HEADING}\n"),
                 "하위 절 제목 들여씀": self.replaced(f"{SECTION_HEADING}\n", f" {SECTION_HEADING}\n"),
+                # 공백 네 칸이나 탭으로 들여쓴 줄은 코드 블록이나 문단 이어 쓰기라 제목이 아니다.
+                "하위 절 제목 네 칸 들여씀": self.replaced(f"{SECTION_HEADING}\n", f"    {SECTION_HEADING}\n"),
+                "상위 절 제목 네 칸 들여씀": self.replaced(f"{PARENT_HEADING}\n", f"    {PARENT_HEADING}\n"),
+                "상위 절 제목 탭 들여씀": self.replaced(f"{PARENT_HEADING}\n", f"\t{PARENT_HEADING}\n"),
                 "하위 절 제목 주석": self.replaced(f"{SECTION_HEADING}\n", f"<!-- {SECTION_HEADING} -->\n"),
                 "상위 절 제목 삭제": self.replaced(f"{PARENT_HEADING}\n", "## 접근 방식\n"),
                 "상위 절 제목 중복": self.replaced(f"{PARENT_HEADING}\n", f"{PARENT_HEADING}\n\n{PARENT_HEADING}\n"),
@@ -563,6 +630,9 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "인용 이어진 줄": f"> - {head}\n>  {tail}",
                 "인용 이어진 줄 붙임": f"> - {head}\n>{tail.lstrip()}",
                 "주석으로 쪼갬": f"- {head} <!-- -->{tail}",
+                # 최신 교차 검토 재현: 주석 안에 `>`가 있어도 주석 전체가 보이지 않는다.
+                "꺾쇠 든 주석으로 쪼갬": f"- {head} <!-- > 메모 -->{tail}",
+                "여러 줄 문장 속 주석으로 쪼갬": f"- {head} <!-- 메모\n가나 -->{tail}",
                 "태그로 쪼갬": f"- {head} <span></span>{tail}",
                 "보이지 않는 문자": f"- {head} {ZERO_WIDTH_SPACE}{tail.lstrip()}",
                 "문자 참조": f"- &#{ord(body[0])};{body[1:]}",
@@ -618,6 +688,7 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "예문 블록 뒤 줄 전체 주석": f"```html\n<!--\n```\n<!-- {rule} -->\n",
                 "주석 안 펜스 뒤": f"<!--\n```\n{rule}\n-->\n",
                 "주석 뒤에 붙인 규칙": f"<!-- 메모 --> {rule}\n",
+                "문장 중간에서 연 여러 줄 주석": f"메모 <!--\n{rule}\n-->\n",
                 "목록 안 코드 블록": f"- ```text\n  {rule}\n  ```\n",
                 "번호 목록 안 코드 블록": f"1. ```\n   {rule}\n   ```\n",
                 "인용 안 코드 블록": f"> ```\n> {rule}\n> ```\n",
@@ -686,6 +757,11 @@ class ReducedMotionDocTest(unittest.TestCase):
             "다른 절에 복사": self.replaced(demo, f"{demo}\n* {link}\n"),
             "다른 절에 링크 건 복사": self.replaced(demo, f"{demo}\n[{head}](https://example.invalid/) {tail}\n"),
             "다른 절에 링크 모양 복사": self.replaced(demo, f"{demo}\n- ]({link})\n"),
+            # 최신 교차 검토 재현: 안내 줄 바로 앞 줄 끝에서 연 주석이 바로 뒤 줄에서 닫혀 안내를 숨긴다.
+            "문장 중간에서 연 여러 줄 주석": self.replaced(f"{link}\n", f"Example <!--\n{link}\n-->\n"),
+            # 최신 교차 검토 재현: 공백 네 칸이나 탭으로 들여쓴 #88 제목은 코드 블록이라 제목이 아니다.
+            "제목 네 칸 들여씀": self.replaced(f"{CHAT_VIEW_HEADING}\n", f"    {CHAT_VIEW_HEADING}\n"),
+            "제목 탭 들여씀": self.replaced(f"{CHAT_VIEW_HEADING}\n", f"\t{CHAT_VIEW_HEADING}\n"),
         }
         # 안내 줄 바로 위에 빈 줄로 구분한 제목을 넣으면 안내가 새 절로 넘어간다.
         # 최신 교차 검토 재현: 밑줄로 표시한 제목(`Example` 아래 `-------`)도 같다.
