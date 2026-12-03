@@ -10,7 +10,7 @@
 비유하면 자를 직접 깎지 않고, 다른 팀이 검정을 마친 자를 빌려 쓰는 것이다.
 
 1. 숨은 줄: 공용 도우미의 `block_lines`로 최상위 코드 블록과 HTML 블록(주석 포함)을 찾는다. 줄은 `split_lines`로
-   CommonMark 줄 끝(LF·CRLF·CR)에서만 나눈다. HTML 주석으로 시작하는 블록은 4번의 해석기로 읽어 보이는 글이 하나도
+   CommonMark 줄 끝(LF·CRLF·CR)에서만 나눈다. HTML 주석으로 시작하는 블록은 5번의 해석기로 읽어 태그 사이 글이 하나도
    남지 않을 때만 「주석」으로 친다. `-->` 뒤나 주석 두 개 사이에 글이 남으면 그 글이 화면에 보이므로 일반 HTML 블록이다.
    문단 중간에서 연 주석(`글 <!--`)이 `-->`까지 덮는 같은 문단의 뒤 줄도 숨은 줄로 친다. 코드 조각 안의 표식은 글자다.
    문단 첫머리의 링크 참조 정의(`[이름]: 주소 "제목"`)도 명세 순서(주소 → 선택 제목, 제목은 여러 줄 가능)로 읽어
@@ -24,16 +24,16 @@
    글 줄은 공용 도우미의 `inline_problem`으로 코드 조각 밖 `[`·`]`·`<`·`\\`를 막아 링크·HTML·이스케이프가 끼지 않게 한다.
    목록 줄 바로 아래 문단 줄도 막는다(앞 항목에 이어 붙어 규칙 뜻이 바뀐다). 하위 절은 다음 경계에서 끝나며,
    규칙 줄은 그 안에 보이는 줄로 글자 그대로 한 번씩 있어야 한다.
-4. 보이는 글: 문장 속 HTML(태그, 속성값, 주석, 문자 참조)은 표준 라이브러리 `html.parser.HTMLParser`로 문단마다 읽어
-   태그 사이 글만 화면에 보이는 글로 친다(교차 검토 재현 #239: 정규식은 속성값 따옴표 안 `>`나 여러 줄 속성값에서 어긋났다).
-   script·style·template 요소와 `hidden` 속성, `display:none`·`visibility:hidden` 스타일 요소의 내용은 뺀다. 코드 조각 안 글은 그대로 둔다.
-   규칙 줄과 안내 줄은 숨지 않은 줄로 한 번 있고, 그 글이 자기 문단의 보이는 글에 그대로 들어 있어야 한다.
-5. 중복: 주석·참조 정의를 뺀 문단마다 보이는 글(코드 블록은 원문)을 NFKC로 정규화해 조합형 자모를 음절로 합친 뒤(#239),
-   한글 음절로 규칙 본문을 센다. 두 방식으로 세어 큰 쪽을 쓴다.
-   - 그대로: 영문·기호로 된 숨은 조각(주소, 강조 기호, 글머리, 인용 표시)은 한글만 남기며 빠진다.
-   - 링크 꼬리 제거: 명세 순서(주소 → 공백 뒤 제목 → 닫는 괄호)로 읽어 형식이 맞는 링크 꼬리와 참조 이름을 먼저 지운다.
-     한글 주소·제목을 끼운 복사본을 잡는다.
-   지우기는 복사본을 더 찾는 데만 쓰이고, 덜 찾게 만들지는 못한다. 주석·숨긴 요소·속성값 안 복사본은 보이지 않으므로 세지 않는다.
+문장 속 문법(링크 제목, 속성값, CSS로 숨긴 요소, 문장 속 주석 …)은 글을 가리는 방법이 끝없이 나와, 「보이는가」를
+검사기가 직접 판단하지 않는다(#239 교차 검토). 대신 판정 방향마다 틀려도 안전한 쪽을 고른다.
+
+4. 존재(모르면 숨은 것): 규칙 줄과 안내 줄은 숨지 않은 줄로 한 번 있어야 하고, 그 줄이 든 문단 전체가
+   공용 도우미의 `inline_problem` 기준(코드 조각 밖 `[`·`]`·`<`·`\\` 금지, 백틱 짝 맞춤)을 지켜야 한다.
+   링크·HTML·주석·이스케이프가 문단에 끼지 못하므로, 그런 문법으로 줄을 가리는 경우는 해석하지 않아도 실패한다.
+5. 중복(모르면 보이는 것): 명세상 글로 그려지지 않는 것만 빼고 센다. 주석 블록·참조 정의 줄, 짝이 되는 `[`가 있는
+   링크의 주소·제목(명세 순서로 읽음)과 참조 이름, 태그·속성값·문장 속 주석(표준 라이브러리 `HTMLParser`)이 여기에 든다.
+   CSS나 `hidden` 속성으로 숨긴 요소, script·style 내용은 판단하지 않고 복사본으로 센다. 코드 블록은 원문 그대로 센다.
+   남은 글은 NFKC로 정규화해 조합형 자모를 합친 뒤 한글 음절만 남겨 비교하고, 문단 사이에는 구분자를 둔다.
 """
 
 import html
@@ -69,8 +69,6 @@ PARAGRAPH = re.compile(r"(?![ \t>#<|=~*_+-]|\d{1,9}[.)](?:[ \t]|$)|`{3})\S")
 REFERENCE_LABEL = re.compile(r"\]\[(?:\\.|[^\]\\\n])*\]")
 # 코드 조각(`…`) 안의 글자는 HTML이 아니라 그대로 보이는 글이다.
 CODE_SPAN = re.compile(r"(`+)(.*?[^`])\1(?!`)")
-# 내용이 화면에 그려지지 않는 요소. 속성 `hidden`과 `display:none`·`visibility:hidden` 스타일도 같이 본다.
-HIDDEN_TAGS = frozenset({"script", "style", "template"})
 # 한글 음절(가~힣)과 보이지 않는 문자는 소스에 직접 넣지 않도록 코드값으로 만든다.
 HANGUL_FIRST, HANGUL_LAST = chr(0xAC00), chr(0xD7A3)
 NOT_HANGUL = re.compile(f"[^{HANGUL_FIRST}-{HANGUL_LAST}]+")
@@ -379,54 +377,56 @@ def link_tail_end(text, index):
     return index + 1 if text.startswith(")", index) else None
 
 
+def has_link_opener(text, close):
+    """`close` 위치의 `]` 앞에 짝이 되는 `[`가 있는지. 없으면 `](…)`는 링크가 아니라 보이는 글이다."""
+    depth = 0
+    for index in range(close - 1, -1, -1):
+        if index and text[index - 1] == "\\":
+            continue
+        if text[index] == "]":
+            depth += 1
+        elif text[index] == "[":
+            if not depth:
+                return True
+            depth -= 1
+    return False
+
+
 def strip_link_targets(text):
-    """형식이 맞는 `](주소 "제목")` 꼬리만 지우고 `]`를 남긴다. 형식이 틀리면 글을 그대로 둔다."""
+    """짝이 되는 `[`가 있고 형식이 맞는 `](주소 "제목")` 꼬리만 지우고 `]`를 남긴다. 아니면 글을 그대로 둔다.
+
+    교차 검토 재현(#239): `- ](규칙)`처럼 여는 대괄호 없는 모양은 링크가 아니므로 지우지 않는다.
+    """
     out, index = [], 0
     while True:
         start = text.find("](", index)
         if start < 0:
             out.append(text[index:])
             return "".join(out)
-        end = link_tail_end(text, start + 2)
+        end = link_tail_end(text, start + 2) if has_link_opener(text, start) else None
         out.append(text[index : start + 1] if end else text[index : start + 2])
         index = end if end else start + 2
 
 
-class VisibleText(HTMLParser):
-    """표준 라이브러리 HTML 해석기로 화면에 그려지는 글(태그 사이 글)만 모은다.
+class MarkupText(HTMLParser):
+    """표준 라이브러리 HTML 해석기로 태그 사이 글만 모은다. 태그·속성값·주석은 빠지고 문자 참조는 풀린다.
 
-    교차 검토가 되풀이된 원인(#239): 문장 속 HTML을 정규식으로 흉내 내면 속성값 따옴표 안의 `>`, 주석 안의 `>`,
-    여러 줄 속성값마다 어긋났다. 해석기는 태그·속성·주석을 나눠 읽고 문자 참조도 풀어 준다.
-    script·style·template 요소와 `hidden` 속성, `display:none`·`visibility:hidden` 스타일 요소의 내용은 뺀다.
+    중복은 「모르면 보이는 것」으로 센다(#239). 명세상 글로 그려지지 않는 태그·속성값·주석만 빼고,
+    CSS나 `hidden` 속성으로 숨긴 요소, script·style 요소의 내용은 판단하지 않고 글로 센다.
+    교차 검토 재현: `display:none;display:inline`처럼 뒤 선언이 숨김을 덮어쓰는 경우를 검사기가 따라가지 않아도 된다.
     """
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.parts, self.hidden = [], []
-
-    def handle_starttag(self, tag, attrs):
-        style = "".join((dict(attrs).get("style") or "").lower().split())
-        hiding = tag in HIDDEN_TAGS or "hidden" in dict(attrs) or "display:none" in style or "visibility:hidden" in style
-        if hiding or self.hidden:
-            self.hidden.append(tag)
-
-    def handle_startendtag(self, tag, attrs):
-        pass
-
-    def handle_endtag(self, tag):
-        # 숨긴 요소 안의 `<br>`처럼 닫는 태그가 없는 요소가 남아 있어도, 같은 이름까지 거슬러 올라가 닫는다.
-        if tag in self.hidden:
-            while self.hidden.pop() != tag:
-                pass
+        self.parts = []
 
     def handle_data(self, data):
-        if not self.hidden:
-            self.parts.append(data)
+        self.parts.append(data)
 
 
 def visible(text):
-    """원문에서 화면에 보이는 글. 코드 조각 안 글은 HTML로 읽지 않도록 이스케이프해 그대로 남긴다."""
-    parser = VisibleText()
+    """원문에서 태그·속성값·주석을 뺀 글. 코드 조각 안 글은 HTML로 읽지 않도록 이스케이프해 그대로 남긴다."""
+    parser = MarkupText()
     parser.feed(CODE_SPAN.sub(lambda found: html.escape(found.group(2)), text))
     parser.close()
     return "".join(parser.parts)
@@ -457,12 +457,17 @@ def paragraph_spans(items):
     return spans
 
 
-def shown_once(items, spans, index):
-    """`index` 줄의 보이는 글이 그 줄이 든 문단의 보이는 글에 그대로 들어 있는지. 속성값·주석 안에 들면 아니다."""
+def plain_paragraph(items, spans, index):
+    """`index` 줄이 든 문단이 문장 속 문법 없이 글만으로 이뤄졌는지.
+
+    존재는 「모르면 숨은 것」으로 판정한다(#239). 링크 제목, 여러 줄 속성값, 숨긴 요소, 문장 속 주석처럼 글을
+    가릴 수 있는 문법이 끝없이 나와 하나씩 해석하지 않는다. 대신 공용 도우미의 `inline_problem` 기준
+    (코드 조각 밖 `[`·`]`·`<`·`\\` 금지, 백틱 짝 맞춤)을 문단 전체에 적용해 그런 문법이 아예 끼지 못하게 한다.
+    #170 절 검사가 같은 기준을 쓴다.
+    """
     for group, start, end in spans:
         if group == "text" and start <= index < end:
-            paragraph = squeeze(visible("\n".join(line for _, line in items[start:end])))
-            return squeeze(visible(items[index][1])) in paragraph
+            return all(kind == TEXT and not inline_problem(line) for kind, line in items[start:end])
     return False
 
 
@@ -471,31 +476,19 @@ def body_of(line):
 
 
 def duplicate_problems(items, lines):
-    """주석을 뺀 문단마다 보이는 글의 한글 음절로 본문을 센다. 두 방식으로 세어 큰 쪽이 2 이상이면 문제로 본다.
+    """문단마다 글로 그려질 수 있는 부분의 한글 음절로 규칙 본문을 세어 2 이상이면 문제로 본다.
 
-    - 그대로: 해석기가 남긴 보이는 글. 영문·기호로 된 숨은 조각(주소, 강조 기호, 글머리)은 한글만 남기며 빠진다.
-    - 링크 꼬리 제거: 명세 순서로 읽어 형식이 맞는 링크 꼬리와 참조 이름을 먼저 지운다. 한글 주소·제목을 끼운 복사본을 잡는다.
-    지우기는 복사본을 더 찾는 데만 쓰이고, 덜 찾게 만들지는 못한다. 문단 사이에는 한글이 아닌 구분자를 두어
-    두 문단에 걸친 글을 하나로 세지 않는다.
+    중복은 「모르면 보이는 것」으로 센다(#239). 명세상 확실히 그려지지 않는 것만 뺀다:
+    주석 블록·참조 정의 줄(`classify`), 짝이 맞는 링크의 주소·제목과 참조 이름, 태그·속성값·문장 속 주석(`visible`).
+    코드 블록은 원문 그대로 센다. 영문·기호(강조 기호, 글머리, 인용 표시)는 한글만 남기며 빠진다.
+    문단 사이에는 한글이 아닌 구분자를 두어 두 문단에 걸친 글을 하나로 세지 않는다.
     """
-    spans = paragraph_spans(items)
-    flats = []
-    for strip in (False, True):
-        parts = []
-        for group, start, end in spans:
-            text = "\n".join(line for _, line in items[start:end])
-            if group == "code":
-                parts.append(hangul(text))
-                continue
-            if strip:
-                text = REFERENCE_LABEL.sub("]", strip_link_targets(text))
-            parts.append(hangul(visible(text)))
-        flats.append("|".join(parts))
-    return [
-        f"문서 전체에 {line[:30]!r}… 글이 한 번만 있어야 한다."
-        for line in lines
-        if max(flat.count(hangul(visible(body_of(line)))) for flat in flats) > 1
-    ]
+    parts = []
+    for group, start, end in paragraph_spans(items):
+        text = "\n".join(line for _, line in items[start:end])
+        parts.append(hangul(text) if group == "code" else hangul(visible(REFERENCE_LABEL.sub("]", strip_link_targets(text)))))
+    flat = "|".join(parts)
+    return [f"문서 전체에 {line[:30]!r}… 글이 한 번만 있어야 한다." for line in lines if flat.count(hangul(visible(body_of(line)))) > 1]
 
 
 # --- 판정 --------------------------------------------------------------------------------------
@@ -518,22 +511,19 @@ def reduced_motion_doc_problems(notes):
     section_end = min((index for index in marks if start < index < end), default=end)
     spans = paragraph_spans(items)
     problems += [
-        f"{SECTION_HEADING!r}에 규칙 줄 {rule!r}이(가) 보이는 글로 한 번 있어야 한다."
+        f"{SECTION_HEADING!r}에 규칙 줄 {rule!r}이(가) 글만으로 된 문단에 한 번 있어야 한다."
         for rule in RULE_LINES
         if not placed_once(items, spans, start + 1, section_end, rule)
     ]
     if not placed_once(items, spans, start + 1, section_end, TARGET_LINE):
-        problems.append(f"{SECTION_HEADING!r}에 적용 대상 문장이 보이는 글로 한 번 있어야 한다.")
+        problems.append(f"{SECTION_HEADING!r}에 적용 대상 문장이 글만으로 된 문단에 한 번 있어야 한다.")
     return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE))
 
 
 def placed_once(items, spans, first, last, wanted):
-    """`first`~`last` 앞 범위에 `wanted`와 같은 숨지 않은 줄이 하나 있고, 그 글이 문단에서 실제로 보이는지.
-
-    교차 검토 재현(#239): 앞뒤 줄의 `<span title="`·`">`처럼 여러 줄에 걸친 속성값 안에 든 줄은 화면에 보이지 않는다.
-    """
+    """`first`~`last` 앞 범위에 `wanted`와 같은 숨지 않은 줄이 하나 있고, 그 줄이 든 문단이 글만으로 이뤄졌는지."""
     found = [index for index in range(first, last) if items[index] == (TEXT, wanted)]
-    return len(found) == 1 and shown_once(items, spans, found[0])
+    return len(found) == 1 and plain_paragraph(items, spans, found[0])
 
 
 def chat_view_link_problems(notes):
@@ -545,7 +535,7 @@ def chat_view_link_problems(notes):
     start, end = block
     problems = []
     if not placed_once(items, paragraph_spans(items), start + 1, end, CHAT_VIEW_LINK_LINE):
-        problems.append(f"{CHAT_VIEW_HEADING!r}에 안내 줄이 보이는 글로 한 번 있어야 한다.")
+        problems.append(f"{CHAT_VIEW_HEADING!r}에 안내 줄이 글만으로 된 문단에 한 번 있어야 한다.")
     return problems + duplicate_problems(items, (CHAT_VIEW_LINK_LINE,))
 
 
@@ -589,12 +579,10 @@ class ReducedMotionDocTest(unittest.TestCase):
         self.assertEqual(chat_view_link_problems(self.notes), [])
 
     def test_chat_view_link_survives_harmless_markup(self):
-        # 코드 조각 안의 `<!--`는 글자이고, 한 줄 안에서 닫힌 문장 속 주석은 뒤 줄을 숨기지 않는다.
-        # 공백 세 칸까지 들여쓴 제목은 마크다운도 제목으로 본다.
+        # 코드 조각 안의 `<!--`는 글자다. 공백 세 칸까지 들여쓴 제목은 마크다운도 제목으로 본다.
         link = CHAT_VIEW_LINK_LINE
         cases = {
             "앞 줄 코드 조각 속 주석 표식": self.notes.replace(f"{link}\n", f"`<!--` 표식은 예문이다.\n{link}\n", 1),
-            "앞 줄에서 닫힌 문장 속 주석": self.notes.replace(f"{link}\n", f"메모 <!-- 숨김 --> 글\n{link}\n", 1),
             "제목 세 칸 들여씀": self.notes.replace(f"{CHAT_VIEW_HEADING}\n", f"   {CHAT_VIEW_HEADING}\n", 1),
         }
         for case, modified in cases.items():
@@ -664,9 +652,25 @@ class ReducedMotionDocTest(unittest.TestCase):
                 self.assertNotEqual(modified, self.notes)
                 self.assertEqual(chat_view_link_problems(modified), [])
 
+    def test_css_hidden_copy_counts_as_duplicate(self):
+        # 중복은 「모르면 보이는 것」으로 센다. CSS·hidden·script로 숨긴 요소는 판단하지 않고 복사본으로 친다.
+        # 최신 교차 검토 재현: `display:none;display:inline`은 뒤 선언이 숨김을 덮어써 실제로 보인다.
+        demo = "## 시연 화면 검증 기록 (2026-11-14)\n"
+        cases = {}
+        for line in (*RULE_LINES, TARGET_LINE):
+            body = body_of(line)
+            for name, wrapped in {
+                "덮어쓴 숨김 스타일": f'- <span style="display:none;display:inline">{body}</span>',
+                "숨김 스타일": f'- <span style="display: none">{body}</span>',
+                "숨김 속성": f"- <span hidden>{body}</span>",
+                "script": f"메모 <script>{body}</script>",
+            }.items():
+                cases[f"{name} {line[:12]}"] = self.replaced(demo, f"{demo}\n{wrapped}\n")
+        self.assert_all_fail(cases)
+
     def test_hidden_copy_is_not_duplicate(self):
-        # 주석과 숨긴 요소는 화면에 보이지 않으므로, 그 안의 복사본은 중복이 아니다.
-        # 최신 교차 검토 재현: 문장 중간 주석 `Example <!-- 규칙 --> Example`도 보이는 규칙을 늘리지 않는다.
+        # 명세상 글로 그려지지 않는 주석·속성값·링크 주소와 제목·참조 정의 안의 복사본은 중복이 아니다.
+        # 교차 검토 재현: 문장 중간 주석 `Example <!-- 규칙 --> Example`도 보이는 규칙을 늘리지 않는다.
         targets = ("## 채팅 화면과 가운데 축 (#88)\n", "## 시연 화면 검증 기록 (2026-11-14)\n")
         cases = {}
         for target in targets:
@@ -675,10 +679,9 @@ class ReducedMotionDocTest(unittest.TestCase):
                     "한 줄 주석": f"<!-- {line} -->",
                     "여러 줄 주석": f"<!--\n{line}\n-->",
                     "문장 중간 주석": f"Example <!-- {line} --> Example",
-                    "숨김 속성": f"메모 <span hidden>{line}</span>",
-                    "display:none": f'메모 <span style="display: none">{line}</span>',
-                    "script": f"메모 <script>{line}</script>",
                     "속성값": f'메모 <span title="{line}"></span>',
+                    "링크 제목": f'[예시](/example "{line}")',
+                    "링크 여러 줄 제목": f'[예시](/example "demo\n{line}\nend")',
                     "참조 정의 제목": f'[참고]: /example "{line}"',
                     "참조 정의 여러 줄 제목": f'[참고]: /example "메모\n{line}\n끝"',
                 }
@@ -979,6 +982,11 @@ class ReducedMotionDocTest(unittest.TestCase):
                 f"{link}\n", f'\n[reduced-motion-demo]: /example "demo\n{link}\nend"\n\n'
             ),
             "참조 정의 괄호 제목": self.replaced(f"{link}\n", f"\n[demo]:\n/example\n(\n{link}\n)\n\n"),
+            # 최신 교차 검토 재현: 앞뒤를 빈 줄로 둔 인라인 링크의 여러 줄 제목 안에 안내를 넣는다.
+            "인라인 링크 여러 줄 제목": self.replaced(f"{link}\n", f'\n[예시](/example "demo\n{link}\nend")\n\n'),
+            # 안내 문단에는 문장 속 HTML·링크를 두지 않는다(글을 가리는지 하나씩 해석하지 않는다).
+            "안내 문단의 닫힌 문장 속 주석": self.replaced(f"{link}\n", f"메모 <!-- 숨김 --> 글\n{link}\n"),
+            "안내 문단의 링크": self.replaced(f"{link}\n", f"[참고](https://example.invalid/)\n{link}\n"),
             # 최신 교차 검토 재현: 공백 네 칸이나 탭으로 들여쓴 #88 제목은 코드 블록이라 제목이 아니다.
             "제목 네 칸 들여씀": self.replaced(f"{CHAT_VIEW_HEADING}\n", f"    {CHAT_VIEW_HEADING}\n"),
             "제목 탭 들여씀": self.replaced(f"{CHAT_VIEW_HEADING}\n", f"\t{CHAT_VIEW_HEADING}\n"),
