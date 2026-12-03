@@ -13,6 +13,8 @@
    CommonMark 줄 끝(LF·CRLF·CR)에서만 나눈다. HTML 주석으로 시작하는 블록은 4번의 해석기로 읽어 보이는 글이 하나도
    남지 않을 때만 「주석」으로 친다. `-->` 뒤나 주석 두 개 사이에 글이 남으면 그 글이 화면에 보이므로 일반 HTML 블록이다.
    문단 중간에서 연 주석(`글 <!--`)이 `-->`까지 덮는 같은 문단의 뒤 줄도 숨은 줄로 친다. 코드 조각 안의 표식은 글자다.
+   문단 첫머리의 링크 참조 정의(`[이름]: 주소 "제목"`)도 명세 순서(주소 → 선택 제목, 제목은 여러 줄 가능)로 읽어
+   모양이 맞으면 숨은 줄로 친다(#239). 제목이 틀리면 정의가 아니거나 주소 줄까지만 정의라 뒤 줄은 보인다.
 2. 제목: 절 경계와 「같은 제목이 또 있는가」는 숨지 않은 줄에서 들여쓰기·인용 `>`·글머리를 뗀 넉넉한 기준으로 센다.
    목록·인용 안 제목까지 세면 절이 짧아지거나 제목이 겹치는 쪽(실패 쪽)으로만 틀린다. 반면 찾는 제목 자체는
    공백 세 칸 이하 들여쓰기에서만 인정한다. 공백 네 칸·탭 들여쓰기는 코드 블록이나 문단 이어 쓰기라 제목이 아니다.
@@ -26,7 +28,8 @@
    태그 사이 글만 화면에 보이는 글로 친다(교차 검토 재현 #239: 정규식은 속성값 따옴표 안 `>`나 여러 줄 속성값에서 어긋났다).
    script·style·template 요소와 `hidden` 속성, `display:none`·`visibility:hidden` 스타일 요소의 내용은 뺀다. 코드 조각 안 글은 그대로 둔다.
    규칙 줄과 안내 줄은 숨지 않은 줄로 한 번 있고, 그 글이 자기 문단의 보이는 글에 그대로 들어 있어야 한다.
-5. 중복: 주석을 뺀 문단마다 보이는 글(코드 블록은 원문)의 한글 음절로 규칙 본문을 센다. 두 방식으로 세어 큰 쪽을 쓴다.
+5. 중복: 주석·참조 정의를 뺀 문단마다 보이는 글(코드 블록은 원문)을 NFKC로 정규화해 조합형 자모를 음절로 합친 뒤(#239),
+   한글 음절로 규칙 본문을 센다. 두 방식으로 세어 큰 쪽을 쓴다.
    - 그대로: 영문·기호로 된 숨은 조각(주소, 강조 기호, 글머리, 인용 표시)은 한글만 남기며 빠진다.
    - 링크 꼬리 제거: 명세 순서(주소 → 공백 뒤 제목 → 닫는 괄호)로 읽어 형식이 맞는 링크 꼬리와 참조 이름을 먼저 지운다.
      한글 주소·제목을 끼운 복사본을 잡는다.
@@ -35,6 +38,7 @@
 
 import html
 import re
+import unicodedata
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -49,6 +53,9 @@ SECTION_HEADING = "### 동작 줄이기 설정 변경"
 # 줄 종류. 코드 블록과 주석은 예문으로 건너뛰고, 주석이 아닌 HTML 블록은 구역 안에서 막는다.
 # INLINE은 문단 중간에서 연 주석(`글 <!--`)이 덮은 줄이다. 보이는 줄로 치지 않지만 중복은 센다.
 TEXT, FENCE, COMMENT, HTML, INLINE = "text", "fence", "comment", "html", "inline"
+# DEFINITION은 링크 참조 정의(`[이름]: 주소 "제목"`) 줄이다. 제목이 여러 줄이어도 화면에 그려지지 않는다.
+DEFINITION = "definition"
+DEFINITION_START = re.compile(r" {0,3}\[(?:\\.|[^\[\]\\])+\]:[ \t]*(.*)$")
 
 HEADING = re.compile(r"(#{1,6})(?:[ \t]|$)")
 # 제목을 찾을 때 떼어 낼 앞부분(들여쓰기·인용 `>`·글머리).
@@ -124,6 +131,19 @@ def classify(notes):
             index = last + 1
             continue
         index += 1
+    # 교차 검토 재현(#239): 문단 첫머리의 링크 참조 정의는 여러 줄 제목까지 화면에 그려지지 않는다.
+    # 정의는 문단을 끊지 못하므로 빈 줄·블록·앞 정의 바로 뒤에서만 찾는다.
+    index = 0
+    while index < len(lines):
+        starts_paragraph = index == 0 or kinds[index - 1] in (FENCE, COMMENT, HTML, DEFINITION) or is_blank(lines[index - 1])
+        if kinds[index] == TEXT and starts_paragraph:
+            end = definition_end(lines, kinds, index)
+            if end is not None:
+                for j in range(index, end + 1):
+                    kinds[j] = DEFINITION
+                index = end + 1
+                continue
+        index += 1
     # 교차 검토 재현(#239): `Example <!--`처럼 문단 중간에서 연 주석은 `-->`까지 같은 문단의 뒤 줄을 숨긴다.
     # 주석 안에서 시작한 줄은 통째로 숨은 줄로 친다(보이는 줄로 세지 않는 쪽, 곧 실패 쪽으로 틀린다).
     # 문단은 빈 줄과 블록에서 끝나며, 닫히지 않은 표식은 거기서 접는다.
@@ -136,6 +156,63 @@ def classify(notes):
             kinds[index] = INLINE
         inside = inline_comment_open(line, inside)
     return [(kind, line.rstrip(" \t")) for kind, line in zip(kinds, lines)]
+
+
+def definition_end(lines, kinds, index):
+    """`index` 줄이 링크 참조 정의를 시작하면 정의의 마지막 줄 번호를, 아니면 None을 돌려준다.
+
+    CommonMark 순서: `[이름]:` 뒤 주소(같은 줄이나 다음 줄), 그 뒤 공백을 두고 선택 제목(따옴표나 괄호, 여러 줄 가능).
+    제목을 닫은 뒤에는 공백만 와야 한다. 주소와 같은 줄에서 시작한 제목이 틀리면 정의 자체가 아니고,
+    다음 줄에서 시작한 제목이 틀리면 주소 줄까지만 정의다.
+    """
+    found = DEFINITION_START.match(lines[index])
+    if not found:
+        return None
+    rest, cursor = found.group(1), index
+    if not rest.strip():
+        cursor += 1
+        if cursor >= len(lines) or kinds[cursor] != TEXT or is_blank(lines[cursor]):
+            return None
+        rest = lines[cursor].lstrip(" \t")
+    if rest.startswith("<"):
+        close = rest.find(">")
+        if close < 0:
+            return None
+        after = rest[close + 1 :]
+    else:
+        after = rest[len(rest.split()[0]) :]
+    if after and after[0] not in " \t":
+        return None
+    after = after.lstrip(" \t")
+    if after:
+        return title_end(lines, kinds, cursor, after) if after[0] in "\"'(" else None
+    following = cursor + 1
+    if following < len(lines) and kinds[following] == TEXT and lines[following].lstrip(" \t")[:1] in ("\"", "'", "("):
+        end = title_end(lines, kinds, following, lines[following].lstrip(" \t"))
+        return cursor if end is None else end
+    return cursor
+
+
+def title_end(lines, kinds, index, text):
+    """`text`(제목 여는 문자부터)로 시작하는 제목을 닫는 줄 번호. 닫은 뒤 글이 있거나 문단 안에서 닫히지 않으면 None."""
+    close = ")" if text[0] == "(" else text[0]
+    rest = text[1:]
+    while True:
+        cursor = 0
+        while cursor < len(rest):
+            char = rest[cursor]
+            if char == "\\":
+                cursor += 2
+                continue
+            if close == ")" and char == "(":
+                return None
+            if char == close:
+                return index if not rest[cursor + 1 :].strip(" \t") else None
+            cursor += 1
+        index += 1
+        if index >= len(lines) or kinds[index] != TEXT or is_blank(lines[index]):
+            return None
+        rest = lines[index]
 
 
 def inline_comment_open(line, inside):
@@ -356,7 +433,8 @@ def visible(text):
 
 
 def hangul(text):
-    return NOT_HANGUL.sub("", text)
+    """한글 음절만 남긴다. 교차 검토 재현(#239): 조합형 자모(NFD)로 쓴 글도 화면에는 같은 글자이므로 NFKC로 먼저 합친다."""
+    return NOT_HANGUL.sub("", unicodedata.normalize("NFKC", text))
 
 
 def squeeze(text):
@@ -371,7 +449,7 @@ def paragraph_spans(items):
     """
     spans, group, start = [], None, 0
     for index, (kind, line) in enumerate([*items, (COMMENT, "")]):
-        current = "code" if kind == FENCE else None if kind == COMMENT or is_blank(line) else "text"
+        current = "code" if kind == FENCE else None if kind in (COMMENT, DEFINITION) or is_blank(line) else "text"
         if current != group:
             if group:
                 spans.append((group, start, index))
@@ -570,8 +648,21 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "문서 앞 빈 줄로 끝나는 HTML 블록": f"<details>\n\n{self.notes}",
                 "문서 끝 닫히지 않은 코드 블록": f"{self.notes.rstrip()}\n\n```\n예문\n",
                 "문서 끝 닫히지 않은 주석": f"{self.notes.rstrip()}\n\n<!--\n메모\n",
+                "상위 절 앞 참조 정의": self.before_parent('[참고]: https://example.invalid/ "제목"\n'),
             }
         )
+
+    def test_broken_definition_is_visible_text(self):
+        # 닫은 제목 뒤에 글이 남거나 제목이 문단 안에서 닫히지 않으면 참조 정의가 아니므로, 그 줄의 안내는 보인다.
+        link = CHAT_VIEW_LINK_LINE
+        cases = {
+            "주소 줄 뒤 틀린 제목": self.notes.replace(f"{link}\n", f'\n[demo]: /example\n"제목" 꼬리\n{link}\n', 1),
+            "닫히지 않은 다음 줄 제목": self.notes.replace(f"{link}\n", f'\n[demo]: /example\n"제목\n\n{link}\n', 1),
+        }
+        for case, modified in cases.items():
+            with self.subTest(case=case):
+                self.assertNotEqual(modified, self.notes)
+                self.assertEqual(chat_view_link_problems(modified), [])
 
     def test_hidden_copy_is_not_duplicate(self):
         # 주석과 숨긴 요소는 화면에 보이지 않으므로, 그 안의 복사본은 중복이 아니다.
@@ -588,6 +679,8 @@ class ReducedMotionDocTest(unittest.TestCase):
                     "display:none": f'메모 <span style="display: none">{line}</span>',
                     "script": f"메모 <script>{line}</script>",
                     "속성값": f'메모 <span title="{line}"></span>',
+                    "참조 정의 제목": f'[참고]: /example "{line}"',
+                    "참조 정의 여러 줄 제목": f'[참고]: /example "메모\n{line}\n끝"',
                 }
                 for name, wrapped in wrappers.items():
                     cases[f"{name} {target.strip()[:12]} {line[:12]}"] = self.replaced(target, f"{target}\n{wrapped}\n")
@@ -750,6 +843,8 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "여러 줄 속성값 태그로 쪼갬": f'- {head} <span title="가\n나"></span>{tail}',
                 "보이지 않는 문자": f"- {head} {ZERO_WIDTH_SPACE}{tail.lstrip()}",
                 "문자 참조": f"- &#{ord(body[0])};{body[1:]}",
+                # 최신 교차 검토 재현: 조합형 자모(NFD)로 쓴 같은 글.
+                "조합형 자모": unicodedata.normalize("NFD", line),
                 "링크": f"- [{head}](https://example.invalid/){tail}",
                 "제목 든 링크": f'- [{head}](https://example.invalid/ "제목"){tail}',
                 "괄호 든 링크": f"- [{head}](https://example.invalid/a_(b)){tail}",
@@ -810,6 +905,7 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "한 칸 들여쓴 펜스": f"- ```text\n  Example\n ```\n{rule}\n",
                 "접는 HTML 블록": f"<details>\n\n{rule}\n\n</details>\n",
                 "스크립트 블록": f"<script>\n{rule}\n</script>\n",
+                "참조 정의 여러 줄 제목": f'\n[예시]: /example "\n{rule}\n"\n\n',
             }
             for name, wrapped in wrappers.items():
                 cases[f"{name} {rule[:12]}"] = self.replaced(f"{rule}\n", wrapped)
@@ -878,6 +974,11 @@ class ReducedMotionDocTest(unittest.TestCase):
             "여러 줄 속성값": self.replaced(f"{link}\n", f'Example <span title="\n{link}\n">Example</span>\n'),
             "숨김 속성 요소": self.replaced(f"{link}\n", f"메모 <span hidden>\n{link}\n</span>\n"),
             "script 요소": self.replaced(f"{link}\n", f"메모 <script>\n{link}\n</script>\n"),
+            # 최신 교차 검토 재현: 앞뒤를 빈 줄로 둔 링크 참조 정의의 여러 줄 제목 안에 안내를 넣는다.
+            "참조 정의 여러 줄 제목": self.replaced(
+                f"{link}\n", f'\n[reduced-motion-demo]: /example "demo\n{link}\nend"\n\n'
+            ),
+            "참조 정의 괄호 제목": self.replaced(f"{link}\n", f"\n[demo]:\n/example\n(\n{link}\n)\n\n"),
             # 최신 교차 검토 재현: 공백 네 칸이나 탭으로 들여쓴 #88 제목은 코드 블록이라 제목이 아니다.
             "제목 네 칸 들여씀": self.replaced(f"{CHAT_VIEW_HEADING}\n", f"    {CHAT_VIEW_HEADING}\n"),
             "제목 탭 들여씀": self.replaced(f"{CHAT_VIEW_HEADING}\n", f"\t{CHAT_VIEW_HEADING}\n"),
