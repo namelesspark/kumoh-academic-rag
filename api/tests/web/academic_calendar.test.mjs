@@ -139,6 +139,107 @@ async function openCalendar(events, today = "2028-02-27") {
   };
 }
 
+test("고른 달을 벗어나면 날짜 목록을 비우고 돌아오면 기존 선택을 복원한다", async () => {
+  const date = "2028-03-31";
+  const source = { title: "가상 출처", url: "https://example.invalid/march", checked_on: "2028-03-01" };
+  const page = await openCalendar([event("가상 3월 일정", date, date, [source])], date);
+  const selectedCells = () => all(page.root, node => attr(node, "aria-selected") === "true");
+  const assertHidden = () => {
+    assert.equal(page.list().hidden, true);
+    assert.deepEqual(page.list().children, []);
+    assert.deepEqual(all(page.root, node => node.tag === "a"), []);
+    assert.deepEqual(selectedCells(), []);
+  };
+  const assertMarchSelection = () => {
+    assert.equal(page.list().hidden, false);
+    assert.match(visibleText(page.list()), /가상 3월 일정/);
+    assert.deepEqual(all(page.list(), node => node.tag === "a").map(link => attr(link, "href")), [source.url]);
+    assert.deepEqual(selectedCells().map(cell => cell.children[0]), [page.day(31)]);
+  };
+  const move = (key, target) => {
+    assert.equal(page.tabStop().press(key), true);
+    assert.equal(page.tabStop(), page.day(target));
+    assert.equal(page.active(), page.day(target));
+  };
+
+  page.day(31).click();
+  assertMarchSelection();
+  move("PageUp", 29);
+  assertHidden();
+
+  page.toggle.focus();
+  page.toggle.click();
+  assert.equal(page.root.dataset.view, "list");
+  for (const language of ["en", "zh", "ko"]) {
+    page.language(language);
+    assertHidden();
+    assert.equal(page.active(), page.toggle);
+  }
+  page.toggle.click();
+  assertHidden();
+  move("PageDown", 29);
+  assertMarchSelection();
+
+  page.toggle.focus();
+  page.toggle.click();
+  assert.equal(page.list().hidden, true);
+  assert.deepEqual(page.list().children, []);
+  page.language("en");
+  assert.equal(page.list().hidden, true);
+  assert.deepEqual(page.list().children, []);
+  page.toggle.click();
+  assertMarchSelection();
+
+  const previous = page.nav("prev");
+  previous.focus();
+  previous.click();
+  assert.equal(page.active(), previous);
+  assert.equal(page.tabStop(), page.day(29));
+  assertHidden();
+  move("ArrowRight", 1);
+  assertMarchSelection();
+  move("ArrowLeft", 29);
+  assertHidden();
+  const next = page.nav("next");
+  next.focus();
+  next.click();
+  assert.equal(page.active(), next);
+  assert.equal(page.tabStop(), page.day(29));
+  assertMarchSelection();
+  assert.deepEqual(page.requests, ["/api/v1/academic-calendar/2027/1"]);
+});
+
+test("다른 달에서 클릭·Enter·Space로 고르면 새 날짜를 기준으로 목록을 표시한다", async () => {
+  const page = await openCalendar([
+    event("가상 3월 일정", "2028-03-31"),
+    event("가상 2월 일정", "2028-02-29"),
+  ], "2028-03-31");
+
+  for (const key of [null, "Enter", " "]) {
+    page.day(31).click();
+    assert.match(visibleText(page.list()), /가상 3월 일정/);
+    page.tabStop().press("PageUp");
+    assert.equal(page.tabStop(), page.day(29));
+    assert.equal(page.active(), page.day(29));
+    assert.equal(page.list().hidden, true);
+
+    if (key === null) page.day(29).click();
+    else page.day(29).press(key);
+    assert.equal(page.list().hidden, false);
+    assert.match(visibleText(page.list()), /가상 2월 일정/);
+    assert.deepEqual(all(page.root, node => attr(node, "aria-selected") === "true")
+      .map(cell => cell.children[0]), [page.day(29)]);
+
+    page.tabStop().press("PageDown");
+    assert.equal(page.tabStop(), page.day(29));
+    assert.equal(page.active(), page.day(29));
+    assert.equal(page.list().hidden, true);
+    assert.deepEqual(page.list().children, []);
+    assert.deepEqual(all(page.root, node => attr(node, "aria-selected") === "true"), []);
+  }
+  assert.deepEqual(page.requests, ["/api/v1/academic-calendar/2027/1"]);
+});
+
 test("겹친 기간은 주마다 빈 줄을 채우고 날짜별로 넘친 일정과 점을 그린다", async () => {
   const page = await openCalendar([
     event("가상 수강 신청·시험", "2028-02-24", "2028-02-29"),
