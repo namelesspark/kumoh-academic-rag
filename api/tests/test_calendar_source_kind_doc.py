@@ -11,6 +11,9 @@
 
 #143 장을 고칠 때는 사본도 함께 고친다. 실패 메시지의 차이 목록이 바뀐 줄을 보여 준다.
 
+사본과 문서를 함께 고치면 사본 비교는 통과하므로, #233 표시·초점 규칙 문장은 따로 본다(`SELECTION_RULES`).
+문장마다 있어야 할 절 제목을 정해 두고, 그 절(다음 `#`~`####` 제목 앞까지)과 장 전체에 정확히 한 번 있는지 센다.
+
 공식 주소는 `ast`로 `academic_calendar.py`의 `url=` 값을 읽어(이어 붙인 문자열도 합친 값) 장 안의 주소와 비교한다.
 app을 가져오지 않고 파일을 글자로만 읽는다. 학교 원문이나 학생 데이터는 쓰지 않는다.
 
@@ -122,7 +125,7 @@ CHAPTER = r"""
   가상 예: 2028-03-31을 고르고 PageUp으로 2월에 가면 초점은 2월 29일이고 목록은 숨는다. PageDown으로 3월에 돌아오면 초점은 3월 29일이고 목록은 31일 일정을 보여 준다.
 - 요청과 계산: 숨김과 복원은 받아 둔 응답으로 다시 그리므로 위 「응답 한 번」·「요청 1건」 규칙이 그대로 걸린다. 날짜 계산·CSS·요청 경로는 바꾸지 않았다.
 - 참고: W3C 접근성 작성 예제(APG, ARIA Authoring Practices Guide)의 날짜 선택기에서 탭 정지점 하나와 달 이동 뒤 초점 규칙만 참고했다. 그 예제는 날짜를 고르면 대화 상자를 닫는 구조라 인라인 일정 패널에 그대로 맞지 않고, 가져온 코드는 없다.
-- 검사: `api/tests/test_calendar_source_kind_doc.py`가 장 전체 사본 비교와 별도로 숨김·복원·선택 규칙 문장이 한 번씩 있는지 본다. 문장 하나를 빼거나 옛 「두 폭 모두 보인다」 문장으로 되돌리면 실패한다.
+- 검사: `api/tests/test_calendar_source_kind_doc.py`가 장 전체 사본 비교와 별도로 숨김·복원·선택·초점 규칙 문장이 정해진 절(#182·#233·배치)에 한 번씩 있는지 본다. 문장 하나를 빼거나 대상을 바꾸거나 다른 절로 옮기거나 옛 「두 폭 모두 보인다」 문장으로 되돌리면 실패한다.
 ### 배치
 - 주 줄(`.acal-week`)은 `repeat(7, minmax(max(44px, 2.75rem), 1fr))` 열과 `2.25rem 1.375rem 1.375rem minmax(1.375rem, auto)` 행이다(기본 글꼴 16px에서 36·22·22px).
   날짜 칸은 네 행을 모두 덮고(`grid-row: 1 / 5`), 숫자는 1행, 막대는 2·3행, 「+N개」는 4행이다.
@@ -196,29 +199,57 @@ CHAPTER = r"""
 - 배치와 대비는 선언과 색 계산으로만 확인했고, 브라우저에서 직접 재지는 않았다.
 """
 
-# #233 표시 규칙 문장. 사본 비교와 따로, 문장 하나가 빠지거나 두 번 들어가면 어느 규칙인지 바로 알려 준다.
-SELECTION_RULES = (
-    "날짜 버튼을 누를 때(클릭·Enter·Space)만 바뀐다.",
-    "머리 줄 `‹`·`›` 버튼과 PageUp·PageDown, 달 경계를 넘는 화살표 이동은 표시 월과 초점만 옮긴다.",
-    "고른 날짜가 표시 월 격자에 없거나 목록 보기이면 고른 날 목록(`.acal-day-list`)에 `hidden`을 걸고 자식을 비운다.",
-    "고른 날짜가 있는 원래 달로 돌아오거나 새 날짜를 고르면 그 날짜의 목록을 다시 그리고 `hidden`을 푼다.",
-    "초점과 선택이 다른 칸에 있을 수 있다.",
-    "고른 날 목록은 고른 날짜가 표시 월에 있는 월 보기에서만 두 폭 모두 보인다",
-    "머리 줄 `‹`·`›`로 달을 넘기면 초점은 누른 버튼에 남는다.",
-    "PageUp·PageDown이나 달 경계를 넘는 화살표로 넘기면 초점은 새 달에 다시 그린 새 날짜 버튼으로 간다.",
-)
+# #233 표시·초점 규칙 문장과 그 문장이 있어야 할 절 제목. 사본 비교와 따로, 문장이 빠지거나 바뀌거나
+# 두 번 들어가거나 #143 장 안의 다른 `##`~`####` 절로 옮겨지면 어느 규칙인지 바로 알려 준다.
+# 교차 검토 지적: 처음에는 장 전체에서 세어 다른 절로 옮겨도 통과했고, 「고른 날짜가」처럼 규칙이 걸리는
+# 대상을 뺀 문구라 「초점 날짜가 바뀔 때」로 바꿔도 통과했으며, 탭 정지점 하나 문장이 목록에 없었다.
+SELECTION_RULES = {
+    "### 목록 보기 (#182)": (
+        "- 달 이동 뒤 초점: 머리 줄 `‹`·`›`로 달을 넘기면 초점은 누른 버튼에 남는다.",
+        "PageUp·PageDown이나 달 경계를 넘는 화살표로 넘기면 초점은 새 달에 다시 그린 새 날짜 버튼으로 간다.",
+        "어느 쪽이든 격자에서 `tabIndex=0`인 날짜 버튼은 하나다.",
+    ),
+    "### 고른 날짜와 표시 월 (#233)": (
+        "- 고른 날짜가 바뀔 때: 날짜 버튼을 누를 때(클릭·Enter·Space)만 바뀐다.",
+        "머리 줄 `‹`·`›` 버튼과 PageUp·PageDown, 달 경계를 넘는 화살표 이동은 표시 월과 초점만 옮긴다.",
+        "- 목록 숨김: 고른 날짜가 표시 월 격자에 없거나 목록 보기이면 고른 날 목록(`.acal-day-list`)에 `hidden`을 걸고 자식을 비운다.",
+        "- 목록 복원: 고른 날짜가 있는 원래 달로 돌아오거나 새 날짜를 고르면 그 날짜의 목록을 다시 그리고 `hidden`을 푼다.",
+        "- 말일 보정: PageUp·PageDown으로 짧은 달에 가면 초점은 그 달 말일로 옮기지만 고른 날짜는 그대로다.",
+        "초점과 선택이 다른 칸에 있을 수 있다.",
+    ),
+    "### 배치": (
+        "고른 날 목록은 고른 날짜가 표시 월에 있는 월 보기에서만 두 폭 모두 보인다(위 #233 절).",
+    ),
+}
+ALL_RULES = tuple(rule for rules in SELECTION_RULES.values() for rule in rules)
 
 # 조건 없이 늘 보인다고 적은 옛 문장.
 OLD_ALWAYS_VISIBLE = "고른 날 목록은 두 폭 모두 보인다."
 
+HEADING = re.compile(r"#{1,4} ")
+
+
+def section_text(lines, heading):
+    """장 줄 목록에서 `heading` 줄 다음부터 다음 `#`~`####` 제목 앞까지. 제목이 하나가 아니면 None."""
+    if lines.count(heading) != 1:
+        return None
+    start = lines.index(heading) + 1
+    end = next((i for i in range(start, len(lines)) if HEADING.match(lines[i])), len(lines))
+    return "\n".join(lines[start:end])
+
 
 def rule_problems(lines):
-    """장 줄 목록에서 한 번씩 있지 않은 규칙 문장과 남은 옛 문장. 장이 없으면 모든 규칙."""
+    """정해진 절에 한 번만, 장 전체에도 한 번만 있지 않은 규칙 문장과 남은 옛 문장. 장이 없으면 모든 규칙."""
     if lines is None:
-        return list(SELECTION_RULES)
-    text = "\n".join(lines)
-    problems = [rule for rule in SELECTION_RULES if text.count(squeeze(rule)) != 1]
-    if OLD_ALWAYS_VISIBLE in text:
+        return list(ALL_RULES)
+    whole = "\n".join(lines)
+    problems = []
+    for heading, rules in SELECTION_RULES.items():
+        section = section_text(lines, heading)
+        for rule in rules:
+            if section is None or section.count(squeeze(rule)) != 1 or whole.count(squeeze(rule)) != 1:
+                problems.append(rule)
+    if OLD_ALWAYS_VISIBLE in whole:
         problems.append(OLD_ALWAYS_VISIBLE)
     return problems
 
@@ -353,18 +384,38 @@ class ReviewReproTest(unittest.TestCase):
                 self.assertNotEqual(chapter_lines(self.changed(old, new)), snapshot_lines())
 
     def test_missing_or_reverted_selection_rule_fails(self):
-        for rule in SELECTION_RULES:
+        for rule in ALL_RULES:
             with self.subTest(rule=rule):
                 removed = chapter_lines(self.changed(rule, ""))
                 self.assertIn(rule, rule_problems(removed))
                 self.assertNotEqual(removed, snapshot_lines())
-        reverted = chapter_lines(self.changed(
-            "고른 날 목록은 고른 날짜가 표시 월에 있는 월 보기에서만 두 폭 모두 보인다(위 #233 절).",
-            OLD_ALWAYS_VISIBLE,
-        ))
+        layout_rule = SELECTION_RULES["### 배치"][0]
+        reverted = chapter_lines(self.changed(layout_rule, OLD_ALWAYS_VISIBLE))
         self.assertIn(OLD_ALWAYS_VISIBLE, rule_problems(reverted))
-        doubled = chapter_lines(self.changed("### 배치\n", f"- {SELECTION_RULES[2]}\n\n### 배치\n"))
-        self.assertIn(SELECTION_RULES[2], rule_problems(doubled))
+        hide_rule = SELECTION_RULES["### 고른 날짜와 표시 월 (#233)"][2]
+        doubled = chapter_lines(self.changed("### 배치\n", f"{hide_rule}\n\n### 배치\n"))
+        self.assertIn(hide_rule, rule_problems(doubled))
+
+    def test_meaning_changes_from_cross_review_fail(self):
+        """교차 검토 재현: 규칙 대상을 바꾸거나 탭 정지점 문장을 지우면 실패한다."""
+        cases = {
+            "고른 날짜를 초점 날짜로": ("- 고른 날짜가 바뀔 때:", "- 초점 날짜가 바뀔 때:"),
+            "탭 정지점 하나 문장 삭제": (" 어느 쪽이든 격자에서 `tabIndex=0`인 날짜 버튼은 하나다.", ""),
+        }
+        for case, (old, new) in cases.items():
+            with self.subTest(case=case):
+                self.assertNotEqual(rule_problems(chapter_lines(self.changed(old, new))), [])
+
+    def test_rule_moved_to_another_real_section_fails(self):
+        """교차 검토 재현: 규칙 줄을 같은 장의 다른 실제 절로 옮기면, 사본을 함께 옮겨도 실패한다."""
+        lines = self.notes.replace("\r\n", "\n").split("\n")
+        for heading, rules in SELECTION_RULES.items():
+            for rule in rules:
+                line = next(item for item in lines if rule in item)
+                target = "### 움직임\n\n" if heading != "### 움직임" else "### 배치\n\n"
+                with self.subTest(rule=rule):
+                    moved = self.changed(target, f"{target}{line}\n", self.changed(line + "\n", ""))
+                    self.assertIn(rule, rule_problems(chapter_lines(moved)))
 
     def test_intro_moved_to_another_section_fails(self):
         intro = next(line for line in self.notes.split("\n") if line.startswith("팀 피드백(2026-11-18) 6단계다."))
