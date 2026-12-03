@@ -7,7 +7,8 @@
 「다시 요청한다」「요청」 같은 금지 낱말로 반대 문장을 막았다. 그러자 「서버에서 일정을 불러온다」처럼
 다른 말로 쓴 반대 문장이 같은 장의 다른 절에 들어와도 통과했다(교차 검토 재현). 같은 뜻을 쓰는 말은
 끝이 없어 낱말 목록으로는 닫히지 않는다. 사본과 줄 단위로 비교하면 어떤 말로 줄을 더하거나 고치거나
-옮겨도 실패하고, 마크다운 해석도 필요 없다. 줄 안의 공백은 하나로 줄여 비교한다.
+옮겨도 실패하고, 마크다운 해석도 필요 없다. 줄 안의 공백은 하나로 줄여 비교하되, 백틱 사이 코드 글자의
+공백은 그대로 비교한다(화면 문구 `{date} {weekday} · 일정 {count}건`의 공백 두 칸을 놓친 교차 검토 지적).
 
 #143 장을 고칠 때는 사본도 함께 고친다. 실패 메시지의 차이 목록이 바뀐 줄을 보여 준다.
 
@@ -86,7 +87,7 @@ CHAPTER = r"""
 | `.acal-weekdays` | 요일 머리 7칸, 일요일부터. 격자 밖, `.acal-body`의 직속 자식이다. 격자와 같은 열 정의를 쓴다 |
 | `.acal-grid[role=grid]` > `.acal-week[role=row]` | 격자와 주 한 줄. 주 줄은 7열 4행 격자다 |
 | `.acal-cell[role=gridcell]` | 날짜 칸. `data-col`(1–7), `aria-selected`. 이웃 달 칸은 `data-outside`를 달고 버튼 없이 숫자 글자만 둔다 |
-| `button.acal-day` | 칸 안 날짜 버튼. 이름(`aria-label`)은 `{날짜} · 일정 N건`으로 그날 전체 일정 수를 읽는다(아래 「날짜 버튼 이름」). 오늘이면 `aria-current="date"`. 숨긴 일정이 있으면 `data-more="N"`이다. 안쪽 자식은 숫자 → 「+N개」 → 점 묶음 순서이고, 스타일은 점 묶음 바로 앞 요소를 「+N개」로 본다(`:has(+ * .acal-dot)`) |
+| `button.acal-day` | 칸 안 날짜 버튼. 이름(`aria-label`)은 `{날짜} {요일} · 일정 N건`으로 그날 전체 일정 수를 읽는다(아래 「날짜 버튼 이름」). 오늘이면 `aria-current="date"`. 숨긴 일정이 있으면 `data-more="N"`이다. 안쪽 자식은 숫자 → 「+N개」 → 점 묶음 순서이고, 스타일은 점 묶음 바로 앞 요소를 「+N개」로 본다(`:has(+ * .acal-dot)`) |
 | `.acal-bar` | 기간 막대. `.acal-week`의 직속 자식(날짜 칸 뒤), `aria-hidden="true"`, `data-col`·`data-span`(1–7)·`data-lane`(0–1)·`data-kind` |
 | `.acal-dot` | 점. 날짜 버튼 안 마지막 자식인 점 묶음에 들어 있다. 칸마다 3개까지, `data-kind` |
 | `.acal-day-list` | 고른 날 목록. 일정 이름·기간·출처 링크 |
@@ -150,16 +151,17 @@ CHAPTER = r"""
 - 「+N개」(`.acal-more`)는 넓은 보기에서만 보인다. 막대 두 줄 기준으로 센 값이라 점만 남는 좁은 칸에서는 막대와 함께 숨긴다(#146).
   「+N개」는 시각용 배지라 날짜 버튼 이름에 넣지 않는다. 배지와 `data-more`, `aria-hidden`은 그대로 두고, 이름은 그날 전체 일정 수를 읽는다(#149).
 ### 날짜 버튼 이름 (#149)
-- 형식은 `{날짜} · 일정 N건`이다. 날짜 부분은 `calendarDateLabel()` 결과를 그대로 쓰고, 영어 날짜에 쉼표가 없는 것도 그 형식이다.
+- 형식은 `{날짜} {요일} · 일정 N건`이다. 날짜 부분은 `calendarDateLabel()` 결과를 그대로 쓰고, 영어 날짜에 쉼표가 없는 것도 그 형식이다.
+- 요일은 요일 머리와 같은 전체 요일 번역(`일요일 월요일 …`)에서 `Date#getUTCDay()` 번째 낱말을 쓴다(#236). 요일 머리는 `aria-hidden`이라 이름에 요일이 없으면 키보드로 칸을 옮기는 사람이 요일을 모른다. 날짜 계산이 UTC 기준이라 로케일·시간대를 따로 맞춰야 하는 `Intl.DateTimeFormat`은 쓰지 않는다.
 - 전에는 날짜만 읽다가 막대가 넘칠 때만 `· +N개`를 붙여, 일정이 3건인 날도 「+1개」로 들렸다. 일정이 없는 날은 날짜만 읽었다.
 - `chat.js`는 그날 일정을 거르는 함수 하나(시작일 ≤ 그날 ≤ 종료일)를 두고, 날짜 이름의 수·점(처음 3건)·고른 날 목록이 모두 이 결과를 쓴다. 세는 곳과 보여 주는 곳이 갈라지지 않는다.
-- 문구는 `t()`의 두 줄 `{date} · 일정 {count}건`과 `{date} · 일정 1건`이다. 영어만 1건일 때 단수(`1 event`)를 쓴다.
-- 가상 일정 3건(2028-02-26 기준)으로 본 이름은 다음과 같다.
+- 문구는 `t()`의 두 줄 `{date} {weekday} · 일정 {count}건`과 `{date} {weekday} · 일정 1건`이다. 영어만 1건일 때 단수(`1 event`)를 쓴다.
+- 가상 일정 3건(2028-02-26 기준)으로 본 이름은 다음과 같다. 27일은 일요일, 28일은 월요일, 29일은 화요일이다.
 | 언어 | 0건 | 1건 | 3건 |
 | --- | --- | --- | --- |
-| ko | `2028년 2월 29일 · 일정 0건` | `2028년 2월 28일 · 일정 1건` | `2028년 2월 27일 · 일정 3건` |
-| en | `February 29 2028 · 0 events` | `February 28 2028 · 1 event` | `February 27 2028 · 3 events` |
-| zh | `2028年2月29日 · 0项日程` | `2028年2月28日 · 1项日程` | `2028年2月27日 · 3项日程` |
+| ko | `2028년 2월 29일 화요일 · 일정 0건` | `2028년 2월 28일 월요일 · 일정 1건` | `2028년 2월 27일 일요일 · 일정 3건` |
+| en | `February 29 2028 Tuesday · 0 events` | `February 28 2028 Monday · 1 event` | `February 27 2028 Sunday · 3 events` |
+| zh | `2028年2月29日 星期二 · 0项日程` | `2028年2月28日 星期一 · 1项日程` | `2028年2月27日 星期日 · 3项日程` |
 - `academic_calendar.test.mjs`가 언어를 바꿀 때마다 다시 그린 버튼을 새로 찾아 위 이름과 글자 그대로 비교하고, 이름에 `+1개`·`+1 more`·`+1项`이 들어가면 실패한다.
   `api/tests/test_calendar_day_label_doc.py`는 이 절에 예시 9개가 한 번씩 있는지와 「+N개」를 이름에 넣지 않는다는 문장을 본다.
 - 검사는 화면이 붙인 `aria-label` 문자열만 본다. 브라우저 접근성 트리나 화면 읽기 도구 출력은 재지 않았다.
@@ -287,8 +289,18 @@ def squeeze(line):
     return " ".join(line.split())
 
 
+def squeeze_outside_code(line):
+    """백틱 사이(코드 글자)는 그대로 두고, 그 밖의 공백만 하나로 줄인다.
+
+    교차 검토 지적: 줄 전체를 `squeeze()`로 줄이면 `{date} {weekday}`처럼 화면 문구와 글자 그대로 맞춰야 할
+    코드 글자 안 공백이 두 칸으로 바뀌어도 사본과 같다고 보았다. 백틱으로 나눈 홀수 번째 조각이 코드 글자다.
+    """
+    parts = line.strip().split("`")
+    return "`".join(part if index % 2 else re.sub(r"\s+", " ", part) for index, part in enumerate(parts))
+
+
 def snapshot_lines():
-    return [squeeze(line) for line in CHAPTER.split("\n") if line.strip()]
+    return [squeeze_outside_code(line) for line in CHAPTER.split("\n") if line.strip()]
 
 
 def chapter_lines(text):
@@ -298,7 +310,7 @@ def chapter_lines(text):
         return None
     start = lines.index(CALENDAR_HEADING) + 1
     end = next((i for i in range(start, len(lines)) if re.match(r"#{1,2} ", lines[i])), len(lines))
-    return [squeeze(line) for line in lines[start:end] if line.strip()]
+    return [squeeze_outside_code(line) for line in lines[start:end] if line.strip()]
 
 
 def service_url(source):
@@ -328,6 +340,10 @@ class CalendarSourceKindDocTest(unittest.TestCase):
         cls.notes = UI_NOTES.read_text(encoding="utf-8")
         cls.url = service_url(SERVICE.read_text(encoding="utf-8"))
         cls.css = CHAT_CSS.read_text(encoding="utf-8")
+
+    def test_code_spaces_are_kept_while_prose_spaces_are_squeezed(self):
+        self.assertEqual(squeeze_outside_code("  - 문구는   `{date}  {weekday}`와  `a b`다.  "), "- 문구는 `{date}  {weekday}`와 `a b`다.")
+        self.assertNotEqual(squeeze_outside_code("`{date}  {weekday}`"), squeeze_outside_code("`{date} {weekday}`"))
 
     def test_calendar_chapter_matches_the_snapshot(self):
         self.assertEqual(chapter_lines(self.notes), snapshot_lines())
@@ -384,6 +400,8 @@ class ReviewReproTest(unittest.TestCase):
             "섞인 단어 예시 뒤집기": ("둘 다 `enroll`이다.", "둘 다 `exam`이다."),
             "띄어 쓴 예시 삭제": ("「수강신청·시험」과 「수강 신청·시험」은 둘 다", "「수강신청·시험」은"),
             "응답 한 번 줄을 다른 장으로": (f"\n{rule}", f"\n- 가상 자리"),
+            "번역 문구 안 공백 두 칸": ("`{date} {weekday} · 일정 {count}건`", "`{date}  {weekday} · 일정 {count}건`"),
+            "단수 문구 안 공백 두 칸": ("`{date} {weekday} · 일정 1건`", "`{date} {weekday}  · 일정 1건`"),
         }
         for case, (old, new) in cases.items():
             with self.subTest(case=case):
