@@ -8,13 +8,14 @@
 프로젝트와 표준 라이브러리에는 마크다운 해석기가 없으므로, 흉내 내기를 그만두고 애매한 모양 자체를 막는다.
 비유하면 위조지폐를 하나하나 감별하는 대신, 정해진 규격의 종이만 받는 것이다.
 
-1. 문서 전체: HTML 주석과 줄 맨 앞 HTML 태그를 쓰지 않는다. 코드 블록 펜스(```·~~~ 줄)는 줄 맨 앞에서만 열고 닫으며,
+1. 문서 전체: 줄은 마크다운처럼 `\n`·`\r`에서만 나누고, U+2028 같은 다른 구분 문자는 쓰지 않는다.
+   HTML 주석과 줄 맨 앞 HTML 태그를 쓰지 않는다. 코드 블록 펜스(```·~~~ 줄)는 줄 맨 앞에서만 열고 닫으며,
    여는 줄의 꼬리표에 `·~를 넣지 않고, 끝까지 닫는다. 그러면 「코드 블록 밖 줄」이 곧 화면에 보이는 줄이 된다.
 2. `## 접근성` 구역(다음 `#`·`##` 제목 앞까지): 빈 줄, `###`~`######` 소제목, `- ` 목록 줄, 기호로 시작하지 않는 문단 줄만 둔다.
    코드 블록·들여쓴 줄·인용·`*`·번호 목록·표·밑줄 제목·구분선·HTML 태그는 막는다. 목록 줄 바로 아래 문단 줄도 막는다
    (앞 항목에 이어 붙어 규칙 뜻이 바뀐다). 하위 절은 다음 제목에서 끝나며, 규칙 줄은 그 안에 글자 그대로 한 번씩 있어야 한다.
-3. 중복: 원문 전체를 정규화(문자 참조 풀기, 태그·보이지 않는 문자·강조 기호 지우기, 공백 한 칸으로)한 뒤 규칙 본문을 센다.
-   글머리를 바꾸거나 주석·태그로 쪼개거나 코드 블록에 넣은 복사본도 중복으로 친다.
+3. 중복: 원문 전체를 정규화(문자 참조 풀기, 태그 지우기, 글자·숫자만 남기기)한 뒤 규칙 본문을 센다.
+   글머리를 바꾸거나 인용 여러 줄로 나누거나 주석·태그로 쪼개거나 코드 블록에 넣은 복사본도 중복으로 친다.
 
 판정이 틀리면 늘 엄격한 쪽(실패)으로 틀리게 했다. 코드 블록 안의 `<!--`·`## `은 예문이라 막지 않는다(#230).
 `discover -s api/tests`에서 모듈 경로가 달라지므로 도우미는 다른 테스트 모듈에서 가져오지 않는다.
@@ -45,10 +46,11 @@ HTML_LINE = re.compile(r"[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*<[A-Za-z/!?]")
 LIST_ITEM = re.compile(r"- (?![ \t>#<|]|[-*+](?:[ \t]|$)|\d{1,9}[.)](?:[ \t]|$)|`{3}|~{3})\S")
 PARAGRAPH = re.compile(r"(?![ \t>#<|=~*_+-]|\d{1,9}[.)](?:[ \t]|$)|`{3})\S")
 INLINE_FORBIDDEN = re.compile(r"<[A-Za-z/!?]|\|")
+# 마크다운의 줄 끝은 `\r\n`·`\r`·`\n`뿐이다. 다른 줄·문단 구분 문자는 판정이 어긋나므로 막는다.
+LINE_BREAK = re.compile(r"\r\n|\r|\n")
+OTHER_SEPARATOR = re.compile("[\x0b\x0c\x1c-\x1e\x85  ]")
 # 정규화에 쓰는 표현.
 INLINE_TAG = re.compile(r"<[^<>\n]*>")
-MARKUP_CHARS = re.compile(r"[`*_~\\]")
-WHITESPACE = re.compile(r"\s+")
 
 # 낱말만 보면 「한 번만」을 「여러 번」으로 바꿔도 통과하므로 줄 전체를 비교한다.
 BASE_RULE_LINES = (
@@ -85,7 +87,10 @@ def scan(notes):
     """문서 전체 규칙(1번)을 본다. `(코드 블록 밖인지, 줄 끝 공백을 뗀 줄)` 목록과 문제 목록을 돌려준다."""
     items, problems = [], []
     fence = None
-    for number, raw in enumerate(notes.splitlines(), 1):
+    # 교차 검토 재현(#239): `str.splitlines()`는 U+2028 같은 문자에서도 줄을 나누지만 마크다운은 `\n`·`\r`에서만 나눈다.
+    for number, raw in enumerate(LINE_BREAK.split(notes), 1):
+        if OTHER_SEPARATOR.search(raw):
+            problems.append(f"{number}번째 줄: 마크다운이 줄 끝으로 보지 않는 구분 문자를 쓰지 않는다.")
         line = raw.rstrip(" \t")
         if fence is not None:
             char, size = fence
@@ -113,10 +118,13 @@ def scan(notes):
 
 
 def normalized(text):
-    """화면에 같은 글로 보이는 변형을 한 모양으로 맞춘다(3번)."""
+    """화면에 같은 글로 보이는 변형을 한 모양으로 맞춘다(3번).
+
+    문자 참조를 풀고 태그를 지운 뒤 글자(L)와 숫자(N)만 남긴다. 기호·공백·보이지 않는 문자·줄 앞 `>`·글머리를
+    하나씩 따지면 빠지는 모양이 생기므로(#239 교차 검토) 아예 비교에서 뺀다.
+    """
     text = INLINE_TAG.sub("", html.unescape(text))
-    text = "".join(char for char in text if unicodedata.category(char) != "Cf")
-    return WHITESPACE.sub(" ", MARKUP_CHARS.sub("", text)).strip()
+    return "".join(char for char in text if unicodedata.category(char)[0] in "LN")
 
 
 def body_of(line):
@@ -348,6 +356,9 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "인용 목록": f"> - {body}",
                 "굵게": f"- **{body}**",
                 "줄 바꿈": f"- {body[:middle]}\n  {body[middle + 1:]}",
+                # 최신 교차 검토 재현: 인용 목록을 두 줄로 나눠 둘째 줄 앞에도 `>`를 둔다.
+                "인용 이어진 줄": f"> - {body[:middle]}\n>   {body[middle + 1:]}",
+                "인용 이어진 줄 붙임": f"> - {body[:middle]}\n>{body[middle + 1:]}",
                 # 최신 교차 검토 재현: 복사본 중간에 빈 주석을 끼운다.
                 "주석으로 쪼갬": f"- {body[:middle]} <!-- -->{body[middle:]}",
                 "태그로 쪼갬": f"- {body[:middle]} <span></span>{body[middle:]}",
@@ -440,6 +451,29 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "문서 끝 닫히지 않은 코드 블록": f"{self.notes.rstrip()}\n\n```\n예문\n",
             }
         )
+
+    def test_unicode_line_separator_fails(self):
+        # 최신 교차 검토 재현: `## 접근성` 앞에 `~~~text` U+2028 `~~~` 한 줄, 다음 `##` 제목 뒤에 `Example` U+2028 `~~~`와
+        # `~~~`를 둔다. 마크다운은 접근성 절 전체를 코드 블록에 넣지만 예전 검사기는 U+2028을 줄 끝으로 읽었다.
+        heading = "## 시연 화면 검증 기록 (2026-11-14)\n"
+        reproduced = self.replaced(f"{PARENT_HEADING}\n", f"~~~text ~~~\n{PARENT_HEADING}\n").replace(
+            heading, f"{heading}Example ~~~\n~~~\n", 1
+        )
+        cases = {"재현": reproduced}
+        for separator in (" ", " ", "\x0b", "\x0c", "\x85", "\x1c", "\x1d", "\x1e"):
+            cases[f"구분 문자 {ord(separator):04X}"] = self.replaced(
+                f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n메모{separator}### 숨은 제목\n"
+            )
+            cases[f"구역 밖 구분 문자 {ord(separator):04X}"] = self.replaced(
+                f"{PARENT_HEADING}\n", f"메모{separator}예문\n\n{PARENT_HEADING}\n"
+            )
+        self.assert_all_fail(cases)
+
+    def test_crlf_document_still_passes(self):
+        # 윈도 줄 끝(`\r\n`)과 옛 맥 줄 끝(`\r`)은 마크다운도 줄 끝으로 본다.
+        for newline in ("\r\n", "\r"):
+            with self.subTest(newline=repr(newline)):
+                self.assertEqual(reduced_motion_doc_problems(self.notes.replace("\n", newline)), [])
 
     # --- #88 안내 줄 ----------------------------------------------------------------------------
 
