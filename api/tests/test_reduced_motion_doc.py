@@ -1,5 +1,6 @@
 """`## 접근성` 안 「동작 줄이기 설정 변경」 절(#221)이 합의한 규칙 줄 세 개를 지키는지 본다.
 빠른 실행 링을 넣은 적용 대상 문장(#227)도 줄 전체로 비교해, 대상 하나만 빠져도 실패하게 한다.
+첫 화면↔채팅 전환 규칙 다섯 줄(#239)도 같은 절에 한 번씩 있어야 하며, 기존 세 줄과 같은 변형 검사를 받는다.
 
 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. 스크립트의 실제 등록 모양은 웹 테스트가 따로 본다.
 `## 접근성` 절은 줄 맨 앞 `#`·`##` 제목에서 끝나고, 하위 절은 줄 맨 앞 `#`~`####` 제목에서 끝난다.
@@ -23,11 +24,27 @@ SECTION_BOUNDARY = re.compile(r"#{1,4}(?=[ \t]|$)")
 FENCE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})")
 CLOSING_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")
 # 낱말만 보면 「한 번만」을 「여러 번」으로 바꿔도 통과하므로 줄 전체를 비교한다.
-RULE_LINES = (
+BASE_RULE_LINES = (
     "- 첫 표시에는 미디어 쿼리(화면 조건 객체)의 현재 `matches` 값을 그대로 적용한다.",
     "- 화면을 연 뒤 설정을 켜면 진행 중인 전환과 걸어 둔 예약을 즉시 정리하고 최종 모양을 보여 준다.",
     "- 바뀜 처리기는 `addEventListener`가 함수면 그것으로, 아니면 옛 방식 `addListener`로 한 번만 등록하고, 둘 다 없으면 등록을 건너뛴다.",
 )
+# 첫 화면↔채팅 전환 규칙(#239): 양방향 즉시 완료, 마무리 함수 먼저, 초점, 늦은 콜백, 다시 꺼도 재생 안 함.
+CHAT_VIEW_RULE_LINES = (
+    "- 첫 화면↔채팅 전환(`setChatView`) 도중 설정을 켜면 들어가기와 돌아오기 모두 전환 Promise를 기다리지 않고 "
+    "목적지 화면을 그리며 `data-chat-direction`을 지운다.",
+    "- 처리기는 최신 요청의 마무리 함수(`apply` 실행과 방향 속성 제거)를 먼저 동기로 실행한 뒤 `skipTransition()`을 부르고, "
+    "보관한 전환 객체와 마무리 함수 쌍을 비운다.",
+    "- 입력창의 초점은 그대로 두고, 숨겨지는 대화 목록에 초점이 있었으면 서랍의 `inert`를 푼 뒤 입력창으로 한 번만 옮긴다.",
+    "- 늦게 온 DOM 콜백과 `ready`·`updateCallbackDone`·`finished`의 완료나 거부는 화면 순번(`screenSequence`)과 "
+    "적용 여부로 걸러 화면·초점·다음 전환의 방향 속성을 바꾸지 않는다.",
+    "- 설정을 다시 꺼도 중단한 전환은 재생하지 않는다.",
+)
+RULE_LINES = BASE_RULE_LINES + CHAT_VIEW_RULE_LINES
+
+# 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
+CHAT_VIEW_HEADING = "## 채팅 화면과 가운데 축 (#88)"
+CHAT_VIEW_LINK_LINE = "전환 도중 설정을 켤 때 첫 화면↔채팅 전환을 끝내는 순서는 「접근성」의 `### 동작 줄이기 설정 변경`에 적는다."
 
 # 적용 대상 문장(#227). 대상 하나를 빼도 걸리도록 줄 전체를 비교한다.
 TARGET_LINE = (
@@ -161,6 +178,17 @@ class ReducedMotionDocTest(unittest.TestCase):
             "즉시 정리하고": "끝날 때까지 기다리고",
             "한 번만 등록하고": "바뀔 때마다 다시 등록하고",
             "아니면 옛 방식 `addListener`로": "아니면 등록하지 않고",
+            # 첫 화면↔채팅 전환(#239)
+            "들어가기와 돌아오기 모두": "들어가기에서만",
+            "전환 Promise를 기다리지 않고": "전환 Promise를 기다린 뒤",
+            # 순서를 거꾸로 하면 늦은 콜백이 오기 전까지 옛 화면이 한 프레임 남는다.
+            "마무리 함수(`apply` 실행과 방향 속성 제거)를 먼저 동기로 실행한 뒤 `skipTransition()`을 부르고": (
+                "`skipTransition()`을 먼저 부른 뒤 마무리 함수(`apply` 실행과 방향 속성 제거)를 실행하고"
+            ),
+            "입력창의 초점은 그대로 두고": "입력창의 초점은 목록 버튼으로 옮기고",
+            "`inert`를 푼 뒤 입력창으로 한 번만 옮긴다": "`inert`를 풀기 전에 입력창으로 옮긴다",
+            "방향 속성을 바꾸지 않는다": "방향 속성을 다시 붙인다",
+            "중단한 전환은 재생하지 않는다": "중단한 전환을 처음부터 재생한다",
         }
         for old, new in flips.items():
             with self.subTest(flip=old):
@@ -197,7 +225,13 @@ class ReducedMotionDocTest(unittest.TestCase):
 
     def test_rule_moved_to_other_section_fails(self):
         # 규칙 줄을 같은 단계 다른 절이나 다른 절의 `### 동작 줄이기` 아래로 옮긴다.
-        targets = ("## 시연 화면 검증 기록 (2026-11-14)\n", "## 빠른 실행 링 예약 규칙 (#137)\n", "## 답변 모드 선택 표시 시간 규칙\n")
+        # 첫 화면↔채팅 전환 규칙(#239)은 채팅 화면 전환을 설명하는 #88 절로 옮겨도 실패해야 한다.
+        targets = (
+            "## 시연 화면 검증 기록 (2026-11-14)\n",
+            "## 빠른 실행 링 예약 규칙 (#137)\n",
+            "## 답변 모드 선택 표시 시간 규칙\n",
+            "## 채팅 화면과 가운데 축 (#88)\n",
+        )
         for rule in RULE_LINES:
             removed = self.replaced(f"{rule}\n", "")
             for target in targets:
@@ -254,6 +288,24 @@ class ReducedMotionDocTest(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertNotEqual(modified, self.notes)
                 self.assertTrue(reduced_motion_doc_problems(modified))
+
+    def test_chat_view_section_links_to_rules(self):
+        # 채팅 화면 전환 설명(#88)에서 #239 규칙 절로 가는 안내 줄이 보이는 글로 한 번 있어야 한다.
+        def problems(notes):
+            lines = visible_lines(notes)
+            section = block_after(lines, CHAT_VIEW_HEADING, PARENT_BOUNDARY)
+            return section is None or section.count(CHAT_VIEW_LINK_LINE) != 1
+
+        self.assertFalse(problems(self.notes))
+        cases = {
+            "삭제": self.replaced(f"{CHAT_VIEW_LINK_LINE}\n", ""),
+            "중복": self.replaced(f"{CHAT_VIEW_LINK_LINE}\n", f"{CHAT_VIEW_LINK_LINE}\n{CHAT_VIEW_LINK_LINE}\n"),
+            "주석": self.replaced(f"{CHAT_VIEW_LINK_LINE}\n", f"<!-- {CHAT_VIEW_LINK_LINE} -->\n"),
+            "코드 블록": self.replaced(f"{CHAT_VIEW_LINK_LINE}\n", f"```\n{CHAT_VIEW_LINK_LINE}\n```\n"),
+        }
+        for case, modified in cases.items():
+            with self.subTest(case=case):
+                self.assertTrue(problems(modified))
 
     def test_heading_inside_code_block_does_not_close_section(self):
         # 코드 블록 안 `## ` 예문은 제목이 아니므로 절을 닫지 않는다.
