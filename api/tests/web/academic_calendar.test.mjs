@@ -371,9 +371,9 @@ test("2월 27일에 겹친 가상 일정 세 건의 점·막대·초과 표시�
   assert.deepEqual(linksByRow, entries.map(({ source }) => [[source.title, source.url]]));
 
   const labelsByLanguage = {
-    ko: ["2028년 2월 27일 · 일정 3건", "2028년 2월 28일 · 일정 1건", "2028년 2월 29일 · 일정 0건"],
-    en: ["February 27 2028 · 3 events", "February 28 2028 · 1 event", "February 29 2028 · 0 events"],
-    zh: ["2028年2月27日 · 3项日程", "2028年2月28日 · 1项日程", "2028年2月29日 · 0项日程"],
+    ko: ["2028년 2월 27일 일요일 · 일정 3건", "2028년 2월 28일 월요일 · 일정 1건", "2028년 2월 29일 화요일 · 일정 0건"],
+    en: ["February 27 2028 Sunday · 3 events", "February 28 2028 Monday · 1 event", "February 29 2028 Tuesday · 0 events"],
+    zh: ["2028年2月27日 星期日 · 3项日程", "2028年2月28日 星期一 · 1项日程", "2028年2月29日 星期二 · 0项日程"],
   };
   for (const [language, expected] of Object.entries(labelsByLanguage)) {
     page.language(language);
@@ -412,10 +412,24 @@ test("키로 날짜를 넘기고 윤년 말일을 맞추며 Enter와 Space로 �
     assert.equal(page.tabStop(), page.day(target));
     assert.equal(page.active(), page.day(target));
   };
-  key("PageUp", 29);
-  assert.equal(page.title(), "2028년 2월");
-  key("ArrowRight", 1);
-  assert.equal(page.title(), "2028년 3월");
+  for (const [language, february, februaryLabel, march, marchLabel] of [
+    ["ko", "2028년 2월", "2028년 2월 29일 화요일 · 일정 0건", "2028년 3월", "2028년 3월 1일 수요일 · 일정 0건"],
+    ["en", "February 2028", "February 29 2028 Tuesday · 0 events", "March 2028", "March 1 2028 Wednesday · 0 events"],
+    ["zh", "2028年2月", "2028年2月29日 星期二 · 0项日程", "2028年3月", "2028年3月1日 星期三 · 0项日程"],
+  ]) {
+    page.language(language);
+    page.day(31).click();
+    assert.equal(page.tabStop(), page.day(31));
+    page.tabStop().focus();
+    assert.equal(page.title(), march);
+    key("PageUp", 29);
+    assert.equal(page.title(), february);
+    assert.equal(attr(page.active(), "aria-label"), februaryLabel);
+    key("ArrowRight", 1);
+    assert.equal(page.title(), march);
+    assert.equal(attr(page.active(), "aria-label"), marchLabel);
+  }
+  page.language("ko");
   key("Home", 27);
   assert.equal(page.title(), "2028년 2월");
   key("End", 4);
