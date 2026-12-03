@@ -38,10 +38,17 @@ EXAMPLES = {
     ),
 }
 
-# 요일 없는 #149 예시. 표를 반만 고쳐 옛 이름이 남으면 화면을 고치는 사람이 요일을 빼먹을 수 있다.
+# 요일 없는 #149 예시 9개. 문서 어느 절에든 옛 이름이 남으면 화면을 고치는 사람이 요일을 빼먹을 수 있다.
+# 처음에는 3개만 막아 다른 절에 남긴 `February 29 2028 · 0 events`를 놓쳤다(교차 검토 지적).
 OLD_EXAMPLES = (
     f"2028년 2월 29일 {DOT} 일정 0건",
+    f"2028년 2월 28일 {DOT} 일정 1건",
+    f"2028년 2월 27일 {DOT} 일정 3건",
+    f"February 29 2028 {DOT} 0 events",
     f"February 28 2028 {DOT} 1 event",
+    f"February 27 2028 {DOT} 3 events",
+    f"2028年2月29日 {DOT} 0项日程",
+    f"2028年2月28日 {DOT} 1项日程",
     f"2028年2月27日 {DOT} 3项日程",
 )
 
@@ -171,6 +178,15 @@ class CalendarDayLabelDocTest(unittest.TestCase):
         for example in OLD_EXAMPLES:
             with self.subTest(example=example):
                 self.assertEqual(count_whole(self.text, example), 0)
+
+    def test_old_example_left_in_another_section_is_caught(self):
+        # 교차 검토 재현: 달력 절 밖(예: 「화면 언어 설정」 절)에 옛 예시를 남기면 장 사본 비교로는 잡히지 않는다.
+        self.assertEqual(len(OLD_EXAMPLES), 9)
+        for example in OLD_EXAMPLES:
+            with self.subTest(example=example):
+                edited = self.text.replace(self.section, "") + f"\n## 가상 다른 절\n\n- `{example}`\n"
+                self.assertEqual(count_whole(edited, example), 1)
+                self.assertTrue(all(count_whole(new, example) == 0 for news in EXAMPLES.values() for new in news))
 
     def test_weekday_source_is_stated_once(self):
         # 목록 줄 첫 문장이라 `sentences()`가 앞의 `- `를 함께 돌려준다.
