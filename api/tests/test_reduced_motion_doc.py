@@ -1,17 +1,18 @@
 """`## 접근성` 안 「동작 줄이기 설정 변경」 절(#221)이 합의한 규칙 줄 세 개를 지키는지 본다.
 빠른 실행 링을 넣은 적용 대상 문장(#227)도 줄 전체로 비교해, 대상 하나만 빠져도 실패하게 한다.
 첫 화면↔채팅 전환 규칙 다섯 줄(#239)도 같은 절에 한 번씩 있어야 하며, 기존 세 줄과 같은 변형 검사를 받는다.
-규칙 줄과 적용 대상 문장은 보이는 문서 전체에서도 한 번만 나와야 한다. 글머리를 뺀 본문이 든 줄을 세므로
-`*`·`+`·번호 글머리, 인용, 들여쓴 코드 줄로 남긴 복사본도 실패한다.
+규칙 줄과 적용 대상 문장은 문서 원문 전체에서도 한 번만 나와야 한다. 숨김 판정을 거치지 않고 글머리를 뺀 본문을 세므로
+글머리를 바꾸거나 인용·목록·주석·코드 블록에 남긴 복사본도 실패한다(#239 교차 검토).
+오판은 엄격한 쪽으로만 나게 한다. 중복은 숨은 글까지 세고, 있는지 볼 때는 애매한 펜스를 숨은 쪽으로 친다.
 
 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. 스크립트의 실제 등록 모양은 웹 테스트가 따로 본다.
 `## 접근성` 절은 줄 맨 앞 `#`·`##` 제목에서 끝나고, 하위 절은 줄 맨 앞 `#`~`####` 제목에서 끝난다.
 문단 바로 아래 `=`·`-`만 있는 줄(밑줄 제목)도 두 절을 모두 닫는다. 빈 줄 뒤 `---`는 구분선이라 닫지 않는다.
 규칙 줄을 `####`나 밑줄 제목 아래로 옮기면 다른 절로 옮긴 것으로 보고 누락으로 친다.
 HTML 주석과 코드 블록 안 글은 규칙이 아니라 예문이므로 걷어 내고 읽는다. 코드 블록 안의 `<!--`는 주석을 열지 않는다(#230).
-`visible_lines()`는 펜스와 주석을 줄 단위로 따진다. 목록·인용 표시 뒤에서 여는 펜스도 블록으로 보고(#239),
+`visible_lines()`는 펜스와 주석을 줄 단위로 따진다. 목록·인용 표시 뒤나 깊이 들여쓴 펜스도 블록으로 보고(#239),
 그 밖의 목록·인용문 구조는 해석하지 않는다.
-줄 앞 공백 1~3칸은 화면 모양을 바꾸지 않으므로 걷어 내고 비교한다. 들여쓴 제목도 절 경계로, 들여쓴 복사본도 중복으로 잡는다.
+줄 앞 공백 1~3칸은 화면 모양을 바꾸지 않으므로 걷어 내고 비교한다. 들여쓴 제목도 절 경계로 잡는다.
 `discover -s api/tests`에서 모듈 경로가 달라지므로 도우미는 다른 테스트 모듈에서 가져오지 않는다.
 빠른 실행 링·답변 모드 절의 `### 동작 줄이기`는 제목 줄 전체를 비교하므로 이 절로 잘못 잡지 않는다.
 """
@@ -26,7 +27,7 @@ PARENT_HEADING = "## 접근성"
 SECTION_HEADING = "### 동작 줄이기 설정 변경"
 PARENT_BOUNDARY = re.compile(r"#{1,2}(?=[ \t]|$)")
 SECTION_BOUNDARY = re.compile(r"#{1,4}(?=[ \t]|$)")
-FENCE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})")
+FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")
 # 펜스 앞에 올 수 있는 목록 표시(`-`·`*`·`+`·`1.`·`1)`)와 인용 표시(`>`). 블록을 닫는 줄의 들여쓰기 한도를 정할 때 쓴다.
 CONTAINER = re.compile(r"(?: {0,3}(?:>[ ]?|(?:[-*+]|\d{1,9}[.)])[ ]+))*")
 QUOTE_MARK = re.compile(r" {0,3}>[ ]?")
@@ -70,9 +71,10 @@ def visible_lines(text):
 
     한 줄씩 읽으며 펜스 상태와 주석 상태를 함께 따진다(#230). 코드 블록 안의 `<!--`는 예문이라 주석을 열지 않고,
     주석 안의 펜스 모양 줄은 블록을 열지 않는다. 펜스는 주석 밖에서 시작하는 줄에서만 연다.
-    여는 펜스와 같은 글자로만 된 줄(길이는 같거나 길게)이 블록을 닫는다. 맨 앞에서 연 블록은 공백 세 칸까지,
-    `- ```text`처럼 목록 표시 뒤에서 연 블록은 표시 폭에 세 칸을 더한 들여쓰기까지 허용한다.
-    인용(`>`) 안에서 연 블록은 닫는 줄의 `>`를 같은 수만큼 걷어 내고 본다.
+    목록·인용 표시 뒤나 네 칸 이상 들여쓴 펜스도 여는 줄로 본다(#239). 목록 안 코드일 수 있어 애매하면 숨은 쪽을 고른다.
+    여는 펜스와 같은 글자로만 된 줄(길이는 같거나 길게)이 블록을 닫는다. 닫는 줄의 들여쓰기는
+    「여는 펜스까지의 폭」과 세 칸 중 큰 값까지 허용해, 마크다운보다 일찍 닫지 않는다.
+    인용(`>`) 안에서 연 블록은 닫는 줄의 `>`를 같은 수만큼 걷어 내고 보며, `>`가 빠진 줄에서 인용과 함께 닫힌다.
     블록 안의 「```text」 줄이나 허용 폭보다 깊이 들여쓴 펜스 줄은 글로 본다.
     여러 줄 주석은 여는 표식 앞 글과 닫는 표식 뒤 글을 한 줄로 잇는다.
     """
@@ -82,25 +84,33 @@ def visible_lines(text):
     pending = ""
     for raw in text.splitlines():
         if fence is not None:
-            marker, quotes, indent = fence
+            marker, quotes, allowed = fence
             # 인용 안에서 연 블록은 닫는 줄도 같은 수의 `>`를 먼저 걷어 낸다.
             body = raw
+            quote_ended = False
             for _ in range(quotes):
                 mark = QUOTE_MARK.match(body)
                 if not mark:
+                    quote_ended = True
                     break
                 body = body[mark.end() :]
-            closing = re.fullmatch(rf" {{0,{indent + 3}}}(`{{3,}}|~{{3,}})[ \t]*", body)
-            if closing and closing.group(1)[0] == marker[0] and len(closing.group(1)) >= len(marker):
-                fence = None
-            continue
+            if not quote_ended:
+                closing = re.fullmatch(rf" {{0,{allowed}}}(`{{3,}}|~{{3,}})[ \t]*", body)
+                if closing and closing.group(1)[0] == marker[0] and len(closing.group(1)) >= len(marker):
+                    fence = None
+                continue
+            # 교차 검토 재현(#239): `>`가 빠진 줄(빈 줄 포함)에서 인용이 끝나면 그 안의 코드 블록도 닫힌다.
+            fence = None
         if not in_comment:
-            # 교차 검토 재현(#239): `- ```text`처럼 목록·인용 표시 뒤에서 여는 펜스도 코드 블록이다.
+            # 교차 검토 재현(#239): 목록·인용 표시 뒤나 네 칸 이상 들여쓴 펜스도 여는 줄로 본다.
+            # 목록 안 코드 블록일 수 있으므로, 애매하면 숨은 쪽(규칙 누락)으로 판정해 엄격하게 실패한다.
             prefix = CONTAINER.match(raw).group(0)
             opened = FENCE.match(raw, len(prefix))
             if opened:
                 quotes = prefix.count(">")
-                fence = (opened.group(1), quotes, len(QUOTE_MARK.sub("", prefix)))
+                indent = len(QUOTE_MARK.sub("", prefix)) + opened.start(1) - len(prefix)
+                # 닫는 줄의 들여쓰기 한도. 마크다운이 허용하는 폭보다 넓지 않게 잡아 일찍 닫지 않는다.
+                fence = (opened.group(1), quotes, max(indent, 3))
                 continue
         out = pending if in_comment else ""
         rest = raw
@@ -175,11 +185,12 @@ def reduced_motion_doc_problems(notes):
     if section.count(TARGET_LINE) != 1:
         problems.append(f"{SECTION_HEADING!r}에 적용 대상 문장이 한 번 있어야 한다.")
     # 교차 검토 재현(#239): 절 안의 원문을 두고 같은 줄을 다른 절에 복사해도 보이는 규칙이 두 번이 된다.
-    # 글머리를 `*`·`+`·`1.`로 바꾸거나 인용·코드 줄로 붙여도 같은 글이 보이므로, 글머리를 뺀 본문이 든 줄 수를 센다.
+    # 글머리를 바꾸거나 인용·목록·코드로 감싸도 같은 글이 남는다. 숨김 여부를 따지다 놓치지 않도록(#239 교차 검토)
+    # 숨은 글까지 포함한 원문 전체에서 글머리를 뺀 본문을 센다. 주석·코드 블록 속 복사본도 중복으로 친다.
     for line in (*RULE_LINES, TARGET_LINE):
         body = line[2:] if line.startswith("- ") else line
-        if sum(body in shown_line for shown_line in lines) > 1:
-            problems.append(f"보이는 문서 전체에 {line[:30]!r}… 글이 한 번만 있어야 한다.")
+        if notes.count(body) > 1:
+            problems.append(f"문서 전체에 {line[:30]!r}… 글이 한 번만 있어야 한다.")
     return problems
 
 
@@ -353,12 +364,32 @@ class ReducedMotionDocTest(unittest.TestCase):
                     self.assertTrue(reduced_motion_doc_problems(copied))
                 with self.subTest(line=line[:20], target=target.strip(), case="끝 공백"):
                     self.assertTrue(reduced_motion_doc_problems(self.replaced(target, f"{target}\n{line} \n")))
-        # 주석·코드 블록 안 복사본은 보이지 않으므로 맞는 문서로 본다.
+        # 주석·코드 블록 안 복사본도 숨김 판정을 거치지 않고 원문에서 세므로 중복으로 친다(#239 교차 검토).
         for line in RULE_LINES:
-            for wrapped in (f"<!-- {line} -->\n", f"```text\n{line}\n```\n"):
+            for wrapped in (f"<!-- {line} -->\n", f"```text\n{line}\n```\n", f"> ```text\n> {line}\n> ```\n"):
                 hidden = self.replaced(targets[0], f"{targets[0]}\n{wrapped}")
                 with self.subTest(line=line[:20], hidden=wrapped[:4]):
-                    self.assertEqual(reduced_motion_doc_problems(hidden), [])
+                    self.assertTrue(reduced_motion_doc_problems(hidden))
+
+    def test_copy_after_quoted_fence_fails(self):
+        # 교차 검토 재현(#239): 문서 끝에 `> ```text`, `> Example`을 넣고 빈 줄 뒤 `>` 없이 원문을 복사한다.
+        for line in (*RULE_LINES, TARGET_LINE):
+            copied = f"{self.notes.rstrip()}\n\n> ```text\n> Example\n\n{line}\n"
+            with self.subTest(line=line[:20]):
+                self.assertTrue(reduced_motion_doc_problems(copied))
+
+    def test_quoted_fence_closes_with_quote(self):
+        # 인용이 빈 줄에서 끝나면 그 안의 코드 블록도 닫히므로, 뒤의 실제 규칙은 계속 보인다.
+        example = "> ```text\n> <!-- 예문\n\n"
+        modified = self.replaced(f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n{example}")
+        self.assertEqual(reduced_motion_doc_problems(modified), [])
+
+    def test_rule_only_in_indented_fence_inside_list_fails(self):
+        # 교차 검토 재현(#239): `- Example`, 빈 줄, 네 칸 들여쓴 펜스 사이에 원문을 넣으면 목록 안 코드 예시로만 보인다.
+        for rule in RULE_LINES:
+            wrapped = f"- Example\n\n    ```text\n  {rule}\n    ```\n"
+            with self.subTest(rule=rule[:20]):
+                self.assertTrue(reduced_motion_doc_problems(self.replaced(f"{rule}\n", wrapped)))
 
     def test_indented_copy_still_counts_as_duplicate(self):
         # 교차 검토 재현(#239): #88 제목 아래 빈 줄 다음에 `-` 앞 공백을 넣어 복사해도 화면에는 같은 항목이 두 번 보인다.
