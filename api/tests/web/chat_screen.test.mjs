@@ -10,6 +10,7 @@ const script = readFileSync(
 
 function page({
   reduced = false,
+  narrow,
   transition,
   storedConversations = [],
   storage = { getItem: () => null, setItem() {} },
@@ -80,6 +81,7 @@ function page({
     }
     // 브라우저처럼 자신이나 조상이 inert면 초점을 옮기지 않는다.
     focus(options) {
+      this.focusCalls = (this.focusCalls ?? 0) + 1;
       for (let node = this; node; node = node.parentNode) if (node.inert) return;
       focus = this;
       this.focusOptions = options;
@@ -133,6 +135,7 @@ function page({
     innerHeight: 700,
   };
   const context = {
+    panelTransition: null,
     document,
     window,
     Date: class extends Date { static now() { return now; } },
@@ -212,7 +215,6 @@ function page({
     readPhoto(photo, type, question, reply, record) {
       photoRequests.push({ photo, type, question, reply, record });
     },
-    reducedMotion: () => reduced,
     updateSend() {
     },
     scrollToLatest() {
@@ -272,7 +274,20 @@ function page({
   );
   // 화면 언어 사전 묶음(파일 맨 앞)은 화면 요소를 건드리지 않으므로 그대로 앞에 붙인다.
   const langCode = script.slice(0, script.indexOf("function trimConversations("));
-  runInNewContext(langCode + titleCode + updateSendCode + controller + asking + submitting, context);
+  let motionChange;
+  const motion = {
+    matches: reduced,
+    addEventListener(type, listener) {
+      assert.equal(type, "change");
+      motionChange = listener;
+    },
+  };
+  window.matchMedia = query => query === "(prefers-reduced-motion: reduce)" ? motion : { matches: narrow };
+  const motionCode = script.slice(
+    script.indexOf("function motionPreference("),
+    script.indexOf("function changeFeature("),
+  );
+  runInNewContext(langCode + titleCode + updateSendCode + controller + asking + submitting + motionCode, context);
   return {
     get,
     document,
@@ -286,6 +301,10 @@ function page({
     states,
     saved,
     focus: () => focus,
+    setReducedMotion(matches) {
+      motion.matches = matches;
+      motionChange({ matches });
+    },
     advanceTime: ms => { now += ms; },
     run: (code) => runInNewContext(code, context),
     tick(ms) {
@@ -297,6 +316,97 @@ function page({
       }
     },
   };
+}
+
+for (const next of [true, false]) {
+  for (const callbackRan of [false, true]) {
+    for (const rejects of [false, true]) {
+      test(`동작 줄이기로 ${next ? "채팅 진입" : "첫 화면 복귀"} 즉시 완료 (콜백 ${callbackRan ? "후" : "전"}, ${rejects ? "거부" : "완료"})`, async () => {
+        const transitions = [];
+        let animationReads = 0;
+        const p = page({
+          reduced: true,
+          narrow: true,
+          transition(apply) {
+            const promises = Array.from({ length: 3 }, () => Promise.withResolvers());
+            const entry = { apply, promises, skips: 0 };
+            transitions.push(entry);
+            return {
+              ready: promises[0].promise,
+              updateCallbackDone: promises[1].promise,
+              finished: promises[2].promise,
+              skipTransition() {
+                entry.skips++;
+                assert.equal(p.document.body.attributes.get("data-view"), next ? "chat" : "home");
+                assert.equal(p.document.body.attributes.has("data-chat-direction"), false);
+              },
+            };
+          },
+        });
+        p.document.getAnimations = () => { animationReads++; return []; };
+        const input = p.get("#question");
+        const composer = p.get("#composer");
+        p.run(`setChatView(${!next})`);
+        input.focus();
+        if (!next) {
+          history(p, [fictional("motion", 1)]);
+          p.get("#conversation-sidebar").append(p.get("#conversation-list"));
+          p.get("#conversation-toggle").click();
+          listItems(p)[0].children[0].focus();
+          assert.equal(composer.inert, true);
+        }
+        const focusCalls = input.focusCalls;
+        const destination = next ? "chat" : "home";
+        const source = next ? "home" : "chat";
+        const direction = next ? "forward" : "back";
+        const attrs = p.document.body.attributes;
+        p.setReducedMotion(false);
+        p.run(`setChatView(${next})`);
+        const [interrupted] = transitions;
+        if (callbackRan) interrupted.apply();
+        assert.equal(attrs.get("data-view"), callbackRan ? destination : source);
+        assert.equal(attrs.get("data-chat-direction"), direction);
+
+        p.setReducedMotion(true);
+        assert.equal(interrupted.skips, 1);
+        assert.equal(attrs.get("data-view"), destination);
+        assert.equal(attrs.has("data-chat-direction"), false);
+        assert.equal(p.focus(), input);
+        assert.equal(input.focusCalls, focusCalls + Number(!next));
+
+        p.setReducedMotion(false);
+        assert.equal(transitions.length, 1);
+        assert.equal(attrs.get("data-view"), destination);
+        interrupted.apply();
+        assert.equal(input.focusCalls, focusCalls + Number(!next));
+        if (!rejects) {
+          interrupted.promises[0].resolve();
+          await setImmediate();
+          assert.equal(animationReads, 0);
+        }
+
+        p.run(`setChatView(${!next})`);
+        const newDirection = next ? "back" : "forward";
+        assert.equal(transitions.length, 2);
+        interrupted.apply();
+        for (const promise of interrupted.promises) {
+          if (rejects) promise.reject(new Error("Fictional transition skipped"));
+          else promise.resolve();
+        }
+        await setImmediate();
+        assert.equal(attrs.get("data-view"), destination);
+        assert.equal(attrs.get("data-chat-direction"), newDirection);
+        assert.equal(p.focus(), input);
+        assert.equal(input.focusCalls, focusCalls + Number(!next));
+        assert.equal(animationReads, 0);
+        transitions[1].apply();
+        transitions[1].promises[2].resolve();
+        await setImmediate();
+        assert.equal(attrs.get("data-view"), source);
+        assert.equal(attrs.has("data-chat-direction"), false);
+      });
+    }
+  }
 }
 
 test("미지원 환경은 같은 문서에서 #chat과 홈 상태를 바로 바꾼다", () => {
