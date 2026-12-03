@@ -10,8 +10,8 @@
 비유하면 자를 직접 깎지 않고, 다른 팀이 검정을 마친 자를 빌려 쓰는 것이다.
 
 1. 숨은 줄: 공용 도우미의 `block_lines`로 최상위 코드 블록과 HTML 블록(주석 포함)을 찾는다. 줄은 `split_lines`로
-   CommonMark 줄 끝(LF·CRLF·CR)에서만 나눈다. HTML 주석 블록 가운데 마지막 줄이 `-->`로 끝나는 것만 「주석」으로 치고,
-   `-->` 뒤에 글이 남는 블록은 그 글이 화면에 보이므로 일반 HTML 블록으로 친다.
+   CommonMark 줄 끝(LF·CRLF·CR)에서만 나눈다. HTML 주석으로 시작하는 블록은 4번의 해석기로 읽어 보이는 글이 하나도
+   남지 않을 때만 「주석」으로 친다. `-->` 뒤나 주석 두 개 사이에 글이 남으면 그 글이 화면에 보이므로 일반 HTML 블록이다.
    문단 중간에서 연 주석(`글 <!--`)이 `-->`까지 덮는 같은 문단의 뒤 줄도 숨은 줄로 친다. 코드 조각 안의 표식은 글자다.
 2. 제목: 절 경계와 「같은 제목이 또 있는가」는 숨지 않은 줄에서 들여쓰기·인용 `>`·글머리를 뗀 넉넉한 기준으로 센다.
    목록·인용 안 제목까지 세면 절이 짧아지거나 제목이 겹치는 쪽(실패 쪽)으로만 틀린다. 반면 찾는 제목 자체는
@@ -116,7 +116,9 @@ def classify(notes):
         if kinds[index] == HTML and indent_columns(lines[index]) <= 3 and body.startswith("<!--"):
             end = index if "-->" in body[2:] else next((j for j in range(index + 1, len(lines)) if "-->" in lines[j]), None)
             last = len(lines) - 1 if end is None else end
-            if end is None or lines[end].rstrip(" \t").endswith("-->"):
+            # 교차 검토 재현(#239): `<!-- A --> 글 <!-- B -->`처럼 주석 사이에 글이 있으면 그 글은 화면에 보인다.
+            # 줄 모양 대신 해석기로 블록에 보이는 글이 남는지 보고, 남지 않을 때만 「주석」으로 친다.
+            if end is None or not visible("\n".join(lines[index : last + 1])).strip():
                 for j in range(index, last + 1):
                     kinds[j] = COMMENT
             index = last + 1
@@ -549,6 +551,7 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "규칙 줄 사이": self.replaced(f"{RULE_LINES[0]}\n", f"{RULE_LINES[0]}\n<!-- 메모 -->\n"),
                 "문서 끝": f"{self.notes.rstrip()}\n\n<!-- 메모 -->\n",
                 "펜스 모양 글이 든 주석": self.before_parent("<!-- ``` -->\n"),
+                "한 줄에 주석 두 개": self.replaced(f"{SECTION_HEADING}\n", f"{SECTION_HEADING}\n\n<!-- A --> <!-- B -->\n"),
                 "상위 절 앞 여러 줄 주석": self.before_parent("<!--\nExample\n-->\n"),
                 "여는 줄에 글이 든 여러 줄 주석": self.before_parent("<!-- 메모\nExample\n-->\n"),
                 "펜스 줄이 든 여러 줄 주석": self.before_parent("<!--\n```\n## 예문 제목\n-->\n"),
@@ -741,6 +744,9 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "태그로 쪼갬": f"- {head} <span></span>{tail}",
                 # 최신 교차 검토 재현: 속성값 따옴표 안의 `>`는 태그를 끝내지 않는다.
                 "따옴표 속 꺾쇠 든 태그로 쪼갬": f'- {head} <span title="가>나"></span>{tail}',
+                # 최신 교차 검토 재현: 줄 맨 앞과 끝의 주석 사이에 둔 글은 화면에 보인다.
+                "앞뒤 주석 사이 글": f"<!-- A --> {line} <!-- B -->",
+                "여러 줄 주석 사이 글": f"<!-- A -->\n{line}\n<!-- B -->",
                 "여러 줄 속성값 태그로 쪼갬": f'- {head} <span title="가\n나"></span>{tail}',
                 "보이지 않는 문자": f"- {head} {ZERO_WIDTH_SPACE}{tail.lstrip()}",
                 "문자 참조": f"- &#{ord(body[0])};{body[1:]}",
@@ -832,6 +838,7 @@ class ReducedMotionDocTest(unittest.TestCase):
         snippets = {
             "글 중간 주석": "메모 <!-- 숨김 --> 글\n",
             "주석 뒤 글": "<!-- 숨김 --> 글\n",
+            "앞뒤 주석 사이 글": "<!-- A --> 글 <!-- B -->\n",
             "여러 줄 주석 닫는 줄 뒤 글": "<!--\n숨김\n--> 글\n",
             "구분선": "---\n",
             "밑줄 제목": "Example\n-------\n",
