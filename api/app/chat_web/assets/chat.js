@@ -113,8 +113,8 @@ const uiText = {
     "{month} {day}일 일정": "Events for {month} {day}",
     "고른 날에 일정이 없어요.": "No events on this date.",
     "+{count}개": "+{count} more",
-    "{date} · 일정 {count}건": "{date} · {count} events",
-    "{date} · 일정 1건": "{date} · 1 event",
+    "{date} {weekday} · 일정 {count}건": "{date} {weekday} · {count} events",
+    "{date} {weekday} · 일정 1건": "{date} {weekday} · 1 event",
     "출처": "Source",
     " · 확인일 ": " · Checked on ",
     "공식 페이지에서 다시 확인해 주세요.": "Please check the official page for updates.",
@@ -355,8 +355,8 @@ const uiText = {
     "{month} {day}일 일정": "{month}{day}日的日程",
     "고른 날에 일정이 없어요.": "所选日期没有日程。",
     "+{count}개": "+{count}项",
-    "{date} · 일정 {count}건": "{date} · {count}项日程",
-    "{date} · 일정 1건": "{date} · 1项日程",
+    "{date} {weekday} · 일정 {count}건": "{date} {weekday} · {count}项日程",
+    "{date} {weekday} · 일정 1건": "{date} {weekday} · 1项日程",
     "출처": "来源",
     " · 확인일 ": " · 核查日期 ",
     "공식 페이지에서 다시 확인해 주세요.": "请在官方网站确认最新信息。",
@@ -5078,7 +5078,7 @@ function renderCalendar(content, result, current) {
     }
   }
 
-  function drawWeek(weekStart, first, last) {
+  function drawWeek(weekStart, first, last, weekdayNames) {
     const week = element("div", "acal-week");
     week.setAttribute("role", "row");
     const weekEnd = weekStart + 6 * calendarDayMs;
@@ -5121,8 +5121,9 @@ function renderCalendar(content, result, current) {
       button.append(element("span", "acal-day-number", String(date.getUTCDate())));
       const matches = eventsOnDay(day);
       const count = matches.length;
-      button.setAttribute("aria-label", t(count === 1 ? "{date} · 일정 1건" : "{date} · 일정 {count}건", {
+      button.setAttribute("aria-label", t(count === 1 ? "{date} {weekday} · 일정 1건" : "{date} {weekday} · 일정 {count}건", {
         date: calendarDateLabel(date, "{month} {day}일", true),
+        weekday: weekdayNames[date.getUTCDay()],
         count,
       }));
       if (day === +now) button.setAttribute("aria-current", "date");
@@ -5172,10 +5173,10 @@ function renderCalendar(content, result, current) {
 
     const weekdays = element("div", "acal-weekdays");
     weekdays.setAttribute("aria-hidden", "true");
-    const names = t("일요일 월요일 화요일 수요일 목요일 금요일 토요일").split(" ");
+    const weekdayNames = t("일요일 월요일 화요일 수요일 목요일 금요일 토요일").split(" ");
     for (const [index, name] of t("일 월 화 수 목 금 토").split(" ").entries()) {
       const label = element("span", null, name);
-      label.title = names[index];
+      label.title = weekdayNames[index];
       weekdays.append(label);
     }
     const grid = element("div", "acal-grid");
@@ -5183,7 +5184,7 @@ function renderCalendar(content, result, current) {
     grid.setAttribute("aria-label", monthLabel);
     days = new Map();
     for (let week = +first - first.getUTCDay() * calendarDayMs; week <= last; week += 7 * calendarDayMs) {
-      grid.append(drawWeek(week, +first, last));
+      grid.append(drawWeek(week, +first, last, weekdayNames));
     }
     updateDayList();
     body.replaceChildren(weekdays, grid);
