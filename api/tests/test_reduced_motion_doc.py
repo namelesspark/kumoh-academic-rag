@@ -1,6 +1,7 @@
 """`## 접근성` 안 「동작 줄이기 설정 변경」 절(#221)이 합의한 규칙 줄 세 개를 지키는지 본다.
 빠른 실행 링을 넣은 적용 대상 문장(#227)도 줄 전체로 비교해, 대상 하나만 빠져도 실패하게 한다.
 첫 화면↔채팅 전환 규칙 다섯 줄(#239)도 같은 절에 한 번씩 있어야 하며, 기존 세 줄과 같은 변형 검사를 받는다.
+규칙 줄과 적용 대상 문장은 보이는 문서 전체에서도 한 번만 나와야 한다. 다른 절에 복사본을 남기면 실패한다.
 
 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. 스크립트의 실제 등록 모양은 웹 테스트가 따로 본다.
 `## 접근성` 절은 줄 맨 앞 `#`·`##` 제목에서 끝나고, 하위 절은 줄 맨 앞 `#`~`####` 제목에서 끝난다.
@@ -130,6 +131,10 @@ def reduced_motion_doc_problems(notes):
     problems = [f"{SECTION_HEADING!r}에 규칙 줄 {rule!r}이(가) 한 번 있어야 한다." for rule in RULE_LINES if section.count(rule) != 1]
     if section.count(TARGET_LINE) != 1:
         problems.append(f"{SECTION_HEADING!r}에 적용 대상 문장이 한 번 있어야 한다.")
+    # 교차 검토 재현(#239): 절 안의 원문을 두고 같은 줄을 다른 절에 복사해도 보이는 규칙이 두 번이 된다.
+    for line in (*RULE_LINES, TARGET_LINE):
+        if lines.count(line) > 1:
+            problems.append(f"보이는 문서 전체에 {line[:30]!r}… 줄이 한 번만 있어야 한다.")
     return problems
 
 
@@ -288,6 +293,27 @@ class ReducedMotionDocTest(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertNotEqual(modified, self.notes)
                 self.assertTrue(reduced_motion_doc_problems(modified))
+
+    def test_rule_copied_to_other_section_fails(self):
+        # 교차 검토 재현(#239): 원문은 제자리에 두고 같은 줄을 다른 절에 한 줄 더 복사한다.
+        targets = (
+            "## 채팅 화면과 가운데 축 (#88)\n",
+            "## 시연 화면 검증 기록 (2026-11-14)\n",
+            "## 빠른 실행 링 예약 규칙 (#137)\n",
+        )
+        for line in (*RULE_LINES, TARGET_LINE):
+            for target in targets:
+                copied = self.replaced(target, f"{target}\n{line}\n")
+                with self.subTest(line=line[:20], target=target.strip()):
+                    self.assertTrue(reduced_motion_doc_problems(copied))
+                with self.subTest(line=line[:20], target=target.strip(), case="끝 공백"):
+                    self.assertTrue(reduced_motion_doc_problems(self.replaced(target, f"{target}\n{line} \n")))
+        # 주석·코드 블록 안 복사본은 보이지 않으므로 맞는 문서로 본다.
+        for line in RULE_LINES:
+            for wrapped in (f"<!-- {line} -->\n", f"```text\n{line}\n```\n"):
+                hidden = self.replaced(targets[0], f"{targets[0]}\n{wrapped}")
+                with self.subTest(line=line[:20], hidden=wrapped[:4]):
+                    self.assertEqual(reduced_motion_doc_problems(hidden), [])
 
     def test_chat_view_section_links_to_rules(self):
         # 채팅 화면 전환 설명(#88)에서 #239 규칙 절로 가는 안내 줄이 보이는 글로 한 번 있어야 한다.
