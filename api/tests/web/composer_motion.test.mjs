@@ -12,6 +12,37 @@ const script = read("assets/chat.js");
 const styles = read("assets/quick-actions.css");
 const chatStyles = read("assets/chat.css");
 const langBlock = script.slice(0, script.indexOf("function trimConversations("));
+test("화면 전환을 마친 뒤 건너뛰고 패널 전환도 정리한다", () => {
+  const calls = [];
+  for (const legacy of [false, true]) {
+    let change;
+    const register = listener => { change = listener; };
+    const media = {
+      addListener: legacy ? register : () => assert.fail("Use the modern listener first"),
+    };
+    if (!legacy) media.addEventListener = (type, listener) => {
+      assert.equal(type, "change");
+      register(listener);
+    };
+    const context = {
+      window: { matchMedia: () => media },
+      screenTransition: {
+        finish: () => calls.push("finish screen"),
+        transition: { skipTransition: () => calls.push("skip screen") },
+      },
+      panelTransition: { skipTransition: () => calls.push("skip panel") },
+    };
+    runInNewContext(between("function motionPreference(", "function changeFeature("), context);
+    change({ matches: false });
+    assert.deepEqual(calls, []);
+    change({ matches: true });
+    assert.deepEqual(calls, ["finish screen", "skip screen", "skip panel"]);
+    assert.equal(context.screenTransition, null);
+    assert.ok(context.panelTransition);
+    calls.length = 0;
+  }
+});
+
 function between(from, until) {
   const start = script.indexOf(from);
   const end = script.indexOf(until, start);
@@ -180,14 +211,8 @@ test("addListener만 있어도 진행 중인 전송 아이콘의 다음 화면 �
 });
 
 test("chat.js의 동작 줄이기 구독 다섯 곳은 각각 한 가지 등록 방식만 쓴다", () => {
-  const subscription = /const media = motionPreference\(\);\s+const changed = event => \{ if \(event\.matches\) (.*?)\(\); \};\s+if \(typeof media\?\.addEventListener === "function"\) media\.addEventListener\("change", changed\);\s+else if \(typeof media\?\.addListener === "function"\) media\.addListener\(changed\);/g;
-  assert.deepEqual([...script.matchAll(subscription)].map(match => match[1]), [
-    "panelTransition?.skipTransition?.",
-    "settleChoiceIndicator?.",
-    "stopEffect",
-    "settleSendGlyph",
-    "fail",
-  ]);
+  const subscription = /if \(typeof media\?\.addEventListener === "function"\) media\.addEventListener\("change", changed\);\s+else if \(typeof media\?\.addListener === "function"\) media\.addListener\(changed\);/g;
+  assert.equal([...script.matchAll(subscription)].length, 5);
   assert.doesNotMatch(script, /addEventListener\s*\?\.\s*\(\s*["']change["']/);
 });
 

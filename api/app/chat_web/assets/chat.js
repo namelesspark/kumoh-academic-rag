@@ -800,6 +800,7 @@ let requestedChatView = false;
 let historyAccount = "browse";
 let conversationSequence = 0;
 let screenSequence = 0;
+let screenTransition = null;
 let toastTimer = null;
 let toastRecord = null;
 let drawerOpen = false;
@@ -911,8 +912,12 @@ function setChatView(next, push = true) {
   const sequence = ++screenSequence;
   const changed = next !== chatView;
   if (next && !chatView) homeNodes = Array.from(transcript.children);
+  let applied = false;
+  let finished = false;
+  const current = () => sequence === screenSequence && !finished;
   const apply = () => {
-    if (sequence !== screenSequence) return;
+    if (!current() || applied) return;
+    applied = true;
     const focusInList = Boolean(sidebar?.contains?.(document.activeElement));
     if (next && !chatView) {
       transcript.replaceChildren();
@@ -944,10 +949,20 @@ function setChatView(next, push = true) {
     if (next && !chatView) window.history.pushState({ chat: true }, "", "#chat");
     else if (!next) window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
-  runViewChange(apply, {
+  const finish = () => {
+    if (!current()) return;
+    apply();
+    if (!current()) return;
+    finished = true;
+    document.body?.removeAttribute?.("data-chat-direction");
+  };
+  const transition = runViewChange(apply, {
     animate: changed,
-    current: () => sequence === screenSequence,
-    cleanup: () => document.body?.removeAttribute?.("data-chat-direction"),
+    current,
+    cleanup: () => {
+      finish();
+      screenTransition = null;
+    },
     ready: () => {
       for (const animation of document.getAnimations?.() || []) {
         const effect = animation.effect;
@@ -961,6 +976,7 @@ function setChatView(next, push = true) {
       }
     },
   });
+  if (sequence === screenSequence) screenTransition = transition && !finished ? { transition, finish } : null;
 }
 function renderActiveConversation() {
   if (!chatView) return;
@@ -1627,7 +1643,16 @@ function reducedMotion() {
 
 {
   const media = motionPreference();
-  const changed = event => { if (event.matches) panelTransition?.skipTransition?.(); };
+  const changed = event => {
+    if (!event.matches) return;
+    const screen = screenTransition;
+    if (screen) {
+      screen.finish();
+      screen.transition.skipTransition?.();
+      if (screenTransition === screen) screenTransition = null;
+    }
+    panelTransition?.skipTransition?.();
+  };
   if (typeof media?.addEventListener === "function") media.addEventListener("change", changed);
   else if (typeof media?.addListener === "function") media.addListener(changed);
 }
