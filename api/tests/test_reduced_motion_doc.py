@@ -1,7 +1,8 @@
 """`## 접근성` 안 「동작 줄이기 설정 변경」 절(#221)이 합의한 규칙 줄을 지키는지 본다.
 
 지키는 글: 기존 규칙 세 줄(#221), 빠른 실행 링(#227)과 시연 로그인 전환(#245)을 넣은 적용 대상 문장,
-첫 화면↔채팅 전환 규칙 다섯 줄(#239), 시연 로그인 뒤 메인 화면 전환 규칙 일곱 줄과 그 앞 설명 문단 두 줄(#245).
+첫 화면↔채팅 전환 규칙 다섯 줄(#239), 시연 로그인 뒤 메인 화면 전환 규칙 일곱 줄과 그 앞 설명 문단 두 줄(#245),
+기능 패널 열기·닫기 규칙 여덟 줄과 그 앞 설명 문단 두 줄(#248).
 교체 전 적용 대상 문장(#227)은 문서 어디에도 남지 않아야 한다(#245 교차 검토). 이 판정은 마크다운을 해석하지 않고
 원문 전체의 한글 음절에서 찾는다.
 #88 절에서 이 절로 가는 안내 줄(#239)도 따로 본다. 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다.
@@ -111,7 +112,31 @@ LOGIN_RULE_LINES = (
     # 교차 검토(#245): 처음부터 켜진 채 로그인한 뒤 축하 대기 중 껐다 다시 켜는 경우도 첫 규칙을 따른다.
     "- 처음부터 설정이 켜진 채 로그인해도 축하 대기 중 설정을 껐다가 다시 켜면 첫 규칙대로 메인 화면을 바로 표시한다.",
 )
-RULE_LINES = BASE_RULE_LINES + CHAT_VIEW_RULE_LINES + LOGIN_RULE_LINES
+# 기능 패널 열기·닫기 규칙(#248): 양방향 최종 화면, 초점 한 번, 화면 먼저·건너뛰기 다음, 늦은 콜백 거르기,
+# 다시 꺼도 재생 안 함, 새 전환 보존. `chat.js`에 새로 생길 이름은 쓰지 않고 기존 이름(`panelChange`)만 쓴다.
+PANEL_RULE_LINES = (
+    "- 기능 패널을 여는 도중 설정을 켜면 전환 Promise를 기다리지 않고 카드 목록을 숨기며 대상 패널을 보이고 "
+    "그 카드의 `aria-expanded`를 `true`로 둔다.",
+    "- 기능 패널을 닫는 도중 설정을 켜면 전환 Promise를 기다리지 않고 카드 목록을 다시 보이며 패널을 숨기고 "
+    "그 카드의 `aria-expanded`를 `false`로 둔다.",
+    "- 초점은 열기면 패널 제목으로, 닫기면 눌렀던 카드로 한 번만 옮기고, 초점 없이 연 패널에서는 옮기지 않는다.",
+    # 교차 검토(#248): 조회 여부는 공유 요청 잠금(`busy`, `setBusy`·`whileBusy`)으로만 갈린다. 대화별 대기
+    # (`record.pending`)인 채팅 답변 중에는 조회가 나간다. 조건을 말로 풀지 않고 코드 이름으로 적는다.
+    "- 학사 일정 패널을 여는 도중 설정을 켜도 일정 조회는 겹쳐 나가지 않는다. "
+    "조회 여부는 패널 화면을 처음 적용하는 순간에 한 번만 정한다. "
+    "그때 여러 기능이 함께 쓰는 요청 잠금(`setBusy`·`whileBusy`)이 풀려 있으면 조회를 시작하고, "
+    "걸려 있으면 조회하지 않고 `다시 시도` 안내를 보인다. "
+    "화면을 이미 적용한 뒤 설정을 켜면 잠금을 다시 보지 않아 진행 중인 조회 안내가 그대로 남는다. "
+    "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않는다.",
+    "- 두 경우 모두 화면을 먼저 적용하고 `data-feature-direction`과 `data-morph`를 지운 뒤 `skipTransition()`을 부르고, "
+    "보관한 전환 객체를 비운다.",
+    "- 늦게 온 패널 DOM 콜백과 `ready`·`updateCallbackDone`·`finished`의 완료나 거부는 패널 순번(`panelChange`)과 "
+    "적용 여부로 걸러 화면·초점을 바꾸지 않는다.",
+    "- 설정을 다시 꺼도 중단한 패널 전환은 재생하지 않는다.",
+    "- 새 패널 전환을 시작한 뒤 이전 전환의 콜백이 와도 새 전환의 `data-feature-direction`과 보관한 전환 객체는 "
+    "그대로 두고, 이때 설정을 켜면 새 전환만 끝낸다.",
+)
+RULE_LINES = BASE_RULE_LINES + CHAT_VIEW_RULE_LINES + LOGIN_RULE_LINES + PANEL_RULE_LINES
 
 # 로그인 규칙 줄 앞의 설명 문단(#245 교차 검토). 규칙 줄만 남기고 이 문단을 지워도 통과하던 문제를 막는다.
 # 실제 문서의 두 줄을 글자 그대로 두고, 같은 절에 한 번씩 있는지만 본다.
@@ -121,6 +146,13 @@ LOGIN_INTRO_LINES = (
     "전환 DOM 콜백 대기는 전환을 시작했지만 화면을 고치는 함수(문서 구조 DOM을 바꾸는 콜백)가 아직 불리지 않은 상태다. "
     "두 단계 어디서든 설정을 켜면 기다리지 않는다.",
     "개찰구가 열렸는데 안내 방송이 끝나야 문이 열리는 셈이라, 설정을 켜면 방송을 끊고 문을 연다.",
+)
+# 기능 패널 규칙 줄 앞의 설명 문단(#248). 로그인 문단과 같은 방식으로 같은 절에 한 번씩 있는지 본다.
+PANEL_INTRO_LINES = (
+    "기능 패널을 여닫는 전환(#248)도 이 처리기에서 끝낸다. "
+    "패널 전환은 카드 목록과 패널 표시, `aria-expanded`, 초점을 화면 갱신 콜백 안에서 바꾸므로, "
+    "건너뛰기만 하면 그 콜백이 올 때까지 옛 목록과 초점이 남는다.",
+    "책장을 넘기던 손을 멈추면 넘기려던 쪽을 바로 펴 두는 셈이다.",
 )
 
 # 적용 대상 문장(#227, #245). 대상 하나를 빼도 걸리도록 줄 전체를 비교한다.
@@ -135,6 +167,44 @@ TARGET_LINE = (
 OLD_TARGET_SENTENCES = (
     "기능 패널, 깊이 생각 반짝임, 전송 아이콘, 캠퍼스 배경, 답변 모드 선택 표시, 빠른 실행 링이 같은 규칙을 따른다.",
 )
+# 교차 검토로 바꾼 학사 일정 조회 조건의 옛 글(#248). 실제 코드보다 넓거나 좁아 남아 있으면 실패한다.
+OLD_PANEL_SENTENCES = (
+    "학사 일정 패널은 조회를 한 번만 한다.",
+    "다른 요청이 없으면 한 번 조회하고, 다른 요청이 진행 중이면 조회하지 않고",
+    # 「기능 카드와 패널」 절의 옛 설명(#248 교차 검토). 채팅 답변 대기 중에도 조회가 나가는 실제 동작과 어긋난다.
+    "다른 요청 중에 열면 안내와 `다시 시도`만 보여 주고",
+)
+
+# 학사 일정 조회 조건이 실제 코드 동작과 맞는지는 이 문서 검사가 아니라 실행형 웹 검사(`feature_panels.test.mjs`)가 본다
+# (#248 교차 검토). 한동안 `chat.js` 줄을 글자로 대조했지만, 대조를 피해 가는 코드 변형이 리뷰마다 새로 나왔고
+# 그 변형은 모두 웹 검사가 실행으로 잡았다. 그래서 이 파일은 문서 문장만 본다.
+
+# 「기능 카드와 패널」 절의 조회 조건 문장(#248 교차 검토). 「동작 줄이기 설정 변경」 절의 규칙과 같은 조건을 말해야 한다.
+# 교차 검토 재현(#248): 한글 음절만 남겨 비교하자 잠금 이름(`setBusy`, `whileBusy`)을 `record.pending`으로 바꿔도
+# 통과했다. 이 절은 줄을 접어 쓰므로 공백(줄 바꿈·들여쓰기 포함)만 한 칸으로 접고 나머지 글자는 그대로 비교한다.
+# 최신 재현: 문장을 HTML 주석으로 감싸거나 새 `### 일정 조회` 절로 옮겨도 통과했다. 그래서 절 머리(제목부터 다음
+# 제목 앞까지, 단계와 상관없이)의 숨지 않은 줄만 모으고, 문장 속 주석·태그는 빼고 비교한다(이 파일의 `classify`·`visible`).
+FEATURE_SECTION_HEADING = "## 기능 카드와 패널"
+FEATURE_SECTION_SENTENCES = (
+    "패널을 열 때 기존 요청 잠금 (`setBusy`, `whileBusy`)으로 한 번 조회한다.",
+    "패널 화면을 처음 그릴 때 이 잠금이 걸려 있으면 안내와 `다시 시도`만 보여 주고 펫 상태는 바꾸지 않는다.",
+    "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않으므로, 답을 기다리는 중에 열어도 조회한다.",
+)
+
+
+def feature_section_problems(notes):
+    """「기능 카드와 패널」 절 머리의 숨지 않은 글에 조회 조건 문장이 한 번씩 있는지 본다."""
+    items = classify(notes)
+    start = heading_index(items, FEATURE_SECTION_HEADING)
+    if start is None:
+        return [f"{FEATURE_SECTION_HEADING!r} 제목이 숨지 않은 줄로 한 번 있어야 한다."]
+    end = min((index for index in boundaries(items) if index > start), default=len(items))
+    shown = squeeze(visible("\n".join(line for kind, line in items[start + 1 : end] if kind == TEXT)))
+    return [
+        f"{FEATURE_SECTION_HEADING!r} 절 머리에 조회 조건 문장 {sentence[:20]!r}…이 보이는 글로 한 번 있어야 한다."
+        for sentence in FEATURE_SECTION_SENTENCES
+        if shown.count(squeeze(visible(sentence))) != 1
+    ]
 
 # 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
 CHAT_VIEW_HEADING = "## 채팅 화면과 가운데 축 (#88)"
@@ -557,9 +627,18 @@ def reduced_motion_doc_problems(notes):
         for line in LOGIN_INTRO_LINES
         if not placed_once(items, spans, start + 1, section_end, line)
     ]
+    problems += [
+        f"{SECTION_HEADING!r}에 기능 패널 설명 문단 {line[:20]!r}…이 글만으로 된 문단에 한 번 있어야 한다."
+        for line in PANEL_INTRO_LINES
+        if not placed_once(items, spans, start + 1, section_end, line)
+    ]
     whole = hangul(notes)
     problems += [f"교체 전 적용 대상 문장 {old[:20]!r}…이 남아 있다." for old in OLD_TARGET_SENTENCES if hangul(old) in whole]
-    return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE))
+    problems += [f"교체 전 학사 일정 조회 조건 {old[:20]!r}…이 남아 있다." for old in OLD_PANEL_SENTENCES if hangul(old) in whole]
+    problems += feature_section_problems(notes)
+    # 교차 검토 재현(#248): 설명 문단과 비유 줄은 줄 모양으로만 세어, 사본의 공백 하나를 줄바꿈으로 바꾸면
+    # 화면에는 두 번 보이는데도 통과했다. 규칙 줄과 같은 한글 기준 중복 검사에 함께 넣는다.
+    return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE, *LOGIN_INTRO_LINES, *PANEL_INTRO_LINES))
 
 
 def placed_once(items, spans, first, last, wanted):
@@ -774,7 +853,8 @@ class ReducedMotionDocTest(unittest.TestCase):
             "아니면 옛 방식 `addListener`로": "아니면 등록하지 않고",
             # 첫 화면↔채팅 전환(#239)
             "들어가기와 돌아오기 모두": "들어가기에서만",
-            "전환 Promise를 기다리지 않고": "전환 Promise를 기다린 뒤",
+            # 기능 패널 규칙(#248)도 같은 낱말을 써서 목적지 화면까지 묶어 한 곳만 바꾼다.
+            "모두 전환 Promise를 기다리지 않고 목적지 화면을": "모두 전환 Promise를 기다린 뒤 목적지 화면을",
             # 순서를 거꾸로 하면 늦은 콜백이 오기 전까지 옛 화면이 한 프레임 남는다.
             "마무리 함수(`apply` 실행과 방향 속성 제거)를 먼저 동기로 실행한 뒤 `skipTransition()`을 부르고": (
                 "`skipTransition()`을 먼저 부른 뒤 마무리 함수(`apply` 실행과 방향 속성 제거)를 실행하고"
@@ -792,13 +872,49 @@ class ReducedMotionDocTest(unittest.TestCase):
             "두 경우 모두 한 번만 옮긴다": "두 경우 모두 두 번 옮긴다",
             "로그인이 건 예약일 때만 지우고": "누가 건 예약이든 모두 지우고",
             "다른 기능이 건 말풍선 예약은 그대로 둔다": "다른 기능이 건 말풍선 예약도 함께 지운다",
-            "적용 여부로 걸러 화면·초점을 바꾸지 않는다": "적용 여부와 상관없이 화면·초점을 다시 적용한다",
+            "(`studentGeneration`)와 적용 여부로 걸러 화면·초점을 바꾸지 않는다": (
+                "(`studentGeneration`)와 적용 여부와 상관없이 화면·초점을 다시 적용한다"
+            ),
             "로그인 전환을 다시 시작하지 않고": "로그인 전환을 처음부터 다시 재생하고",
             "로그인 세대가 바뀐 뒤 설정을 켜면 아무것도 바꾸지 않는다": "로그인 세대가 바뀐 뒤 설정을 켜도 메인 화면을 표시한다",
             "저장된 세션 복원은 기존대로 메인 화면을 바로 표시하고": "저장된 세션 복원도 축하 대기를 거쳐 메인 화면을 표시하고",
             "껐다가 다시 켜면 첫 규칙대로 메인 화면을 바로 표시한다": "껐다가 다시 켜도 축하 대기가 끝날 때까지 로그인 화면을 둔다",
             # 적용 대상에서 로그인 전환을 빼면 이 절이 다루는 범위가 줄어든다.
             "빠른 실행 링, 시연 로그인 뒤 메인 화면 전환이 같은 규칙을": "빠른 실행 링이 같은 규칙을",
+            # 기능 패널 열기·닫기(#248)
+            "카드 목록을 숨기며 대상 패널을 보이고": "카드 목록과 대상 패널을 함께 보이고",
+            "`aria-expanded`를 `true`로 둔다": "`aria-expanded`를 `false`로 둔다",
+            "카드 목록을 다시 보이며 패널을 숨기고": "카드 목록을 숨긴 채 패널을 남기고",
+            "`aria-expanded`를 `false`로 둔다": "`aria-expanded`를 `true`로 남긴다",
+            "닫기면 눌렀던 카드로 한 번만 옮기고": "닫기면 눌렀던 카드로 두 번 옮기고",
+            "초점 없이 연 패널에서는 옮기지 않는다": "초점 없이 연 패널에서도 제목으로 옮긴다",
+            "일정 조회는 겹쳐 나가지 않는다": "일정 조회를 한 번 더 보낸다",
+            "풀려 있으면 조회를 시작하고": "풀려 있어도 조회하지 않고",
+            "걸려 있으면 조회하지 않고": "걸려 있어도 조회하고",
+            "`다시 시도` 안내를 보인다": "안내 없이 빈 패널을 둔다",
+            # 「기능 카드와 패널」 절의 같은 조건(#248 최신 교차 검토 재현).
+            "답을 기다리는 중에 열어도 조회한다": "답을 기다리는 중에 열면 조회하지 않는다",
+            # 최신 교차 검토 재현(#248): 한글은 그대로 두고 잠금 이름만 바꾼다.
+            "(`setBusy`, `whileBusy`)으로 한 번 조회한다": "(`record.pending`)으로 한 번 조회한다",
+            "이 잠금이 걸려 있으면 안내와": "이 잠금이 풀려 있으면 안내와",
+            "채팅 답변은 이 잠금에 들지 않으므로": "채팅 답변도 이 잠금에 들므로",
+            # 교차 검토 재현(#248): 잠금은 패널 화면을 처음 적용할 때만 확인한다. 시점을 바꾸면 실제 동작과 어긋난다.
+            "패널 화면을 처음 적용하는 순간에 한 번만 정한다": "설정을 켤 때마다 다시 정한다",
+            "잠금을 다시 보지 않아 진행 중인 조회 안내가 그대로 남는다": "잠금을 다시 보고 조회를 한 번 더 시작한다",
+            # 교차 검토 재현(#248): 조건을 「다른 요청이 진행 중이면」처럼 넓히면 채팅 답변 대기 중에도 조회가 나가는 실제 동작과 어긋난다.
+            "여러 기능이 함께 쓰는 요청 잠금(`setBusy`·`whileBusy`)이 풀려 있으면": "다른 요청이 없으면",
+            "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않는다": "채팅 답변을 기다리는 동안에도 잠금이 걸린다",
+            # 순서를 거꾸로 하면 늦은 콜백이 오기 전까지 옛 목록과 초점이 한 프레임 남는다.
+            "화면을 먼저 적용하고 `data-feature-direction`과 `data-morph`를 지운 뒤 `skipTransition()`을 부르고": (
+                "`skipTransition()`을 먼저 부른 뒤 화면을 적용하고"
+            ),
+            "`data-morph`를 지운 뒤": "`data-morph`를 남긴 뒤",
+            "(`panelChange`)과 적용 여부로 걸러 화면·초점을 바꾸지 않는다": (
+                "(`panelChange`)과 상관없이 화면·초점을 다시 적용한다"
+            ),
+            "중단한 패널 전환은 재생하지 않는다": "중단한 패널 전환을 처음부터 재생한다",
+            "보관한 전환 객체는 그대로 두고": "보관한 전환 객체를 지우고",
+            "이때 설정을 켜면 새 전환만 끝낸다": "이때 설정을 켜면 이전 전환까지 함께 끝낸다",
         }
         self.assert_all_fail({old: self.replaced(old, new) for old, new in flips.items()})
 
@@ -842,6 +958,87 @@ class ReducedMotionDocTest(unittest.TestCase):
             for target in targets:
                 self.assertEqual(removed.count(target), 1, target)
                 cases[f"{target.strip()} {rule[:12]}"] = removed.replace(target, f"{target}\n{rule}\n", 1)
+        self.assert_all_fail(cases)
+
+    def test_panel_intro_missing_moved_or_flipped_fails(self):
+        # #248 설명 문단을 지우거나 뜻을 뒤집거나 기능 패널 절로 옮기면 규칙 줄만 남아 근거가 사라진다.
+        intro = "".join(f"{line}\n" for line in PANEL_INTRO_LINES)
+        removed = self.replaced(intro, "")
+        cases = {
+            "문단 통째 삭제": removed,
+            "첫 줄만 삭제": self.replaced(f"{PANEL_INTRO_LINES[0]}\n", ""),
+            "비유 줄만 삭제": self.replaced(f"{PANEL_INTRO_LINES[1]}\n", ""),
+            "첫 줄 중복": self.replaced(f"{PANEL_INTRO_LINES[0]}\n", f"{PANEL_INTRO_LINES[0]}\n{PANEL_INTRO_LINES[0]}\n"),
+            "이 처리기 밖이라고 뒤집음": self.replaced("전환(#248)도 이 처리기에서 끝낸다.", "전환(#248)은 이 처리기에서 끝내지 않는다."),
+            "옛 목록이 남지 않는다고 뒤집음": self.replaced(
+                "옛 목록과 초점이 남는다.", "옛 목록과 초점이 남지 않는다."
+            ),
+            "주석으로 숨김": self.replaced(intro, f"<!--\n{intro}-->\n"),
+            "코드 블록으로 숨김": self.replaced(intro, f"```text\n{intro}```\n"),
+        }
+        for target in ("## 기능 카드와 패널\n", "## 로그인과 카드 움직임\n"):
+            self.assertEqual(removed.count(target), 1, target)
+            cases[f"{target.strip()} 절로 이동"] = removed.replace(target, f"{target}\n{intro}", 1)
+        self.assert_all_fail(cases)
+
+    def test_intro_copy_with_line_break_fails(self):
+        # 최신 교차 검토 재현(#248): 설명이나 비유 줄을 같은 절에 복사하고 사본의 첫 공백을 줄바꿈으로 바꾼다.
+        # 다른 절에 복사한 경우와 줄 모양 그대로 복사한 경우도 함께 본다.
+        end_of_section = f"{PANEL_RULE_LINES[-1]}\n"
+        demo = "## 시연 화면 검증 기록 (2026-11-14)\n"
+        cases = {}
+        for line in (*LOGIN_INTRO_LINES, *PANEL_INTRO_LINES):
+            broken = line.replace(" ", "\n", 1)
+            cases[f"같은 절 줄바꿈 사본 {line[:12]}"] = self.replaced(end_of_section, f"{end_of_section}\n{broken}\n")
+            cases[f"같은 절 그대로 사본 {line[:12]}"] = self.replaced(end_of_section, f"{end_of_section}\n{line}\n")
+            cases[f"다른 절 줄바꿈 사본 {line[:12]}"] = self.replaced(demo, f"{demo}\n{broken}\n")
+        self.assert_all_fail(cases)
+
+    def test_panel_rule_moved_or_hidden_fails(self):
+        # #248 규칙 줄을 같은 문서의 기능 패널 절로 옮기거나, HTML 주석·코드 블록으로 감싸면 이 절의 규칙이 아니다.
+        target = "## 기능 카드와 패널\n"
+        cases = {}
+        for rule in PANEL_RULE_LINES:
+            removed = self.replaced(f"{rule}\n", "")
+            self.assertEqual(removed.count(target), 1, target)
+            cases[f"기능 패널 절로 이동 {rule[:16]}"] = removed.replace(target, f"{target}\n{rule}\n", 1)
+            cases[f"삭제 {rule[:16]}"] = removed
+            cases[f"중복 {rule[:16]}"] = self.replaced(f"{rule}\n", f"{rule}\n{rule}\n")
+            cases[f"주석 {rule[:16]}"] = self.replaced(f"{rule}\n", f"<!-- {rule} -->\n")
+            cases[f"코드 블록 {rule[:16]}"] = self.replaced(f"{rule}\n", f"```text\n{rule}\n```\n")
+        self.assert_all_fail(cases)
+
+    def test_feature_section_condition_moved_fails(self):
+        # 「기능 카드와 패널」 절의 조회 조건 문장을 지우거나, 숨기거나, 다른 실제 절로 옮기면 실패한다.
+        sentence = "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않으므로, 답을 기다리는 중에 열어도 조회한다."
+        removed = self.replaced(f"{sentence} ", "")
+        login = "## 로그인과 카드 움직임\n"
+        section_end = "\n---\n\n## 로그인과 카드 움직임\n"
+        cases = {
+            "문장 삭제": removed,
+            "로그인 절로 이동": removed.replace(login, f"{login}\n{sentence}\n", 1),
+            "제목 바뀜": self.replaced(f"{FEATURE_SECTION_HEADING}\n", "## 기능 카드\n"),
+            # 최신 교차 검토 재현(#248): 문장을 제자리에서 HTML 주석으로 감싼다.
+            "제자리 주석": self.replaced(f"{sentence} ", f"<!-- {sentence} --> "),
+            "절 첫머리 코드 블록": removed.replace(
+                f"{FEATURE_SECTION_HEADING}\n", f"{FEATURE_SECTION_HEADING}\n\n```text\n{sentence}\n```\n", 1
+            ),
+        }
+        # 최신 교차 검토 재현(#248): 문장을 빼서 같은 장 끝의 새 `### 일정 조회` 절로 옮긴다(`##`·`####`도 같다).
+        self.assertEqual(removed.count(section_end), 1)
+        for heading in ("### 일정 조회", "#### 일정 조회", "## 일정 조회"):
+            cases[f"{heading} 절로 이동"] = removed.replace(section_end, f"\n{heading}\n\n{sentence}\n{section_end}", 1)
+        self.assert_all_fail(cases)
+
+    def test_old_calendar_condition_left_fails(self):
+        # 앞선 두 문구(「한 번만」, 「다른 요청이 진행 중이면」)를 새 규칙 옆이나 다른 절에 되살리면 실패한다.
+        demo = "## 시연 화면 검증 기록 (2026-11-14)\n"
+        rule = next(line for line in PANEL_RULE_LINES if "`setBusy`·`whileBusy`" in line)
+        cases = {f"다른 절에 옛 글 {old[:12]}": self.replaced(demo, f"{demo}\n{old}\n") for old in OLD_PANEL_SENTENCES}
+        cases["새 규칙 대신 첫 옛 규칙"] = self.replaced(
+            f"{rule}\n", "- 학사 일정 패널을 여는 도중 설정을 켜도 일정 조회는 겹쳐 나가지 않는다. "
+            "다른 요청이 없으면 한 번 조회하고, 다른 요청이 진행 중이면 조회하지 않고 `다시 시도` 안내를 보인다.\n"
+        )
         self.assert_all_fail(cases)
 
     def test_continuation_under_rule_fails(self):
