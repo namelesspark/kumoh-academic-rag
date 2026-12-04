@@ -43,7 +43,8 @@ CHAPTER = {
         "원문은 「이런 음양각 디자인이 웹사이트에도 나타나야 해.」다.",
         "이 결정은 예전의 「경계는 그림자보다 얇은 선을 쓴다」 규칙을 대신한다.",
         "음양각은 같은 색 진흙판을 볼록하게 빚거나 오목하게 판 모양이다.",
-        "판이 비치거나 색이 다르면 그림자가 어색해 보여 불투명 단색 면 위에서만 쓴다.",
+        # 교차 검토: 채팅 화면 설정 버튼은 반투명 입력 안내 줄 위에서도 볼록하다. 불투명한 것은 버튼 자체의 면이다.
+        "판이 비치거나 색이 다르면 그림자가 어색해 보여 볼록·오목 면 자체는 불투명 단색으로 칠한다.",
     ),
     "### 면 색": (
         "라이트 면은 `#EDF1F6`, 다크 면은 `#13233A`다.",
@@ -67,6 +68,7 @@ CHAPTER = {
         "기능 카드(`.card`), 교내 사이트 카드(`.quicklink-card`), 넘김 버튼(`.quicklink-nav`), 머리글 버튼(`.login`, `.reset`), "
         "기능 패널(`.feature-panel`), 현재가 아닌 대화 목록 항목은 테두리 없이 면 색과 볼록 그림자(`--emboss`)를 쓴다.",
         "언어 알약(`.lang-pill`)과 테마 버튼도 같은 볼록 면이고 채팅 화면에서도 같다.",
+        "채팅 화면에서 이 두 버튼은 반투명 입력 안내 줄 위에 놓이지만 버튼 자체는 불투명 면 색이다.",
     ),
     "### 오목 면": (
         # chat.js의 선택 메뉴는 연 동안 버튼에 aria-expanded="true"를 붙이고, chat.css는 그 버튼을 오목하게 그린다.
@@ -124,6 +126,7 @@ CHAPTER = {
     ),
 }
 
+GLASS_LAYOUT = "## 유리 화면의 배치와 대비 보완"
 DEMO_LOGIN = "## 시연 계정 로그인과 둘러보기"
 THEME = "## 밝은 색과 다크 모드(#131)"
 STAGE1 = "## 첫 화면 정리 — 로그인 머리글·테마 버튼·전폭 바닥 (#260)"
@@ -136,15 +139,37 @@ GLASS = "### 반투명 기준"
 CONTRAST = "### 대비 계산 가정과 결과"
 BROWSER = "### 브라우저 확인"
 
+# `###` 절이 들어 있어야 할 상위 `##` 장. 상위 장 제목이 사라져 절이 앞 장으로 넘어가도 잡는다(교차 검토 지적).
+ANSWER_MODE = "## 입력 상자 안 답변 모드와 반투명 패널 (#110)"
+CONVERSATION_MENU = "## 대화 메뉴·보관함·삭제 확인 창 (#104)"
+PARENT_CHAPTER = {
+    FLOOR: STAGE1,
+    LOGO_BAND: CONVERSATION_MENU,
+    GLASS: ANSWER_MODE,
+    CONTRAST: ANSWER_MODE,
+    BROWSER: ANSWER_MODE,
+}
+
+
+def expected_chapter(heading):
+    """필수 문장이 들어 있어야 할 `##` 장. `##` 제목이면 그 자신이다."""
+    return PARENT_CHAPTER.get(heading, heading)
+
 # 「음양각 면」 장 밖의 필수 문장과 바로 위 제목. 사진 보관 문장(PR #263, api/docs/BRAND_ASSETS.md)과
 # 다른 장에서 #264로 고친 문장 전부다. 문서 순서대로 적었다.
 ELSEWHERE = (
+    # 교차 검토: 볼록·오목 면은 테두리 대신 그림자로 경계를 보이고, 비활성 넘김 버튼 초점은 라이트에서 예외다.
+    (GLASS_LAYOUT, "#264부터 볼록·오목 면의 버튼과 카드는 테두리 없이 그림자로 경계를 보인다(아래 「음양각 면」)."),
+    (GLASS_LAYOUT, "테두리가 남은 입력창·판의 경계와 키보드 초점은 3:1 검사를 유지한다."),
+    (GLASS_LAYOUT, "라이트에서 비활성 넘김 버튼의 초점 고리(약 2.37:1)는 예외다."),
     (DEMO_LOGIN, "로그인 카드는 테마 색의 유리이고 흐림은 최대 1.5px이다."),
     (DEMO_LOGIN, "머리글 띠와 첫 화면의 메인 아래쪽 면(`.layout`)은 같은 불투명 면 색이다(#264, 아래 「음양각 면」)."),
     (DEMO_LOGIN, "로그인 카드 흐림은 1.5px이며 메인 아래쪽 면은 흐리지 않는다."),
     (THEME, "큰 면 .70 사이로 사진이 비치고 말풍선(.80)을 겹친 합성 불투명도는 .94다."),
     (THEME, "기능 카드는 #264부터 반투명 면이 아니라 음양각 면 색의 불투명 면이라 이 계산에 들지 않는다."),
-    (THEME, "**음각·양각** — 첫 화면, 머리글, 대화 목록의 불투명 면 위에서 쓴다."),
+    (THEME, "**음각·양각** — 볼록·오목 버튼과 카드는 자기 면을 불투명 면 색으로 칠한다."),
+    (THEME, "첫 화면, 머리글, 대화 목록에서는 뒤의 판도 같은 면 색이다."),
+    (THEME, "채팅 화면 입력 안내 줄처럼 뒤의 판이 반투명해도 버튼 자체는 불투명 면 색의 볼록 면이다."),
     (THEME, "적용 대상, 면 색, 그림자 값은 아래 「음양각 면」(#264)에 모았다."),
     (THEME, "입력 줄의 질문 칸은 오목(`--deboss`), 답변 모드 버튼은 볼록(`--emboss`)이고 메뉴가 열린 동안은 오목으로 바뀐다."),
     (THEME, "사진 위 반투명 패널과 로그인 카드의 유리 면에는 쓰지 않는다."),
@@ -189,6 +214,8 @@ ELSEWHERE = (
     # 교차 검토: 면 색은 첫 화면 조건이다. 채팅 화면 판은 투명하고 흐림 미지원 환경은 --panel-surface다.
     # 교차 검토: 라이트 머리글은 면 색 위 로고에만 남색 받침(--logo-plate), 다크는 받침이 투명하다.
     (LOGO_BAND, "밝은 로고 그림 `kumoh-signature-light.png`를 받으면 머리글에 표시한다."),
+    # 교차 검토: 680px 이하 채팅 화면은 로고와 대체 글자를 숨긴다(「좁은 채팅 머리글」).
+    (LOGO_BAND, "680px 이하 채팅 화면에서는 로고와 대체 글자를 화면에서 숨긴다(위 「좁은 채팅 머리글」)."),
     (LOGO_BAND, "라이트 머리글은 `#EDF1F6` 면이라 로고에만 남색 받침(`--logo-plate`)을 깔고, "
                 "다크 머리글은 `#13233A` 면이라 받침이 투명하다(#264)."),
     (LOGO_BAND, "메인 판은 테두리와 둥근 모서리가 없다."),
@@ -294,9 +321,13 @@ OLD_FRAGMENTS = (
     "머리글의 새 대화로 채팅 화면에 들어가",
     "새 대화는 입력만 비우고",
     "남색 위에 바로 표시한다",
+    "**음각·양각** — 첫 화면, 머리글, 대화 목록의 불투명 면 위에서 쓴다",
+    "불투명 단색 면 위에서만 쓴다",
+    "예시 질문 알약을 제외한 버튼·입력창·판의 경계와 키보드 초점은 3:1 검사를 유지한다",
 )
 
 HEADING_LINE = re.compile(r"^(#{2,4} [^\n]*?)[ \t]*$", re.MULTILINE)
+CHAPTER_LINE = re.compile(r"^(## [^\n]*?)[ \t]*$", re.MULTILINE)
 
 
 def visible_text(text):
@@ -373,10 +404,10 @@ def sentence_pattern(sentence):
     return re.compile(r"\s+".join(re.escape(word) for word in sentence.split(" ")))
 
 
-def heading_before(text, position):
-    """`position` 앞에서 가장 가까운 `##`~`####` 제목 줄."""
+def heading_before(text, position, pattern=HEADING_LINE):
+    """`position` 앞에서 가장 가까운 제목 줄. 기본은 `##`~`####`, CHAPTER_LINE을 주면 `##`만 본다."""
     last = None
-    for match in HEADING_LINE.finditer(text, 0, position):
+    for match in pattern.finditer(text, 0, position):
         last = match.group(1)
     return last
 
@@ -405,6 +436,8 @@ def misplaced_elsewhere(text):
             problems.append(f"{len(matches)}번: {sentence}")
         elif heading_before(text, matches[0].start()) != heading:
             problems.append(f"{heading} 아래가 아님: {sentence}")
+        elif heading_before(text, matches[0].start(), CHAPTER_LINE) != expected_chapter(heading):
+            problems.append(f"{expected_chapter(heading)} 장 안이 아님: {sentence}")
     return problems
 
 
@@ -491,10 +524,12 @@ class NeumorphicSurfaceDocTest(unittest.TestCase):
 
     def test_removing_a_section_heading_fails(self):
         # 교차 검토 재현: `### 브라우저 확인` 제목 한 줄만 지우면 항목이 앞 절로 넘어간다. 다른 제목도 같다.
-        # 같은 이름의 제목이 문서에 여럿일 수 있어, 필수 문장 바로 위의 그 제목 줄을 지운다.
-        for heading in dict.fromkeys(heading for heading, _ in ELSEWHERE):
+        # 같은 이름의 제목이 문서에 여럿일 수 있어, 필수 문장 위의 그 제목 줄을 지운다.
+        # 교차 검토 재현: 상위 `##` 장 제목만 지워도 절이 앞 장으로 넘어간다. 상위 장 제목도 하나씩 지운다.
+        headings = [h for h, _ in ELSEWHERE] + [expected_chapter(h) for h, _ in ELSEWHERE]
+        for heading in dict.fromkeys(headings):
             with self.subTest(heading=heading):
-                sentence = next(s for h, s in ELSEWHERE if h == heading)
+                sentence = next(s for h, s in ELSEWHERE if heading in (h, expected_chapter(h)))
                 position = sentence_pattern(sentence).search(self.text).start()
                 line = [m for m in HEADING_LINE.finditer(self.text, 0, position) if m.group(1) == heading][-1]
                 edited = self.text[:line.start()] + self.text[line.end() + 1:]
