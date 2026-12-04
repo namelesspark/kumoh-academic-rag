@@ -28,7 +28,7 @@ function page({ dark = false, storage = new Map(), readFails = false, writeFails
   }
   const root = new Node(), body = new Node();
   const buttons = [new Node(), new Node()];
-  for (const button of buttons) { const label = new Node(); label.className = "lang-pill-label"; button.append(label); }
+  for (const button of buttons) { const icon = new Node(); icon.tagName = "svg"; button.append(icon); }
   const nodes = new Map([["#login-theme-button", buttons[0]], ["#theme-button", buttons[1]]]);
   const document = { documentElement: root, body, get activeElement() { return active; },
     querySelector: selector => nodes.get(selector) ?? null,
@@ -61,11 +61,15 @@ function page({ dark = false, storage = new Map(), readFails = false, writeFails
     outside() { events.get("pointerdown")({ target: new Node() }); }, timers };
 }
 
-test("두 화면의 테마 버튼은 기존 알약과 currentColor SVG를 쓴다", () => {
+test("두 화면의 테마 버튼에는 현재 값을 읽는 이름과 SVG 하나만 있다", () => {
   for (const id of ["login-theme-button", "theme-button"]) {
     const button = html.match(new RegExp(`<button\\b[^>]*id="${id}"[\\s\\S]*?</button>`))?.[0];
-    assert.ok(button, id); assert.match(button, /class="[^"]*lang-pill/);
-    assert.match(button, /stroke="currentColor"/); assert.match(button, /aria-haspopup="menu"/);
+    assert.ok(button, id);
+    assert.match(button, /class="[^"]*\btheme-pill\b/);
+    assert.match(button, /aria-haspopup="menu"/);
+    assert.match(button, /aria-expanded="false"/);
+    assert.match(button, /aria-label="테마: 시스템"/);
+    assert.match(button, /^<button\b[^>]*>\s*<svg\b[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*>(?:(?!<svg\b)[\s\S])*<\/svg>\s*<\/button>$/);
   }
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
 });
@@ -111,15 +115,21 @@ test("matchMedia가 없거나 옛 Safari 방식이어도 시작과 선택이 동
 
 test("두 버튼의 표시와 메뉴 선택 상태가 같고 언어를 바꿔도 선택은 유지한다", () => {
   const app = page(); app.choose("dark");
-  const koreanName = app.buttons[0].getAttribute("aria-label");
-  for (const lang of ["en", "zh", "ko"]) {
+  for (const [lang, title, names, label] of [
+    ["en", "Theme", ["System", "Light", "Dark"], "Theme: Dark"],
+    ["zh", "主题", ["跟随系统", "浅色", "深色"], "主题：深色"],
+    ["ko", "테마", ["시스템", "라이트", "다크"], "테마: 다크"],
+  ]) {
     app.language(lang);
     assert.equal(app.root.getAttribute("data-theme-mode"), "dark");
-    assert.equal(app.buttons[0].getAttribute("aria-label"), app.buttons[1].getAttribute("aria-label"));
-    assert.equal(app.buttons[0].children[0].textContent, app.buttons[1].children[0].textContent);
-    if (lang !== "ko") assert.notEqual(app.buttons[0].getAttribute("aria-label"), koreanName);
     for (const button of app.buttons) {
+      assert.equal(button.getAttribute("aria-label"), label);
+      assert.deepEqual(button.children.map(child => child.tagName), ["svg"]);
+      assert.equal(app.menu(), undefined);
       button.click();
+      assert.equal(button.getAttribute("aria-expanded"), "true");
+      assert.equal(app.menu().getAttribute("aria-label"), title);
+      assert.deepEqual(app.items().map(item => item.querySelector(".choice-menu-name").textContent), names);
       assert.deepEqual(app.items().filter(item => item.getAttribute("aria-checked") === "true").map(item => item.dataset.choiceValue), ["dark"]);
       app.menu().fire("keydown", { key: "Escape" });
     }

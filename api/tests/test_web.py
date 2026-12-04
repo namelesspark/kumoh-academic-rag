@@ -297,7 +297,9 @@ class TestChatWeb(unittest.TestCase):
 
     def test_masthead_starts_with_the_hidden_drawer_and_home_buttons(self):
         page = parse_page(read_index())
-        inner = by_class(page, "masthead-inner")
+        inner = by_id(page, "conversation-toggle")["parent"]
+        self.assertIn("masthead-inner", inner["attrs"].get("class", "").split())
+        self.assertIs(inner["parent"]["parent"], by_id(page, "main-screen"))
         self.assertEqual([(child["tag"], child["attrs"].get("id") or child["attrs"].get("class"))
                           for child in inner["children"]],
                          [("button", "conversation-toggle"), ("h1", "brand"),
@@ -328,7 +330,7 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual([(child["tag"], child["attrs"].get("id") or child["attrs"].get("class"))
                           for child in layout["children"]],
                          [("aside", "conversation-sidebar"), ("div", "conversation-backdrop"),
-                          ("section", "chat"), ("footer", "main-site-footer")])
+                          ("section", "chat")])
 
         sidebar = by_id(page, "conversation-sidebar")
         self.assertEqual(sidebar["attrs"].get("aria-label"), "지난 대화")
@@ -476,8 +478,7 @@ class TestChatWeb(unittest.TestCase):
             with self.subTest(footer=footer_id):
                 footer = by_id(page, footer_id)
                 self.assertEqual((footer["tag"], footer["attrs"].get("class")), ("footer", "site-footer"))
-                # 로그인 바닥은 로그인 화면의, 메인 바닥은 큰 판의 마지막 자식이다.
-                parent = by_id(page, screen_id) if screen_id == "login-screen" else by_class(page, "layout")
+                parent = by_id(page, screen_id)
                 self.assertIs(parent["children"][-1], footer)
                 self.assertEqual([(child["tag"], child["attrs"].get("id") or child["attrs"].get("class"))
                                   for child in footer["children"]],
@@ -488,12 +489,9 @@ class TestChatWeb(unittest.TestCase):
                 self.assert_quicklink_carousel(nav, nav_id)
                 # 처음 화면의 바닥에는 링크가 없다. 사이트 카드는 스크립트가 채운다.
                 self.assertFalse([node for node in self.descendants(footer) if node["tag"] == "a"])
-        # 바닥은 두 곳뿐이다. 메인 화면 끝에 따로 떠 있던 바닥은 지웠다.
         footers = [node for node in page.elements if node["tag"] == "footer"]
         self.assertEqual([node["attrs"].get("id") for node in footers],
                          ["login-site-footer", "main-site-footer"])
-        main_screen = by_id(page, "main-screen")
-        self.assertFalse([node for node in footers if node["parent"] is main_screen])
 
     def test_sidebar_ends_with_one_compact_line_of_campus_links(self):
         page = parse_page(read_index())
@@ -531,8 +529,7 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual((announce["tag"], announce["attrs"]),
                          ("p", {"class": "sr-only", "id": "conversation-announce", "role": "status"}))
         self.assertEqual((announce["children"], announce["text"]), ([], ""))
-        # 예전 바닥은 큰 판 안으로 옮겼다. 알림 자리가 메인 화면의 마지막 요소다.
-        self.assertIsNone(next_sibling(announce))
+        self.assertIs(next_sibling(announce), by_id(page, "main-site-footer"))
         self.assertIs(announce["parent"], by_id(page, "main-screen"))
         # 브라우저 알림 권한은 쓰지 않는다.
         self.assertNotIn("Notification", read_index())
@@ -761,7 +758,20 @@ class TestChatWeb(unittest.TestCase):
         login = by_id(page, "login-lang-button")
         header = by_id(page, "lang-button")
         settings = by_class(page, "login-lang")
-        self.assertIs(by_id(page, "login-screen")["children"][0], settings)
+        masthead = by_id(page, "login-screen")["children"][0]
+        self.assertEqual(masthead["tag"], "header")
+        self.assertIn("masthead", masthead["attrs"].get("class", "").split())
+        inner, = masthead["children"]
+        self.assertIn("masthead-inner", inner["attrs"].get("class", "").split())
+        brand, login_settings = inner["children"]
+        self.assertNotEqual(brand["tag"], "h1")
+        self.assertIn("brand", brand["attrs"].get("class", "").split())
+        brand_name, = brand["children"]
+        self.assertIn("brand-name", brand_name["attrs"].get("class", "").split())
+        main_brand = next(node for node in page.elements if node["tag"] == "h1"
+                          and "brand" in node["attrs"].get("class", "").split())
+        self.assertEqual(brand_name["text"].strip(), main_brand["children"][-1]["text"].strip())
+        self.assertIs(login_settings, settings)
         self.assertEqual(settings["attrs"].get("role"), "group")
         self.assertEqual(settings["attrs"].get("aria-label"), "화면 설정")
         self.assertEqual(child_ids(settings), ["login-lang-button", "login-theme-button"])

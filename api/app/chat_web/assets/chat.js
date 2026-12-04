@@ -912,7 +912,7 @@ function closeDrawer(restoreFocus = true) {
   document.body?.removeAttribute?.("data-conversation-drawer");
   drawerToggle?.setAttribute("aria-expanded", "false");
   if (drawerBackdrop) drawerBackdrop.hidden = true;
-  for (const node of [composer, transcript, document.querySelector(".masthead"), assistant, document.querySelector("#conversation-toast")]) {
+  for (const node of [composer, transcript, document.querySelector("#main-screen .masthead"), assistant, document.querySelector("#conversation-toast")]) {
     if (node) node.inert = false;
   }
   updateSidebarAvailability();
@@ -927,7 +927,7 @@ function openDrawer() {
   if (drawerBackdrop) drawerBackdrop.hidden = false;
   document.body?.setAttribute("data-conversation-drawer", "open");
   drawerToggle?.setAttribute("aria-expanded", "true");
-  for (const node of [composer, transcript, document.querySelector(".masthead"), assistant, document.querySelector("#conversation-toast")]) {
+  for (const node of [composer, transcript, document.querySelector("#main-screen .masthead"), assistant, document.querySelector("#conversation-toast")]) {
     if (node) node.inert = true;
   }
   document.querySelector("#new-conversation")?.focus();
@@ -1423,7 +1423,7 @@ drawerToggle?.addEventListener("click", openDrawer);
 drawerBackdrop?.addEventListener("click", () => closeDrawer());
 document.querySelector("#conversation-close")?.addEventListener("click", () => closeDrawer());
 homeButton?.addEventListener("click", () => setChatView(false));
-document.querySelector(".brand")?.addEventListener("click", () => setChatView(false));
+document.querySelector("#main-screen .brand")?.addEventListener("click", () => setChatView(false));
 function startNewConversation() {
   if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   activeConversation = null;
@@ -2884,8 +2884,7 @@ function applyTheme() {
 }
 function renderThemeButtons() {
   const name = t(themeChoices.find(choice => choice.value === themeMode).name);
-  for (const { button, label } of themeButtons) {
-    label.textContent = name;
+  for (const button of themeButtons) {
     button.setAttribute("aria-label", t("테마: {name}", { name }));
   }
 }
@@ -2910,10 +2909,8 @@ function setupTheme() {
   else if (typeof themeMedia?.addListener === "function") themeMedia.addListener(changed);
   for (const selector of ["#login-theme-button", "#theme-button"]) {
     const button = document.querySelector(selector);
-    if (!button || typeof button.querySelector !== "function" || typeof button.addEventListener !== "function") continue;
-    const label = button.querySelector(".lang-pill-label");
-    if (!label) continue;
-    themeButtons.push({ button, label });
+    if (typeof button?.addEventListener !== "function") continue;
+    themeButtons.push(button);
     button.addEventListener("click", () => openThemeMenu(button));
     button.addEventListener("keydown", event => {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) { event.preventDefault(); openThemeMenu(button); }

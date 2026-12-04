@@ -144,6 +144,17 @@ test("학생 로그인 버튼은 좁은 화면에서도 글자를 한 줄로 유
   assert.equal(value(first(".masthead-actions"), "flex-wrap"), "nowrap");
 });
 
+test("로그인 머리글과 화면 설정은 한 줄이고 메인 이동은 메인 머리글에만 연결된다", () => {
+  for (const selector of [".masthead-inner", ".login-lang"]) {
+    assert.equal(value(first(selector), "flex-wrap"), "nowrap");
+  }
+  assert.equal(value(first(".login-lang"), "position"), undefined);
+  const script = read("../../app/chat_web/assets/chat.js");
+  assert.match(script, /querySelector\("#main-screen \.brand"\)\?\.addEventListener\("click"/);
+  assert.equal([...script.matchAll(/querySelector\("#main-screen \.masthead"\)/g)].length, 2);
+  assert.doesNotMatch(script, /querySelector\("\.(?:brand|masthead)"\)/);
+});
+
 test("전환 이름은 CSS가 누른 카드와 열린 패널에만 주고, 패널이 열리면 카드 목록은 보이지 않는다", () => {
   const named = rules.filter(([, body]) => body.includes("view-transition-name"));
   assert.deepEqual(named, [[".card[data-morph], .feature-panel:not([hidden])", "view-transition-name: feature-morph;"], ["body[data-feature-direction] #feature-cards", "view-transition-name: feature-cards;"], [".composer-row", "view-transition-name: chat-composer;"], [".layout", "view-transition-name: chat-surface;"]]);
