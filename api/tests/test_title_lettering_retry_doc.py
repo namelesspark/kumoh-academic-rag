@@ -20,20 +20,23 @@ SECTION_HEADING = "### 언어별 제목 그림"
 # 규칙마다 꼭 있어야 하는 문장. 낱말만 따로 찾으면 뜻을 뒤집은 문장도 통과하므로 문장 그대로 본다.
 RULES = {
     "많아야 두 번·같은 주소": (
-        "같은 `data-lettering-en` 주소로 새 `Image`를 한 번만 다시 시작한다",
+        "첫 요청에서 `error`가 나거나 `load` 뒤 그림 너비가 0이면 같은 `data-lettering-en` 주소로 새 `Image`를 한 번만 다시 시작한다(#254).",
         "영어로 한 번 들어올 때마다 요청은 많아야 두 번이고, 재시도도 같은 주소를 쓴다.",
         "타이머는 쓰지 않는다.",
     ),
     "재시도 중과 실패 뒤 글자 제목": (
         "재시도를 기다리는 동안 `ready()`는 거짓이고 영어 글자 제목이 보인다.",
         "두 번째 요청도 실패하면 글자 제목을 그대로 둔다.",
+        "두 번째 요청이 성공하면 영어 그림 주소와 번역한 `alt`를 넣고 `onSwap`을 한 번 부른다.",
     ),
+    # 결과만 보면 적용 조건(어느 요청이든·ko·zh 전환, 재진입 뒤 이전 요청)이 빠져도 통과해 조건까지 문장 그대로 본다(교차 검토 지적).
     "언어 전환 뒤 늦은 응답 무시": (
-        "늦게 온 성공은 제목을 바꾸지 않고, 늦게 온 실패는 새 요청을 만들지 않는다.",
+        "어느 요청이든 끝나기 전에 `ko`·`zh`로 바꾸면 늦게 온 성공은 제목을 바꾸지 않고, 늦게 온 실패는 새 요청을 만들지 않는다.",
+        "다시 영어로 들어온 뒤 이전 진입의 요청이 도착해도 같은 규칙을 지킨다.",
         "새로 들어온 영어는 시도 횟수를 처음부터 센다.",
     ),
     "재진입 때 이전 그림 미표시": (
-        "en→zh→en으로 바꾸면 이전 진입에서 받은 그림을 다시 보이지 않는다.",
+        "영어 그림을 보인 뒤 en→zh→en으로 바꾸면 이전 진입에서 받은 그림을 다시 보이지 않는다.",
         "그 진입의 요청이 성공하기 전까지 `ready()`는 거짓이고, 그 진입의 두 요청이 모두 실패하면 글자 제목만 보인다.",
     ),
     "src 교체 자리 두 곳": (
@@ -54,13 +57,16 @@ def visible_text(text):
 
 
 def lettering_section(text):
-    """절 제목 줄부터 다음 `##`·`###` 제목 앞(없으면 끝)까지. 제목은 줄 맨 앞에 정확히 한 번 있어야 한다."""
+    """절 제목 줄부터 다음 `##`·`###`·`####` 제목 앞(없으면 끝)까지. 제목은 줄 맨 앞에 정확히 한 번 있어야 한다.
+
+    규칙 줄을 바로 아래 `####` 절로 옮겨도 통과하던 결함(교차 검토 지적)을 막으려고 `####`에서도 멈춘다.
+    """
     starts = [m.start() for m in re.finditer(r"^" + re.escape(SECTION_HEADING) + r"[ \t]*$", text, re.MULTILINE)]
     if len(starts) != 1:
         raise ValueError(f"{SECTION_HEADING!r} 제목이 한 번 있어야 하는데 {len(starts)}번 있다.")
     start = starts[0]
     body = start + len(SECTION_HEADING)
-    following = re.search(r"^#{2,3} ", text[body:], re.MULTILINE)
+    following = re.search(r"^#{2,4} ", text[body:], re.MULTILINE)
     end = len(text) if following is None else body + following.start()
     return text[start:end]
 
@@ -78,6 +84,8 @@ class SectionHelperTest(unittest.TestCase):
         self.assertEqual(lettering_section(doc), f"{SECTION_HEADING}\n\n- 가\n\n")
         doc2 = f"{SECTION_HEADING}\n- 가\n## 다른 장\n- 나\n"
         self.assertNotIn("나", lettering_section(doc2))
+        doc3 = f"{SECTION_HEADING}\n- 가\n#### 아래 절\n- 나\n"
+        self.assertNotIn("나", lettering_section(doc3))
 
     def test_section_runs_to_end_without_heading(self):
         doc = f"{SECTION_HEADING}\n- 가\n"
@@ -121,6 +129,31 @@ class TitleLetteringRetryDocTest(unittest.TestCase):
 
     def test_issue_number_is_cited(self):
         self.assertIn("(#254)", self.section)
+
+    def missing_rules(self, edited):
+        """편집한 문서에서 절 안에 한 번씩 있지 않은 규칙 문장들."""
+        section = joined(lettering_section(edited))
+        return [s for sentences in RULES.values() for s in sentences if section.count(s) != 1]
+
+    def test_review_reproductions_fail(self):
+        # 교차 검토 재현: 실제 문서를 메모리에서만 바꿔, 세 경우 모두 규칙 문장이 빠진 것으로 잡히는지 본다.
+        failed = "두 번째 요청도 실패하면 글자 제목을 그대로 둔다."
+        late = "어느 요청이든 끝나기 전에 `ko`·`zh`로 바꾸면"
+        again = "다시 영어로 들어온 뒤 이전 진입의 요청이 도착해도 같은 규칙을 지킨다. "
+        quicklink = "### 퀵링크 캐러셀 동작\n"
+        for text in (failed, late, again, quicklink):
+            self.assertEqual(self.text.count(text), 1, text)
+        cases = {
+            "실패 규칙을 #### 절로 옮김": self.text.replace(failed, "", 1).replace(
+                quicklink, f"#### 가상 다른 절\n\n- {failed}\n\n{quicklink}", 1
+            ),
+            "중국어 전환 조건 뺌": self.text.replace(late, "어느 요청이든 끝나기 전에 `ko`로 바꾸면", 1),
+            "재진입 뒤 이전 요청 문장 지움": self.text.replace(again, "", 1),
+        }
+        for name, edited in cases.items():
+            with self.subTest(case=name):
+                self.assertNotEqual(self.missing_rules(edited), [])
+        self.assertEqual(self.missing_rules(self.text), [])
 
 
 if __name__ == "__main__":
