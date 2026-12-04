@@ -120,9 +120,11 @@ PANEL_RULE_LINES = (
     "- 기능 패널을 닫는 도중 설정을 켜면 전환 Promise를 기다리지 않고 카드 목록을 다시 보이며 패널을 숨기고 "
     "그 카드의 `aria-expanded`를 `false`로 둔다.",
     "- 초점은 열기면 패널 제목으로, 닫기면 눌렀던 카드로 한 번만 옮기고, 초점 없이 연 패널에서는 옮기지 않는다.",
-    # 교차 검토(#248): 다른 요청이 진행 중이면 조회 없이 재시도 안내만 그린다. 「한 번 조회」로만 쓰면 이 경우와 어긋난다.
+    # 교차 검토(#248): 조회 여부는 공유 요청 잠금(`busy`, `setBusy`·`whileBusy`)으로만 갈린다. 대화별 대기
+    # (`record.pending`)인 채팅 답변 중에는 조회가 나간다. 조건을 말로 풀지 않고 코드 이름으로 적는다.
     "- 학사 일정 패널을 여는 도중 설정을 켜도 일정 조회는 겹쳐 나가지 않는다. "
-    "다른 요청이 없으면 한 번 조회하고, 다른 요청이 진행 중이면 조회하지 않고 `다시 시도` 안내를 보인다.",
+    "여러 기능이 함께 쓰는 요청 잠금(`setBusy`·`whileBusy`)이 풀려 있으면 한 번 조회하고, 걸려 있으면 조회하지 않고 "
+    "`다시 시도` 안내를 보이며, 대화별로 기다리는 채팅 답변은 이 잠금에 들지 않는다.",
     "- 두 경우 모두 화면을 먼저 적용하고 `data-feature-direction`과 `data-morph`를 지운 뒤 `skipTransition()`을 부르고, "
     "보관한 전환 객체를 비운다.",
     "- 늦게 온 패널 DOM 콜백과 `ready`·`updateCallbackDone`·`finished`의 완료나 거부는 패널 순번(`panelChange`)과 "
@@ -161,6 +163,21 @@ TARGET_LINE = (
 # 실제 문서 어디에든 이 글이 한글 음절 기준으로 남아 있으면 실패한다(마크다운 해석 없이 원문 전체를 본다).
 OLD_TARGET_SENTENCES = (
     "기능 패널, 깊이 생각 반짝임, 전송 아이콘, 캠퍼스 배경, 답변 모드 선택 표시, 빠른 실행 링이 같은 규칙을 따른다.",
+)
+# 교차 검토로 바꾼 학사 일정 조회 조건의 옛 글(#248). 실제 코드보다 넓거나 좁아 남아 있으면 실패한다.
+OLD_PANEL_SENTENCES = (
+    "학사 일정 패널은 조회를 한 번만 한다.",
+    "다른 요청이 없으면 한 번 조회하고, 다른 요청이 진행 중이면 조회하지 않고",
+)
+
+# 학사 일정 규칙이 기대는 코드 사실(#248 교차 검토). 문서가 적은 잠금 이름과 조건이 스크립트에 그대로 있는지 본다.
+CHAT_JS = Path(__file__).resolve().parents[1] / "app" / "chat_web" / "assets" / "chat.js"
+LOCK_FACTS = (
+    "function setBusy(",  # 공유 요청 잠금을 거는 함수
+    "async function whileBusy(",  # 잠금을 걸고 일을 돌리는 함수
+    "if (busy)",  # 패널 조회 앞의 잠금 확인
+    "if (record) record.pending = true;",  # 대화가 있는 채팅 답변은 대화별 대기만 세운다
+    "else setBusy(true);",  # 대화가 없을 때만 공유 잠금을 건다
 )
 
 # 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
@@ -591,6 +608,7 @@ def reduced_motion_doc_problems(notes):
     ]
     whole = hangul(notes)
     problems += [f"교체 전 적용 대상 문장 {old[:20]!r}…이 남아 있다." for old in OLD_TARGET_SENTENCES if hangul(old) in whole]
+    problems += [f"교체 전 학사 일정 조회 조건 {old[:20]!r}…이 남아 있다." for old in OLD_PANEL_SENTENCES if hangul(old) in whole]
     return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE))
 
 
@@ -842,9 +860,12 @@ class ReducedMotionDocTest(unittest.TestCase):
             "닫기면 눌렀던 카드로 한 번만 옮기고": "닫기면 눌렀던 카드로 두 번 옮기고",
             "초점 없이 연 패널에서는 옮기지 않는다": "초점 없이 연 패널에서도 제목으로 옮긴다",
             "일정 조회는 겹쳐 나가지 않는다": "일정 조회를 한 번 더 보낸다",
-            "다른 요청이 없으면 한 번 조회하고": "다른 요청이 없어도 조회하지 않고",
-            "다른 요청이 진행 중이면 조회하지 않고": "다른 요청이 진행 중이어도 조회하고",
-            "`다시 시도` 안내를 보인다": "안내 없이 빈 패널을 둔다",
+            "풀려 있으면 한 번 조회하고": "풀려 있어도 조회하지 않고",
+            "걸려 있으면 조회하지 않고": "걸려 있어도 조회하고",
+            "`다시 시도` 안내를 보이며": "안내 없이 빈 패널을 두며",
+            # 교차 검토 재현(#248): 조건을 「다른 요청이 진행 중이면」처럼 넓히면 채팅 답변 대기 중에도 조회가 나가는 실제 동작과 어긋난다.
+            "여러 기능이 함께 쓰는 요청 잠금(`setBusy`·`whileBusy`)이 풀려 있으면": "다른 요청이 없으면",
+            "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않는다": "채팅 답변을 기다리는 동안에도 잠금이 걸린다",
             # 순서를 거꾸로 하면 늦은 콜백이 오기 전까지 옛 목록과 초점이 한 프레임 남는다.
             "화면을 먼저 적용하고 `data-feature-direction`과 `data-morph`를 지운 뒤 `skipTransition()`을 부르고": (
                 "`skipTransition()`을 먼저 부른 뒤 화면을 적용하고"
@@ -934,6 +955,27 @@ class ReducedMotionDocTest(unittest.TestCase):
             cases[f"중복 {rule[:16]}"] = self.replaced(f"{rule}\n", f"{rule}\n{rule}\n")
             cases[f"주석 {rule[:16]}"] = self.replaced(f"{rule}\n", f"<!-- {rule} -->\n")
             cases[f"코드 블록 {rule[:16]}"] = self.replaced(f"{rule}\n", f"```text\n{rule}\n```\n")
+        self.assert_all_fail(cases)
+
+    def test_calendar_lock_rule_matches_script(self):
+        # 교차 검토 재현(#248): 문서가 조회 조건을 말로 풀어 「다른 요청이 진행 중이면」이라고 쓰자, 채팅 답변 대기 중에도
+        # 조회가 나가는 실제 동작과 어긋났다. 문서의 잠금 이름과 그 잠금이 갈리는 조건이 스크립트에 있는지 대조한다.
+        script = CHAT_JS.read_text(encoding="utf-8")
+        for fact in LOCK_FACTS:
+            with self.subTest(fact=fact):
+                self.assertIn(fact, script)
+        rule = next(line for line in PANEL_RULE_LINES if "`setBusy`·`whileBusy`" in line)
+        self.assertIn(rule, self.notes)
+
+    def test_old_calendar_condition_left_fails(self):
+        # 앞선 두 문구(「한 번만」, 「다른 요청이 진행 중이면」)를 새 규칙 옆이나 다른 절에 되살리면 실패한다.
+        demo = "## 시연 화면 검증 기록 (2026-11-14)\n"
+        rule = next(line for line in PANEL_RULE_LINES if "`setBusy`·`whileBusy`" in line)
+        cases = {f"다른 절에 옛 글 {old[:12]}": self.replaced(demo, f"{demo}\n{old}\n") for old in OLD_PANEL_SENTENCES}
+        cases["새 규칙 대신 첫 옛 규칙"] = self.replaced(
+            f"{rule}\n", "- 학사 일정 패널을 여는 도중 설정을 켜도 일정 조회는 겹쳐 나가지 않는다. "
+            "다른 요청이 없으면 한 번 조회하고, 다른 요청이 진행 중이면 조회하지 않고 `다시 시도` 안내를 보인다.\n"
+        )
         self.assert_all_fail(cases)
 
     def test_continuation_under_rule_fails(self):
