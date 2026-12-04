@@ -502,31 +502,33 @@ for (const registration of ["addEventListener", "addListener"]) {
     assert.equal(starts, 0);
   });
 
-  test(`${registration}: 축하 대기 중 동작 줄이기를 켜면 메인으로 즉시 이동한다`, async () => {
-    let starts = 0;
-    const page = loadPage({ motionRegistration: registration, startViewTransition() { starts++; } });
-    submitLogin(page);
-    await flush();
-    const [id, { callback: lateTimer }] = loginTimer(page);
-    assert.equal(page.get("#login-screen").hidden, false);
-    assert.equal(page.get("#pet-dock").getAttribute("data-state"), "found");
+  for (const supportsViewTransition of [true, false]) {
+    test(`${registration}: 축하 대기 중 동작 줄이기를 켜면 메인으로 즉시 이동한다 (전환 기능 ${supportsViewTransition ? "있음" : "없음"})`, async () => {
+      let starts = 0;
+      const page = loadPage({ motionRegistration: registration, startViewTransition: supportsViewTransition ? () => { starts++; } : undefined });
+      submitLogin(page);
+      await flush();
+      const [id, { callback: lateTimer }] = loginTimer(page);
+      assert.equal(page.get("#login-screen").hidden, false);
+      assert.equal(page.get("#pet-dock").getAttribute("data-state"), "found");
 
-    page.setReducedMotion(true);
-    assertMainScreen(page);
-    assert.equal(page.focused, page.get("#demo-logout"));
-    assert.equal(page.timers.has(id), false);
-    assert.equal(page.get("#pet-dock").getAttribute("data-state"), "idle");
-    assert.equal(starts, 0);
+      page.setReducedMotion(true);
+      assertMainScreen(page);
+      assert.equal(page.focused, page.get("#demo-logout"));
+      assert.equal(page.timers.has(id), false);
+      assert.equal(page.get("#pet-dock").getAttribute("data-state"), "idle");
+      assert.equal(starts, 0);
 
-    const question = page.get("#question");
-    question.focus();
-    page.setReducedMotion(false);
-    lateTimer();
-    await flush();
-    assertMainScreen(page);
-    assert.equal(page.focused, question);
-    assert.equal(starts, 0);
-  });
+      const question = page.get("#question");
+      question.focus();
+      page.setReducedMotion(false);
+      lateTimer();
+      await flush();
+      assertMainScreen(page);
+      assert.equal(page.focused, question);
+      assert.equal(starts, 0);
+    });
+  }
 
   for (const settle of ["resolve", "reject"]) {
     test(`${registration}: 화면 갱신 대기 중 즉시 이동한 뒤 늦은 갱신과 ${settle}를 무시한다`, async () => {

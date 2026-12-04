@@ -1519,7 +1519,7 @@ function selectStudent(student, { restored = false } = {}) {
       if (studentTransition === pending) studentTransition = null;
     };
     loginMessage(entered, "celebrate");
-    if (supportsViewTransition) studentTransition = pending;
+    studentTransition = pending;
     pending.timer = celebrate("idle", entered, () => {
       pending.timer = null;
       if (!current() || applied) return;
