@@ -215,8 +215,9 @@ LOCK_FACTS = {
 ANCHORED = frozenset({"async function loadFeaturePanel("})
 # 구현 PR이 고치는 함수 안의 두 줄 사이 규칙: {함수 머리: (앞 줄, 뒤 줄, 사이에 올 수 없는 낱말)}.
 # 교차 검토 재현(#248): 조회 호출 바로 위에 `if (!busy && …) return;`을 끼우면 잠금이 풀려도 조회를 건너뛰는데 통과했다.
-# 사이 줄을 글자 그대로 고정하면 구현 PR과 부딪히므로, 화면을 적용한 뒤 조회 호출 전까지 돌아가거나 던지거나
-# 잠금을 보는 줄이 없는지만 본다.
+# 최신 재현: 조회 줄을 `if (…) { … }`로 감싸면 금지 낱말 없이도 조회를 건너뛰었다.
+# 사이 줄을 글자 그대로 고정하면 구현 PR과 부딪히므로, 사이의 모든 줄이 그 줄 안에서 끝나는 문장인지
+# (`;`로 끝나고 괄호 `{`·`}` 수가 맞음) 보고, 금지 낱말도 함께 막는다. 조회 호출이 블록이나 조건 아래로 들어가면 실패한다.
 GAP_RULES = {
     "function changeFeature(": (
         "applied = true;",
@@ -226,9 +227,11 @@ GAP_RULES = {
 }
 
 # 「기능 카드와 패널」 절의 조회 조건 문장(#248 교차 검토). 「동작 줄이기 설정 변경」 절의 규칙과 같은 조건을 말해야 한다.
-# 이 절은 줄을 접어 쓰므로 한글 음절만 남겨 절 안에 한 번 있는지 본다.
+# 교차 검토 재현(#248): 한글 음절만 남겨 비교하자 잠금 이름(`setBusy`, `whileBusy`)을 `record.pending`으로 바꿔도
+# 통과했다. 이 절은 줄을 접어 쓰므로 공백(줄 바꿈·들여쓰기 포함)만 한 칸으로 접고 나머지 글자는 그대로 비교한다.
 FEATURE_SECTION_HEADING = "## 기능 카드와 패널"
 FEATURE_SECTION_SENTENCES = (
+    "패널을 열 때 기존 요청 잠금 (`setBusy`, `whileBusy`)으로 한 번 조회한다.",
     "패널 화면을 처음 그릴 때 이 잠금이 걸려 있으면 안내와 `다시 시도`만 보여 주고 펫 상태는 바꾸지 않는다.",
     "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않으므로, 답을 기다리는 중에 열어도 조회한다.",
 )
@@ -276,11 +279,17 @@ def lock_problems(script):
             if first < 0 or last < 0:
                 problems.append(f"{header!r} 본문에 {after!r} 뒤 {before[:30]!r}… 줄이 있어야 한다.")
             else:
+                between = [line for line in lines[first + 1 : last] if line]
                 problems += [
                     f"{header!r} 본문의 화면 적용과 조회 호출 사이에 {word!r}가 든 줄을 두지 않는다: {line[:40]!r}"
-                    for line in lines[first + 1 : last]
+                    for line in between
                     for word in banned
                     if word in line
+                ]
+                problems += [
+                    f"{header!r} 본문의 화면 적용과 조회 호출 사이 줄은 그 줄에서 끝나는 문장이어야 한다: {line[:40]!r}"
+                    for line in between
+                    if not line.endswith(";") or line.count("{") != line.count("}")
                 ]
     return problems
 
@@ -292,11 +301,11 @@ def feature_section_problems(notes):
     if start < 0:
         return [f"{FEATURE_SECTION_HEADING!r} 제목이 있어야 한다."]
     end = notes.find("\n## ", start + 1)
-    section = hangul(notes[start : end if end >= 0 else len(notes)])
+    section = squeeze(notes[start : end if end >= 0 else len(notes)])
     return [
         f"{FEATURE_SECTION_HEADING!r} 절에 조회 조건 문장 {sentence[:20]!r}…이 한 번 있어야 한다."
         for sentence in FEATURE_SECTION_SENTENCES
-        if section.count(hangul(sentence)) != 1
+        if section.count(squeeze(sentence)) != 1
     ]
 
 # 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
@@ -985,6 +994,8 @@ class ReducedMotionDocTest(unittest.TestCase):
             "`다시 시도` 안내를 보인다": "안내 없이 빈 패널을 둔다",
             # 「기능 카드와 패널」 절의 같은 조건(#248 최신 교차 검토 재현).
             "답을 기다리는 중에 열어도 조회한다": "답을 기다리는 중에 열면 조회하지 않는다",
+            # 최신 교차 검토 재현(#248): 한글은 그대로 두고 잠금 이름만 바꾼다.
+            "(`setBusy`, `whileBusy`)으로 한 번 조회한다": "(`record.pending`)으로 한 번 조회한다",
             "이 잠금이 걸려 있으면 안내와": "이 잠금이 풀려 있으면 안내와",
             "채팅 답변은 이 잠금에 들지 않으므로": "채팅 답변도 이 잠금에 들므로",
             # 교차 검토 재현(#248): 잠금은 패널 화면을 처음 적용할 때만 확인한다. 시점을 바꾸면 실제 동작과 어긋난다.
@@ -1141,6 +1152,19 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "function changeFeature(",
                 '    if (["calendar", "campus"]',
                 '    if (!busy && card?.dataset.feature === "calendar") return;\n    if (["calendar", "campus"]',
+            ),
+            # 최신 교차 검토 재현(#248): 조회 줄을 학사 일정이 아닐 때만 도는 블록으로 감싼다.
+            "조회 줄을 조건 블록으로 감쌈": changed_in(
+                "function changeFeature(",
+                '    if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);\n',
+                '    if (card?.dataset.feature !== "calendar") {\n'
+                '    if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);\n'
+                "    }\n",
+            ),
+            "조회 줄 위에 중괄호 없는 조건": changed_in(
+                "function changeFeature(",
+                '    if (["calendar", "campus"]',
+                '    if (card?.dataset.feature !== "calendar")\n    if (["calendar", "campus"]',
             ),
             "조회 호출 위에 예외": changed_in(
                 "function changeFeature(", '    if (["calendar", "campus"]', '    if (card) throw new Error("x");\n    if (["calendar", "campus"]'
