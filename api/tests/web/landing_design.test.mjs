@@ -1516,8 +1516,29 @@ class CarouselNode {
   querySelector(selector) { return this.all(selector.slice(1))[0] ?? null; }
   get text() { return this.children.length ? this.children.map(child => child.text).join("") : this.textContent; }
 }
-function carouselPage({ clientWidth = 600, scrollWidth = 2800, reduced = false, observer = true } = {}) {
+function carouselPage({ clientWidth = 600, scrollWidth = 2800, reduced = false, observer = true,
+  legacyMotion = false, scrollEnd = true } = {}) {
   const observers = [], resizes = [];
+  const motionListeners = [];
+  const registerMotion = listener => motionListeners.push(listener);
+  const motionPreference = {
+    matches: reduced,
+    addListener: registerMotion,
+    ...(legacyMotion ? {} : {
+      addEventListener(type, listener) {
+        assert.equal(type, "change");
+        registerMotion(listener);
+      },
+      addListener() { assert.fail("addEventListener가 있으면 addListener를 쓰지 않는다"); },
+    }),
+  };
+  const timers = new Map();
+  let now = 0, timerId = 0;
+  function setTimeout(callback, delay) {
+    timers.set(++timerId, { callback, due: now + delay });
+    return timerId;
+  }
+  function clearTimeout(id) { timers.delete(id); }
   const roots = ["login", "main"].map(() => {
     const root = new CarouselNode("nav");
     const button = name => Object.assign(new CarouselNode("button"), { className: `quicklink-nav ${name}`, hidden: true });
@@ -1525,10 +1546,32 @@ function carouselPage({ clientWidth = 600, scrollWidth = 2800, reduced = false, 
     prev.setAttribute("aria-disabled", "true");
     next.setAttribute("aria-disabled", "true");
     const track = Object.assign(new CarouselNode("ul"), { className: "quicklink-track", clientWidth, scrollWidth, scrollLeft: 0, moves: [] });
+    if (scrollEnd) track.onscrollend = null;
+    function scrollTo(left, behavior) {
+      const target = Math.min(Math.max(0, left), track.scrollWidth - track.clientWidth);
+      if (behavior === "smooth") track.destination = target;
+      else {
+        track.destination = undefined;
+        track.scrollLeft = target;
+      }
+    }
     track.scrollBy = function (options) {
       // vm 안에서 만든 객체는 프로토타입이 달라 deepEqual이 어긋난다. 이 테스트 쪽 객체로 옮겨 적는다.
       this.moves.push({ left: options.left, behavior: options.behavior });
-      this.scrollLeft = Math.min(Math.max(0, this.scrollLeft + options.left), this.scrollWidth - this.clientWidth);
+      scrollTo(this.scrollLeft + options.left, options.behavior);
+    };
+    track.scrollTo = function ({ left, behavior }) {
+      this.moves.push({ left, behavior, absolute: true });
+      scrollTo(left, behavior);
+    };
+    track.advance = function (left) {
+      this.scrollLeft = left;
+      this.fire("scroll");
+    };
+    track.finish = function (left = this.destination) {
+      this.destination = undefined;
+      this.advance(left);
+      if (scrollEnd) this.fire("scrollend");
     };
     const viewport = Object.assign(new CarouselNode("div"), { className: "quicklink-viewport" });
     viewport.append(track);
@@ -1541,8 +1584,9 @@ function carouselPage({ clientWidth = 600, scrollWidth = 2800, reduced = false, 
       createElement: tag => new CarouselNode(tag),
       createElementNS: (namespace, tag) => Object.assign(new CarouselNode(tag), { namespace }),
     },
-    window: { addEventListener: (type, listener) => { if (type === "resize") resizes.push(listener); } },
-    reducedMotion: () => reduced,
+    window: { addEventListener: (type, listener) => { if (type === "resize") resizes.push(listener); }, setTimeout, clearTimeout },
+    motionPreference: () => motionPreference, setTimeout, clearTimeout,
+    reducedMotion: () => motionPreference.matches,
     element(tag, className, text) {
       const node = new CarouselNode(tag);
       if (className) node.className = className;
@@ -1554,12 +1598,135 @@ function carouselPage({ clientWidth = 600, scrollWidth = 2800, reduced = false, 
   runInNewContext(langCode + scriptBetween("const svgNamespace =", "setupQuickLinks();") + "\nsetupQuickLinks();", context);
   return {
     roots, observers, resizes,
+    motionListeners,
+    changeMotion(matches) {
+      motionPreference.matches = matches;
+      for (const listener of motionListeners) listener({ matches });
+    },
+    tick(milliseconds) {
+      now += milliseconds;
+      for (const [id, { callback, due }] of timers) {
+        if (due > now) continue;
+        timers.delete(id);
+        callback();
+      }
+    },
     switchTo(lang) { runInNewContext(`uiLang = ${JSON.stringify(lang)}; for (const listener of langListeners) listener();`, context); },
     measure() { runInNewContext("measureQuickLinks();", context); },
   };
 }
 const cardsOf = ({ track }) => track.children.map(item => item.children[0]);
 const cardPart = (card, name) => card.all(name)[0]?.text;
+
+function assertCarouselEdges({ root, prev, next }, start, end) {
+  assert.deepEqual([prev.getAttribute("aria-disabled"), next.getAttribute("aria-disabled")], [start, end]);
+  assert.deepEqual([root.getAttribute("data-at-start"), root.getAttribute("data-at-end")], [start, end]);
+}
+
+for (const legacyMotion of [false, true]) {
+  const registration = legacyMotion ? "addListener" : "addEventListener";
+  for (const [index, screen] of ["로그인", "메인"].entries()) {
+    for (const backward of [false, true]) {
+      test(`퀵링크 캐러셀: ${registration}에서 ${screen} ${backward ? "이전" : "다음"} 이동을 즉시 한 번 끝낸다`, () => {
+        const page = carouselPage({ legacyMotion });
+        const carousel = page.roots[index];
+        const { prev, next, track } = carousel;
+        const other = page.roots[1 - index];
+        const initial = backward ? 300 : 1900;
+        const target = backward ? 0 : 2200;
+
+        assert.equal(page.motionListeners.length, 1);
+        track.advance(initial);
+        (backward ? prev : next).fire("click");
+        assert.equal(track.scrollLeft, initial);
+        assert.deepEqual(track.moves, [{ left: backward ? -600 : 600, behavior: "smooth" }]);
+        track.advance(backward ? 120 : 2070);
+        assertCarouselEdges(carousel, "false", "false");
+
+        page.changeMotion(true);
+        assert.equal(track.scrollLeft, target);
+        assert.equal(track.moves.length, 2);
+        assert.deepEqual(track.moves[1], { left: target, behavior: "instant", absolute: true });
+        assertCarouselEdges(carousel, String(backward), String(!backward));
+        assert.deepEqual(other.track.moves, []);
+        assertCarouselEdges(other, "true", "false");
+
+        track.fire("scroll");
+        page.changeMotion(false);
+        page.changeMotion(true);
+        assert.equal(track.moves.length, 2);
+        track.fire("scrollend");
+        assertCarouselEdges(carousel, String(backward), String(!backward));
+      });
+    }
+  }
+}
+
+test("퀵링크 캐러셀: 처음부터 동작 줄이기가 켜져 있으면 한 번만 즉시 옮긴다", () => {
+  const page = carouselPage({ reduced: true });
+  const carousel = page.roots[1];
+  carousel.track.advance(1900);
+  carousel.next.fire("click");
+  assert.equal(carousel.track.scrollLeft, 2200);
+  assertCarouselEdges(carousel, "false", "true");
+  page.changeMotion(false);
+  page.changeMotion(true);
+  assert.deepEqual(carousel.track.moves, [{ left: 600, behavior: "auto" }]);
+});
+
+test("퀵링크 캐러셀: 연속 클릭은 두 번째 클릭 위치에서 계산한 목적지를 쓴다", () => {
+  const page = carouselPage({ scrollEnd: false });
+  const { next, track } = page.roots[0];
+  next.fire("click");
+  track.advance(250);
+  page.tick(100);
+  next.fire("click");
+  track.advance(400);
+  page.tick(100);
+  track.advance(500);
+  page.tick(100);
+  page.changeMotion(true);
+  assert.equal(track.scrollLeft, 850);
+  assert.deepEqual(track.moves, [
+    { left: 600, behavior: "smooth" }, { left: 600, behavior: "smooth" },
+    { left: 850, behavior: "instant", absolute: true },
+  ]);
+});
+
+for (const scrollEnd of [true, false]) {
+  test(`퀵링크 캐러셀: ${scrollEnd ? "scrollend" : "스크롤 신호 중단"} 뒤 보정된 위치를 유지한다`, () => {
+    const page = carouselPage({ scrollEnd });
+    const carousel = page.roots[0];
+    const { next, track } = carousel;
+    next.fire("click");
+    track.advance(300);
+    track.finish(560);
+    if (!scrollEnd) page.tick(1000);
+    page.changeMotion(true);
+    assert.equal(track.moves.length, 1);
+    assert.equal(track.scrollLeft, 560);
+    track.advance(2200);
+    assertCarouselEdges(carousel, "false", "true");
+  });
+}
+
+for (const gesture of ["pointerdown", "touchstart", "wheel"]) {
+  test(`퀵링크 캐러셀: ${gesture} 뒤 수동 스크롤 위치를 유지한다`, () => {
+    const page = carouselPage();
+    const carousel = page.roots[1];
+    const { next, track } = carousel;
+    next.fire("click");
+    track.advance(300);
+    track.fire(gesture);
+    track.advance(2200);
+    page.changeMotion(true);
+    assert.equal(track.moves.length, 1);
+    assert.equal(track.scrollLeft, 2200);
+    assertCarouselEdges(carousel, "false", "true");
+    track.advance(0);
+    assertCarouselEdges(carousel, "true", "false");
+  });
+}
 
 test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 13장을 순서대로 그리고 새 창·외부 서비스 표시를 붙인다", () => {
   const page = carouselPage();
@@ -1628,6 +1795,7 @@ test("퀵링크 캐러셀: ‹ ›는 보이는 폭만큼 부드럽게 넘기고
 
   next.fire("click");
   assert.deepEqual(track.moves, [{ left: 600, behavior: "smooth" }]);
+  track.finish();
   assert.deepEqual([prev.getAttribute("aria-disabled"), next.getAttribute("aria-disabled")], ["false", "false"]);
   prev.fire("click");
   assert.deepEqual(track.moves.at(-1), { left: -600, behavior: "smooth" });
