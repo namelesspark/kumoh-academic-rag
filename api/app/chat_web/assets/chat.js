@@ -4929,13 +4929,33 @@ function measureQuickLink({ root, track, prev, next }) {
 function measureQuickLinks() {
   for (const carousel of quickLinkCarousels) measureQuickLink(carousel);
 }
+function clearQuickLinkDestination(carousel) {
+  carousel.destination = null;
+  clearTimeout(carousel.scrollIdleTimer);
+}
+function waitForQuickLinkScrollEnd(carousel) {
+  if (carousel.destination === null || "onscrollend" in carousel.track) return;
+  // 카드 경계에 맞춰 멈추면 좌표가 달라질 수 있어 스크롤 신호가 끊길 때까지 기다린다.
+  clearTimeout(carousel.scrollIdleTimer);
+  carousel.scrollIdleTimer = setTimeout(() => clearQuickLinkDestination(carousel), 150);
+}
 // 보이는 폭만큼 넘기고, 멈출 자리는 CSS의 scroll-snap이 카드 앞 끝에 맞춘다.
 // CSS scroll-behavior는 쓰지 않는다. 움직임 줄이기 설정이면 즉시 옮긴다.
 function moveQuickLinks(carousel, direction) {
   const { track } = carousel;
   const button = direction < 0 ? carousel.prev : carousel.next;
   if (button.getAttribute?.("aria-disabled") === "true" || typeof track.scrollBy !== "function") return;
-  track.scrollBy({ left: direction * (Number(track.clientWidth) || 0), behavior: reducedMotion() ? "auto" : "smooth" });
+  const width = Number(track.clientWidth) || 0;
+  const left = direction * width;
+  const reduce = reducedMotion();
+  if (reduce) {
+    clearQuickLinkDestination(carousel);
+  } else {
+    const maxLeft = Math.max(0, (Number(track.scrollWidth) || 0) - width);
+    carousel.destination = Math.max(0, Math.min(maxLeft, track.scrollLeft + left));
+    waitForQuickLinkScrollEnd(carousel);
+  }
+  track.scrollBy({ left, behavior: reduce ? "auto" : "smooth" });
   measureQuickLink(carousel);
 }
 function setupQuickLinks() {
@@ -4943,17 +4963,37 @@ function setupQuickLinks() {
     const find = selector => typeof root.querySelector === "function" ? root.querySelector(selector) : null;
     const track = find(".quicklink-track"), prev = find(".quicklink-prev"), next = find(".quicklink-next");
     if (!track || !prev || !next) continue;
-    const carousel = { root, track, prev, next };
+    const carousel = { root, track, prev, next, destination: null, scrollIdleTimer: undefined };
     quickLinkCarousels.push(carousel);
     const render = () => track.replaceChildren(...quickLinks.map(quickLinkCard));
     render();
     onLangChange(() => { render(); measureQuickLink(carousel); });
     prev.addEventListener("click", () => moveQuickLinks(carousel, -1));
     next.addEventListener("click", () => moveQuickLinks(carousel, 1));
-    track.addEventListener?.("scroll", () => measureQuickLink(carousel), { passive: true });
+    track.addEventListener?.("scroll", () => {
+      waitForQuickLinkScrollEnd(carousel);
+      measureQuickLink(carousel);
+    }, { passive: true });
+    const clearDestination = () => clearQuickLinkDestination(carousel);
+    for (const type of ["scrollend", "pointerdown", "touchstart", "wheel"]) {
+      track.addEventListener?.(type, clearDestination, { passive: true });
+    }
     if (typeof ResizeObserver === "function") new ResizeObserver(() => measureQuickLink(carousel)).observe(track);
     measureQuickLink(carousel);
   }
+  const media = motionPreference();
+  const changed = event => {
+    if (!event.matches) return;
+    for (const carousel of quickLinkCarousels) {
+      const { destination, track } = carousel;
+      if (destination === null) continue;
+      clearQuickLinkDestination(carousel);
+      track.scrollTo({ left: destination, behavior: "instant" });
+      measureQuickLink(carousel);
+    }
+  };
+  if (typeof media?.addEventListener === "function") media.addEventListener("change", changed);
+  else media?.addListener?.(changed);
   // 창 크기 신호는 테크모 위치를 고치는 resize 처리기 하나가 함께 받아 measureQuickLinks를 부른다.
 }
 setupQuickLinks();
