@@ -238,6 +238,7 @@
 
 - 두 바닥(`#login-site-footer`, `#main-site-footer`)은 화면 폭 전체를 채우고 가로 스크롤을 만들지 않는다.
 - 바닥 안의 캐러셀만 `max-width: 1072px`로 가운데에 둔다.
+- 메인 바닥은 불투명 면을 깔고, 로그인 바닥은 따로 정한 반투명 면을 쓴다.
 - 내용이 짧아도 바닥 아래에 남색 띠가 남지 않는다. 채팅 화면에서 바닥을 숨기는 기존 동작은 그대로다.
 - 넘김·양 끝 흐림·동작 줄이기는 기존 퀵링크 캐러셀 절과 동작 줄이기 절을 그대로 따른다.
 
@@ -248,7 +249,8 @@
 
 ### 검사
 
-- `api/tests/test_landing_stage1_doc.py`가 이 절의 규칙 문장이 한 번씩 있는지, 사진 위에 떠 있던 언어 알약과 좁은 화면에서만 숨기던 테마 글자를 적은 옛 문장이 없는지 본다.
+- `api/tests/test_landing_stage1_doc.py`가 이 절의 규칙 문장이 한 번씩 있는지, 옛 배치 문장(사진 위에 떠 있던 언어 알약, 화면 폭에 따라 달라지던 테마 글자)이 없는지 본다.
+- 테마를 말하는 한 문장에 화면 폭 조건과 글자를 가리는 동사가 함께 나오면 낱말이 달라도 옛 문장으로 본다.
 
 ## 캠퍼스 사진 배경
 
@@ -1103,7 +1105,7 @@ node --test api/tests/web/campus_backdrop.test.mjs api/tests/web/citation_link.t
 기존 `data-brand-slot` 처리로 그림을 숨기고 `금오공대 학사 안내` 글자를 보인다.
 메인 판은 테두리와 둥근 모서리를 없애고 위쪽 56px에서 투명부터 판 색까지 이어진다.
 두 바닥(`#login-site-footer`, `#main-site-footer`)은 화면 폭 전체를 채우고 화면 아래에 사진 틈이나 남색 띠를 남기지 않는다(#260, 위 「첫 화면 정리」).
-바닥은 판 위에 말풍선과 같은 반투명 면(`--main-bubble`)을 깔아 문구 대비를 확보한다(#110에서 불투명 남색을 바꿈).
+바닥 바탕은 화면마다 다르다. 메인 바닥은 불투명 면을 깔아 사진이 비치지 않고, 로그인 바닥은 따로 정한 반투명 면을 쓴다(#260, 위 「첫 화면 정리」).
 로그인 바닥은 `#login-site-footer`, 목록 아래 링크는 `#sidebar-campus-site-links`를 쓴다.
 학교 홈페이지·포털(Onekit)·BISKIT 링크는 `.campus-site-links`로 묶고 좁은 화면에서 줄을 바꾼다.
 680px 이하 상단은 로고·학생 이름·로그아웃·새 대화를 한 줄로 놓고 이름은 말줄임한다.
@@ -1170,7 +1172,7 @@ node --test api/tests/web/campus_backdrop.test.mjs api/tests/web/citation_link.t
 | 면 | 토큰 | 불투명도 | 흐림 |
 | --- | --- | --- | --- |
 | 큰 면: 첫 화면 `.layout`, 채팅 화면 `#conversation-sidebar`·대화 영역 | `--main-surface` | .50 | `blur(16px) saturate(1.3)` |
-| 말풍선·카드·패널·바닥·상태 줄 | `--main-bubble` (마우스 `--main-bubble-hover`, 현재 항목 `--main-bubble-active`) | .66 (.68) | 말풍선·카드는 `blur(10px)` |
+| 말풍선·카드·패널·상태 줄 | `--main-bubble` (마우스 `--main-bubble-hover`, 현재 항목 `--main-bubble-active`) | .66 (.68) | 말풍선·카드는 `blur(10px)` |
 | 말풍선 안 근거·표·사진 읽기 상자 | `--main-inset` | .30 | 없음 |
 | 입력 안내 줄 `.composer-meta` | `--main-backing` | .80 | `blur(10px)` |
 
@@ -1191,7 +1193,7 @@ node --test api/tests/web/campus_backdrop.test.mjs api/tests/web/citation_link.t
   차례로 합성해 계산한다(`landing_design.test.mjs`의 `fills`). 큰 판 위쪽 56px은 투명에서 시작하므로
   그 띠에 걸치는 입력 안내 줄은 큰 판 없이 계산한다.
 - 남색 .50 면 위의 흰 글자는 흰 배경 가정에서 약 3.3:1이다. 그래서 큰 면 위에 글자를 바로 놓지 않는다.
-  상태 줄, 바닥, 대화 목록 항목·버튼·안내·링크 뒤에만 `--main-bubble`을 깐다.
+  상태 줄, 대화 목록 항목·버튼·안내·링크 뒤에만 `--main-bubble`을 깐다. 바닥 바탕은 위 「밝은 로고와 이어지는 판」을 따른다.
 - .68 면은 약 5.9:1이다. 말풍선(.66)을 큰 면(.50) 위에 놓으면 합성 불투명도는 약 .83이다. 흐린 안내 글자(`--muted`)도
   4.5:1을 넘는다. 입력 안내 줄(.80 단독)은 약 5.5:1이다.
 - 결과: `landing_design.test.mjs`가 첫 화면, 채팅 화면, 대화 목록, 답변 모드 메뉴, 대체 값 환경의 글자 4.5:1을 검사한다.

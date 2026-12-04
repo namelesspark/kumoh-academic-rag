@@ -41,6 +41,7 @@ RULES = {
     "### 바닥 폭": (
         "두 바닥(`#login-site-footer`, `#main-site-footer`)은 화면 폭 전체를 채우고 가로 스크롤을 만들지 않는다.",
         "바닥 안의 캐러셀만 `max-width: 1072px`로 가운데에 둔다.",
+        "메인 바닥은 불투명 면을 깔고, 로그인 바닥은 따로 정한 반투명 면을 쓴다.",
         "내용이 짧아도 바닥 아래에 남색 띠가 남지 않는다.",
         "채팅 화면에서 바닥을 숨기는 기존 동작은 그대로다.",
     ),
@@ -63,7 +64,17 @@ OLD_SENTENCES = (
     "테마 버튼은 아이콘과 꺾쇠만 보이고 이름은 낭독기용으로 둔다",
     "390px에서 테마 버튼과 언어 버튼의 겹침",
     "`main.layout` 안의 `#main-site-footer`까지 판을 이어",
+    # 바닥 바탕은 메인 불투명·로그인 반투명으로 나뉜다(교차 검토 지적). 두 바닥이 말풍선 면을 함께 쓴다는 옛 설명.
+    "바닥은 판 위에 말풍선과 같은 반투명 면",
+    "말풍선·카드·패널·바닥·상태 줄",
 )
+
+# 테마 이름을 화면 폭에 따라 숨긴다는 옛 규칙은 고정 문구만으로는 못 잡는다(교차 검토 지적: 낱말을 바꿔 넣으면 통과했다).
+# 한 문장 안에 「테마」, 화면 폭 조건, 가리는 동사가 함께 있으면 옛 규칙으로 본다.
+THEME_WORD = re.compile(r"테마")
+WIDTH_LIMIT = re.compile(r"\d+\s*px\s*(?:이하|미만|까지)|좁은\s*화면|max-width")
+# 「가리키다」를 잡지 않게 「가리」 대신 「가린」·「가려」만 본다.
+HIDE_VERB = re.compile(r"숨|감추|감춘|감췄|가린|가려|display:\s*none")
 
 
 def visible_text(text):
@@ -117,10 +128,18 @@ def missing_rules(text):
     return missing
 
 
+def width_limited_theme_hiding(text):
+    """테마 글자를 화면 폭에 따라 숨긴다고 읽히는 문장들. 문서 전체를 문장으로 나눠 본다."""
+    return [
+        s for s in sentences(text)
+        if THEME_WORD.search(s) and WIDTH_LIMIT.search(s) and HIDE_VERB.search(s)
+    ]
+
+
 def leftover_old_sentences(text):
-    """문서 전체(줄을 합친 글)에 남은 옛 배치 문장들."""
+    """문서 전체(줄을 합친 글)에 남은 옛 배치 문장과, 화면 폭에 따라 테마 글자를 숨긴다는 문장들."""
     whole = joined(text)
-    return [sentence for sentence in OLD_SENTENCES if sentence in whole]
+    return [sentence for sentence in OLD_SENTENCES if sentence in whole] + width_limited_theme_hiding(text)
 
 
 class HelperTest(unittest.TestCase):
@@ -186,7 +205,28 @@ class LandingStage1DocTest(unittest.TestCase):
     def test_old_sentence_put_back_fails(self):
         # 줄이 나뉘어 들어와도 잡는다.
         edited = self.text + "\n- 테마 버튼은 아이콘과 꺾쇠만 보이고\n  이름은 낭독기용으로 둔다.\n- 로그인 화면 오른쪽 위에 알약을 둔다.\n"
-        self.assertEqual(len(leftover_old_sentences(edited)), 2)
+        # 첫 문장은 고정 문구와 폭 조건 패턴에 함께 걸릴 수 있어 개수 대신 잡힌 문구를 본다.
+        found = leftover_old_sentences(edited)
+        self.assertIn("테마 버튼은 아이콘과 꺾쇠만 보이고 이름은 낭독기용으로 둔다", found)
+        self.assertIn("로그인 화면 오른쪽 위", found)
+
+    def test_reworded_width_limited_theme_hiding_fails(self):
+        # 교차 검토 재현: 고정 문구에 없는 낱말로 옛 규칙을 다시 넣으면 필수·옛 문장 검사 모두 통과했다.
+        reworded = (
+            "480px 이하에서만 테마 버튼의 이름 글자를 숨긴다.",
+            "좁은 화면에서는 테마 이름을 감춘다.",
+            "테마 버튼 글자는 680px 미만에서 가린다.",
+        )
+        for sentence in reworded:
+            with self.subTest(sentence=sentence):
+                edited = self.text.replace("### 테마 버튼\n", f"### 테마 버튼\n\n- {sentence}\n", 1)
+                self.assertNotEqual(edited, self.text)
+                self.assertIn(sentence, leftover_old_sentences(edited))
+
+    def test_width_rule_ignores_other_buttons(self):
+        # 답변 모드 버튼의 480px 숨김 규칙이나 테마 없는 문장은 걸리지 않는다.
+        self.assertEqual(width_limited_theme_hiding("- 480px 이하에서는 버튼 글자를 숨기고 아이콘과 꺾쇠만 남긴다.\n"), [])
+        self.assertEqual(width_limited_theme_hiding("- 테마 버튼은 화면 폭과 상관없이 44px 원형 아이콘 버튼이다.\n"), [])
 
 
 if __name__ == "__main__":
