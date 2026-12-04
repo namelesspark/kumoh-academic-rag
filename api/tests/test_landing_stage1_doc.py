@@ -1,0 +1,193 @@
+"""설계 문서가 첫 화면 정리(#260) 규칙을 적었고 옛 배치 문장을 지웠는지 확인한다.
+
+저장소 소유자의 2026-12-05 피드백 1단계다. 로그인 맨 위 한 줄 머리글(학교 이름은 h1이 아님), 소개 배지의 노란 점 제거,
+44px 원형 테마 버튼과 메뉴 안에서만 보이는 테마 이름, 현재 값을 읽는 aria-label, 두 바닥의 전폭과 캐러셀 1072px 상한을 본다.
+화면을 고치는 사람이 옛 문장(사진 위 오른쪽 위 알약, 480px 이하에서만 숨기는 테마 글자)을 보고 예전 배치로 되돌리지 않게 한다.
+
+표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. 화면 코드는 읽지 않는다.
+
+실행(저장소 루트):
+    python -B -m unittest api.tests.test_landing_stage1_doc
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+UI_NOTES = Path(__file__).resolve().parents[2] / "web" / "docs" / "UI_NOTES.md"
+CHAPTER_HEADING = "## 첫 화면 정리 — 로그인 머리글·테마 버튼·전폭 바닥 (#260)"
+
+# 절(`###`)마다 문장 그대로 한 번씩 있어야 하는 규칙. 낱말만 찾으면 뜻을 뒤집거나 범위를 좁힌 문장도 통과한다.
+RULES = {
+    "### 로그인 머리글": (
+        "로그인 화면 맨 위에 메인 `.masthead`와 같은 머리글 띠를 둔다.",
+        "왼쪽은 학교 이름 자리로 메인 `.brand`와 같은 모양이고, 오른쪽은 언어·테마 버튼 묶음 `.login-lang`이다.",
+        "로그인 머리글의 학교 이름은 제목 태그(`h1`)가 아니다.",
+        "화면 제목은 소개의 `h1` 하나다.",
+        "로그인 머리글은 320px 화면에서도 한 줄이다(`flex-wrap: nowrap`).",
+        "`chat.js`의 메인 전용 선택자(`.brand` 클릭, `.masthead` 전환)는 `#main-screen` 안으로 좁혀 로그인 머리글을 먼저 잡지 않는다.",
+    ),
+    "### 소개 배지": (
+        "소개 배지(`.intro-badge`) 옆 노란 점을 지웠다.",
+        "`.intro-badge::before` 규칙은 없다.",
+    ),
+    "### 테마 버튼": (
+        "두 테마 버튼(`#login-theme-button`, `#theme-button`)은 평소 SVG 아이콘 하나만 보이는 44×44px 원형 버튼이다.",
+        "시스템·라이트·다크 이름은 버튼을 눌러 연 메뉴 안에서만 보인다.",
+        "화면 폭과 상관없이 버튼 안에는 이름 글자가 없다.",
+        "버튼의 `aria-label`은 지금처럼 현재 값을 ko·en·zh로 읽는다.",
+        "언어 버튼은 바꾸지 않았다.",
+    ),
+    "### 바닥 폭": (
+        "두 바닥(`#login-site-footer`, `#main-site-footer`)은 화면 폭 전체를 채우고 가로 스크롤을 만들지 않는다.",
+        "바닥 안의 캐러셀만 `max-width: 1072px`로 가운데에 둔다.",
+        "내용이 짧아도 바닥 아래에 남색 띠가 남지 않는다.",
+        "채팅 화면에서 바닥을 숨기는 기존 동작은 그대로다.",
+    ),
+}
+
+# 다른 장에 남은 옛 위치를 새 배치로 고쳤는지 보는 문장. 문서 전체(줄을 합친 글)에서 본다.
+UPDATED_ELSEWHERE = (
+    "테마 버튼은 화면 폭과 상관없이 44px 원형 아이콘 버튼이다(#260, 아래 「첫 화면 정리」).",
+    "로그인 머리글 띠 오른쪽 `.login-lang` 첫 자리(`#login-lang-button`)에 알약 버튼을 둔다.",
+    "두 바닥(`#login-site-footer`, `#main-site-footer`)은 화면 폭 전체를 채우고 화면 아래에 사진 틈이나 남색 띠를 남기지 않는다(#260, 위 「첫 화면 정리」).",
+)
+
+# 예전 배치 문장. 문서 어디에도 남으면 안 된다.
+OLD_SENTENCES = (
+    "로그인 화면 오른쪽 위",
+    "오른쪽 위 알약",
+    "오른쪽 위 언어 알약",
+    "사진 위 알약(언어 버튼",
+    "로그인 화면 사진 위 알약",
+    "테마 버튼은 아이콘과 꺾쇠만 보이고 이름은 낭독기용으로 둔다",
+    "390px에서 테마 버튼과 언어 버튼의 겹침",
+    "`main.layout` 안의 `#main-site-footer`까지 판을 이어",
+)
+
+
+def visible_text(text):
+    """HTML 주석(`<!-- … -->`)을 걷어 낸 글. 닫히지 않은 주석은 문서 끝까지 숨은 것으로 본다."""
+    return re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.DOTALL)
+
+
+def joined(text):
+    """여러 줄로 이어진 항목의 줄바꿈과 들여쓰기를 공백 하나로 합친다."""
+    return re.sub(r"[ \t]*\n[ \t]*", " ", text)
+
+
+def chapter(text):
+    """장 제목 줄부터 다음 `##` 제목 앞(없으면 끝)까지. 제목은 줄 맨 앞에 정확히 한 번 있어야 한다."""
+    starts = [m.start() for m in re.finditer(r"^" + re.escape(CHAPTER_HEADING) + r"[ \t]*$", text, re.MULTILINE)]
+    if len(starts) != 1:
+        raise ValueError(f"{CHAPTER_HEADING!r} 제목이 한 번 있어야 하는데 {len(starts)}번 있다.")
+    body = starts[0] + len(CHAPTER_HEADING)
+    following = re.search(r"^## ", text[body:], re.MULTILINE)
+    end = len(text) if following is None else body + following.start()
+    return text[starts[0]:end]
+
+
+def subsections(chapter_text):
+    """장 안의 `###` 절 제목 → 절 본문(제목 줄 제외). `####` 아래 글은 그 절에 넣지 않는다."""
+    parts = {}
+    for match in re.finditer(r"^(### [^\n]+?)[ \t]*\n(.*?)(?=^#{2,4} |\Z)", chapter_text, re.MULTILINE | re.DOTALL):
+        if match.group(1) in parts:
+            raise ValueError(f"{match.group(1)!r} 절이 두 번 있다.")
+        parts[match.group(1)] = match.group(2)
+    return parts
+
+
+def sentences(section):
+    """목록 항목과 마침표 뒤 공백으로 나눈 문장들. 목록 표시 `- `는 뗀다."""
+    found = []
+    for item in re.split(r"^- ", section, flags=re.MULTILINE):
+        for part in re.split(r"(?<=\.)\s+", joined(item).strip()):
+            if part:
+                found.append(part)
+    return found
+
+
+def missing_rules(text):
+    """규칙 문장 가운데 제 절 안에 문장 그대로 한 번씩 있지 않은 것들."""
+    parts = subsections(chapter(text))
+    missing = []
+    for heading, rule_sentences in RULES.items():
+        found = sentences(parts.get(heading, ""))
+        missing.extend(s for s in rule_sentences if found.count(s) != 1)
+    return missing
+
+
+def leftover_old_sentences(text):
+    """문서 전체(줄을 합친 글)에 남은 옛 배치 문장들."""
+    whole = joined(text)
+    return [sentence for sentence in OLD_SENTENCES if sentence in whole]
+
+
+class HelperTest(unittest.TestCase):
+    """도우미 동작을 가상 문서로 확인한다."""
+
+    def test_chapter_stops_at_next_chapter(self):
+        doc = f"## 위\n- 가\n{CHAPTER_HEADING}\n### 절\n- 나\n## 다음 장\n- 다\n"
+        self.assertEqual(chapter(doc), f"{CHAPTER_HEADING}\n### 절\n- 나\n")
+
+    def test_missing_or_duplicate_chapter_fails(self):
+        with self.assertRaises(ValueError):
+            chapter("## 다른 장\n- 가\n")
+        with self.assertRaises(ValueError):
+            chapter(f"{CHAPTER_HEADING}\n{CHAPTER_HEADING}\n")
+
+    def test_subsection_stops_at_lower_heading(self):
+        parts = subsections("### 가\n- 하나.\n#### 아래\n- 둘.\n### 나\n- 셋.\n")
+        self.assertEqual(sentences(parts["### 가"]), ["하나."])
+        self.assertEqual(sentences(parts["### 나"]), ["셋."])
+
+    def test_sentences_split_items_and_wrapped_lines(self):
+        self.assertEqual(sentences("- 가 나.\n  다 라. 마.\n- 바."), ["가 나.", "다 라.", "마.", "바."])
+
+    def test_hidden_rule_is_not_counted(self):
+        self.assertEqual(visible_text("앞 <!-- 숨김 -->뒤"), "앞 뒤")
+        self.assertEqual(visible_text("앞 <!-- 닫지 않은 주석\n규칙."), "앞 ")
+
+
+class LandingStage1DocTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text = visible_text(UI_NOTES.read_text(encoding="utf-8"))
+
+    def test_each_rule_sentence_is_in_its_section_once(self):
+        self.assertEqual(missing_rules(self.text), [])
+
+    def test_other_chapters_point_to_new_layout(self):
+        whole = joined(self.text)
+        for sentence in UPDATED_ELSEWHERE:
+            with self.subTest(sentence=sentence[:24]):
+                self.assertEqual(whole.count(sentence), 1)
+
+    def test_old_sentences_are_gone(self):
+        self.assertEqual(leftover_old_sentences(self.text), [])
+
+    def test_removing_or_moving_a_rule_fails(self):
+        # 실제 문서를 메모리에서만 바꿔, 규칙 문장 하나를 지우거나 고치거나 다른 절로 옮기면 잡히는지 본다.
+        badge = RULES["### 소개 배지"][1]
+        cases = {
+            "캐러셀 상한 문장 지움": self.text.replace(RULES["### 바닥 폭"][1], "", 1),
+            "h1 아님 문장 지움": self.text.replace(RULES["### 로그인 머리글"][2], "", 1),
+            "메뉴 안 이름을 좁은 화면으로 좁힘": self.text.replace(
+                RULES["### 테마 버튼"][1], "480px 이하에서만 " + RULES["### 테마 버튼"][1], 1),
+            "44px를 40px로 바꿈": self.text.replace("44×44px 원형 버튼", "40×40px 원형 버튼", 1),
+            "배지 문장을 바닥 절로 옮김": self.text.replace(badge, "", 1).replace(
+                "### 바닥 폭\n", f"### 바닥 폭\n\n- {badge}\n", 1),
+        }
+        for name, edited in cases.items():
+            with self.subTest(case=name):
+                self.assertNotEqual(edited, self.text)
+                self.assertNotEqual(missing_rules(edited), [])
+
+    def test_old_sentence_put_back_fails(self):
+        # 줄이 나뉘어 들어와도 잡는다.
+        edited = self.text + "\n- 테마 버튼은 아이콘과 꺾쇠만 보이고\n  이름은 낭독기용으로 둔다.\n- 로그인 화면 오른쪽 위에 알약을 둔다.\n"
+        self.assertEqual(len(leftover_old_sentences(edited)), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
