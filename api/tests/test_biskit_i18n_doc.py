@@ -211,11 +211,12 @@ def card_problems(text):
 
 def leftover_problems(text):
     """「한국어로 남는 문구」 절의 문제: BISKIT 줄이 남았거나, 날짜 예외가 틀렸거나, 사진 카드 줄이 빠졌다."""
-    items = list_items(leftover_section(text))
+    part = leftover_section(text)
+    items = list_items(part)
     problems = []
-    for item in items:
-        if "BISKIT" in item and item != DATE_ITEM:
-            problems.append(f"BISKIT 미번역 줄: {item[:30]}")
+    # 목록 기호(`-`·`+`·`*`)나 글줄 모양과 상관없이, 날짜 표기 예외 줄을 뺀 절 글에 BISKIT이 남으면 옛 줄이 돌아온 것이다(교차 검토 지적).
+    if "BISKIT" in part.replace(DATE_ITEM, "", 1):
+        problems.append("BISKIT 미번역 줄")
     if items.count(DATE_ITEM) != 1:
         problems.append("날짜 표기 예외")
     if items.count(PHOTO_ITEM) != 1:
@@ -324,6 +325,9 @@ class BiskitI18nDocTest(unittest.TestCase):
         cases = {
             "BISKIT 미번역 줄 남음": self.replaced(
                 photo_line, "- BISKIT 추천 카드: 「BISKIT 추천 · n점 부족」, 신청·행사 날짜 줄, 마일리지\n" + photo_line
+            ),
+            "BISKIT 미번역 줄이 + 목록으로 남음": self.replaced(
+                photo_line, "+ BISKIT 추천 카드: 「BISKIT 추천 · n점 부족」, 신청·행사 날짜 줄, 마일리지\n" + photo_line
             ),
             "사진 카드 줄 빠짐": self.replaced(photo_line + "\n", ""),
             "사진 카드 줄을 번역한다고 바꿈": self.replaced(photo_line, f"- {PHOTO_ITEM_PREFIX} 영어와 중국어로 번역한다."),
