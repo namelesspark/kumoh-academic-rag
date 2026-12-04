@@ -193,7 +193,14 @@ LOCK_FACTS = {
         'if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);',
     ),
     # 잠금이 걸려 있으면 재시도 안내를 그리고 돌아가고, 풀려 있으면 곧바로 잠금을 걸고 조회를 시작한다.
+    # 교차 검토 재현(#248): 묶음 앞에 `if (!busy) return;`을 끼우면 잠금이 풀려 있어도 조회를 건너뛰는데 통과했다.
+    # 이 함수는 함수 머리부터 조회 시작 줄까지 통째로 비교한다(`ANCHORED`). 사이 어디에 줄을 끼워도 실패한다.
     "async function loadFeaturePanel(": (
+        "async function loadFeaturePanel(panel, change) {\n"
+        'const content = panel.querySelector("[data-panel-content]");\n'
+        "if (!content) return;\n"
+        "const current = () => panelChange === change && openedCard?.dataset.feature === panel.dataset.panel;\n"
+        "const retry = () => { if (current()) void loadFeaturePanel(panel, change); };\n"
         "if (busy) {\n"
         'content.replaceChildren(failureBox("다른 요청을 마친 뒤 다시 시도해 주세요.", retry));\n'
         "return;\n"
@@ -204,6 +211,8 @@ LOCK_FACTS = {
     # 대화가 있는 채팅 답변은 대화별 대기만 세우고, 대화가 없을 때만 공유 잠금을 건다.
     "async function ask(": ("if (record) record.pending = true;\nelse setBusy(true);",),
 }
+# 첫 묶음이 함수 머리 줄에서 바로 시작해야 하는 함수. 구현 PR이 고치지 않는 함수만 둔다.
+ANCHORED = frozenset({"async function loadFeaturePanel("})
 
 
 def function_body(script, header):
@@ -236,7 +245,7 @@ def lock_problems(script):
         for block in blocks:
             wanted = [line.strip() for line in block.split("\n")]
             found = find_run(lines, wanted, cursor)
-            if found < 0:
+            if found < 0 or (header in ANCHORED and cursor == 0 and found != 0):
                 problems.append(f"{header!r} 본문에 {wanted[0]!r}부터의 줄 {len(wanted)}개가 앞 묶음 뒤에 그대로 있어야 한다.")
                 break
             cursor = found + len(wanted)
@@ -1054,6 +1063,13 @@ class ReducedMotionDocTest(unittest.TestCase):
             # 최신 교차 검토 재현(#248): 조회 호출 앞에 조건을 붙이면 잠금이 풀려 있을 때 조회를 건너뛴다.
             "조회 호출 앞에 조건": changed_in(
                 "async function loadFeaturePanel(", "await whileBusy(", "if (busy) await whileBusy("
+            ),
+            # 최신 교차 검토 재현(#248): 잠금 확인 바로 앞에 반대 조건으로 돌아가는 줄을 끼운다.
+            "잠금 확인 앞에 반대 조건 반환": changed_in(
+                "async function loadFeaturePanel(", "  if (busy) {\n", "  if (!busy) return;\n  if (busy) {\n"
+            ),
+            "함수 첫머리에 반환": changed_in(
+                "async function loadFeaturePanel(", "(panel, change) {\n", "(panel, change) {\n  if (!busy) return;\n"
             ),
             "잠금 확인과 조회 사이에 다른 줄": changed_in(
                 "async function loadFeaturePanel(", "    return;\n  }\n", "    return;\n  }\n  if (busy) return;\n"
