@@ -87,16 +87,17 @@ function modePage(storage, reduced = false, { legacyMotion = false } = {}) {
   let focus = null;
   const timers = new Map(), events = new Map(), nodes = new Map();
   let nextTimer = 0, now = 0;
-  const motionListeners = new Set();
+  // 같은 함수를 두 번 등록해도 놓치지 않도록 중복을 없애지 않고 등록 호출마다 쌓는다.
+  const motionListeners = [];
   // 현대식 가짜에도 addListener를 둔다. 현대식이 있으면 옛 방식을 부르지 않아야 하므로 부르면 바로 실패한다.
   const motion = legacyMotion ? {
     matches: reduced,
-    addListener(callback) { motionListeners.add(callback); },
+    addListener(callback) { motionListeners.push(callback); },
   } : {
     matches: reduced,
     addEventListener(name, callback) {
       assert.equal(name, "change");
-      motionListeners.add(callback);
+      motionListeners.push(callback);
     },
     addListener() { assert.fail("addEventListener가 있으면 addListener를 부르지 않는다"); },
   };
@@ -146,7 +147,8 @@ function modePage(storage, reduced = false, { legacyMotion = false } = {}) {
   return {
     button, row, body, label, events, timers, document, window: context.window,
     mode: () => runInNewContext('aiMode', context), focus: () => focus,
-    get motionSubscriptions() { return motionListeners.size; },
+    get motionSubscriptions() { return motionListeners.length; },
+    get motionCallbacks() { return [...motionListeners]; },
     menu: () => body.children.find(node => node.classList.contains("choice-menu")),
     select(value) { button.click(); this.menu().children.find(node => node.dataset.choiceValue === value).click(); },
     tick(ms) {
@@ -356,7 +358,19 @@ for (const legacyMotion of [false, true]) {
   test(`${legacyMotion ? "addListener만" : "addEventListener가"} 있을 때 재생 중인 깊이 생각 반짝임을 동작 줄이기가 끊고 다시 꺼도 재생하지 않는다`, () => {
     const p = modePage({ getItem: () => null, setItem() {} }, false, { legacyMotion });
     // 이 구간에는 선택 표시와 반짝임 구독이 있다. 현대식 가짜는 change 등록만 받고 addListener를 부르면 실패한다.
+    // 등록 호출 수와 서로 다른 함수 수를 함께 봐서 같은 함수를 두 번 등록한 경우도 잡는다.
     assert.equal(p.motionSubscriptions, 2);
+    assert.equal(new Set(p.motionCallbacks).size, 2);
+    // 콜백을 하나씩 불러 반짝임을 끄는 구독이 정확히 하나인지 확인한다. 나머지 하나는 선택 표시 구독이다.
+    const stoppers = p.motionCallbacks.filter(callback => {
+      p.select("fast");
+      p.select("deep");
+      assert.equal(p.button.classList.contains("is-flowing"), true);
+      callback({ matches: true });
+      return !p.button.classList.contains("is-flowing") && p.timers.size === 0;
+    });
+    assert.equal(stoppers.length, 1, "반짝임 구독은 한 번만 등록한다");
+    p.select("fast");
     p.select("deep");
     assert.equal(p.button.classList.contains("is-flowing"), true);
     assert.equal(p.timers.size, 1);
