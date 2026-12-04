@@ -91,7 +91,7 @@ function graduation(id = "demo-d02") {
   };
 }
 
-function loadPage({ startViewTransition, motionRegistration = "addEventListener", saved = null, storageFails = false, list = students, listResult = () => ok({ students: list }), loginResult = (_path, options) => ok({ student: students.find(student => `2099000${student.id.slice(-1)}` === JSON.parse(options.body).student_number) }), result = () => ok(graduation()) } = {}) {
+function loadPage({ startViewTransition, motionRegistration = "addEventListener", initialReducedMotion = false, saved = null, storageFails = false, list = students, listResult = () => ok({ students: list }), loginResult = (_path, options) => ok({ student: students.find(student => `2099000${student.id.slice(-1)}` === JSON.parse(options.body).student_number) }), result = () => ok(graduation()) } = {}) {
   const elements = new Map();
   const requests = [];
   const documentListeners = new Map();
@@ -99,7 +99,7 @@ function loadPage({ startViewTransition, motionRegistration = "addEventListener"
   const timers = new Map();
   const focusHistory = [];
   const motionListeners = new Set();
-  const motion = { matches: false };
+  const motion = { matches: initialReducedMotion };
   if (motionRegistration === "addEventListener") {
     motion.addEventListener = (event, listener) => {
       if (event === "change") motionListeners.add(listener);
@@ -462,6 +462,46 @@ function assertMainScreen(page) {
 }
 
 for (const registration of ["addEventListener", "addListener"]) {
+  test(`${registration}: 동작 줄이기를 켠 채 로그인하고 축하 대기 중 껐다 켜면 즉시 이동한다`, async () => {
+    let starts = 0;
+    const page = loadPage({
+      motionRegistration: registration,
+      initialReducedMotion: true,
+      startViewTransition() { starts++; },
+    });
+    submitLogin(page);
+    await flush();
+    const [id, { callback: lateTimer }] = loginTimer(page);
+    const assertWaiting = () => {
+      assert.equal(page.get("#login-screen").hidden, false);
+      assert.equal(page.get("#main-screen").hidden, true);
+      assert.equal(page.get("body").getAttribute("data-screen"), "login");
+      assert.equal(page.focusHistory.includes(page.get("#demo-logout")), false);
+      assert.equal(page.timers.has(id), true);
+      assert.equal(page.get("#pet-dock").getAttribute("data-state"), "found");
+      assert.equal(starts, 0);
+    };
+    assertWaiting();
+    page.setReducedMotion(false);
+    assertWaiting();
+
+    page.setReducedMotion(true);
+    assertMainScreen(page);
+    assert.equal(page.focused, page.get("#demo-logout"));
+    assert.equal(page.timers.has(id), false);
+    assert.equal(page.get("#pet-dock").getAttribute("data-state"), "idle");
+    assert.equal(starts, 0);
+
+    const question = page.get("#question");
+    question.focus();
+    page.setReducedMotion(false);
+    lateTimer();
+    await flush();
+    assertMainScreen(page);
+    assert.equal(page.focused, question);
+    assert.equal(starts, 0);
+  });
+
   test(`${registration}: 축하 대기 중 동작 줄이기를 켜면 메인으로 즉시 이동한다`, async () => {
     let starts = 0;
     const page = loadPage({ motionRegistration: registration, startViewTransition() { starts++; } });

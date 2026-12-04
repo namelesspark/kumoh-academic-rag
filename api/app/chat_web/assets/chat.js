@@ -1501,7 +1501,7 @@ function selectStudent(student, { restored = false } = {}) {
     const generation = studentGeneration;
     const entered = ["{label} 이수 내역으로 들어왔어요", { label: student.label }];
     const current = () => generation === studentGeneration && selectedStudent === student;
-    const canAnimate = () => !reducedMotion() && typeof document.startViewTransition === "function";
+    const supportsViewTransition = typeof document.startViewTransition === "function";
     let applied = false;
     const pending = {
       current,
@@ -1519,12 +1519,11 @@ function selectStudent(student, { restored = false } = {}) {
       if (studentTransition === pending) studentTransition = null;
     };
     loginMessage(entered, "celebrate");
-    if (canAnimate()) studentTransition = pending;
+    if (supportsViewTransition) studentTransition = pending;
     pending.timer = celebrate("idle", entered, () => {
       pending.timer = null;
       if (!current() || applied) return;
-      if (canAnimate()) {
-        studentTransition = pending;
+      if (supportsViewTransition && !reducedMotion()) {
         try {
           const transition = document.startViewTransition(pending.apply);
           pending.transition = transition;
