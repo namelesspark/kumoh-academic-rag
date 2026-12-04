@@ -1,7 +1,8 @@
 """`## 접근성` 안 「동작 줄이기 설정 변경」 절(#221)이 합의한 규칙 줄을 지키는지 본다.
 
 지키는 글: 기존 규칙 세 줄(#221), 빠른 실행 링(#227)과 시연 로그인 전환(#245)을 넣은 적용 대상 문장,
-첫 화면↔채팅 전환 규칙 다섯 줄(#239), 시연 로그인 뒤 메인 화면 전환 규칙 일곱 줄과 그 앞 설명 문단 두 줄(#245).
+첫 화면↔채팅 전환 규칙 다섯 줄(#239), 시연 로그인 뒤 메인 화면 전환 규칙 일곱 줄과 그 앞 설명 문단 두 줄(#245),
+기능 패널 열기·닫기 규칙 일곱 줄과 그 앞 설명 문단 두 줄(#248).
 교체 전 적용 대상 문장(#227)은 문서 어디에도 남지 않아야 한다(#245 교차 검토). 이 판정은 마크다운을 해석하지 않고
 원문 전체의 한글 음절에서 찾는다.
 #88 절에서 이 절로 가는 안내 줄(#239)도 따로 본다. 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다.
@@ -111,7 +112,24 @@ LOGIN_RULE_LINES = (
     # 교차 검토(#245): 처음부터 켜진 채 로그인한 뒤 축하 대기 중 껐다 다시 켜는 경우도 첫 규칙을 따른다.
     "- 처음부터 설정이 켜진 채 로그인해도 축하 대기 중 설정을 껐다가 다시 켜면 첫 규칙대로 메인 화면을 바로 표시한다.",
 )
-RULE_LINES = BASE_RULE_LINES + CHAT_VIEW_RULE_LINES + LOGIN_RULE_LINES
+# 기능 패널 열기·닫기 규칙(#248): 양방향 최종 화면, 초점 한 번, 화면 먼저·건너뛰기 다음, 늦은 콜백 거르기,
+# 다시 꺼도 재생 안 함, 새 전환 보존. `chat.js`에 새로 생길 이름은 쓰지 않고 기존 이름(`panelChange`)만 쓴다.
+PANEL_RULE_LINES = (
+    "- 기능 패널을 여는 도중 설정을 켜면 전환 Promise를 기다리지 않고 카드 목록을 숨기며 대상 패널을 보이고 "
+    "그 카드의 `aria-expanded`를 `true`로 둔다.",
+    "- 기능 패널을 닫는 도중 설정을 켜면 전환 Promise를 기다리지 않고 카드 목록을 다시 보이며 패널을 숨기고 "
+    "그 카드의 `aria-expanded`를 `false`로 둔다.",
+    "- 초점은 열기면 패널 제목으로, 닫기면 눌렀던 카드로 한 번만 옮기고, 초점 없이 연 패널에서는 옮기지 않으며 "
+    "학사 일정 패널은 조회를 한 번만 한다.",
+    "- 두 경우 모두 화면을 먼저 적용하고 `data-feature-direction`과 `data-morph`를 지운 뒤 `skipTransition()`을 부르고, "
+    "보관한 전환 객체를 비운다.",
+    "- 늦게 온 패널 DOM 콜백과 `ready`·`updateCallbackDone`·`finished`의 완료나 거부는 패널 순번(`panelChange`)과 "
+    "적용 여부로 걸러 화면·초점을 바꾸지 않는다.",
+    "- 설정을 다시 꺼도 중단한 패널 전환은 재생하지 않는다.",
+    "- 새 패널 전환을 시작한 뒤 이전 전환의 콜백이 와도 새 전환의 `data-feature-direction`과 보관한 전환 객체는 "
+    "그대로 두고, 이때 설정을 켜면 새 전환만 끝낸다.",
+)
+RULE_LINES = BASE_RULE_LINES + CHAT_VIEW_RULE_LINES + LOGIN_RULE_LINES + PANEL_RULE_LINES
 
 # 로그인 규칙 줄 앞의 설명 문단(#245 교차 검토). 규칙 줄만 남기고 이 문단을 지워도 통과하던 문제를 막는다.
 # 실제 문서의 두 줄을 글자 그대로 두고, 같은 절에 한 번씩 있는지만 본다.
@@ -121,6 +139,13 @@ LOGIN_INTRO_LINES = (
     "전환 DOM 콜백 대기는 전환을 시작했지만 화면을 고치는 함수(문서 구조 DOM을 바꾸는 콜백)가 아직 불리지 않은 상태다. "
     "두 단계 어디서든 설정을 켜면 기다리지 않는다.",
     "개찰구가 열렸는데 안내 방송이 끝나야 문이 열리는 셈이라, 설정을 켜면 방송을 끊고 문을 연다.",
+)
+# 기능 패널 규칙 줄 앞의 설명 문단(#248). 로그인 문단과 같은 방식으로 같은 절에 한 번씩 있는지 본다.
+PANEL_INTRO_LINES = (
+    "기능 패널을 여닫는 전환(#248)도 이 처리기에서 끝낸다. "
+    "패널 전환은 카드 목록과 패널 표시, `aria-expanded`, 초점을 화면 갱신 콜백 안에서 바꾸므로, "
+    "건너뛰기만 하면 그 콜백이 올 때까지 옛 목록과 초점이 남는다.",
+    "책장을 넘기던 손을 멈추면 넘기려던 쪽을 바로 펴 두는 셈이다.",
 )
 
 # 적용 대상 문장(#227, #245). 대상 하나를 빼도 걸리도록 줄 전체를 비교한다.
@@ -557,6 +582,11 @@ def reduced_motion_doc_problems(notes):
         for line in LOGIN_INTRO_LINES
         if not placed_once(items, spans, start + 1, section_end, line)
     ]
+    problems += [
+        f"{SECTION_HEADING!r}에 기능 패널 설명 문단 {line[:20]!r}…이 글만으로 된 문단에 한 번 있어야 한다."
+        for line in PANEL_INTRO_LINES
+        if not placed_once(items, spans, start + 1, section_end, line)
+    ]
     whole = hangul(notes)
     problems += [f"교체 전 적용 대상 문장 {old[:20]!r}…이 남아 있다." for old in OLD_TARGET_SENTENCES if hangul(old) in whole]
     return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE))
@@ -774,7 +804,8 @@ class ReducedMotionDocTest(unittest.TestCase):
             "아니면 옛 방식 `addListener`로": "아니면 등록하지 않고",
             # 첫 화면↔채팅 전환(#239)
             "들어가기와 돌아오기 모두": "들어가기에서만",
-            "전환 Promise를 기다리지 않고": "전환 Promise를 기다린 뒤",
+            # 기능 패널 규칙(#248)도 같은 낱말을 써서 목적지 화면까지 묶어 한 곳만 바꾼다.
+            "모두 전환 Promise를 기다리지 않고 목적지 화면을": "모두 전환 Promise를 기다린 뒤 목적지 화면을",
             # 순서를 거꾸로 하면 늦은 콜백이 오기 전까지 옛 화면이 한 프레임 남는다.
             "마무리 함수(`apply` 실행과 방향 속성 제거)를 먼저 동기로 실행한 뒤 `skipTransition()`을 부르고": (
                 "`skipTransition()`을 먼저 부른 뒤 마무리 함수(`apply` 실행과 방향 속성 제거)를 실행하고"
@@ -792,13 +823,34 @@ class ReducedMotionDocTest(unittest.TestCase):
             "두 경우 모두 한 번만 옮긴다": "두 경우 모두 두 번 옮긴다",
             "로그인이 건 예약일 때만 지우고": "누가 건 예약이든 모두 지우고",
             "다른 기능이 건 말풍선 예약은 그대로 둔다": "다른 기능이 건 말풍선 예약도 함께 지운다",
-            "적용 여부로 걸러 화면·초점을 바꾸지 않는다": "적용 여부와 상관없이 화면·초점을 다시 적용한다",
+            "(`studentGeneration`)와 적용 여부로 걸러 화면·초점을 바꾸지 않는다": (
+                "(`studentGeneration`)와 적용 여부와 상관없이 화면·초점을 다시 적용한다"
+            ),
             "로그인 전환을 다시 시작하지 않고": "로그인 전환을 처음부터 다시 재생하고",
             "로그인 세대가 바뀐 뒤 설정을 켜면 아무것도 바꾸지 않는다": "로그인 세대가 바뀐 뒤 설정을 켜도 메인 화면을 표시한다",
             "저장된 세션 복원은 기존대로 메인 화면을 바로 표시하고": "저장된 세션 복원도 축하 대기를 거쳐 메인 화면을 표시하고",
             "껐다가 다시 켜면 첫 규칙대로 메인 화면을 바로 표시한다": "껐다가 다시 켜도 축하 대기가 끝날 때까지 로그인 화면을 둔다",
             # 적용 대상에서 로그인 전환을 빼면 이 절이 다루는 범위가 줄어든다.
             "빠른 실행 링, 시연 로그인 뒤 메인 화면 전환이 같은 규칙을": "빠른 실행 링이 같은 규칙을",
+            # 기능 패널 열기·닫기(#248)
+            "카드 목록을 숨기며 대상 패널을 보이고": "카드 목록과 대상 패널을 함께 보이고",
+            "`aria-expanded`를 `true`로 둔다": "`aria-expanded`를 `false`로 둔다",
+            "카드 목록을 다시 보이며 패널을 숨기고": "카드 목록을 숨긴 채 패널을 남기고",
+            "`aria-expanded`를 `false`로 둔다": "`aria-expanded`를 `true`로 남긴다",
+            "닫기면 눌렀던 카드로 한 번만 옮기고": "닫기면 눌렀던 카드로 두 번 옮기고",
+            "초점 없이 연 패널에서는 옮기지 않으며": "초점 없이 연 패널에서도 제목으로 옮기며",
+            "학사 일정 패널은 조회를 한 번만 한다": "학사 일정 패널은 조회를 다시 한다",
+            # 순서를 거꾸로 하면 늦은 콜백이 오기 전까지 옛 목록과 초점이 한 프레임 남는다.
+            "화면을 먼저 적용하고 `data-feature-direction`과 `data-morph`를 지운 뒤 `skipTransition()`을 부르고": (
+                "`skipTransition()`을 먼저 부른 뒤 화면을 적용하고"
+            ),
+            "`data-morph`를 지운 뒤": "`data-morph`를 남긴 뒤",
+            "(`panelChange`)과 적용 여부로 걸러 화면·초점을 바꾸지 않는다": (
+                "(`panelChange`)과 상관없이 화면·초점을 다시 적용한다"
+            ),
+            "중단한 패널 전환은 재생하지 않는다": "중단한 패널 전환을 처음부터 재생한다",
+            "보관한 전환 객체는 그대로 두고": "보관한 전환 객체를 지우고",
+            "이때 설정을 켜면 새 전환만 끝낸다": "이때 설정을 켜면 이전 전환까지 함께 끝낸다",
         }
         self.assert_all_fail({old: self.replaced(old, new) for old, new in flips.items()})
 
@@ -842,6 +894,41 @@ class ReducedMotionDocTest(unittest.TestCase):
             for target in targets:
                 self.assertEqual(removed.count(target), 1, target)
                 cases[f"{target.strip()} {rule[:12]}"] = removed.replace(target, f"{target}\n{rule}\n", 1)
+        self.assert_all_fail(cases)
+
+    def test_panel_intro_missing_moved_or_flipped_fails(self):
+        # #248 설명 문단을 지우거나 뜻을 뒤집거나 기능 패널 절로 옮기면 규칙 줄만 남아 근거가 사라진다.
+        intro = "".join(f"{line}\n" for line in PANEL_INTRO_LINES)
+        removed = self.replaced(intro, "")
+        cases = {
+            "문단 통째 삭제": removed,
+            "첫 줄만 삭제": self.replaced(f"{PANEL_INTRO_LINES[0]}\n", ""),
+            "비유 줄만 삭제": self.replaced(f"{PANEL_INTRO_LINES[1]}\n", ""),
+            "첫 줄 중복": self.replaced(f"{PANEL_INTRO_LINES[0]}\n", f"{PANEL_INTRO_LINES[0]}\n{PANEL_INTRO_LINES[0]}\n"),
+            "이 처리기 밖이라고 뒤집음": self.replaced("전환(#248)도 이 처리기에서 끝낸다.", "전환(#248)은 이 처리기에서 끝내지 않는다."),
+            "옛 목록이 남지 않는다고 뒤집음": self.replaced(
+                "옛 목록과 초점이 남는다.", "옛 목록과 초점이 남지 않는다."
+            ),
+            "주석으로 숨김": self.replaced(intro, f"<!--\n{intro}-->\n"),
+            "코드 블록으로 숨김": self.replaced(intro, f"```text\n{intro}```\n"),
+        }
+        for target in ("## 기능 카드와 패널\n", "## 로그인과 카드 움직임\n"):
+            self.assertEqual(removed.count(target), 1, target)
+            cases[f"{target.strip()} 절로 이동"] = removed.replace(target, f"{target}\n{intro}", 1)
+        self.assert_all_fail(cases)
+
+    def test_panel_rule_moved_or_hidden_fails(self):
+        # #248 규칙 줄을 같은 문서의 기능 패널 절로 옮기거나, HTML 주석·코드 블록으로 감싸면 이 절의 규칙이 아니다.
+        target = "## 기능 카드와 패널\n"
+        cases = {}
+        for rule in PANEL_RULE_LINES:
+            removed = self.replaced(f"{rule}\n", "")
+            self.assertEqual(removed.count(target), 1, target)
+            cases[f"기능 패널 절로 이동 {rule[:16]}"] = removed.replace(target, f"{target}\n{rule}\n", 1)
+            cases[f"삭제 {rule[:16]}"] = removed
+            cases[f"중복 {rule[:16]}"] = self.replaced(f"{rule}\n", f"{rule}\n{rule}\n")
+            cases[f"주석 {rule[:16]}"] = self.replaced(f"{rule}\n", f"<!-- {rule} -->\n")
+            cases[f"코드 블록 {rule[:16]}"] = self.replaced(f"{rule}\n", f"```text\n{rule}\n```\n")
         self.assert_all_fail(cases)
 
     def test_continuation_under_rule_fails(self):
