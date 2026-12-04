@@ -108,18 +108,38 @@ class SectionHelperTest(unittest.TestCase):
     def test_wrapped_line_is_joined(self):
         self.assertEqual(joined("- 가 나\n  다 라."), "- 가 나 다 라.")
 
+    def test_sentences_split_items_and_strip_markers(self):
+        self.assertEqual(sentences("- 가 나.\n  다 라. 마.\n- 바."), ["가 나.", "다 라.", "마.", "바."])
+
+    def test_narrowed_sentence_is_not_equal(self):
+        # 교차 검토 재현: 앞에 범위를 좁히는 말을 붙이면 문장 일부 포함으로는 통과했다.
+        rule = RULES["재시도 중과 실패 뒤 글자 제목"][0]
+        self.assertEqual(sentences(f"- 로그인 화면에서만 {rule}").count(rule), 0)
+        self.assertEqual(sentences(f"- {rule}").count(rule), 1)
+
+
+def sentences(section):
+    """줄을 합친 뒤 마침표 뒤 공백으로 나눈 문장들. 목록 표시 `- `는 뗀다.
+
+    규칙 문장과 통째로 같은지 보려고 쓴다. 부분 포함으로 보면 앞에 「로그인 화면에서만」처럼 범위를 좁히는 말을 붙여도 통과한다.
+    """
+    parts = (re.sub(r"^- ", "", part.strip()) for part in re.split(r"(?<=\.)\s+", joined(section)))
+    return [part for part in parts if part]
+
 
 class TitleLetteringRetryDocTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.text = visible_text(UI_NOTES.read_text(encoding="utf-8"))
-        cls.section = joined(lettering_section(cls.text))
+        cls.raw_section = lettering_section(cls.text)
+        cls.section = joined(cls.raw_section)
 
     def test_each_rule_sentence_is_written_once(self):
-        for rule, sentences in RULES.items():
-            for sentence in sentences:
+        found = sentences(self.raw_section)
+        for rule, rule_sentences in RULES.items():
+            for sentence in rule_sentences:
                 with self.subTest(rule=rule, sentence=sentence[:24]):
-                    self.assertEqual(self.section.count(sentence), 1)
+                    self.assertEqual(found.count(sentence), 1)
 
     def test_old_sentence_is_gone(self):
         self.assertNotIn(OLD_SENTENCE, joined(self.text))
@@ -131,29 +151,44 @@ class TitleLetteringRetryDocTest(unittest.TestCase):
         self.assertIn("(#254)", self.section)
 
     def missing_rules(self, edited):
-        """편집한 문서에서 절 안에 한 번씩 있지 않은 규칙 문장들."""
-        section = joined(lettering_section(edited))
-        return [s for sentences in RULES.values() for s in sentences if section.count(s) != 1]
+        """편집한 문서에서 절 안에 문장 그대로 한 번씩 있지 않은 규칙 문장들."""
+        found = sentences(lettering_section(edited))
+        return [s for rule_sentences in RULES.values() for s in rule_sentences if found.count(s) != 1]
+
+    def edited_section(self, old, new):
+        """대상 절 안에서만 `old`를 `new`로 한 번 바꾼 문서. 다른 절에 같은 글이 있어도 영향받지 않는다."""
+        self.assertEqual(self.raw_section.count(old), 1, old)
+        self.assertEqual(self.text.count(self.raw_section), 1)
+        return self.text.replace(self.raw_section, self.raw_section.replace(old, new, 1), 1)
 
     def test_review_reproductions_fail(self):
-        # 교차 검토 재현: 실제 문서를 메모리에서만 바꿔, 세 경우 모두 규칙 문장이 빠진 것으로 잡히는지 본다.
+        # 교차 검토 재현: 실제 문서의 대상 절만 메모리에서 바꿔, 모든 경우 규칙 문장이 빠진 것으로 잡히는지 본다.
         failed = "두 번째 요청도 실패하면 글자 제목을 그대로 둔다."
+        waiting = "재시도를 기다리는 동안"
         late = "어느 요청이든 끝나기 전에 `ko`·`zh`로 바꾸면"
         again = "다시 영어로 들어온 뒤 이전 진입의 요청이 도착해도 같은 규칙을 지킨다. "
-        quicklink = "### 퀵링크 캐러셀 동작\n"
-        for text in (failed, late, again, quicklink):
-            self.assertEqual(self.text.count(text), 1, text)
+        moved = self.edited_section(failed, "")
+        moved_section = lettering_section(moved)
         cases = {
-            "실패 규칙을 #### 절로 옮김": self.text.replace(failed, "", 1).replace(
-                quicklink, f"#### 가상 다른 절\n\n- {failed}\n\n{quicklink}", 1
+            # 절 끝(다음 `###` 앞)에 `####` 절을 끼우고 규칙을 그 아래로 옮긴다.
+            "실패 규칙을 #### 절로 옮김": moved.replace(
+                moved_section, f"{moved_section.rstrip()}\n\n#### 가상 다른 절\n\n- {failed}\n\n", 1
             ),
-            "중국어 전환 조건 뺌": self.text.replace(late, "어느 요청이든 끝나기 전에 `ko`로 바꾸면", 1),
-            "재진입 뒤 이전 요청 문장 지움": self.text.replace(again, "", 1),
+            "메인 화면 범위 뺌": self.edited_section(waiting, f"로그인 화면에서만 {waiting}"),
+            "중국어 전환 조건 뺌": self.edited_section(late, "어느 요청이든 끝나기 전에 `ko`로 바꾸면"),
+            "재진입 뒤 이전 요청 문장 지움": self.edited_section(again, ""),
         }
         for name, edited in cases.items():
             with self.subTest(case=name):
                 self.assertNotEqual(self.missing_rules(edited), [])
         self.assertEqual(self.missing_rules(self.text), [])
+
+    def test_rule_repeated_in_another_section_does_not_matter(self):
+        # 교차 검토 재현: 대상 절 밖(「검사와 브라우저에서 볼 것」)에 같은 문장을 더 적어도 대상 절 판정은 그대로다.
+        heading = "### 검사와 브라우저에서 볼 것\n"
+        self.assertEqual(self.text.count(heading), 1)
+        extra = self.text.replace(heading, f"{heading}\n- 두 번째 요청도 실패하면 글자 제목을 그대로 둔다.\n", 1)
+        self.assertEqual(self.missing_rules(extra), [])
 
 
 if __name__ == "__main__":
