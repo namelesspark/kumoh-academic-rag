@@ -1,12 +1,14 @@
 """설계 문서가 음양각 면(#264) 규칙과 사진 보관 위치를 적었고 옛 문장을 지웠는지 확인한다.
 
 저장소 소유자의 2026-12-05 피드백 2단계다. 볼록·오목 대상, 라이트·다크 면 색과 그림자 값, 같은 면 색을 쓰는 곳과
-그대로 두는 곳, 초점·대비·누름 영역 기준을 「음양각 면」 장에 적는다. 값은 #265 화면을 1440px 라이트·다크에서 잰 값이다.
+그대로 두는 곳, 초점·대비·누름 영역 기준을 「음양각 면」 장에 적는다. 값은 #265 화면을 1440px 라이트·다크에서 잰 값과
+`chat.css` 선언이다.
 
 검사는 세 겹이다.
 - 「음양각 면」 장은 문장 목록과 글자 그대로 같아야 한다. 목록에 없는 문장이 있거나 목록의 문장이 빠지면 실패한다.
-  교차 검토 다섯 차례가 매번 다른 줄을 빼고 통과를 확인했다. 장 전체를 맞대어 보면 어느 줄을 빼도 실패한다.
-- 다른 장에서 #264로 고친 문장과 「캠퍼스 사진 배경」의 사진 보관 문장(PR #263)은 문서에 한 번씩 있어야 한다.
+  교차 검토가 매번 다른 줄을 빼고 통과를 확인했다. 장 전체를 맞대어 보면 어느 줄을 빼도 실패한다.
+- 다른 장에서 #264로 고친 문장과 「캠퍼스 사진 배경」의 사진 보관 문장(PR #263)은 문서에 한 번씩 있고,
+  바로 위 제목이 정해진 제목이어야 한다. 절 제목이 사라져 문장이 앞 절로 넘어가도 실패한다(교차 검토 지적).
 - 옛 문장(음각·양각을 입력 줄로 한정, 학교 사진을 저장소에 넣지 않음 등)이 문서 어디에든 남으면 실패한다.
 
 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. CSS 값은 `api/tests/web/landing_design.test.mjs`가 본다.
@@ -21,7 +23,6 @@ from pathlib import Path
 
 UI_NOTES = Path(__file__).resolve().parents[2] / "web" / "docs" / "UI_NOTES.md"
 CHAPTER_HEADING = "## 음양각 면 (#264)"
-PHOTO_HEADING = "## 캠퍼스 사진 배경"
 
 SHADOW_ROWS = {
     "라이트": (
@@ -67,14 +68,19 @@ CHAPTER = {
         "언어 알약(`.lang-pill`)과 테마 버튼도 같은 볼록 면이고 채팅 화면에서도 같다.",
     ),
     "### 오목 면": (
-        "메뉴를 연 테마 버튼, 언어·테마 메뉴의 고른 항목, 현재 대화 행, 펼친 보관 토글은 테두리 없이 면 색과 오목 그림자(`--deboss`)를 쓴다.",
+        # chat.js의 선택 메뉴는 연 동안 버튼에 aria-expanded="true"를 붙이고, chat.css는 그 버튼을 오목하게 그린다.
+        "메뉴를 열어 `aria-expanded=\"true\"`인 언어 알약과 테마 버튼, 언어·테마 메뉴의 고른 항목, 현재 대화 행, 펼친 보관 토글은 "
+        "테두리 없이 면 색과 오목 그림자(`--deboss`)를 쓴다.",
+        "언어 알약과 테마 버튼은 메뉴를 연 동안 손을 떼도 오목 면이다.",
         "현재 대화 행에는 왼쪽 선이 없다.",
         "누르는 동안(`:active`)에는 볼록 버튼과 카드가 오목 면으로 바뀐다.",
-        # 교차 검토: chat.css의 누름 규칙은 기능 패널에 걸리지 않는다.
-        "기능 패널은 누르는 동안에도 볼록 면 그대로다.",
-        "로그인 입력은 면 색과 오목 그림자에 1px 테두리를 쓴다.",
-        "질문 입력창은 첫 화면과 채팅 화면이 같다.",
-        "바탕은 라이트 `#F5F8FC`, 다크 `#0B1626`이고 오목 그림자와 1px 테두리를 쓴다.",
+        # 교차 검토: chat.css의 누름 규칙은 비활성 넘김 버튼과 기능 패널에 걸리지 않는다.
+        "끝에 닿아 비활성인 넘김 버튼과 기능 패널은 누르는 동안에도 볼록 면 그대로다.",
+        # 교차 검토: 로그인 입력(chat.css `#login-form input`)과 질문 입력창(`.composer textarea`) 테두리는 1.5px이다.
+        "로그인 입력은 면 색과 오목 그림자에 1.5px 테두리를 쓴다.",
+        "질문 입력창의 바탕과 그림자는 첫 화면과 채팅 화면이 같다.",
+        "바탕은 라이트 `#F5F8FC`, 다크 `#0B1626`이고 오목 그림자와 1.5px 테두리를 쓴다.",
+        "채팅 화면에서만 질문 입력창 높이를 44px로 고정하고 크기 조절을 막는다.",
         # chat.js의 메인 진입(setChatView(false))이 화면을 보이기 전에 data-view="home"을 붙인다.
         "`body:not([data-view])`에 건 새 입력 바탕 규칙은 메인 화면에 걸리지 않는다.",
         "둘러보기나 로그인으로 메인에 들어오면 `chat.js`가 메인을 보이기 전에 `data-view=\"home\"`을 붙인다.",
@@ -110,89 +116,90 @@ CHAPTER = {
     ),
 }
 
-# 「캠퍼스 사진 배경」 장에 문장 그대로 한 번씩 있어야 하는 보관 문장(PR #263, api/docs/BRAND_ASSETS.md).
-PHOTO_RULES = (
-    "공식 로고(`kumoh-signature.png`)와 캠퍼스 사진 네 장은 저장소의 `api/app/chat_web/art/`에 원본 그대로 보관한다(PR #263).",
-    "배포 준비 스크립트(`api/scripts/prepare_brand_assets.py`)가 지문·형식·크기를 검사한 뒤 "
-    "`api/app/chat_web/assets/`로 복사한다(`api/docs/BRAND_ASSETS.md`).",
-    "배포된 서버에 사진이 없어도 남색 바탕에서 로그인과 기능을 계속 쓴다.",
-)
+DEMO_LOGIN = "## 시연 계정 로그인과 둘러보기"
+THEME = "## 밝은 색과 다크 모드(#131)"
+STAGE1 = "## 첫 화면 정리 — 로그인 머리글·테마 버튼·전폭 바닥 (#260)"
+FLOOR = "### 바닥 폭"
+PHOTO = "## 캠퍼스 사진 배경"
+DEMO_RECORD = "## 시연 화면 검증 기록 (2026-11-14)"
+CHAT_AXIS = "## 채팅 화면과 가운데 축 (#88)"
+LOGO_BAND = "### 밝은 로고와 이어지는 판"
+GLASS = "### 반투명 기준"
+CONTRAST = "### 대비 계산 가정과 결과"
+BROWSER = "### 브라우저 확인"
 
-# 「음양각 면」 장 밖에서 #264로 고친 문장 전부. 문서 전체(줄을 합친 글)에 한 번씩 있어야 한다. 문서 순서대로 적었다.
-UPDATED_ELSEWHERE = (
-    # 「화면 구성」 색과 대비
-    "로그인 카드는 테마 색의 유리이고 흐림은 최대 1.5px이다.",
-    "머리글 띠와 메인 아래쪽 면(`.layout`)은 같은 불투명 면 색이다(#264, 아래 「음양각 면」).",
-    "로그인 카드 흐림은 1.5px이며 메인 아래쪽 면은 흐리지 않는다.",
-    # 「밝은 색과 다크 모드」
-    "큰 면 .70 사이로 사진이 비치고 말풍선(.80)을 겹친 합성 불투명도는 .94다.",
-    "기능 카드는 #264부터 반투명 면이 아니라 음양각 면 색의 불투명 면이라 이 계산에 들지 않는다.",
-    "**음각·양각** — 첫 화면, 머리글, 대화 목록의 불투명 면 위에서 쓴다.",
-    "적용 대상, 면 색, 그림자 값은 아래 「음양각 면」(#264)에 모았다.",
-    "입력 줄의 질문 칸은 오목(`--deboss`), 답변 모드 버튼은 볼록(`--emboss`)이고 메뉴가 열린 동안은 오목으로 바뀐다.",
-    "사진 위 반투명 패널과 로그인 카드의 유리 면에는 쓰지 않는다.",
-    "언어·테마 메뉴의 고른 항목은 테두리 없이 오목 그림자·체크 표시· `aria-checked`로 알린다(#264).",
-    "답변 모드 메뉴의 고른 항목은 바탕색·테두리·체크 표시·`aria-checked`로,",
-    "열린 모드 버튼은 테두리 색·오목 그림자·`aria-expanded`로 알린다.",
-    "안의 두 버튼은 머리글 띠와 같은 면 색의 볼록 면이고 1px 외곽선이 없다(#264, 아래 「음양각 면」).",
-    "글자는 테마 글자색이라 면 위에서 4.5:1을 넘는다.",
-    "초점은 위 「상태와 초점」의 테마별 2px 실선 고리이고 면과 3:1 이상이다.",
-    "예전의 흰 고리는 새 라이트 면(`#EDF1F6`)과 약 1.13:1이라 쓰지 않는다.",
-    "끌어 옮긴 테크모 버튼(`.pet`)은 판 없이 사진 위에 놓일 수 있어 배경 일시정지 버튼처럼 흰 2px 고리 뒤에 남색 6px 띠를 깐다.",
-    "**메인 설정 알약** — 홈 첫 화면 질문 입력 폼 안 언어·테마 알약(`.lang-pill`)은 불투명 면 위의 볼록 면이고 "
-    "외곽선 대신 볼록 그림자로 구분한다(#264, 아래 「음양각 면」).",
-    "로그인 머리글 띠 안의 언어·테마 버튼도 위 「로그인 설정 묶음」처럼 볼록 면이다(#264).",
-    "채팅 화면에서도 언어·테마 버튼은 같은 볼록 면이다(아래 「음양각 면」).",
-    "대화 영역(`.transcript`)의 초점은 안쪽 6px 남색 띠 위 흰 2px 고리(안쪽 2~4px)라 어느 바탕에서도 3:1을 넘는다.",
-    "첫 화면 아래쪽 면(`.layout`)은 #264부터 처음부터 불투명 면 색이라 위쪽 투명 띠가 없다.",
-    "**버튼 경계** — 로그인·홈 바닥의 교내 사이트 카드(`.quicklink-card`)와 넘김 버튼, 대화 목록 항목은 "
-    "1px 선 대신 볼록 면으로 경계를 보인다(#264, 아래 「음양각 면」).",
-    "채팅 머리글의 홈·대화 목록 버튼은 다음 이슈까지 컨트롤 경계(`--control-line`, 라이트 `#6E8098`)를 쓴다.",
-    # 「첫 화면 정리」(#260)
-    "2단계 음양각(볼록·오목 그림자)은 아래 「음양각 면」(#264)에 적었다.",
-    "학교 공식 로고 그림(3단계)과 채팅 화면은 다음 이슈에서 다룬다.",
-    "두 바닥은 머리글 띠와 같은 불투명 면 색을 깐다(#264, 아래 「음양각 면」).",
-    # 「시연 화면 검증 기록」
-    "이 기록 당시에는 사진 네 장과 Gugi 제목·로고가 체크아웃에 없었다.",
-    "지금은 공식 로고와 사진 네 장도 `api/app/chat_web/art/`에 보관한다(PR #263, 위 「캠퍼스 사진 배경」).",
-    "제목 그림은 배포 준비 때 그린다.",
-    # 「채팅 화면과 가운데 축」의 대화 목록
-    "대화 목록은 #264부터 음양각 면 색의 불투명 바탕이고 기존 글자 변수를 쓴다(위 「음양각 면」).",
-    "현재 대화는 테두리 없이(`border: 0`) 오목 그림자로 표시한다.",
-    "예전 왼쪽 3px 선은 보이지 않는다.",
-    "기다리는 요청은 작은 진행 표시(`--current-mark`, 라이트 학교 파랑·다크 노랑)로 알린다.",
-    # 「밝은 로고와 이어지는 판」
-    "메인 판은 테두리와 둥근 모서리가 없고, 판 색은 머리글 띠와 같은 면 색이다(#264, 위 「음양각 면」).",
-    "두 바닥 모두 같은 불투명 면 색을 깔아 사진이 비치지 않는다(#264).",
-    # 「반투명 기준」
-    "| 큰 면: 채팅 화면 대화 영역 | `--main-surface` | 라이트 .70, 다크 .50 |",
-    "| 말풍선·상태 줄 | `--main-bubble` | 라이트 .80, 다크 .76 |",
-    "| 말풍선 안 근거·표·사진 읽기 상자 | `--main-inset` | 라이트 .55, 다크 .30 |",
-    "| 입력 안내 줄 `.composer-meta` | `--main-backing` | 라이트 .94, 다크 .84 |",
-    "첫 화면 `.layout`은 #264부터 반투명 면이 아니다.",
-    "머리글 띠와 같은 불투명 면 색을 처음부터 깔아 뒤의 사진과 흐림 층이 비치지 않는다(위 「음양각 면」).",
-    "대화 목록(`#conversation-sidebar`)과 목록 항목은 #264부터 반투명 면이 아니라 음양각 면 색의 불투명 면이다.",
-    "기능 카드와 기능 패널도 같은 면 색의 볼록 면이다.",
-    "채팅 화면은 판을 비우고 대화 영역만 반투명 큰 면이다.",
-    "판 `--panel-surface`, 말풍선·안내 줄 `--glass-dense`다.",
-    "대화 목록과 기능 카드는 이 대체 규칙을 받지 않고 어느 브라우저에서나 음양각 면 색이다.",
-    "로그인 화면의 `--glass-*` 값과 `.login-card`의 `blur(1.5px) saturate(1.2)`는 바꾸지 않았다.",
-    "로그인·메인 머리글(`.masthead`)은 #264부터 흐림 없는 불투명 면 색이다.",
-    "메인 화면의 초점 고리는 테마별 2px 실선이다(위 「상태와 초점」).",
-    "라이트는 남색이라 새 면 색 위에서도 3:1을 넘는다.",
-    "#264 전의 흰 고리는 라이트 면(`#EDF1F6`)과 약 1.13:1이라 쓰지 않는다.",
-    "질문 입력창 초점도 같은 `--focus-ring` 2px 실선이다.",
-    # 「대비 계산 가정과 결과」
-    "#264 전에는 큰 판 위쪽 56px이 투명이라 그 띠에 걸치는 입력 안내 줄을 큰 판 없이 계산했다.",
-    "지금 첫 화면 `.layout`은 위쪽부터 불투명 면 색이다.",
-    "그래서 채팅 화면의 반투명 큰 면 위에 글자를 바로 놓지 않고 상태 줄 뒤에 `--main-bubble`을 깐다.",
-    "대화 목록 바탕은 불투명 면 색이지만, 목록 안 새 대화 버튼과 안내 글에는 반투명 보강 면이 남는다.",
-    "말풍선을 큰 면 위에 놓으면 합성 불투명도는 라이트 약 .94(.70과 .80), 다크 약 .88(.50과 .76)이다(위 「밝은 색과 다크 모드」).",
-    "입력 안내 줄은 라이트 .94, 다크 .84 단독으로 계산한다.",
-    "글자 4.5:1 여부는 `landing_design.test.mjs`가 이 값으로 다시 계산한다.",
-    # 「브라우저 확인」
-    "- 첫 화면 `.layout`과 대화 목록이 불투명 면 색으로 보이고 사진이 비치지 않는지(#264)",
-    "- 채팅 화면 대화 영역 뒤로 사진이 흐리게 비치는지(Chrome·Safari).",
+# 「음양각 면」 장 밖의 필수 문장과 바로 위 제목. 사진 보관 문장(PR #263, api/docs/BRAND_ASSETS.md)과
+# 다른 장에서 #264로 고친 문장 전부다. 문서 순서대로 적었다.
+ELSEWHERE = (
+    (DEMO_LOGIN, "로그인 카드는 테마 색의 유리이고 흐림은 최대 1.5px이다."),
+    (DEMO_LOGIN, "머리글 띠와 메인 아래쪽 면(`.layout`)은 같은 불투명 면 색이다(#264, 아래 「음양각 면」)."),
+    (DEMO_LOGIN, "로그인 카드 흐림은 1.5px이며 메인 아래쪽 면은 흐리지 않는다."),
+    (THEME, "큰 면 .70 사이로 사진이 비치고 말풍선(.80)을 겹친 합성 불투명도는 .94다."),
+    (THEME, "기능 카드는 #264부터 반투명 면이 아니라 음양각 면 색의 불투명 면이라 이 계산에 들지 않는다."),
+    (THEME, "**음각·양각** — 첫 화면, 머리글, 대화 목록의 불투명 면 위에서 쓴다."),
+    (THEME, "적용 대상, 면 색, 그림자 값은 아래 「음양각 면」(#264)에 모았다."),
+    (THEME, "입력 줄의 질문 칸은 오목(`--deboss`), 답변 모드 버튼은 볼록(`--emboss`)이고 메뉴가 열린 동안은 오목으로 바뀐다."),
+    (THEME, "사진 위 반투명 패널과 로그인 카드의 유리 면에는 쓰지 않는다."),
+    (THEME, "언어·테마 메뉴의 고른 항목은 테두리 없이 오목 그림자·체크 표시· `aria-checked`로 알린다(#264)."),
+    (THEME, "답변 모드 메뉴의 고른 항목은 바탕색·테두리·체크 표시·`aria-checked`로,"),
+    (THEME, "열린 모드 버튼은 테두리 색·오목 그림자·`aria-expanded`로 알린다."),
+    (THEME, "안의 두 버튼은 머리글 띠와 같은 면 색의 볼록 면이고 1px 외곽선이 없다(#264, 아래 「음양각 면」)."),
+    (THEME, "글자는 테마 글자색이라 면 위에서 4.5:1을 넘는다."),
+    (THEME, "초점은 위 「상태와 초점」의 테마별 2px 실선 고리이고 면과 3:1 이상이다."),
+    (THEME, "예전의 흰 고리는 새 라이트 면(`#EDF1F6`)과 약 1.13:1이라 쓰지 않는다."),
+    (THEME, "끌어 옮긴 테크모 버튼(`.pet`)은 판 없이 사진 위에 놓일 수 있어 배경 일시정지 버튼처럼 흰 2px 고리 뒤에 남색 6px 띠를 깐다."),
+    (THEME, "**메인 설정 알약** — 홈 첫 화면 질문 입력 폼 안 언어·테마 알약(`.lang-pill`)은 불투명 면 위의 볼록 면이고 "
+            "외곽선 대신 볼록 그림자로 구분한다(#264, 아래 「음양각 면」)."),
+    (THEME, "로그인 머리글 띠 안의 언어·테마 버튼도 위 「로그인 설정 묶음」처럼 볼록 면이다(#264)."),
+    (THEME, "채팅 화면에서도 언어·테마 버튼은 같은 볼록 면이다(아래 「음양각 면」)."),
+    (THEME, "대화 영역(`.transcript`)의 초점은 안쪽 6px 남색 띠 위 흰 2px 고리(안쪽 2~4px)라 어느 바탕에서도 3:1을 넘는다."),
+    (THEME, "첫 화면 아래쪽 면(`.layout`)은 #264부터 처음부터 불투명 면 색이라 위쪽 투명 띠가 없다."),
+    (THEME, "**버튼 경계** — 로그인·홈 바닥의 교내 사이트 카드(`.quicklink-card`)와 넘김 버튼, 현재가 아닌 대화 목록 항목은 "
+            "1px 선 대신 볼록 면으로 경계를 보인다(#264, 아래 「음양각 면」)."),
+    (THEME, "현재 대화 행은 오목 면이다."),
+    (THEME, "채팅 머리글의 홈·대화 목록 버튼은 다음 이슈까지 컨트롤 경계(`--control-line`, 라이트 `#6E8098`)를 쓴다."),
+    (STAGE1, "2단계 음양각(볼록·오목 그림자)은 아래 「음양각 면」(#264)에 적었다."),
+    (STAGE1, "학교 공식 로고 그림(3단계)과 채팅 화면은 다음 이슈에서 다룬다."),
+    (FLOOR, "두 바닥은 머리글 띠와 같은 불투명 면 색을 깐다(#264, 아래 「음양각 면」)."),
+    (PHOTO, "공식 로고(`kumoh-signature.png`)와 캠퍼스 사진 네 장은 저장소의 `api/app/chat_web/art/`에 원본 그대로 보관한다(PR #263)."),
+    (PHOTO, "배포 준비 스크립트(`api/scripts/prepare_brand_assets.py`)가 지문·형식·크기를 검사한 뒤 "
+            "`api/app/chat_web/assets/`로 복사한다(`api/docs/BRAND_ASSETS.md`)."),
+    (PHOTO, "배포된 서버에 사진이 없어도 남색 바탕에서 로그인과 기능을 계속 쓴다."),
+    (DEMO_RECORD, "이 기록 당시에는 사진 네 장과 Gugi 제목·로고가 체크아웃에 없었다."),
+    (DEMO_RECORD, "지금은 공식 로고와 사진 네 장도 `api/app/chat_web/art/`에 보관한다(PR #263, 위 「캠퍼스 사진 배경」)."),
+    (DEMO_RECORD, "제목 그림은 배포 준비 때 그린다."),
+    (CHAT_AXIS, "대화 목록은 #264부터 음양각 면 색의 불투명 바탕이고 기존 글자 변수를 쓴다(위 「음양각 면」)."),
+    (CHAT_AXIS, "현재 대화는 테두리 없이(`border: 0`) 오목 그림자로 표시한다."),
+    (CHAT_AXIS, "예전 왼쪽 3px 선은 보이지 않는다."),
+    (CHAT_AXIS, "기다리는 요청은 작은 진행 표시(`--current-mark`, 라이트 학교 파랑·다크 노랑)로 알린다."),
+    (LOGO_BAND, "메인 판은 테두리와 둥근 모서리가 없고, 판 색은 머리글 띠와 같은 면 색이다(#264, 위 「음양각 면」)."),
+    (LOGO_BAND, "두 바닥 모두 같은 불투명 면 색을 깔아 사진이 비치지 않는다(#264)."),
+    (GLASS, "| 큰 면: 채팅 화면 대화 영역 | `--main-surface` | 라이트 .70, 다크 .50 |"),
+    (GLASS, "| 말풍선·상태 줄 | `--main-bubble` | 라이트 .80, 다크 .76 |"),
+    (GLASS, "| 말풍선 안 근거·표·사진 읽기 상자 | `--main-inset` | 라이트 .55, 다크 .30 |"),
+    (GLASS, "| 입력 안내 줄 `.composer-meta` | `--main-backing` | 라이트 .94, 다크 .84 |"),
+    (GLASS, "첫 화면 `.layout`은 #264부터 반투명 면이 아니다."),
+    (GLASS, "머리글 띠와 같은 불투명 면 색을 처음부터 깔아 뒤의 사진과 흐림 층이 비치지 않는다(위 「음양각 면」)."),
+    (GLASS, "대화 목록(`#conversation-sidebar`)과 목록 항목은 #264부터 반투명 면이 아니라 음양각 면 색의 불투명 면이다."),
+    (GLASS, "기능 카드와 기능 패널도 같은 면 색의 볼록 면이다."),
+    (GLASS, "채팅 화면은 판을 비우고 대화 영역만 반투명 큰 면이다."),
+    (GLASS, "판 `--panel-surface`, 말풍선·안내 줄 `--glass-dense`다."),
+    (GLASS, "대화 목록과 기능 카드는 이 대체 규칙을 받지 않고 어느 브라우저에서나 음양각 면 색이다."),
+    (GLASS, "로그인 화면의 `--glass-*` 값과 `.login-card`의 `blur(1.5px) saturate(1.2)`는 바꾸지 않았다."),
+    (GLASS, "로그인·메인 머리글(`.masthead`)은 #264부터 흐림 없는 불투명 면 색이다."),
+    (GLASS, "메인 화면의 초점 고리는 테마별 2px 실선이다(위 「상태와 초점」)."),
+    (GLASS, "라이트는 남색이라 새 면 색 위에서도 3:1을 넘는다."),
+    (GLASS, "#264 전의 흰 고리는 라이트 면(`#EDF1F6`)과 약 1.13:1이라 쓰지 않는다."),
+    (GLASS, "질문 입력창 초점도 같은 `--focus-ring` 2px 실선이다."),
+    (CONTRAST, "#264 전에는 큰 판 위쪽 56px이 투명이라 그 띠에 걸치는 입력 안내 줄을 큰 판 없이 계산했다."),
+    (CONTRAST, "지금 첫 화면 `.layout`은 위쪽부터 불투명 면 색이다."),
+    (CONTRAST, "그래서 채팅 화면의 반투명 큰 면 위에 글자를 바로 놓지 않고 상태 줄 뒤에 `--main-bubble`을 깐다."),
+    (CONTRAST, "대화 목록 바탕은 불투명 면 색이지만, 목록 안 새 대화 버튼과 안내 글에는 반투명 보강 면이 남는다."),
+    (CONTRAST, "말풍선을 큰 면 위에 놓으면 합성 불투명도는 라이트 약 .94(.70과 .80), 다크 약 .88(.50과 .76)이다(위 「밝은 색과 다크 모드」)."),
+    (CONTRAST, "입력 안내 줄은 라이트 .94, 다크 .84 단독으로 계산한다."),
+    (CONTRAST, "글자 4.5:1 여부는 `landing_design.test.mjs`가 이 값으로 다시 계산한다."),
+    (BROWSER, "- 첫 화면 `.layout`과 대화 목록이 불투명 면 색으로 보이고 사진이 비치지 않는지(#264)"),
+    (BROWSER, "- 채팅 화면 대화 영역 뒤로 사진이 흐리게 비치는지(Chrome·Safari)."),
 )
 
 # 옛 문장의 조각. 문서 어디에도 남으면 안 된다.
@@ -236,7 +243,11 @@ OLD_FRAGMENTS = (
     "밝은 입력 상자 안은 지금처럼 `--blue`를 쓴다",
     "누르는 동안(`:active`)에는 볼록 면이 오목 면으로 바뀐다",
     "**음각·양각** — 홈 첫 화면의 불투명 면 위에서 쓴다",
+    "오목 그림자에 1px 테두리",
+    "질문 입력창은 첫 화면과 채팅 화면이 같다",
 )
+
+HEADING_LINE = re.compile(r"^(#{2,4} [^\n]*?)[ \t]*$", re.MULTILINE)
 
 
 def visible_text(text):
@@ -308,6 +319,19 @@ def sentences(text):
     return [part for block in blocks(text) for part in re.split(r"(?<=[.?!])\s+", block.strip()) if part]
 
 
+def sentence_pattern(sentence):
+    """문장 속 공백 자리에 줄바꿈과 들여쓰기도 맞는 정규식. 여러 줄로 이어 쓴 문장을 원문에서 찾는다."""
+    return re.compile(r"\s+".join(re.escape(word) for word in sentence.split(" ")))
+
+
+def heading_before(text, position):
+    """`position` 앞에서 가장 가까운 `##`~`####` 제목 줄."""
+    last = None
+    for match in HEADING_LINE.finditer(text, 0, position):
+        last = match.group(1)
+    return last
+
+
 def chapter_problems(text):
     """「음양각 면」 장이 목록과 다른 곳. 절 구성, 절마다 문장 순서와 개수까지 같아야 한다."""
     found = sections(chapter(text, CHAPTER_HEADING))
@@ -323,13 +347,16 @@ def chapter_problems(text):
     return problems
 
 
-def missing_elsewhere(text):
-    """사진 보관 문장과 다른 장에서 고친 문장 가운데 한 번씩 있지 않은 것들."""
-    photo = sentences(chapter(text, PHOTO_HEADING))
-    missing = [s for s in PHOTO_RULES if photo.count(s) != 1]
-    whole = joined(text)
-    missing.extend(s for s in UPDATED_ELSEWHERE if whole.count(s) != 1)
-    return missing
+def misplaced_elsewhere(text):
+    """장 밖 필수 문장 가운데 한 번만 있지 않거나, 바로 위 제목이 정해진 제목이 아닌 것들."""
+    problems = []
+    for heading, sentence in ELSEWHERE:
+        matches = list(sentence_pattern(sentence).finditer(text))
+        if len(matches) != 1:
+            problems.append(f"{len(matches)}번: {sentence}")
+        elif heading_before(text, matches[0].start()) != heading:
+            problems.append(f"{heading} 아래가 아님: {sentence}")
+    return problems
 
 
 def leftover_old_sentences(text):
@@ -355,6 +382,12 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(sentences(parts[""]), ["머리 하나.", "머리 둘."])
         self.assertEqual(sentences(parts["### 표"]), ["| 가 | 나 |", "|---|---|", "끝."])
 
+    def test_heading_before_and_wrapped_sentence(self):
+        doc = "## 장\n\n### 앞 절\n\n- 하나\n  둘 셋.\n\n### 뒤 절\n"
+        match = sentence_pattern("하나 둘 셋.").search(doc)
+        self.assertIsNotNone(match)
+        self.assertEqual(heading_before(doc, match.start()), "### 앞 절")
+
     def test_hidden_rule_is_not_counted(self):
         self.assertEqual(visible_text("앞 <!-- 숨김 -->뒤"), "앞 뒤")
 
@@ -368,8 +401,8 @@ class NeumorphicSurfaceDocTest(unittest.TestCase):
     def test_chapter_matches_list_exactly(self):
         self.assertEqual(chapter_problems(self.text), [])
 
-    def test_photo_storage_and_other_chapters_are_updated(self):
-        self.assertEqual(missing_elsewhere(self.text), [])
+    def test_sentences_elsewhere_are_in_their_sections(self):
+        self.assertEqual(misplaced_elsewhere(self.text), [])
 
     def test_old_sentences_are_gone(self):
         self.assertEqual(leftover_old_sentences(self.text), [])
@@ -393,20 +426,30 @@ class NeumorphicSurfaceDocTest(unittest.TestCase):
             "다크 볼록 그림자 바꿈": self.chapter_text.replace(SHADOW_ROWS["다크"][0], SHADOW_ROWS["다크"][0].replace(".45", ".30"), 1),
             "본문 대비를 3:1로 낮춤": self.chapter_text.replace("면 위에서 4.5:1", "면 위에서 3:1", 1),
             "기능 패널도 누르면 오목하다고 바꿈": self.chapter_text.replace("누르는 동안에도 볼록 면 그대로다", "누르는 동안 오목 면이 된다", 1),
+            "입력창 테두리를 1px로 바꿈": self.chapter_text.replace("오목 그림자에 1.5px 테두리", "오목 그림자에 1px 테두리", 1),
         }
         for name, edited_chapter in cases.items():
             with self.subTest(case=name):
                 self.assertNotEqual(edited_chapter, self.chapter_text)
                 self.assertNotEqual(chapter_problems(self.text.replace(self.chapter_text, edited_chapter, 1)), [])
 
-    def test_removing_any_updated_sentence_fails(self):
-        for sentence in (*PHOTO_RULES, *UPDATED_ELSEWHERE):
+    def test_removing_any_sentence_elsewhere_fails(self):
+        for _, sentence in ELSEWHERE:
             with self.subTest(sentence=sentence[:30]):
-                # 여러 줄에 걸친 문장도 지우도록 문장 속 공백 자리에 줄바꿈과 들여쓰기도 맞게 한다. 장 제목 줄은 그대로 둔다.
-                pattern = r"\s+".join(re.escape(word) for word in sentence.split(" "))
-                edited = re.sub(pattern, "", self.text, count=1)
+                edited = sentence_pattern(sentence).sub("", self.text, count=1)
                 self.assertNotEqual(edited, self.text)
-                self.assertNotEqual(missing_elsewhere(edited), [])
+                self.assertNotEqual(misplaced_elsewhere(edited), [])
+
+    def test_removing_a_section_heading_fails(self):
+        # 교차 검토 재현: `### 브라우저 확인` 제목 한 줄만 지우면 항목이 앞 절로 넘어간다. 다른 제목도 같다.
+        # 같은 이름의 제목이 문서에 여럿일 수 있어, 필수 문장 바로 위의 그 제목 줄을 지운다.
+        for heading in dict.fromkeys(heading for heading, _ in ELSEWHERE):
+            with self.subTest(heading=heading):
+                sentence = next(s for h, s in ELSEWHERE if h == heading)
+                position = sentence_pattern(sentence).search(self.text).start()
+                line = [m for m in HEADING_LINE.finditer(self.text, 0, position) if m.group(1) == heading][-1]
+                edited = self.text[:line.start()] + self.text[line.end() + 1:]
+                self.assertNotEqual(misplaced_elsewhere(edited), [])
 
     def test_old_sentence_put_back_fails(self):
         # 줄이 나뉘어 들어와도 잡는다.
