@@ -296,7 +296,7 @@ test("움직임 줄이기 설정은 도형·펫·대기 점·카드 전환의 �
   for (const [selector, body] of rules) {
     if (selector === "#conversation-sidebar" && body.includes("transition:")) assert.match(body, /transition: (?:transform \.35s ease|none);/);
     else if (selector === "button.card" && body.includes("transition:")) {
-      assert.match(body, /transition: (?:transform \.18s ease-out, background-color \.18s ease-out, border-color \.18s ease-out|none);/);
+      assert.match(body, /transition: (?:transform \.18s ease-out|none);/);
       assert.ok(calmRules.some(([name, declarations]) => name === selector && value(declarations, "transition") === "none"));
     }
     else assert.doesNotMatch(body, /(?:^|; )transition(?:-[a-z]+)?: /, selector);
