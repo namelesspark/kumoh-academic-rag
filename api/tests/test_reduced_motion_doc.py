@@ -213,6 +213,25 @@ LOCK_FACTS = {
 }
 # 첫 묶음이 함수 머리 줄에서 바로 시작해야 하는 함수. 구현 PR이 고치지 않는 함수만 둔다.
 ANCHORED = frozenset({"async function loadFeaturePanel("})
+# 구현 PR이 고치는 함수 안의 두 줄 사이 규칙: {함수 머리: (앞 줄, 뒤 줄, 사이에 올 수 없는 낱말)}.
+# 교차 검토 재현(#248): 조회 호출 바로 위에 `if (!busy && …) return;`을 끼우면 잠금이 풀려도 조회를 건너뛰는데 통과했다.
+# 사이 줄을 글자 그대로 고정하면 구현 PR과 부딪히므로, 화면을 적용한 뒤 조회 호출 전까지 돌아가거나 던지거나
+# 잠금을 보는 줄이 없는지만 본다.
+GAP_RULES = {
+    "function changeFeature(": (
+        "applied = true;",
+        'if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);',
+        ("return", "throw", "busy"),
+    ),
+}
+
+# 「기능 카드와 패널」 절의 조회 조건 문장(#248 교차 검토). 「동작 줄이기 설정 변경」 절의 규칙과 같은 조건을 말해야 한다.
+# 이 절은 줄을 접어 쓰므로 한글 음절만 남겨 절 안에 한 번 있는지 본다.
+FEATURE_SECTION_HEADING = "## 기능 카드와 패널"
+FEATURE_SECTION_SENTENCES = (
+    "패널 화면을 처음 그릴 때 이 잠금이 걸려 있으면 안내와 `다시 시도`만 보여 주고 펫 상태는 바꾸지 않는다.",
+    "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않으므로, 답을 기다리는 중에 열어도 조회한다.",
+)
 
 
 def function_body(script, header):
@@ -249,7 +268,36 @@ def lock_problems(script):
                 problems.append(f"{header!r} 본문에 {wanted[0]!r}부터의 줄 {len(wanted)}개가 앞 묶음 뒤에 그대로 있어야 한다.")
                 break
             cursor = found + len(wanted)
+        if header in GAP_RULES:
+            after, before, banned = GAP_RULES[header]
+            # 조회 호출 줄과, 그 앞에서 가장 가까운 적용 표시 줄 사이만 본다(앞쪽에 다른 함수가 같은 줄을 써도 섞이지 않게).
+            last = lines.index(before) if before in lines else -1
+            first = max((index for index in range(last) if lines[index] == after), default=-1)
+            if first < 0 or last < 0:
+                problems.append(f"{header!r} 본문에 {after!r} 뒤 {before[:30]!r}… 줄이 있어야 한다.")
+            else:
+                problems += [
+                    f"{header!r} 본문의 화면 적용과 조회 호출 사이에 {word!r}가 든 줄을 두지 않는다: {line[:40]!r}"
+                    for line in lines[first + 1 : last]
+                    for word in banned
+                    if word in line
+                ]
     return problems
+
+
+def feature_section_problems(notes):
+    """「기능 카드와 패널」 절(제목부터 다음 `## ` 앞까지)에 조회 조건 문장이 한글 음절 기준으로 한 번씩 있는지 본다."""
+    notes = notes.replace("\r\n", "\n").replace("\r", "\n")
+    start = notes.find(f"\n{FEATURE_SECTION_HEADING}\n")
+    if start < 0:
+        return [f"{FEATURE_SECTION_HEADING!r} 제목이 있어야 한다."]
+    end = notes.find("\n## ", start + 1)
+    section = hangul(notes[start : end if end >= 0 else len(notes)])
+    return [
+        f"{FEATURE_SECTION_HEADING!r} 절에 조회 조건 문장 {sentence[:20]!r}…이 한 번 있어야 한다."
+        for sentence in FEATURE_SECTION_SENTENCES
+        if section.count(hangul(sentence)) != 1
+    ]
 
 # 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
 CHAT_VIEW_HEADING = "## 채팅 화면과 가운데 축 (#88)"
@@ -680,6 +728,7 @@ def reduced_motion_doc_problems(notes):
     whole = hangul(notes)
     problems += [f"교체 전 적용 대상 문장 {old[:20]!r}…이 남아 있다." for old in OLD_TARGET_SENTENCES if hangul(old) in whole]
     problems += [f"교체 전 학사 일정 조회 조건 {old[:20]!r}…이 남아 있다." for old in OLD_PANEL_SENTENCES if hangul(old) in whole]
+    problems += feature_section_problems(notes)
     return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE))
 
 
@@ -934,6 +983,10 @@ class ReducedMotionDocTest(unittest.TestCase):
             "풀려 있으면 조회를 시작하고": "풀려 있어도 조회하지 않고",
             "걸려 있으면 조회하지 않고": "걸려 있어도 조회하고",
             "`다시 시도` 안내를 보인다": "안내 없이 빈 패널을 둔다",
+            # 「기능 카드와 패널」 절의 같은 조건(#248 최신 교차 검토 재현).
+            "답을 기다리는 중에 열어도 조회한다": "답을 기다리는 중에 열면 조회하지 않는다",
+            "이 잠금이 걸려 있으면 안내와": "이 잠금이 풀려 있으면 안내와",
+            "채팅 답변은 이 잠금에 들지 않으므로": "채팅 답변도 이 잠금에 들므로",
             # 교차 검토 재현(#248): 잠금은 패널 화면을 처음 적용할 때만 확인한다. 시점을 바꾸면 실제 동작과 어긋난다.
             "패널 화면을 처음 적용하는 순간에 한 번만 정한다": "설정을 켤 때마다 다시 정한다",
             "잠금을 다시 보지 않아 진행 중인 조회 안내가 그대로 남는다": "잠금을 다시 보고 조회를 한 번 더 시작한다",
@@ -1083,11 +1136,33 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "function changeFeature(", "void loadFeaturePanel(panel, change);", "if (!busy) void loadFeaturePanel(panel, change);"
             ),
             "잠금 건 뒤 일을 기다리지 않음": changed_in("async function whileBusy(", "await work();", "void work();"),
+            # 최신 교차 검토 재현(#248): 조회 호출 바로 위에서 잠금이 풀린 학사 일정만 돌아가게 한다.
+            "조회 호출 위에 잠금 풀림 반환": changed_in(
+                "function changeFeature(",
+                '    if (["calendar", "campus"]',
+                '    if (!busy && card?.dataset.feature === "calendar") return;\n    if (["calendar", "campus"]',
+            ),
+            "조회 호출 위에 예외": changed_in(
+                "function changeFeature(", '    if (["calendar", "campus"]', '    if (card) throw new Error("x");\n    if (["calendar", "campus"]'
+            ),
         }
         for case, modified in cases.items():
             with self.subTest(case=case):
                 self.assertNotEqual(modified, script)
                 self.assertTrue(lock_problems(modified))
+
+    def test_feature_section_condition_moved_fails(self):
+        # 「기능 카드와 패널」 절의 조회 조건 문장을 지우거나 다른 실제 절로 옮기면 실패한다.
+        sentence = "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않으므로, 답을 기다리는 중에 열어도 조회한다. "
+        removed = self.replaced(sentence, "")
+        target = "## 로그인과 카드 움직임\n"
+        self.assert_all_fail(
+            {
+                "문장 삭제": removed,
+                "로그인 절로 이동": removed.replace(target, f"{target}\n{sentence.strip()}\n", 1),
+                "제목 바뀜": self.replaced(f"{FEATURE_SECTION_HEADING}\n", "## 기능 카드\n"),
+            }
+        )
 
     def test_old_calendar_condition_left_fails(self):
         # 앞선 두 문구(「한 번만」, 「다른 요청이 진행 중이면」)를 새 규칙 옆이나 다른 절에 되살리면 실패한다.
