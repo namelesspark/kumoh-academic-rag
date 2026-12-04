@@ -55,7 +55,7 @@ RULES = {
     ),
     "사진 카드와 다른 날짜 처리": (
         "사진 행사 카드는 이번 범위가 아니어서 출력이 바뀌지 않는다.",
-        "사진 카드는 예전 날짜 함수 `dateNode()`를 그대로 써서 가상 `2026-02-30`을 `2월 30일`로 적고, BISKIT 카드는 같은 값을 받은 글자 그대로 적는다.",
+        "사진 카드는 예전 날짜 함수 `dateNode()`를 그대로 써서 가상 `2026-02-30`을 연도까지 붙여 `2026년 2월 30일`로 적고, BISKIT 카드는 같은 값을 받은 글자 그대로 적는다.",
     ),
     "날짜 끼우기": (
         "문장 틀의 `{date}` 자리에 `<time>` 요소를 끼운다.",
@@ -116,8 +116,16 @@ def section(text, heading, stop_levels):
     return text[starts[0]:end]
 
 
+CHAPTER_HEADING = "## 졸업 체크 아래 BISKIT 추천 카드"
+
+
 def card_section(text):
     return section(text, CARD_HEADING, "2,4")
+
+
+def card_in_chapter(text):
+    """세 언어 절이 BISKIT 카드 장(다음 `##` 제목 앞까지) 안에 있는지. 절을 다른 장으로 옮기면 거짓이다(교차 검토 지적)."""
+    return re.search(r"^" + re.escape(CARD_HEADING) + r"[ \t]*$", section(text, CHAPTER_HEADING, "2"), re.MULTILINE) is not None
 
 
 def leftover_section(text):
@@ -231,6 +239,16 @@ class BiskitI18nDocTest(unittest.TestCase):
     def test_card_section_has_table_and_rules(self):
         self.assertEqual(card_problems(self.text), [])
         self.assertIn("(#257)", card_section(self.text))
+
+    def test_card_section_sits_in_biskit_chapter(self):
+        self.assertTrue(card_in_chapter(self.text))
+        # 교차 검토 재현: 세 언어 절 전체를 다음 장 제목 바로 아래로 옮긴다. 옮길 자리는 실제 문서에서 BISKIT 장 바로 뒤의 `##` 제목이다.
+        moved_part = card_section(self.text)
+        chapter = section(self.text, CHAPTER_HEADING, "2")
+        rest = self.text[self.text.index(chapter) + len(chapter):]
+        next_heading = re.match(r"[^\n]*\n", rest).group(0)
+        moved = self.replaced(moved_part, "", next_heading, next_heading + "\n" + moved_part)
+        self.assertFalse(card_in_chapter(moved))
 
     def test_leftover_section_moved_biskit_out(self):
         self.assertEqual(leftover_problems(self.text), [])
