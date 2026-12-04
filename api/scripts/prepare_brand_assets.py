@@ -61,6 +61,14 @@ CAMPUS_PHOTOS = (
                 299358, "eb5c46f8a47e642e22a2dbbc55248a7eefcffb00d43f997f76459c65445555a5"),
 )
 PHOTO_DIMENSIONS = (1920, 280)
+# 공식 로고 PNG와 캠퍼스 사진 원본은 저장소의 `art/`에 보관한다(저장소 소유자 결정, 2026-12-05).
+# 운영 서버가 로고와 사진 주소에 404로 답했기 때문이다. 배포 준비 때 받기가 실패한 것으로 보인다.
+# 보관한 파일도 받은 파일과 같은 지문·형식·크기 검사를 거친다. 파일이 없는 원본만 주소에서 받는다.
+ART_DIR = ASSET_DIR.parent / "art"
+STORED_SOURCES = {
+    LOGO_URL: ART_DIR / LOGO_NAME,
+    **{photo.url: ART_DIR / photo.name for photo in CAMPUS_PHOTOS},
+}
 # 사진은 로고보다 크고 학교 서버가 느릴 때가 있어 한도를 따로 넉넉히 둔다.
 # 4초·10초였을 때 실제 배포 준비에서 한 장이 시간 초과로 빠졌다.
 PHOTO_REQUEST_TIMEOUT = 15  # 요청 하나가 응답 없이 기다리는 시간
@@ -224,7 +232,20 @@ def download(url, *, opener=None, clock=monotonic, limit=None):
 
 
 def logo_png(data, expected_hash=LOGO_HASH):
-    """묶음 안에서 이름 대신 지문이 같은 PNG를 고른다."""
+    """묶음 안에서 이름 대신 지문이 같은 PNG를 고른다.
+
+    저장소에 보관한 로고는 묶음이 아니라 PNG 한 장이다. 받은 바이트의 지문이 이미 맞으면
+    묶음을 풀지 않고 같은 형식·크기 검사만 한다.
+    """
+    def checked(candidate):
+        with Image.open(BytesIO(candidate)) as image:
+            if image.format != "PNG" or image.size != (782, 113):
+                raise AssetError("로고 형식 또는 크기 불일치")
+            image.load()
+        return candidate
+
+    if len(data) <= MAX_ENTRY and sha256(data).hexdigest() == expected_hash:
+        return checked(data)
     with ZipFile(BytesIO(data)) as archive:
         for entry in archive.infolist():
             if entry.file_size > MAX_ENTRY or entry.is_dir():
@@ -233,11 +254,7 @@ def logo_png(data, expected_hash=LOGO_HASH):
                 candidate = stream.read(MAX_ENTRY + 1)
             if len(candidate) > MAX_ENTRY or sha256(candidate).hexdigest() != expected_hash:
                 continue
-            with Image.open(BytesIO(candidate)) as image:
-                if image.format != "PNG" or image.size != (782, 113):
-                    raise AssetError("로고 형식 또는 크기 불일치")
-                image.load()
-            return candidate
+            return checked(candidate)
     raise AssetError("로고 지문 불일치")
 
 
@@ -410,6 +427,18 @@ def title_png(data, expected_size, expected_hash, lines=None):
     return render_title(font, lines)
 
 
+def stored_or_download(url):
+    """저장소에 보관한 원본이 있으면 그 바이트를, 없으면 원본 주소에서 받은 바이트를 돌려준다.
+
+    보관한 파일은 검사하지 않고 넘긴다. 지문·형식·크기는 받은 파일과 똑같이 뒤의 변환 함수가 본다.
+    글꼴은 보관하지 않으므로 늘 받는다.
+    """
+    stored = STORED_SOURCES.get(url)
+    if stored is not None and stored.is_file():
+        return stored.read_bytes()
+    return download(url)
+
+
 def atomic_write(destination, data):
     """검증한 결과를 임시 파일에 모두 쓴 뒤 교체한다."""
     temporary = None
@@ -423,7 +452,7 @@ def atomic_write(destination, data):
             temporary.unlink(missing_ok=True)
 
 
-def main(*, downloader=download, writer=atomic_write, report=print,
+def main(*, downloader=stored_or_download, writer=atomic_write, report=print,
          sprite_reader=read_techmo_sprite):
     def prepare(name, produce):
         """그림 하나를 만들어 쓰고 한 줄로 보고한다. 실패하면 쓰지 않아 기존 파일이 남는다."""
@@ -442,7 +471,7 @@ def main(*, downloader=download, writer=atomic_write, report=print,
     sources = {}
 
     def fetch(url):
-        """주소마다 한 번만 받는다. 실패도 기억해 같은 주소를 다시 받지 않는다."""
+        """주소마다 한 번만 읽거나 받는다. 실패도 기억해 같은 주소를 다시 받지 않는다."""
         if url not in sources:
             try:
                 sources[url] = downloader(url)
@@ -457,7 +486,7 @@ def main(*, downloader=download, writer=atomic_write, report=print,
         (LOGO_NAME, LOGO_URL, lambda data: logo_png(data)),
         # 밝은 로고는 같은 주소라 위에서 받은 바이트를 다시 쓴다. 원본 지문을 통과해야만 바꿔 그린다.
         (LIGHT_LOGO_NAME, LOGO_URL, lambda data: light_logo_png(logo_png(data))),
-        # 사진은 주소가 서로 달라 한 장씩 따로 받고 따로 검사한다.
+        # 사진은 주소가 서로 달라 한 장씩 따로 읽거나 받고 따로 검사한다.
         *((photo.name, photo.url,
            lambda data, photo=photo: campus_jpeg(data, photo.size, photo.sha256))
           for photo in CAMPUS_PHOTOS),

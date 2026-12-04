@@ -1,6 +1,7 @@
 """가상 그림과 응답만으로 그림 준비와 제공을 확인함.
 
 저장소에 보관한 테크모 동작 시트는 한 테스트가 읽기만 해서 지문과 크기를 본다.
+저장소에 보관한 공식 로고와 캠퍼스 사진도 TestStoredSources가 읽기만 한다.
 """
 
 from hashlib import sha256
@@ -842,6 +843,73 @@ class TestTitleLettering(unittest.TestCase):
                 self.assertNotIn("fictional timeout", logs[-1])
 
 
+class TestStoredSources(unittest.TestCase):
+    """저장소의 `art/`에 보관한 공식 로고와 캠퍼스 사진. 실제 파일을 읽기만 하고 쓰지 않는다."""
+
+    def test_repository_logo_and_photos_match_the_pinned_fingerprints(self):
+        art = (web_main.CHAT_WEB_DIR / "art").resolve()
+        self.assertEqual(assets.ART_DIR.resolve(), art)
+        # 원본은 화면에 내려 주는 폴더 밖에 있다.
+        self.assertNotEqual(art, assets.ASSET_DIR.resolve())
+        self.assertEqual(set(assets.STORED_SOURCES),
+                         {assets.LOGO_URL, *(photo.url for photo in REAL_PHOTOS)})
+        logo = assets.STORED_SOURCES[assets.LOGO_URL]
+        self.assertEqual(logo.resolve(), art / "kumoh-signature.png")
+        data = logo.read_bytes()
+        self.assertEqual(sha256(data).hexdigest(), assets.LOGO_HASH)
+        # 묶음 없이도 지문·형식·크기 검사를 지나 읽은 바이트 그대로 나온다.
+        self.assertIs(assets.logo_png(data), data)
+        for photo in REAL_PHOTOS:
+            with self.subTest(name=photo.name):
+                stored = assets.STORED_SOURCES[photo.url]
+                self.assertEqual(stored.resolve(), art / photo.name)
+                data = stored.read_bytes()
+                self.assertIs(assets.campus_jpeg(data, photo.size, photo.sha256), data)
+
+    def test_stored_sources_are_read_without_downloading(self):
+        with patch.object(assets, "download", side_effect=AssertionError("받으면 안 됨")):
+            for url, stored in assets.STORED_SOURCES.items():
+                with self.subTest(name=stored.name):
+                    self.assertEqual(assets.stored_or_download(url), stored.read_bytes())
+
+    def test_missing_stored_source_and_the_font_are_downloaded(self):
+        missing = TESTS_DIR / "no-such-stored-source.bin"
+        self.assertFalse(missing.exists())
+        download = Mock(return_value=b"fictional download")
+        with (
+            patch.dict(assets.STORED_SOURCES, {assets.LOGO_URL: missing}),
+            patch.object(assets, "download", download),
+        ):
+            self.assertEqual(assets.stored_or_download(assets.LOGO_URL), b"fictional download")
+            # 글꼴은 보관하지 않아 늘 받는다.
+            self.assertNotIn(FONT_URL, assets.STORED_SOURCES)
+            self.assertEqual(assets.stored_or_download(FONT_URL), b"fictional download")
+        self.assertEqual([call.args for call in download.call_args_list],
+                         [(assets.LOGO_URL,), (FONT_URL,)])
+
+    def test_default_preparation_needs_no_network_for_the_logo_and_photos(self):
+        # 넘기는 것 없이 돌리면 보관한 원본을 읽는다. 내려받기가 모두 막혀도 로고와 사진은 준비된다.
+        written, logs = {}, []
+        with patch.object(assets, "download", side_effect=OSError("fictional offline")) as download:
+            self.assertEqual(assets.main(writer=lambda path, data: written.__setitem__(path.name, data),
+                                         report=logs.append), 0)
+        self.assertEqual(sha256(written["kumoh-signature.png"]).hexdigest(), assets.LOGO_HASH)
+        with Image.open(BytesIO(written[LIGHT_LOGO_NAME])) as image:
+            self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGBA", (782, 113)))
+        self.assertEqual(len(REAL_PHOTOS), 4)
+        for photo in REAL_PHOTOS:
+            with self.subTest(name=photo.name):
+                self.assertEqual(sha256(written[photo.name]).hexdigest(), photo.sha256)
+                self.assertIn(f"{photo.name}: 준비 완료", logs)
+        # 글꼴은 보관하지 않으므로 받으려 한 주소는 글꼴 하나뿐이고, 제목 그림만 빠진다.
+        self.assertEqual([call.args for call in download.call_args_list], [(FONT_URL,)])
+        self.assertEqual(len(assets.TITLE_IMAGES), 4)
+        for title in assets.TITLE_IMAGES:
+            with self.subTest(name=title.name):
+                self.assertNotIn(title.name, written)
+                self.assertIn(f"{title.name}: 준비 실패 (OSError)", logs)
+
+
 class TestBrandPreparation(unittest.TestCase):
     def setUp(self):
         # 이 묶음은 동작 시트와 로고만 본다. 사진 네 장은 TestCampusPhotos가, 제목 그림은 TestTitleLettering이 맡는다.
@@ -1069,6 +1137,19 @@ class TestBrandPreparation(unittest.TestCase):
         wrong = image_bytes((781, 113))
         with self.assertRaises(ValueError):
             assets.logo_png(archive_bytes(wrong), sha256(wrong).hexdigest())
+
+    def test_logo_accepts_the_stored_png_without_an_archive(self):
+        png = image_bytes((782, 113))
+        with patch.object(assets, "ZipFile", side_effect=AssertionError("풀면 안 됨")):
+            self.assertIs(assets.logo_png(png, sha256(png).hexdigest()), png)
+        # 지문이 맞아도 크기가 다르면 받지 않는다.
+        wrong = image_bytes((781, 113))
+        with self.assertRaises(assets.AssetError) as caught:
+            assets.logo_png(wrong, sha256(wrong).hexdigest())
+        self.assertEqual(str(caught.exception), "로고 형식 또는 크기 불일치")
+        # 지문이 다른 PNG 한 장은 묶음이 아니라서 받지 않는다.
+        with self.assertRaises(BadZipFile):
+            assets.logo_png(png, "0" * 64)
 
     def test_oversized_archive_entry_is_not_read(self):
         png = image_bytes((782, 113))

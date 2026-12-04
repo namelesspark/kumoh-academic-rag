@@ -60,7 +60,8 @@ CHAT_WEB_MEDIA_TYPES = {
     # 영어 화면의 제목 글자 그림. 배포 준비 때 그리며, 없으면 화면이 같은 글귀를 글자로 보인다.
     # 중국어 그림은 글꼴 지문을 고정한 뒤 다음 이슈에서 더한다. 그때까지 중국어 화면은 글자 제목이다.
     "title-lettering-en.png": "image/png", "main-lettering-en.png": "image/png",
-    # 캠퍼스 사진 네 장. 배포 준비 때만 받으므로 파일이 없으면 404로 답한다.
+    # 캠퍼스 사진 네 장. 저장소의 `art/` 원본을 배포 준비 때 검사해 `assets/`에 복사한 것만 내준다.
+    # 준비하지 않았으면 파일이 없어 404로 답한다.
     "campus-aerial.jpg": "image/jpeg", "campus-hill.jpg": "image/jpeg",
     "campus-gate.jpg": "image/jpeg", "campus-field.jpg": "image/jpeg",
 }
