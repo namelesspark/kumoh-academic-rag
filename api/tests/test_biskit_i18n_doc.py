@@ -145,6 +145,22 @@ def table_rows(text):
     return rows
 
 
+def table_block(text):
+    """머리글·구분 줄부터 `|`로 시작하는 줄이 끊기지 않고 이어지는 데까지. 빈 줄 뒤 행은 GitHub 표 밖이라 넣지 않는다(교차 검토 지적).
+
+    머리글과 구분 줄이 붙어 있지 않으면 빈 글을 돌려준다.
+    """
+    start = text.find(TABLE_HEADER_LINES)
+    if start < 0:
+        return ""
+    block = []
+    for line in text[start:].splitlines():
+        if not line.startswith("|"):
+            break
+        block.append(line)
+    return "\n".join(block)
+
+
 def sentences(text):
     """표·제목 줄을 빼고, 빈 줄로 나눈 덩어리마다 줄을 합쳐 마침표 뒤 공백으로 나눈 문장들.
 
@@ -180,7 +196,7 @@ def list_items(text):
 def card_problems(text):
     """카드 절에서 빠졌거나 두 번 이상 적힌 문구 표 줄과 규칙 문장."""
     part = card_section(text)
-    rows = table_rows(part)
+    rows = table_rows(table_block(part))
     problems = []
     if rows.count(TABLE_HEADER) != 1:
         problems.append("표 머리글")
@@ -221,6 +237,11 @@ class HelperTest(unittest.TestCase):
             card_section("## 다른 장\n")
         with self.assertRaises(ValueError):
             leftover_section(f"{LEFTOVER_HEADING}\n{LEFTOVER_HEADING}\n")
+
+    def test_table_block_stops_at_blank_line(self):
+        doc = f"글\n{TABLE_HEADER_LINES}| 가 | 나 | 다 |\n\n| 라 | 마 | 바 |\n"
+        self.assertEqual(table_rows(table_block(doc)), [TABLE_HEADER, ("가", "나", "다")])
+        self.assertEqual(table_block("| 한국어 | English | 中文 |\n\n|---|---|---|\n"), "")
 
     def test_table_rows_skip_separator(self):
         self.assertEqual(table_rows("| 가 | 나 |\n|---|---|\n| 다 | 라 |\n"), [("가", "나"), ("다", "라")])
@@ -289,6 +310,7 @@ class BiskitI18nDocTest(unittest.TestCase):
             "이미 그린 카드 문장 지움": self.replaced("이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다.", ""),
             "번역 범위 문장 지움": self.replaced(f"{RULES['번역 범위'][0]}\n", ""),
             "표 구분 줄 지움": self.replaced(TABLE_HEADER_LINES, "| 한국어 | English | 中文 |\n"),
+            "구분 줄 아래 빈 줄": self.replaced(TABLE_HEADER_LINES, TABLE_HEADER_LINES + "\n"),
             "학사일정 표기 기준 지움": self.replaced(" 표기는 학사일정 패널과 같다.", ""),
             "1000년 이전 연도 예시 지움": self.replaced(f"{RULES['번역 범위'][2]}\n", ""),
             "사진 카드 날짜 차이 지움": self.replaced("BISKIT 카드는 같은 값을 받은 글자 그대로 적는다.", "BISKIT 카드도 같다."),
