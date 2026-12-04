@@ -175,60 +175,15 @@ OLD_PANEL_SENTENCES = (
     "다른 요청 중에 열면 안내와 `다시 시도`만 보여 주고",
 )
 
-# 학사 일정 규칙이 기대는 코드 사실(#248 교차 검토). 문서가 적은 잠금 이름·조건·시점이 스크립트의 해당 함수 안에
-# 그대로 있는지 본다. 파일 전체에서 찾으면 다른 함수의 같은 글로 통과하므로, 함수마다 본문을 잘라 그 안에서만 찾는다.
-# 교차 검토 재현(#248): 조각만 찾던 검사는 같은 줄 앞에 조건을 붙여도(`if (busy) await whileBusy(`) 통과했다.
-# 그래서 조각 대신 기대하는 줄을 앞뒤 공백만 떼고 통째로, 이어진 순서대로 비교한다. 줄 하나라도 바뀌면 실패한다.
-CHAT_JS = Path(__file__).resolve().parents[1] / "app" / "chat_web" / "assets" / "chat.js"
-# {함수 머리: 그 본문에 이 순서대로 있어야 할 줄 묶음}. 묶음 안의 줄은 사이에 다른 줄 없이 이어져야 한다.
-LOCK_FACTS = {
-    "function setBusy(": ("busy = pending;",),  # 공유 요청 잠금 값을 세운다
-    "async function whileBusy(": ("setBusy(true, message);\ntry {\nawait work();",),  # 잠금을 걸고 일을 돌린다
-    # 잠금 확인 시점: 패널 화면을 처음 적용할 때 한 번만 조회 함수를 부른다(이미 적용했으면 돌아간다).
-    # 두 PR 통합 검증(#248): 이 함수는 구현 PR이 마무리 함수를 보관하도록 고치는 곳이라, `const apply` 머리와 줄 사이
-    # 간격까지 묶으면 통합 브랜치에서 실패했다. 시점을 정하는 세 줄만 각각 글자 그대로, 이 순서로 있는지 본다.
-    "function changeFeature(": (
-        "if (change !== panelChange || applied) return;",
-        "applied = true;",
-        'if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);',
-    ),
-    # 잠금이 걸려 있으면 재시도 안내를 그리고 돌아가고, 풀려 있으면 곧바로 잠금을 걸고 조회를 시작한다.
-    # 교차 검토 재현(#248): 묶음 앞에 `if (!busy) return;`을 끼우면 잠금이 풀려 있어도 조회를 건너뛰는데 통과했다.
-    # 이 함수는 함수 머리부터 조회 시작 줄까지 통째로 비교한다(`ANCHORED`). 사이 어디에 줄을 끼워도 실패한다.
-    "async function loadFeaturePanel(": (
-        "async function loadFeaturePanel(panel, change) {\n"
-        'const content = panel.querySelector("[data-panel-content]");\n'
-        "if (!content) return;\n"
-        "const current = () => panelChange === change && openedCard?.dataset.feature === panel.dataset.panel;\n"
-        "const retry = () => { if (current()) void loadFeaturePanel(panel, change); };\n"
-        "if (busy) {\n"
-        'content.replaceChildren(failureBox("다른 요청을 마친 뒤 다시 시도해 주세요.", retry));\n'
-        "return;\n"
-        "}\n"
-        'content.replaceChildren(element("p", "hint", t("안내를 찾는 중이에요…")));\n'
-        'await whileBusy("안내를 찾는 중…", async () => {',
-    ),
-    # 대화가 있는 채팅 답변은 대화별 대기만 세우고, 대화가 없을 때만 공유 잠금을 건다.
-    "async function ask(": ("if (record) record.pending = true;\nelse setBusy(true);",),
-}
-# 첫 묶음이 함수 머리 줄에서 바로 시작해야 하는 함수. 구현 PR이 고치지 않는 함수만 둔다.
-ANCHORED = frozenset({"async function loadFeaturePanel("})
-# 구현 PR이 고치는 함수 안의 두 줄 사이 규칙: {함수 머리: (앞 줄, 뒤 줄, 사이에 올 수 없는 낱말)}.
-# 교차 검토 재현(#248): 조회 호출 바로 위에 `if (!busy && …) return;`을 끼우면 잠금이 풀려도 조회를 건너뛰는데 통과했다.
-# 최신 재현: 조회 줄을 `if (…) { … }`로 감싸면 금지 낱말 없이도 조회를 건너뛰었다.
-# 사이 줄을 글자 그대로 고정하면 구현 PR과 부딪히므로, 사이의 모든 줄이 그 줄 안에서 끝나는 문장인지
-# (`;`로 끝나고 괄호 `{`·`}` 수가 맞음) 보고, 금지 낱말도 함께 막는다. 조회 호출이 블록이나 조건 아래로 들어가면 실패한다.
-GAP_RULES = {
-    "function changeFeature(": (
-        "applied = true;",
-        'if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);',
-        ("return", "throw", "busy"),
-    ),
-}
+# 학사 일정 조회 조건이 실제 코드 동작과 맞는지는 이 문서 검사가 아니라 실행형 웹 검사(`feature_panels.test.mjs`)가 본다
+# (#248 교차 검토). 한동안 `chat.js` 줄을 글자로 대조했지만, 대조를 피해 가는 코드 변형이 리뷰마다 새로 나왔고
+# 그 변형은 모두 웹 검사가 실행으로 잡았다. 그래서 이 파일은 문서 문장만 본다.
 
 # 「기능 카드와 패널」 절의 조회 조건 문장(#248 교차 검토). 「동작 줄이기 설정 변경」 절의 규칙과 같은 조건을 말해야 한다.
 # 교차 검토 재현(#248): 한글 음절만 남겨 비교하자 잠금 이름(`setBusy`, `whileBusy`)을 `record.pending`으로 바꿔도
 # 통과했다. 이 절은 줄을 접어 쓰므로 공백(줄 바꿈·들여쓰기 포함)만 한 칸으로 접고 나머지 글자는 그대로 비교한다.
+# 최신 재현: 문장을 HTML 주석으로 감싸거나 새 `### 일정 조회` 절로 옮겨도 통과했다. 그래서 절 머리(제목부터 다음
+# 제목 앞까지, 단계와 상관없이)의 숨지 않은 줄만 모으고, 문장 속 주석·태그는 빼고 비교한다(이 파일의 `classify`·`visible`).
 FEATURE_SECTION_HEADING = "## 기능 카드와 패널"
 FEATURE_SECTION_SENTENCES = (
     "패널을 열 때 기존 요청 잠금 (`setBusy`, `whileBusy`)으로 한 번 조회한다.",
@@ -237,75 +192,18 @@ FEATURE_SECTION_SENTENCES = (
 )
 
 
-def function_body(script, header):
-    """줄 맨 앞 `header`로 시작하는 최상위 함수의 본문(다음 줄 맨 앞 `}`까지). 없거나 두 번이면 None."""
-    starts = [found.start() for found in re.finditer(f"^{re.escape(header)}", script, re.M)]
-    if len(starts) != 1:
-        return None
-    end = script.find("\n}\n", starts[0])
-    return script[starts[0] : end + 2] if end >= 0 else None
-
-
-def find_run(lines, wanted, start):
-    """`lines[start:]`에서 `wanted` 줄들이 이어져 나오는 첫 위치. 없으면 -1."""
-    for index in range(start, len(lines) - len(wanted) + 1):
-        if lines[index : index + len(wanted)] == wanted:
-            return index
-    return -1
-
-
-def lock_problems(script):
-    """`LOCK_FACTS`의 줄 묶음이 각 함수 본문 안에 적힌 순서대로, 묶음마다 줄이 이어진 채 그대로 있는지 본다."""
-    problems = []
-    for header, blocks in LOCK_FACTS.items():
-        body = function_body(script, header)
-        if body is None:
-            problems.append(f"{header!r} 함수가 줄 맨 앞에 한 번 있어야 한다.")
-            continue
-        lines = [line.strip() for line in body.split("\n")]
-        cursor = 0
-        for block in blocks:
-            wanted = [line.strip() for line in block.split("\n")]
-            found = find_run(lines, wanted, cursor)
-            if found < 0 or (header in ANCHORED and cursor == 0 and found != 0):
-                problems.append(f"{header!r} 본문에 {wanted[0]!r}부터의 줄 {len(wanted)}개가 앞 묶음 뒤에 그대로 있어야 한다.")
-                break
-            cursor = found + len(wanted)
-        if header in GAP_RULES:
-            after, before, banned = GAP_RULES[header]
-            # 조회 호출 줄과, 그 앞에서 가장 가까운 적용 표시 줄 사이만 본다(앞쪽에 다른 함수가 같은 줄을 써도 섞이지 않게).
-            last = lines.index(before) if before in lines else -1
-            first = max((index for index in range(last) if lines[index] == after), default=-1)
-            if first < 0 or last < 0:
-                problems.append(f"{header!r} 본문에 {after!r} 뒤 {before[:30]!r}… 줄이 있어야 한다.")
-            else:
-                between = [line for line in lines[first + 1 : last] if line]
-                problems += [
-                    f"{header!r} 본문의 화면 적용과 조회 호출 사이에 {word!r}가 든 줄을 두지 않는다: {line[:40]!r}"
-                    for line in between
-                    for word in banned
-                    if word in line
-                ]
-                problems += [
-                    f"{header!r} 본문의 화면 적용과 조회 호출 사이 줄은 그 줄에서 끝나는 문장이어야 한다: {line[:40]!r}"
-                    for line in between
-                    if not line.endswith(";") or line.count("{") != line.count("}")
-                ]
-    return problems
-
-
 def feature_section_problems(notes):
-    """「기능 카드와 패널」 절(제목부터 다음 `## ` 앞까지)에 조회 조건 문장이 한글 음절 기준으로 한 번씩 있는지 본다."""
-    notes = notes.replace("\r\n", "\n").replace("\r", "\n")
-    start = notes.find(f"\n{FEATURE_SECTION_HEADING}\n")
-    if start < 0:
-        return [f"{FEATURE_SECTION_HEADING!r} 제목이 있어야 한다."]
-    end = notes.find("\n## ", start + 1)
-    section = squeeze(notes[start : end if end >= 0 else len(notes)])
+    """「기능 카드와 패널」 절 머리의 숨지 않은 글에 조회 조건 문장이 한 번씩 있는지 본다."""
+    items = classify(notes)
+    start = heading_index(items, FEATURE_SECTION_HEADING)
+    if start is None:
+        return [f"{FEATURE_SECTION_HEADING!r} 제목이 숨지 않은 줄로 한 번 있어야 한다."]
+    end = min((index for index in boundaries(items) if index > start), default=len(items))
+    shown = squeeze(visible("\n".join(line for kind, line in items[start + 1 : end] if kind == TEXT)))
     return [
-        f"{FEATURE_SECTION_HEADING!r} 절에 조회 조건 문장 {sentence[:20]!r}…이 한 번 있어야 한다."
+        f"{FEATURE_SECTION_HEADING!r} 절 머리에 조회 조건 문장 {sentence[:20]!r}…이 보이는 글로 한 번 있어야 한다."
         for sentence in FEATURE_SECTION_SENTENCES
-        if section.count(squeeze(sentence)) != 1
+        if shown.count(squeeze(visible(sentence))) != 1
     ]
 
 # 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
@@ -1095,98 +993,27 @@ class ReducedMotionDocTest(unittest.TestCase):
             cases[f"코드 블록 {rule[:16]}"] = self.replaced(f"{rule}\n", f"```text\n{rule}\n```\n")
         self.assert_all_fail(cases)
 
-    def test_calendar_lock_rule_matches_script(self):
-        # 교차 검토 재현(#248): 문서가 조회 조건을 말로 풀어 「다른 요청이 진행 중이면」이라고 쓰자, 채팅 답변 대기 중에도
-        # 조회가 나가는 실제 동작과 어긋났다. 문서의 잠금 이름과 그 잠금이 갈리는 조건이 스크립트에 있는지 대조한다.
-        script = CHAT_JS.read_text(encoding="utf-8")
-        self.assertEqual(lock_problems(script), [])
-        rule = next(line for line in PANEL_RULE_LINES if "`setBusy`·`whileBusy`" in line)
-        self.assertIn(rule, self.notes)
-
-    def test_changed_lock_condition_fails(self):
-        # 교차 검토 재현(#248): `loadFeaturePanel` 안에서만 `if (busy)`를 `if (!busy)`로 바꿔도, 파일 전체에서 찾던
-        # 예전 검사는 다른 함수의 `if (busy)`로 통과했다. 실제 스크립트 사본을 메모리에서 바꿔 함수 안 조건만 본다.
-        script = CHAT_JS.read_text(encoding="utf-8")
-
-        def changed_in(header, old, new):
-            body = function_body(script, header)
-            self.assertIsNotNone(body, header)
-            self.assertEqual(body.count(old), 1, old)
-            return script.replace(body, body.replace(old, new, 1), 1)
-
+    def test_feature_section_condition_moved_fails(self):
+        # 「기능 카드와 패널」 절의 조회 조건 문장을 지우거나, 숨기거나, 다른 실제 절로 옮기면 실패한다.
+        sentence = "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않으므로, 답을 기다리는 중에 열어도 조회한다."
+        removed = self.replaced(f"{sentence} ", "")
+        login = "## 로그인과 카드 움직임\n"
+        section_end = "\n---\n\n## 로그인과 카드 움직임\n"
         cases = {
-            "패널 조회 잠금 조건 뒤집음": changed_in("async function loadFeaturePanel(", "if (busy) {", "if (!busy) {"),
-            "패널 조회 잠금 확인 삭제": changed_in("async function loadFeaturePanel(", "if (busy) {", "if (false) {"),
-            "잠금 걸린 때 돌아가지 않음": changed_in(
-                "async function loadFeaturePanel(", "retry));\n    return;", "retry));"
-            ),
-            "채팅 답변이 공유 잠금을 거는 쪽으로": changed_in(
-                "async function ask(", "if (record) record.pending = true;\n  else setBusy(true);", "setBusy(true);"
-            ),
-            "잠금 값을 세우지 않음": changed_in("function setBusy(", "busy = pending;", "void pending;"),
-            # 최신 교차 검토 재현(#248): 조회 호출 앞에 조건을 붙이면 잠금이 풀려 있을 때 조회를 건너뛴다.
-            "조회 호출 앞에 조건": changed_in(
-                "async function loadFeaturePanel(", "await whileBusy(", "if (busy) await whileBusy("
-            ),
-            # 최신 교차 검토 재현(#248): 잠금 확인 바로 앞에 반대 조건으로 돌아가는 줄을 끼운다.
-            "잠금 확인 앞에 반대 조건 반환": changed_in(
-                "async function loadFeaturePanel(", "  if (busy) {\n", "  if (!busy) return;\n  if (busy) {\n"
-            ),
-            "함수 첫머리에 반환": changed_in(
-                "async function loadFeaturePanel(", "(panel, change) {\n", "(panel, change) {\n  if (!busy) return;\n"
-            ),
-            "잠금 확인과 조회 사이에 다른 줄": changed_in(
-                "async function loadFeaturePanel(", "    return;\n  }\n", "    return;\n  }\n  if (busy) return;\n"
-            ),
-            # 잠금 확인 시점: 화면을 적용할 때마다 다시 조회하거나, 조회 호출에 조건을 더하면 실패한다.
-            "적용 여부 표시 삭제": changed_in("function changeFeature(", "    applied = true;\n", ""),
-            "적용 여부 확인 삭제": changed_in(
-                "function changeFeature(", "if (change !== panelChange || applied) return;", "if (change !== panelChange) return;"
-            ),
-            "조회 호출에 잠금 조건 더함": changed_in(
-                "function changeFeature(", "void loadFeaturePanel(panel, change);", "if (!busy) void loadFeaturePanel(panel, change);"
-            ),
-            "잠금 건 뒤 일을 기다리지 않음": changed_in("async function whileBusy(", "await work();", "void work();"),
-            # 최신 교차 검토 재현(#248): 조회 호출 바로 위에서 잠금이 풀린 학사 일정만 돌아가게 한다.
-            "조회 호출 위에 잠금 풀림 반환": changed_in(
-                "function changeFeature(",
-                '    if (["calendar", "campus"]',
-                '    if (!busy && card?.dataset.feature === "calendar") return;\n    if (["calendar", "campus"]',
-            ),
-            # 최신 교차 검토 재현(#248): 조회 줄을 학사 일정이 아닐 때만 도는 블록으로 감싼다.
-            "조회 줄을 조건 블록으로 감쌈": changed_in(
-                "function changeFeature(",
-                '    if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);\n',
-                '    if (card?.dataset.feature !== "calendar") {\n'
-                '    if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);\n'
-                "    }\n",
-            ),
-            "조회 줄 위에 중괄호 없는 조건": changed_in(
-                "function changeFeature(",
-                '    if (["calendar", "campus"]',
-                '    if (card?.dataset.feature !== "calendar")\n    if (["calendar", "campus"]',
-            ),
-            "조회 호출 위에 예외": changed_in(
-                "function changeFeature(", '    if (["calendar", "campus"]', '    if (card) throw new Error("x");\n    if (["calendar", "campus"]'
+            "문장 삭제": removed,
+            "로그인 절로 이동": removed.replace(login, f"{login}\n{sentence}\n", 1),
+            "제목 바뀜": self.replaced(f"{FEATURE_SECTION_HEADING}\n", "## 기능 카드\n"),
+            # 최신 교차 검토 재현(#248): 문장을 제자리에서 HTML 주석으로 감싼다.
+            "제자리 주석": self.replaced(f"{sentence} ", f"<!-- {sentence} --> "),
+            "절 첫머리 코드 블록": removed.replace(
+                f"{FEATURE_SECTION_HEADING}\n", f"{FEATURE_SECTION_HEADING}\n\n```text\n{sentence}\n```\n", 1
             ),
         }
-        for case, modified in cases.items():
-            with self.subTest(case=case):
-                self.assertNotEqual(modified, script)
-                self.assertTrue(lock_problems(modified))
-
-    def test_feature_section_condition_moved_fails(self):
-        # 「기능 카드와 패널」 절의 조회 조건 문장을 지우거나 다른 실제 절로 옮기면 실패한다.
-        sentence = "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않으므로, 답을 기다리는 중에 열어도 조회한다. "
-        removed = self.replaced(sentence, "")
-        target = "## 로그인과 카드 움직임\n"
-        self.assert_all_fail(
-            {
-                "문장 삭제": removed,
-                "로그인 절로 이동": removed.replace(target, f"{target}\n{sentence.strip()}\n", 1),
-                "제목 바뀜": self.replaced(f"{FEATURE_SECTION_HEADING}\n", "## 기능 카드\n"),
-            }
-        )
+        # 최신 교차 검토 재현(#248): 문장을 빼서 같은 장 끝의 새 `### 일정 조회` 절로 옮긴다(`##`·`####`도 같다).
+        self.assertEqual(removed.count(section_end), 1)
+        for heading in ("### 일정 조회", "#### 일정 조회", "## 일정 조회"):
+            cases[f"{heading} 절로 이동"] = removed.replace(section_end, f"\n{heading}\n\n{sentence}\n{section_end}", 1)
+        self.assert_all_fail(cases)
 
     def test_old_calendar_condition_left_fails(self):
         # 앞선 두 문구(「한 번만」, 「다른 요청이 진행 중이면」)를 새 규칙 옆이나 다른 절에 되살리면 실패한다.
