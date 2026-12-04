@@ -25,45 +25,52 @@
   </div>
   <section id="login-screen" class="login-screen" aria-labelledby="login-title">
     <!-- 언어 선택 알약. 머리글의 같은 버튼과 함께 chat.js가 글자와 aria-label을 바꾸고, 누르면 언어 메뉴를 연다. -->
-    <div class="login-lang" role="group" aria-label="화면 설정">
-      <button type="button" class="lang-pill" id="login-lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
-      <button type="button" class="lang-pill" id="login-theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg class="lang-pill-globe" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg><span class="lang-pill-label">시스템</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
-    </div>
-    <div class="login-intro">
-      <p class="intro-badge">국립금오공과대학교 학사 안내</p>
-      <p class="drawing-dimension" aria-hidden="true">KIT · ACADEMIC GUIDE  ⟵ 2026 ⟶</p>
-      <!-- 영어 그림 주소는 data-lettering-en에 둔다. chat.js가 먼저 받아 본 뒤에만 바꾸고, 없으면 아래 글자 제목이 보인다. 중국어는 늘 글자 제목이다. -->
-      <span class="title-lettering" data-brand-slot hidden><img src="/chat-assets/title-lettering.png" alt="졸업까지, 아이오와 함께" data-lettering-en="/chat-assets/title-lettering-en.png"></span>
-      <h1 class="title-fallback">졸업까지, <span><em>아이오</em>와 함께</span></h1>
-      <div class="title-ticks" aria-hidden="true"></div>
-      <p class="intro-description">근거 조문과 함께 답하는 금오공대 학사 안내</p>
-    </div>
-    <div class="login-card">
-      <div id="login-pet" class="login-pet" data-pose="guide">
-        <p id="login-pet-line">학번으로 들어와 보세요!</p>
-        <span class="login-techmo" data-brand-slot hidden><img src="/chat-assets/techmo-sprite.png" alt="" width="960" height="192"><span class="pet-frame"></span></span>
-      </div>
-      <!-- 남색 바탕에 판 없이 올리는 밝은 로고. 그림이 없으면 바로 뒤 글자가 보인다. -->
-      <span class="login-brand" data-brand-slot hidden><img src="/chat-assets/kumoh-signature-light.png" alt="국립금오공과대학교" width="782" height="113"></span>
-      <span class="login-brand-name">금오공대 학사 안내</span>
-      <h2 id="login-title">로그인</h2>
-      <p class="login-help">시연 계정으로 이수 내역을 확인해 보세요.</p>
-      <form id="login-form">
-        <label for="student-number">학번</label><input id="student-number" name="student_number" type="text" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="예: 20990002" required>
-        <label for="student-password">비밀번호</label><input id="student-password" name="password" type="password" autocomplete="off" maxlength="64" required>
-        <p class="login-safety">시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.</p>
-        <button class="login-submit" id="login-submit" type="submit">로그인</button>
-        <p id="login-error" role="alert"></p>
-      </form>
-      <section id="demo-students" aria-label="시연 계정">
-        <p class="login-help">시연 계정 · 누르면 채워집니다</p>
-        <div id="demo-student-list">
-          <button type="button" data-demo-account="20990002"><strong>20990002</strong><span>졸업 요건에 가까움</span></button>
-          <button type="button" data-demo-account="20990003"><strong>20990003</strong><span>학점이 많이 남음</span></button>
-          <button type="button" data-demo-account="20990004"><strong>20990004</strong><span>비교과 점수 부족</span></button>
+    <header class="masthead">
+      <div class="masthead-inner">
+        <div class="brand"><span class="brand-name">금오공대 학사 안내</span></div>
+        <div class="login-lang" role="group" aria-label="화면 설정">
+          <button type="button" class="lang-pill" id="login-lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
+          <button type="button" class="lang-pill theme-pill" id="login-theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
         </div>
-      </section>
-      <button type="button" class="browse-main" id="browse-main">로그인 없이 둘러보기</button>
+      </div>
+    </header>
+    <div class="login-content">
+      <div class="login-intro">
+        <p class="intro-badge">국립금오공과대학교 학사 안내</p>
+        <p class="drawing-dimension" aria-hidden="true">KIT · ACADEMIC GUIDE  ⟵ 2026 ⟶</p>
+        <!-- 영어 그림 주소는 data-lettering-en에 둔다. chat.js가 먼저 받아 본 뒤에만 바꾸고, 없으면 아래 글자 제목이 보인다. 중국어는 늘 글자 제목이다. -->
+        <span class="title-lettering" data-brand-slot hidden><img src="/chat-assets/title-lettering.png" alt="졸업까지, 아이오와 함께" data-lettering-en="/chat-assets/title-lettering-en.png"></span>
+        <h1 class="title-fallback">졸업까지, <span><em>아이오</em>와 함께</span></h1>
+        <div class="title-ticks" aria-hidden="true"></div>
+        <p class="intro-description">근거 조문과 함께 답하는 금오공대 학사 안내</p>
+      </div>
+      <div class="login-card">
+        <div id="login-pet" class="login-pet" data-pose="guide">
+          <p id="login-pet-line">학번으로 들어와 보세요!</p>
+          <span class="login-techmo" data-brand-slot hidden><img src="/chat-assets/techmo-sprite.png" alt="" width="960" height="192"><span class="pet-frame"></span></span>
+        </div>
+        <!-- 남색 바탕에 판 없이 올리는 밝은 로고. 그림이 없으면 바로 뒤 글자가 보인다. -->
+        <span class="login-brand" data-brand-slot hidden><img src="/chat-assets/kumoh-signature-light.png" alt="국립금오공과대학교" width="782" height="113"></span>
+        <span class="login-brand-name">금오공대 학사 안내</span>
+        <h2 id="login-title">로그인</h2>
+        <p class="login-help">시연 계정으로 이수 내역을 확인해 보세요.</p>
+        <form id="login-form">
+          <label for="student-number">학번</label><input id="student-number" name="student_number" type="text" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="예: 20990002" required>
+          <label for="student-password">비밀번호</label><input id="student-password" name="password" type="password" autocomplete="off" maxlength="64" required>
+          <p class="login-safety">시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.</p>
+          <button class="login-submit" id="login-submit" type="submit">로그인</button>
+          <p id="login-error" role="alert"></p>
+        </form>
+        <section id="demo-students" aria-label="시연 계정">
+          <p class="login-help">시연 계정 · 누르면 채워집니다</p>
+          <div id="demo-student-list">
+            <button type="button" data-demo-account="20990002"><strong>20990002</strong><span>졸업 요건에 가까움</span></button>
+            <button type="button" data-demo-account="20990003"><strong>20990003</strong><span>학점이 많이 남음</span></button>
+            <button type="button" data-demo-account="20990004"><strong>20990004</strong><span>비교과 점수 부족</span></button>
+          </div>
+        </section>
+        <button type="button" class="browse-main" id="browse-main">로그인 없이 둘러보기</button>
+      </div>
     </div>
     <!-- 교내 주요 사이트 퀵링크 캐러셀(quick-link carousel). 카드는 chat.js의 quickLinks 목록 하나로 두 바닥이 함께 그린다.
          카드는 새 탭에서 열리고 읽기 이름 끝에 「(새 창)」이 붙는다. 넘김 버튼은 숨긴 채 시작하고, 카드가 넘칠 때만 chat.js가 보인다. -->
@@ -154,7 +161,7 @@
         </div>
         <div id="main-display-settings" role="group" aria-label="화면 설정">
           <button type="button" class="lang-pill" id="lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
-          <button type="button" class="lang-pill" id="theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg class="lang-pill-globe" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg><span class="lang-pill-label">시스템</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
+          <button type="button" class="lang-pill theme-pill" id="theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
         </div>
       </form>
       <div id="transcript" class="transcript" role="log" aria-label="대화 내용" tabindex="0">
@@ -266,16 +273,6 @@
       <noscript><p class="status">채팅을 사용하려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
       <p class="status" id="status" role="status"></p>
     </section>
-    <!-- 바닥은 큰 판 안의 마지막 자리다. 판이 화면 맨 아래까지 이어진다. 채팅 화면에서는 chat.css가 숨긴다. -->
-    <footer class="site-footer" id="main-site-footer">
-      <p class="campus-site-label">교내 주요 사이트</p>
-      <nav class="quicklink-carousel" id="main-campus-site-links" aria-label="교내 주요 사이트" data-quicklink-carousel>
-        <button type="button" class="quicklink-nav quicklink-prev" aria-label="이전 사이트 보기" aria-disabled="true" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"/></svg></button>
-        <div class="quicklink-viewport"><ul class="quicklink-track"></ul></div>
-        <button type="button" class="quicklink-nav quicklink-next" aria-label="다음 사이트 보기" aria-disabled="true" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6"/></svg></button>
-      </nav>
-      <p class="site-footer-note">교내 대회 출품작 · 가상 학생 데이터로 동작하는 시연입니다</p>
-    </footer>
   </main>
       <!-- 손글씨 필기 패드(#134). 질문 폼 밖의 대화 상자다. 넓은 화면은 입력 줄 바로 위, 좁은 화면은 아래 시트로 chat.css가 놓는다.
            유리 판의 backdrop-filter가 고정 위치의 기준을 바꾸지 않게 <main> 밖에 둔다. 전환 효과 없이 열고 닫는다.
@@ -314,6 +311,15 @@
         <button type="button" class="conversation-toast-close" id="conversation-toast-close" aria-label="알림 닫기"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <p class="sr-only" id="conversation-announce" role="status"></p>
+    <footer class="site-footer" id="main-site-footer">
+      <p class="campus-site-label">교내 주요 사이트</p>
+      <nav class="quicklink-carousel" id="main-campus-site-links" aria-label="교내 주요 사이트" data-quicklink-carousel>
+        <button type="button" class="quicklink-nav quicklink-prev" aria-label="이전 사이트 보기" aria-disabled="true" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="quicklink-viewport"><ul class="quicklink-track"></ul></div>
+        <button type="button" class="quicklink-nav quicklink-next" aria-label="다음 사이트 보기" aria-disabled="true" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6"/></svg></button>
+      </nav>
+      <p class="site-footer-note">교내 대회 출품작 · 가상 학생 데이터로 동작하는 시연입니다</p>
+    </footer>
   </div>
 </body>
 </html>

@@ -238,12 +238,35 @@ test("360·680px 상단은 한 줄과 44px 버튼을 유지하고 보조 줄을 
   }
 });
 
-test("큰 판은 56px 경계만 부드럽게 잇고 바닥과 같은 면을 쓴다", () => {
+test("큰 판은 56px 경계만 부드럽게 잇는다", () => {
   const layout = declarationsAtWidth(".layout", 1280);
   assert.equal(layout.border, "0");
   assert.equal(layout["border-radius"], "0");
   assert.equal(layout.background, "linear-gradient(180deg, transparent, var(--main-surface) 56px)");
   assert.equal(declarationsAtWidth('body[data-view="chat"] .layout', 1280).border, "0");
+});
+
+test("교내 사이트 푸터는 화면 양끝과 바닥까지 이어지고 캐러셀의 폭만 제한한다", () => {
+  for (const width of [320, 680, 1440]) {
+    for (const screen of [".login-screen", "#main-screen"]) {
+      const page = declarationsAtWidth(screen, width);
+      assert.equal(page["min-height"], "100dvh");
+      assert.equal(page.display, "flex");
+      assert.equal(page["flex-direction"], "column");
+    }
+    for (const content of [".login-content", ".layout"]) {
+      assert.equal(declarationsAtWidth(content, width).flex, "1");
+    }
+    const footer = declarationsAtWidth(".site-footer", width);
+    assert.equal(footer.width, "100%");
+    assert.equal(footer.margin, "0");
+    assert.equal(footer["max-width"], undefined);
+    assert.equal(declarationsAtWidth("*", width)["box-sizing"], "border-box");
+    const carousel = declarationsAtWidth(".quicklink-carousel", width);
+    assert.equal(carousel["max-width"], "1072px");
+    assert.equal(carousel.margin, "8px auto 12px");
+    assert.equal(declarationsAtWidth('body[data-screen="main"][data-view="chat"] .site-footer', width).display, "none");
+  }
 });
 
 test("일정 내용의 제목과 상자는 격자 간격 12px만 남긴다", () => {

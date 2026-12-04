@@ -103,6 +103,31 @@ function declared(selector, names, fallback, env = {}) {
   return value;
 }
 
+test("소개 배지에는 장식 점이 없고 테마 버튼은 화면 폭과 관계없이 44px 원형이다", () => {
+  assert.ok(!rules.some(rule => rule.selectors.includes(".intro-badge::before")));
+  for (const width of [320, 390, 680, 1440]) {
+    for (const size of ["width", "height"]) {
+      assert.equal(declared(".theme-pill", [size], undefined, { width }), "44px");
+    }
+    assert.equal(declared(".theme-pill", ["border-radius"], undefined, { width }), "50%");
+    assert.equal(declared(".theme-pill", ["padding"], undefined, { width }), "0");
+  }
+});
+
+test("390px에서 채팅 상태가 남아도 로그인 머리글과 푸터를 숨기거나 스크롤을 막지 않는다", () => {
+  const width = 390;
+  const mainChat = 'body[data-screen="main"][data-view="chat"]';
+  const chatRules = rules.filter(rule => applies(rule.context, { ...desktop, width }))
+    .flatMap(rule => rule.selectors)
+    .filter(selector => selector.includes('[data-view="chat"]'));
+  for (const target of [".brand-name", ".site-footer"]) {
+    const selectors = chatRules.filter(selector => selector.endsWith(` ${target}`));
+    assert.deepEqual(selectors, [`${mainChat} ${target}`]);
+  }
+  assert.equal(declared(mainChat, ["overflow"], undefined, { width }), "hidden");
+  assert.equal(find('body[data-view="chat"]', ["overflow"], { width }), undefined);
+});
+
 test("CSS 읽기 함수는 @supports not과 화면 너비 조건을 기본 값과 구별한다", () => {
   const sample = parse(".a { color: red; } @media (max-width: 480px) { .a { color: blue; } } @supports not (x: y) { .a { color: green; } } @keyframes k { to { color: pink; } }");
   assert.deepEqual(sample.map(rule => rule.context), [[], ["@media (max-width: 480px)"], ["@supports not (x: y)"], ["@keyframes k"]]);
@@ -159,7 +184,7 @@ const chatSurface = 'body[data-view="chat"] .chat';
 const parents = {
   ".login-safety::before":".login-safety",
   ".composer-row":".composer", ".composer textarea":".composer-row", ".mode-pill":".composer-row",
-  ".status:not(:empty)":".layout", ".site-footer":".layout",
+  ".status:not(:empty)":".layout",
   ".conversation-item":"#conversation-sidebar", '.conversation-item[aria-current="true"]':"#conversation-sidebar",
   "#conversation-sidebar > button":"#conversation-sidebar", "#conversation-sidebar button:hover":"#conversation-sidebar",
   "#conversation-sidebar .conversation-item button:hover":".conversation-item",
@@ -370,19 +395,18 @@ test("조작 영역은 44px 이상이다", () => {
   // 채팅 화면에서만 480px 이하에서 로고 그림을 감춘다. 첫 화면과 넓은 화면에서는 그대로 보인다.
   // 481px처럼 480px를 조금 넘는 화면에서도 영어 버튼 이름이면 로고와 버튼이 머리글을 넘는다. 그래서 기준은 680px다.
   for (const width of [390, 481, 680]) {
-    assert.equal(declared('body[data-view="chat"] .brand-logo', ["display"], undefined, { width }), "none", `${width}px`);
+    assert.equal(declared('body[data-screen="main"][data-view="chat"] .brand-logo', ["display"], undefined, { width }), "none", `${width}px`);
     // 로고를 받지 못하면 대신 보이는 학교 이름 글자도 그 자리를 차지하므로 화면에서만 감춘다.
-    assert.equal(declared('body[data-view="chat"] .brand-name', ["clip-path"], undefined, { width }), "inset(50%)", `${width}px`);
-    assert.equal(declared('body[data-view="chat"] .brand-name', ["position"], undefined, { width }), "absolute", `${width}px`);
+    assert.equal(declared('body[data-screen="main"][data-view="chat"] .brand-name', ["clip-path"], undefined, { width }), "inset(50%)", `${width}px`);
+    assert.equal(declared('body[data-screen="main"][data-view="chat"] .brand-name', ["position"], undefined, { width }), "absolute", `${width}px`);
   }
-  assert.equal(find('body[data-view="chat"] .brand-logo', ["display"], { width: 681 }), undefined);
-  assert.equal(find('body[data-view="chat"] .brand-name', ["clip-path"], { width: 681 }), undefined);
+  assert.equal(find('body[data-screen="main"][data-view="chat"] .brand-logo', ["display"], { width: 681 }), undefined);
+  assert.equal(find('body[data-screen="main"][data-view="chat"] .brand-name', ["clip-path"], { width: 681 }), undefined);
   assert.equal(find(".brand-logo", ["display"], { width: 390 }), "inline-block");
-  // 480px 이하 머리글: 언어 이름은 남기고 지구본만, 테마는 이름을 낭독기용으로 빼서 320px 로그인 채팅 머리글에도 들어간다.
+  // 480px 이하 메인 머리글은 언어 이름을 남기고 지구본을 숨긴다.
   // 오른쪽 묶음은 내용 폭을 지키고 로고가 줄어 390px 첫 화면에서도 겹치지 않는다.
   for (const width of [320, 390, 480]) {
     assert.equal(declared('.masthead-actions > .lang-pill:not([id$="theme-button"]) .lang-pill-globe', ["display"], undefined, { width }), "none");
-    assert.equal(declared('[id$="theme-button"] .lang-pill-label', ["clip-path"], undefined, { width }), "inset(50%)");
     assert.equal(declared(".brand", ["flex"], undefined, { width }), "0 1 auto");
     assert.equal(declared(".brand", ["min-width"], undefined, { width }), "0");
     assert.equal(declared(".masthead-actions", ["flex"], undefined, { width }), "0 1 auto");
@@ -410,7 +434,6 @@ test("조작 영역은 44px 이상이다", () => {
   assert.equal(resolve("var(--logo-pad-x)", lightEnv), "9px");
   assert.equal(resolve("var(--logo-pad)", lightEnv), "5px 9px");
   assert.equal(resolve("var(--logo-pad-x)", darkEnv), "0px");
-  assert.equal(find('[id$="theme-button"] .lang-pill-label', ["clip-path"], { width: 481 }), undefined);
   assert.equal(declared(".brand", ["flex"], undefined, { width: 481 }), "none");
   // 머리글 언어·테마 알약은 테마의 불투명 면 위에 경계를 그린다. 뒤 바탕(사진, 사진을 못 받았을 때의 남색 대체 바탕)과 상관없이
   // 경계 대비가 정해진다. 투명했을 때는 사진 대체 바탕과 합성해 약 2.9:1까지 내려갔다.
@@ -421,7 +444,6 @@ test("조작 영역은 44px 이상이다", () => {
     assert.ok(contrast(colors(declared(".lang-pill", ["border"]), look)[0].slice(0, 3), fill.slice(0, 3)) >= 3, themeName(look));
   }
   // 로그인 화면 사진 위 알약은 남색 면을 그대로 쓴다.
-  assert.equal(declared(".login-lang", ["background"]), "var(--glass-pill)");
   assert.equal(declared(".login-lang .lang-pill", ["background"]), "var(--glass-pill)");
   // 대화 목록 아래 학교 링크는 BISKIT처럼 짧은 이름이어도 가로 44px다.
   for (const width of [1280, 390]) assert.equal(declared(".campus-site-link", ["min-width"], undefined, { width }), "44px");
@@ -465,17 +487,15 @@ test("상태 표시와 열린 상태 테두리는 밝은 면에서도 3:1을 넘
 
 test("로그인 화면 언어·테마 묶음은 hover 바탕이 없고 안의 알약이 흰 글자를 쓴다", () => {
   assert.equal(find(".login-lang:hover", ["background"]), undefined);
-  assert.equal(declared("button.login-lang:hover", ["background"]), "var(--navy)");
-  assert.equal(declared(".login-lang:not(button)", ["background"]), "transparent");
+  assert.equal(find(".login-lang", ["background", "background-color"]), undefined);
   assert.equal(declared(".login-lang .lang-pill", ["color"]), "var(--white)");
   assert.equal(declared(".login-lang .lang-pill", ["background"]), "var(--glass-pill)");
   assert.equal(declared(".login-lang .lang-pill:hover", ["background"]), "var(--navy)");
   // 사진 위 두 버튼의 초점은 테마색 고리가 아니라 흰 고리와 남색 띠다. 띠가 고리 뒤 바탕을 고정해 어느 사진·테마에서도 3:1을 넘는다.
-  for (const selector of ["button.login-lang:focus-visible", ".login-lang .lang-pill:focus-visible"]) {
-    assert.equal(declared(selector, ["outline"]), "2px solid var(--white)", selector);
-    assert.equal(declared(selector, ["outline-offset"]), "2px", selector);
-    assert.equal(declared(selector, ["box-shadow"]), "0 0 0 6px var(--navy)", selector);
-  }
+  const focus = ".login-lang .lang-pill:focus-visible";
+  assert.equal(declared(focus, ["outline"]), "2px solid var(--white)");
+  assert.equal(declared(focus, ["outline-offset"]), "2px");
+  assert.equal(declared(focus, ["box-shadow"]), "0 0 0 6px var(--navy)");
   for (const look of themes) {
     assert.ok(contrast(colors("var(--white)", look)[0].slice(0, 3), colors("var(--navy)", look)[0].slice(0, 3)) >= 3, themeName(look));
     // 근거: 라이트 남색 고리를 어두운 사진·위쪽 막 위에 바로 두면 3:1에 못 미친다.
@@ -511,7 +531,7 @@ test("로그인 화면 언어·테마 묶음은 hover 바탕이 없고 안의 �
     if (!isDark(look)) assert.ok(contrast(colors("var(--yellow)", look)[0].slice(0, 3), top) < 3);
   }
   // 사진 위 설정 버튼 경계: 어두운 사진에서는 흰 테두리가, 흰 사진에서는 남색 면이 바깥과 3:1을 넘는다.
-  for (const selector of [".login-lang", ".login-lang .lang-pill"]) assert.equal(declared(selector, ["border-color"]), "var(--white)", selector);
+  assert.equal(declared(".login-lang .lang-pill", ["border-color"]), "var(--white)");
   for (const look of themes) {
     const pillOnWhite = blend(colors("var(--glass-pill)", look)[0], [255, 255, 255]);
     assert.ok(contrast([255, 255, 255], pillOnWhite) >= 3, `${themeName(look)} 흰 사진 위 알약 면`);
@@ -566,7 +586,7 @@ test("내용 구분선과 상태색은 지정 변수를 쓰고, 글 상자는 �
   for (const look of themes) {
     const name = themeName(look);
     // 말풍선·카드: 큰 판 위에 놓여 합성 불투명도는 라이트 .94, 다크 .88이다.
-    for (const selector of [".reply", ".question", ".card", ".feature-panel", ".site-footer", ".status:not(:empty)"]) {
+    for (const selector of [".reply", ".question", ".card", ".feature-panel", ".status:not(:empty)"]) {
       for (const color of colors(declared(selector, ["background", "background-color"]), look)) {
         assert.ok(tone(color, look) && color[3] >= .60 && color[3] <= .85, `${name} ${selector}`);
       }
@@ -717,7 +737,6 @@ test("흐림을 지원하지 않으면 큰 판은 불투명 바탕, 글이 놓�
     assert.equal(declared(selector, ["background"], undefined, old), "var(--glass-dense)", selector);
   }
   assert.equal(declared("button.card:hover:not([data-restored])", ["background"], undefined, old), "var(--feature-hover)");
-  assert.equal(declared(".site-footer", ["background"], undefined, old), "var(--panel-surface)");
   checkText([[".reply", ".reply"], [".card-text", ".card"], [".status", ".status:not(:empty)"], [".composer .composer-hint", ".composer-meta"],
     [".evidence .source-link", ".evidence"], [".graduation .shortfall", ".graduation table"], ["#conversation-sidebar button", ".conversation-item"],
     [".site-footer p", ".site-footer"], [".campus-site-link", ".site-footer"]], parents, old);
@@ -878,7 +897,7 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
       colors(value, look).some(color => color[3] >= .8 && luminance(color.slice(0, 3)) > .5)
     ).map(([selector]) => selector).sort();
     assert.deepEqual(lightSurfaces, [
-      ".composer-row.is-deep::before", ".intro-badge::before",
+      ".composer-row.is-deep::before",
       ".login-safety::before", '.mode-pill[data-mode="deep"]', ".pet-dock .pet-says::before", ".pet-says", '[data-campus-step][data-current="true"]',
     ], themeName(look));
   }
@@ -1958,6 +1977,11 @@ test("퀵링크 캐러셀의 마크업과 CSS: 빈 카드 줄·숨은 버튼·sc
   assert.equal(declared(".quicklink-track", ["overflow-x"]), "auto");
   assert.equal(declared(".quicklink-item", ["scroll-snap-align"]), "start");
   assert.equal(declared(".quicklink-nav", ["border-radius"]), "50%");
+  assert.equal(declared(".site-footer", ["background"]), "var(--panel-surface)");
+  for (const [edge, angle] of [["before", 90], ["after", 270]]) {
+    assert.equal(declared(`.quicklink-viewport::${edge}`, ["background"]), `linear-gradient(${angle}deg, var(--panel-surface), transparent)`);
+    assert.equal(declared(`#login-site-footer .quicklink-viewport::${edge}`, ["background"]), `linear-gradient(${angle}deg, var(--glass-dense), transparent)`);
+  }
   assert.equal(declared(".quicklink-viewport::before", ["pointer-events"], ".quicklink-viewport::after"), "none");
   assert.equal(declared(".quicklink-viewport::after", ["pointer-events"], ".quicklink-viewport::before"), "none");
   assert.equal(declared('.quicklink-carousel[data-at-start="true"] .quicklink-viewport::before', ["opacity"]), "0");
