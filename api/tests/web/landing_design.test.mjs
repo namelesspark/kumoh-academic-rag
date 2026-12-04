@@ -1474,6 +1474,107 @@ test("언어별 제목 그림: ko→en→zh를 빠르게 바꾸면 늦게 온 �
   assert.equal(main.image.getAttribute("src"), "/chat-assets/main-lettering.png");
 });
 
+for (const [kind, attributes, englishAlt] of [
+  ["title", titleAttributes, "To graduation, with AIO"],
+  ["main", { src: "/chat-assets/main-lettering.png", alt: "물어봐요, 아이오",
+    "data-lettering-en": "/chat-assets/main-lettering-en.png" }, "Ask AIO"],
+]) {
+  const address = attributes["data-lettering-en"];
+
+  test(`${kind}: 영어 그림 요청이 실패하면 같은 주소로 즉시 한 번 더 받는다`, () => {
+    for (const load of [false, true]) {
+      const page = letteringPage(attributes);
+      page.switchTo("en");
+      assert.deepEqual(page.probes.map(probe => probe.src), [address]);
+      page.probes[0].answer(load, 0);
+      assert.deepEqual(page.probes.map(probe => probe.src), [address, address]);
+      assert.equal(page.ready(), false);
+      assert.equal(page.image.getAttribute("src"), attributes.src);
+      assert.equal(page.image.getAttribute("alt"), attributes.alt);
+      assert.equal(page.swaps(), 0);
+    }
+  });
+
+  test(`${kind}: 두 번째 영어 요청이 성공하면 주소와 대체 글을 한 번 반영한다`, () => {
+    const page = letteringPage(attributes);
+    page.switchTo("en");
+    page.probes[0].answer(false);
+    assert.equal(page.probes.length, 2);
+    page.probes[0].answer(true);
+    assert.equal(page.ready(), false);
+    assert.equal(page.swaps(), 0);
+    page.probes[1].answer(true);
+    page.probes[1].answer(true);
+    assert.equal(page.ready(), true);
+    assert.equal(page.image.getAttribute("src"), address);
+    assert.equal(page.image.getAttribute("alt"), englishAlt);
+    assert.equal(page.swaps(), 1);
+  });
+
+  test(`${kind}: 두 번째 영어 요청도 실패하면 글자 제목을 유지한다`, () => {
+    const page = letteringPage(attributes);
+    page.switchTo("en");
+    page.probes[0].answer(false);
+    assert.equal(page.probes.length, 2);
+    page.probes[0].answer(false);
+    page.probes[1].answer(true, 0);
+    page.probes[1].answer(true);
+    page.switchTo("en");
+    assert.equal(page.probes.length, 2);
+    assert.equal(page.ready(), false);
+    assert.equal(page.image.getAttribute("src"), attributes.src);
+    assert.equal(page.image.getAttribute("alt"), attributes.alt);
+    assert.equal(page.swaps(), 0);
+  });
+
+  test(`${kind}: 언어 전환 뒤 도착한 영어 요청의 성공과 실패를 무시한다`, () => {
+    for (const lang of ["ko", "zh"]) {
+      for (const retry of [false, true]) {
+        for (const [success, reentered] of [
+          [false, false], [false, true], [true, false], [true, true],
+        ]) {
+          const page = letteringPage(attributes);
+          page.switchTo("en");
+          if (retry) page.probes[0].answer(false);
+          const count = retry ? 2 : 1;
+          assert.equal(page.probes.length, count);
+          const pending = page.probes[count - 1];
+          page.switchTo(lang);
+          assert.equal(page.ready(), lang === "ko");
+          if (reentered) page.switchTo("en");
+          pending.answer(success);
+          assert.equal(page.probes.length, count + Number(reentered));
+          assert.equal(page.ready(), !reentered && lang === "ko");
+          assert.equal(page.image.getAttribute("src"), attributes.src);
+          assert.equal(page.image.getAttribute("alt"), attributes.alt);
+          assert.equal(page.swaps(), 0);
+        }
+      }
+    }
+  });
+
+  test(`${kind}: 영어로 돌아올 때 이전 영어 그림을 보이지 않는다`, () => {
+    const page = letteringPage(attributes);
+    page.switchTo("en");
+    page.probes[0].answer(true);
+    assert.equal(page.ready(), true);
+    page.switchTo("zh");
+    page.switchTo("en");
+    assert.equal(page.ready(), false);
+    page.probes[1].answer(false);
+    assert.equal(page.probes.length, 3);
+    assert.equal(page.ready(), false);
+    page.probes[2].answer(false);
+    assert.equal(page.probes.length, 3);
+    assert.equal(page.ready(), false);
+    assert.equal(page.swaps(), 1);
+    page.switchTo("ko");
+    assert.equal(page.ready(), true);
+    assert.equal(page.image.getAttribute("src"), attributes.src);
+    assert.equal(page.image.getAttribute("alt"), attributes.alt);
+  });
+}
+
 // 서버가 두 그림을 내주는지는 test_web.py가 본다. 여기서는 화면 쪽 주소만 본다.
 test("두 제목 그림은 영어 주소만 data 속성으로 갖고 중국어 주소는 없다", () => {
   for (const kind of ["title", "main"]) {
