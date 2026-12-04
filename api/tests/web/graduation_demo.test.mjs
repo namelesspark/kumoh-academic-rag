@@ -113,7 +113,7 @@ function text(node) {
   return typeof node === "string" ? node : node.textContent + node.children.map(text).join("");
 }
 
-function loadChat(fetch) {
+function loadChat(fetch, language = "ko") {
   const elements = new Map();
   // 예전 안내 상자의 버튼은 없어졌다(#61). 첫 화면에 남은 「내 졸업 체크 보기」 버튼으로 같은 동작을 확인한다.
   const button = new FakeElement("button");
@@ -132,7 +132,11 @@ function loadChat(fetch) {
       createElement: tag => new FakeElement(tag),
       createTextNode: value => value,
     },
-    window: { matchMedia: () => ({ matches: false }) },
+    window: {
+      matchMedia: () => ({ matches: false }),
+      navigator: { language },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    },
     URL,
     AbortSignal: { timeout: () => undefined },
     fetch: (path, options) => path === "/api/v1/demo-login" ? Promise.resolve({ ok: true, status: 200, json: async () => ({ student: { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true } }) }) : path === "/api/v1/demo-students"
@@ -811,6 +815,140 @@ test("확인된 신청 주소가 오면 주소 그대로 신청 링크를 붙이
   assert.equal(open.links.length, 2);
   assert.deepEqual(open.hints, []);
 });
+
+for (const [language, expected] of Object.entries({
+  ko: {
+    heading: "내 BISKIT 480/500점 · 20점 부족",
+    fallback: "BISKIT 추천 · 20점 부족",
+    listed: "목록 확인 2026년 11월 13일",
+    official: "접수 상태와 정원은 공식 페이지에서 확인",
+    dates: ["2026년 11월 13일", "11월 26일", "2026년 11월 23일"],
+    when: "가상 재학생 · 신청 11월 26일까지 · 행사 2026년 11월 23일",
+    invalid: "신청 2026-02-30까지 · 행사 가상 미정",
+    missing: "신청 마감 확인 필요",
+    checks: ["대상 확인 필요", "마감 시각 확인 필요"],
+    mileage: "마일리지 30점",
+    notice: "공식 공지 보기",
+    application: "신청 페이지 열기",
+    login: "BISKIT 로그인 필요",
+    hints: ["공식 공지 확인 필요", "BISKIT 로그인 후 프로그램명으로 검색"],
+    portal: "BISKIT 열기 (교내 비교과 시스템, 새 탭에서 열림)",
+    newTab: title => ` (${title}, 새 탭에서 열림)`,
+    empty: "지금 신청할 수 있는 프로그램을 확인하지 못했어요",
+  },
+  "en-US": {
+    heading: "My BISKIT 480/500 pts · 20 pts short",
+    fallback: "BISKIT picks · 20 pts short",
+    listed: "List checked November 13 2026",
+    official: "Check the official page for status and capacity",
+    dates: ["November 13 2026", "November 26", "November 23 2026"],
+    when: "가상 재학생 · Apply by November 26 · Event November 23 2026",
+    invalid: "Apply by 2026-02-30 · Event 가상 미정",
+    missing: "Check the deadline",
+    checks: ["Check eligibility", "Check closing time"],
+    mileage: "Mileage 30 pts",
+    notice: "View official notice",
+    application: "Open application page",
+    login: "BISKIT login required",
+    hints: ["Check the official notice", "Log in to BISKIT and search by program name"],
+    portal: "Open BISKIT (campus extracurricular system, opens in a new tab)",
+    newTab: title => ` (${title}, opens in a new tab)`,
+    empty: "We couldn't find programs open for application right now",
+  },
+  "zh-CN": {
+    heading: "我的 BISKIT 480/500分 · 差20分",
+    fallback: "BISKIT 推荐 · 差20分",
+    listed: "列表确认于2026年11月13日",
+    official: "报名状态和名额请在官方页面确认",
+    dates: ["2026年11月13日", "11月26日", "2026年11月23日"],
+    when: "가상 재학생 · 11月26日前报名 · 活动 2026年11月23日",
+    invalid: "2026-02-30前报名 · 活动 가상 미정",
+    missing: "需确认报名截止",
+    checks: ["需确认对象", "需确认截止时间"],
+    mileage: "里程 30分",
+    notice: "查看官方公告",
+    application: "打开报名页面",
+    login: "需登录 BISKIT",
+    hints: ["需确认官方公告", "登录 BISKIT 后按项目名称搜索"],
+    portal: "打开 BISKIT（校内课外活动系统，在新标签页打开）",
+    newTab: title => `（${title}，在新标签页打开）`,
+    empty: "暂未找到可报名的项目",
+  },
+})) {
+  test(`BISKIT 추천 카드의 ${language} 문구와 서버 원문을 함께 표시한다`, async () => {
+    const title = "<strong>가상 프로그램</strong>";
+    const application = "https://apply.example.invalid/login?next=%2Fprograms%2F1";
+    const requests = [];
+    const page = loadChat(serving(d02(recommending([
+      program(title, {
+        application_url: application,
+        event_on: "2026-11-23",
+        eligibility: "unknown",
+        deadline_status: "unknown",
+        mileage_status: "published",
+        mileage_points: 30,
+      }),
+      program("가상 날짜 오류", {
+        audience: null,
+        apply_until: "2026-02-30",
+        event_on: "가상 미정",
+        mileage_status: "published",
+        mileage_points: "30",
+        notice_url: null,
+        application_url: "javascript:alert(1)",
+      }),
+      program("가상 날짜 누락", {
+        audience: null,
+        apply_until: null,
+        mileage_points: 30,
+        notice_url: "http://notice.example.invalid/",
+      }),
+    ])), requests), language);
+    await pressCheck(page);
+
+    const biskit = readBiskit(page);
+    const [first, invalid, missing] = biskit.cards;
+    assert.deepEqual(requests, [["/api/v1/graduation-demo?student_id=demo-d02", "GET"]]);
+    assert.equal(biskit.heading, expected.heading);
+    assert.equal(biskit.listed, `${expected.listed} · ${expected.official}`);
+    assert.equal(text(biskit.portal[0]), expected.portal);
+    assert.deepEqual(biskit.cards.map(card => card.title), [title, "가상 날짜 오류", "가상 날짜 누락"]);
+    assert.deepEqual(biskit.cards.map(card => card.when), [expected.when, expected.invalid, expected.missing]);
+    assert.deepEqual(byTag(biskit.section, "strong"), []);
+    assert.deepEqual(byTag(biskit.section, "time").map(node => [node.dateTime, text(node)]), [
+      ["2026-11-13", expected.dates[0]],
+      ["2026-11-26", expected.dates[1]],
+      ["2026-11-23", expected.dates[2]],
+    ]);
+    assert.deepEqual(first.checks, expected.checks);
+    assert.deepEqual(biskit.cards.map(card => card.mileage), [[expected.mileage], [], []]);
+    assert.deepEqual(first.links.map(text), [expected.notice, expected.application].map(label => label + expected.newTab(title)));
+    assert.equal(first.links[1].attributes.get("href"), application);
+    assert.deepEqual(first.hints, [expected.login]);
+    for (const card of [invalid, missing]) {
+      assert.deepEqual(card.hints, expected.hints);
+      assert.deepEqual(card.links, []);
+    }
+  });
+
+  test(`BISKIT 추천이 비거나 잘못돼도 ${language} 화면에서 졸업 표가 남는다`, async () => {
+    const empty = d02(recommending([], { listed_on: null, portal_url: "javascript:alert(1)" }));
+    empty.items = [{ ...d02Items[0], details: [] }];
+    const page = loadChat(serving(empty), language);
+    await pressCheck(page);
+    const biskit = readBiskit(page);
+    assert.equal(biskit.heading, expected.fallback);
+    assert.equal(biskit.listed, expected.official);
+    assert.deepEqual(biskit.cards, []);
+    assert.deepEqual(biskit.portal, []);
+    assert.deepEqual(biskit.section.querySelectorAll(".none").map(text), [expected.empty]);
+    assert.equal(readRows(page).length, 1);
+
+    const malformed = loadChat(serving(d02(recommending([null]))), language);
+    await pressCheck(malformed);
+    assertTableWithoutBiskit(malformed);
+  });
+}
 
 test("추천 목록이 비면 안내 문구와 BISKIT 링크를 보여 준다", async () => {
   const page = await shown(d02(recommending([])));
