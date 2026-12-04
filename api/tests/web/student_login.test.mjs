@@ -91,17 +91,28 @@ function graduation(id = "demo-d02") {
   };
 }
 
-function loadPage({ startViewTransition, saved = null, storageFails = false, list = students, listResult = () => ok({ students: list }), loginResult = (_path, options) => ok({ student: students.find(student => `2099000${student.id.slice(-1)}` === JSON.parse(options.body).student_number) }), result = () => ok(graduation()) } = {}) {
+function loadPage({ startViewTransition, motionRegistration = "addEventListener", initialReducedMotion = false, saved = null, storageFails = false, list = students, listResult = () => ok({ students: list }), loginResult = (_path, options) => ok({ student: students.find(student => `2099000${student.id.slice(-1)}` === JSON.parse(options.body).student_number) }), result = () => ok(graduation()) } = {}) {
   const elements = new Map();
   const requests = [];
   const documentListeners = new Map();
   const documentCapture = new Map();
   const timers = new Map();
+  const focusHistory = [];
+  const motionListeners = new Set();
+  const motion = { matches: initialReducedMotion };
+  if (motionRegistration === "addEventListener") {
+    motion.addEventListener = (event, listener) => {
+      if (event === "change") motionListeners.add(listener);
+    };
+  } else {
+    motion.addListener = listener => motionListeners.add(listener);
+  }
   const storage = new Map(saved === null ? [] : [[storageKey, saved]]);
   let nextTimer = 0;
   let focused = null;
   const create = tag => new FakeElement(tag, node => {
     focused = node;
+    focusHistory.push(node);
     documentListeners.get("focusin")?.({ target: node });
   });
   const get = selector => {
@@ -128,6 +139,7 @@ function loadPage({ startViewTransition, saved = null, storageFails = false, lis
   };
   runInNewContext(script, {
     document: {
+      body: get("body"),
       startViewTransition,
       addEventListener(name, listener, capture = false) {
         documentListeners.set(name, listener);
@@ -138,7 +150,10 @@ function loadPage({ startViewTransition, saved = null, storageFails = false, lis
       createElement: create,
       createTextNode: value => value,
     },
-    window: { matchMedia: () => ({ matches: false }), sessionStorage },
+    window: {
+      matchMedia: query => query === "(prefers-reduced-motion: reduce)" ? motion : { matches: false },
+      sessionStorage,
+    },
     sessionStorage,
     URL,
     AbortSignal: { timeout: () => undefined },
@@ -151,7 +166,11 @@ function loadPage({ startViewTransition, saved = null, storageFails = false, lis
   }, { filename: "chat.js" });
   get("#transcript").append(get("#empty"));
   return {
-    get, buttons, accounts, requests, storage, timers,
+    get, buttons, accounts, requests, storage, timers, focusHistory,
+    setReducedMotion(matches) {
+      motion.matches = matches;
+      for (const listener of motionListeners) listener({ matches });
+    },
     dispatch(name, target) { documentListeners.get(name)?.({ target }); },
     click(node) {
       const documentClick = () => documentListeners.get("click")?.({ target: node });
@@ -166,11 +185,14 @@ function loadPage({ startViewTransition, saved = null, storageFails = false, lis
   };
 }
 function click(node) { node.listeners.get("click")({}); }
-async function select(page, index = 0) {
+function submitLogin(page, index = 0) {
   const student = students[index];
   page.get("#student-number").value = `2099000${student.id.slice(-1)}`;
   page.get("#student-password").value = `${student.id}-pass`;
   page.get("#login-form").listeners.get("submit")({ preventDefault() {} });
+}
+async function select(page, index = 0) {
+  submitLogin(page, index);
   await flush();
   for (const [id, timer] of page.timers) {
     if (timer.delay === 650) { page.timers.delete(id); timer.callback(); }
@@ -400,3 +422,179 @@ test("로그인 화면 전환의 동기·비동기 실패에도 메인으로 이
     assert.equal(page.get("#main-screen").hidden, false, kind);
   }
 });
+
+function pendingLoginTransition(motionRegistration, onSkip = () => {}) {
+  const promises = new Map();
+  const transition = { skipTransition() { skips++; onSkip(page); } };
+  for (const name of ["ready", "updateCallbackDone", "finished"]) {
+    transition[name] = new Promise((resolve, reject) => promises.set(name, { resolve, reject }));
+  }
+  let apply;
+  let starts = 0;
+  let skips = 0;
+  const page = loadPage({ motionRegistration, startViewTransition(callback) {
+    starts++;
+    apply = callback;
+    return transition;
+  } });
+  return {
+    page,
+    get starts() { return starts; },
+    get skips() { return skips; },
+    updateDOM() { apply(); },
+    settle(method) {
+      for (const promise of promises.values()) promise[method](new Error("가상 전환 실패"));
+    },
+  };
+}
+
+function loginTimer(page) {
+  const entry = [...page.timers].find(([, timer]) => timer.delay === 650);
+  assert.ok(entry, "650ms 로그인 축하 예약");
+  return entry;
+}
+
+function assertMainScreen(page) {
+  assert.equal(page.get("#main-screen").hidden, false);
+  assert.equal(page.get("#login-screen").hidden, true);
+  assert.equal(page.get("body").getAttribute("data-screen"), "main");
+  assert.equal(page.focusHistory.filter(node => node === page.get("#demo-logout")).length, 1);
+}
+
+for (const registration of ["addEventListener", "addListener"]) {
+  test(`${registration}: 동작 줄이기를 켠 채 로그인하고 축하 대기 중 껐다 켜면 즉시 이동한다`, async () => {
+    let starts = 0;
+    const page = loadPage({
+      motionRegistration: registration,
+      initialReducedMotion: true,
+      startViewTransition() { starts++; },
+    });
+    submitLogin(page);
+    await flush();
+    const [id, { callback: lateTimer }] = loginTimer(page);
+    const assertWaiting = () => {
+      assert.equal(page.get("#login-screen").hidden, false);
+      assert.equal(page.get("#main-screen").hidden, true);
+      assert.equal(page.get("body").getAttribute("data-screen"), "login");
+      assert.equal(page.focusHistory.includes(page.get("#demo-logout")), false);
+      assert.equal(page.timers.has(id), true);
+      assert.equal(page.get("#pet-dock").getAttribute("data-state"), "found");
+      assert.equal(starts, 0);
+    };
+    assertWaiting();
+    page.setReducedMotion(false);
+    assertWaiting();
+
+    page.setReducedMotion(true);
+    assertMainScreen(page);
+    assert.equal(page.focused, page.get("#demo-logout"));
+    assert.equal(page.timers.has(id), false);
+    assert.equal(page.get("#pet-dock").getAttribute("data-state"), "idle");
+    assert.equal(starts, 0);
+
+    const question = page.get("#question");
+    question.focus();
+    page.setReducedMotion(false);
+    lateTimer();
+    await flush();
+    assertMainScreen(page);
+    assert.equal(page.focused, question);
+    assert.equal(starts, 0);
+  });
+
+  for (const supportsViewTransition of [true, false]) {
+    test(`${registration}: 축하 대기 중 동작 줄이기를 켜면 메인으로 즉시 이동한다 (전환 기능 ${supportsViewTransition ? "있음" : "없음"})`, async () => {
+      let starts = 0;
+      const page = loadPage({ motionRegistration: registration, startViewTransition: supportsViewTransition ? () => { starts++; } : undefined });
+      submitLogin(page);
+      await flush();
+      const [id, { callback: lateTimer }] = loginTimer(page);
+      assert.equal(page.get("#login-screen").hidden, false);
+      assert.equal(page.get("#pet-dock").getAttribute("data-state"), "found");
+
+      page.setReducedMotion(true);
+      assertMainScreen(page);
+      assert.equal(page.focused, page.get("#demo-logout"));
+      assert.equal(page.timers.has(id), false);
+      assert.equal(page.get("#pet-dock").getAttribute("data-state"), "idle");
+      assert.equal(starts, 0);
+
+      const question = page.get("#question");
+      question.focus();
+      page.setReducedMotion(false);
+      lateTimer();
+      await flush();
+      assertMainScreen(page);
+      assert.equal(page.focused, question);
+      assert.equal(starts, 0);
+    });
+  }
+
+  for (const settle of ["resolve", "reject"]) {
+    test(`${registration}: 화면 갱신 대기 중 즉시 이동한 뒤 늦은 갱신과 ${settle}를 무시한다`, async () => {
+      const pending = pendingLoginTransition(registration, page => {
+        assertMainScreen(page);
+        assert.equal(page.focused, page.get("#demo-logout"));
+      });
+      const { page } = pending;
+      submitLogin(page);
+      await flush();
+      const [id, { callback: lateTimer }] = loginTimer(page);
+      page.timers.delete(id);
+      lateTimer();
+      assert.equal(pending.starts, 1);
+      assert.equal(page.get("#login-screen").hidden, false);
+
+      page.setReducedMotion(true);
+      assertMainScreen(page);
+      assert.equal(page.focused, page.get("#demo-logout"));
+      assert.equal(pending.skips, 1);
+
+      const question = page.get("#question");
+      question.focus();
+      lateTimer();
+      pending.updateDOM();
+      pending.settle(settle);
+      await flush();
+      page.setReducedMotion(false);
+      await flush();
+      assertMainScreen(page);
+      assert.equal(page.focused, question);
+      assert.equal(pending.starts, 1);
+      assert.equal(pending.skips, 1);
+    });
+  }
+
+  test(`${registration}: 로그아웃한 학생의 대기 중인 화면 전환은 설정을 켜도 적용하지 않는다`, async () => {
+    const pending = pendingLoginTransition(registration);
+    const { page } = pending;
+    submitLogin(page);
+    await flush();
+    const [id, { callback: lateTimer }] = loginTimer(page);
+    page.timers.delete(id);
+    lateTimer();
+    assert.equal(pending.starts, 1);
+    click(page.get("#demo-logout"));
+    const focused = page.focused;
+    const focusCount = page.focusHistory.length;
+    const assertLoggedOut = () => {
+      assert.equal(page.get("#main-screen").hidden, true);
+      assert.equal(page.get("#login-screen").hidden, false);
+      assert.equal(page.get("body").getAttribute("data-screen"), "login");
+      assert.equal(page.focused, focused);
+      assert.equal(page.focusHistory.length, focusCount);
+      assert.equal(page.storage.size, 0);
+    };
+    page.setReducedMotion(true);
+    assertLoggedOut();
+    assert.equal(pending.skips, 0);
+    lateTimer();
+    pending.updateDOM();
+    pending.settle("reject");
+    await flush();
+    page.setReducedMotion(false);
+    assertLoggedOut();
+    assert.equal(pending.starts, 1);
+    assert.equal(pending.skips, 0);
+  });
+}

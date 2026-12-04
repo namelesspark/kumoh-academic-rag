@@ -137,6 +137,7 @@ function page({
   };
   const context = {
     panelTransition: null,
+    studentTransition: null,
     document,
     window,
     Date: class extends Date { static now() { return now; } },

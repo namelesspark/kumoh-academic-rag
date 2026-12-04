@@ -31,6 +31,7 @@ test("화면 전환을 마친 뒤 건너뛰고 패널 전환도 정리한다", (
         transition: { skipTransition: () => calls.push("skip screen") },
       },
       panelTransition: { skipTransition: () => calls.push("skip panel") },
+      studentTransition: null,
     };
     runInNewContext(between("function motionPreference(", "function changeFeature("), context);
     change({ matches: false });
