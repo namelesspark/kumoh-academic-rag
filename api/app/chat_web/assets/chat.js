@@ -1701,10 +1701,8 @@ function changeFeature(card, { animate = true, focus = true } = {}) {
   const source = card ?? previous;
   if (document.body) document.body.dataset.featureDirection = card ? "open" : "back";
   let applied = false;
-  let finished = false;
-  const current = () => change === panelChange && !finished;
   const apply = () => {
-    if (!current() || applied) return;
+    if (change !== panelChange || applied) return;
     applied = true;
     if (featureList) featureList.hidden = Boolean(card);
     for (const node of featurePanels) node.hidden = node !== panel;
@@ -1716,6 +1714,8 @@ function changeFeature(card, { animate = true, focus = true } = {}) {
       target?.focus();
     }
   };
+  let finished = false;
+  const current = () => change === panelChange && !finished;
   const finish = () => {
     if (!current()) return false;
     apply();
