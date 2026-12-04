@@ -168,17 +168,49 @@ OLD_TARGET_SENTENCES = (
 OLD_PANEL_SENTENCES = (
     "학사 일정 패널은 조회를 한 번만 한다.",
     "다른 요청이 없으면 한 번 조회하고, 다른 요청이 진행 중이면 조회하지 않고",
+    # 「기능 카드와 패널」 절의 옛 설명(#248 교차 검토). 채팅 답변 대기 중에도 조회가 나가는 실제 동작과 어긋난다.
+    "다른 요청 중에 열면 안내와 `다시 시도`만 보여 주고",
 )
 
-# 학사 일정 규칙이 기대는 코드 사실(#248 교차 검토). 문서가 적은 잠금 이름과 조건이 스크립트에 그대로 있는지 본다.
+# 학사 일정 규칙이 기대는 코드 사실(#248 교차 검토). 문서가 적은 잠금 이름과 조건이 스크립트의 해당 함수 안에
+# 있는지 본다. 파일 전체에서 찾으면 다른 함수의 같은 글로 통과하므로, 함수마다 본문을 잘라 그 안에서만 찾는다.
 CHAT_JS = Path(__file__).resolve().parents[1] / "app" / "chat_web" / "assets" / "chat.js"
-LOCK_FACTS = (
-    "function setBusy(",  # 공유 요청 잠금을 거는 함수
-    "async function whileBusy(",  # 잠금을 걸고 일을 돌리는 함수
-    "if (busy)",  # 패널 조회 앞의 잠금 확인
-    "if (record) record.pending = true;",  # 대화가 있는 채팅 답변은 대화별 대기만 세운다
-    "else setBusy(true);",  # 대화가 없을 때만 공유 잠금을 건다
-)
+# {함수 머리: 그 본문에 이 순서대로 있어야 할 조각}
+LOCK_FACTS = {
+    "function setBusy(": ("busy = pending;",),  # 공유 요청 잠금을 거는 함수
+    "async function whileBusy(": ("setBusy(true, message);",),  # 잠금을 걸고 일을 돌리는 함수
+    # 패널 조회는 잠금이 걸려 있으면 재시도 안내를 그리고 돌아가며, 그 뒤에야 잠금을 걸고 조회한다.
+    "async function loadFeaturePanel(": ("if (busy) {", "failureBox(", "return;", "await whileBusy("),
+    # 대화가 있는 채팅 답변은 대화별 대기만 세우고, 대화가 없을 때만 공유 잠금을 건다.
+    "async function ask(": ("if (record) record.pending = true;\n  else setBusy(true);",),
+}
+
+
+def function_body(script, header):
+    """줄 맨 앞 `header`로 시작하는 최상위 함수의 본문(다음 줄 맨 앞 `}`까지). 없거나 두 번이면 None."""
+    starts = [found.start() for found in re.finditer(f"^{re.escape(header)}", script, re.M)]
+    if len(starts) != 1:
+        return None
+    end = script.find("\n}\n", starts[0])
+    return script[starts[0] : end + 2] if end >= 0 else None
+
+
+def lock_problems(script):
+    """`LOCK_FACTS`의 조각이 각 함수 본문 안에 적힌 순서대로 있는지 본다."""
+    problems = []
+    for header, pieces in LOCK_FACTS.items():
+        body = function_body(script, header)
+        if body is None:
+            problems.append(f"{header!r} 함수가 줄 맨 앞에 한 번 있어야 한다.")
+            continue
+        cursor = 0
+        for piece in pieces:
+            found = body.find(piece, cursor)
+            if found < 0:
+                problems.append(f"{header!r} 본문에 {piece!r}이(가) 앞 조각 뒤에 있어야 한다.")
+                break
+            cursor = found + len(piece)
+    return problems
 
 # 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
 CHAT_VIEW_HEADING = "## 채팅 화면과 가운데 축 (#88)"
@@ -961,11 +993,36 @@ class ReducedMotionDocTest(unittest.TestCase):
         # 교차 검토 재현(#248): 문서가 조회 조건을 말로 풀어 「다른 요청이 진행 중이면」이라고 쓰자, 채팅 답변 대기 중에도
         # 조회가 나가는 실제 동작과 어긋났다. 문서의 잠금 이름과 그 잠금이 갈리는 조건이 스크립트에 있는지 대조한다.
         script = CHAT_JS.read_text(encoding="utf-8")
-        for fact in LOCK_FACTS:
-            with self.subTest(fact=fact):
-                self.assertIn(fact, script)
+        self.assertEqual(lock_problems(script), [])
         rule = next(line for line in PANEL_RULE_LINES if "`setBusy`·`whileBusy`" in line)
         self.assertIn(rule, self.notes)
+
+    def test_changed_lock_condition_fails(self):
+        # 교차 검토 재현(#248): `loadFeaturePanel` 안에서만 `if (busy)`를 `if (!busy)`로 바꿔도, 파일 전체에서 찾던
+        # 예전 검사는 다른 함수의 `if (busy)`로 통과했다. 실제 스크립트 사본을 메모리에서 바꿔 함수 안 조건만 본다.
+        script = CHAT_JS.read_text(encoding="utf-8")
+
+        def changed_in(header, old, new):
+            body = function_body(script, header)
+            self.assertIsNotNone(body, header)
+            self.assertEqual(body.count(old), 1, old)
+            return script.replace(body, body.replace(old, new, 1), 1)
+
+        cases = {
+            "패널 조회 잠금 조건 뒤집음": changed_in("async function loadFeaturePanel(", "if (busy) {", "if (!busy) {"),
+            "패널 조회 잠금 확인 삭제": changed_in("async function loadFeaturePanel(", "if (busy) {", "if (false) {"),
+            "잠금 걸린 때 돌아가지 않음": changed_in(
+                "async function loadFeaturePanel(", "retry));\n    return;", "retry));"
+            ),
+            "채팅 답변이 공유 잠금을 거는 쪽으로": changed_in(
+                "async function ask(", "if (record) record.pending = true;\n  else setBusy(true);", "setBusy(true);"
+            ),
+            "잠금 값을 세우지 않음": changed_in("function setBusy(", "busy = pending;", "void pending;"),
+        }
+        for case, modified in cases.items():
+            with self.subTest(case=case):
+                self.assertNotEqual(modified, script)
+                self.assertTrue(lock_problems(modified))
 
     def test_old_calendar_condition_left_fails(self):
         # 앞선 두 문구(「한 번만」, 「다른 요청이 진행 중이면」)를 새 규칙 옆이나 다른 절에 되살리면 실패한다.
