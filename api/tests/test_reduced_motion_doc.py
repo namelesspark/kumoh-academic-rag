@@ -636,7 +636,9 @@ def reduced_motion_doc_problems(notes):
     problems += [f"교체 전 적용 대상 문장 {old[:20]!r}…이 남아 있다." for old in OLD_TARGET_SENTENCES if hangul(old) in whole]
     problems += [f"교체 전 학사 일정 조회 조건 {old[:20]!r}…이 남아 있다." for old in OLD_PANEL_SENTENCES if hangul(old) in whole]
     problems += feature_section_problems(notes)
-    return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE))
+    # 교차 검토 재현(#248): 설명 문단과 비유 줄은 줄 모양으로만 세어, 사본의 공백 하나를 줄바꿈으로 바꾸면
+    # 화면에는 두 번 보이는데도 통과했다. 규칙 줄과 같은 한글 기준 중복 검사에 함께 넣는다.
+    return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE, *LOGIN_INTRO_LINES, *PANEL_INTRO_LINES))
 
 
 def placed_once(items, spans, first, last, wanted):
@@ -977,6 +979,19 @@ class ReducedMotionDocTest(unittest.TestCase):
         for target in ("## 기능 카드와 패널\n", "## 로그인과 카드 움직임\n"):
             self.assertEqual(removed.count(target), 1, target)
             cases[f"{target.strip()} 절로 이동"] = removed.replace(target, f"{target}\n{intro}", 1)
+        self.assert_all_fail(cases)
+
+    def test_intro_copy_with_line_break_fails(self):
+        # 최신 교차 검토 재현(#248): 설명이나 비유 줄을 같은 절에 복사하고 사본의 첫 공백을 줄바꿈으로 바꾼다.
+        # 다른 절에 복사한 경우와 줄 모양 그대로 복사한 경우도 함께 본다.
+        end_of_section = f"{PANEL_RULE_LINES[-1]}\n"
+        demo = "## 시연 화면 검증 기록 (2026-11-14)\n"
+        cases = {}
+        for line in (*LOGIN_INTRO_LINES, *PANEL_INTRO_LINES):
+            broken = line.replace(" ", "\n", 1)
+            cases[f"같은 절 줄바꿈 사본 {line[:12]}"] = self.replaced(end_of_section, f"{end_of_section}\n{broken}\n")
+            cases[f"같은 절 그대로 사본 {line[:12]}"] = self.replaced(end_of_section, f"{end_of_section}\n{line}\n")
+            cases[f"다른 절 줄바꿈 사본 {line[:12]}"] = self.replaced(demo, f"{demo}\n{broken}\n")
         self.assert_all_fail(cases)
 
     def test_panel_rule_moved_or_hidden_fails(self):
