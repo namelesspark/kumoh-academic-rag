@@ -1,0 +1,260 @@
+"""설계 문서가 음양각 면(#264) 규칙과 사진 보관 위치를 적었고 옛 문장을 지웠는지 확인한다.
+
+저장소 소유자의 2026-12-05 피드백 2단계다. 홈 첫 화면 불투명 면 위의 볼록·오목 대상, 라이트·다크 면 색과 그림자 값,
+같은 면 색을 쓰는 곳과 그대로 두는 곳, 초점·대비·누름 영역 기준을 정해진 절에서 한 번씩 찾는다.
+PR #263부터 공식 로고와 사진 네 장은 `api/app/chat_web/art/`에 있으므로 「캠퍼스 사진 배경」의 보관 문장도 본다.
+옛 문장(음각·양각을 입력 줄로 한정, 학교 사진을 저장소에 넣지 않음)이 남아 있으면 실패한다.
+
+표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. CSS 값은 `api/tests/web/landing_design.test.mjs`가 본다.
+
+실행(저장소 루트):
+    python -B -m unittest api.tests.test_neumorphic_surface_doc
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+UI_NOTES = Path(__file__).resolve().parents[2] / "web" / "docs" / "UI_NOTES.md"
+CHAPTER_HEADING = "## 음양각 면 (#264)"
+PHOTO_HEADING = "## 캠퍼스 사진 배경"
+
+# 절(`###`)마다 문장 그대로 한 번씩 있어야 하는 규칙. 낱말만 찾으면 뜻을 뒤집거나 범위를 좁힌 문장도 통과한다.
+RULES = {
+    "### 면 색": (
+        "라이트 면은 `#EDF1F6`, 다크 면은 `#13233A`다.",
+        "머리글 띠, 메인 아래쪽 면(`.layout`), 두 바닥(`#login-site-footer`, `#main-site-footer`), "
+        "캐러셀 양 끝의 흐림은 같은 면 색을 쓴다.",
+        "남색 띠와 로그인 카드의 유리 면은 그대로 둔다.",
+        "다크 값은 직접 고른 다크(`[data-theme=\"dark\"]`)와 시스템 다크(`prefers-color-scheme: dark`)에 똑같이 넣는다.",
+    ),
+    "### 그림자 값": (
+        "새 토큰을 만들지 않고 이미 있던 `--emboss`·`--deboss` 값을 위 표로 바꿨다.",
+    ),
+    "### 볼록 면": (
+        "기능 카드(`.card`), 교내 사이트 카드(`.quicklink-card`)와 넘김 버튼, 머리글 버튼(`.login`, `.reset`), "
+        "기능 패널, 대화 목록 항목은 면과 같은 색의 볼록 면이고 1px 외곽선이 없다.",
+        "두 화면의 언어 버튼과 테마 버튼도 같은 볼록 면이다.",
+    ),
+    "### 오목 면": (
+        "로그인 입력, 홈 질문 입력, 고른 항목은 오목 면이다.",
+        "누르는 동안(`:active`)에는 볼록 면이 오목 면으로 바뀐다.",
+        "오목 규칙은 `data-view`가 없는 첫 화면에만 건다.",
+        "채팅 입력 줄과 답변 모드에는 걸지 않는다.",
+    ),
+    # 「### 접근성」으로 쓰면 제목 안에 「## 접근성」이 글자 그대로 들어가 test_reduced_motion_doc의 상위 장 세기가 깨진다.
+    "### 접근성 기준": (
+        "초점은 테마별 2px 실선 고리이고 바탕과 3:1 이상이다.",
+        "스크롤되는 캐러셀과 대화 목록에서도 초점 고리가 잘리지 않는다.",
+        "본문 글자는 면 위에서 4.5:1 이상이다.",
+        "누름 영역은 가로·세로 44px 이상이다.",
+    ),
+    "### 범위 밖": (
+        "채팅 말풍선·입력 줄·답변 카드는 다음 이슈에서 같은 규칙으로 맞춘다.",
+    ),
+}
+
+# 그림자 값 표의 줄. 칸을 공백 없이 비교한다. 줄마다 정확히 한 번 있어야 한다.
+SHADOW_ROWS = {
+    "라이트": (
+        "6px 6px 14px rgba(10,37,64,.16), -6px -6px 14px rgba(255,255,255,.95)",
+        "inset 3px 3px 7px rgba(10,37,64,.16), inset -3px -3px 7px rgba(255,255,255,.9)",
+    ),
+    "다크": (
+        "6px 6px 14px rgba(0,0,0,.45), -6px -6px 14px rgba(255,255,255,.05)",
+        "inset 3px 3px 7px rgba(0,0,0,.5), inset -3px -3px 7px rgba(255,255,255,.05)",
+    ),
+}
+
+# 「캠퍼스 사진 배경」 장에 문장 그대로 한 번씩 있어야 하는 보관 문장(PR #263, api/docs/BRAND_ASSETS.md).
+PHOTO_RULES = (
+    "공식 로고(`kumoh-signature.png`)와 캠퍼스 사진 네 장은 저장소의 `api/app/chat_web/art/`에 원본 그대로 보관한다(PR #263).",
+    "배포 준비 스크립트(`api/scripts/prepare_brand_assets.py`)가 지문·형식·크기를 검사한 뒤 "
+    "`api/app/chat_web/assets/`로 복사한다(`api/docs/BRAND_ASSETS.md`).",
+    "배포된 서버에 사진이 없어도 남색 바탕에서 로그인과 기능을 계속 쓴다.",
+)
+
+# 다른 장에서 새 범위를 가리키는 문장. 문서 전체(줄을 합친 글)에 한 번씩 있어야 한다.
+UPDATED_ELSEWHERE = (
+    "**음각·양각** — 홈 첫 화면의 불투명 면 위에서 쓴다.",
+    "적용 대상, 면 색, 그림자 값은 아래 「음양각 면」(#264)에 모았다.",
+    "머리글 띠와 메인 아래쪽 면(`.layout`)은 같은 불투명 면 색이다(#264, 아래 「음양각 면」).",
+    "예전의 흰 고리는 새 라이트 면(`#EDF1F6`)과 약 1.13:1이라 쓰지 않는다.",
+    "지금은 공식 로고와 사진 네 장도 `api/app/chat_web/art/`에 보관한다(PR #263, 위 「캠퍼스 사진 배경」).",
+)
+
+# 옛 문장의 조각. 문서 어디에도 남으면 안 된다.
+OLD_FRAGMENTS = (
+    "입력 줄 안에서만",
+    "저장소에 넣지 않으며",
+    "이 체크아웃에 없다",
+    "경계는 `#6E8098`이다. 그림자 수치는 피드백 값 그대로다",
+    "메인 판은 위쪽 56px 뒤부터 반투명 면으로 이어진다",
+    "로그인 카드와 상단 띠는 테마 색의 유리",
+    "음양각(볼록·오목 그림자), 학교 공식 로고 그림, 채팅 화면은 다음 이슈에서 다룬다",
+    "대화 목록 안 버튼은 내용 구분선이 아니라",
+)
+
+
+def visible_text(text):
+    """HTML 주석(`<!-- … -->`)을 걷어 낸 글. 닫히지 않은 주석은 문서 끝까지 숨은 것으로 본다."""
+    return re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.DOTALL)
+
+
+def joined(text):
+    """여러 줄로 이어진 항목의 줄바꿈과 들여쓰기를 공백 하나로 합친다."""
+    return re.sub(r"[ \t]*\n[ \t]*", " ", text)
+
+
+def chapter(text, heading):
+    """장 제목 줄부터 다음 `##` 제목 앞(없으면 끝)까지. 제목은 줄 맨 앞에 정확히 한 번 있어야 한다."""
+    starts = [m.start() for m in re.finditer(r"^" + re.escape(heading) + r"[ \t]*$", text, re.MULTILINE)]
+    if len(starts) != 1:
+        raise ValueError(f"{heading!r} 제목이 한 번 있어야 하는데 {len(starts)}번 있다.")
+    body = starts[0] + len(heading)
+    following = re.search(r"^## ", text[body:], re.MULTILINE)
+    end = len(text) if following is None else body + following.start()
+    return text[starts[0]:end]
+
+
+def subsections(chapter_text):
+    """장 안의 `###` 절 제목 → 절 본문(제목 줄 제외). `####` 아래 글은 그 절에 넣지 않는다."""
+    parts = {}
+    for match in re.finditer(r"^(### [^\n]+?)[ \t]*\n(.*?)(?=^#{2,4} |\Z)", chapter_text, re.MULTILINE | re.DOTALL):
+        if match.group(1) in parts:
+            raise ValueError(f"{match.group(1)!r} 절이 두 번 있다.")
+        parts[match.group(1)] = match.group(2)
+    return parts
+
+
+ITEM_START = re.compile(r"(?:[-*]|\d+\.)\s+")
+
+
+def blocks(text):
+    """문단 단위로 묶은 글. 빈 줄·제목·표 줄·코드 울타리에서 끊고, 목록 항목은 새 묶음으로 시작한다."""
+    found, current, fenced = [], [], False
+
+    def flush():
+        if current:
+            found.append(" ".join(current))
+            current.clear()
+
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if line.startswith("```"):
+            flush()
+            fenced = not fenced
+        elif fenced or line.startswith("|"):
+            flush()
+            if line:
+                found.append(line)
+        elif not line or re.match(r"#{1,6}\s", line):
+            flush()
+        elif ITEM_START.match(line):
+            flush()
+            current.append(ITEM_START.sub("", line, count=1))
+        else:
+            current.append(line)
+    flush()
+    return found
+
+
+def sentences(text):
+    """문단을 마침표 뒤 공백에서 나눈 문장들. 목록 표시는 뗀다."""
+    return [part for block in blocks(text) for part in re.split(r"(?<=[.?!])\s+", block.strip()) if part]
+
+
+def table_rows(section_text):
+    """표 줄을 칸 목록으로. 칸 앞뒤 공백과 감싼 역따옴표를 걷는다."""
+    rows = []
+    for line in section_text.split("\n"):
+        line = line.strip()
+        if line.startswith("|") and line.endswith("|"):
+            rows.append([cell.strip().strip("`") for cell in line[1:-1].split("|")])
+    return rows
+
+
+def missing_rules(text):
+    """규칙 문장·표 값·사진 보관 문장 가운데 제자리에 한 번씩 있지 않은 것들."""
+    parts = subsections(chapter(text, CHAPTER_HEADING))
+    missing = []
+    for heading, rule_sentences in RULES.items():
+        found = sentences(parts.get(heading, ""))
+        missing.extend(s for s in rule_sentences if found.count(s) != 1)
+    rows = table_rows(parts.get("### 그림자 값", ""))
+    for theme, values in SHADOW_ROWS.items():
+        if rows.count([theme, *values]) != 1:
+            missing.append(f"그림자 값 표의 {theme} 줄")
+    photo = sentences(chapter(text, PHOTO_HEADING))
+    missing.extend(s for s in PHOTO_RULES if photo.count(s) != 1)
+    whole = joined(text)
+    missing.extend(s for s in UPDATED_ELSEWHERE if whole.count(s) != 1)
+    return missing
+
+
+def leftover_old_sentences(text):
+    whole = joined(text)
+    return [fragment for fragment in OLD_FRAGMENTS if fragment in whole]
+
+
+class HelperTest(unittest.TestCase):
+    """도우미 동작을 가상 문서로 확인한다."""
+
+    def test_chapter_stops_at_next_chapter(self):
+        doc = f"## 위\n- 가\n{CHAPTER_HEADING}\n### 절\n- 나\n## 다음 장\n- 다\n"
+        self.assertEqual(chapter(doc, CHAPTER_HEADING), f"{CHAPTER_HEADING}\n### 절\n- 나\n")
+
+    def test_missing_or_duplicate_chapter_fails(self):
+        with self.assertRaises(ValueError):
+            chapter("## 다른 장\n- 가\n", CHAPTER_HEADING)
+        with self.assertRaises(ValueError):
+            chapter(f"{CHAPTER_HEADING}\n{CHAPTER_HEADING}\n", CHAPTER_HEADING)
+
+    def test_table_rows_strip_cells(self):
+        self.assertEqual(table_rows("| | 가 |\n|---|---|\n| 라이트 | `a, b` |\n"),
+                         [["", "가"], ["---", "---"], ["라이트", "a, b"]])
+
+    def test_hidden_rule_is_not_counted(self):
+        self.assertEqual(visible_text("앞 <!-- 숨김 -->뒤"), "앞 뒤")
+
+
+class NeumorphicSurfaceDocTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text = visible_text(UI_NOTES.read_text(encoding="utf-8"))
+
+    def test_rules_values_and_photo_storage_are_in_place(self):
+        self.assertEqual(missing_rules(self.text), [])
+
+    def test_old_sentences_are_gone(self):
+        self.assertEqual(leftover_old_sentences(self.text), [])
+
+    def test_removing_changing_or_moving_a_rule_fails(self):
+        # 실제 문서를 메모리에서만 바꿔, 규칙 하나를 지우거나 값을 고치거나 다른 절로 옮기면 잡히는지 본다.
+        focus = RULES["### 접근성 기준"][0]
+        cases = {
+            "볼록 대상 문장 지움": self.text.replace(RULES["### 볼록 면"][0], "", 1),
+            "오목 범위를 채팅까지 넓힘": self.text.replace(RULES["### 오목 면"][3], "채팅 입력 줄에도 건다.", 1),
+            "라이트 면 색 바꿈": self.text.replace("라이트 면은 `#EDF1F6`", "라이트 면은 `#FFFFFF`", 1),
+            "다크 볼록 그림자 바꿈": self.text.replace(SHADOW_ROWS["다크"][0], SHADOW_ROWS["다크"][0].replace(".45", ".30"), 1),
+            "초점 문장을 범위 밖 절로 옮김": self.text.replace(focus, "", 1).replace(
+                "### 범위 밖\n", f"### 범위 밖\n\n- {focus}\n", 1),
+            "본문 대비를 3:1로 낮춤": self.text.replace("본문 글자는 면 위에서 4.5:1", "본문 글자는 면 위에서 3:1", 1),
+            "사진 보관 문장 지움": self.text.replace(PHOTO_RULES[0], "", 1),
+            "유리 면 유지 문장 지움": self.text.replace(RULES["### 면 색"][2], "", 1),
+        }
+        for name, edited in cases.items():
+            with self.subTest(case=name):
+                self.assertNotEqual(edited, self.text)
+                self.assertNotEqual(missing_rules(edited), [])
+
+    def test_old_sentence_put_back_fails(self):
+        # 줄이 나뉘어 들어와도 잡는다.
+        edited = self.text + "\n- **음각·양각** — 불투명 입력 줄\n  안에서만 쓴다.\n- 학교 사진은 저장소에 넣지 않으며 받는다.\n"
+        found = leftover_old_sentences(edited)
+        self.assertIn("입력 줄 안에서만", found)
+        self.assertIn("저장소에 넣지 않으며", found)
+
+
+if __name__ == "__main__":
+    unittest.main()
