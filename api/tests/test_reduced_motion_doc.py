@@ -527,12 +527,18 @@ def placed_once(items, spans, first, last, wanted):
 
 
 def chat_view_link_problems(notes):
-    """#88 절에 안내 줄이 보이는 글로 한 번 있고, 문서 전체에서도 한 번인지 본다."""
+    """#88 머리 절(제목 다음부터 첫 하위 제목 앞까지)에 안내 줄이 한 번 있고, 문서 전체에서도 한 번인지 본다.
+
+    교차 검토 재현(#239): 범위를 다음 `##` 제목까지 잡으면 안내를 같은 장의 `### 기록과 요청 처리`로 옮겨도 통과했다.
+    안내는 화면 전환을 설명하는 머리 절에 있어야 하므로, 단계와 상관없이 다음 제목에서 끊는다.
+    """
     items = classify(notes)
-    block = block_from(items, boundaries(items), CHAT_VIEW_HEADING)
+    marks = boundaries(items)
+    block = block_from(items, marks, CHAT_VIEW_HEADING)
     if block is None:
         return [f"{CHAT_VIEW_HEADING!r} 제목이 숨지 않은 줄로 한 번 있어야 한다."]
     start, end = block
+    end = min((index for index in marks if start < index < end), default=end)
     problems = []
     if not placed_once(items, paragraph_spans(items), start + 1, end, CHAT_VIEW_LINK_LINE):
         problems.append(f"{CHAT_VIEW_HEADING!r}에 안내 줄이 글만으로 된 문단에 한 번 있어야 한다.")
@@ -991,6 +997,11 @@ class ReducedMotionDocTest(unittest.TestCase):
             "제목 네 칸 들여씀": self.replaced(f"{CHAT_VIEW_HEADING}\n", f"    {CHAT_VIEW_HEADING}\n"),
             "제목 탭 들여씀": self.replaced(f"{CHAT_VIEW_HEADING}\n", f"\t{CHAT_VIEW_HEADING}\n"),
         }
+        # 최신 교차 검토 재현: 안내 줄을 잘라 같은 #88 장의 기존 `###` 절 아래로 옮긴다.
+        removed = self.replaced(f"{link}\n", "")
+        for subsection in ("### 기록과 요청 처리\n", "### 인사말 간격과 복원 대화 후속 질문 보완\n"):
+            self.assertEqual(removed.count(subsection), 1, subsection)
+            cases[f"#88 장 {subsection.strip()} 절로 이동"] = removed.replace(subsection, f"{subsection}\n{link}\n", 1)
         # 안내 줄 바로 위에 빈 줄로 구분한 제목을 넣으면 안내가 새 절로 넘어간다.
         # 최신 교차 검토 재현: 밑줄로 표시한 제목(`Example` 아래 `-------`)도 같다.
         for heading in (" ## Example", "   ## Example", "> ## Example", "- ## Example", "# Example",
