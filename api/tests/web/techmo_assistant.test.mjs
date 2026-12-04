@@ -238,11 +238,11 @@ test("360·680px 상단은 한 줄과 44px 버튼을 유지하고 보조 줄을 
   }
 });
 
-test("큰 판은 56px 경계만 부드럽게 잇는다", () => {
+test("첫 화면의 큰 판은 불투명 바탕으로 채운다", () => {
   const layout = declarationsAtWidth(".layout", 1280);
   assert.equal(layout.border, "0");
   assert.equal(layout["border-radius"], "0");
-  assert.equal(layout.background, "linear-gradient(180deg, transparent, var(--main-surface) 56px)");
+  assert.equal(layout.background, "var(--relief-surface)");
   assert.equal(declarationsAtWidth('body[data-view="chat"] .layout', 1280).border, "0");
 });
 
