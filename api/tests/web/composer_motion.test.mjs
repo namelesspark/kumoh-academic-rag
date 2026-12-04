@@ -30,16 +30,22 @@ test("화면 전환을 마친 뒤 건너뛰고 패널 전환도 정리한다", (
         finish: () => calls.push("finish screen"),
         transition: { skipTransition: () => calls.push("skip screen") },
       },
-      panelTransition: { skipTransition: () => calls.push("skip panel") },
+      panelTransition: {
+        finish: () => calls.push("finish panel"),
+        transition: { skipTransition: () => calls.push("skip panel") },
+      },
       studentTransition: null,
     };
     runInNewContext(between("function motionPreference(", "function changeFeature("), context);
     change({ matches: false });
     assert.deepEqual(calls, []);
     change({ matches: true });
-    assert.deepEqual(calls, ["finish screen", "skip screen", "skip panel"]);
+    assert.deepEqual(calls, ["finish screen", "skip screen", "finish panel", "skip panel"]);
     assert.equal(context.screenTransition, null);
-    assert.ok(context.panelTransition);
+    assert.equal(context.panelTransition, null);
+    change({ matches: false });
+    change({ matches: true });
+    assert.deepEqual(calls, ["finish screen", "skip screen", "finish panel", "skip panel"]);
     calls.length = 0;
   }
 });
@@ -254,7 +260,8 @@ test("chat.js의 동작 줄이기 구독 다섯 곳은 한 가지 방식으로 �
     ["화면·패널", [
       /\bscreen\.finish\(\)/,
       /\bscreen\.transition\.skipTransition\?\.\(\)/,
-      /\bpanelTransition\?\.skipTransition\?\.\(\)/,
+      /\bpanel\.finish\(\)/,
+      /\bpanel\.transition\.skipTransition\?\.\(\)/,
     ]],
     ["선택 표시", [/\bsettleChoiceIndicator\?\.\(\)/]],
     ["깊이 생각 반짝임", [/\bstopEffect\(\)/]],

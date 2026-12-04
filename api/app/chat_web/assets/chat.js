@@ -1675,7 +1675,12 @@ function reducedMotion() {
       screen.transition.skipTransition?.();
       if (screenTransition === screen) screenTransition = null;
     }
-    panelTransition?.skipTransition?.();
+    const panel = panelTransition;
+    if (panel) {
+      panel.finish();
+      panel.transition.skipTransition?.();
+      if (panelTransition === panel) panelTransition = null;
+    }
   };
   if (typeof media?.addEventListener === "function") media.addEventListener("change", changed);
   else if (typeof media?.addListener === "function") media.addListener(changed);
@@ -1690,7 +1695,7 @@ function changeFeature(card, { animate = true, focus = true } = {}) {
   if (animate && card === openedCard) return;
   openedCard = card;
   const change = ++panelChange;
-  panelTransition?.skipTransition?.();
+  panelTransition?.transition.skipTransition?.();
   panelTransition = null;
   for (const node of featureCards) node.removeAttribute("data-morph");
   const source = card ?? previous;
@@ -1709,16 +1714,26 @@ function changeFeature(card, { animate = true, focus = true } = {}) {
       target?.focus();
     }
   };
+  let finished = false;
+  const current = () => change === panelChange && !finished;
+  const finish = () => {
+    if (!current()) return false;
+    apply();
+    if (!current()) return false;
+    finished = true;
+    source?.removeAttribute("data-morph");
+    if (document.body) delete document.body.dataset.featureDirection;
+    return true;
+  };
   if (animate) source?.setAttribute("data-morph", "");
-  panelTransition = runViewChange(apply, {
+  const transition = runViewChange(apply, {
     animate,
-    current: () => change === panelChange,
+    current,
     cleanup: () => {
-      source?.removeAttribute("data-morph");
-      if (document.body) delete document.body.dataset.featureDirection;
-      panelTransition = null;
+      if (finish()) panelTransition = null;
     },
   });
+  if (transition && current()) panelTransition = { transition, finish };
 }
 
 for (const card of featureCards) {
