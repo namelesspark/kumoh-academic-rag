@@ -25,6 +25,7 @@ CARD_HEADING = "### 세 언어 표시 (#257)"
 LEFTOVER_HEADING = "### 이번에 옮기지 않아 한국어로 남는 문구"
 
 TABLE_HEADER = ("한국어", "English", "中文")
+TABLE_HEADER_LINES = "| 한국어 | English | 中文 |\n|---|---|---|\n"
 # 이슈 #257 문구 표. 화면과 문서가 같은 표를 따른다.
 TABLE = (
     ("내 BISKIT {current}/{required}점 · {shortfall}점 부족", "My BISKIT {current}/{required} pts · {shortfall} pts short", "我的 BISKIT {current}/{required}分 · 差{shortfall}分"),
@@ -51,7 +52,8 @@ TABLE = (
 RULES = {
     "번역 범위": (
         "카드 구조·숨김 규칙·형식 오류 처리는 위와 같고, 화면이 직접 만드는 글자만 화면 언어(한국어·English·中文)를 따른다.",
-        "한국어 화면은 달력에 없는 날짜를 빼면 이전과 글자 하나까지 같다.",
+        "한국어 화면은 달력에 없는 날짜와 1000년 이전 연도를 빼면 이전과 글자 하나까지 같다.",
+        "연도를 넣는 날짜는 연도를 숫자로 적어 앞자리 0을 떼므로, 가상 행사일 `0099-11-13`은 `행사 99년 11월 13일`로 나온다.",
     ),
     "사진 카드와 다른 날짜 처리": (
         "사진 행사 카드는 이번 범위가 아니어서 출력이 바뀌지 않는다.",
@@ -61,6 +63,7 @@ RULES = {
         "문장 틀의 `{date}` 자리에 `<time>` 요소를 끼운다.",
         "한국어 어순으로 조각을 이어 붙이지 않는다.",
         "`<time datetime>`에는 받은 날짜 값(ISO 형식)을 그대로 넣는다.",
+        "표기는 학사일정 패널과 같다.",
     ),
     "날짜 예시": (
         "가상 마감일 `2026-11-26`은 `11월 26일` · `November 26` · `11月26日`로 적는다.",
@@ -181,6 +184,9 @@ def card_problems(text):
     problems = []
     if rows.count(TABLE_HEADER) != 1:
         problems.append("표 머리글")
+    # 구분 줄이 빠지면 GitHub에서 표로 보이지 않는다. 머리글 바로 다음 줄에 있는지 본다(교차 검토 지적).
+    if part.count(TABLE_HEADER_LINES) != 1:
+        problems.append("표 구분 줄")
     problems += [f"표: {row[0]}" for row in TABLE if rows.count(row) != 1]
     found = sentences(part)
     problems += [s for group in RULES.values() for s in group if found.count(s) != 1]
@@ -282,6 +288,9 @@ class BiskitI18nDocTest(unittest.TestCase):
             "표의 영어 칸 바뀜": self.replaced("| BISKIT 열기 | Open BISKIT |", "| BISKIT 열기 | BISKIT 열기 |"),
             "이미 그린 카드 문장 지움": self.replaced("이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다.", ""),
             "번역 범위 문장 지움": self.replaced(f"{RULES['번역 범위'][0]}\n", ""),
+            "표 구분 줄 지움": self.replaced(TABLE_HEADER_LINES, "| 한국어 | English | 中文 |\n"),
+            "학사일정 표기 기준 지움": self.replaced(" 표기는 학사일정 패널과 같다.", ""),
+            "1000년 이전 연도 예시 지움": self.replaced(f"{RULES['번역 범위'][2]}\n", ""),
             "사진 카드 날짜 차이 지움": self.replaced("BISKIT 카드는 같은 값을 받은 글자 그대로 적는다.", "BISKIT 카드도 같다."),
         }
         for name, edited in cases.items():
