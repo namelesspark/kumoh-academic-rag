@@ -54,6 +54,18 @@ const arrow = "M12 4 L19 11 L14 11 L14 20 L10 20 L10 11 L5 11 Z";
 const square = "M12 7 L17 7 L17 12 L17 17 L7 17 L7 12 L7 7 Z";
 const settle = async () => { for (let i = 0; i < 12; i++) await setImmediate(); };
 
+function motionMedia(legacy, listeners) {
+  const register = listener => listeners.push(listener);
+  if (legacy) return { addListener: register };
+  return {
+    addEventListener(type, listener) {
+      assert.equal(type, "change");
+      register(listener);
+    },
+    addListener: () => assert.fail("Use the modern listener first"),
+  };
+}
+
 class El {
   constructor(tag, state) {
     Object.assign(this, { tag, state, children: [], attributes: new Map(), listeners: new Map(), styles: new Map(), dataset: {},
@@ -102,9 +114,7 @@ function morphPage({ reduced = false, frames = true, legacyMotion = false } = {}
     } : {},
     send, input, requestedChatView: true, activeConversation: null,
     reducedMotion: () => state.reduced,
-    motionPreference: () => legacyMotion
-      ? { addListener: listener => motion.push(listener) }
-      : { addEventListener: (type, listener) => motion.push(listener) },
+    motionPreference: () => motionMedia(legacyMotion, motion),
     element(tag, className, text) { const node = new El(tag, state); node.className = className || ""; if (text !== undefined) node.textContent = text; return node; },
   };
   runInNewContext(langBlock + morphBlock, context);
@@ -196,24 +206,68 @@ test("동작 줄이기 설정이거나 화면 갱신 함수가 없으면 최종 
 
 function assertReducedMotionDuringMorph(page) {
   assert.equal(page.motion.length, 1);
-  page.run("renderSendMode(true)");
-  page.frame(0); page.frame(60);
-  assert.notEqual(page.path(), square);
-  page.state.reduced = true;
-  for (const listener of page.motion) listener({ matches: true });
-  assert.equal(page.path(), square);
-  assert.equal(page.queue.size, 0);
-  assert.equal(page.cancelled.length, 1);
+  const [change] = page.motion;
+  for (const [stop, from, target] of [[true, arrow, square], [false, square, arrow]]) {
+    page.run(`renderSendMode(${stop})`);
+    assert.equal(page.path(), from);
+    page.frame(0);
+    page.frame(60);
+    const midway = page.path();
+    assert.notEqual(midway, from);
+    assert.notEqual(midway, target);
+    assert.equal(page.queue.size, 1);
+    const [pendingFrame] = page.queue.keys();
+    const cancelledBefore = page.cancelled.length;
+
+    change({ matches: false });
+    assert.equal(page.path(), midway);
+    assert.deepEqual([...page.queue.keys()], [pendingFrame]);
+    assert.equal(page.cancelled.length, cancelledBefore);
+
+    page.state.reduced = true;
+    change({ matches: true });
+    assert.equal(page.path(), target);
+    assert.equal(page.queue.size, 0);
+    assert.deepEqual(page.cancelled.slice(cancelledBefore), [pendingFrame]);
+
+    change({ matches: true });
+    page.state.reduced = false;
+    change({ matches: false });
+    assert.equal(page.frame(1000), 0);
+    assert.equal(page.path(), target);
+    assert.equal(page.queue.size, 0);
+    assert.deepEqual(page.cancelled.slice(cancelledBefore), [pendingFrame]);
+  }
 }
 
 test("addListener만 있어도 진행 중인 전송 아이콘의 다음 화면 갱신을 취소하고 목표 모양을 그린다", () => {
   assertReducedMotionDuringMorph(morphPage({ legacyMotion: true }));
 });
 
-test("chat.js의 동작 줄이기 구독 다섯 곳은 각각 한 가지 등록 방식만 쓴다", () => {
+test("chat.js의 동작 줄이기 구독 다섯 곳은 한 가지 방식으로 등록하고 각 종료 동작을 부른다", () => {
   const subscription = /if \(typeof media\?\.addEventListener === "function"\) media\.addEventListener\("change", changed\);\s+else if \(typeof media\?\.addListener === "function"\) media\.addListener\(changed\);/g;
-  assert.equal([...script.matchAll(subscription)].length, 5);
+  const registrations = [...script.matchAll(subscription)];
+  assert.equal(registrations.length, 5);
   assert.doesNotMatch(script, /addEventListener\s*\?\.\s*\(\s*["']change["']/);
+  const expected = [
+    ["화면·패널", [
+      /\bscreen\.finish\(\)/,
+      /\bscreen\.transition\.skipTransition\?\.\(\)/,
+      /\bpanelTransition\?\.skipTransition\?\.\(\)/,
+    ]],
+    ["선택 표시", [/\bsettleChoiceIndicator\?\.\(\)/]],
+    ["깊이 생각 반짝임", [/\bstopEffect\(\)/]],
+    ["전송 아이콘", [/\bsettleSendGlyph\(\)/]],
+    ["캠퍼스 배경", [/\bfail\(\)/]],
+  ];
+  for (const [index, [name, calls]] of expected.entries()) {
+    const end = registrations[index].index;
+    const start = script.lastIndexOf("const media = motionPreference();", end);
+    const callback = /const changed = event => \{([\s\S]*?)\};\s*$/.exec(script.slice(start, end));
+    assert.ok(callback, name);
+    assert.match(callback[1], /\bevent\.matches\b/, name);
+    for (const call of calls) assert.match(callback[1], call, name);
+  }
 });
 
 test("정지 버튼은 보고 있는 대화의 요청만 끊고 보내기(submit)를 막으며 질문 칸으로 초점을 옮긴다", () => {
@@ -590,9 +644,7 @@ function indicatorPage({ reduced = false, legacyMotion = false } = {}) {
     window: { innerWidth: 1280, innerHeight: 800 },
     reducedMotion: () => state.reduced, within: () => false,
     // 동작 줄이기 설정 변화 신호를 테스트에서 직접 보낼 수 있게 처리기를 모아 둔다.
-    motionPreference: () => legacyMotion
-      ? { addListener: listener => motion.push(listener) }
-      : { addEventListener: (type, listener) => motion.push(listener) },
+    motionPreference: () => motionMedia(legacyMotion, motion),
     setTimeout: (callback, delay) => { timers.set(++nextTimer, { callback, delay }); return nextTimer; },
     clearTimeout: id => timers.delete(id),
     element(tag, className, text) {
@@ -663,26 +715,36 @@ test("답변 모드 메뉴의 선택 표시는 목표 쪽으로 늘어났다가 
 });
 
 function assertReducedMotionDuringMove(page) {
+  assert.equal(page.motion.length, 1, "one settings listener for every menu");
+  const [change] = page.motion;
   page.open(true);
   for (const [key] of arrowMoves) page.menu().fire("keydown", { key });
-  assert.deepEqual(spot(page.indicator()), ["stretch", "38px", "106px"]);
-  assert.equal(page.timers.size, 1);
+  const stretching = ["stretch", "38px", "106px"];
+  const resting = ["rest", "92px", "52px"];
+  assert.deepEqual(spot(page.indicator()), stretching);
+  const pending = [...page.timers];
+  assert.equal(pending.length, 1);
+  change({ matches: false });
+  assert.deepEqual(spot(page.indicator()), stretching);
+  assert.deepEqual([...page.timers], pending);
   // 90ms가 지나기 전에 운영체제 설정을 바꾼다.
   page.state.reduced = true;
-  for (const listener of page.motion) listener({ matches: true });
+  change({ matches: true });
   assert.equal(page.timers.size, 0, "the pending settle is cancelled");
-  assert.deepEqual(spot(page.indicator()), ["rest", "92px", "52px"]);
+  assert.deepEqual(spot(page.indicator()), resting);
   assert.equal(page.state.focused, page.items()[1]);
-  // 설정을 끄는 신호는 아무것도 옮기지 않는다.
-  page.state.reduced = false;
-  for (const listener of page.motion) listener({ matches: false });
-  assert.equal(page.timers.size, 0);
-  assert.deepEqual(spot(page.indicator()), ["rest", "92px", "52px"]);
+  for (const matches of [true, false]) {
+    page.state.reduced = matches;
+    change({ matches });
+    page.tick();
+    assert.equal(page.timers.size, 0);
+    assert.deepEqual(spot(page.indicator()), resting);
+    assert.equal(page.state.focused, page.items()[1]);
+  }
 }
 
 test("늘어난 선택 표시가 안착을 기다리는 사이 동작 줄이기를 켜면 예약을 버리고 목표 자리에 바로 놓는다", () => {
   const page = indicatorPage();
-  assert.equal(page.motion.length, 1, "one settings listener for every menu");
   assertReducedMotionDuringMove(page);
 });
 

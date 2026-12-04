@@ -105,14 +105,21 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
     document,
     window: { matchMedia(query) {
       const isMotion = query.includes("reduced-motion");
-      if (isMotion && legacyMotion) {
-        return { matches: calm, addListener(listener) { motionChanges.push(listener); } };
-      }
+      if (!isMotion) return { matches: false };
+      let registered = false;
+      const register = listener => {
+        assert.equal(registered, false);
+        registered = true;
+        motionChanges.push(listener);
+      };
+      if (legacyMotion) return { matches: calm, addListener: register };
       return {
-        matches: isMotion && calm,
+        matches: calm,
         addEventListener(type, listener) {
-          if (isMotion && type === "change") motionChanges.push(listener);
+          assert.equal(type, "change");
+          register(listener);
         },
+        addListener() { assert.fail("현대식 API가 있으면 addListener를 호출하지 않는다"); },
       };
     } },
     fetch: (...args) => {
@@ -143,7 +150,7 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
       await setImmediate();
       get("#student-number").value = "20990002"; get("#student-password").value = "demo-d02-pass"; get("#login-form").listeners.get("submit")({ preventDefault() {} }); await setImmediate();
     },
-    cards, panels, actions, requests, response, responses, get,
+    cards, panels, actions, requests, response, responses, get, timers, body: document.body,
     evaluate: code => runInNewContext(code, context),
     content: index => panels[index].querySelector("[data-panel-content]"),
     finish: (body, index = requests.length - 1) => responses[index].resolve({ ok: true, json: async () => body }),
@@ -320,34 +327,48 @@ test("연속 조작 뒤 이전 콜백과 완료가 도착해도 마지막 패널
   assert.equal(page.focus(), page.cards[3]);
 });
 
-test("전환 중 움직임 줄이기를 켜면 진행 중 전환을 건너뛴다", async () => {
-  const queue = transitions();
-  const page = loadPage({ transition: queue.start });
-  page.cards[0].click();
-  queue.pending[0].apply();
-  page.reduce(true);
-  assert.equal(queue.pending[0].skipped, true);
-  queue.pending[0].finish();
-  await setImmediate();
-  assertState(page, 0);
-  assert.equal(page.cards[0].attributes.has("data-morph"), false);
-});
+for (const legacyMotion of [false, true]) {
+  test(`${legacyMotion ? "addListener" : "addEventListener"}로 동작 줄이기를 켜면 진행 중 패널 전환을 건너뛴다`, async () => {
+    const queue = transitions();
+    const page = loadPage({ transition: queue.start, legacyMotion });
+    const [card] = page.cards;
+    const title = page.panels[0].querySelector("[data-panel-title]");
+    card.click();
+    const [transition] = queue.pending;
+    assert.equal(page.evaluate("panelTransition"), transition);
+    assert.equal(card.attributes.has("data-morph"), true);
+    assert.equal(page.body.dataset.featureDirection, "open");
+    assertState(page, null);
 
-test("addListener만 있어도 동작 줄이기를 켜면 진행 중 패널 전환을 건너뛴다", async () => {
-  const queue = transitions();
-  const page = loadPage({ transition: queue.start, legacyMotion: true });
-  page.cards[0].click();
-  const [transition] = queue.pending;
-  transition.apply();
-  page.reduce(false);
-  assert.equal(transition.skipped, undefined);
-  page.reduce(true);
-  assert.equal(transition.skipped, true);
-  transition.finish();
-  await setImmediate();
-  assertState(page, 0);
-  assert.equal(page.cards[0].attributes.has("data-morph"), false);
-});
+    page.reduce(false);
+    assert.equal(transition.skipped, undefined);
+    assert.equal(page.body.dataset.featureDirection, "open");
+    assertState(page, null);
+
+    page.reduce(true);
+    assert.equal(transition.skipped, true);
+    // View Transition API는 건너뛰어도 화면 갱신 콜백을 실행한다.
+    transition.apply();
+    transition.finish();
+    await setImmediate();
+    assertState(page, 0);
+    assert.equal(page.focus(), title);
+    assert.equal(card.attributes.has("data-morph"), false);
+    assert.equal(page.body.dataset.featureDirection, undefined);
+    assert.equal(page.evaluate("panelTransition"), null);
+    assert.equal(page.timers.size, 0);
+
+    page.reduce(false);
+    card.focus();
+    transition.apply();
+    await setImmediate();
+    assertState(page, 0);
+    assert.equal(page.focus(), card);
+    assert.equal(page.body.dataset.featureDirection, undefined);
+    assert.equal(queue.pending.length, 1);
+    assert.equal(page.timers.size, 0);
+  });
+}
 
 test("열기 콜백 전에 닫아도 원래 카드로 초점을 돌리고 늦은 열기를 무시한다", async () => {
   const queue = transitions();

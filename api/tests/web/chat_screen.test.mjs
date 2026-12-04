@@ -10,6 +10,7 @@ const script = readFileSync(
 
 function page({
   reduced = false,
+  legacyMotion = false,
   narrow,
   transition,
   storedConversations = [],
@@ -274,20 +275,30 @@ function page({
   );
   // 화면 언어 사전 묶음(파일 맨 앞)은 화면 요소를 건드리지 않으므로 그대로 앞에 붙인다.
   const langCode = script.slice(0, script.indexOf("function trimConversations("));
-  let motionChange;
+  const motionChanges = [];
+  const registerMotionChange = listener => motionChanges.push(listener);
   const motion = {
     matches: reduced,
     addEventListener(type, listener) {
       assert.equal(type, "change");
-      motionChange = listener;
+      registerMotionChange(listener);
+    },
+    addListener() {
+      assert.fail("현대식 API가 있으면 addListener를 호출하지 않는다");
     },
   };
+  if (legacyMotion) {
+    delete motion.addEventListener;
+    motion.addListener = registerMotionChange;
+  }
   window.matchMedia = query => query === "(prefers-reduced-motion: reduce)" ? motion : { matches: narrow };
   const motionCode = script.slice(
     script.indexOf("function motionPreference("),
     script.indexOf("function changeFeature("),
   );
   runInNewContext(langCode + titleCode + updateSendCode + controller + asking + submitting + motionCode, context);
+  // 이 화면 조각에는 화면 전환, 선택 표시, 깊이 생각 효과 구독이 포함된다.
+  assert.equal(motionChanges.length, 3);
   return {
     get,
     document,
@@ -303,7 +314,7 @@ function page({
     focus: () => focus,
     setReducedMotion(matches) {
       motion.matches = matches;
-      motionChange({ matches });
+      for (const listener of motionChanges) listener({ matches });
     },
     advanceTime: ms => { now += ms; },
     run: (code) => runInNewContext(code, context),
@@ -318,14 +329,20 @@ function page({
   };
 }
 
-for (const next of [true, false]) {
+for (const { next, legacyMotion } of [
+  { next: true, legacyMotion: false },
+  { next: false, legacyMotion: false },
+  { next: true, legacyMotion: true },
+  { next: false, legacyMotion: true },
+]) {
   for (const callbackRan of [false, true]) {
     for (const rejects of [false, true]) {
-      test(`동작 줄이기로 ${next ? "채팅 진입" : "첫 화면 복귀"} 즉시 완료 (콜백 ${callbackRan ? "후" : "전"}, ${rejects ? "거부" : "완료"})`, async () => {
+      test(`동작 줄이기로 ${next ? "채팅 진입" : "첫 화면 복귀"} 즉시 완료 (${legacyMotion ? "addListener" : "addEventListener"}, 콜백 ${callbackRan ? "후" : "전"}, ${rejects ? "거부" : "완료"})`, async () => {
         const transitions = [];
         let animationReads = 0;
         const p = page({
           reduced: true,
+          legacyMotion,
           narrow: true,
           transition(apply) {
             const promises = Array.from({ length: 3 }, () => Promise.withResolvers());
@@ -367,8 +384,16 @@ for (const next of [true, false]) {
         assert.equal(attrs.get("data-view"), callbackRan ? destination : source);
         assert.equal(attrs.get("data-chat-direction"), direction);
 
+        const inFlightFocus = p.focus();
+        p.setReducedMotion(false);
+        assert.equal(interrupted.skips, 0);
+        assert.equal(attrs.get("data-view"), callbackRan ? destination : source);
+        assert.equal(attrs.get("data-chat-direction"), direction);
+        assert.equal(p.focus(), inFlightFocus);
+
         p.setReducedMotion(true);
         assert.equal(interrupted.skips, 1);
+        assert.equal(p.timers.size, 0);
         assert.equal(attrs.get("data-view"), destination);
         assert.equal(attrs.has("data-chat-direction"), false);
         assert.equal(p.focus(), input);
@@ -378,6 +403,9 @@ for (const next of [true, false]) {
         assert.equal(transitions.length, 1);
         assert.equal(attrs.get("data-view"), destination);
         interrupted.apply();
+        assert.equal(attrs.get("data-view"), destination);
+        assert.equal(attrs.has("data-chat-direction"), false);
+        assert.equal(p.focus(), input);
         assert.equal(input.focusCalls, focusCalls + Number(!next));
         if (!rejects) {
           interrupted.promises[0].resolve();
