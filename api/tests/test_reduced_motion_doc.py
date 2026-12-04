@@ -2,8 +2,10 @@
 
 지키는 글: 기존 규칙 세 줄(#221), 빠른 실행 링(#227)과 시연 로그인 전환(#245)을 넣은 적용 대상 문장,
 첫 화면↔채팅 전환 규칙 다섯 줄(#239), 시연 로그인 뒤 메인 화면 전환 규칙 일곱 줄과 그 앞 설명 문단 두 줄(#245),
-기능 패널 열기·닫기 규칙 여덟 줄과 그 앞 설명 문단 두 줄(#248).
-교체 전 적용 대상 문장(#227)은 문서 어디에도 남지 않아야 한다(#245 교차 검토). 이 판정은 마크다운을 해석하지 않고
+기능 패널 열기·닫기 규칙 여덟 줄과 그 앞 설명 문단 두 줄(#248),
+교내 주요 사이트 캐러셀 넘김 규칙 일곱 줄과 그 앞 설명 문단 두 줄(#251).
+「퀵링크 캐러셀 동작」 절의 넘김 규칙 여섯 줄(#251)도 같은 도구로 따로 본다.
+교체 전 적용 대상 문장(#227, #245)과 옛 넘김 줄(#122)은 문서 어디에도 남지 않아야 한다(#245 교차 검토). 이 판정은 마크다운을 해석하지 않고
 원문 전체의 한글 음절에서 찾는다.
 #88 절에서 이 절로 가는 안내 줄(#239)도 따로 본다. 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다.
 
@@ -136,7 +138,23 @@ PANEL_RULE_LINES = (
     "- 새 패널 전환을 시작한 뒤 이전 전환의 콜백이 와도 새 전환의 `data-feature-direction`과 보관한 전환 객체는 "
     "그대로 두고, 이때 설정을 켜면 새 전환만 끝낸다.",
 )
-RULE_LINES = BASE_RULE_LINES + CHAT_VIEW_RULE_LINES + LOGIN_RULE_LINES + PANEL_RULE_LINES
+# 교내 주요 사이트 캐러셀 넘김 규칙(#251): 목적 위치 즉시 한 번, 목적 위치 계산, 실제 `scrollLeft`로 버튼 상태 갱신,
+# 로그인·메인 각자 정리, 처음부터 켜진 경우, 다시 끄거나 반복해 켜도 재생 안 함, 자연 종료·손 스크롤 뒤 추가 이동 없음.
+# `chat.js`에 새로 생길 이름은 쓰지 않고 DOM 속성과 기존 data 속성 이름만 쓴다.
+CAROUSEL_RULE_LINES = (
+    "- 로그인·메인의 교내 주요 사이트 캐러셀이 ‹ ›로 넘어가는 도중 설정을 켜면 "
+    "버튼을 누를 때 정한 목적 위치로 카드 줄을 즉시 한 번 옮긴다.",
+    "- 목적 위치는 누른 순간의 `scrollLeft`에 넘길 폭을 더해 `0`부터 `scrollWidth - clientWidth`까지로 자른 값이고, "
+    "연달아 누르면 마지막에 정한 값을 쓴다.",
+    "- 옮긴 뒤 실제 `scrollLeft`로 두 버튼의 `aria-disabled`와 `data-at-start`·`data-at-end`를 바로 다시 정해 "
+    "화살표와 양 끝 흐림을 고친다.",
+    "- 로그인·메인 카드 줄은 각자 정리하며, 한쪽을 정리해도 다른 쪽 카드 줄은 움직이지 않는다.",
+    "- 처음부터 설정이 켜져 있으면 버튼을 누를 때 카드 줄을 즉시 옮기고 목적 위치를 남기지 않는다.",
+    "- 설정을 다시 끄거나 반복해 켜도 넘김을 다시 시작하지 않고, 늦게 온 스크롤 신호로는 버튼 상태만 다시 잰다.",
+    "- 넘김이 자연히 끝났거나 손가락·트랙패드·휠로 스크롤을 이어받은 뒤에는 설정을 켜도 카드 줄을 더 옮기지 않고, "
+    "버튼과 흐림은 손으로 옮긴 위치를 따른다.",
+)
+RULE_LINES = BASE_RULE_LINES + CHAT_VIEW_RULE_LINES + LOGIN_RULE_LINES + PANEL_RULE_LINES + CAROUSEL_RULE_LINES
 
 # 로그인 규칙 줄 앞의 설명 문단(#245 교차 검토). 규칙 줄만 남기고 이 문단을 지워도 통과하던 문제를 막는다.
 # 실제 문서의 두 줄을 글자 그대로 두고, 같은 절에 한 번씩 있는지만 본다.
@@ -154,18 +172,52 @@ PANEL_INTRO_LINES = (
     "건너뛰기만 하면 그 콜백이 올 때까지 옛 목록과 초점이 남는다.",
     "책장을 넘기던 손을 멈추면 넘기려던 쪽을 바로 펴 두는 셈이다.",
 )
+# 캐러셀 규칙 줄 앞의 설명 문단(#251). 배경 한 줄과 비유 한 줄을 같은 절에 한 번씩 둔다.
+CAROUSEL_INTRO_LINES = (
+    "교내 주요 사이트 캐러셀의 ‹ › 넘김(#251)도 이 처리기에서 끝낸다. "
+    "버튼을 누르는 순간에만 설정을 읽으면, 부드러운 넘김이 이미 시작된 뒤 설정을 켜도 카드 줄이 끝까지 움직인다.",
+    "미닫이문을 밀어 둔 뒤 자동 닫힘을 껐다면 문이 끝까지 굴러가길 기다리지 않고 멈출 자리에 바로 세우는 셈이다.",
+)
+INTRO_LINES = LOGIN_INTRO_LINES + PANEL_INTRO_LINES + CAROUSEL_INTRO_LINES
 
-# 적용 대상 문장(#227, #245). 대상 하나를 빼도 걸리도록 줄 전체를 비교한다.
+# 적용 대상 문장(#227, #245, #251). 대상 하나를 빼도 걸리도록 줄 전체를 비교한다.
 TARGET_LINE = (
     "화면을 연 채로 운영체제의 동작 줄이기(`prefers-reduced-motion`)를 켜는 경우를 다룬다. "
     "기능 패널, 깊이 생각 반짝임, 전송 아이콘, 캠퍼스 배경, 답변 모드 선택 표시, 빠른 실행 링, "
-    "시연 로그인 뒤 메인 화면 전환이 같은 규칙을 따른다. "
+    "시연 로그인 뒤 메인 화면 전환, 교내 주요 사이트 캐러셀이 같은 규칙을 따른다. "
     "빠른 실행 링의 단계별 정리는 「빠른 실행 링 예약 규칙」 절의 `### 동작 줄이기`에 적는다."
 )
-# 교체 전 적용 대상 문장(#227). 교차 검토(#245): 새 문장 옆에 옛 문장을 되살려도 통과하던 문제를 막는다.
+# 교체 전 적용 대상 문장(#227, #245). 교차 검토(#245): 새 문장 옆에 옛 문장을 되살려도 통과하던 문제를 막는다.
 # 실제 문서 어디에든 이 글이 한글 음절 기준으로 남아 있으면 실패한다(마크다운 해석 없이 원문 전체를 본다).
 OLD_TARGET_SENTENCES = (
     "기능 패널, 깊이 생각 반짝임, 전송 아이콘, 캠퍼스 배경, 답변 모드 선택 표시, 빠른 실행 링이 같은 규칙을 따른다.",
+    # #251에서 캐러셀을 넣기 전 문장.
+    "기능 패널, 깊이 생각 반짝임, 전송 아이콘, 캠퍼스 배경, 답변 모드 선택 표시, 빠른 실행 링, "
+    "시연 로그인 뒤 메인 화면 전환이 같은 규칙을 따른다.",
+)
+
+# 「퀵링크 캐러셀 동작」 절(#122)의 넘김 규칙(#251). 사용자에게 보이는 동작으로 적고 스크롤 함수 이름은 쓰지 않는다.
+# 버튼 줄 바로 아래 들여쓴 이어 쓰기 줄은 원래 있던 멈출 자리 설명이라 그대로 지킨다.
+QUICKLINK_PARENT_HEADING = "## 언어별 제목 글자 그림과 교내 주요 사이트 퀵링크 캐러셀 (#122)"
+QUICKLINK_HEADING = "### 퀵링크 캐러셀 동작"
+QUICKLINK_BUTTON_LINE = (
+    "- ‹ › 원형 버튼(`.quicklink-prev`·`.quicklink-next`)을 누르면 카드 줄이 지금 보이는 폭만큼 부드럽게 넘어간다."
+)
+QUICKLINK_SNAP_LINE = (
+    "  멈출 자리는 `scroll-snap`이 카드 앞 끝에 맞춘다. CSS `scroll-behavior`는 쓰지 않고, 움직임 줄이기 설정이면 즉시 옮긴다."
+)
+QUICKLINK_RULE_LINES = (
+    QUICKLINK_BUTTON_LINE,
+    QUICKLINK_SNAP_LINE,
+    "- 로그인·메인 두 카드 줄은 넘김 상태를 따로 가진다. 한쪽 버튼을 누르거나 한쪽 넘김을 정리해도 다른 쪽 카드 줄은 그대로다.",
+    "- 넘김은 `scrollend` 신호가 오거나, 그 신호가 없는 브라우저에서 스크롤 신호가 잠시 끊기면 끝난 것으로 본다. "
+    "`scroll-snap`이 멈출 자리를 고칠 수 있어 좌표가 목적 위치와 같은지로 판단하지 않는다.",
+    "- 넘기는 도중 손가락·트랙패드·휠로 스크롤하면 손이 넘김을 이어받는다. 그 뒤 버튼과 양 끝 흐림은 손으로 옮긴 위치를 따른다.",
+    "- 넘기는 도중 동작 줄이기를 켰을 때의 정리 순서는 「접근성」의 `### 동작 줄이기 설정 변경`에 적는다.",
+)
+# 교체 전 넘김 줄(#122). 함수 이름 대신 사용자 동작으로 바꿨으므로 옛 줄이 한글 음절 기준으로 남으면 실패한다.
+OLD_QUICKLINK_SENTENCES = (
+    "‹ › 원형 버튼(`.quicklink-prev`·`.quicklink-next`)은 보이는 폭(`clientWidth`)만큼 `scrollBy`로 부드럽게 넘긴다.",
 )
 # 교차 검토로 바꾼 학사 일정 조회 조건의 옛 글(#248). 실제 코드보다 넓거나 좁아 남아 있으면 실패한다.
 OLD_PANEL_SENTENCES = (
@@ -632,13 +684,57 @@ def reduced_motion_doc_problems(notes):
         for line in PANEL_INTRO_LINES
         if not placed_once(items, spans, start + 1, section_end, line)
     ]
+    problems += [
+        f"{SECTION_HEADING!r}에 캐러셀 설명 문단 {line[:20]!r}…이 글만으로 된 문단에 한 번 있어야 한다."
+        for line in CAROUSEL_INTRO_LINES
+        if not placed_once(items, spans, start + 1, section_end, line)
+    ]
     whole = hangul(notes)
     problems += [f"교체 전 적용 대상 문장 {old[:20]!r}…이 남아 있다." for old in OLD_TARGET_SENTENCES if hangul(old) in whole]
     problems += [f"교체 전 학사 일정 조회 조건 {old[:20]!r}…이 남아 있다." for old in OLD_PANEL_SENTENCES if hangul(old) in whole]
     problems += feature_section_problems(notes)
     # 교차 검토 재현(#248): 설명 문단과 비유 줄은 줄 모양으로만 세어, 사본의 공백 하나를 줄바꿈으로 바꾸면
     # 화면에는 두 번 보이는데도 통과했다. 규칙 줄과 같은 한글 기준 중복 검사에 함께 넣는다.
-    return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE, *LOGIN_INTRO_LINES, *PANEL_INTRO_LINES))
+    return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE, *INTRO_LINES))
+
+
+def quicklink_doc_problems(notes):
+    """「퀵링크 캐러셀 동작」 절(#251)에 넘김 규칙 줄이 제자리에 한 번씩 있는지 본다.
+
+    「동작 줄이기 설정 변경」 절과 같은 도구(`classify`·`heading_index`·`placed_once`·`duplicate_problems`)를 쓴다.
+    절은 제목 다음 줄부터 단계와 상관없이 다음 제목 앞까지다. 새 `####` 절로 옮겨도 이 절의 규칙이 아니다.
+    규칙 줄 바로 아래에는 빈 줄이나 다음 `- ` 항목만 둔다(버튼 줄 아래 멈출 자리 줄은 원래 이어 쓰는 줄이다).
+    목록 항목 아래에 붙인 문단 줄은 화면에서 앞 항목에 이어 붙어 규칙 뜻을 바꾼다.
+    """
+    items = classify(notes)
+    marks = boundaries(items)
+    block = block_from(items, marks, QUICKLINK_PARENT_HEADING)
+    if block is None:
+        return [f"{QUICKLINK_PARENT_HEADING!r} 제목이 숨지 않은 줄로 한 번 있어야 한다."]
+    start = heading_index(items, QUICKLINK_HEADING)
+    if start is None:
+        return [f"{QUICKLINK_HEADING!r} 제목이 숨지 않은 줄로 한 번 있어야 한다."]
+    parent, end = block
+    if not parent < start < end:
+        return [f"{QUICKLINK_HEADING!r} 절이 {QUICKLINK_PARENT_HEADING!r} 안에 있어야 한다."]
+    section_end = min((index for index in marks if start < index < end), default=end)
+    spans = paragraph_spans(items)
+    problems = []
+    for rule in QUICKLINK_RULE_LINES:
+        if not placed_once(items, spans, start + 1, section_end, rule):
+            problems.append(f"{QUICKLINK_HEADING!r}에 규칙 줄 {rule[:30]!r}…이 글만으로 된 문단에 한 번 있어야 한다.")
+            continue
+        index = next(i for i in range(start + 1, section_end) if items[i] == (TEXT, rule))
+        following = items[index + 1][1] if index + 1 < len(items) else ""
+        allowed = following == QUICKLINK_SNAP_LINE if rule == QUICKLINK_BUTTON_LINE else False
+        if not (allowed or is_blank(following) or following.startswith("- ")):
+            problems.append(f"{QUICKLINK_HEADING!r} 규칙 줄 {rule[:20]!r}… 바로 아래에 이어 붙은 줄이 있다: {following[:20]!r}")
+    snap = [i for i in range(start + 1, section_end) if items[i] == (TEXT, QUICKLINK_SNAP_LINE)]
+    if len(snap) == 1 and items[snap[0] - 1] != (TEXT, QUICKLINK_BUTTON_LINE):
+        problems.append(f"{QUICKLINK_HEADING!r}의 멈출 자리 줄은 버튼 줄 바로 아래에 있어야 한다.")
+    whole = hangul(notes)
+    problems += [f"교체 전 넘김 줄 {old[:20]!r}…이 남아 있다." for old in OLD_QUICKLINK_SENTENCES if hangul(old) in whole]
+    return problems + duplicate_problems(items, QUICKLINK_RULE_LINES)
 
 
 def placed_once(items, spans, first, last, wanted):
@@ -879,8 +975,23 @@ class ReducedMotionDocTest(unittest.TestCase):
             "로그인 세대가 바뀐 뒤 설정을 켜면 아무것도 바꾸지 않는다": "로그인 세대가 바뀐 뒤 설정을 켜도 메인 화면을 표시한다",
             "저장된 세션 복원은 기존대로 메인 화면을 바로 표시하고": "저장된 세션 복원도 축하 대기를 거쳐 메인 화면을 표시하고",
             "껐다가 다시 켜면 첫 규칙대로 메인 화면을 바로 표시한다": "껐다가 다시 켜도 축하 대기가 끝날 때까지 로그인 화면을 둔다",
-            # 적용 대상에서 로그인 전환을 빼면 이 절이 다루는 범위가 줄어든다.
-            "빠른 실행 링, 시연 로그인 뒤 메인 화면 전환이 같은 규칙을": "빠른 실행 링이 같은 규칙을",
+            # 적용 대상에서 로그인 전환이나 캐러셀(#251)을 빼면 이 절이 다루는 범위가 줄어든다.
+            "빠른 실행 링, 시연 로그인 뒤 메인 화면 전환, 교내": "빠른 실행 링, 교내",
+            "메인 화면 전환, 교내 주요 사이트 캐러셀이 같은 규칙을": "메인 화면 전환이 같은 규칙을",
+            # 교내 주요 사이트 캐러셀 넘김(#251)
+            "카드 줄을 즉시 한 번 옮긴다": "카드 줄을 끝까지 부드럽게 넘긴다",
+            "연달아 누르면 마지막에 정한 값을 쓴다": "연달아 누르면 처음에 정한 값을 쓴다",
+            "`0`부터 `scrollWidth - clientWidth`까지로 자른 값이고": "범위를 자르지 않은 값이고",
+            "옮긴 뒤 실제 `scrollLeft`로": "옮긴 뒤 목적 위치 값으로",
+            "`data-at-start`·`data-at-end`를 바로 다시 정해": "`data-at-start`·`data-at-end`를 다음 스크롤 신호 때 정해",
+            "다른 쪽 카드 줄은 움직이지 않는다": "다른 쪽 카드 줄도 함께 옮긴다",
+            "카드 줄을 즉시 옮기고 목적 위치를 남기지 않는다": "카드 줄을 즉시 옮기고 목적 위치를 남겨 둔다",
+            "넘김을 다시 시작하지 않고": "넘김을 처음부터 다시 시작하고",
+            "늦게 온 스크롤 신호로는 버튼 상태만 다시 잰다": "늦게 온 스크롤 신호로도 카드 줄을 다시 옮긴다",
+            "설정을 켜도 카드 줄을 더 옮기지 않고": "설정을 켜면 목적 위치로 다시 옮기고",
+            "버튼과 흐림은 손으로 옮긴 위치를 따른다": "버튼과 흐림은 목적 위치를 따른다",
+            "넘김(#251)도 이 처리기에서 끝낸다": "넘김(#251)은 이 처리기에서 끝내지 않는다",
+            "멈출 자리에 바로 세우는 셈이다": "끝까지 굴러가길 기다리는 셈이다",
             # 기능 패널 열기·닫기(#248)
             "카드 목록을 숨기며 대상 패널을 보이고": "카드 목록과 대상 패널을 함께 보이고",
             "`aria-expanded`를 `true`로 둔다": "`aria-expanded`를 `false`로 둔다",
@@ -929,8 +1040,47 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "비유 줄 아래 옛 문단": self.replaced(analogy, f"{analogy}\n{old_paragraph}\n"),
                 "다른 절에 옛 문장": self.replaced(demo, f"{demo}\n{OLD_TARGET_SENTENCES[0]}\n"),
                 "새 문장 대신 옛 문단": self.replaced(f"{TARGET_LINE}\n", f"{old_paragraph}\n"),
+                # #251: 캐러셀을 넣기 전 문장을 되살리거나 새 문장 대신 쓴다.
+                "다른 절에 #245 문장": self.replaced(demo, f"{demo}\n{OLD_TARGET_SENTENCES[1]}\n"),
+                "새 문장 대신 #245 문단": self.replaced(
+                    f"{TARGET_LINE}\n", f"{first}. {OLD_TARGET_SENTENCES[1]} {rest.split('. ', 1)[1]}\n"
+                ),
             }
         )
+
+    def test_carousel_intro_missing_moved_or_hidden_fails(self):
+        # #251 설명 문단을 지우거나 겹치거나, 퀵링크 절·다른 절로 옮기거나, 주석·코드 블록으로 감싸면 실패한다.
+        intro = "".join(f"{line}\n" for line in CAROUSEL_INTRO_LINES)
+        removed = self.replaced(intro, "")
+        cases = {
+            "문단 통째 삭제": removed,
+            "배경 줄만 삭제": self.replaced(f"{CAROUSEL_INTRO_LINES[0]}\n", ""),
+            "비유 줄만 삭제": self.replaced(f"{CAROUSEL_INTRO_LINES[1]}\n", ""),
+            "배경 줄 중복": self.replaced(
+                f"{CAROUSEL_INTRO_LINES[0]}\n", f"{CAROUSEL_INTRO_LINES[0]}\n{CAROUSEL_INTRO_LINES[0]}\n"
+            ),
+            "주석으로 숨김": self.replaced(intro, f"<!--\n{intro}-->\n"),
+            "코드 블록으로 숨김": self.replaced(intro, f"```text\n{intro}```\n"),
+        }
+        for target in (f"{QUICKLINK_HEADING}\n", "## 시연 화면 검증 기록 (2026-11-14)\n"):
+            self.assertEqual(removed.count(target), 1, target)
+            cases[f"{target.strip()} 절로 이동"] = removed.replace(target, f"{target}\n{intro}", 1)
+        self.assert_all_fail(cases)
+
+    def test_carousel_rule_moved_or_hidden_fails(self):
+        # #251 규칙 줄을 퀵링크 절로 옮기거나, 지우거나, 겹치거나, HTML 주석·코드 블록으로 감싸면 이 절의 규칙이 아니다.
+        cases = {}
+        for rule in CAROUSEL_RULE_LINES:
+            removed = self.replaced(f"{rule}\n", "")
+            for target in (f"{QUICKLINK_HEADING}\n", "### 카드 주소\n"):
+                self.assertEqual(removed.count(target), 1, target)
+                cases[f"{target.strip()} 절로 이동 {rule[:16]}"] = removed.replace(target, f"{target}\n{rule}\n", 1)
+            cases[f"삭제 {rule[:16]}"] = removed
+            cases[f"중복 {rule[:16]}"] = self.replaced(f"{rule}\n", f"{rule}\n{rule}\n")
+            cases[f"주석 {rule[:16]}"] = self.replaced(f"{rule}\n", f"<!-- {rule} -->\n")
+            cases[f"여러 줄 주석 {rule[:16]}"] = self.replaced(f"{rule}\n", f"<!--\n{rule}\n-->\n")
+            cases[f"코드 블록 {rule[:16]}"] = self.replaced(f"{rule}\n", f"```text\n{rule}\n```\n")
+        self.assert_all_fail(cases)
 
     def test_login_intro_missing_moved_or_flipped_fails(self):
         # 교차 검토 재현(#245): 설명 문단만 지우고 규칙 일곱 줄을 남겨도 통과했다.
@@ -984,10 +1134,10 @@ class ReducedMotionDocTest(unittest.TestCase):
     def test_intro_copy_with_line_break_fails(self):
         # 최신 교차 검토 재현(#248): 설명이나 비유 줄을 같은 절에 복사하고 사본의 첫 공백을 줄바꿈으로 바꾼다.
         # 다른 절에 복사한 경우와 줄 모양 그대로 복사한 경우도 함께 본다.
-        end_of_section = f"{PANEL_RULE_LINES[-1]}\n"
+        end_of_section = f"{CAROUSEL_RULE_LINES[-1]}\n"
         demo = "## 시연 화면 검증 기록 (2026-11-14)\n"
         cases = {}
-        for line in (*LOGIN_INTRO_LINES, *PANEL_INTRO_LINES):
+        for line in INTRO_LINES:
             broken = line.replace(" ", "\n", 1)
             cases[f"같은 절 줄바꿈 사본 {line[:12]}"] = self.replaced(end_of_section, f"{end_of_section}\n{broken}\n")
             cases[f"같은 절 그대로 사본 {line[:12]}"] = self.replaced(end_of_section, f"{end_of_section}\n{line}\n")
@@ -1307,6 +1457,84 @@ class ReducedMotionDocTest(unittest.TestCase):
         for case, modified in cases.items():
             with self.subTest(case=case):
                 self.assertTrue(chat_view_link_problems(modified))
+
+    # --- 퀵링크 캐러셀 절(#251) ------------------------------------------------------------------
+
+    def assert_quicklink_fail(self, cases):
+        for case, modified in cases.items():
+            with self.subTest(case=case):
+                self.assertNotEqual(modified, self.notes)
+                self.assertTrue(quicklink_doc_problems(modified))
+
+    def test_quicklink_section_follows_agreed_rules(self):
+        self.assertEqual(quicklink_doc_problems(self.notes), [])
+        for newline in ("\r\n", "\r"):
+            with self.subTest(newline=repr(newline)):
+                self.assertEqual(quicklink_doc_problems(self.notes.replace("\n", newline)), [])
+
+    def test_quicklink_rule_missing_duplicated_moved_or_hidden_fails(self):
+        demo = "## 시연 화면 검증 기록 (2026-11-14)\n"
+        cases = {}
+        for rule in QUICKLINK_RULE_LINES:
+            removed = self.replaced(f"{rule}\n", "")
+            for target in ("### 카드 주소\n", "### 검사와 브라우저에서 볼 것\n", demo):
+                self.assertEqual(removed.count(target), 1, target)
+                cases[f"{target.strip()} 절로 이동 {rule[:16]}"] = removed.replace(target, f"{target}\n{rule}\n", 1)
+            cases[f"삭제 {rule[:16]}"] = removed
+            cases[f"중복 {rule[:16]}"] = self.replaced(f"{rule}\n", f"{rule}\n{rule}\n")
+            cases[f"다른 절에 사본 {rule[:16]}"] = self.replaced(demo, f"{demo}\n{rule.strip()}\n")
+            cases[f"주석 {rule[:16]}"] = self.replaced(f"{rule}\n", f"<!-- {rule} -->\n")
+            cases[f"여러 줄 주석 {rule[:16]}"] = self.replaced(f"{rule}\n", f"<!--\n{rule}\n-->\n")
+            cases[f"코드 블록 {rule[:16]}"] = self.replaced(f"{rule}\n", f"```text\n{rule}\n```\n")
+            # 규칙 줄 바로 위에 새 소제목을 끼우면 그 줄부터 새 절이다.
+            cases[f"새 소제목 아래 {rule[:16]}"] = self.replaced(f"{rule}\n", f"\n#### 넘김 규칙\n\n{rule}\n")
+            # 목록 항목 아래 붙인 문단 줄은 앞 항목에 이어 붙어 뜻을 바꾼다.
+            cases[f"이어 붙은 줄 {rule[:16]}"] = self.replaced(f"{rule}\n", f"{rule}\n하지만 예외로 다시 넘긴다.\n")
+        self.assert_quicklink_fail(cases)
+
+    def test_quicklink_rule_flipped_or_old_line_fails(self):
+        old = f"- {OLD_QUICKLINK_SENTENCES[0]}"
+        flips = {
+            "지금 보이는 폭만큼 부드럽게 넘어간다": "카드 한 장만큼 부드럽게 넘어간다",
+            "움직임 줄이기 설정이면 즉시 옮긴다": "움직임 줄이기 설정이어도 부드럽게 넘긴다",
+            "넘김 상태를 따로 가진다": "넘김 상태를 함께 쓴다",
+            "다른 쪽 카드 줄은 그대로다": "다른 쪽 카드 줄도 함께 넘어간다",
+            "스크롤 신호가 잠시 끊기면 끝난 것으로 본다": "넘김이 끝날 때까지 기다린다",
+            "좌표가 목적 위치와 같은지로 판단하지 않는다": "좌표가 목적 위치와 같을 때만 끝난 것으로 본다",
+            "손이 넘김을 이어받는다": "넘김이 손을 무시하고 끝까지 간다",
+            "손으로 옮긴 위치를 따른다.\n- 넘기는": "목적 위치를 따른다.\n- 넘기는",
+        }
+        cases = {f"뜻 바꿈 {before[:16]}": self.replaced(before, after) for before, after in flips.items()}
+        cases["새 줄 대신 옛 넘김 줄"] = self.replaced(f"{QUICKLINK_BUTTON_LINE}\n", f"{old}\n")
+        cases["새 줄 옆 옛 넘김 줄"] = self.replaced(f"{QUICKLINK_BUTTON_LINE}\n", f"{old}\n\n{QUICKLINK_BUTTON_LINE}\n")
+        cases["다른 절에 옛 넘김 줄"] = self.replaced(
+            "## 시연 화면 검증 기록 (2026-11-14)\n", f"## 시연 화면 검증 기록 (2026-11-14)\n\n{old}\n"
+        )
+        # 멈출 자리 줄을 버튼 줄에서 떼어 같은 절의 다른 항목 아래로 옮긴다.
+        detached = self.replaced(f"{QUICKLINK_SNAP_LINE}\n", "")
+        tail = f"{QUICKLINK_RULE_LINES[-1]}\n"
+        cases["멈출 자리 줄을 떼어 냄"] = detached.replace(tail, f"{tail}\n{QUICKLINK_SNAP_LINE}\n", 1)
+        self.assert_quicklink_fail(cases)
+
+    def test_quicklink_heading_missing_or_moved_fails(self):
+        start = self.notes.index(f"{QUICKLINK_HEADING}\n")
+        end = self.notes.index("\n### ", start + 1)
+        section = self.notes[start : end + 1]
+        removed = self.replaced(section, "")
+        self.assert_quicklink_fail(
+            {
+                "제목 삭제": self.replaced(f"{QUICKLINK_HEADING}\n", ""),
+                "제목 바뀜": self.replaced(f"{QUICKLINK_HEADING}\n", "### 캐러셀\n"),
+                "제목 중복": self.replaced(f"{QUICKLINK_HEADING}\n", f"{QUICKLINK_HEADING}\n\n{QUICKLINK_HEADING}\n"),
+                "제목 주석": self.replaced(f"{QUICKLINK_HEADING}\n", f"<!-- {QUICKLINK_HEADING} -->\n"),
+                "제목 네 칸 들여씀": self.replaced(f"{QUICKLINK_HEADING}\n", f"    {QUICKLINK_HEADING}\n"),
+                "상위 제목 바뀜": self.replaced(f"{QUICKLINK_PARENT_HEADING}\n", "## 퀵링크\n"),
+                "다른 상위 절 끼움": self.replaced(f"{QUICKLINK_HEADING}\n", f"## 다른 절\n\n{QUICKLINK_HEADING}\n"),
+                "절 통째 주석": self.replaced(section, f"<!--\n{section}-->\n"),
+                "절 통째 코드 블록": self.replaced(section, f"```text\n{section}```\n"),
+                "문서 끝으로 이동": f"{removed.rstrip()}\n\n{section}",
+            }
+        )
 
 
 if __name__ == "__main__":
