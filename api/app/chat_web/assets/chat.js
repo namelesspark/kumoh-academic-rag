@@ -110,6 +110,24 @@ const uiText = {
     "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월": "January February March April May June July August September October November December",
     "{year}년 {month}": "{month} {year}",
     "{month} {day}일": "{month} {day}",
+    "내 BISKIT {current}/{required}점 · {shortfall}점 부족": "My BISKIT {current}/{required} pts · {shortfall} pts short",
+    "BISKIT 추천 · {shortfall}점 부족": "BISKIT picks · {shortfall} pts short",
+    "목록 확인 {date}": "List checked {date}",
+    "접수 상태와 정원은 공식 페이지에서 확인": "Check the official page for status and capacity",
+    "신청 {date}까지": "Apply by {date}",
+    "신청 마감 확인 필요": "Check the deadline",
+    "행사 {date}": "Event {date}",
+    "대상 확인 필요": "Check eligibility",
+    "마감 시각 확인 필요": "Check closing time",
+    "마일리지 {points}점": "Mileage {points} pts",
+    "공식 공지 보기": "View official notice",
+    "공식 공지 확인 필요": "Check the official notice",
+    "신청 페이지 열기": "Open application page",
+    "BISKIT 로그인 필요": "BISKIT login required",
+    "BISKIT 로그인 후 프로그램명으로 검색": "Log in to BISKIT and search by program name",
+    "지금 신청할 수 있는 프로그램을 확인하지 못했어요": "We couldn't find programs open for application right now",
+    "BISKIT 열기": "Open BISKIT",
+    "교내 비교과 시스템": "campus extracurricular system",
     "{month} {day}일 일정": "Events for {month} {day}",
     "고른 날에 일정이 없어요.": "No events on this date.",
     "+{count}개": "+{count} more",
@@ -352,6 +370,24 @@ const uiText = {
     "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월": "1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月",
     "{year}년 {month}": "{year}年{month}",
     "{month} {day}일": "{month}{day}日",
+    "내 BISKIT {current}/{required}점 · {shortfall}점 부족": "我的 BISKIT {current}/{required}分 · 差{shortfall}分",
+    "BISKIT 추천 · {shortfall}점 부족": "BISKIT 推荐 · 差{shortfall}分",
+    "목록 확인 {date}": "列表确认于{date}",
+    "접수 상태와 정원은 공식 페이지에서 확인": "报名状态和名额请在官方页面确认",
+    "신청 {date}까지": "{date}前报名",
+    "신청 마감 확인 필요": "需确认报名截止",
+    "행사 {date}": "活动 {date}",
+    "대상 확인 필요": "需确认对象",
+    "마감 시각 확인 필요": "需确认截止时间",
+    "마일리지 {points}점": "里程 {points}分",
+    "공식 공지 보기": "查看官方公告",
+    "공식 공지 확인 필요": "需确认官方公告",
+    "신청 페이지 열기": "打开报名页面",
+    "BISKIT 로그인 필요": "需登录 BISKIT",
+    "BISKIT 로그인 후 프로그램명으로 검색": "登录 BISKIT 后按项目名称搜索",
+    "지금 신청할 수 있는 프로그램을 확인하지 못했어요": "暂未找到可报名的项目",
+    "BISKIT 열기": "打开 BISKIT",
+    "교내 비교과 시스템": "校内课外活动系统",
     "{month} {day}일 일정": "{month}{day}日的日程",
     "고른 날에 일정이 없어요.": "所选日期没有日程。",
     "+{count}개": "+{count}项",
@@ -2094,10 +2130,22 @@ function dateNode(value, withYear) {
   return node;
 }
 
-// 점수는 서버가 공개됐다고 표시한 양의 정수만 적는다. 더하거나 부족 점수와 견주지 않는다.
+function appendBiskitDate(parent, message, value, withYear) {
+  const date = calendarDate(value);
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  const node = valid
+    ? element("time", null, calendarDateLabel(date, "{month} {day}일", withYear))
+    : element("span", null, value);
+  if (valid) node.dateTime = value;
+  const [before, after] = t(message).split("{date}");
+  parent.append(document.createTextNode(before), node, document.createTextNode(after));
+}
+
+// 서버가 공개했다고 표시한 양의 정수만 적는다.
 function mileageText(program) {
   const points = program.mileage_points;
-  if (program.mileage_status === "published" && Number.isInteger(points) && points > 0) return `마일리지 ${points}점`;
+  if (program.mileage_status === "published" && Number.isInteger(points) && points > 0) return t("마일리지 {points}점", { points });
   return null;
 }
 
@@ -2116,12 +2164,15 @@ function biskitProgram(program) {
   if (audience) when.append(document.createTextNode(`${audience} · `));
   const applyUntil = shownText(program.apply_until);
   if (applyUntil) {
-    when.append(document.createTextNode("신청 "), dateNode(applyUntil, false), document.createTextNode("까지"));
+    appendBiskitDate(when, "신청 {date}까지", applyUntil, false);
   } else {
-    when.append(document.createTextNode("신청 마감 확인 필요"));
+    when.append(document.createTextNode(t("신청 마감 확인 필요")));
   }
   const eventOn = shownText(program.event_on);
-  if (eventOn) when.append(document.createTextNode(" · 행사 "), dateNode(eventOn, true));
+  if (eventOn) {
+    when.append(document.createTextNode(" · "));
+    appendBiskitDate(when, "행사 {date}", eventOn, true);
+  }
 
   const card = element("li", "program");
   card.append(element("h4", null, title), when);
@@ -2132,7 +2183,7 @@ function biskitProgram(program) {
   if (program.deadline_status !== "open") checks.push("마감 시각 확인 필요");
   if (checks.length) {
     const line = element("p", "checks");
-    for (const check of checks) line.append(element("span", "badge needs-check", check));
+    for (const check of checks) line.append(element("span", "badge needs-check", t(check)));
     card.append(line);
   }
   const mileage = mileageText(program);
@@ -2140,13 +2191,13 @@ function biskitProgram(program) {
 
   const links = element("div", "links");
   links.append(
-    sourceLink(program.notice_url, "공식 공지 보기", title) ?? element("span", "hint", "공식 공지 확인 필요"),
+    sourceLink(program.notice_url, t("공식 공지 보기"), title) ?? element("span", "hint", t("공식 공지 확인 필요")),
   );
-  const application = sourceLink(program.application_url, "신청 페이지 열기", title);
+  const application = sourceLink(program.application_url, t("신청 페이지 열기"), title);
   // 신청 주소가 로그인 화면을 거치는 경로일 수 있으므로, 링크가 있어도 로그인 필요를 눈에 보이게 적는다.
   if (application) links.append(application);
   if (program.login_required) {
-    links.append(element("span", "hint", application ? "BISKIT 로그인 필요" : "BISKIT 로그인 후 프로그램명으로 검색"));
+    links.append(element("span", "hint", t(application ? "BISKIT 로그인 필요" : "BISKIT 로그인 후 프로그램명으로 검색")));
   }
   card.append(links);
   return card;
@@ -2167,15 +2218,16 @@ function biskitRecommendations(recommendation, items) {
     const current = points(row?.current), required = points(row?.required);
     const verified = Number.isSafeInteger(current) && Number.isSafeInteger(required) && required - current === shortfall;
     section.append(element("h3", null, verified
-      ? `내 BISKIT ${current}/${required}점 · ${shortfall}점 부족`
-      : `BISKIT 추천 · ${shortfall}점 부족`));
+      ? t("내 BISKIT {current}/{required}점 · {shortfall}점 부족", { current, required, shortfall })
+      : t("BISKIT 추천 · {shortfall}점 부족", { shortfall })));
 
     const listed = element("p", "source");
     const listedOn = shownText(recommendation.listed_on);
     if (listedOn) {
-      listed.append(document.createTextNode("목록 확인 "), dateNode(listedOn, true), document.createTextNode(" · "));
+      appendBiskitDate(listed, "목록 확인 {date}", listedOn, true);
+      listed.append(document.createTextNode(" · "));
     }
-    listed.append(document.createTextNode("접수 상태와 정원은 공식 페이지에서 확인"));
+    listed.append(document.createTextNode(t("접수 상태와 정원은 공식 페이지에서 확인")));
     section.append(listed);
 
     if (recommendation.programs.length) {
@@ -2183,10 +2235,10 @@ function biskitRecommendations(recommendation, items) {
       for (const program of recommendation.programs) list.append(biskitProgram(program));
       section.append(list);
     } else {
-      section.append(element("p", "none", "지금 신청할 수 있는 프로그램을 확인하지 못했어요"));
+      section.append(element("p", "none", t("지금 신청할 수 있는 프로그램을 확인하지 못했어요")));
     }
 
-    const portal = sourceLink(recommendation.portal_url, "BISKIT 열기", "교내 비교과 시스템");
+    const portal = sourceLink(recommendation.portal_url, t("BISKIT 열기"), t("교내 비교과 시스템"));
     if (portal) section.append(portal);
     return section;
   } catch {
