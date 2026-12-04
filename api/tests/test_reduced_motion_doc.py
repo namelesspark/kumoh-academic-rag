@@ -123,8 +123,11 @@ PANEL_RULE_LINES = (
     # 교차 검토(#248): 조회 여부는 공유 요청 잠금(`busy`, `setBusy`·`whileBusy`)으로만 갈린다. 대화별 대기
     # (`record.pending`)인 채팅 답변 중에는 조회가 나간다. 조건을 말로 풀지 않고 코드 이름으로 적는다.
     "- 학사 일정 패널을 여는 도중 설정을 켜도 일정 조회는 겹쳐 나가지 않는다. "
-    "여러 기능이 함께 쓰는 요청 잠금(`setBusy`·`whileBusy`)이 풀려 있으면 한 번 조회하고, 걸려 있으면 조회하지 않고 "
-    "`다시 시도` 안내를 보이며, 대화별로 기다리는 채팅 답변은 이 잠금에 들지 않는다.",
+    "조회 여부는 패널 화면을 처음 적용하는 순간에 한 번만 정한다. "
+    "그때 여러 기능이 함께 쓰는 요청 잠금(`setBusy`·`whileBusy`)이 풀려 있으면 조회를 시작하고, "
+    "걸려 있으면 조회하지 않고 `다시 시도` 안내를 보인다. "
+    "화면을 이미 적용한 뒤 설정을 켜면 잠금을 다시 보지 않아 진행 중인 조회 안내가 그대로 남는다. "
+    "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않는다.",
     "- 두 경우 모두 화면을 먼저 적용하고 `data-feature-direction`과 `data-morph`를 지운 뒤 `skipTransition()`을 부르고, "
     "보관한 전환 객체를 비운다.",
     "- 늦게 온 패널 DOM 콜백과 `ready`·`updateCallbackDone`·`finished`의 완료나 거부는 패널 순번(`panelChange`)과 "
@@ -172,17 +175,31 @@ OLD_PANEL_SENTENCES = (
     "다른 요청 중에 열면 안내와 `다시 시도`만 보여 주고",
 )
 
-# 학사 일정 규칙이 기대는 코드 사실(#248 교차 검토). 문서가 적은 잠금 이름과 조건이 스크립트의 해당 함수 안에
-# 있는지 본다. 파일 전체에서 찾으면 다른 함수의 같은 글로 통과하므로, 함수마다 본문을 잘라 그 안에서만 찾는다.
+# 학사 일정 규칙이 기대는 코드 사실(#248 교차 검토). 문서가 적은 잠금 이름·조건·시점이 스크립트의 해당 함수 안에
+# 그대로 있는지 본다. 파일 전체에서 찾으면 다른 함수의 같은 글로 통과하므로, 함수마다 본문을 잘라 그 안에서만 찾는다.
+# 교차 검토 재현(#248): 조각만 찾던 검사는 같은 줄 앞에 조건을 붙여도(`if (busy) await whileBusy(`) 통과했다.
+# 그래서 조각 대신 기대하는 줄을 앞뒤 공백만 떼고 통째로, 이어진 순서대로 비교한다. 줄 하나라도 바뀌면 실패한다.
 CHAT_JS = Path(__file__).resolve().parents[1] / "app" / "chat_web" / "assets" / "chat.js"
-# {함수 머리: 그 본문에 이 순서대로 있어야 할 조각}
+# {함수 머리: 그 본문에 이 순서대로 있어야 할 줄 묶음}. 묶음 안의 줄은 사이에 다른 줄 없이 이어져야 한다.
 LOCK_FACTS = {
-    "function setBusy(": ("busy = pending;",),  # 공유 요청 잠금을 거는 함수
-    "async function whileBusy(": ("setBusy(true, message);",),  # 잠금을 걸고 일을 돌리는 함수
-    # 패널 조회는 잠금이 걸려 있으면 재시도 안내를 그리고 돌아가며, 그 뒤에야 잠금을 걸고 조회한다.
-    "async function loadFeaturePanel(": ("if (busy) {", "failureBox(", "return;", "await whileBusy("),
+    "function setBusy(": ("busy = pending;",),  # 공유 요청 잠금 값을 세운다
+    "async function whileBusy(": ("setBusy(true, message);\ntry {\nawait work();",),  # 잠금을 걸고 일을 돌린다
+    # 잠금 확인 시점: 패널 화면을 처음 적용할 때 한 번만 조회 함수를 부른다(이미 적용했으면 돌아간다).
+    "function changeFeature(": (
+        "const apply = () => {\nif (change !== panelChange || applied) return;\napplied = true;",
+        'if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);',
+    ),
+    # 잠금이 걸려 있으면 재시도 안내를 그리고 돌아가고, 풀려 있으면 곧바로 잠금을 걸고 조회를 시작한다.
+    "async function loadFeaturePanel(": (
+        "if (busy) {\n"
+        'content.replaceChildren(failureBox("다른 요청을 마친 뒤 다시 시도해 주세요.", retry));\n'
+        "return;\n"
+        "}\n"
+        'content.replaceChildren(element("p", "hint", t("안내를 찾는 중이에요…")));\n'
+        'await whileBusy("안내를 찾는 중…", async () => {',
+    ),
     # 대화가 있는 채팅 답변은 대화별 대기만 세우고, 대화가 없을 때만 공유 잠금을 건다.
-    "async function ask(": ("if (record) record.pending = true;\n  else setBusy(true);",),
+    "async function ask(": ("if (record) record.pending = true;\nelse setBusy(true);",),
 }
 
 
@@ -195,21 +212,31 @@ def function_body(script, header):
     return script[starts[0] : end + 2] if end >= 0 else None
 
 
+def find_run(lines, wanted, start):
+    """`lines[start:]`에서 `wanted` 줄들이 이어져 나오는 첫 위치. 없으면 -1."""
+    for index in range(start, len(lines) - len(wanted) + 1):
+        if lines[index : index + len(wanted)] == wanted:
+            return index
+    return -1
+
+
 def lock_problems(script):
-    """`LOCK_FACTS`의 조각이 각 함수 본문 안에 적힌 순서대로 있는지 본다."""
+    """`LOCK_FACTS`의 줄 묶음이 각 함수 본문 안에 적힌 순서대로, 묶음마다 줄이 이어진 채 그대로 있는지 본다."""
     problems = []
-    for header, pieces in LOCK_FACTS.items():
+    for header, blocks in LOCK_FACTS.items():
         body = function_body(script, header)
         if body is None:
             problems.append(f"{header!r} 함수가 줄 맨 앞에 한 번 있어야 한다.")
             continue
+        lines = [line.strip() for line in body.split("\n")]
         cursor = 0
-        for piece in pieces:
-            found = body.find(piece, cursor)
+        for block in blocks:
+            wanted = [line.strip() for line in block.split("\n")]
+            found = find_run(lines, wanted, cursor)
             if found < 0:
-                problems.append(f"{header!r} 본문에 {piece!r}이(가) 앞 조각 뒤에 있어야 한다.")
+                problems.append(f"{header!r} 본문에 {wanted[0]!r}부터의 줄 {len(wanted)}개가 앞 묶음 뒤에 그대로 있어야 한다.")
                 break
-            cursor = found + len(piece)
+            cursor = found + len(wanted)
     return problems
 
 # 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
@@ -892,9 +919,12 @@ class ReducedMotionDocTest(unittest.TestCase):
             "닫기면 눌렀던 카드로 한 번만 옮기고": "닫기면 눌렀던 카드로 두 번 옮기고",
             "초점 없이 연 패널에서는 옮기지 않는다": "초점 없이 연 패널에서도 제목으로 옮긴다",
             "일정 조회는 겹쳐 나가지 않는다": "일정 조회를 한 번 더 보낸다",
-            "풀려 있으면 한 번 조회하고": "풀려 있어도 조회하지 않고",
+            "풀려 있으면 조회를 시작하고": "풀려 있어도 조회하지 않고",
             "걸려 있으면 조회하지 않고": "걸려 있어도 조회하고",
-            "`다시 시도` 안내를 보이며": "안내 없이 빈 패널을 두며",
+            "`다시 시도` 안내를 보인다": "안내 없이 빈 패널을 둔다",
+            # 교차 검토 재현(#248): 잠금은 패널 화면을 처음 적용할 때만 확인한다. 시점을 바꾸면 실제 동작과 어긋난다.
+            "패널 화면을 처음 적용하는 순간에 한 번만 정한다": "설정을 켤 때마다 다시 정한다",
+            "잠금을 다시 보지 않아 진행 중인 조회 안내가 그대로 남는다": "잠금을 다시 보고 조회를 한 번 더 시작한다",
             # 교차 검토 재현(#248): 조건을 「다른 요청이 진행 중이면」처럼 넓히면 채팅 답변 대기 중에도 조회가 나가는 실제 동작과 어긋난다.
             "여러 기능이 함께 쓰는 요청 잠금(`setBusy`·`whileBusy`)이 풀려 있으면": "다른 요청이 없으면",
             "대화별로 기다리는 채팅 답변은 이 잠금에 들지 않는다": "채팅 답변을 기다리는 동안에도 잠금이 걸린다",
@@ -1018,6 +1048,19 @@ class ReducedMotionDocTest(unittest.TestCase):
                 "async function ask(", "if (record) record.pending = true;\n  else setBusy(true);", "setBusy(true);"
             ),
             "잠금 값을 세우지 않음": changed_in("function setBusy(", "busy = pending;", "void pending;"),
+            # 최신 교차 검토 재현(#248): 조회 호출 앞에 조건을 붙이면 잠금이 풀려 있을 때 조회를 건너뛴다.
+            "조회 호출 앞에 조건": changed_in(
+                "async function loadFeaturePanel(", "await whileBusy(", "if (busy) await whileBusy("
+            ),
+            "잠금 확인과 조회 사이에 다른 줄": changed_in(
+                "async function loadFeaturePanel(", "    return;\n  }\n", "    return;\n  }\n  if (busy) return;\n"
+            ),
+            # 잠금 확인 시점: 화면을 적용할 때마다 다시 조회하거나, 조회 호출에 조건을 더하면 실패한다.
+            "적용 여부 표시 삭제": changed_in("function changeFeature(", "    applied = true;\n", ""),
+            "조회 호출에 잠금 조건 더함": changed_in(
+                "function changeFeature(", "void loadFeaturePanel(panel, change);", "if (!busy) void loadFeaturePanel(panel, change);"
+            ),
+            "잠금 건 뒤 일을 기다리지 않음": changed_in("async function whileBusy(", "await work();", "void work();"),
         }
         for case, modified in cases.items():
             with self.subTest(case=case):
