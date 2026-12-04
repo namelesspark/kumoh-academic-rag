@@ -4,6 +4,11 @@
 44px 원형 테마 버튼과 메뉴 안에서만 보이는 테마 이름, 현재 값을 읽는 aria-label, 두 바닥의 전폭과 캐러셀 1072px 상한을 본다.
 화면을 고치는 사람이 옛 문장(사진 위 오른쪽 위 알약, 480px 이하에서만 숨기는 테마 글자)을 보고 예전 배치로 되돌리지 않게 한다.
 
+옛 규칙은 금지 낱말 목록으로 막지 않는다. 같은 뜻을 다른 낱말로 쓸 방법은 끝이 없어서, 교차 검토에서 세 번 연달아
+「우상단」「480px를 넘지 않을 때」「480px를 초과하는 화면에서만」 같은 표현이 빠져나갔다. 대신 주제 문장 허용 목록을 쓴다.
+출입 명단과 같다. 테마 버튼을 화면 폭과 함께 말하는 문장, 로그인 언어 버튼을 말하는 문장은 아래 명단에 글자 그대로 있어야 한다.
+명단에 없는 주제 문장은 무슨 낱말을 썼든 실패다. 이런 문장을 새로 쓰면 명단도 함께 고친다.
+
 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. 화면 코드는 읽지 않는다.
 
 실행(저장소 루트):
@@ -54,8 +59,8 @@ UPDATED_ELSEWHERE = (
     "두 바닥(`#login-site-footer`, `#main-site-footer`)은 화면 폭 전체를 채우고 화면 아래에 사진 틈이나 남색 띠를 남기지 않는다(#260, 위 「첫 화면 정리」).",
 )
 
-# 예전 배치 문장. 문서 어디에도 남으면 안 된다.
-OLD_SENTENCES = (
+# 예전 배치 문장의 조각. 문서 어디에도 남으면 안 된다. 주제 문장 명단이 놓치는 문장(언어 버튼 낱말이 없는 위치 문장, 바닥 바탕)도 여기서 본다.
+OLD_FRAGMENTS = (
     "로그인 화면 오른쪽 위",
     "오른쪽 위 알약",
     "오른쪽 위 언어 알약",
@@ -64,25 +69,47 @@ OLD_SENTENCES = (
     "테마 버튼은 아이콘과 꺾쇠만 보이고 이름은 낭독기용으로 둔다",
     "390px에서 테마 버튼과 언어 버튼의 겹침",
     "`main.layout` 안의 `#main-site-footer`까지 판을 이어",
-    # 바닥 바탕은 메인 불투명·로그인 반투명으로 나뉜다(교차 검토 지적). 두 바닥이 말풍선 면을 함께 쓴다는 옛 설명.
     "바닥은 판 위에 말풍선과 같은 반투명 면",
     "말풍선·카드·패널·바닥·상태 줄",
 )
 
-# 옛 규칙 두 가지는 고정 문구만으로는 못 잡는다(교차 검토 지적: 낱말을 바꿔 넣으면 통과했다). 그래서 문장 단위로 본다.
-# 1) 테마 이름을 화면 폭에 따라 숨긴다: 한 문장에 「테마」, 폭을 가리키는 말, 가리는 동사가 함께 있다.
-#    폭은 숫자 px 전부를 본다. 「480px를 넘지 않을 때」처럼 이하·미만을 쓰지 않아도 잡기 위해서다.
-THEME_WORD = re.compile(r"테마")
-WIDTH_LIMIT = re.compile(r"\d+\s*px|좁은\s*화면|화면\s*폭|max-width|min-width|@media")
-# 「가리키다」를 잡지 않게 「가리」 대신 「가린」·「가려」만 본다. 「빼면」은 480px 머리글 문장의 공간 계산에 쓰여 넣지 않는다.
-HIDE_VERB = re.compile(r"숨|감추|감춘|감췄|감출|감춰|가린|가려|보이지\s*않|안\s*보이|display:\s*none")
-# 2) 로그인 언어 버튼을 머리글 밖(사진·소개 영역·오른쪽 위)에 둔다: 한 문장에 언어 버튼과 그 자리가 있고 「머리글」이 없다.
-LANG_WORD = re.compile(r"언어|lang", re.IGNORECASE)
-OUTSIDE_PLACE = re.compile(
-    r"오른쪽\s*위|오른쪽\s*상단|우상단|우측\s*상단|위\s*오른쪽|사진\s*위|사진의|소개\s*(?:영역|사진)|top-right",
+# 주제 문장 판정. 테마 「조작부」를 말하면서 화면 폭·기기 조건을 붙인 문장, 그리고 로그인 언어 조작부를 말하는 문장이다.
+# 「테마 색」「네 테마 상태」처럼 색 체계를 말하는 문장은 조작부가 아니라 대상이 아니다.
+THEME_CONTROL = re.compile(r"테마\s*(?:버튼|이름|글자|알약|선택|토글|스위치|메뉴|전환)|언어·테마|theme-button")
+WIDTH_CONDITION = re.compile(
+    r"\d+\s*px|폭|좁은|넓은|@media|데스크톱|모바일|태블릿|desktop|mobile|화면에서만|화면에서는|화면일",
     re.IGNORECASE,
 )
-HEADER_WORD = re.compile(r"머리글|masthead")
+LANG_CONTROL = re.compile(r"언어\s*(?:버튼|알약|선택|메뉴)|언어·테마|lang-pill|login-lang|lang-button|지구본")
+LOGIN_WORD = re.compile(r"로그인|login")
+
+# 허용 명단. 위 판정에 걸리는 지금 문서의 문장 전부를 글자 그대로 적었다. 줄바꿈은 공백 하나로 합친 모양이다.
+ALLOWED_TOPIC_SENTENCES = frozenset({
+    # 「밝은 색과 다크 모드」 장
+    "로그인 언어·테마 버튼은 사진 위가 아니라 로그인 머리글 띠 안에 있다(#260, 아래 「첫 화면 정리」).",
+    "**로그인 설정 묶음** — 언어·테마 버튼을 담은 `.login-lang` 묶음은 로그인 머리글 띠 오른쪽에 있다(#260).",
+    "머리글 한 줄에 대화 목록·홈 버튼과 언어·테마 알약을 두면 로고 자리(약 140px)가 모자라 설정 버튼이 홈 버튼 쪽으로 밀리기 때문이다.",
+    "**480px 이하 머리글** — 320px 로그인 채팅 머리글은 대화 목록·홈 버튼을 빼면 약 196px라 언어·테마·로그아웃 버튼이 한 줄에 서기 빠듯하다.",
+    "테마 버튼은 화면 폭과 상관없이 44px 원형 아이콘 버튼이다(#260, 아래 「첫 화면 정리」).",
+    "로그인 머리글 띠 안의 언어·테마 버튼은 위 「로그인 설정 묶음」의 남색 면을 쓴다(#260).",
+    "브라우저에서 아직 보지 못한 항목: 사진 네 장 위 실제 글자·제목 그림 가독성, 라이트 머리글 위 로고 받침 모양, "
+    "음각·양각 그림자의 실제 깊이감, 320·390px 로그인 머리글이 학교 이름과 언어·테마 버튼을 한 줄에 담는지(통합 브랜치에서 확인), "
+    "시스템 설정을 바꿀 때의 즉시 전환.",
+    # 「첫 화면 정리」 장
+    "왼쪽은 학교 이름 자리로 메인 `.brand`와 같은 모양이고, 오른쪽은 언어·테마 버튼 묶음 `.login-lang`이다.",
+    "두 테마 버튼(`#login-theme-button`, `#theme-button`)은 평소 SVG 아이콘 하나만 보이는 44×44px 원형 버튼이다.",
+    "통합 뒤 320·390·1440px 라이트·다크에서 머리글 한 줄, 아이콘만 보이는 테마 버튼, "
+    "바닥이 화면 양 끝에 닿는지와 바닥 아래 띠가 없는지를 확인해 PR에 적는다.",
+    # 「캠퍼스 사진 배경」 장의 일시정지 버튼 자리
+    "로그인 화면에서는 머리글 띠 안 언어·테마 버튼 바로 아래다(#260).",
+    # 「화면 언어 설정」 장
+    "머리글 `.masthead-actions` 첫 자리(`#lang-button`)와 로그인 머리글 띠 오른쪽 `.login-lang` 첫 자리(`#login-lang-button`)에 알약 버튼을 둔다.",
+    "입력 상자 안 답변 모드는 지금처럼 위로, 머리글과 로그인 화면의 언어 메뉴는 아래로 열린다.",
+    "360·390px 머리글에 언어 이름이 보이는 지구본 알약·로그인(또는 학생 이름·로그아웃)·새 대화가 한 줄에 들어가는지",
+    "320·390px 로그인 머리글에서 학교 이름과 언어·테마 버튼이 한 줄에 서는지, 메뉴가 버튼 아래로 열리는지",
+    # 「공용 선택 메뉴 Tab 닫기 규칙」 장
+    "적용 대상: 답변 모드, 테마, 머리글 언어, 로그인 언어 메뉴가 모두 이 규칙을 따른다.",
+})
 
 
 def visible_text(text):
@@ -116,14 +143,45 @@ def subsections(chapter_text):
     return parts
 
 
-def sentences(section):
-    """목록 항목과 마침표 뒤 공백으로 나눈 문장들. 목록 표시 `- `는 뗀다."""
-    found = []
-    for item in re.split(r"^- ", section, flags=re.MULTILINE):
-        for part in re.split(r"(?<=\.)\s+", joined(item).strip()):
-            if part:
-                found.append(part)
+ITEM_START = re.compile(r"(?:[-*]|\d+\.)\s+")
+
+
+def blocks(text):
+    """문단 단위로 묶은 글. 빈 줄·제목·표 줄·코드 울타리에서 끊고, 목록 항목은 새 묶음으로 시작한다.
+
+    제목 줄은 규칙 문장이 아니라 버린다. 표 줄과 코드 울타리 안의 줄은 한 줄씩 따로 둔다.
+    예전에는 목록 표시로만 나눠 표·제목·다음 문단이 앞 항목 문장에 붙었다.
+    """
+    found, current, fenced = [], [], False
+
+    def flush():
+        if current:
+            found.append(" ".join(current))
+            current.clear()
+
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if line.startswith("```"):
+            flush()
+            fenced = not fenced
+        elif fenced or line.startswith("|"):
+            flush()
+            if line:
+                found.append(line)
+        elif not line or re.match(r"#{1,6}\s", line):
+            flush()
+        elif ITEM_START.match(line):
+            flush()
+            current.append(ITEM_START.sub("", line, count=1))
+        else:
+            current.append(line)
+    flush()
     return found
+
+
+def sentences(text):
+    """문단을 마침표 뒤 공백에서 나눈 문장들. 목록 표시는 뗀다."""
+    return [part for block in blocks(text) for part in re.split(r"(?<=[.?!])\s+", block.strip()) if part]
 
 
 def missing_rules(text):
@@ -136,27 +194,22 @@ def missing_rules(text):
     return missing
 
 
-def width_limited_theme_hiding(text):
-    """테마 글자를 화면 폭에 따라 숨긴다고 읽히는 문장들. 문서 전체를 문장으로 나눠 본다."""
-    return [
-        s for s in sentences(text)
-        if THEME_WORD.search(s) and WIDTH_LIMIT.search(s) and HIDE_VERB.search(s)
-    ]
+def is_topic(sentence):
+    """테마 조작부를 화면 폭과 함께 말하거나, 로그인 언어 조작부를 말하는 문장인가."""
+    theme = THEME_CONTROL.search(sentence) and WIDTH_CONDITION.search(sentence)
+    lang = LANG_CONTROL.search(sentence) and LOGIN_WORD.search(sentence)
+    return bool(theme or lang)
 
 
-def language_outside_header(text):
-    """로그인 언어 버튼을 머리글 밖(사진 위·오른쪽 위 등)에 둔다고 읽히는 문장들."""
-    return [
-        s for s in sentences(text)
-        if LANG_WORD.search(s) and OUTSIDE_PLACE.search(s) and not HEADER_WORD.search(s)
-    ]
+def unlisted_topic_sentences(text):
+    """허용 명단에 없는 주제 문장들. 낱말을 어떻게 바꿨든 명단에 글자 그대로 없으면 걸린다."""
+    return [s for s in sentences(text) if is_topic(s) and s not in ALLOWED_TOPIC_SENTENCES]
 
 
 def leftover_old_sentences(text):
-    """문서 전체에 남은 옛 배치 문장. 고정 문구와 문장 단위 판정 두 가지를 합친다."""
+    """문서 전체에 남은 옛 배치. 옛 문장 조각과 명단 밖 주제 문장을 합친다."""
     whole = joined(text)
-    fixed = [sentence for sentence in OLD_SENTENCES if sentence in whole]
-    return fixed + width_limited_theme_hiding(text) + language_outside_header(text)
+    return [fragment for fragment in OLD_FRAGMENTS if fragment in whole] + unlisted_topic_sentences(text)
 
 
 class HelperTest(unittest.TestCase):
@@ -180,9 +233,21 @@ class HelperTest(unittest.TestCase):
     def test_sentences_split_items_and_wrapped_lines(self):
         self.assertEqual(sentences("- 가 나.\n  다 라. 마.\n- 바."), ["가 나.", "다 라.", "마.", "바."])
 
+    def test_headings_tables_and_blank_lines_end_a_sentence(self):
+        doc = "- 가 나\n\n| 표 | 칸 |\n## 제목\n다 라.\n  - 안쪽 항목.\n```\n코드 줄\n```\n"
+        self.assertEqual(sentences(doc), ["가 나", "| 표 | 칸 |", "다 라.", "안쪽 항목.", "코드 줄"])
+
     def test_hidden_rule_is_not_counted(self):
         self.assertEqual(visible_text("앞 <!-- 숨김 -->뒤"), "앞 뒤")
         self.assertEqual(visible_text("앞 <!-- 닫지 않은 주석\n규칙."), "앞 ")
+
+    def test_topic_judgement(self):
+        self.assertTrue(is_topic("480px 초과에서만 테마 버튼에 이름을 보인다."))
+        self.assertTrue(is_topic("로그인 화면에는 언어 선택 알약을 둔다."))
+        # 색 체계로서의 테마, 로그인과 상관없는 언어 버튼, 답변 모드 버튼의 폭 규칙은 대상이 아니다.
+        self.assertFalse(is_topic("로그인 카드와 상단 띠는 테마 색의 유리이고 흐림은 최대 1.5px이다."))
+        self.assertFalse(is_topic("언어 버튼은 현재 언어 이름(#116)을 남기고 지구본만 뺀다."))
+        self.assertFalse(is_topic("480px 이하에서는 버튼 글자(`.mode-pill-label`)를 숨기고 아이콘과 꺾쇠만 남긴다."))
 
 
 class LandingStage1DocTest(unittest.TestCase):
@@ -199,8 +264,16 @@ class LandingStage1DocTest(unittest.TestCase):
             with self.subTest(sentence=sentence[:24]):
                 self.assertEqual(whole.count(sentence), 1)
 
-    def test_old_sentences_are_gone(self):
+    def test_old_layout_is_gone(self):
         self.assertEqual(leftover_old_sentences(self.text), [])
+
+    def test_every_allowed_sentence_is_a_topic_sentence_in_the_doc(self):
+        # 명단을 잘못 옮겨 적었거나, 문서에서 지운 문장이 명단에 남았는지 본다.
+        found = set(sentences(self.text))
+        for sentence in sorted(ALLOWED_TOPIC_SENTENCES):
+            with self.subTest(sentence=sentence[:24]):
+                self.assertTrue(is_topic(sentence))
+                self.assertIn(sentence, found)
 
     def test_removing_or_moving_a_rule_fails(self):
         # 실제 문서를 메모리에서만 바꿔, 규칙 문장 하나를 지우거나 고치거나 다른 절로 옮기면 잡히는지 본다.
@@ -219,54 +292,48 @@ class LandingStage1DocTest(unittest.TestCase):
                 self.assertNotEqual(edited, self.text)
                 self.assertNotEqual(missing_rules(edited), [])
 
-    def test_old_sentence_put_back_fails(self):
+    def test_old_fragment_put_back_fails(self):
         # 줄이 나뉘어 들어와도 잡는다.
         edited = self.text + "\n- 테마 버튼은 아이콘과 꺾쇠만 보이고\n  이름은 낭독기용으로 둔다.\n- 로그인 화면 오른쪽 위에 알약을 둔다.\n"
-        # 첫 문장은 고정 문구와 폭 조건 패턴에 함께 걸릴 수 있어 개수 대신 잡힌 문구를 본다.
         found = leftover_old_sentences(edited)
         self.assertIn("테마 버튼은 아이콘과 꺾쇠만 보이고 이름은 낭독기용으로 둔다", found)
         self.assertIn("로그인 화면 오른쪽 위", found)
 
-    def test_reworded_width_limited_theme_hiding_fails(self):
-        # 교차 검토 재현: 고정 문구에 없는 낱말로 옛 규칙을 다시 넣으면 필수·옛 문장 검사 모두 통과했다.
-        reworded = (
+    def test_all_review_reproductions_fail(self):
+        # 교차 검토 세 차례의 재현 문장. 문서 끝에 붙이든 테마 버튼 절에 넣든 모두 명단 밖 주제 문장으로 걸려야 한다.
+        reproductions = (
+            # 1차
             "480px 이하에서만 테마 버튼의 이름 글자를 숨긴다.",
-            "좁은 화면에서는 테마 이름을 감춘다.",
-            "테마 버튼 글자는 680px 미만에서 가린다.",
-        )
-        for sentence in reworded:
-            with self.subTest(sentence=sentence):
-                edited = self.text.replace("### 테마 버튼\n", f"### 테마 버튼\n\n- {sentence}\n", 1)
-                self.assertNotEqual(edited, self.text)
-                self.assertIn(sentence, leftover_old_sentences(edited))
-
-    def test_reviewer_paraphrases_appended_at_end_fail(self):
-        # 교차 검토 재현: 문서 끝에 목록 항목으로 붙이면 두 검사 모두 빈 목록을 돌려줬다.
-        paraphrases = (
+            # 2차
             "로그인 소개 사진의 우상단에 언어 선택 알약을 둔다.",
             "테마 버튼 이름은 화면 폭이 480px를 넘지 않을 때만 숨긴다.",
+            # 3차: 숨김 대신 표시로, 「머리글」을 넣어서
+            "480px를 초과하는 화면에서만 테마 버튼에 이름을 표시한다.",
+            "로그인 머리글 대신 소개 사진의 우상단에 언어 선택 알약을 둔다.",
+            # 같은 뜻의 다른 표현
+            "좁은 화면에서는 테마 이름을 감춘다.",
+            "테마 버튼 글자는 680px 미만에서 가린다.",
             "언어 버튼은 로그인 화면 오른쪽 상단, 소개 문구 위에 띄운다.",
-            "테마 이름은 좁은 화면에서는 보이지 않는다.",
+            "테마 이름은 데스크톱에서만 보인다.",
+            "로그인 머리글에는 언어 버튼을 두지 않는다.",
         )
-        for sentence in paraphrases:
-            with self.subTest(sentence=sentence):
-                edited = f"{self.text.rstrip()}\n\n- {sentence}\n"
-                self.assertIn(sentence, leftover_old_sentences(edited))
+        for sentence in reproductions:
+            for where in ("문서 끝", "테마 버튼 절"):
+                with self.subTest(sentence=sentence, where=where):
+                    if where == "문서 끝":
+                        edited = f"{self.text.rstrip()}\n\n- {sentence}\n"
+                    else:
+                        edited = self.text.replace("### 테마 버튼\n", f"### 테마 버튼\n\n- {sentence}\n", 1)
+                    self.assertNotEqual(edited, self.text)
+                    self.assertIn(sentence, leftover_old_sentences(edited))
 
-    def test_new_layout_sentences_are_not_old(self):
-        # 머리글 안 자리를 말하거나 폭과 상관없다는 문장은 옛 규칙이 아니다.
-        allowed = (
-            "- 로그인 언어·테마 버튼은 사진 위가 아니라 로그인 머리글 띠 안에 있다.\n"
-            "- 알림은 960px 이하에서 버튼과 같은 오른쪽 위 자리에 뜬다.\n"
-            "- 320px 로그인 채팅 머리글은 대화 목록·홈 버튼을 빼면 약 196px라 언어·테마·로그아웃 버튼이 한 줄에 서기 빠듯하다.\n"
-        )
-        self.assertEqual(language_outside_header(allowed), [])
-        self.assertEqual(width_limited_theme_hiding(allowed), [])
-
-    def test_width_rule_ignores_other_buttons(self):
-        # 답변 모드 버튼의 480px 숨김 규칙이나 테마 없는 문장은 걸리지 않는다.
-        self.assertEqual(width_limited_theme_hiding("- 480px 이하에서는 버튼 글자를 숨기고 아이콘과 꺾쇠만 남긴다.\n"), [])
-        self.assertEqual(width_limited_theme_hiding("- 테마 버튼은 화면 폭과 상관없이 44px 원형 아이콘 버튼이다.\n"), [])
+    def test_changing_an_allowed_sentence_fails(self):
+        # 명단에 있는 문장 끝에 조건을 덧붙이면 글자가 달라져 걸린다.
+        allowed = "테마 버튼은 화면 폭과 상관없이 44px 원형 아이콘 버튼이다(#260, 아래 「첫 화면 정리」)."
+        changed = allowed.replace("버튼이다(", "버튼이고 480px 초과에서는 이름을 보인다(", 1)
+        edited = self.text.replace(allowed, changed, 1)
+        self.assertNotEqual(edited, self.text)
+        self.assertIn(changed, leftover_old_sentences(edited))
 
 
 if __name__ == "__main__":
