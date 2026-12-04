@@ -56,10 +56,14 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   const mediaListeners = [];
   const media = { get matches() { return reduced; } };
   if (legacyMedia) media.addListener = listener => { mediaListeners.push(listener); };
-  else media.addEventListener = (name, listener) => {
-    assert.equal(name, "change");
-    mediaListeners.push(listener);
-  };
+  else {
+    media.addEventListener = (name, listener) => {
+      assert.equal(name, "change");
+      mediaListeners.push(listener);
+    };
+    // 현대식이 있으면 옛 방식을 부르지 않아야 한다. 부르면 바로 실패한다.
+    media.addListener = () => assert.fail("addEventListener가 있으면 addListener를 부르지 않는다");
+  }
   const storage = new Map([["kumoh-campus-motion:v1", storedMotion]]);
   const localStorage = {
     getItem(key) { if (storageFailure) throw new Error("fictional storage failure"); return storage.get(key) ?? null; },
@@ -217,25 +221,35 @@ test("다음 사진이 늦으면 그 주기를 건너뛰고 다음 주기까지 
 
 const photoFiles = ["campus-aerial.jpg", "campus-hill.jpg", "campus-gate.jpg", "campus-field.jpg"];
 
-test("addListener만 있어도 동작 줄이기를 켜면 캠퍼스 배경 재생을 멈추고 정적 배경을 표시한다", async () => {
-  const page = await backdrop({ legacyMedia: true });
-  page.tick(0);
-  page.tick(1000);
-  assert.equal(page.canvas.hidden, false);
-  assert.equal(page.caption.hidden, false);
-  assert.equal(page.pending.size, 1);
+for (const legacyMedia of [false, true]) {
+  test(`${legacyMedia ? "addListener만" : "addEventListener가"} 있을 때 동작 줄이기를 켜면 재생 중인 캠퍼스 배경을 멈추고 정적 배경을 표시한다`, async () => {
+    const page = await backdrop({ legacyMedia });
+    assert.equal(page.mediaSubscriptions, 1);
+    page.tick(0);
+    page.tick(1000);
+    assert.equal(page.canvas.hidden, false);
+    assert.equal(page.caption.hidden, false);
+    assert.equal(page.pending.size, 1);
+    const [lateFrame] = page.pending.values();
 
-  page.setReduced(false);
-  assert.equal(page.pending.size, 1);
-  page.setReduced(true);
-  assert.equal(page.mediaSubscriptions, 1);
-  assert.equal(page.pending.size, 0);
-  assert.equal(page.canvas.hidden, true);
-  assert.equal(page.caption.hidden, true);
-  const draws = page.draws();
-  page.tick(2000);
-  assert.equal(page.draws(), draws);
-});
+    page.setReduced(false);
+    assert.equal(page.pending.size, 1, "matches:false는 재생을 끊지 않는다");
+    assert.equal(page.canvas.hidden, false);
+    page.setReduced(true);
+    assert.equal(page.mediaSubscriptions, 1);
+    assert.equal(page.pending.size, 0);
+    assert.equal(page.canvas.hidden, true);
+    assert.equal(page.caption.hidden, true);
+    const draws = page.draws();
+    page.tick(2000);
+    lateFrame(2500);
+    page.setReduced(true);
+    assert.equal(page.draws(), draws, "늦은 프레임이나 같은 변경이 다시 와도 그리지 않는다");
+    assert.equal(page.pending.size, 0);
+    assert.equal(page.canvas.hidden, true);
+    assert.equal(page.caption.hidden, true);
+  });
+}
 const photoLabels = ["양호동 캠퍼스", "디지털관과 금오산 자락", "정문의 밤", "대운동장의 저녁"];
 
 test("첫 사진을 포함해 어느 한 장이 404여도 성공한 세 장과 진행 칸으로 계속 그린다", async () => {

@@ -88,14 +88,17 @@ function modePage(storage, reduced = false, { legacyMotion = false } = {}) {
   const timers = new Map(), events = new Map(), nodes = new Map();
   let nextTimer = 0, now = 0;
   const motionListeners = new Set();
+  // 현대식 가짜에도 addListener를 둔다. 현대식이 있으면 옛 방식을 부르지 않아야 하므로 부르면 바로 실패한다.
   const motion = legacyMotion ? {
     matches: reduced,
     addListener(callback) { motionListeners.add(callback); },
   } : {
     matches: reduced,
     addEventListener(name, callback) {
-      if (name === "change") motionListeners.add(callback);
+      assert.equal(name, "change");
+      motionListeners.add(callback);
     },
+    addListener() { assert.fail("addEventListener가 있으면 addListener를 부르지 않는다"); },
   };
   class Node {
     children = []; attributes = new Map(); listeners = new Map(); dataset = {}; className = ""; hidden = false;
@@ -143,6 +146,7 @@ function modePage(storage, reduced = false, { legacyMotion = false } = {}) {
   return {
     button, row, body, label, events, timers, document, window: context.window,
     mode: () => runInNewContext('aiMode', context), focus: () => focus,
+    get motionSubscriptions() { return motionListeners.size; },
     menu: () => body.children.find(node => node.classList.contains("choice-menu")),
     select(value) { button.click(); this.menu().children.find(node => node.dataset.choiceValue === value).click(); },
     tick(ms) {
@@ -348,17 +352,32 @@ test("동작 줄이기를 켜면 즉시 정리하고 다시 꺼도 효과를 재
   assert.equal(p.row.classList.contains("is-deep"), true);
 });
 
-test("addListener만 있어도 동작 줄이기를 켜면 깊이 생각 반짝임과 타이머를 정리한다", () => {
-  const p = modePage({ getItem: () => null, setItem() {} }, false, { legacyMotion: true });
-  p.select("deep");
-  p.setReducedMotion(false);
-  assert.equal(p.button.classList.contains("is-flowing"), true);
-  assert.equal(p.timers.size, 1);
-  p.setReducedMotion(true);
-  assert.equal(p.button.classList.contains("is-flowing"), false);
-  assert.equal(p.timers.size, 0);
-  assert.equal(p.mode(), "deep");
-});
+for (const legacyMotion of [false, true]) {
+  test(`${legacyMotion ? "addListener만" : "addEventListener가"} 있을 때 재생 중인 깊이 생각 반짝임을 동작 줄이기가 끊고 다시 꺼도 재생하지 않는다`, () => {
+    const p = modePage({ getItem: () => null, setItem() {} }, false, { legacyMotion });
+    // 이 구간에는 선택 표시와 반짝임 구독이 있다. 현대식 가짜는 change 등록만 받고 addListener를 부르면 실패한다.
+    assert.equal(p.motionSubscriptions, 2);
+    p.select("deep");
+    assert.equal(p.button.classList.contains("is-flowing"), true);
+    assert.equal(p.timers.size, 1);
+    const [{ callback: lateStop }] = p.timers.values();
+    p.setReducedMotion(false);
+    assert.equal(p.button.classList.contains("is-flowing"), true, "matches:false는 재생을 끊지 않는다");
+    assert.equal(p.timers.size, 1);
+    p.setReducedMotion(true);
+    assert.equal(p.button.classList.contains("is-flowing"), false);
+    assert.equal(p.timers.size, 0);
+    lateStop();
+    assert.equal(p.button.classList.contains("is-flowing"), false, "늦은 정리 콜백은 끝 상태를 되돌리지 않는다");
+    p.setReducedMotion(false);
+    p.tick(1000);
+    assert.equal(p.button.classList.contains("is-flowing"), false);
+    assert.equal(p.timers.size, 0);
+    assert.equal(p.mode(), "deep");
+    assert.equal(p.row.classList.contains("is-deep"), true);
+    assert.equal(p.motionSubscriptions, 2, "설정이 바뀌어도 다시 등록하지 않는다");
+  });
+}
 
 test("깊이 생각을 다시 선택하거나 언어를 바꿀 때 효과를 재생하지 않는다", () => {
   const p = modePage({ getItem: () => "deep", setItem() {} });
