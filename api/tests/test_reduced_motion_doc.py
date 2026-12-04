@@ -1,7 +1,9 @@
 """`## 접근성` 안 「동작 줄이기 설정 변경」 절(#221)이 합의한 규칙 줄을 지키는지 본다.
 
 지키는 글: 기존 규칙 세 줄(#221), 빠른 실행 링(#227)과 시연 로그인 전환(#245)을 넣은 적용 대상 문장,
-첫 화면↔채팅 전환 규칙 다섯 줄(#239), 시연 로그인 뒤 메인 화면 전환 규칙 여섯 줄(#245).
+첫 화면↔채팅 전환 규칙 다섯 줄(#239), 시연 로그인 뒤 메인 화면 전환 규칙 일곱 줄(#245).
+교체 전 적용 대상 문장(#227)은 문서 어디에도 남지 않아야 한다(#245 교차 검토). 이 판정은 마크다운을 해석하지 않고
+원문 전체의 한글 음절에서 찾는다.
 #88 절에서 이 절로 가는 안내 줄(#239)도 따로 본다. 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다.
 
 접근(#239 교차 검토): 이 검사기는 한동안 마크다운의 코드 블록·주석·링크·제목 규칙을 손으로 흉내 냈고,
@@ -106,6 +108,8 @@ LOGIN_RULE_LINES = (
     "로그인 세대(`studentGeneration`)와 적용 여부로 걸러 화면·초점을 바꾸지 않는다.",
     "- 설정을 다시 꺼도 로그인 전환을 다시 시작하지 않고, 로그아웃 등으로 로그인 세대가 바뀐 뒤 설정을 켜면 아무것도 바꾸지 않는다.",
     "- 저장된 세션 복원은 기존대로 메인 화면을 바로 표시하고, 전환 기능이 없거나 처음부터 설정이 켜진 환경도 기존 경로를 따른다.",
+    # 교차 검토(#245): 처음부터 켜진 채 로그인한 뒤 축하 대기 중 껐다 다시 켜는 경우도 첫 규칙을 따른다.
+    "- 처음부터 설정이 켜진 채 로그인해도 축하 대기 중 설정을 껐다가 다시 켜면 첫 규칙대로 메인 화면을 바로 표시한다.",
 )
 RULE_LINES = BASE_RULE_LINES + CHAT_VIEW_RULE_LINES + LOGIN_RULE_LINES
 
@@ -115,6 +119,11 @@ TARGET_LINE = (
     "기능 패널, 깊이 생각 반짝임, 전송 아이콘, 캠퍼스 배경, 답변 모드 선택 표시, 빠른 실행 링, "
     "시연 로그인 뒤 메인 화면 전환이 같은 규칙을 따른다. "
     "빠른 실행 링의 단계별 정리는 「빠른 실행 링 예약 규칙」 절의 `### 동작 줄이기`에 적는다."
+)
+# 교체 전 적용 대상 문장(#227). 교차 검토(#245): 새 문장 옆에 옛 문장을 되살려도 통과하던 문제를 막는다.
+# 실제 문서 어디에든 이 글이 한글 음절 기준으로 남아 있으면 실패한다(마크다운 해석 없이 원문 전체를 본다).
+OLD_TARGET_SENTENCES = (
+    "기능 패널, 깊이 생각 반짝임, 전송 아이콘, 캠퍼스 배경, 답변 모드 선택 표시, 빠른 실행 링이 같은 규칙을 따른다.",
 )
 
 # 채팅 화면 전환을 설명하는 #88 절의 안내 줄. 위 규칙 절과 이어 준다.
@@ -533,6 +542,8 @@ def reduced_motion_doc_problems(notes):
     ]
     if not placed_once(items, spans, start + 1, section_end, TARGET_LINE):
         problems.append(f"{SECTION_HEADING!r}에 적용 대상 문장이 글만으로 된 문단에 한 번 있어야 한다.")
+    whole = hangul(notes)
+    problems += [f"교체 전 적용 대상 문장 {old[:20]!r}…이 남아 있다." for old in OLD_TARGET_SENTENCES if hangul(old) in whole]
     return problems + duplicate_problems(items, (*RULE_LINES, TARGET_LINE))
 
 
@@ -770,10 +781,25 @@ class ReducedMotionDocTest(unittest.TestCase):
             "로그인 전환을 다시 시작하지 않고": "로그인 전환을 처음부터 다시 재생하고",
             "로그인 세대가 바뀐 뒤 설정을 켜면 아무것도 바꾸지 않는다": "로그인 세대가 바뀐 뒤 설정을 켜도 메인 화면을 표시한다",
             "저장된 세션 복원은 기존대로 메인 화면을 바로 표시하고": "저장된 세션 복원도 축하 대기를 거쳐 메인 화면을 표시하고",
+            "껐다가 다시 켜면 첫 규칙대로 메인 화면을 바로 표시한다": "껐다가 다시 켜도 축하 대기가 끝날 때까지 로그인 화면을 둔다",
             # 적용 대상에서 로그인 전환을 빼면 이 절이 다루는 범위가 줄어든다.
             "빠른 실행 링, 시연 로그인 뒤 메인 화면 전환이 같은 규칙을": "빠른 실행 링이 같은 규칙을",
         }
         self.assert_all_fail({old: self.replaced(old, new) for old, new in flips.items()})
+
+    def test_old_target_paragraph_left_fails(self):
+        # 교차 검토 재현(#245): 로그인 전환 비유 줄 아래에 빈 줄을 두고 교체 전 적용 대상 문단을 되살려도 통과했다.
+        first, rest = TARGET_LINE.split(". ", 1)
+        old_paragraph = f"{first}. {OLD_TARGET_SENTENCES[0]} {rest.split('. ', 1)[1]}"
+        analogy = "개찰구가 열렸는데 안내 방송이 끝나야 문이 열리는 셈이라, 설정을 켜면 방송을 끊고 문을 연다.\n"
+        demo = "## 시연 화면 검증 기록 (2026-11-14)\n"
+        self.assert_all_fail(
+            {
+                "비유 줄 아래 옛 문단": self.replaced(analogy, f"{analogy}\n{old_paragraph}\n"),
+                "다른 절에 옛 문장": self.replaced(demo, f"{demo}\n{OLD_TARGET_SENTENCES[0]}\n"),
+                "새 문장 대신 옛 문단": self.replaced(f"{TARGET_LINE}\n", f"{old_paragraph}\n"),
+            }
+        )
 
     def test_login_rule_moved_out_of_section_fails(self):
         # #245 규칙 줄을 같은 문서의 시연 로그인 설명 절이나 로그인 움직임 절로 옮기면 이 절의 규칙이 아니다.
