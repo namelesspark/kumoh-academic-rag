@@ -4839,10 +4839,10 @@ function letteringSwitcher(image) {
   const letteringLangs = ["en"];
   const read = name => typeof image.getAttribute === "function" ? image.getAttribute(name) : null;
   const original = { src: read("src"), alt: read("alt") };
-  let shown = "ko", wanted = "ko", request = 0;
+  let shownTicket = null, wanted = "ko", request = 0;
   const switcher = {
     onSwap: null,
-    ready: () => shown === uiLang,
+    ready: () => uiLang === "ko" ? shownTicket === null : shownTicket === request && wanted === uiLang,
     follow() {
       const lang = uiLang;
       if (lang === wanted) return;
@@ -4851,22 +4851,31 @@ function letteringSwitcher(image) {
       if (lang === "ko") { restore(); return; }
       const address = letteringLangs.includes(lang) ? read(`data-lettering-${lang}`) : null;
       if (!address || typeof Image !== "function") return;
-      const probe = new Image();
-      const finish = ok => {
-        if (ticket !== request || uiLang !== lang || !ok || !(probe.naturalWidth > 0)) return;
-        image.setAttribute("src", address);
-        if (original.alt !== null) image.setAttribute("alt", t(original.alt));
-        shown = lang;
-        switcher.onSwap?.();
-      };
-      probe.addEventListener?.("load", () => finish(true));
-      probe.addEventListener?.("error", () => finish(false));
-      probe.setAttribute("src", address);
+      function start(canRetry) {
+        const probe = new Image();
+        let finished = false;
+        const finish = ok => {
+          if (finished || ticket !== request || uiLang !== lang) return;
+          finished = true;
+          if (!ok || !(probe.naturalWidth > 0)) {
+            if (canRetry) start(false);
+            return;
+          }
+          image.setAttribute("src", address);
+          if (original.alt !== null) image.setAttribute("alt", t(original.alt));
+          shownTicket = ticket;
+          switcher.onSwap?.();
+        };
+        probe.addEventListener?.("load", () => finish(true));
+        probe.addEventListener?.("error", () => finish(false));
+        probe.setAttribute("src", address);
+      }
+      start(true);
     },
   };
   function restore() {
-    if (shown === "ko") return;
-    shown = "ko";
+    if (shownTicket === null) return;
+    shownTicket = null;
     for (const name of ["src", "alt"]) {
       if (original[name] === null) image.removeAttribute?.(name);
       else image.setAttribute(name, original[name]);
