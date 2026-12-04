@@ -185,8 +185,11 @@ LOCK_FACTS = {
     "function setBusy(": ("busy = pending;",),  # 공유 요청 잠금 값을 세운다
     "async function whileBusy(": ("setBusy(true, message);\ntry {\nawait work();",),  # 잠금을 걸고 일을 돌린다
     # 잠금 확인 시점: 패널 화면을 처음 적용할 때 한 번만 조회 함수를 부른다(이미 적용했으면 돌아간다).
+    # 두 PR 통합 검증(#248): 이 함수는 구현 PR이 마무리 함수를 보관하도록 고치는 곳이라, `const apply` 머리와 줄 사이
+    # 간격까지 묶으면 통합 브랜치에서 실패했다. 시점을 정하는 세 줄만 각각 글자 그대로, 이 순서로 있는지 본다.
     "function changeFeature(": (
-        "const apply = () => {\nif (change !== panelChange || applied) return;\napplied = true;",
+        "if (change !== panelChange || applied) return;",
+        "applied = true;",
         'if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);',
     ),
     # 잠금이 걸려 있으면 재시도 안내를 그리고 돌아가고, 풀려 있으면 곧바로 잠금을 걸고 조회를 시작한다.
@@ -1057,6 +1060,9 @@ class ReducedMotionDocTest(unittest.TestCase):
             ),
             # 잠금 확인 시점: 화면을 적용할 때마다 다시 조회하거나, 조회 호출에 조건을 더하면 실패한다.
             "적용 여부 표시 삭제": changed_in("function changeFeature(", "    applied = true;\n", ""),
+            "적용 여부 확인 삭제": changed_in(
+                "function changeFeature(", "if (change !== panelChange || applied) return;", "if (change !== panelChange) return;"
+            ),
             "조회 호출에 잠금 조건 더함": changed_in(
                 "function changeFeature(", "void loadFeaturePanel(panel, change);", "if (!busy) void loadFeaturePanel(panel, change);"
             ),
