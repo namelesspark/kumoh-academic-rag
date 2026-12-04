@@ -408,6 +408,45 @@ BISKIT 열기
 - **지우기** — 추천 영역은 졸업 체크 답변 안에 있어, 버튼을 다시 누르면 새 결과로 바뀌고
   `새 대화`를 누르면 표와 함께 사라진다.
 
+### 세 언어 표시 (#257)
+
+카드 구조·숨김 규칙·형식 오류 처리는 위와 같고, 화면이 직접 만드는 글자만 화면 언어(한국어·English·中文)를 따른다.
+한국어 화면은 이전과 글자 하나까지 같다. 사진 행사 카드도 같은 날짜 함수와 `BISKIT 로그인 필요`를 쓰지만 이번 범위가 아니어서 출력이 바뀌지 않는다.
+
+| 한국어 | English | 中文 |
+|---|---|---|
+| 내 BISKIT {current}/{required}점 · {shortfall}점 부족 | My BISKIT {current}/{required} pts · {shortfall} pts short | 我的 BISKIT {current}/{required}分 · 差{shortfall}分 |
+| BISKIT 추천 · {shortfall}점 부족 | BISKIT picks · {shortfall} pts short | BISKIT 推荐 · 差{shortfall}分 |
+| 목록 확인 {date} | List checked {date} | 列表确认于{date} |
+| 접수 상태와 정원은 공식 페이지에서 확인 | Check the official page for status and capacity | 报名状态和名额请在官方页面确认 |
+| 신청 {date}까지 | Apply by {date} | {date}前报名 |
+| 신청 마감 확인 필요 | Check the deadline | 需确认报名截止 |
+| 행사 {date} | Event {date} | 活动 {date} |
+| 대상 확인 필요 | Check eligibility | 需确认对象 |
+| 마감 시각 확인 필요 | Check closing time | 需确认截止时间 |
+| 마일리지 {points}점 | Mileage {points} pts | 里程 {points}分 |
+| 공식 공지 보기 | View official notice | 查看官方公告 |
+| 공식 공지 확인 필요 | Check the official notice | 需确认官方公告 |
+| 신청 페이지 열기 | Open application page | 打开报名页面 |
+| BISKIT 로그인 필요 | BISKIT login required | 需登录 BISKIT |
+| BISKIT 로그인 후 프로그램명으로 검색 | Log in to BISKIT and search by program name | 登录 BISKIT 后按项目名称搜索 |
+| 지금 신청할 수 있는 프로그램을 확인하지 못했어요 | We couldn't find programs open for application right now | 暂未找到可报名的项目 |
+| BISKIT 열기 | Open BISKIT | 打开 BISKIT |
+| 교내 비교과 시스템(새 탭 안내) | campus extracurricular system | 校内课外活动系统 |
+
+- **날짜** — 문장 틀의 `{date}` 자리에 `<time>` 요소를 끼운다. 한국어 어순으로 조각을 이어 붙이지 않는다.
+  `<time datetime>`에는 받은 날짜 값(ISO 형식)을 그대로 넣는다. 표기는 학사일정 패널과 같다.
+  - 가상 마감일 `2026-11-26`은 `11월 26일` · `November 26` · `11月26日`로 적는다.
+  - 연도를 넣는 가상 목록 확인일 `2026-11-13`은 `2026년 11월 13일` · `November 13 2026` · `2026年11月13日`로 적는다.
+  - 날짜는 세계 표준시(UTC)로 읽었다가 다시 글자로 바꾼 값이 받은 값과 같을 때만 날짜로 표시한다.
+    `2026-02-30`처럼 달력에 없거나 해석할 수 없는 날짜는 `<time>` 없이 받은 글자대로 보여 준다.
+- **서버 값 보존** — 서버가 준 프로그램 제목·대상·순서는 번역하지 않고 그대로 둔다. 주소는 받은 그대로 `href`에 넣고,
+  `%2F`가 든 가상 주소도 풀지 않는다. 마크업처럼 보이는 제목은 글자로만 나온다. 추천을 따로 더 요청하지 않는다.
+- **누락값** — 대상·행사일·목록 확인일이 빠지면 그 조각을 구분점과 함께 뺀다. 공개(`published`)가 아니거나 값이 잘못된 마일리지는 줄을 만들지 않는다.
+  마감일이 없으면 마감 확인 안내를, 공지 주소가 없거나 위험하면 공지 확인 안내를 그 언어로 적는다.
+  위험한 신청·BISKIT 주소는 링크를 숨긴다. 추천 응답이 잘못돼도 졸업 표는 나온다.
+- **언어를 바꾼 뒤** — 졸업 체크 결과를 새로 그릴 때의 화면 언어를 따른다. 이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다.
+
 ---
 
 ## 채팅 입력창의 사진 첨부
@@ -1186,12 +1225,11 @@ node --test api/tests/web/campus_backdrop.test.mjs api/tests/web/citation_link.t
 모두 사전에 있는지 검사한다). 아래 기능 결과 화면의 세부 문구는 다음 작업으로 남긴다.
 
 - 졸업 체크 결과 표: 열 이름(항목·상태·현재 / 기준…), 상태 배지(충족·부족·확인 필요), 표 제목·안내 문단, 「적용 기준 확인 전」 등
-- BISKIT 추천 카드: 「BISKIT 추천 · n점 부족」, 신청·행사 날짜 줄, 마일리지, 대상·마감 확인 필요 배지, 공지·신청 링크 이름
 - 사진 행사 카드와 읽은 글자 칸: 확인 단서, 행사일·공식 신청 마감, 마감 불일치 안내, 「사진에서 읽은 글자」·「고쳐서 다시 묻기」 등
 - 캠퍼스 안내 패널 안 내용: 장소 항목 이름(지도 번호·운영 시간…), 「목록으로」.
   장소 상세의 출처 안내(「· 확인일」과 그 날짜, 「공식 페이지에서 다시 확인해 주세요.」)는 상세를 열 때의 언어로 그리고, 이미 열린 상세는 언어를 바꿔도 다시 그리지 않는다.
   English로 먼저 바꾸고 확인일이 2028-12-31인 가상 장소를 열면 `Checked on December 31 2028`과 `Please check the official page for updates.`가 보인다.
-- 날짜 표기: 학사 일정 패널과 캠퍼스 장소 상세의 출처 확인일 밖에서는 `2026년 11월 26일`처럼 한국어 날짜 꼴로 쓴다.
+- 날짜 표기: 학사 일정 패널, 캠퍼스 장소 상세의 출처 확인일, BISKIT 추천 카드(#257, 위 「세 언어 표시」) 밖에서는 `2026년 11월 26일`처럼 한국어 날짜 꼴로 쓴다.
 - 캠퍼스 사진 배경의 장소 이름 자막과, 스크립트를 끈 브라우저의 안내(`noscript`)
 
 ### 브라우저에서 따로 볼 것
