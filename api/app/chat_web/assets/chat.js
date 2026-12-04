@@ -786,6 +786,7 @@ const demoNotice = document.querySelector("#demo-notice");
 const studentStorageKey = "demo-student-id";
 let selectedStudent = null;
 let studentGeneration = 0;
+let studentTransition = null;
 let studentsRequest = null;
 const sidebar = document.querySelector("#conversation-sidebar");
 const conversationList = document.querySelector("#conversation-list");
@@ -1487,6 +1488,7 @@ function closeStudents() {
 }
 function selectStudent(student, { restored = false } = {}) {
   studentGeneration++;
+  studentTransition = null;
   selectedStudent = student;
   switchHistoryAccount(student.id);
   rememberStudent(student.id);
@@ -1498,29 +1500,45 @@ function selectStudent(student, { restored = false } = {}) {
   else {
     const generation = studentGeneration;
     const entered = ["{label} 이수 내역으로 들어왔어요", { label: student.label }];
-    loginMessage(entered, "celebrate");
-    celebrate("idle", entered, () => {
-      if (generation !== studentGeneration || selectedStudent !== student) return;
-      let applied = false;
-      const apply = () => {
-        if (generation !== studentGeneration || applied) return;
+    const current = () => generation === studentGeneration && selectedStudent === student;
+    const canAnimate = () => !reducedMotion() && typeof document.startViewTransition === "function";
+    let applied = false;
+    const pending = {
+      current,
+      timer: null,
+      transition: null,
+      apply() {
+        if (!current() || applied) return;
         applied = true;
         showScreen(true);
         demoLogout.focus();
-      };
-      if (!reducedMotion() && typeof document.startViewTransition === "function") {
+      },
+    };
+    const finish = () => {
+      pending.apply();
+      if (studentTransition === pending) studentTransition = null;
+    };
+    loginMessage(entered, "celebrate");
+    if (canAnimate()) studentTransition = pending;
+    pending.timer = celebrate("idle", entered, () => {
+      pending.timer = null;
+      if (!current() || applied) return;
+      if (canAnimate()) {
+        studentTransition = pending;
         try {
-          const transition = document.startViewTransition(apply);
-          Promise.resolve(transition.ready).catch(apply);
-          Promise.resolve(transition.updateCallbackDone).catch(apply);
-          Promise.resolve(transition.finished).then(apply, apply);
-        } catch { apply(); }
-      } else apply();
+          const transition = document.startViewTransition(pending.apply);
+          pending.transition = transition;
+          Promise.resolve(transition.ready).catch(finish);
+          Promise.resolve(transition.updateCallbackDone).catch(finish);
+          Promise.resolve(transition.finished).then(finish, finish);
+        } catch { finish(); }
+      } else finish();
     }, 650);
   }
 }
 function leaveStudent() {
   studentGeneration++;
+  studentTransition = null;
   selectedStudent = null;
   switchHistoryAccount("browse");
   rememberStudent(null);
@@ -1645,6 +1663,13 @@ function reducedMotion() {
   const media = motionPreference();
   const changed = event => {
     if (!event.matches) return;
+    const login = studentTransition;
+    if (login?.current()) {
+      if (login.timer !== null && assistantTimer === login.timer) showAssistant("idle");
+      login.apply();
+      login.transition?.skipTransition?.();
+      if (studentTransition === login) studentTransition = null;
+    }
     const screen = screenTransition;
     if (screen) {
       screen.finish();
@@ -1803,13 +1828,16 @@ function celebrate(nextState = "answer", message, after, delay = celebrateMs) {
   if (typeof setTimeout !== "function") {
     showAssistant(nextState);
     after?.();
-    return;
+    return null;
   }
-  assistantTimer = setTimeout(() => {
+  const timer = setTimeout(() => {
+    if (assistantTimer !== timer) return;
     assistantTimer = null;
     showAssistant(nextState);
     after?.();
   }, delay);
+  assistantTimer = timer;
+  return timer;
 }
 
 function element(tag, className, text) {
