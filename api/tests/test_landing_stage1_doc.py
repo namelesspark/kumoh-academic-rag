@@ -69,12 +69,20 @@ OLD_SENTENCES = (
     "말풍선·카드·패널·바닥·상태 줄",
 )
 
-# 테마 이름을 화면 폭에 따라 숨긴다는 옛 규칙은 고정 문구만으로는 못 잡는다(교차 검토 지적: 낱말을 바꿔 넣으면 통과했다).
-# 한 문장 안에 「테마」, 화면 폭 조건, 가리는 동사가 함께 있으면 옛 규칙으로 본다.
+# 옛 규칙 두 가지는 고정 문구만으로는 못 잡는다(교차 검토 지적: 낱말을 바꿔 넣으면 통과했다). 그래서 문장 단위로 본다.
+# 1) 테마 이름을 화면 폭에 따라 숨긴다: 한 문장에 「테마」, 폭을 가리키는 말, 가리는 동사가 함께 있다.
+#    폭은 숫자 px 전부를 본다. 「480px를 넘지 않을 때」처럼 이하·미만을 쓰지 않아도 잡기 위해서다.
 THEME_WORD = re.compile(r"테마")
-WIDTH_LIMIT = re.compile(r"\d+\s*px\s*(?:이하|미만|까지)|좁은\s*화면|max-width")
-# 「가리키다」를 잡지 않게 「가리」 대신 「가린」·「가려」만 본다.
-HIDE_VERB = re.compile(r"숨|감추|감춘|감췄|가린|가려|display:\s*none")
+WIDTH_LIMIT = re.compile(r"\d+\s*px|좁은\s*화면|화면\s*폭|max-width|min-width|@media")
+# 「가리키다」를 잡지 않게 「가리」 대신 「가린」·「가려」만 본다. 「빼면」은 480px 머리글 문장의 공간 계산에 쓰여 넣지 않는다.
+HIDE_VERB = re.compile(r"숨|감추|감춘|감췄|감출|감춰|가린|가려|보이지\s*않|안\s*보이|display:\s*none")
+# 2) 로그인 언어 버튼을 머리글 밖(사진·소개 영역·오른쪽 위)에 둔다: 한 문장에 언어 버튼과 그 자리가 있고 「머리글」이 없다.
+LANG_WORD = re.compile(r"언어|lang", re.IGNORECASE)
+OUTSIDE_PLACE = re.compile(
+    r"오른쪽\s*위|오른쪽\s*상단|우상단|우측\s*상단|위\s*오른쪽|사진\s*위|사진의|소개\s*(?:영역|사진)|top-right",
+    re.IGNORECASE,
+)
+HEADER_WORD = re.compile(r"머리글|masthead")
 
 
 def visible_text(text):
@@ -136,10 +144,19 @@ def width_limited_theme_hiding(text):
     ]
 
 
+def language_outside_header(text):
+    """로그인 언어 버튼을 머리글 밖(사진 위·오른쪽 위 등)에 둔다고 읽히는 문장들."""
+    return [
+        s for s in sentences(text)
+        if LANG_WORD.search(s) and OUTSIDE_PLACE.search(s) and not HEADER_WORD.search(s)
+    ]
+
+
 def leftover_old_sentences(text):
-    """문서 전체(줄을 합친 글)에 남은 옛 배치 문장과, 화면 폭에 따라 테마 글자를 숨긴다는 문장들."""
+    """문서 전체에 남은 옛 배치 문장. 고정 문구와 문장 단위 판정 두 가지를 합친다."""
     whole = joined(text)
-    return [sentence for sentence in OLD_SENTENCES if sentence in whole] + width_limited_theme_hiding(text)
+    fixed = [sentence for sentence in OLD_SENTENCES if sentence in whole]
+    return fixed + width_limited_theme_hiding(text) + language_outside_header(text)
 
 
 class HelperTest(unittest.TestCase):
@@ -222,6 +239,29 @@ class LandingStage1DocTest(unittest.TestCase):
                 edited = self.text.replace("### 테마 버튼\n", f"### 테마 버튼\n\n- {sentence}\n", 1)
                 self.assertNotEqual(edited, self.text)
                 self.assertIn(sentence, leftover_old_sentences(edited))
+
+    def test_reviewer_paraphrases_appended_at_end_fail(self):
+        # 교차 검토 재현: 문서 끝에 목록 항목으로 붙이면 두 검사 모두 빈 목록을 돌려줬다.
+        paraphrases = (
+            "로그인 소개 사진의 우상단에 언어 선택 알약을 둔다.",
+            "테마 버튼 이름은 화면 폭이 480px를 넘지 않을 때만 숨긴다.",
+            "언어 버튼은 로그인 화면 오른쪽 상단, 소개 문구 위에 띄운다.",
+            "테마 이름은 좁은 화면에서는 보이지 않는다.",
+        )
+        for sentence in paraphrases:
+            with self.subTest(sentence=sentence):
+                edited = f"{self.text.rstrip()}\n\n- {sentence}\n"
+                self.assertIn(sentence, leftover_old_sentences(edited))
+
+    def test_new_layout_sentences_are_not_old(self):
+        # 머리글 안 자리를 말하거나 폭과 상관없다는 문장은 옛 규칙이 아니다.
+        allowed = (
+            "- 로그인 언어·테마 버튼은 사진 위가 아니라 로그인 머리글 띠 안에 있다.\n"
+            "- 알림은 960px 이하에서 버튼과 같은 오른쪽 위 자리에 뜬다.\n"
+            "- 320px 로그인 채팅 머리글은 대화 목록·홈 버튼을 빼면 약 196px라 언어·테마·로그아웃 버튼이 한 줄에 서기 빠듯하다.\n"
+        )
+        self.assertEqual(language_outside_header(allowed), [])
+        self.assertEqual(width_limited_theme_hiding(allowed), [])
 
     def test_width_rule_ignores_other_buttons(self):
         # 답변 모드 버튼의 480px 숨김 규칙이나 테마 없는 문장은 걸리지 않는다.
