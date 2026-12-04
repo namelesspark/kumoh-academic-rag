@@ -17,6 +17,7 @@ function deferred() {
 
 function loadPage({ transition, reduced = false, legacy = false, legacyMotion = false, now = "2027-02-10T03:00:00Z" } = {}) {
   let focused;
+  const focusCalls = [];
   let calm = reduced;
   // 브라우저처럼 처리기를 여러 개 받는다. 보내기 버튼 모핑(#137)도 같은 설정 변화를 듣는다.
   const motionChanges = [];
@@ -46,7 +47,7 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = nodes; }
     remove() {}
-    focus() { focused = this; }
+    focus() { focused = this; focusCalls.push(this); }
     click() { this.clicks++; this.listeners.get("click")?.({}); }
     scrollIntoView() {}
   }
@@ -156,6 +157,7 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
     finish: (body, index = requests.length - 1) => responses[index].resolve({ ok: true, json: async () => body }),
     tick: () => { const pending = [...timers.values()]; timers.clear(); pending.forEach(callback => callback()); },
     focus: () => focused,
+    focusCalls,
     reduce: value => { calm = value; for (const listener of motionChanges) listener({ matches: value }); },
     close: index => panels[index].querySelector("[data-panel-close]").click(),
     start: index => panels[index].querySelector("[data-action]").click(),
@@ -199,7 +201,11 @@ function transitions() {
       ready: ready.promise,
       updateCallbackDone: done.promise,
       finished: finished.promise,
-      skipTransition() { entry.skipped = true; },
+      skipTransition() {
+        entry.skipped = true;
+        entry.skipCount = (entry.skipCount ?? 0) + 1;
+        entry.onSkip?.();
+      },
       apply() { update(); done.resolve(); ready.resolve(); },
       finish() { finished.resolve(); },
       fail() { ready.reject(new Error("virtual transition failure")); done.reject(new Error("virtual callback failure")); finished.reject(new Error("virtual finish failure")); },
@@ -328,45 +334,108 @@ test("연속 조작 뒤 이전 콜백과 완료가 도착해도 마지막 패널
 });
 
 for (const legacyMotion of [false, true]) {
-  test(`${legacyMotion ? "addListener" : "addEventListener"}로 동작 줄이기를 켜면 진행 중 패널 전환을 건너뛴다`, async () => {
+  const listener = legacyMotion ? "addListener" : "addEventListener";
+  for (const reject of [false, true]) {
+    test(`${listener}로 패널을 여닫는 중 동작 줄이기를 켜면 늦은 ${reject ? "거부" : "완료"}에도 화면과 초점을 한 번만 적용한다`, async () => {
+      const queue = transitions();
+      const page = loadPage({ transition: queue.start, legacyMotion });
+      const [card] = page.cards;
+      const title = page.panels[0].querySelector("[data-panel-title]");
+      const initialFocus = page.focusCalls.slice();
+      const assertApplied = (index, target, focusCalls) => {
+        assertState(page, index);
+        assert.equal(page.focus(), target);
+        assert.deepEqual(page.focusCalls, focusCalls);
+        assert.equal(card.attributes.has("data-morph"), false);
+        assert.equal(page.body.dataset.featureDirection, undefined);
+      };
+      const settleLate = async transition => {
+        if (reject) {
+          transition.update();
+          transition.fail();
+        } else {
+          transition.apply();
+          transition.finish();
+        }
+        await setImmediate();
+      };
+
+      card.click();
+      const [opening] = queue.pending;
+      assert.equal(card.attributes.has("data-morph"), true);
+      assert.equal(page.body.dataset.featureDirection, "open");
+      assertState(page, null);
+      assert.deepEqual(page.focusCalls, initialFocus);
+
+      page.reduce(false);
+      assert.equal(opening.skipCount, undefined);
+      assertState(page, null);
+
+      const openedFocus = [...initialFocus, title];
+      opening.onSkip = () => assertApplied(0, title, openedFocus);
+      page.reduce(true);
+      assert.equal(opening.skipCount, 1);
+      assertApplied(0, title, openedFocus);
+
+      page.reduce(false);
+      page.close(0);
+      const closing = queue.pending[1];
+      await settleLate(opening);
+      assertState(page, 0);
+      assert.equal(page.focus(), title);
+      assert.deepEqual(page.focusCalls, openedFocus);
+      assert.equal(card.attributes.has("data-morph"), true);
+      assert.equal(page.body.dataset.featureDirection, "back");
+      assert.equal(closing.skipCount, undefined);
+
+      const closedFocus = [...openedFocus, card];
+      closing.onSkip = () => assertApplied(null, card, closedFocus);
+      page.reduce(true);
+      assert.equal(closing.skipCount, 1);
+      assertApplied(null, card, closedFocus);
+
+      page.reduce(false);
+      await settleLate(closing);
+      assertApplied(null, card, closedFocus);
+      page.reduce(true);
+      assertApplied(null, card, closedFocus);
+      assert.equal(opening.skipCount, 1);
+      assert.equal(closing.skipCount, 1);
+      assert.equal(queue.pending.length, 2);
+      assert.equal(page.timers.size, 0);
+    });
+  }
+
+  test(`${listener}로 동작 줄이기를 켜도 focus: false로 연 학사일정은 초점을 유지하고 한 번만 조회한다`, async () => {
     const queue = transitions();
     const page = loadPage({ transition: queue.start, legacyMotion });
-    const [card] = page.cards;
-    const title = page.panels[0].querySelector("[data-panel-title]");
-    card.click();
+    const index = features.indexOf("calendar");
+    const field = page.get("#question");
+    field.focus();
+    const initialFocus = page.focusCalls.slice();
+    page.evaluate('changeFeature(featureCards.find(card => card.dataset.feature === "calendar"), { focus: false })');
     const [transition] = queue.pending;
-    assert.equal(page.evaluate("panelTransition"), transition);
-    assert.equal(card.attributes.has("data-morph"), true);
-    assert.equal(page.body.dataset.featureDirection, "open");
     assertState(page, null);
+    assert.equal(page.requests.length, 0);
+    const assertCalendar = () => {
+      assertState(page, index);
+      assert.equal(page.focus(), field);
+      assert.deepEqual(page.focusCalls, initialFocus);
+      assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/academic-calendar/2027/1"]);
+    };
+    transition.onSkip = assertCalendar;
+    page.reduce(true);
+    assert.equal(transition.skipCount, 1);
+    assertCalendar();
 
     page.reduce(false);
-    assert.equal(transition.skipped, undefined);
-    assert.equal(page.body.dataset.featureDirection, "open");
-    assertState(page, null);
-
-    page.reduce(true);
-    assert.equal(transition.skipped, true);
-    // View Transition API는 건너뛰어도 화면 갱신 콜백을 실행한다.
+    page.finish({ events: [] });
+    await setImmediate();
     transition.apply();
     transition.finish();
     await setImmediate();
-    assertState(page, 0);
-    assert.equal(page.focus(), title);
-    assert.equal(card.attributes.has("data-morph"), false);
-    assert.equal(page.body.dataset.featureDirection, undefined);
-    assert.equal(page.evaluate("panelTransition"), null);
-    assert.equal(page.timers.size, 0);
-
-    page.reduce(false);
-    card.focus();
-    transition.apply();
-    await setImmediate();
-    assertState(page, 0);
-    assert.equal(page.focus(), card);
-    assert.equal(page.body.dataset.featureDirection, undefined);
+    assertCalendar();
     assert.equal(queue.pending.length, 1);
-    assert.equal(page.timers.size, 0);
   });
 }
 
