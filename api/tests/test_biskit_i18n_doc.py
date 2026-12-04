@@ -4,9 +4,11 @@
 틀리면, 화면을 고치는 사람이 번역을 빼거나 학사일정과 다른 날짜 꼴을 쓸 수 있다.
 이 테스트는 두 절만 읽는다.
 
-- `## 졸업 체크 아래 BISKIT 추천 카드`부터 다음 `##` 제목 앞까지(아래 `###` 절 포함): 문구 표, 날짜 예시, 규칙 문장
-- `### 이번에 옮기지 않아 한국어로 남는 문구`부터 다음 `##`·`###` 제목 앞까지: BISKIT 줄이 없고, 날짜 표기 예외에
-  BISKIT 카드가 있고, 사진 행사 카드 줄은 남았는지
+- BISKIT 카드 절 아래 `### 세 언어 표시 (#257)`부터 다음 `##`·`###`·`####` 제목 앞까지: 문구 표, 날짜 예시, 규칙 문장
+- `### 이번에 옮기지 않아 한국어로 남는 문구`부터 다음 `##`·`###`·`####` 제목 앞까지: BISKIT 줄이 없고, 날짜 표기 예외에
+  BISKIT 카드가 있고, 사진 행사 카드 줄은 내용 그대로 남았는지
+
+`####`에서도 멈춰, 규칙을 바로 아래 다른 절로 옮기면 실패한다(교차 검토 지적).
 
 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md` 하나만 읽는다. 구현 파일은 읽지 않으므로 화면 작업과 상관없이 돈다.
 
@@ -19,7 +21,7 @@ import unittest
 from pathlib import Path
 
 UI_NOTES = Path(__file__).resolve().parents[2] / "web" / "docs" / "UI_NOTES.md"
-CARD_HEADING = "## 졸업 체크 아래 BISKIT 추천 카드"
+CARD_HEADING = "### 세 언어 표시 (#257)"
 LEFTOVER_HEADING = "### 이번에 옮기지 않아 한국어로 남는 문구"
 
 TABLE_HEADER = ("한국어", "English", "中文")
@@ -47,7 +49,14 @@ TABLE = (
 
 # 규칙마다 꼭 있어야 하는 문장. 낱말만 찾으면 뜻을 뒤집거나 범위를 좁힌 문장도 통과하므로 문장 그대로 본다.
 RULES = {
-    "한국어 화면 유지": ("한국어 화면은 이전과 글자 하나까지 같다.",),
+    "번역 범위": (
+        "카드 구조·숨김 규칙·형식 오류 처리는 위와 같고, 화면이 직접 만드는 글자만 화면 언어(한국어·English·中文)를 따른다.",
+        "한국어 화면은 달력에 없는 날짜를 빼면 이전과 글자 하나까지 같다.",
+    ),
+    "사진 카드와 다른 날짜 처리": (
+        "사진 행사 카드는 이번 범위가 아니어서 출력이 바뀌지 않는다.",
+        "사진 카드는 예전 날짜 함수 `dateNode()`를 그대로 써서 가상 `2026-02-30`을 `2월 30일`로 적고, BISKIT 카드는 같은 값을 받은 글자 그대로 적는다.",
+    ),
     "날짜 끼우기": (
         "문장 틀의 `{date}` 자리에 `<time>` 요소를 끼운다.",
         "한국어 어순으로 조각을 이어 붙이지 않는다.",
@@ -85,6 +94,10 @@ DATE_ITEM = (
     "`2026년 11월 26일`처럼 한국어 날짜 꼴로 쓴다."
 )
 PHOTO_ITEM_PREFIX = "사진 행사 카드와 읽은 글자 칸:"
+# 첫머리만 보면 뒤를 「번역한다」로 바꿔도 통과하므로 줄 전체를 본다(교차 검토 지적).
+PHOTO_ITEM = (
+    f"{PHOTO_ITEM_PREFIX} 확인 단서, 행사일·공식 신청 마감, 마감 불일치 안내, 「사진에서 읽은 글자」·「고쳐서 다시 묻기」 등"
+)
 
 
 def visible_text(text):
@@ -104,12 +117,11 @@ def section(text, heading, stop_levels):
 
 
 def card_section(text):
-    # 세 언어 규칙은 카드 절 아래 `###` 절에 있으므로 `##`에서만 멈춘다.
-    return section(text, CARD_HEADING, "2")
+    return section(text, CARD_HEADING, "2,4")
 
 
 def leftover_section(text):
-    return section(text, LEFTOVER_HEADING, "2,3")
+    return section(text, LEFTOVER_HEADING, "2,4")
 
 
 def table_rows(text):
@@ -176,7 +188,7 @@ def leftover_problems(text):
             problems.append(f"BISKIT 미번역 줄: {item[:30]}")
     if items.count(DATE_ITEM) != 1:
         problems.append("날짜 표기 예외")
-    if sum(item.startswith(PHOTO_ITEM_PREFIX) for item in items) != 1:
+    if items.count(PHOTO_ITEM) != 1:
         problems.append("사진 행사 카드 줄")
     return problems
 
@@ -184,15 +196,11 @@ def leftover_problems(text):
 class HelperTest(unittest.TestCase):
     """도우미 동작을 가상 문서로 확인한다."""
 
-    def test_card_section_keeps_subsections_and_stops_at_next_chapter(self):
-        doc = f"{CARD_HEADING}\n- 가\n### 아래 절\n- 나\n---\n## 다음 장\n- 다\n"
-        part = card_section(doc)
-        self.assertIn("나", part)
-        self.assertNotIn("다", part)
-
-    def test_leftover_section_stops_at_next_subsection(self):
-        doc = f"{LEFTOVER_HEADING}\n- 가\n### 다음 절\n- 나\n"
-        self.assertNotIn("나", leftover_section(doc))
+    def test_sections_stop_at_any_following_heading(self):
+        for find, heading in ((card_section, CARD_HEADING), (leftover_section, LEFTOVER_HEADING)):
+            for mark in ("##", "###", "####"):
+                with self.subTest(heading=heading, mark=mark):
+                    self.assertNotIn("뒤쪽", find(f"{heading}\n- 앞쪽\n{mark} 다른 절\n- 뒤쪽\n"))
 
     def test_missing_or_duplicate_heading_fails(self):
         with self.assertRaises(ValueError):
@@ -227,10 +235,24 @@ class BiskitI18nDocTest(unittest.TestCase):
     def test_leftover_section_moved_biskit_out(self):
         self.assertEqual(leftover_problems(self.text), [])
 
-    def replaced(self, old, new):
-        """실제 문서에서 `old`를 한 번만 `new`로 바꾼 가상 문서. 파일은 건드리지 않는다."""
-        self.assertEqual(self.text.count(old), 1, old)
-        return self.text.replace(old, new, 1)
+    def replaced(self, old, new, *more):
+        """실제 문서에서 `old`를 한 번만 `new`로 바꾼 가상 문서. 뒤에 (old, new) 쌍을 더 줄 수 있다. 파일은 건드리지 않는다."""
+        text = self.text
+        pairs = (old, new, *more)
+        for i in range(0, len(pairs), 2):
+            self.assertEqual(text.count(pairs[i]), 1, pairs[i])
+            text = text.replace(pairs[i], pairs[i + 1], 1)
+        return text
+
+    def test_rules_moved_to_another_heading_fail(self):
+        # 교차 검토 재현: 규칙을 줄 맨 앞 `####` 제목의 다른 절로 옮기면 그 규칙만 빠진 것으로 잡힌다.
+        deadline = RULES["날짜 예시"][0]
+        last = "이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다.\n"
+        moved_card = self.replaced(f"  - {deadline}\n", "", last, f"{last}\n#### 다른 규칙\n\n- {deadline}\n")
+        self.assertEqual(card_problems(moved_card), [deadline])
+        browser = "### 브라우저에서 따로 볼 것"
+        moved_date = self.replaced(f"- {DATE_ITEM}\n", "", browser, f"#### 다른 규칙\n\n- {DATE_ITEM}\n\n{browser}")
+        self.assertEqual(leftover_problems(moved_date), ["날짜 표기 예외"])
 
     def test_broken_card_docs_fail(self):
         cases = {
@@ -241,6 +263,8 @@ class BiskitI18nDocTest(unittest.TestCase):
             ),
             "표의 영어 칸 바뀜": self.replaced("| BISKIT 열기 | Open BISKIT |", "| BISKIT 열기 | BISKIT 열기 |"),
             "이미 그린 카드 문장 지움": self.replaced("이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다.", ""),
+            "번역 범위 문장 지움": self.replaced(f"{RULES['번역 범위'][0]}\n", ""),
+            "사진 카드 날짜 차이 지움": self.replaced("BISKIT 카드는 같은 값을 받은 글자 그대로 적는다.", "BISKIT 카드도 같다."),
         }
         for name, edited in cases.items():
             with self.subTest(case=name):
@@ -253,6 +277,7 @@ class BiskitI18nDocTest(unittest.TestCase):
                 photo_line, "- BISKIT 추천 카드: 「BISKIT 추천 · n점 부족」, 신청·행사 날짜 줄, 마일리지\n" + photo_line
             ),
             "사진 카드 줄 빠짐": self.replaced(photo_line + "\n", ""),
+            "사진 카드 줄을 번역한다고 바꿈": self.replaced(photo_line, f"- {PHOTO_ITEM_PREFIX} 영어와 중국어로 번역한다."),
             "날짜 예외에 BISKIT 없음": self.replaced(", BISKIT 추천 카드(#257, 위 「세 언어 표시」) 밖에서는", " 밖에서는"),
         }
         for name, edited in cases.items():
