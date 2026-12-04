@@ -155,39 +155,39 @@ class TitleLetteringRetryDocTest(unittest.TestCase):
         found = sentences(lettering_section(edited))
         return [s for rule_sentences in RULES.values() for s in rule_sentences if found.count(s) != 1]
 
-    def edited_section(self, old, new):
-        """대상 절 안에서만 `old`를 `new`로 한 번 바꾼 문서. 다른 절에 같은 글이 있어도 영향받지 않는다."""
-        self.assertEqual(self.raw_section.count(old), 1, old)
-        self.assertEqual(self.text.count(self.raw_section), 1)
-        return self.text.replace(self.raw_section, self.raw_section.replace(old, new, 1), 1)
+    def edited_doc(self, old="", new="", tail=""):
+        """대상 절 본문(줄을 합친 글)에서 `old`를 `new`로 한 번 바꾸고 뒤에 `tail`을 붙인 문서.
+
+        줄을 합친 본문 위에서 바꾸므로 원문의 줄바꿈 자리에 기대지 않고, 다른 절 제목 이름도 쓰지 않는다(교차 검토 지적).
+        """
+        body = joined(self.raw_section[len(SECTION_HEADING):])
+        if old:
+            self.assertEqual(body.count(old), 1, old)
+            body = body.replace(old, new, 1)
+        return f"{SECTION_HEADING}\n{body}\n{tail}"
 
     def test_review_reproductions_fail(self):
-        # 교차 검토 재현: 실제 문서의 대상 절만 메모리에서 바꿔, 모든 경우 규칙 문장이 빠진 것으로 잡히는지 본다.
+        # 교차 검토 재현: 실제 문서의 대상 절을 메모리에서만 바꿔, 모든 경우 규칙 문장이 빠진 것으로 잡히는지 본다.
         failed = "두 번째 요청도 실패하면 글자 제목을 그대로 둔다."
         waiting = "재시도를 기다리는 동안"
         late = "어느 요청이든 끝나기 전에 `ko`·`zh`로 바꾸면"
-        again = "다시 영어로 들어온 뒤 이전 진입의 요청이 도착해도 같은 규칙을 지킨다. "
-        moved = self.edited_section(failed, "")
-        moved_section = lettering_section(moved)
+        again = "다시 영어로 들어온 뒤 이전 진입의 요청이 도착해도 같은 규칙을 지킨다."
         cases = {
-            # 절 끝(다음 `###` 앞)에 `####` 절을 끼우고 규칙을 그 아래로 옮긴다.
-            "실패 규칙을 #### 절로 옮김": moved.replace(
-                moved_section, f"{moved_section.rstrip()}\n\n#### 가상 다른 절\n\n- {failed}\n\n", 1
-            ),
-            "메인 화면 범위 뺌": self.edited_section(waiting, f"로그인 화면에서만 {waiting}"),
-            "중국어 전환 조건 뺌": self.edited_section(late, "어느 요청이든 끝나기 전에 `ko`로 바꾸면"),
-            "재진입 뒤 이전 요청 문장 지움": self.edited_section(again, ""),
+            # 절 끝에 `####` 절을 붙이고 규칙을 그 아래로 옮긴다.
+            "실패 규칙을 #### 절로 옮김": self.edited_doc(failed, "", f"\n#### 가상 다른 절\n\n- {failed}\n"),
+            "메인 화면 범위 뺌": self.edited_doc(waiting, f"로그인 화면에서만 {waiting}"),
+            "중국어 전환 조건 뺌": self.edited_doc(late, "어느 요청이든 끝나기 전에 `ko`로 바꾸면"),
+            "재진입 뒤 이전 요청 문장 지움": self.edited_doc(again, ""),
         }
         for name, edited in cases.items():
             with self.subTest(case=name):
                 self.assertNotEqual(self.missing_rules(edited), [])
+        self.assertEqual(self.missing_rules(self.edited_doc()), [])
         self.assertEqual(self.missing_rules(self.text), [])
 
     def test_rule_repeated_in_another_section_does_not_matter(self):
-        # 교차 검토 재현: 대상 절 밖(「검사와 브라우저에서 볼 것」)에 같은 문장을 더 적어도 대상 절 판정은 그대로다.
-        heading = "### 검사와 브라우저에서 볼 것\n"
-        self.assertEqual(self.text.count(heading), 1)
-        extra = self.text.replace(heading, f"{heading}\n- 두 번째 요청도 실패하면 글자 제목을 그대로 둔다.\n", 1)
+        # 교차 검토 재현: 대상 절 밖에 같은 문장을 더 적어도 대상 절 판정은 그대로다. 기존 절 제목 이름에 기대지 않는다.
+        extra = f"{self.text.rstrip()}\n\n## 가상 다른 장\n\n- 두 번째 요청도 실패하면 글자 제목을 그대로 둔다.\n"
         self.assertEqual(self.missing_rules(extra), [])
 
 
