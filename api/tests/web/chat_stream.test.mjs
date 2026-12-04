@@ -383,7 +383,10 @@ for (const legacyMotion of [false, true]) {
     assert.equal(p.timers.size, 0);
     lateStop();
     assert.equal(p.button.classList.contains("is-flowing"), false, "늦은 정리 콜백은 끝 상태를 되돌리지 않는다");
+    // 반짝임은 280ms면 끝나므로 시간을 흘리기 전, 다시 끈 직후에 재생하지 않았는지 본다.
     p.setReducedMotion(false);
+    assert.equal(p.button.classList.contains("is-flowing"), false, "다시 꺼도 반짝임을 재생하지 않는다");
+    assert.equal(p.timers.size, 0, "다시 꺼도 정리 타이머를 만들지 않는다");
     p.tick(1000);
     assert.equal(p.button.classList.contains("is-flowing"), false);
     assert.equal(p.timers.size, 0);
