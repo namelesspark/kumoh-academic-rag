@@ -265,7 +265,7 @@ test("교내 사이트 푸터는 화면 양끝과 바닥까지 이어지고 캐�
     const carousel = declarationsAtWidth(".quicklink-carousel", width);
     assert.equal(carousel["max-width"], "1072px");
     assert.equal(carousel.margin, "8px auto 12px");
-    assert.equal(declarationsAtWidth('body[data-view="chat"] .site-footer', width).display, "none");
+    assert.equal(declarationsAtWidth('body[data-screen="main"][data-view="chat"] .site-footer', width).display, "none");
   }
 });
 

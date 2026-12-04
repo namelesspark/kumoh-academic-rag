@@ -291,6 +291,22 @@ test("둘러보기는 저장하지 않고 메인으로 가며 개인 기능은 �
   assert.equal(page.requests.length, 0);
 });
 
+test("둘러보기에서 질문한 뒤 머리글 로그인을 누르면 채팅 상태를 두고 로그인 화면을 연다", async () => {
+  const page = loadPage({ result: () => ok({ session_id: "fictional-session", answered: false }) });
+  const body = page.get("body");
+  click(page.get("#browse-main"));
+  ask(page);
+  await flush();
+  assert.equal(body.getAttribute("data-screen"), "main");
+  assert.equal(body.getAttribute("data-view"), "chat");
+
+  click(page.get("#demo-login"));
+  assert.equal(body.getAttribute("data-screen"), "login");
+  assert.equal(body.getAttribute("data-view"), "chat");
+  assert.equal(page.get("#login-screen").hidden, false);
+  assert.equal(page.get("#main-screen").hidden, true);
+});
+
 test("세 학생은 제출 뒤 ID 하나만 저장하고 로그아웃하면 개인 결과를 지운다", async () => {
   for (let index = 0; index < students.length; index++) {
     const student = students[index];

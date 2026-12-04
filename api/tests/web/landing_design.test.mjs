@@ -114,6 +114,20 @@ test("소개 배지에는 장식 점이 없고 테마 버튼은 화면 폭과 �
   }
 });
 
+test("390px에서 채팅 상태가 남아도 로그인 머리글과 푸터를 숨기거나 스크롤을 막지 않는다", () => {
+  const width = 390;
+  const mainChat = 'body[data-screen="main"][data-view="chat"]';
+  const chatRules = rules.filter(rule => applies(rule.context, { ...desktop, width }))
+    .flatMap(rule => rule.selectors)
+    .filter(selector => selector.includes('[data-view="chat"]'));
+  for (const target of [".brand-name", ".site-footer"]) {
+    const selectors = chatRules.filter(selector => selector.endsWith(` ${target}`));
+    assert.deepEqual(selectors, [`${mainChat} ${target}`]);
+  }
+  assert.equal(declared(mainChat, ["overflow"], undefined, { width }), "hidden");
+  assert.equal(find('body[data-view="chat"]', ["overflow"], { width }), undefined);
+});
+
 test("CSS 읽기 함수는 @supports not과 화면 너비 조건을 기본 값과 구별한다", () => {
   const sample = parse(".a { color: red; } @media (max-width: 480px) { .a { color: blue; } } @supports not (x: y) { .a { color: green; } } @keyframes k { to { color: pink; } }");
   assert.deepEqual(sample.map(rule => rule.context), [[], ["@media (max-width: 480px)"], ["@supports not (x: y)"], ["@keyframes k"]]);
@@ -381,13 +395,13 @@ test("조작 영역은 44px 이상이다", () => {
   // 채팅 화면에서만 480px 이하에서 로고 그림을 감춘다. 첫 화면과 넓은 화면에서는 그대로 보인다.
   // 481px처럼 480px를 조금 넘는 화면에서도 영어 버튼 이름이면 로고와 버튼이 머리글을 넘는다. 그래서 기준은 680px다.
   for (const width of [390, 481, 680]) {
-    assert.equal(declared('body[data-view="chat"] .brand-logo', ["display"], undefined, { width }), "none", `${width}px`);
+    assert.equal(declared('body[data-screen="main"][data-view="chat"] .brand-logo', ["display"], undefined, { width }), "none", `${width}px`);
     // 로고를 받지 못하면 대신 보이는 학교 이름 글자도 그 자리를 차지하므로 화면에서만 감춘다.
-    assert.equal(declared('body[data-view="chat"] .brand-name', ["clip-path"], undefined, { width }), "inset(50%)", `${width}px`);
-    assert.equal(declared('body[data-view="chat"] .brand-name', ["position"], undefined, { width }), "absolute", `${width}px`);
+    assert.equal(declared('body[data-screen="main"][data-view="chat"] .brand-name', ["clip-path"], undefined, { width }), "inset(50%)", `${width}px`);
+    assert.equal(declared('body[data-screen="main"][data-view="chat"] .brand-name', ["position"], undefined, { width }), "absolute", `${width}px`);
   }
-  assert.equal(find('body[data-view="chat"] .brand-logo', ["display"], { width: 681 }), undefined);
-  assert.equal(find('body[data-view="chat"] .brand-name', ["clip-path"], { width: 681 }), undefined);
+  assert.equal(find('body[data-screen="main"][data-view="chat"] .brand-logo', ["display"], { width: 681 }), undefined);
+  assert.equal(find('body[data-screen="main"][data-view="chat"] .brand-name', ["clip-path"], { width: 681 }), undefined);
   assert.equal(find(".brand-logo", ["display"], { width: 390 }), "inline-block");
   // 480px 이하 메인 머리글은 언어 이름을 남기고 지구본을 숨긴다.
   // 오른쪽 묶음은 내용 폭을 지키고 로고가 줄어 390px 첫 화면에서도 겹치지 않는다.

@@ -901,8 +901,8 @@ body { background: var(--navy); isolation: isolate; }
 #campus-motion-toggle[aria-pressed="true"] .motion-icon-play { display: block; }
 /* 채팅 화면은 왼쪽 아래가 대화 목록, 오른쪽 아래가 테크모와 입력창이라 버튼만 머리글 바로 아래 오른쪽에 둔다.
    넓은 화면에서 이 자리는 테크모 몫으로 비워 둔 오른쪽 여백의 위쪽 끝이다. */
-body[data-view="chat"] .campus-caption { top: calc(var(--chat-header-height) + 12px); right: 12px; bottom: auto; left: auto; }
-body[data-view="chat"] .campus-caption > :not(#campus-motion-toggle) { display: none; }
+body[data-screen="main"][data-view="chat"] .campus-caption { top: calc(var(--chat-header-height) + 12px); right: 12px; bottom: auto; left: auto; }
+body[data-screen="main"][data-view="chat"] .campus-caption > :not(#campus-motion-toggle) { display: none; }
 /* 대화 목록 서랍이 열려 있거나 답변 도착 알림이 떠 있는 동안에는 캡션을 감춘다. visibility: hidden은 그림뿐 아니라
    키보드 초점과 화면 낭독기에서도 버튼을 빼므로, 서랍 가림막 뒤의 버튼으로 초점이 새지 않는다. 닫히면 그대로 돌아온다. */
 body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-toast:not([hidden])) .campus-caption { visibility: hidden; }
@@ -1205,8 +1205,9 @@ html:has(body[data-chat-direction="back"])::view-transition-new(chat-surface) { 
 @keyframes chat-lower { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(28px); } }
 @keyframes chat-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes chat-fade-out { from { opacity: 1; } to { opacity: 0; } }
-body[data-view="chat"] { overflow: hidden; }
-body[data-view="chat"] .main-welcome, body[data-view="chat"] .site-footer, body[data-view="chat"] #reset { display: none; }
+/* 채팅에서 로그인으로 이동해도 대화 화면 상태는 남으므로 현재 화면도 확인한다. */
+body[data-screen="main"][data-view="chat"] { overflow: hidden; }
+body[data-screen="main"][data-view="chat"] .main-welcome, body[data-screen="main"][data-view="chat"] .site-footer, body[data-screen="main"][data-view="chat"] #reset { display: none; }
 body[data-view="chat"] .layout { position: fixed; inset: var(--chat-header-height) var(--pet-reserve) 0; width: auto; margin: 0; padding: 16px 0; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; border: 0; border-radius: 0; }
 body[data-view="chat"] .chat { justify-self: center; width: min(760px, 100%); height: 100%; min-height: 0; overflow: hidden; }
 /* 채팅 화면에서는 판 대신 목록과 대화 영역이 각자 큰 면이 된다. 큰 면이 두 장 겹치지 않게 판은 비운다. */
@@ -1274,15 +1275,15 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
   body[data-conversation-drawer="open"] #conversation-sidebar { transform: translateX(0); }
   #conversation-close { display: block; }
   #conversation-backdrop { position: fixed; inset: 0; z-index: 10; background: var(--conversation-scrim); }
-  body[data-view="chat"] .masthead-inner { width: calc(100% - 24px); }
+  body[data-screen="main"][data-view="chat"] .masthead-inner { width: calc(100% - 24px); }
   #conversation-toggle { flex: none; }
 }
 @media (max-width: 680px) {
   :root { --pet-reserve: 12px; --chat-header-height: 72px; }
   .main-lettering img { height: 48px; }
-  body[data-view="chat"] .brand { flex: none; }
-  body[data-view="chat"] .brand-logo { padding: 0; }
-  body[data-view="chat"] .brand-logo img { width: auto; height: 22px; min-height: 22px; }
+  body[data-screen="main"][data-view="chat"] .brand { flex: none; }
+  body[data-screen="main"][data-view="chat"] .brand-logo { padding: 0; }
+  body[data-screen="main"][data-view="chat"] .brand-logo img { width: auto; height: 22px; min-height: 22px; }
   body[data-view="chat"] #home-button, body[data-view="chat"] #conversation-toggle { flex: none; min-width: 44px; min-height: 44px; padding-inline: 4px; font-size: .72rem; }
   body[data-view="chat"] .composer { padding-inline: 0; }
   body[data-view="chat"] .transcript { padding-inline: 0; }
@@ -1660,8 +1661,8 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
    로고를 받지 못해 대신 보이는 학교 이름 글자도 화면에서만 감춘다. 화면 낭독기는 이름을 그대로 읽고, 홈 버튼이 첫 화면으로 돌아가는 길이다.
    681px 이상은 머리글이 657px 이상이라 로고와 버튼이 함께 들어간다. */
 @media (max-width: 680px) {
-  body[data-view="chat"] .brand-logo { display: none; }
-  body[data-view="chat"] .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body[data-screen="main"][data-view="chat"] .brand-logo { display: none; }
+  body[data-screen="main"][data-view="chat"] .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* 손글씨 필기 패드(#134). 넓은 화면은 입력 줄 바로 위에 띄우고 좌표(--handwriting-x·bottom·width)는 chat.js가 입력 줄에서 잰다.
