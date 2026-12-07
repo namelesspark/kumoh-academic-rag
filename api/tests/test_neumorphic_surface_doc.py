@@ -1,0 +1,126 @@
+"""설계 문서 「음양각 면 (#264)」 장의 값과 규칙이 chat.css 선언과 같은지 확인한다.
+
+저장소 소유자의 2026-12-05 결정(「이런 음양각 디자인이 웹사이트에도 나타나야 해.」)을 적은 장이다.
+- 표의 면 색과 그림자 값은 chat.css 세 이름표 블록(라이트, 직접 고른 다크, 시스템 다크)의 선언 값과 글자 그대로 같다.
+- 규칙 절이 이름을 적은 선택자는 실제로 그 그림자 변수를 쓴다.
+- 글자 입력칸과 입력 줄, 답변 모드 버튼은 문서에 적은 선을 그대로 선언한다.
+- 문서가 없다고 적은 유리 면 변수와 배경 흐림은 chat.css에 없다.
+
+대비 계산과 그림자를 쓰는 선택자 전체 목록은 `api/tests/web/landing_design.test.mjs`가 본다.
+값은 브라우저가 계산한 값이 아니라 선언 값이다. 표준 라이브러리만 쓴다.
+
+실행(저장소 루트):
+    python -B -m unittest api.tests.test_neumorphic_surface_doc
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+UI_NOTES = ROOT / "web" / "docs" / "UI_NOTES.md"
+CHAT_CSS = ROOT / "api" / "app" / "chat_web" / "assets" / "chat.css"
+HEADING = "## 음양각 면 (#264)"
+TOKENS = ("--relief-surface", "--emboss", "--emboss-low", "--deboss", "--plate")
+# 규칙 절이 이름을 적은 선택자와 그 선택자가 쓰는 그림자 변수.
+SHADOWS = {
+    ".card": "--emboss", ".feature-panel": "--emboss", ".reply": "--emboss",
+    ".composer-row": "--emboss-low", ".conversation-item": "--emboss-low",
+    ".question": "--deboss", ".evidence": "--deboss",
+    ".login-card": "--plate", "#conversation-sidebar": "--plate", ".quicklink-card": "--plate",
+}
+# 그림자만으로 경계를 삼지 않는 곳과 그 선.
+BORDERS = {
+    "textarea": "1px solid var(--edge)",
+    "#login-form input": "1.5px solid var(--input-edge)",
+    ".handwriting-well": "1px solid var(--control-line)",
+    ".composer-row": "1.5px solid var(--composer-edge)",
+    ".mode-pill": "1.5px solid var(--edge-strong)",
+}
+
+
+def read(path):
+    return path.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def css_rules():
+    """주석을 뺀 chat.css에서 (선택자 목록, {속성: [값, ...]})를 차례로 돌려준다. @media 안의 규칙도 함께 나온다."""
+    text = re.sub(r"/\*.*?\*/", "", read(CHAT_CSS), flags=re.S)
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        declarations = {}
+        for line in body.split(";"):
+            name, colon, value = line.partition(":")
+            if colon:
+                declarations.setdefault(name.strip(), []).append(value.strip())
+        yield [" ".join(part.split()) for part in selectors.split(",")], declarations
+
+
+def declared(selector, name):
+    return [value for selectors, declarations in css_rules() if selector in selectors for value in declarations.get(name, [])]
+
+
+def theme_blocks():
+    """면 색을 선언한 세 블록: 라이트(:root), 직접 고른 다크, 시스템 다크."""
+    blocks = {}
+    for selectors, declarations in css_rules():
+        if "--relief-surface" in declarations:
+            blocks[selectors[-1]] = {name: values[-1] for name, values in declarations.items()}
+    return blocks
+
+
+class NeumorphicSurfaceDocTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        notes = read(UI_NOTES)
+        assert notes.count(HEADING + "\n") == 1, "「음양각 면」 장은 하나다"
+        cls.chapter = notes.split(HEADING + "\n", 1)[1].split("\n## ", 1)[0]
+        cls.css = re.sub(r"/\*.*?\*/", "", read(CHAT_CSS), flags=re.S)
+
+    def test_table_values_equal_the_three_theme_blocks(self):
+        rows = re.findall(r"^\| `(--[\w-]+)` \| [^|]+ \| `([^`]+)` \| `([^`]+)` \|$", self.chapter, flags=re.M)
+        self.assertEqual(tuple(name for name, _, _ in rows), TOKENS)
+        blocks = theme_blocks()
+        self.assertEqual(set(blocks), {":root", ':root[data-theme="dark"]', ":root:not([data-theme])"})
+        for name, light, dark in rows:
+            self.assertEqual(blocks[":root"][name], light, name)
+            self.assertEqual(blocks[':root[data-theme="dark"]'][name], dark, name)
+            self.assertEqual(blocks[":root:not([data-theme])"][name], dark, name)
+
+    def test_named_selectors_use_the_shadow_the_chapter_says(self):
+        for selector, token in SHADOWS.items():
+            with self.subTest(selector=selector):
+                self.assertIn(f"`{selector}`", self.chapter)
+                self.assertIn(f"`{token}`", self.chapter)
+                shadows = declared(selector, "box-shadow")
+                self.assertTrue(any(f"var({token})" in value for value in shadows), shadows)
+                self.assertIn("var(--relief-surface)" if selector != ".question" else "var(--tint)", declared(selector, "background"))
+
+    def test_text_fields_keep_their_declared_border(self):
+        for selector, border in BORDERS.items():
+            with self.subTest(selector=selector):
+                self.assertIn(f"`{selector}`", self.chapter)
+                self.assertIn(f"`{border}`", self.chapter)
+                self.assertIn(border, declared(selector, "border"))
+        # 그 밖의 버튼과 카드는 투명한 선 자리만 남긴다.
+        self.assertIn("`1px solid transparent`", self.chapter)
+        for selector in (".card", ".feature-panel", ".lang-pill", ".attach-button"):
+            self.assertEqual(declared(selector, "border")[-1], "1px solid transparent", selector)
+
+    def test_glass_variables_and_blur_are_gone(self):
+        intro = self.chapter.split("\n### ", 1)[0]
+        removed = re.findall(r"`(--(?:main|glass|panel)-[\w-]+)`", intro)
+        self.assertEqual(len(removed), 10, removed)
+        for name in removed:
+            self.assertNotIn(name, self.css, name)
+        self.assertIn("`backdrop-filter`와 `@supports not` 대체 블록은 없다.", self.chapter)
+        self.assertNotIn("backdrop-filter", self.css)
+        self.assertNotIn("@supports not", self.css)
+        # 띠와 띠 안 버튼이 쓰는 두 값은 남아 있다. 문서도 그 이름으로 적는다.
+        for name, quoted in (("--glass-pill", "`--glass-pill`"), ("--glass-edge", "`inset 0 1px 0 var(--glass-edge)`")):
+            self.assertIn(quoted, self.chapter)
+            self.assertIn(name + ":", self.css)
+        self.assertIn("inset 0 1px 0 var(--glass-edge)", declared(".site-footer", "box-shadow"))
+
+
+if __name__ == "__main__":
+    unittest.main()
