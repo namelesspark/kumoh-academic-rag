@@ -1,15 +1,28 @@
 /* 캠퍼스 지도(첫 화면 기능 카드 아래). 색은 chat.css의 변수 이름으로만 쓴다. 테마가 바뀌거나 그 변수의 값이
    바뀌면 이 묶음도 함께 바뀐다. 캔버스 안의 건물·땅 색만 campus-map.js에 있다(WebGL은 CSS 변수를 읽지 못한다).
-   묶음의 면은 기능 카드와 같은 반투명 면이고, 지도 자리는 그 안의 옅은 우물이다. 순백 상자를 깔지 않는다. */
+   묶음의 면은 기능 카드와 같은 면이고, 지도 자리는 그 안의 옅은 우물이다. 순백 상자를 깔지 않는다.
+
+   면·선·그림자는 음양각 면 토큰(--relief-surface, --emboss-low, --plate, --plate-edge; #264)이 chat.css에 있으면 그것을 먼저 쓰고
+   (var(--relief-surface, …)), 없으면 반투명 면의 변수를 쓴다. 그래서 음양각 면이 들어오기 전과 뒤에 모두 기능 카드와 같은 면이 된다.
+   여러 곳에서 쓰는 값은 아래 --map-* 변수로 묶었다. --map-face는 묶음의 면, --map-face-dense는 좁은 화면의 묶음 면,
+   --map-edge는 묶음의 테두리(음양각에서는 면과 같은 색이라 보이지 않는다), --map-line은 말풍선·알림·안내 상자의 선,
+   --map-raise는 면 위로 솟은 그림자, --map-float는 지도 위에 뜬 말풍선의 그림자다. */
 .campus-map {
+  --map-face: var(--relief-surface, var(--main-bubble));
+  --map-face-dense: var(--relief-surface, var(--glass-dense));
+  --map-edge: var(--relief-surface, var(--glass-feature-edge));
+  --map-line: var(--plate-edge, var(--glass-feature-edge));
+  --map-raise: var(--emboss-low, none);
+  --map-float: var(--plate, 0 6px 16px var(--shadow-card));
   display: grid;
   gap: 12px;
   min-width: 0;
   padding: 20px 22px 16px;
-  border: 1px solid var(--glass-feature-edge);
+  border: 1px solid var(--map-edge);
   border-radius: 20px;
-  background: var(--main-bubble);
+  background: var(--map-face);
   color: var(--ink);
+  box-shadow: var(--map-raise);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   word-break: keep-all;
@@ -45,7 +58,7 @@
   gap: 6px;
   min-height: 36px;
   padding: 0 12px 0 9px;
-  border: 1px solid var(--glass-feature-edge);
+  border: 1px solid var(--map-line);
   border-radius: 999px;
   background: var(--popup);
   color: var(--ink);
@@ -53,7 +66,7 @@
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
-  box-shadow: 0 6px 16px var(--shadow-card);
+  box-shadow: var(--map-float);
   pointer-events: auto;
   will-change: transform;
 }
@@ -91,7 +104,7 @@
 .campus-map-labels .campus-map-bubble.compact:hover { background: var(--link-ink); }
 .campus-map-labels .campus-map-bubble.compact > :not(.campus-map-bubble-n) { display: none; }
 .campus-map-labels .campus-map-bubble.compact .campus-map-bubble-n { display: block; min-width: 0; height: auto; background: none; color: inherit; font-size: 14px; }
-.campus-map-bubble.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 6px 16px var(--shadow-card); }
+.campus-map-bubble.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), var(--map-float); }
 .campus-map-bubble:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 /* 이름표: 가까이 봤을 때 장소가 붙지 않은 건물의 이름. 글자일 뿐 누를 수 없다. */
 .campus-map-name {
@@ -101,7 +114,7 @@
   transform: translate(var(--map-x, 0), var(--map-y, 0));
   padding: 1px 6px;
   border-radius: 8px;
-  background: var(--main-backing);
+  background: var(--relief-surface, var(--main-backing));
   color: var(--ink);
   font-size: 12px;
   font-weight: 700;
@@ -123,7 +136,7 @@
   border-radius: 50%;
   background: var(--popup);
   color: var(--accent);
-  box-shadow: 0 4px 12px var(--shadow-input);
+  box-shadow: var(--plate, 0 4px 12px var(--shadow-input));
 }
 .campus-map-controls button:hover { background: var(--tint); }
 
@@ -140,7 +153,7 @@
   width: max-content;
   max-width: calc(100% - 24px);
   padding: 6px 14px;
-  border: 1px solid var(--glass-feature-edge);
+  border: 1px solid var(--map-line);
   border-radius: 18px;
   background: var(--popup);
   color: var(--ink);
@@ -179,9 +192,9 @@
   display: grid;
   gap: 12px;
   padding: 14px 16px 16px;
-  border: 1px solid var(--glass-feature-edge);
+  border: 1px solid var(--map-line);
   border-radius: 14px;
-  background: var(--main-inset);
+  background: var(--relief-surface, var(--main-inset));
 }
 .campus-map-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .campus-map-sheet-title { margin: 0; color: var(--ink); font-size: 1.1rem; line-height: 1.35; }
@@ -197,9 +210,10 @@
   gap: 4px;
   min-width: 0;
   padding: 12px 14px;
-  border: 1px solid var(--content-line);
+  border: 1px solid var(--relief-surface, var(--content-line));
   border-radius: 12px;
-  background: var(--main-backing);
+  background: var(--relief-surface, var(--main-backing));
+  box-shadow: var(--map-raise);
   overflow-wrap: anywhere;
 }
 .campus-map-place-name { margin: 0; color: var(--ink); font-size: 1rem; line-height: 1.4; }
@@ -222,5 +236,5 @@
 }
 /* 좁은 화면에서는 기능 카드와 같은 진한 면을 쓴다. */
 @media (max-width: 480px) {
-  .campus-map { background: var(--glass-dense); }
+  .campus-map { background: var(--map-face-dense); }
 }

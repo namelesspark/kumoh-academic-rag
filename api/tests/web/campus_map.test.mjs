@@ -179,8 +179,34 @@ test("지도 스타일과 스크립트는 새 파일에 있고 chat.js 다음에
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(rules, /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/);
   assert.doesNotMatch(rules, /background(?:-color)?:\s*(?:white|#fff)/i);
-  for (const name of new Set([...rules.matchAll(/var\((--[a-z-]+)/g)].map(match => match[1]).filter(name => !name.startsWith("--map-")))) {
-    assert.match(asset("chat.css"), new RegExp(`${name}:`), `${name}은 chat.css에 있는 변수`);
+  // 변수는 chat.css에 있거나(--map-은 이 파일에 있거나) 대체 값을 적어야 한다. var(--이름, 대체)의 이름이 없으면 대체 쪽을 같은 규칙으로 본다.
+  // 음양각 면 토큰(#264)은 chat.css에 있을 수도 없을 수도 있다. 있으면 그것을, 없으면 지금의 반투명 면 변수를 쓰므로 어느 쪽에서도 빈 값이 없다.
+  const chat = asset("chat.css");
+  const known = name => new RegExp(`${name}:`).test(name.startsWith("--map-") ? rules : chat);
+  const dangling = value => {
+    const missing = [];
+    for (let start = value.indexOf("var("); start !== -1; ) {
+      let depth = 0, end = start + 3;
+      for (; end < value.length; end += 1) {
+        if (value[end] === "(") depth += 1;
+        else if (value[end] === ")" && (depth -= 1) === 0) break;
+      }
+      const inner = value.slice(start + 4, end), comma = inner.indexOf(",");
+      const name = (comma === -1 ? inner : inner.slice(0, comma)).trim();
+      if (!known(name)) missing.push(...(comma === -1 ? [name] : dangling(inner.slice(comma + 1))));
+      start = value.indexOf("var(", end);
+    }
+    return missing;
+  };
+  assert.deepEqual(dangling(rules), [], "대체 값 없이 쓴 변수는 모두 있어야 한다");
+  assert.deepEqual(dangling("var(--no-such-map-token)"), ["--no-such-map-token"]);
+  assert.deepEqual(dangling("var(--no-such-a, var(--no-such-b))"), ["--no-such-b"]);
+  assert.deepEqual(dangling("var(--no-such-a, 0 4px 12px var(--ink)) var(--map-x, 0)"), []);
+  // 음양각 면 토큰과 반투명 면 변수는 짝으로 쓴다. 한쪽만 남은 값이 없게, 반투명 면 변수는 늘 음양각 면 토큰의 대체 자리에만 온다.
+  for (const name of ["--main-bubble", "--main-backing", "--main-inset", "--glass-dense", "--glass-feature-edge", "--shadow-input"]) {
+    const uses = [...rules.matchAll(new RegExp(`var\\(${name}\\)`, "g"))].length;
+    assert.ok(uses > 0, `${name}을 대체 값으로 쓴다`);
+    assert.equal([...rules.matchAll(new RegExp(`var\\(--(?:relief-surface|plate|plate-edge),[^;{}]*var\\(${name}\\)`, "g"))].length, uses, `${name}은 음양각 면 토큰의 대체 자리에만 온다`);
   }
   // 세로로 미는 손가락은 페이지 스크롤로 남긴다.
   assert.match(rules, /\.campus-map-canvas\s*\{[^}]*touch-action:\s*pan-y/);
