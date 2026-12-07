@@ -238,11 +238,13 @@ test("360·680px 상단은 한 줄과 44px 버튼을 유지하고 보조 줄을 
   }
 });
 
-test("큰 판은 56px 경계만 부드럽게 잇는다", () => {
+test("큰 판은 선과 둥근 모서리 없이 위쪽 가장자리부터 불투명한 음양각 면이다", () => {
   const layout = declarationsAtWidth(".layout", 1280);
   assert.equal(layout.border, "0");
   assert.equal(layout["border-radius"], "0");
-  assert.equal(layout.background, "linear-gradient(180deg, transparent, var(--main-surface) 56px)");
+  // 예전의 56px 투명 띠는 없다(#264). 판 위 버튼의 밝은 그림자가 사진과 섞이지 않게 한 색 면으로 시작한다.
+  assert.equal(layout.background, "var(--relief-surface)");
+  assert.equal(layout["box-shadow"], "none");
   assert.equal(declarationsAtWidth('body[data-view="chat"] .layout', 1280).border, "0");
 });
 
@@ -264,7 +266,9 @@ test("교내 사이트 푸터는 화면 양끝과 바닥까지 이어지고 캐�
     assert.equal(declarationsAtWidth("*", width)["box-sizing"], "border-box");
     const carousel = declarationsAtWidth(".quicklink-carousel", width);
     assert.equal(carousel["max-width"], "1072px");
-    assert.equal(carousel.margin, "8px auto 12px");
+    // 아래 12px은 카드 줄의 아래 여백(18px 가운데 12px)으로 옮겼다. 카드의 판 그림자가 잘리지 않는다(#264).
+    assert.equal(carousel.margin, "8px auto 0");
+    assert.equal(declarationsAtWidth(".quicklink-track", width).padding, "6px 6px 18px");
     assert.equal(declarationsAtWidth('body[data-screen="main"][data-view="chat"] .site-footer', width).display, "none");
   }
 });
@@ -1385,13 +1389,13 @@ test("말풍선은 패널 색과 나뉜 크림 바탕에 남색 선과 흐림 �
   assert.match(styles, /:root\[data-theme="dark"\] \{[^}]*--pet-bubble: var\(--pet-bubble-dark\);[^}]*\}/);
   assert.match(styles, /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme\]\) \{[^}]*--pet-bubble: var\(--pet-bubble-dark\);[^}]*\}\s*\}/);
   assert.doesNotMatch(styles, /@media \(prefers-color-scheme: dark\) \{\s*:root \{/);
-  // 패널 색과의 공유를 끊었다. 말풍선 규칙 어디에도 --glass-dense가 없다.
+  // 패널 색과의 공유를 끊었다. 말풍선 규칙 어디에도 패널 면(예전 --glass-dense, 지금 --relief-surface)이 없다.
   for (const [selector, body] of rules) {
-    if (/pet-says|pet-tail/.test(selector)) assert.doesNotMatch(body, /--glass-dense/, selector);
+    if (/pet-says|pet-tail/.test(selector)) assert.doesNotMatch(body, /--glass-dense|--relief-surface/, selector);
   }
   // 고정 배치 말풍선도 22em을 넘지 않고, 로그인 말풍선은 이번 범위 밖이라 그대로다.
   assert.match(first(".pet-dock .pet-says"), /max-width: min\(22em, calc\(100vw - 16px\)\);/);
-  assert.match(first("#login-pet-line"), /background: var\(--glass-dense\);/);
+  assert.match(first("#login-pet-line"), /background: var\(--relief-surface\);/);
 });
 
 test("화살표는 16px, Shift 화살표는 64px 움직이며 Space 기본 클릭이 한 번 실행된다", () => {
