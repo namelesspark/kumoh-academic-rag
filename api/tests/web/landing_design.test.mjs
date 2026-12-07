@@ -917,7 +917,7 @@ test("깊이 모드: 고정 테두리는 상태만으로 그리고, 효과는 �
   assert.equal(find(".thinking.is-waiting > summary", ["color"], { supports: false }), undefined);
 });
 
-test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊이 모드 장식·켠 가이드 버튼이며 글자 대비를 확인한다", () => {
+test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊이 모드 장식·가이드 모드의 뒤집은 버튼이며 글자 대비를 확인한다", () => {
   const backgrounds = new Map();
   for (const rule of rules) {
     // 글자 모양으로 오려 칠하는 배경(background-clip: text)은 면이 아니라 글자색이다.
@@ -934,8 +934,8 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
     ).map(([selector]) => selector).sort();
     assert.deepEqual(lightSurfaces, [
       ".composer-row.is-deep::before",
-      // 켠 가이드 버튼은 글자색 면이라 다크에서 밝다. 물음표는 바탕색(--surface)이다.
-      '.guide-pill[aria-pressed="true"]', '.guide-pill[aria-pressed="true"]:hover',
+      // 안내가 열린 동안의 가이드 버튼과 안내 카드의 「다음」은 글자색 면이라 다크에서 밝다. 글자는 바탕색(--surface)이다.
+      ".guide-actions .guide-next", '.guide-pill[aria-expanded="true"]', '.guide-pill[aria-expanded="true"]:hover',
       ".login-safety::before", '.mode-pill[data-mode="deep"]', ".pet-dock .pet-says::before", ".pet-says", '[data-campus-step][data-current="true"]',
     ], themeName(look));
   }
@@ -951,14 +951,15 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
   assert.equal(declared(".mode-pill.is-flowing::before", ["pointer-events"]), "none");
 });
 
-test("가이드 버튼은 44px 원형이고 켠 상태는 글자색 면에 바탕색 물음표다", () => {
-  for (const width of [320, 390, 680, 1440]) {
-    for (const size of ["width", "height"]) assert.equal(declared(".guide-pill", [size], undefined, { width }), "44px");
-    assert.equal(declared(".guide-pill", ["border-radius"], undefined, { width }), "50%");
-    assert.equal(declared(".guide-pill", ["padding"], undefined, { width }), "0");
+test("가이드 버튼은 물음표와 글자를 함께 보이는 알약이고 안내가 열린 동안은 글자색 면에 바탕색 글자다", () => {
+  for (const width of [320, 390, 680, 1440]) assert.equal(declared(".guide-pill", ["padding"], undefined, { width }), "0 14px 0 10px");
+  // 알약 공통 규칙의 44px 높이와 둥근 끝을 그대로 쓴다. 원형으로 줄이는 선언은 없다.
+  for (const name of ["width", "height", "border-radius"]) {
+    assert.ok(!rules.some(rule => rule.selectors.includes(".guide-pill") && rule.declarations.some(([key]) => key === name)), name);
   }
-  const pressed = '.guide-pill[aria-pressed="true"]';
-  // 올려도 켠 모습 그대로다. 알약의 올림 면(--tint)이 덮으면 바탕색 물음표가 묻힌다.
+  assert.equal(declared(".lang-pill", ["min-height"]), "44px");
+  const pressed = '.guide-pill[aria-expanded="true"]';
+  // 올려도 열린 모습 그대로다. 알약의 올림 면(--tint)이 덮으면 바탕색 글자가 묻힌다.
   for (const selector of [pressed, `${pressed}:hover`]) {
     assert.equal(declared(selector, ["background"]), "var(--ink)");
     assert.equal(declared(selector, ["color"]), "var(--surface)");

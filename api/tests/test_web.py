@@ -275,9 +275,9 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(file_input.get("aria-describedby"), "photo-hint")
 
         self.assertEqual(by_id["photo-hint"][2].get("class"), "composer-hint")
-        # 안내문은 가이드 모드를 켰을 때만 보인다(저장소 소유자 결정, 2026-12-07). 숨긴 채 시작한다.
+        # 안내문은 화면에 늘 숨어 있다. 같은 글이 가이드 모드(사용법 안내)의 사진 단계에 나온다(저장소 소유자 결정, 2026-12-07·12-08).
         self.assertIn("hidden", by_id["photo-hint"][2])
-        self.assertIn("data-guide", by_id["photo-hint"][2])
+        self.assertNotIn("data-guide", by_id["photo-hint"][2])
         self.assertEqual([attributes.get("for") for _, tag, attributes in composer.found if tag == "label"], ["question"])
         self.assertEqual([tag for _, tag, _ in composer.found].count("p"), 2)
         for _, _, attributes in composer.found:
@@ -539,7 +539,10 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual((announce["tag"], announce["attrs"]),
                          ("p", {"class": "sr-only", "id": "conversation-announce", "role": "status"}))
         self.assertEqual((announce["children"], announce["text"]), ([], ""))
-        self.assertIs(next_sibling(announce), by_id(page, "main-site-footer"))
+        # 알림 글 자리 다음에는 사용법 안내 층이 오고, 그 다음이 바닥이다.
+        tour = next_sibling(announce)
+        self.assertIs(tour, by_id(page, "guide-tour"))
+        self.assertIs(next_sibling(tour), by_id(page, "main-site-footer"))
         self.assertIs(announce["parent"], by_id(page, "main-screen"))
         # 브라우저 알림 권한은 쓰지 않는다.
         self.assertNotIn("Notification", read_index())
@@ -791,16 +794,28 @@ class TestChatWeb(unittest.TestCase):
         main_settings = by_id(page, "main-display-settings")
         self.assertIs(next_sibling(by_class(page, "composer-meta")), main_settings)
         self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button", "guide-button"])
-        # 가이드 모드 버튼은 켜고 끄는 버튼이다. 꺼진 채 시작하고 안내문(#photo-hint)을 가리킨다. 안에는 SVG 하나만 있다.
+        # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 물음표 SVG와 「사용법」 글자가 있다.
         guide = by_id(page, "guide-button")
         self.assertEqual((guide["tag"], guide["attrs"].get("type")), ("button", "button"))
         self.assertEqual(guide["attrs"].get("class", "").split(), ["lang-pill", "guide-pill"])
-        self.assertEqual(guide["attrs"].get("aria-pressed"), "false")
-        self.assertEqual(guide["attrs"].get("aria-controls"), "photo-hint")
-        self.assertEqual(guide["attrs"].get("aria-label"), "가이드 모드")
-        self.assertNotIn("aria-haspopup", guide["attrs"])
-        self.assertEqual([child["tag"] for child in guide["children"]], ["svg"])
+        self.assertEqual(guide["attrs"].get("aria-haspopup"), "dialog")
+        self.assertEqual(guide["attrs"].get("aria-expanded"), "false")
+        self.assertEqual(guide["attrs"].get("aria-controls"), "guide-tour")
+        self.assertEqual(guide["attrs"].get("aria-label"), "사용법 안내")
+        self.assertNotIn("aria-pressed", guide["attrs"])
+        self.assertEqual([child["tag"] for child in guide["children"]], ["svg", "span"])
         self.assertEqual(guide["children"][0]["attrs"].get("aria-hidden"), "true")
+        self.assertEqual(guide["children"][1]["attrs"].get("class"), "guide-pill-label")
+        # 사용법 안내는 숨긴 채 시작한다. 밝게 남길 자리와 대화 상자 카드가 차례로 들어 있다.
+        tour = by_id(page, "guide-tour")
+        self.assertIn("hidden", tour["attrs"])
+        self.assertEqual(child_ids(tour), ["guide-spot", "guide-card"])
+        # 뒤 화면 전체를 멈추려면 안내 층이 메인 화면의 직접 자식이어야 한다. 바닥 바로 앞에 둔다.
+        self.assertIs(tour["parent"], by_id(page, "main-screen"))
+        self.assertIs(next_sibling(tour), by_id(page, "main-site-footer"))
+        card = by_id(page, "guide-card")
+        self.assertEqual((card["attrs"].get("role"), card["attrs"].get("aria-modal")), ("dialog", "true"))
+        self.assertEqual((card["attrs"].get("aria-labelledby"), card["attrs"].get("aria-describedby")), ("guide-title", "guide-text"))
         self.assertIs(main_settings["children"][0], header)
         self.assertIs(next_sibling(header), by_id(page, "theme-button"))
         for button in (login, header):

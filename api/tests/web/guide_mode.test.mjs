@@ -1,5 +1,5 @@
-// 가이드 모드. 질문 입력 폼의 사용 안내문은 평소에 숨기고, 화면 설정 묶음의 가이드 버튼을 켰을 때만 보인다
-// (저장소 소유자 결정, 2026-12-07). 처음에는 꺼져 있고 고른 값은 브라우저에 남는다.
+// 가이드 모드(사용법 안내). 가이드 버튼을 누르면 화면 전체가 어두워지고 설명하는 요소 자리만 밝게 남는다.
+// 설명 카드가 그 곁에 뜨고 「다음」으로 한 곳씩 넘어간다(저장소 소유자 결정, 2026-12-08).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -7,119 +7,389 @@ import { runInNewContext } from "node:vm";
 
 const script = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
-const key = "kumoh-chat-guide:v1";
+const styles = readFileSync(new URL("../../app/chat_web/assets/chat.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
-function page({ storage = new Map(), readFails = false, writeFails = false, storageMissing = false, getterFails = false, withButton = true } = {}) {
+const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+// 넓은 첫 화면(1280×800)에서 보이는 요소의 자리. 지난 대화 목록과 서랍 버튼은 첫 화면에 없다.
+// 빠른 실행의 + 버튼(.quick-toggle)은 다른 스크립트가 만들므로 기본 화면에서는 뺐다. + 버튼이 있는 화면은 따로 본다.
+const homeBoxes = {
+  ".composer-row": box(300, 200, 700, 62), "#photo-attach": box(352, 209, 44, 44), "#handwriting-button": box(404, 209, 44, 44),
+  "#ai-mode-button": box(820, 209, 110, 44), "#feature-cards": box(100, 330, 1000, 200), "#main-display-settings": box(300, 270, 300, 44),
+  ".masthead-actions": box(1040, 16, 200, 48), "#main-site-footer": box(0, 600, 1280, 200),
+};
+const homeTitles = ["질문 입력", "사진으로 묻기", "손글씨로 입력", "답변 모드", "기능 바로가기", "화면 설정", "로그인과 새 대화", "교내 주요 사이트"];
+
+function page({ boxes = homeBoxes, width = 1280, height = 800, card = [360, 200], withButton = true, withTour = true, withObserver = true } = {}) {
+  let document;
   class Node {
-    attrs = new Map(); listeners = new Map(); hidden = true;
+    attrs = new Map(); listeners = new Map(); vars = new Map(); hidden = false; inert = false; textContent = ""; rect = null; brought = 0;
+    offsetWidth = 0; offsetHeight = 0; label = null; parentElement = null;
+    style = { setProperty: (name, value) => { this.vars.set(name, value); } };
     setAttribute(name, value) { this.attrs.set(name, String(value)); }
     getAttribute(name) { return this.attrs.get(name) ?? null; }
     addEventListener(name, callback) { this.listeners.set(name, callback); }
     click() { this.listeners.get("click")?.({ target: this }); }
+    focus() { document.activeElement = this; }
+    getClientRects() { return this.rect ? [this.rect] : []; }
+    getBoundingClientRect() { return this.rect ?? box(0, 0, 0, 0); }
+    scrollIntoView(options) { this.brought += 1; this.broughtWith = options; }
+    querySelector(selector) { return selector === ".guide-pill-label" ? this.label : null; }
   }
-  const button = new Node(), hints = [new Node(), new Node()];
-  const asked = [];
-  const document = {
-    querySelector: selector => { asked.push(selector); return withButton && selector === "#guide-button" ? button : null; },
-    querySelectorAll: selector => selector === "[data-guide]" ? hints : [],
-  };
-  const window = {};
-  const localStorage = { getItem(name) { if (readFails) throw Error("fictional read failure"); return storage.get(name) ?? null; },
-    setItem(name, value) { if (writeFails) throw Error("fictional write failure"); storage.set(name, value); } };
-  Object.defineProperty(window, "localStorage", { get() { if (getterFails) throw Error("fictional getter failure"); return storageMissing ? null : localStorage; } });
+  const nodes = new Map();
+  const make = selector => { const node = new Node(); nodes.set(selector, node); return node; };
+  const button = make("#guide-button"), tour = make("#guide-tour");
+  button.label = new Node();
+  tour.hidden = true;
+  for (const name of ["spot", "card", "step", "title", "text", "skip", "prev", "next"]) make(`#guide-${name}`);
+  [nodes.get("#guide-card").offsetWidth, nodes.get("#guide-card").offsetHeight] = card;
+  for (const selector of [...Object.keys(homeBoxes), "#conversation-sidebar", "#conversation-toggle", ".quick-toggle"]) make(selector).rect = boxes[selector] ?? null;
+  // 안내 층의 형제는 머리글·본문·바닥이다. 이미 inert인 형제(닫힌 판)는 안내가 건드리지 않아야 한다.
+  const siblings = [new Node(), new Node(), new Node()];
+  siblings[2].inert = true;
+  tour.parentElement = { children: [...siblings, tour] };
+  const listeners = { window: new Map(), document: new Map() };
+  const hub = name => ({
+    addEventListener: (type, callback, capture) => listeners[name].set(type, { callback, capture }),
+    removeEventListener: (type, callback) => { if (listeners[name].get(type)?.callback === callback) listeners[name].delete(type); },
+  });
+  const scrolled = [], observers = [];
+  document = { ...hub("document"), activeElement: null, body: new Node(),
+    querySelector: selector => (selector === "#guide-button" && !withButton) || (selector === "#guide-tour" && !withTour) ? null : nodes.get(selector) ?? null };
+  const window = { ...hub("window"), innerWidth: width, innerHeight: height, scrollBy: (x, y) => scrolled.push([x, y]) };
+  const context = { document, window };
+  if (withObserver) context.MutationObserver = class { constructor(callback) { this.callback = callback; } observe(target, options) { observers.push({ callback: this.callback, target, options }); } };
   const language = script.slice(0, script.indexOf("// 교내 주요 사이트 퀵링크"));
-  const storageSource = script.slice(script.indexOf("function historyStorage()"), script.indexOf("function persistConversations()"));
-  const start = script.indexOf("// 가이드 모드.");
+  const start = script.indexOf("// 가이드 모드(사용법 안내).");
   assert.ok(start >= 0, "가이드 모드 구현 시작 표식");
   const end = script.indexOf("// 가이드 모드 끝.", start);
   assert.ok(end > start, "가이드 모드 구현 끝 표식");
-  const context = { document, window };
-  runInNewContext(`${language}\n${storageSource}\n${script.slice(start, end)}\nsetupGuide();\nglobalThis.changeLanguage = value => { uiLang = value; for (const listener of langListeners) listener(); };`, context);
-  return { button, hints, storage, asked, language: context.changeLanguage };
+  runInNewContext(`${language}\n${script.slice(start, end)}\nsetupGuide();
+    globalThis.changeLanguage = value => { uiLang = value; for (const listener of langListeners) listener(); };
+    globalThis.guideSteps = guideSteps; globalThis.uiText = uiText;`, context);
+  const get = selector => nodes.get(selector);
+  const key = (name, extra = {}) => { const event = { key: name, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...extra }; listeners.document.get("keydown")?.callback(event); return event; };
+  return { get, button, tour, siblings, listeners, scrolled, observers, document, key, language: context.changeLanguage, steps: context.guideSteps, texts: context.uiText,
+    step: () => get("#guide-step").textContent, title: () => get("#guide-title").textContent, text: () => get("#guide-text").textContent,
+    vars: () => Object.fromEntries(tour.vars), next: () => get("#guide-next").click(), prev: () => get("#guide-prev").click(), skip: () => get("#guide-skip").click() };
 }
-const shown = app => app.hints.map(hint => !hint.hidden);
+const walk = app => { const seen = []; app.button.click(); while (!app.tour.hidden) { seen.push(app.title()); app.next(); } return seen; };
 
-test("가이드 버튼은 화면 설정 묶음의 테마 버튼 다음에 있고 꺼진 채 시작한다", () => {
+test("가이드 버튼은 화면 설정 묶음의 테마 버튼 다음에 있고 사용법 안내를 여는 버튼이다", () => {
   const group = html.match(/<div id="main-display-settings"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
   assert.deepEqual([...group.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["lang-button", "theme-button", "guide-button"]);
   const button = html.match(/<button\b[^>]*id="guide-button"[\s\S]*?<\/button>/)?.[0];
   assert.ok(button);
   assert.match(button, /class="lang-pill guide-pill"/);
-  assert.match(button, /aria-pressed="false"/);
-  assert.match(button, /aria-controls="photo-hint"/);
-  assert.match(button, /aria-label="가이드 모드"/);
-  // 켜고 끄는 버튼이다. 메뉴를 열지 않는다.
-  assert.doesNotMatch(button, /aria-haspopup|aria-expanded/);
-  assert.match(button, /^<button\b[^>]*>\s*<svg\b[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*>(?:(?!<svg\b)[\s\S])*<\/svg>\s*<\/button>$/);
-  // 로그인 화면에는 가이드 버튼이 없다. 안내문이 질문 입력 폼에만 있어서다.
+  assert.match(button, /aria-haspopup="dialog"/);
+  assert.match(button, /aria-expanded="false"/);
+  assert.match(button, /aria-controls="guide-tour"/);
+  assert.match(button, /aria-label="사용법 안내"/);
+  // 켜고 끄는 버튼이 아니다. 물음표 그림 하나와 「사용법」 글자가 함께 보인다.
+  assert.doesNotMatch(button, /aria-pressed/);
+  assert.match(button, /^<button\b[^>]*>\s*<svg\b[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*>(?:(?!<svg\b)[\s\S])*<\/svg><span class="guide-pill-label">사용법<\/span><\/button>$/);
+  // 로그인 화면에는 가이드 버튼이 없다. 안내가 가리키는 요소가 메인 화면에만 있어서다.
   assert.equal([...html.matchAll(/id="[^"]*guide-button"/g)].length, 1);
 });
 
-test("안내문은 숨긴 채 시작하고 클립 버튼과 파일 입력의 설명으로는 계속 이어져 있다", () => {
-  const guides = [...html.matchAll(/<[a-z0-9]+\b[^>]*\bdata-guide\b[^>]*>/g)].map(match => match[0]);
-  assert.deepEqual(guides.map(tag => /\bid="([^"]+)"/.exec(tag)?.[1]), ["photo-hint"]);
-  for (const tag of guides) assert.match(tag, /\shidden>$/, tag);
-  // 숨은 요소도 aria-describedby로는 읽힌다. 화면 낭독기 사용자는 가이드 모드를 켜지 않아도 사진·개인정보 안내를 듣는다.
+test("사용법 안내는 숨긴 채 시작하고 밝게 남길 자리와 대화 상자 카드로 이뤄진다", () => {
+  // 바닥은 메인 화면의 마지막 자식이어야 하므로 안내 층은 그 바로 앞에 둔다.
+  const tour = html.match(/<div class="guide-tour" id="guide-tour" hidden>([\s\S]*?)<\/div>\s*<footer class="site-footer" id="main-site-footer">/)?.[1];
+  assert.ok(tour, "안내 층은 메인 화면 바닥 바로 앞에 있다");
+  assert.match(tour, /^\s*<div class="guide-spot" id="guide-spot"><\/div>\s*<section class="guide-card" id="guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title" aria-describedby="guide-text">/);
+  // 단계 번호·제목·설명은 한 알림 구역이다. 단계를 넘기면 읽기 도구가 바뀐 글을 읽는다.
+  assert.match(tour, /<div class="guide-copy" aria-live="polite">\s*<p class="guide-step" id="guide-step"><\/p>\s*<h2 class="guide-title" id="guide-title"><\/h2>\s*<p class="guide-text" id="guide-text"><\/p>\s*<\/div>/);
+  assert.deepEqual([...tour.matchAll(/<button type="button" class="guide-(\w+)" id="guide-\1">([^<]+)<\/button>/g)].map(match => [match[1], match[2]]),
+    [["skip", "그만 보기"], ["prev", "이전"], ["next", "다음"]]);
+});
+
+test("사진·개인정보 안내문은 화면에 늘 숨어 있고 클립 버튼과 파일 입력의 설명으로는 계속 이어져 있다", () => {
+  assert.equal([...html.matchAll(/\bdata-guide\b/g)].length, 0);
+  assert.match(html, /<p class="composer-hint" id="photo-hint" hidden>/);
+  // 숨은 요소도 aria-describedby로는 읽힌다. 화면 낭독기 사용자는 가이드 모드를 열지 않아도 사진·개인정보 안내를 듣는다.
   assert.match(html, /id="photo-attach" aria-label="사진 첨부" aria-describedby="photo-hint"/);
   assert.match(html, /id="photo-file" accept="image\/jpeg,image\/png" aria-describedby="photo-hint" hidden>/);
+  // 같은 글이 사진 단계의 설명이다.
+  const hint = html.match(/id="photo-hint" hidden>([^<]+)<\/p>/)?.[1];
+  assert.equal(page().steps.find(step => step.title === "사진으로 묻기").text, hint);
 });
 
-test("저장값이 없거나 잘못됐거나 읽지 못하면 꺼진 채 시작한다", () => {
-  for (const options of [{}, { storage: new Map([[key, "invalid"]]) }, { storage: new Map([[key, "off"]]) }, { readFails: true }, { storageMissing: true }, { getterFails: true }]) {
-    const app = page(options);
-    assert.equal(app.button.getAttribute("aria-pressed"), "false");
-    assert.deepEqual(shown(app), [false, false]);
+test("버튼을 누르기 전에는 안내가 닫혀 있고 화면을 건드리지 않는다", () => {
+  const app = page();
+  assert.equal(app.tour.hidden, true);
+  assert.equal(app.button.getAttribute("aria-label"), "사용법 안내");
+  assert.equal(app.button.label.textContent, "사용법");
+  assert.deepEqual(app.siblings.map(node => node.inert), [false, false, true]);
+  assert.equal(app.listeners.document.size + app.listeners.window.size, 0);
+  assert.equal(app.tour.vars.size, 0);
+});
+
+test("버튼을 누르면 화면을 덮고 첫 대상 자리만 밝게 남기며 카드를 그 아래에 놓는다", () => {
+  const app = page();
+  app.button.click();
+  assert.equal(app.tour.hidden, false);
+  assert.equal(app.button.getAttribute("aria-expanded"), "true");
+  assert.equal(app.step(), "1 / 8");
+  assert.equal(app.title(), "질문 입력");
+  assert.match(app.text(), /근거 조문이 함께 나와요\. 학번, 이름 같은 개인정보는 입력하지 마세요\.$/);
+  // 밝은 자리는 대상보다 사방으로 8px 넓다. 카드는 자리 아래 14px에, 자리의 가운데에 맞춰 놓는다.
+  assert.deepEqual(app.vars(), { "--guide-spot-top": "192px", "--guide-spot-left": "292px", "--guide-spot-width": "716px", "--guide-spot-height": "78px",
+    "--guide-card-top": "284px", "--guide-card-left": "470px" });
+  // 뒤 화면은 inert가 되어 눌리지도 초점을 받지도 않는다. 초점은 「다음」으로 간다.
+  assert.deepEqual(app.siblings.map(node => node.inert), [true, true, true]);
+  assert.equal(app.tour.inert, false);
+  assert.equal(app.document.activeElement, app.get("#guide-next"));
+  assert.equal(app.get("#guide-prev").hidden, true);
+  assert.equal(app.get("#guide-next").textContent, "다음");
+  // 다시 눌러도 처음으로 돌아가지 않는다.
+  app.next();
+  app.button.click();
+  assert.equal(app.step(), "2 / 8");
+});
+
+test("다음과 이전으로 한 곳씩 옮기고 마지막 단계의 마치기는 안내를 닫는다", () => {
+  const app = page();
+  assert.deepEqual(walk(app), homeTitles);
+  app.button.click();
+  app.next();
+  assert.equal(app.get("#guide-prev").hidden, false);
+  assert.deepEqual([app.step(), app.title(), app.vars()["--guide-spot-left"]], ["2 / 8", "사진으로 묻기", "344px"]);
+  app.prev();
+  assert.deepEqual([app.step(), app.title(), app.get("#guide-prev").hidden], ["1 / 8", "질문 입력", true]);
+  app.prev();
+  assert.equal(app.step(), "1 / 8", "첫 단계에서 이전은 아무것도 하지 않는다");
+  for (let count = 0; count < 7; count += 1) app.next();
+  assert.deepEqual([app.step(), app.title(), app.get("#guide-next").textContent], ["8 / 8", "교내 주요 사이트", "마치기"]);
+  app.next();
+  assert.equal(app.tour.hidden, true);
+});
+
+test("닫으면 뒤 화면을 되살리고 초점을 가이드 버튼에 돌려준다", () => {
+  for (const close of [app => app.skip(), app => app.key("Escape"), app => { for (let count = 0; count < 8; count += 1) app.next(); }]) {
+    const app = page();
+    app.button.click();
+    close(app);
+    assert.equal(app.tour.hidden, true);
+    assert.equal(app.button.getAttribute("aria-expanded"), "false");
+    // 안내가 inert로 만든 형제만 되살린다. 원래 inert이던 형제는 그대로다.
+    assert.deepEqual(app.siblings.map(node => node.inert), [false, false, true]);
+    assert.equal(app.document.activeElement, app.button);
+    assert.equal(app.listeners.document.size + app.listeners.window.size, 0);
+    assert.equal(app.get("#guide-next").textContent, "다음");
+    // 다시 열면 첫 단계부터다.
+    app.button.click();
+    assert.equal(app.step(), "1 / 8");
   }
 });
 
-test("누를 때마다 켜고 끄며 안내문 전부를 함께 보이고 숨긴다", () => {
+test("지금 화면에 보이지 않는 요소의 단계는 건너뛴다", () => {
+  // 넓은 채팅 화면: 기능 카드와 바닥이 없고 지난 대화 목록이 보인다.
+  const { "#feature-cards": cards, "#main-site-footer": footer, ...chat } = homeBoxes;
+  const wide = page({ boxes: { ...chat, "#conversation-sidebar": box(0, 80, 300, 720), "#conversation-toggle": box(12, 16, 44, 44) } });
+  assert.deepEqual(walk(wide), ["질문 입력", "사진으로 묻기", "손글씨로 입력", "답변 모드", "지난 대화", "화면 설정", "로그인과 새 대화"]);
+  wide.button.click();
+  for (let count = 0; count < 4; count += 1) wide.next();
+  assert.deepEqual([wide.step(), wide.vars()["--guide-spot-width"]], ["5 / 7", "304px"], "목록이 보이면 목록을 가리킨다(왼쪽은 화면 안 4px에서 자른다)");
+  // 목록은 화면 높이를 거의 다 차지한다. 위아래에 자리가 없으므로 카드는 목록 오른쪽 옆, 목록 윗변 높이에 놓는다.
+  assert.deepEqual([wide.vars()["--guide-card-left"], wide.vars()["--guide-card-top"]], ["322px", "72px"]);
+  // 좁은 채팅 화면: 목록은 서랍이라 숨어 있고 서랍 버튼이 보인다.
+  const narrow = page({ boxes: { ...chat, "#conversation-toggle": box(12, 16, 44, 44) } });
+  narrow.button.click();
+  for (let count = 0; count < 4; count += 1) narrow.next();
+  assert.deepEqual([narrow.title(), narrow.vars()["--guide-spot-width"]], ["지난 대화", "60px"], "목록이 숨으면 서랍 버튼을 가리킨다");
+  // 가리킬 요소가 하나도 없으면 열지 않는다.
+  const none = page({ boxes: {} });
+  none.button.click();
+  assert.equal(none.tour.hidden, true);
+  assert.equal(none.button.getAttribute("aria-expanded"), null);
+  assert.deepEqual(none.siblings.map(node => node.inert), [false, false, true]);
+});
+
+test("+ 버튼이 있으면 빠른 실행 단계가 생기고 좁은 화면의 사진 단계는 + 버튼을 가리킨다", () => {
+  // 넓은 화면: + 버튼과 클립·펜 버튼이 모두 줄에 있다.
+  const wide = page({ boxes: { ...homeBoxes, ".quick-toggle": box(308, 209, 44, 44) } });
+  assert.deepEqual(walk(wide), [homeTitles[0], "빠른 실행", ...homeTitles.slice(1)]);
+  wide.button.click();
+  wide.next();
+  assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["2 / 9", "빠른 실행", "300px"]);
+  assert.match(wide.text(), /^\+ 버튼을 누르면 사진 질문, 손글씨 입력/);
+  wide.next();
+  assert.deepEqual([wide.title(), wide.vars()["--guide-spot-left"]], ["사진으로 묻기", "344px"], "클립 버튼이 보이면 클립 버튼을 가리킨다");
+  // 좁은 화면: 클립·펜 버튼이 링 안으로 들어가 줄에서 숨는다. 사진·개인정보 안내는 + 버튼을 가리키며 그대로 나온다.
+  const { "#photo-attach": clip, "#handwriting-button": pen, ...rest } = homeBoxes;
+  const narrow = page({ boxes: { ...rest, ".quick-toggle": box(20, 209, 44, 44) }, width: 390, height: 844, card: [366, 240] });
+  assert.deepEqual(walk(narrow), ["질문 입력", "빠른 실행", "사진으로 묻기", "답변 모드", "기능 바로가기", "화면 설정", "로그인과 새 대화", "교내 주요 사이트"]);
+  narrow.button.click();
+  narrow.next();
+  narrow.next();
+  assert.deepEqual([narrow.step(), narrow.title(), narrow.vars()["--guide-spot-left"]], ["3 / 8", "사진으로 묻기", "12px"]);
+  assert.match(narrow.text(), /개인정보가 찍힌 사진은 올리지 마세요/);
+});
+
+test("카드는 자리 아래가 모자라면 위에 놓고 화면 밖으로 나가지 않는다", () => {
   const app = page();
   app.button.click();
-  assert.equal(app.button.getAttribute("aria-pressed"), "true");
-  assert.deepEqual(shown(app), [true, true]);
-  assert.equal(app.storage.get(key), "on");
+  for (let count = 0; count < 7; count += 1) app.next();
+  // 바닥은 화면 끝까지 닿는다. 밝은 자리는 화면 안 4px로 자르고 카드는 그 위에 놓는다.
+  assert.deepEqual(app.vars(), { "--guide-spot-top": "592px", "--guide-spot-left": "4px", "--guide-spot-width": "1272px", "--guide-spot-height": "204px",
+    "--guide-card-top": "378px", "--guide-card-left": "460px" });
+  // 오른쪽 끝의 대상: 카드는 화면 오른쪽 12px 안쪽에서 멈춘다.
+  app.prev();
+  assert.equal(app.vars()["--guide-card-left"], `${1280 - 360 - 12}px`);
+  // 오른쪽에 자리가 없는 긴 대상은 카드를 왼쪽 옆에 놓는다.
+  const right = page({ boxes: { ".composer-row": box(900, 40, 360, 740) } });
+  right.button.click();
+  assert.deepEqual([right.vars()["--guide-card-left"], right.vars()["--guide-card-top"]], [`${892 - 14 - 360}px`, "32px"]);
+  // 위아래와 양옆이 모두 모자라면 위아래 가운데 넓은 쪽 화면 끝에 붙인다.
+  const tight = page({ boxes: { ".composer-row": box(20, 150, 280, 300) }, width: 320, height: 500, card: [296, 240] });
+  tight.button.click();
+  assert.deepEqual([tight.vars()["--guide-card-top"], tight.vars()["--guide-card-left"]], ["12px", "12px"]);
+});
+
+test("대상이 화면 밖이면 화면 안으로 들이고 카드가 들어갈 만큼만 문서를 올린다", () => {
+  const boxes = { ...homeBoxes, "#feature-cards": box(100, 300, 1000, 420), "#main-site-footer": box(0, 900, 1280, 200) };
+  const app = page({ boxes });
   app.button.click();
-  assert.equal(app.button.getAttribute("aria-pressed"), "false");
-  assert.deepEqual(shown(app), [false, false]);
-  assert.equal(app.storage.get(key), "off");
+  assert.deepEqual(app.scrolled, [], "화면 안에 있고 아래에 자리가 넉넉하면 옮기지 않는다");
+  for (let count = 0; count < 4; count += 1) app.next();
+  // 기능 카드 묶음(아래 720px) 밑에 카드(200 + 여백 34)가 들어가려면 566px 위여야 한다. 154px 올린다.
+  assert.deepEqual([app.title(), app.scrolled], ["기능 바로가기", [[0, 154]]]);
+  assert.equal(app.get("#feature-cards").brought, 0);
+  for (let count = 0; count < 3; count += 1) app.next();
+  assert.equal(app.get("#main-site-footer").brought, 1, "화면 아래로 벗어난 바닥은 먼저 화면 안으로 들인다");
+  assert.deepEqual({ ...app.get("#main-site-footer").broughtWith }, { block: "nearest", inline: "nearest" });
+  // 대상 윗변이 화면 위 20px보다 올라가게는 옮기지 않는다.
+  const tall = page({ boxes: { "#feature-cards": box(100, 60, 1000, 700) } });
+  tall.button.click();
+  assert.deepEqual(tall.scrolled, [[0, 40]]);
 });
 
-test("켠 값은 같은 저장소를 쓴 새 실행에서 복원된다", () => {
-  const storage = new Map();
-  page({ storage }).button.click();
-  const next = page({ storage });
-  assert.equal(next.button.getAttribute("aria-pressed"), "true");
-  assert.deepEqual(shown(next), [true, true]);
-  next.button.click();
-  assert.deepEqual(shown(page({ storage })), [false, false]);
+test("Esc는 닫고 좌우 화살표는 단계를 옮기며 Tab은 카드의 버튼 안에서만 돈다", () => {
+  const app = page();
+  app.button.click();
+  const [skip, prev, next] = ["skip", "prev", "next"].map(name => app.get(`#guide-${name}`));
+  assert.equal(app.listeners.document.get("keydown").capture, true);
+  // 첫 단계에서는 이전이 숨어 있어 그만 보기와 다음만 돈다.
+  assert.equal(app.key("Tab").prevented, true);
+  assert.equal(app.document.activeElement, skip);
+  app.key("Tab");
+  assert.equal(app.document.activeElement, next);
+  app.key("Tab", { shiftKey: true });
+  assert.equal(app.document.activeElement, skip);
+  assert.equal(app.key("ArrowRight").prevented, true);
+  assert.equal(app.step(), "2 / 8");
+  // 초점이 카드 밖에 있으면 Tab은 첫 버튼, Shift+Tab은 마지막 버튼으로 보낸다.
+  app.document.activeElement = null;
+  app.key("Tab", { shiftKey: true });
+  assert.equal(app.document.activeElement, next);
+  app.document.activeElement = null;
+  app.key("Tab");
+  assert.equal(app.document.activeElement, skip);
+  app.key("Tab");
+  assert.equal(app.document.activeElement, prev);
+  app.key("ArrowLeft");
+  assert.equal(app.step(), "1 / 8");
+  assert.equal(app.key("a").prevented, false, "다른 글쇠는 막지 않는다");
+  assert.equal(app.key("Escape").prevented, true);
+  assert.equal(app.tour.hidden, true);
 });
 
-test("저장에 실패하거나 저장소가 없어도 지금 화면의 선택은 유지한다", () => {
-  for (const options of [{ writeFails: true }, { storageMissing: true }, { getterFails: true }]) {
+test("창 크기가 바뀌거나 화면이 움직이면 자리를 다시 재고 대상이 사라지면 닫는다", () => {
+  const app = page();
+  app.button.click();
+  assert.equal(app.listeners.window.get("scroll").capture, true);
+  app.get(".composer-row").rect = box(300, 100, 700, 62);
+  app.listeners.window.get("scroll").callback();
+  assert.equal(app.vars()["--guide-spot-top"], "92px");
+  app.get(".composer-row").rect = box(40, 120, 300, 62);
+  app.listeners.window.get("resize").callback();
+  assert.deepEqual([app.vars()["--guide-spot-left"], app.vars()["--guide-spot-width"]], ["32px", "316px"]);
+  app.get(".composer-row").rect = null;
+  app.listeners.window.get("resize").callback();
+  assert.equal(app.tour.hidden, true);
+});
+
+test("첫 화면과 채팅 화면이 바뀌면 초점을 옮기지 않고 안내를 닫는다", () => {
+  const app = page();
+  assert.equal(app.observers.length, 1);
+  assert.equal(app.observers[0].target, app.document.body);
+  assert.deepEqual(JSON.parse(JSON.stringify(app.observers[0].options)), { attributes: true, attributeFilter: ["data-view"] });
+  app.button.click();
+  app.observers[0].callback();
+  assert.equal(app.tour.hidden, true);
+  assert.equal(app.document.activeElement, app.get("#guide-next"), "초점은 화면 전환이 정한 대로 둔다");
+  assert.deepEqual(app.siblings.map(node => node.inert), [false, false, true]);
+  // 감시 기능이 없는 브라우저에서도 안내는 열고 닫힌다.
+  const plain = page({ withObserver: false });
+  plain.button.click();
+  plain.skip();
+  assert.equal(plain.tour.hidden, true);
+});
+
+test("버튼 이름과 열려 있는 단계의 글은 언어를 따라 바뀐다", () => {
+  const app = page();
+  app.button.click();
+  for (const [lang, name, label, title, skip, next] of [["en", "How-to guide", "How to use", "Ask a question", "Skip", "Next"],
+    ["zh", "使用指南", "使用方法", "输入问题", "跳过", "下一步"], ["ko", "사용법 안내", "사용법", "질문 입력", "그만 보기", "다음"]]) {
+    app.language(lang);
+    assert.deepEqual([app.button.getAttribute("aria-label"), app.button.label.textContent, app.title(), app.get("#guide-skip").textContent, app.get("#guide-next").textContent],
+      [name, label, title, skip, next]);
+    assert.equal(app.step(), "1 / 8");
+    assert.equal(app.tour.hidden, false);
+  }
+  app.language("en");
+  for (let count = 0; count < 7; count += 1) app.next();
+  assert.deepEqual([app.get("#guide-prev").textContent, app.get("#guide-next").textContent], ["Back", "Done"]);
+});
+
+test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전에 모두 있다", () => {
+  const app = page();
+  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "빠른 실행", ...homeTitles.slice(1, 5), "지난 대화", ...homeTitles.slice(5)]);
+  for (const step of app.steps) assert.ok(Array.isArray(step.target) && step.target.length > 0, step.title);
+  const words = [...app.steps.flatMap(step => [step.title, step.text]), "사용법", "사용법 안내", "그만 보기", "이전", "다음", "마치기"];
+  for (const lang of ["en", "zh"]) {
+    for (const word of words) {
+      assert.ok(Object.hasOwn(app.texts[lang], word), `${lang}: ${word}`);
+      assert.notEqual(app.texts[lang][word], word, `${lang}: ${word}`);
+    }
+  }
+  // 설명의 숫자는 답변 모드 메뉴의 설명과 같다.
+  assert.match(script, /description: t\("바로 답해요 · 보통 1~3초"\)/);
+  assert.match(script, /description: t\("생각 과정을 보여 주며 꼼꼼히 답해요 · 10~30초"\)/);
+  assert.match(app.steps.find(step => step.title === "답변 모드").text, /1~3초.*10~30초/);
+});
+
+test("가이드 버튼이나 안내 층이 없는 문서에서는 아무것도 하지 않는다", () => {
+  for (const options of [{ withButton: false }, { withTour: false }]) {
     const app = page(options);
     app.button.click();
-    assert.equal(app.button.getAttribute("aria-pressed"), "true");
-    assert.deepEqual(shown(app), [true, true]);
+    assert.equal(app.tour.hidden, true);
+    assert.equal(app.observers.length, 0);
+    assert.deepEqual(app.siblings.map(node => node.inert), [false, false, true]);
   }
 });
 
-test("버튼 이름은 언어를 따라 바뀌고 켠 상태는 그대로다", () => {
-  const app = page();
-  assert.equal(app.button.getAttribute("aria-label"), "가이드 모드");
-  app.button.click();
-  for (const [lang, label] of [["en", "Guide mode"], ["zh", "指南模式"], ["ko", "가이드 모드"]]) {
-    app.language(lang);
-    assert.equal(app.button.getAttribute("aria-label"), label);
-    assert.equal(app.button.getAttribute("aria-pressed"), "true");
-    assert.deepEqual(shown(app), [true, true]);
-  }
-});
-
-test("가이드 버튼이 없는 문서에서는 아무것도 하지 않는다", () => {
-  const app = page({ withButton: false });
-  assert.deepEqual(app.asked, ["#guide-button"]);
-  assert.deepEqual(shown(app), [false, false]);
-  assert.equal(app.storage.size, 0);
+test("안내 층은 화면 전체를 덮고 밝은 자리의 바깥 그림자가 나머지를 어둡게 한다", () => {
+  const rule = selector => styles.match(new RegExp(`(?:^|\\n)${selector.replace(/[.[\]"=]/g, "\\$&")} \\{([^}]*)\\}`))?.[1].replace(/\s+/g, " ").trim();
+  assert.equal(rule(".guide-tour"), "position: fixed; inset: 0; z-index: 50;");
+  // 다른 층(확인 상자 40, 메뉴 30)보다 위다.
+  const layers = [...styles.matchAll(/z-index: (\d+)/g)].map(match => Number(match[1]));
+  assert.equal(Math.max(...layers), 50);
+  const spot = rule(".guide-spot");
+  assert.match(spot, /^position: fixed; top: var\(--guide-spot-top, 0px\); left: var\(--guide-spot-left, 0px\); width: var\(--guide-spot-width, 0px\); height: var\(--guide-spot-height, 0px\);/);
+  assert.match(spot, /pointer-events: none;/);
+  assert.match(spot, /box-shadow: 0 0 0 3px var\(--yellow\), 0 0 0 200vmax var\(--guide-dim\);/);
+  assert.match(rule(".guide-card"), /^position: fixed; top: var\(--guide-card-top, 12px\); left: var\(--guide-card-left, 12px\); width: min\(360px, calc\(100vw - 24px\)\);/);
+  assert.match(rule(".guide-card"), /background: var\(--popup\); color: var\(--ink\);/);
+  // 어둠은 테마와 상관없는 짙은 남색이고 뒤 화면을 70% 넘게 가린다.
+  const dim = styles.match(/--guide-dim: rgba\((\d+),(\d+),(\d+),(\.\d+)\);/);
+  assert.ok(dim);
+  assert.equal([...styles.matchAll(/--guide-dim:/g)].length, 1);
+  assert.ok(dim.slice(1, 4).every(value => Number(value) <= 40) && Number(dim[4]) >= .7);
+  // 카드 버튼은 손가락으로 누를 만한 높이다.
+  assert.match(rule(".guide-actions button"), /min-height: 44px;/);
+  // 자리와 카드의 위치는 --guide-* 변수로만 적는다. 다른 인라인 스타일은 쓰지 않는다.
+  const start = script.indexOf("// 가이드 모드(사용법 안내)."), end = script.indexOf("// 가이드 모드 끝.", start);
+  assert.deepEqual([...script.slice(start, end).matchAll(/\.style\b[^;\n]*/g)].map(match => match[0]), [".style.setProperty(`--guide-${name}`, `${value}px`)"]);
 });
 
 test("화면을 시작할 때 테마 다음에 가이드 모드를 준비한다", () => {

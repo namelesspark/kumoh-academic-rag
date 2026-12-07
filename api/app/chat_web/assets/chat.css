@@ -31,6 +31,8 @@
   /* 테크모 말풍선(#128). 패널 색(--glass-dense)과 나눈 크림 바탕이다. 다크에서는 아래 두 블록이 한 단계 어두운 크림으로 바꾼다. */
   --pet-bubble: #FFF6D6;
   --pet-bubble-dark: #F3E7BF;
+  /* 가이드 모드(사용법 안내)가 화면을 덮는 어둠. 테마와 상관없이 같은 값이다. */
+  --guide-dim: rgba(4,14,28,.76);
 
   /* 라이트 기본 이름표(2026-11-18 피드백 값). */
   --bg: #F5F8FC;
@@ -1305,6 +1307,7 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
   button.card { transition: none; }
   button.card:hover:not([data-restored]) { transform: none; }
   #conversation-sidebar { transition: none; }
+  .guide-spot { transition: none; }
   .conversation-pending { animation: none; }
   ::view-transition-group(chat-composer), ::view-transition-old(chat-surface), ::view-transition-new(chat-surface) { animation: none !important; }
   /* 답변 모드 효과. chat.js도 이 설정에서는 효과 클래스를 붙이지 않는다. 고정 그라데이션 테두리만 남는다. */
@@ -1636,10 +1639,34 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 }
 .lang-pill:hover { background: var(--tint); }
 .theme-pill { width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
-/* 가이드 모드 버튼. 테마 버튼과 같은 44px 원이다. 켠 상태(aria-pressed)는 글자색 면에 바탕색 물음표로 뒤집어 알린다.
+/* 가이드 모드 버튼. 물음표와 「사용법」 글자를 함께 보이는 알약이다. 안내가 열린 동안(aria-expanded)은 글자색 면에 바탕색 글자로 뒤집는다.
    두 색은 본문 글자와 면의 짝이라 두 테마 모두 대비가 충분하다. */
-.guide-pill { width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
-.guide-pill[aria-pressed="true"], .guide-pill[aria-pressed="true"]:hover { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.guide-pill { padding: 0 14px 0 10px; }
+.guide-pill[aria-expanded="true"], .guide-pill[aria-expanded="true"]:hover { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+
+/* 가이드 모드(사용법 안내). .guide-tour가 화면 전체를 덮어 뒤 화면의 조작을 막는다. 밝게 남길 자리(.guide-spot)는 속이 빈 상자이고,
+   그 바깥 그림자(--guide-dim)가 나머지 화면을 어둡게 한다. 자리 둘레에는 학교 노랑 선을 둘러 어두운 화면과 나눈다.
+   자리와 카드의 위치는 chat.js가 요소의 화면 좌표를 --guide-* 변수로 적는다. 움직임 줄이기에서는 자리가 미끄러지지 않고 바로 옮겨진다
+   (아래 움직임 줄이기 묶음). */
+.guide-tour { position: fixed; inset: 0; z-index: 50; }
+.guide-spot {
+  position: fixed; top: var(--guide-spot-top, 0px); left: var(--guide-spot-left, 0px); width: var(--guide-spot-width, 0px); height: var(--guide-spot-height, 0px);
+  border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 3px var(--yellow), 0 0 0 200vmax var(--guide-dim);
+  transition: top .26s ease, left .26s ease, width .26s ease, height .26s ease;
+}
+.guide-card {
+  position: fixed; top: var(--guide-card-top, 12px); left: var(--guide-card-left, 12px); width: min(360px, calc(100vw - 24px)); padding: 18px 18px 14px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--popup); color: var(--ink); box-shadow: 0 30px 80px var(--shadow-card);
+}
+.guide-step { margin: 0 0 4px; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.guide-title { margin: 0 0 6px; color: var(--ink); font-size: 1.08rem; line-height: 1.4; }
+.guide-text { margin: 0; color: var(--ink); font-size: .92rem; line-height: 1.65; overflow-wrap: anywhere; }
+.guide-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.guide-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font-weight: 700; }
+.guide-actions .guide-skip { margin-right: auto; padding: 8px; border-color: transparent; color: var(--muted); }
+.guide-actions .guide-skip:hover, .guide-actions .guide-prev:hover { background: var(--feature-hover); }
+.guide-actions .guide-next { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .lang-pill-globe { flex: none; width: 18px; height: 18px; }
 .lang-pill-chevron { flex: none; width: 12px; height: 12px; }
 .lang-pill[aria-expanded="true"] .lang-pill-chevron { transform: rotate(180deg); }
