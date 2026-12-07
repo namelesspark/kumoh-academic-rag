@@ -1554,8 +1554,11 @@ function loginMessage(line, pose = "guide") {
 }
 function showScreen(main) {
   if (!main && typeof closeHandwritingPad === "function") closeHandwritingPad(false);
+  // 화면이 바뀌면 맨 위에서 시작한다. 로그인 화면에서 내려간 만큼 첫 화면이 내려간 채로 열리지 않게 한다.
+  const switched = Boolean(mainScreen) && mainScreen.hidden === main;
   if (loginScreen) loginScreen.hidden = main;
   if (mainScreen) mainScreen.hidden = !main;
+  if (switched) window.scrollTo?.(0, 0);
   document.body?.setAttribute("data-screen", main ? "main" : "login");
   // 숨어 있던 바닥은 폭이 0이라 판정을 미뤄 두었다. 보이는 바닥의 카드 줄을 다시 잰다.
   if (typeof measureQuickLinks === "function") measureQuickLinks();

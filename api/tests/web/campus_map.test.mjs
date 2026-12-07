@@ -590,3 +590,25 @@ test("IntersectionObserver가 없는 브라우저에서는 바로 불러온다",
   assert.equal(app.root.getAttribute("data-mode"), "map");
   assert.ok(app.window.listeners.has("resize"));
 });
+
+test("로그인 화면과 첫 화면을 오갈 때 페이지는 맨 위에서 시작한다", () => {
+  // 지도가 들어가 첫 화면이 길어졌다. 로그인 화면에서 내려간 만큼 첫 화면이 내려간 채로 열리면 안 된다.
+  const body = chat.slice(chat.indexOf("function showScreen(main) {"), chat.indexOf("function closeStudents()"));
+  const scrolls = [];
+  const screens = { loginScreen: { hidden: false }, mainScreen: { hidden: true } };
+  const context = { ...screens, document: { body: { setAttribute() {} } }, window: { scrollTo: (...where) => scrolls.push(where.join()) }, restoreTechmoPosition() {}, techmoBubble() {} };
+  runInNewContext(`${body}\nglobalThis.showScreen = showScreen;`, context);
+  context.showScreen(false);
+  assert.deepEqual(scrolls, [], "처음부터 로그인 화면이면 옮기지 않는다");
+  context.showScreen(true);
+  assert.deepEqual(scrolls, ["0,0"]);
+  assert.deepEqual([screens.loginScreen.hidden, screens.mainScreen.hidden], [true, false]);
+  context.showScreen(true);
+  assert.deepEqual(scrolls, ["0,0"], "같은 화면을 다시 보일 때는 읽던 자리를 지킨다");
+  context.showScreen(false);
+  assert.deepEqual(scrolls, ["0,0", "0,0"]);
+  // scrollTo가 없는 환경에서도 멈추지 않는다.
+  const bare = { loginScreen: { hidden: false }, mainScreen: { hidden: true }, document: {}, window: {}, restoreTechmoPosition() {}, techmoBubble() {} };
+  runInNewContext(`${body}\nshowScreen(true);`, bare);
+  assert.equal(bare.mainScreen.hidden, false);
+});
