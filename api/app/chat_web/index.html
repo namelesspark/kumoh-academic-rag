@@ -49,8 +49,9 @@
           <p id="login-pet-line">학번으로 들어와 보세요!</p>
           <span class="login-techmo" data-brand-slot hidden><img src="/chat-assets/techmo-sprite.png" alt="" width="960" height="192"><span class="pet-frame"></span></span>
         </div>
-        <!-- 남색 바탕에 판 없이 올리는 밝은 로고. 그림이 없으면 바로 뒤 글자가 보인다. -->
-        <span class="login-brand" data-brand-slot hidden><img src="/chat-assets/kumoh-signature-light.png" alt="국립금오공과대학교" width="782" height="113"></span>
+        <!-- 카드 면은 라이트에서 밝고 다크에서 어둡다. 바탕이 투명한 원래 로고(검정·회색 글자)와 밝은 로고(흰 글자)를 함께 두고
+             chat.css가 테마에 맞는 한 장만 보인다. 받침 판은 깔지 않는다. 두 장을 모두 받아야 자리가 보이고, 아니면 바로 뒤 글자가 보인다. -->
+        <span class="login-brand" data-brand-slot hidden><img class="logo-original" src="/chat-assets/kumoh-signature.png" alt="국립금오공과대학교" width="782" height="113"><img class="logo-reversed" src="/chat-assets/kumoh-signature-light.png" alt="국립금오공과대학교" width="782" height="113"></span>
         <span class="login-brand-name">금오공대 학사 안내</span>
         <h2 id="login-title">로그인</h2>
         <p class="login-help">시연 계정으로 이수 내역을 확인해 보세요.</p>
@@ -90,7 +91,8 @@
       <!-- 서랍 버튼과 홈 버튼은 숨긴 채 시작한다. chat.js가 채팅 화면에서만 보이게 바꾼다. -->
       <button type="button" class="conversation-toggle" id="conversation-toggle" aria-label="대화 목록" aria-controls="conversation-sidebar" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
       <h1 class="brand">
-        <!-- 그림 자리는 숨긴 채 시작한다. chat.js가 로드 성공을 확인한 뒤에만 보이게 바꾼다. -->
+        <!-- 그림 자리는 숨긴 채 시작한다. chat.js가 로드 성공을 확인한 뒤에만 보이게 바꾼다.
+             머리글 띠는 라이트·다크 모두 학교 남색·파랑이라 여기에는 밝은 로고 한 장만 둔다. -->
         <span class="brand-logo" data-brand-slot hidden>
           <img src="/chat-assets/kumoh-signature-light.png" alt="국립금오공과대학교" width="782" height="113">
         </span>
