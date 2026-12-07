@@ -578,9 +578,17 @@ test("말풍선은 서로 겹치지 않게 놓이고, 자리가 없으면 숫자
       if (a === b || (a.pin && b.pin)) continue;
       assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${size[0]}px: ${a.name} / ${b.name}`);
     }
+    // 핀은 건물 위의 점 자리에 바로 선다(가장자리에서 안으로 밀린 핀은 뺀다). 위로 띄우면 뒤 건물의 점과 줄기가 앞 핀의 숫자를 가린다.
+    for (const button of shown.filter(button => button.classes.has("compact"))) {
+      const [x, y] = where(button).split(",").map(Number.parseFloat);
+      if (x <= 4 || x >= size[0] - 36 || y <= 4 || y >= size[1] - 34) continue;
+      assert.equal(where(button.all("campus-map-bubble-point")[0]), "11.0px,11.0px", `${size[0]}px: ${button.getAttribute("aria-label")}`);
+    }
     assert.equal(app.node("labels").classes.has("short"), size[0] < 560);
     if (size[0] > 1000) assert.ok(boxes.filter(box => !box.pin).length >= 5, "넓은 지도에서는 거의 모든 건물에 이름이 보인다");
   }
+  // 핀에서는 숫자만 보인다. 점과 줄기는 그리지 않는다.
+  assert.ok(css.includes(".campus-map-labels .campus-map-bubble.compact > :not(.campus-map-bubble-n) { display: none; }"));
 });
 
 test("IntersectionObserver가 없는 브라우저에서는 바로 불러온다", async () => {

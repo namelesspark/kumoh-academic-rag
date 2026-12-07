@@ -34,7 +34,7 @@
 
 /* 말풍선: 장소가 있는 건물 위에 뜨는 버튼. 건물 위의 점(-point)에서 가는 줄기(-stem)로 이어진다. 점과 줄기의 자리는
    campus-map.js가 --map-x, --map-y, --map-w, --map-h 변수로 넘긴다. 지도 자리가 좁으면(.short) "안내 N곳" 대신 숫자만 남기고, 자리가 없으면(.compact)
-   숫자만 든 동그란 핀이 된다. ::before가 누르는 자리를 44px 이상으로 넓힌다. */
+   숫자만 든 동그란 핀이 되어 점과 줄기 없이 건물 위에 선다. ::before가 누르는 자리를 44px 이상으로 넓힌다. */
 .campus-map-bubble {
   position: absolute;
   left: 0;
@@ -89,7 +89,7 @@
 }
 .campus-map-labels .campus-map-bubble.compact::before { inset: -6px; }
 .campus-map-labels .campus-map-bubble.compact:hover { background: var(--link-ink); }
-.campus-map-labels .campus-map-bubble.compact > :not(.campus-map-bubble-n, .campus-map-bubble-stem, .campus-map-bubble-point) { display: none; }
+.campus-map-labels .campus-map-bubble.compact > :not(.campus-map-bubble-n) { display: none; }
 .campus-map-labels .campus-map-bubble.compact .campus-map-bubble-n { display: block; min-width: 0; height: auto; background: none; color: inherit; font-size: 14px; }
 .campus-map-bubble.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 6px 16px var(--shadow-card); }
 .campus-map-bubble:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }

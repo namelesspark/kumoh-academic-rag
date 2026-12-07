@@ -612,7 +612,7 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     labelsStale = false;
   }
   // 말풍선은 건물 위의 점에서 가는 줄기로 이어진다. 이름이 든 말풍선은 건물 바로 위에 놓되, 다른 말풍선·줄기와 겹치면
-  // 옆으로 밀거나, 건물 옆에 놓거나, 더 높이 올린다. 어디에도 자리가 없는 건물은 숫자만 든 핀으로 줄인다.
+  // 옆으로 밀거나, 건물 옆에 놓거나, 더 높이 올린다. 어디에도 자리가 없는 건물은 숫자만 든 핀으로 줄여 건물 위에 세운다.
   // 장소가 많은 건물과 가까운 건물부터 자리를 고르고, 뒤의 건물이 핀조차 세울 수 없게 되면 앞의 건물이 다른 자리로
   // 물러난다(되돌아가며 찾기). 이름 든 말풍선이 가장 많은 배치를 고르되, 찾는 횟수에 한도를 두어 한 장 그리는 시간을 넘기지 않는다.
   const above = (x, y, w, h, lift, shift) => ({ state: "full", rect: [x - w / 2 + shift * w, y - lift - h, w, h], stem: [x - 1, y - lift, 2, lift] });
@@ -629,14 +629,15 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     const bubbles = [];
     for (const item of items) {
       if (!item.inView || item.label.kind !== "bubble") continue;
-      const { x, y, label } = item, top = clamp(y - LIFTS[0] - PIN, 4, cssH - 2 - PIN);
-      const pin = { state: "compact", rect: [clamp(x - PIN / 2, 4, cssW - 4 - PIN), top, PIN, PIN], stem: [x - 1, top + PIN, 2, Math.max(y - top - PIN, 0)] };
+      const { x, y, label } = item;
+      // 핀은 줄기 없이 건물 위의 점 자리에 바로 선다. 위로 띄우면 뒤 건물의 점과 줄기가 앞 건물 핀의 숫자를 가린다.
+      const pin = { state: "compact", rect: [clamp(x - PIN / 2, 4, cssW - 4 - PIN), clamp(y - PIN / 2, 4, cssH - 2 - PIN), PIN, PIN], stem: [x, y, 0, 0] };
       // 지도 단추 아래에 깔리는 핀은 누를 수 없으니 세우지 않는다.
       if (hit(pin.rect, label, 4, true)) continue;
-      bubbles.push({ label, pin, options: [...seats(x, y, label.w, label.h).filter(seat => inside(seat.rect)), pin] });
+      bubbles.push({ label, x, y, pin, options: [...seats(x, y, label.w, label.h).filter(seat => inside(seat.rect)), pin] });
     }
     // 말풍선이 가리키는 점은 다른 말풍선이 덮지 않게 먼저 잡아 둔다. 핀끼리는 겹쳐도 되므로 핀으로 친다.
-    for (const { label, pin } of bubbles) placed.push([pin.stem[0] - 5, pin.stem[1] + pin.stem[3] - 6, 12, 12, label, true]);
+    for (const { label, x, y } of bubbles) placed.push([x - 6, y - 6, 12, 12, label, true]);
     const fixed = placed.length;
     // 핀은 이름 든 말풍선과 그 줄기만 피한다(핀끼리, 남의 점과는 겹칠 수 있다). 이름 든 말풍선은 모두 피한다.
     const free = (option, owner) => (option.state === "full"
