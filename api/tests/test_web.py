@@ -115,6 +115,8 @@ NEW_BUTTON_IDS = (
 )
 MAIN_LETTERING = "/chat-assets/main-lettering.png"
 LIGHT_LOGO = "/chat-assets/kumoh-signature-light.png"
+# 바탕이 투명한 원래 로고(검정·회색 글자). 라이트의 밝은 로그인 카드에 받침 판 없이 올린다.
+ORIGINAL_LOGO = "/chat-assets/kumoh-signature.png"
 TITLE_LETTERING = "/chat-assets/title-lettering.png"
 # 이슈 #122: 제목 글자 그림의 언어별 주소. (그림 기본 주소, 속성 이름, 언어별 주소) 순서다.
 # 중국어 그림은 글꼴 지문을 고정하는 다음 이슈에서 더한다. 그때까지 화면도 서버도 중국어 그림 주소를 모른다.
@@ -392,18 +394,23 @@ class TestChatWeb(unittest.TestCase):
                      "궁금한 학사 규정부터 캠퍼스 생활까지"):
             self.assertNotIn(gone, html)
 
-    def test_both_logo_slots_use_the_light_logo_and_keep_a_text_fallback(self):
+    def test_logo_slots_hold_theme_matched_logos_and_keep_a_text_fallback(self):
         page = parse_page(read_index())
-        for slot_class, fallback_class in (("brand-logo", "brand-name"),
-                                           ("login-brand", "login-brand-name")):
+        size = {"alt": "국립금오공과대학교", "width": "782", "height": "113"}
+        # 머리글 띠는 두 테마 모두 어두운 학교 색이라 밝은 로고 한 장이다.
+        # 로그인 카드는 라이트에서 밝고 다크에서 어두워, 바탕이 투명한 원래 로고와 밝은 로고를 순서대로 함께 둔다.
+        for slot_class, fallback_class, expected in (
+            ("brand-logo", "brand-name", [{"src": LIGHT_LOGO, **size}]),
+            ("login-brand", "login-brand-name", [{"class": "logo-original", "src": ORIGINAL_LOGO, **size},
+                                                 {"class": "logo-reversed", "src": LIGHT_LOGO, **size}]),
+        ):
             with self.subTest(slot=slot_class):
                 slot = by_class(page, slot_class)
                 self.assertEqual(slot["tag"], "span")
                 self.assertIn("data-brand-slot", slot["attrs"])
                 self.assertIn("hidden", slot["attrs"])
-                (image,) = slot["children"]
-                self.assertEqual(image["attrs"], {"src": LIGHT_LOGO, "alt": "국립금오공과대학교",
-                                                  "width": "782", "height": "113"})
+                self.assertEqual([image["tag"] for image in slot["children"]], ["img"] * len(expected))
+                self.assertEqual([image["attrs"] for image in slot["children"]], expected)
                 # 그림이 없을 때 보이는 글자가 바로 뒤에 있다.
                 fallback = next_sibling(slot)
                 self.assertEqual((fallback["tag"], fallback["attrs"].get("class")),
@@ -571,16 +578,18 @@ class TestChatWeb(unittest.TestCase):
         page = parse_page(read_index())
         self.assertEqual(image_addresses(page), [
             "/chat-assets/title-lettering.png", "/chat-assets/techmo-sprite.png",
-            LIGHT_LOGO, LIGHT_LOGO, MAIN_LETTERING, "/chat-assets/techmo-sprite.png",
+            ORIGINAL_LOGO, LIGHT_LOGO, LIGHT_LOGO, MAIN_LETTERING, "/chat-assets/techmo-sprite.png",
         ])
-        # 판에 담던 원래 로고는 화면이 더 요청하지 않는다. 서버는 그대로 내준다.
-        self.assertNotIn("/chat-assets/kumoh-signature.png", image_addresses(page))
-        # 그림은 모두 숨긴 그림 자리 바로 안에 있다. 로드에 성공해야 스크립트가 자리를 보인다.
+        # 바탕이 투명한 원래 로고는 로그인 카드 한 곳에서만 요청한다(라이트의 밝은 카드용).
+        self.assertEqual(image_addresses(page).count(ORIGINAL_LOGO), 1)
+        # 그림은 모두 숨긴 그림 자리 바로 안, 맨 앞에 이어서 있다. 로드에 성공해야 스크립트가 자리를 보인다.
         for node in page.elements:
             if node["tag"] == "img":
                 self.assertIn("data-brand-slot", node["parent"]["attrs"])
                 self.assertIn("hidden", node["parent"]["attrs"])
-                self.assertIs(node["parent"]["children"][0], node)
+                siblings = node["parent"]["children"]
+                before = siblings[:next(index for index, each in enumerate(siblings) if each is node)]
+                self.assertTrue(all(each["tag"] == "img" for each in before))
                 self.assertIn(node["attrs"]["src"].rsplit("/", 1)[1], web_main.CHAT_WEB_MEDIA_TYPES)
 
     def test_main_lettering_address_is_fingerprinted_only_when_prepared(self):

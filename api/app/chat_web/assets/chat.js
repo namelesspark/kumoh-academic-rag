@@ -4863,9 +4863,12 @@ for (const slot of document.querySelectorAll?.("[data-brand-slot]") ?? []) {
   if (!image) continue;
   const isLettering = /(^|\s)(title|main)-lettering(\s|$)/.test(typeof slot.className === "string" ? slot.className : "");
   const lettering = isLettering ? letteringSwitcher(image) : null;
+  // 로그인 카드의 로고 자리에는 테마별 그림이 두 장 있다(바탕이 투명한 원래 로고와 밝은 로고).
+  // 자리의 그림을 모두 받았을 때만 보이므로, 한 장만 받아 다른 테마에서 깨진 그림이 보이는 일이 없다.
+  const images = [image, ...Array.from(slot.querySelectorAll?.("img") ?? []).filter(each => each !== image)];
   const settle = () => {
     lettering?.follow();
-    slot.hidden = !(image.complete && image.naturalWidth > 0) || (lettering ? !lettering.ready() : false);
+    slot.hidden = !images.every(each => each.complete && each.naturalWidth > 0) || (lettering ? !lettering.ready() : false);
     configureTechmoSprite(slot, image);
     if (slot === pet && !slot.hidden) {
       restoreTechmoPosition();
@@ -4873,8 +4876,10 @@ for (const slot of document.querySelectorAll?.("[data-brand-slot]") ?? []) {
     }
   };
   if (lettering) lettering.onSwap = settle;
-  image.addEventListener("load", settle);
-  image.addEventListener("error", settle);
+  for (const each of images) {
+    each.addEventListener("load", settle);
+    each.addEventListener("error", settle);
+  }
   if (lettering) onLangChange(settle);
   settle();
 }

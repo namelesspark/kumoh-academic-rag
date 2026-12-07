@@ -294,13 +294,18 @@ test("라이트·다크와 밝고 어두운 사진 양쪽에서 글자 대비가
     [".reading textarea",".reading textarea"],[".reading textarea::placeholder",".reading textarea"],[".source-link",".reply"],[".source-link",".biskit .program"],[".source-link",".feature-panel"],[".source-link",".poster-result"],
     [".composer textarea",".composer textarea"],[".composer textarea::placeholder",".composer textarea"],[".composer p",".composer-meta"],[".attach-clear",".composer-meta"],
     [".conversation-menu",".conversation-menu"],[".conversation-menu-item.danger",".conversation-menu"],[".confirm-box",".confirm-box"],[".confirm-actions .confirm-delete",".confirm-actions .confirm-delete"],
-    [".campus-site-link", ".site-footer"], [".campus-site-link", "#login-site-footer"], [".campus-site-link", ".campus-site-links--compact"],
-    [".site-footer .campus-site-label", ".site-footer"], [".site-footer .campus-site-label", "#login-site-footer"],
-    [".site-footer p", ".site-footer"], [".site-footer p", "#login-site-footer"],
+    // 글자 링크(.campus-site-link)는 대화 목록의 작은 묶음에만 있다. 두 바닥은 카드 줄(퀵링크)만 담고 같은 띠(.site-footer)를 쓴다.
+    [".campus-site-link", ".campus-site-links--compact"],
+    [".site-footer .campus-site-label", ".site-footer"], [".site-footer p", ".site-footer"],
     [".login-submit",".login-submit"],[".primary",".primary"],[".primary:not(:disabled):hover",".primary:not(:disabled):hover"],[".pet-says",".pet-says"],["#login-pet-line","#login-pet-line"],
     [".handwriting-pad",".handwriting-pad"],[".handwriting-title",".handwriting-pad"],[".handwriting-status",".handwriting-pad"],[".handwriting-status.is-error",".handwriting-pad"],
     [".handwriting-actions button",".handwriting-actions button"],[".handwriting-actions .handwriting-insert",".handwriting-actions .handwriting-insert"],
   ]);
+  for (const id of ["login-site-footer", "main-site-footer"]) {
+    const footer = new RegExp(`<footer class="site-footer" id="${id}">[\\s\\S]*?</footer>`).exec(html)?.[0] ?? "";
+    assert.ok(footer, id);
+    assert.doesNotMatch(footer, /campus-site-link\b/, id);
+  }
 });
 
 test("테두리와 초점 고리는 네 테마에서 바탕과 3 이상이고, 초점은 어디서나 2px 실선 고리 하나다", () => {
@@ -315,24 +320,28 @@ test("테두리와 초점 고리는 네 테마에서 바탕과 3 이상이고, �
       const edge=colors(declared(selector,["border","border-color"],undefined,look),look)[0]; const ratio=contrast(blend(edge,back),back);
       if(ratio<3) failures.push(themeName(look)+" "+selector+" "+ratio.toFixed(2));
     }
-    // 로그인 화면 바닥의 바로가기 카드도 같은 경계를 쓴다.
-    for (const photo of [[4,20,38],[255,255,255]]) for (const back of fills(".quicklink-card",photo,{ ...parents, ".quicklink-card": "#login-site-footer" },look)) {
-      const ratio = contrast(blend(colors(declared(".quicklink-card",["border"],undefined,look),look)[0],back),back);
-      if (ratio < 3) failures.push(themeName(look)+" login .quicklink-card "+ratio.toFixed(2));
-    }
+    // 머리글 띠 아래의 학교 노랑 선은 띠의 양 끝 색(남색, 파랑) 모두와 3:1을 넘는다.
     for (const photo of [[4,20,38],[255,255,255]]) {
       for (const back of fills(".masthead",photo,parents,look)) {
-        const edge = colors(declared(".masthead",["border-bottom-color"],undefined,look),look)[0];
+        const edge = colors(declared(".masthead",["border-bottom","border-bottom-color"],undefined,look),look)[0];
         const ratio = contrast(blend(edge,back),back);
         if (ratio < 3) failures.push(themeName(look)+" .masthead " + ratio.toFixed(2));
       }
     }
-    // 초점 고리는 라이트 남색, 다크 흰색이다. 반투명 판(흐림 지원·미지원)과 불투명 면 모두에서 3:1을 넘는다.
+    // 머리글·바닥 띠 안의 초점 고리는 테마와 상관없이 흰색이다. 띠가 어두운 학교 색이라 라이트의 남색 고리는 묻힌다.
+    for (const [ring, band] of [[".masthead :focus-visible", ".masthead"], [".site-footer :focus-visible", ".site-footer"]]) {
+      assert.equal(declared(ring,["outline"],undefined,look),"2px solid var(--white)",ring);
+      for (const back of fills(band,[255,255,255],parents,look)) {
+        const ratio = contrast([255,255,255],back);
+        if (ratio < 3) failures.push(`${themeName(look)} ${ring} ${ratio.toFixed(2)}`);
+      }
+    }
+    // 그 밖의 초점 고리는 라이트 남색, 다크 흰색이다. 반투명 판(흐림 지원·미지원)과 불투명 면 모두에서 3:1을 넘는다.
     const focus=colors(declared(":focus-visible",["outline"],undefined,look),look)[0];
     // 흐림 미지원에서는 대화 영역이 투명해지고 그 뒤 채팅 판이 불투명 바탕을 깐다.
     const noBlurParents = { ...parents, [chatSurface]: 'body[data-view="chat"] .layout' };
     for (const env of [look, { ...look, supports: false }]) for(const photo of [[4,20,38],[255,255,255]]) {
-      for(const surface of [".login-card",".masthead",".choice-menu",".layout",".card",".reply",chatSurface,"#conversation-sidebar",".composer-row",".mode-pill"]) for(const back of fills(surface,photo,env.supports ? parents : noBlurParents,env)) {
+      for(const surface of [".login-card",".choice-menu",".layout",".card",".reply",chatSurface,"#conversation-sidebar",".composer-row",".mode-pill"]) for(const back of fills(surface,photo,env.supports ? parents : noBlurParents,env)) {
         const ratio=contrast(blend(focus,back),back);
         if(ratio<3) failures.push(`${themeName(env)}${env.supports ? "" : " no-blur"} focus on ${surface} ${ratio.toFixed(2)}`);
       }
@@ -341,7 +350,7 @@ test("테두리와 초점 고리는 네 테마에서 바탕과 3 이상이고, �
   assert.deepEqual(failures,[]);
   assert.equal(declared(":focus-visible",["outline"]),"2px solid var(--focus-ring)");
   assert.equal(declared(":focus-visible",["outline-offset"]),"2px");
-  // 초점 규칙을 덮는 곳은 메뉴 항목(안쪽 고리)과 배경 일시정지 버튼(사진 위 흰 고리와 남색 띠)뿐이고, 모두 2px 실선이다.
+  // 초점 규칙을 덮는 곳은 메뉴 항목(안쪽 고리), 사진 위 버튼(흰 고리와 남색 띠), 머리글·바닥 띠(흰 고리)이고, 모두 2px 실선이다.
   const focusRules = rules.filter(rule => rule.selectors.some(selector => selector.includes(":focus")));
   for (const rule of focusRules) for (const [name, value] of rule.declarations) {
     if (name === "outline") assert.match(value, /^2px solid var\(--(focus-ring|white)\)$/, rule.selectors.join(","));
@@ -410,9 +419,9 @@ test("조작 영역은 44px 이상이다", () => {
     assert.equal(declared(".brand", ["flex"], undefined, { width }), "0 1 auto");
     assert.equal(declared(".brand", ["min-width"], undefined, { width }), "0");
     assert.equal(declared(".masthead-actions", ["flex"], undefined, { width }), "0 1 auto");
-    // 그림은 content-box라 받침 좌우 여백만큼 더 빼야 로고 칸(100%) 안에 들어간다.
-    assert.equal(declared(".brand-logo > img", ["max-width"], undefined, { width }), "calc(100% - 2 * var(--logo-pad-x))");
-    assert.equal(declared(".brand-logo > img", ["box-sizing"], undefined, { width }), "content-box");
+    // 그림에는 받침 여백이 없어 로고 칸(100%)을 그대로 넘지 않게만 막는다.
+    assert.equal(declared(".brand-logo > img", ["max-width"], undefined, { width }), "100%");
+    assert.equal(find(".brand-logo > img", ["box-sizing", "padding"], { width }), undefined);
     assert.equal(declared(".brand-logo", ["max-width"], undefined, { width }), "100%");
     assert.equal(declared(".brand-logo > img", ["object-fit"], undefined, { width }), "contain");
     // 로고 칸은 넘침을 잘라 내고, 그 안의 두 갈래(로고 그림, 로고 실패 때의 학교 이름 글자)는 모두 칸 폭 아래로 줄 수 있다.
@@ -430,10 +439,8 @@ test("조작 영역은 44px 이상이다", () => {
     assert.equal(declared(".masthead-actions", ["min-width"], undefined, { width }), "min-content");
     assert.equal(declared(".demo-account", ["min-width"], undefined, { width }), "min-content");
   }
-  // 받침 여백은 라이트 9px, 다크 0이고 받침 전체 값은 이 여백을 쓴다.
-  assert.equal(resolve("var(--logo-pad-x)", lightEnv), "9px");
-  assert.equal(resolve("var(--logo-pad)", lightEnv), "5px 9px");
-  assert.equal(resolve("var(--logo-pad-x)", darkEnv), "0px");
+  // 로고 받침 변수는 없다(사용자 결정, 2026-12-07: 로고 뒤에 짙은 상자를 깔지 않는다).
+  for (const name of ["--logo-plate", "--logo-pad", "--logo-pad-x"]) assert.equal(variables.has(name), false, name);
   assert.equal(declared(".brand", ["flex"], undefined, { width: 481 }), "none");
   // 머리글 언어·테마 알약은 테마의 불투명 면 위에 경계를 그린다. 뒤 바탕(사진, 사진을 못 받았을 때의 남색 대체 바탕)과 상관없이
   // 경계 대비가 정해진다. 투명했을 때는 사진 대체 바탕과 합성해 약 2.9:1까지 내려갔다.
@@ -739,17 +746,17 @@ test("흐림을 지원하지 않으면 큰 판은 불투명 바탕, 글이 놓�
   assert.equal(declared("button.card:hover:not([data-restored])", ["background"], undefined, old), "var(--feature-hover)");
   checkText([[".reply", ".reply"], [".card-text", ".card"], [".status", ".status:not(:empty)"], [".composer .composer-hint", ".composer-meta"],
     [".evidence .source-link", ".evidence"], [".graduation .shortfall", ".graduation table"], ["#conversation-sidebar button", ".conversation-item"],
-    [".site-footer p", ".site-footer"], [".campus-site-link", ".site-footer"]], parents, old);
+    [".site-footer p", ".site-footer"]], parents, old);
   checkText([[".reply", ".reply"], [".status", ".status:not(:empty)"]], { ...chatParents, [chatSurface]: 'body[data-view="chat"] .layout' }, old);
   // 불투명 바탕은 테마의 바탕색이다.
   assert.deepEqual(colors("var(--panel-surface)", lightEnv), [[245, 248, 252, 1]]);
   assert.deepEqual(colors("var(--panel-surface)", darkEnv), [[11, 22, 38, 1]]);
 });
 
-test("로그인 화면은 같은 유리 구조에 테마별 값을 쓰고 흐림은 그대로다", () => {
+test("로그인 카드는 유리 면에 테마별 값을 쓰고, 머리글과 바닥은 유리 대신 불투명 학교 색 띠다", () => {
   for (const [name, light, dark] of [
     ["--glass-card", "rgba(255,255,255,.95)", "rgba(19,35,58,.94)"], ["--card-end", "rgba(255,255,255,.93)", "rgba(11,22,38,.88)"],
-    ["--glass-band", "rgba(255,255,255,.92)", "rgba(11,22,38,.76)"], ["--glass-dense", "rgba(255,255,255,.94)", "rgba(11,22,38,.84)"],
+    ["--glass-dense", "rgba(255,255,255,.94)", "rgba(11,22,38,.84)"],
     ["--panel-surface", "#F5F8FC", "#0B1626"],
   ]) {
     assert.equal(variables.get(name), light, name);
@@ -760,11 +767,40 @@ test("로그인 화면은 같은 유리 구조에 테마별 값을 쓰고 흐림
   assert.equal(darkAttrVariables.get("--glass-pill"), "rgba(10,37,64,.62)");
   assert.ok(contrast([255, 255, 255], blend(colors("var(--glass-pill)")[0], [255, 255, 255])) >= 4.5);
   assert.equal(declared(".login-card", ["background"]), "linear-gradient(160deg, var(--glass-card), var(--card-end))");
-  assert.equal(declared("#login-site-footer", ["background"]), "var(--glass-dense)");
   assert.equal(find(".login-card", ["-webkit-backdrop-filter"]), undefined);
+  // 머리글·바닥 띠(사용자 결정, 2026-12-07: 머리글과 바닥이 흰색 일색이면 안 된다). 흰 유리 띠 변수는 남기지 않는다.
+  for (const name of ["--glass-band", "--band-end", "--glass-band-edge", "--glass-account"]) assert.equal(variables.has(name), false, name);
   for (const width of [1280, 390]) {
     assert.equal(declared(".login-card", ["backdrop-filter"], undefined, { width }), "blur(1.5px) saturate(1.2)");
-    assert.equal(declared(".masthead", ["backdrop-filter"], undefined, { width }), "blur(1.5px) saturate(1.2)");
+    // 머리글은 두 테마 모두 학교 남색 → 학교 파랑 띠이고 불투명이라 흐림이 없다. 아래에 학교 노랑 선을 긋는다.
+    assert.equal(declared(".masthead", ["background"], undefined, { width }), "linear-gradient(90deg, var(--navy), var(--blue))");
+    assert.equal(declared(".masthead", ["color"], undefined, { width }), "var(--white)");
+    assert.equal(declared(".masthead", ["border-bottom"], undefined, { width }), "3px solid var(--yellow)");
+    assert.equal(find(".masthead", ["backdrop-filter", "-webkit-backdrop-filter"], { width }), undefined);
+    // 두 바닥은 같은 띠다. 로그인 바닥만 따로 칠하지 않는다.
+    assert.equal(declared(".site-footer", ["background"], undefined, { width }), "var(--foot-band)");
+    assert.equal(declared(".site-footer", ["color"], undefined, { width }), "var(--white)");
+    assert.equal(find("#login-site-footer", ["background", "background-color"], { width }), undefined);
+  }
+  // 바닥 띠는 라이트 학교 파랑, 다크 학교 남색이다. 띠의 흰 글자와 안내 글(--intro-ink)은 두 색 모두와 4.5:1을 넘는다.
+  assert.equal(variables.get("--foot-band"), "var(--blue)");
+  for (const map of [darkAttrVariables, darkSystemVariables]) assert.equal(map.get("--foot-band"), "var(--navy)");
+  assert.equal(declared(".site-footer p", ["color"]), "var(--intro-ink)");
+  for (const look of themes) {
+    for (const band of [...colors("linear-gradient(90deg, var(--navy), var(--blue))", look), ...colors("var(--foot-band)", look)]) {
+      assert.equal(band[3], 1, themeName(look));
+      assert.ok(contrast([255, 255, 255], band.slice(0, 3)) >= 4.5, themeName(look));
+      assert.ok(contrast(blend(colors("var(--intro-ink)", look)[0], band), band.slice(0, 3)) >= 4.5, themeName(look));
+    }
+  }
+  // 띠 안의 버튼은 남색 반투명 면·흰 테두리·흰 글자이고, 올리면 불투명 남색이다.
+  for (const selector of [".reset", ".login", "#home-button", "#conversation-toggle", ".quicklink-nav"]) {
+    assert.equal(declared(selector, ["background"]), "var(--glass-pill)", selector);
+    assert.equal(declared(selector, ["color"]), "var(--white)", selector);
+    assert.match(declared(selector, ["border", "border-color"]), /var\(--white\)$/, selector);
+  }
+  for (const selector of [".reset:not(:disabled):hover", ".login:not(:disabled):hover", "#home-button:hover", "#conversation-toggle:hover", ".quicklink-nav:hover"]) {
+    assert.equal(declared(selector, ["background"]), "var(--navy)", selector);
   }
 });
 
@@ -922,14 +958,14 @@ test("로그인과 보내기 gradient 양 끝은 흰 글자 대비 4.5 이상이
 
 test("로그인 유리 흐림은 1.5px 이하이고 큰 판 자체에는 흐림을 걸지 않으며 로고는 여백 없이 띠 위에 놓는다", () => {
   assert.equal(declared(".login-card",["backdrop-filter"]),"blur(1.5px) saturate(1.2)");
-  assert.equal(declared(".masthead",["backdrop-filter"]),"blur(1.5px) saturate(1.2)");
+  assert.equal(find(".masthead",["backdrop-filter"]),undefined);
   assert.equal(declared(".layout",["backdrop-filter"]),"none");
   assert.equal(declared(".brand-logo",["padding"]),"0");
   assert.equal(declared(".login-brand",["border-radius"]),"0");
   assert.equal(declared(".chat",["background"]),"transparent");
 });
 
-test("두 로고 자리는 테두리 없이 밝은 그림을 표시하고, 라이트에서만 그림에 남색 받침을 깐다", () => {
+test("두 로고 자리는 테두리·받침 없이 그림을 표시하고, 카드는 테마에 맞는 로고 한 장만 보인다", () => {
   for (const selector of [".brand-logo", ".login-brand"]) {
     assert.ok(["block", "inline-block"].includes(declared(selector, ["display"])), selector);
     assert.equal(declared(selector, ["padding"]), "0");
@@ -937,18 +973,24 @@ test("두 로고 자리는 테두리 없이 밝은 그림을 표시하고, 라�
     assert.equal(declared(selector, ["border"]), "0");
     assert.equal(declared(selector, ["box-shadow"]), "none");
   }
-  // 밝은 로고는 흰 글자다. 라이트의 흰 띠·카드 위에서는 남색 받침, 다크에서는 받침 없이 어두운 유리 위에 놓는다.
-  for (const selector of [".brand-logo > img", ".login-brand > img"]) {
-    assert.equal(declared(selector, ["background"]), "var(--logo-plate)");
-    assert.equal(declared(selector, ["padding"]), "var(--logo-pad)");
-    // 높이 선언(30px·22px)은 그림 내용 높이로 남는다.
-    assert.equal(declared(selector, ["box-sizing"]), "content-box");
+  // 로고 그림 뒤에는 어떤 테마에서도 받침 판을 깔지 않는다(사용자 결정, 2026-12-07). 그림 규칙에 바탕·여백·둥근 모서리가 없다.
+  for (const rule of rules) {
+    if (!rule.selectors.some(selector => /\.(brand-logo|login-brand)\b.*\b(img|logo-original|logo-reversed)\b/.test(selector))) continue;
+    for (const [name] of rule.declarations) assert.ok(!["background", "background-color", "padding", "border-radius", "box-sizing"].includes(name), `${rule.selectors.join(",")} ${name}`);
   }
-  assert.deepEqual(colors("var(--logo-plate)", lightEnv), [[10, 37, 64, 1]]);
-  assert.ok(contrast([255, 255, 255], colors("var(--logo-plate)", lightEnv)[0].slice(0, 3)) >= 4.5);
-  for (const look of [darkEnv, systemDarkEnv]) {
-    assert.equal(resolve("var(--logo-plate)", look), "transparent");
-    assert.equal(resolve("var(--logo-pad)", look), "0");
+  // 머리글의 밝은 로고(흰 글자)는 띠 위에 바로 놓인다. 띠의 양 끝 색은 흰 글자와 4.5:1을 넘는다.
+  for (const band of colors(declared(".masthead", ["background"]))) assert.ok(contrast([255, 255, 255], band.slice(0, 3)) >= 4.5);
+  // 카드에는 바탕이 투명한 원래 로고와 밝은 로고가 함께 있고, 테마 변수가 한 장만 보인다. 라이트는 원래 로고, 다크는 밝은 로고다.
+  assert.equal(declared(".login-brand > .logo-original", ["display"]), "var(--logo-original)");
+  assert.equal(declared(".login-brand > .logo-reversed", ["display"]), "var(--logo-reversed)");
+  for (const look of themes) {
+    const dark = isDark(look);
+    assert.equal(resolve("var(--logo-original)", look), dark ? "none" : "block", themeName(look));
+    assert.equal(resolve("var(--logo-reversed)", look), dark ? "block" : "none", themeName(look));
+    // 보이는 로고의 글자색(원래 로고는 검정, 밝은 로고는 흰색)이 카드 면과 4.5:1을 넘는다.
+    for (const photo of [[4, 20, 38], [255, 255, 255]]) for (const back of fills(".login-card", photo, parents, look)) {
+      assert.ok(contrast(dark ? [255, 255, 255] : [0, 0, 0], back) >= 4.5, themeName(look));
+    }
   }
   // 제목 그림(흰 글자 조각)은 두 테마 모두 사진 위 남색 막과 테마별 그림자 받침 위에 놓는다.
   for (const selector of [".title-lettering > img", ".main-lettering > img"]) {
@@ -998,8 +1040,14 @@ test("기능 카드 여섯 개·패널·질문과 보안 문서 약속을 유지
 
 test("그림 자리는 숨긴 채 시작하며 서버가 준비하는 주소만 읽는다",()=>{
   const images=[...html.matchAll(/<img\b[^>]*>/g)].map(m=>m[0]);
-  const slots=[...html.matchAll(/<\w+[^>]*\bdata-brand-slot\b[^>]*>\s*(<img\b[^>]*>)/g)];
-  assert.deepEqual(slots.map(m=>m[1]),images); for(const [slot]of slots)assert.match(slot,/data-brand-slot hidden>/);
+  // 그림은 모두 그림 자리의 맨 앞에 이어서 놓인다. 로그인 카드의 로고 자리만 테마별 그림 두 장을 담는다.
+  const slots=[...html.matchAll(/<\w+[^>]*\bdata-brand-slot\b[^>]*>\s*((?:<img\b[^>]*>\s*)+)/g)];
+  const inside=slots.map(m=>[...m[1].matchAll(/<img\b[^>]*>/g)].map(image=>image[0]));
+  assert.deepEqual(inside.flat(),images); for(const [slot]of slots)assert.match(slot,/data-brand-slot hidden>/);
+  const pairs=slots.filter((_,index)=>inside[index].length>1);
+  assert.equal(pairs.length,1); assert.match(pairs[0][0],/^<span class="login-brand" data-brand-slot hidden>/);
+  assert.deepEqual(inside[slots.indexOf(pairs[0])].map(image=>[/class="([^"]+)"/.exec(image)?.[1],/src="([^"]+)"/.exec(image)[1]]),
+    [["logo-original","/chat-assets/kumoh-signature.png"],["logo-reversed","/chat-assets/kumoh-signature-light.png"]]);
   const allowed = new Set(["/chat-assets/title-lettering.png", "/chat-assets/main-lettering.png", "/chat-assets/techmo-sprite.png", "/chat-assets/kumoh-signature.png", "/chat-assets/kumoh-signature-light.png"]);
   for (const image of images) assert.ok(allowed.has(/src="([^"]+)"/.exec(image)[1]));
 });
@@ -1063,6 +1111,8 @@ class FakeElement {
   }
 
   querySelectorAll(selector) {
+    // 그림 자리가 자기 안의 그림을 모두 찾을 때 쓴다. 로그인 카드의 로고 자리에는 두 장이 있다.
+    if (selector === "img") return descendants(this).filter(node => node.tagName === "img");
     if (!selector.startsWith(".")) return [];
     const name = selector.slice(1);
     return descendants(this).filter(node => node.className.split(" ").includes(name));
@@ -1117,7 +1167,7 @@ function serving(requests) {
   };
 }
 
-function loadLanding({ logo = waiting(), techmo = waiting(), fetch, lettering = null, lang = null } = {}) {
+function loadLanding({ logo = waiting(), techmo = waiting(), fetch, lettering = null, lang = null, partner = null } = {}) {
   const requests = [];
   const elements = new Map();
   const slots = [logo, techmo, ...(lettering ? [lettering] : [])].map((state, index) => {
@@ -1128,6 +1178,11 @@ function loadLanding({ logo = waiting(), techmo = waiting(), fetch, lettering = 
     if (state) {
       slot.image = Object.assign(new FakeElement("img"), state);
       slot.append(slot.image);
+    }
+    // partner를 주면 로고 자리에 두 번째 그림(다른 테마용 로고)을 더 둔다.
+    if (index === 0 && partner) {
+      slot.partner = Object.assign(new FakeElement("img"), partner);
+      slot.append(slot.partner);
     }
     return slot;
   });
@@ -1209,6 +1264,26 @@ test("그림 로드에 성공하면 그 자리만 보이고, 아직 받는 중�
 
   finish(shown.techmo, drawn(468), "load");
   assert.equal(shown.techmo.hidden, false);
+});
+
+test("그림이 두 장인 로고 자리는 두 장을 모두 받았을 때만 보인다", () => {
+  // 한 장만 받은 채로 자리를 보이면, 다른 테마에서 깨진 그림이 보인다. 그래서 둘 다 받을 때까지 글자 이름을 남긴다.
+  const shown = loadLanding({ partner: waiting() });
+  finish(shown.logo, drawn(782), "load");
+  assert.equal(shown.logo.hidden, true);
+  Object.assign(shown.logo.partner, drawn(782));
+  shown.logo.partner.fire("load");
+  assert.equal(shown.logo.hidden, false);
+
+  // 둘째 그림이 깨지면 첫째가 받아져도 숨긴 채 둔다. 스크립트가 늦게 실행돼 신호를 놓쳐도 같다.
+  const half = loadLanding({ logo: drawn(782), partner: waiting() });
+  assert.equal(half.logo.hidden, true);
+  Object.assign(half.logo.partner, broken());
+  half.logo.partner.fire("error");
+  assert.equal(half.logo.hidden, true);
+  assert.equal(loadLanding({ logo: drawn(782), partner: broken() }).logo.hidden, true);
+  assert.equal(loadLanding({ logo: broken(), partner: drawn(782) }).logo.hidden, true);
+  assert.equal(loadLanding({ logo: drawn(782), partner: drawn(782) }).logo.hidden, false);
 });
 
 test("그림 로드에 실패하면 자리를 숨긴 채 두고 다른 그림으로 바꾸지 않는다", () => {
@@ -1977,11 +2052,15 @@ test("퀵링크 캐러셀의 마크업과 CSS: 빈 카드 줄·숨은 버튼·sc
   assert.equal(declared(".quicklink-track", ["overflow-x"]), "auto");
   assert.equal(declared(".quicklink-item", ["scroll-snap-align"]), "start");
   assert.equal(declared(".quicklink-nav", ["border-radius"]), "50%");
-  assert.equal(declared(".site-footer", ["background"]), "var(--panel-surface)");
+  assert.equal(declared(".site-footer", ["background"]), "var(--foot-band)");
+  // 양 끝 흐림은 바닥 띠 색에서 시작한다. 두 바닥이 같은 띠라 로그인 바닥용 규칙은 따로 없다.
   for (const [edge, angle] of [["before", 90], ["after", 270]]) {
-    assert.equal(declared(`.quicklink-viewport::${edge}`, ["background"]), `linear-gradient(${angle}deg, var(--panel-surface), transparent)`);
-    assert.equal(declared(`#login-site-footer .quicklink-viewport::${edge}`, ["background"]), `linear-gradient(${angle}deg, var(--glass-dense), transparent)`);
+    assert.equal(declared(`.quicklink-viewport::${edge}`, ["background"]), `linear-gradient(${angle}deg, var(--foot-band), transparent)`);
+    assert.equal(find(`#login-site-footer .quicklink-viewport::${edge}`, ["background"]), undefined);
   }
+  // 카드는 테마의 불투명 면이라 띠 색이 비치지 않는다.
+  assert.equal(declared(".quicklink-card", ["background"]), "var(--surface)");
+  assert.equal(declared(".quicklink-card:hover", ["background"]), "var(--tint)");
   assert.equal(declared(".quicklink-viewport::before", ["pointer-events"], ".quicklink-viewport::after"), "none");
   assert.equal(declared(".quicklink-viewport::after", ["pointer-events"], ".quicklink-viewport::before"), "none");
   assert.equal(declared('.quicklink-carousel[data-at-start="true"] .quicklink-viewport::before', ["opacity"]), "0");
@@ -1989,11 +2068,9 @@ test("퀵링크 캐러셀의 마크업과 CSS: 빈 카드 줄·숨은 버튼·sc
   // 카드에는 transition을 걸지 않는다. 움직임은 scrollBy 넘김 하나이고 움직임 줄이기 설정은 chat.js가 따른다.
   assert.equal(find(".quicklink-card", ["transition", "transform"]), undefined);
   assert.equal(find(".quicklink-card:hover", ["transition", "transform"]), undefined);
-  // 카드 글자는 메인·로그인 바닥 양쪽에서, 밝고 어두운 사진 위에서 4.5 이상이다.
-  for (const footer of [".site-footer", "#login-site-footer"]) {
-    checkText([
-      [".quicklink-name", ".quicklink-card"], [".quicklink-desc", ".quicklink-card"], [".quicklink-badge", ".quicklink-card"],
-      [".quicklink-name", ".quicklink-card:hover"], [".quicklink-desc", ".quicklink-card:hover"],
-    ], { ...parents, ".quicklink-card": footer, ".quicklink-card:hover": footer });
-  }
+  // 카드 글자는 두 바닥이 함께 쓰는 띠 위에서 4.5 이상이다.
+  checkText([
+    [".quicklink-name", ".quicklink-card"], [".quicklink-desc", ".quicklink-card"], [".quicklink-badge", ".quicklink-card"],
+    [".quicklink-name", ".quicklink-card:hover"], [".quicklink-desc", ".quicklink-card:hover"],
+  ], { ...parents, ".quicklink-card": ".site-footer", ".quicklink-card:hover": ".site-footer" });
 });
