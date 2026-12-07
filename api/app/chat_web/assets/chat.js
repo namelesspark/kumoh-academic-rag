@@ -19,6 +19,7 @@ const uiText = {
     "테마: 시스템": "Theme: System",
     "화면 설정": "Display settings",
     "배경 움직임 일시정지": "Pause background motion",
+    "가이드 모드": "Guide mode",
     "테크모": "Techmo",
     "아이오": "AIO",
     "금오공대 학사 행정 AI 아이오": "Kumoh Tech Academic AI · AIO",
@@ -279,6 +280,7 @@ const uiText = {
     "테마: 시스템": "主题：跟随系统",
     "화면 설정": "显示设置",
     "배경 움직임 일시정지": "暂停背景动画",
+    "가이드 모드": "指南模式",
     "테크모": "Techmo",
     "아이오": "AIO",
     "금오공대 학사 행정 AI 아이오": "金乌工大学务 AI · AIO",
@@ -2921,6 +2923,30 @@ function setupTheme() {
 }
 // 테마 선택기 끝.
 
+// 가이드 모드. 질문 입력 폼의 사용 안내문([data-guide], 지금은 사진·개인정보 안내 #photo-hint)은 평소에 숨기고,
+// 화면 설정 묶음의 가이드 버튼(#guide-button)을 켰을 때만 보인다(저장소 소유자 결정, 2026-12-07: 안내문이 늘 보이면 화면이 지저분하다).
+// 처음에는 꺼져 있고 고른 값은 브라우저에 남긴다. 숨긴 안내문도 aria-describedby로는 계속 읽힌다.
+const guideModeKey = "kumoh-chat-guide:v1";
+let guideOn = false;
+function setupGuide() {
+  const button = document.querySelector("#guide-button");
+  if (typeof button?.addEventListener !== "function") return;
+  try { guideOn = historyStorage()?.getItem(guideModeKey) === "on"; } catch { guideOn = false; }
+  const render = () => {
+    button.setAttribute("aria-pressed", String(guideOn));
+    button.setAttribute("aria-label", t("가이드 모드"));
+    for (const node of document.querySelectorAll?.("[data-guide]") ?? []) node.hidden = !guideOn;
+  };
+  button.addEventListener("click", () => {
+    guideOn = !guideOn;
+    try { historyStorage()?.setItem(guideModeKey, guideOn ? "on" : "off"); } catch { /* 저장에 실패해도 현재 탭의 선택은 유지한다. */ }
+    render();
+  });
+  render();
+  onLangChange(render);
+}
+// 가이드 모드 끝.
+
 // 언어 선택기(#116). 머리글과 로그인 화면의 두 알약 버튼이 같은 언어 상태를 쓰고, 메뉴는 답변 모드와 같은 openChoiceMenu다.
 // 기본 드롭다운(select)은 쓰지 않는다. 고르면 새로고침 없이 지금 보이는 글을 바꾼다.
 const langButtons = [];
@@ -3038,6 +3064,7 @@ function setupLang() {
   }
   renderLangButtons();
   setupTheme();
+  setupGuide();
   if (uiLang !== "ko") applyLang(uiLang);
 }
 

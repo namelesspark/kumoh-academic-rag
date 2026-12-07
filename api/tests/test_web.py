@@ -275,6 +275,9 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(file_input.get("aria-describedby"), "photo-hint")
 
         self.assertEqual(by_id["photo-hint"][2].get("class"), "composer-hint")
+        # 안내문은 가이드 모드를 켰을 때만 보인다(저장소 소유자 결정, 2026-12-07). 숨긴 채 시작한다.
+        self.assertIn("hidden", by_id["photo-hint"][2])
+        self.assertIn("data-guide", by_id["photo-hint"][2])
         self.assertEqual([attributes.get("for") for _, tag, attributes in composer.found if tag == "label"], ["question"])
         self.assertEqual([tag for _, tag, _ in composer.found].count("p"), 2)
         for _, _, attributes in composer.found:
@@ -787,7 +790,17 @@ class TestChatWeb(unittest.TestCase):
         self.assertIs(settings["children"][0], login)
         main_settings = by_id(page, "main-display-settings")
         self.assertIs(next_sibling(by_class(page, "composer-meta")), main_settings)
-        self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button"])
+        self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button", "guide-button"])
+        # 가이드 모드 버튼은 켜고 끄는 버튼이다. 꺼진 채 시작하고 안내문(#photo-hint)을 가리킨다. 안에는 SVG 하나만 있다.
+        guide = by_id(page, "guide-button")
+        self.assertEqual((guide["tag"], guide["attrs"].get("type")), ("button", "button"))
+        self.assertEqual(guide["attrs"].get("class", "").split(), ["lang-pill", "guide-pill"])
+        self.assertEqual(guide["attrs"].get("aria-pressed"), "false")
+        self.assertEqual(guide["attrs"].get("aria-controls"), "photo-hint")
+        self.assertEqual(guide["attrs"].get("aria-label"), "가이드 모드")
+        self.assertNotIn("aria-haspopup", guide["attrs"])
+        self.assertEqual([child["tag"] for child in guide["children"]], ["svg"])
+        self.assertEqual(guide["children"][0]["attrs"].get("aria-hidden"), "true")
         self.assertIs(main_settings["children"][0], header)
         self.assertIs(next_sibling(header), by_id(page, "theme-button"))
         for button in (login, header):
