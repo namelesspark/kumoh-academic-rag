@@ -8,6 +8,8 @@
   <script src="/chat-assets/chat.js" defer></script>
   <link rel="stylesheet" href="/chat-assets/quick-actions.css">
   <script src="/chat-assets/quick-actions.js" defer></script>
+  <link rel="stylesheet" href="/chat-assets/campus-map.css">
+  <script src="/chat-assets/campus-map.js" defer></script>
 </head>
 <body>
   <div class="campus-backdrop" aria-hidden="true">
@@ -273,6 +275,39 @@
               <p class="panel-text">장소를 고르면 용도와 위치를 볼 수 있어요.</p>
               <div data-panel-content aria-live="polite"></div>
             </section>
+          </section>
+          <!-- 캠퍼스 지도. 기능 카드 아래, 첫 화면에만 있다. 숨긴 채 시작하고 campus-map.js가 돌아야 보인다.
+               지도 자료(data-map-src)와 그리기 준비는 지도가 화면 가까이 올 때 시작한다. 건물 위 말풍선은 campus-map.js가
+               캠퍼스 안내의 장소 가운데 그 건물에 있는 것만 받아 만든다. 말풍선을 누르면 지도 아래의 장소 안내가 열리고
+               제목이 초점을 받는다. 그릴 수 없는 기기에서는 지도 자리를 숨기고 같은 장소를 #campus-map-list에 글로 적는다.
+               data-map-live 안의 글은 campus-map.js가 쓰므로 chat.js의 고정 문구 번역이 건드리지 않는다. -->
+          <section class="campus-map" id="campus-map" aria-labelledby="campus-map-title" data-map-src="/chat-assets/campus-map-data.json" hidden>
+            <h3 class="campus-map-title" id="campus-map-title">캠퍼스 지도</h3>
+            <div class="campus-map-body">
+              <div class="campus-map-stage" id="campus-map-stage">
+                <canvas class="campus-map-canvas" id="campus-map-canvas" tabindex="0" role="img" aria-label="금오공대 캠퍼스 3D 지도" aria-describedby="campus-map-help"></canvas>
+                <div class="campus-map-labels" id="campus-map-labels" data-map-live></div>
+                <div class="campus-map-controls" id="campus-map-controls" role="group" aria-label="지도 조작">
+                  <button type="button" id="campus-map-zoom-in" aria-label="지도 확대"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+                  <button type="button" id="campus-map-zoom-out" aria-label="지도 축소"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg></button>
+                  <button type="button" id="campus-map-reset" aria-label="지도 처음 보기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/></svg></button>
+                </div>
+              </div>
+              <div class="campus-map-notice" id="campus-map-notice" hidden>
+                <p class="campus-map-status" id="campus-map-status" role="status" data-map-live></p>
+                <button type="button" class="campus-map-retry" id="campus-map-retry" hidden>다시 시도</button>
+              </div>
+            </div>
+            <p class="sr-only" id="campus-map-help">지도에 초점을 두면 방향키로 돌리고, 더하기·빼기 키로 확대·축소하고, 0 키로 처음 보기로 돌아가요. 건물의 장소 안내는 지도 다음에 이어지는 건물 버튼으로 열 수 있어요.</p>
+            <section class="campus-map-sheet" id="campus-map-sheet" aria-labelledby="campus-map-sheet-title" hidden>
+              <div class="campus-map-sheet-head">
+                <h4 class="campus-map-sheet-title" id="campus-map-sheet-title" tabindex="-1" data-map-live></h4>
+                <button type="button" class="panel-close" id="campus-map-sheet-close">닫기</button>
+              </div>
+              <div class="campus-map-sheet-body" id="campus-map-sheet-body" data-map-live></div>
+            </section>
+            <div class="campus-map-list" id="campus-map-list" data-map-live hidden></div>
+            <p class="campus-map-credit" id="campus-map-credit"><span>건물·길 윤곽</span> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors<span class="sr-only"> (새 창)</span></a> <span>(ODbL) · 표고 SRTM 30 m (opentopodata) · 건물 높이와 지붕 모양은 가정값</span></p>
           </section>
         </div>
       </div>
