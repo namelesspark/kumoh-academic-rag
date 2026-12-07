@@ -19,7 +19,15 @@ test("배경 사진 순서와 캔버스의 접근성·보안 약속을 지킨다
     previous = index;
   }
   assert.match(html, /<canvas\b[^>]*aria-hidden="true"[^>]*>/);
-  assert.match(styles, /background(?:-image)?:[^;]*campus-aerial\.jpg/);
+  // 움직이는 배경을 그리지 못할 때 남는 정지 사진도 테마를 따른다. 라이트는 낮 사진, 다크 두 블록은 밤 사진이다.
+  assert.match(styles, /\.campus-backdrop\s*\{[^}]*background:\s*var\(--navy\) var\(--campus-still\) center \/ cover no-repeat;/);
+  assert.deepEqual([...styles.matchAll(/--campus-still:\s*url\("\/chat-assets\/(campus-[a-z]+\.jpg)"\)/g)].map(match => match[1]),
+    ["campus-aerial.jpg", "campus-gate.jpg", "campus-gate.jpg"]);
+  // 사진마다 낮·밤 구분이 붙어 있다. 라이트 테마는 낮 두 장, 다크 테마는 밤 두 장을 돈다.
+  assert.match(script, /\["campus-aerial\.jpg","양호동 캠퍼스","day"\], \["campus-hill\.jpg","디지털관과 금오산 자락","day"\],\s*\["campus-gate\.jpg","정문의 밤","night"\], \["campus-field\.jpg","대운동장의 저녁","night"\]/);
+  // 테마 값(data-theme)은 배경을 시작하기 전에 정해진다. setupLang이 setupTheme을 부른다.
+  const themeReady = script.search(/^setupLang\(\);$/m);
+  assert.ok(themeReady >= 0 && themeReady < script.indexOf("void initializeCampusBackdrop();"));
   assert.doesNotMatch(html, /\sstyle=|<style\b|<script(?![^>]*\bsrc=)/);
   assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting)-)|setInterval/);
   assert.match(script, /setTimeout/);
@@ -47,7 +55,10 @@ test("셰이더 핵심의 물결·합성 수식과 uniform을 유지한다", () 
   assert.doesNotMatch(script, /generateMipmap\s*\(/);
 });
 
-async function backdrop({ unavailable = false, reduced = false, brokenPhoto = false, brokenShader = false, delayedPhoto = null, failures = {}, storedMotion = null, storageFailure = false, initiallyHidden = false, legacyMedia = false } = {}) {
+// theme을 주면 문서에 data-theme 값이 있고(light·dark), 주지 않으면 테마를 정하기 전의 문서다(네 장을 모두 돈다).
+async function backdrop({ unavailable = false, reduced = false, brokenPhoto = false, brokenShader = false, delayedPhoto = null, failures = {}, storedMotion = null, storageFailure = false, initiallyHidden = false, legacyMedia = false, theme = null } = {}) {
+  let themeValue = theme;
+  const themeWatchers = [];
   const listeners = new Map(), pending = new Map(), uniforms = new Map(), requests = [], parameters = [];
   const windowListeners = new Map();
   let finishPhoto;
@@ -90,11 +101,16 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   const caption = { hidden: true };
   const progress = { children: [], replaceChildren(...children) { this.children = children; } };
   const document = { hidden: initiallyHidden,
+    ...(theme === null ? {} : { documentElement: { getAttribute: name => name === "data-theme" ? themeValue : null } }),
     querySelector: selector => ({ "#campus-canvas": canvas, "#campus-name": label, "#campus-caption": caption, "#campus-progress": progress, "#campus-motion-toggle": toggle })[selector] ?? null,
     createElement: () => ({ setAttribute(name, value) { this[name] = value; } }),
     addEventListener: (name, fn) => listeners.set(name, fn),
   };
-  const context = { document, reducedMotion: () => reduced, localStorage,
+  class MutationObserver {
+    constructor(callback) { this.callback = callback; }
+    observe(target, options) { themeWatchers.push({ callback: this.callback, target, options }); }
+  }
+  const context = { document, MutationObserver, reducedMotion: () => reduced, localStorage,
     motionPreference: () => media,
     t: text => text, onLangChange() {}, performance: { now: () => now },
     window: { innerWidth: 1280, innerHeight: 800, devicePixelRatio: 3,
@@ -126,6 +142,8 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   return { canvas, caption, uniforms, requests, parameters, pending, document, label, toggle, storage,
     window: context.window,
     clickToggle() { toggleListeners.get("click")?.(); },
+    themeWatchers,
+    setTheme(value) { themeValue = value; for (const { callback } of themeWatchers) callback([]); },
     setReduced(value) {
       reduced = value;
       for (const listener of mediaListeners) listener({ matches: value });
@@ -600,3 +618,132 @@ test("사진 한 장의 확대는 범위를 지키며 왕복한다", async () =>
   assert.ok(values.some((value, index) => index && value < values[index - 1]));
   assert.ok(values.every((value, index) => !index || Math.abs(value - values[index - 1]) < 0.005));
 });
+
+// 테마별 사진 묶음(저장소 소유자 결정, 2026-12-07). 라이트는 낮 사진, 다크는 밤 사진이다.
+const dayLabels = ["양호동 캠퍼스", "디지털관과 금오산 자락"], nightLabels = ["정문의 밤", "대운동장의 저녁"];
+const stepNames = page => page.steps.map(step => step["data-campus-step"]);
+
+test("라이트 테마는 낮 사진 두 장만, 다크 테마는 밤 사진 두 장만 오가며 돈다", async () => {
+  for (const [theme, labels, steps] of [["light", dayLabels, ["0", "1"]], ["dark", nightLabels, ["2", "3"]]]) {
+    const page = await backdrop({ theme });
+    // 네 장을 모두 받아 둔다. 테마를 바꿨을 때 기다리지 않고 바로 바꾸기 위해서다.
+    assert.equal(page.requests.length, 4);
+    assert.equal(page.themeWatchers.length, 1);
+    // 다른 실행 맥락에서 만든 객체라 글자로 바꿔 견준다.
+    assert.equal(JSON.stringify(page.themeWatchers[0].options), JSON.stringify({ attributes: true, attributeFilter: ["data-theme"] }));
+    page.tick(0);
+    assert.equal(page.canvas.hidden, false);
+    assert.deepEqual(stepNames(page), steps);
+    assert.equal(page.label.textContent, labels[0]);
+    page.tick(27001);
+    assert.equal(page.label.textContent, labels[1]);
+    page.tick(57001);
+    assert.equal(page.label.textContent, labels[0]);
+    page.tick(87001);
+    assert.equal(page.label.textContent, labels[1]);
+    assert.equal(page.steps.filter(step => step["data-current"] === "true").length, 1);
+  }
+});
+
+test("테마가 바뀌면 겹쳐 넘기지 않고 새 묶음의 첫 사진부터 처음 시각으로 다시 돈다", async () => {
+  const page = await backdrop({ theme: "light" });
+  page.tick(0);
+  page.tick(27001);
+  assert.equal(page.label.textContent, dayLabels[1]);
+  page.fire("pointerdown", { clientX: 256, clientY: 160 });
+  page.setTheme("dark");
+  assert.equal(page.pending.size, 1);
+  assert.deepEqual(stepNames(page), ["2", "3"]);
+  page.tick(27100);
+  assert.equal(page.canvas.hidden, false);
+  assert.equal(page.caption.hidden, false);
+  assert.equal(page.label.textContent, nightLabels[0]);
+  assert.equal(page.uniforms.get("mixv"), 0);
+  assert.equal(page.uniforms.get("t"), 0);
+  // 앞 테마에서 남긴 물결은 지운다.
+  assert.ok(page.uniforms.get("drops[0]").every((value, index) => index % 3 !== 2 || value === -1000));
+  assert.deepEqual(page.steps.map(step => step["data-current"]), ["true", "false"]);
+  page.tick(27100 + 27001);
+  assert.equal(page.label.textContent, nightLabels[1]);
+  // 같은 테마를 다시 알려도 처음으로 돌아가지 않는다.
+  page.setTheme("dark");
+  assert.equal(page.pending.size, 1);
+  page.tick(27100 + 27017);
+  assert.equal(page.label.textContent, nightLabels[1]);
+  assert.ok(page.uniforms.get("t") > 27);
+  page.setTheme("light");
+  page.tick(27100 + 27033);
+  assert.equal(page.label.textContent, dayLabels[0]);
+  assert.deepEqual(stepNames(page), ["0", "1"]);
+});
+
+test("정지 상태에서 테마가 바뀌면 새 묶음의 첫 장면을 그리고 정지를 유지한다", async () => {
+  const page = await backdrop({ theme: "light", storedMotion: "paused" });
+  page.tick(0);
+  assert.equal(page.label.textContent, dayLabels[0]);
+  const draws = page.draws();
+  page.setTheme("dark");
+  assert.equal(page.draws(), draws + 1);
+  assert.equal(page.canvas.hidden, false);
+  assert.equal(page.caption.hidden, false);
+  assert.equal(page.label.textContent, nightLabels[0]);
+  assert.equal(page.toggle["aria-pressed"], "true");
+  assert.equal(page.pending.size, 0);
+});
+
+test("가려진 탭에서 테마가 바뀌면 돌아왔을 때 새 묶음을 그린다", async () => {
+  const page = await backdrop({ theme: "light" });
+  page.tick(0);
+  page.document.hidden = true;
+  page.fire("visibilitychange");
+  page.setTheme("dark");
+  assert.equal(page.pending.size, 0);
+  assert.equal(page.canvas.hidden, true);
+  page.document.hidden = false;
+  page.fire("visibilitychange");
+  assert.equal(page.pending.size, 1);
+  page.tick(5000);
+  assert.equal(page.canvas.hidden, false);
+  assert.equal(page.label.textContent, nightLabels[0]);
+});
+
+test("테마에 맞는 사진이 한 장이라도 있으면 그 사진만 쓰고, 모두 받지 못했을 때만 나머지 사진으로 대신한다", async () => {
+  const one = await backdrop({ theme: "dark", failures: { "campus-gate.jpg": "404" } });
+  one.tick(0);
+  assert.deepEqual(stepNames(one), ["3"]);
+  assert.equal(one.label.textContent, nightLabels[1]);
+  one.tick(27001);
+  one.tick(57001);
+  assert.equal(one.label.textContent, nightLabels[1]);
+  assert.equal(one.pending.size, 1);
+
+  const none = await backdrop({ theme: "dark", failures: { "campus-gate.jpg": "404", "campus-field.jpg": "decode" } });
+  none.tick(0);
+  assert.equal(none.canvas.hidden, false);
+  assert.deepEqual(stepNames(none), ["0", "1"]);
+  assert.equal(none.label.textContent, dayLabels[0]);
+  none.tick(27001);
+  assert.equal(none.label.textContent, dayLabels[1]);
+});
+
+test("테마에 맞는 사진을 받는 중이면 다른 사진을 먼저 보이지 않고 기다린다", async () => {
+  const page = await backdrop({ theme: "dark", delayedPhoto: "campus-field.jpg", failures: { "campus-gate.jpg": "404" } });
+  page.tick(0);
+  assert.equal(page.canvas.hidden, true);
+  assert.equal(page.caption.hidden, true);
+  assert.equal(page.pending.size, 0);
+  assert.deepEqual(stepNames(page), []);
+  await page.finishPhoto();
+  page.tick(16);
+  assert.equal(page.canvas.hidden, false);
+  assert.deepEqual(stepNames(page), ["3"]);
+  assert.equal(page.label.textContent, nightLabels[1]);
+});
+
+test("테마를 정하기 전의 문서에서는 네 장을 모두 돌고 테마 변화를 지켜보지 않는다", async () => {
+  const page = await backdrop();
+  assert.equal(page.themeWatchers.length, 0);
+  page.tick(0);
+  assert.deepEqual(stepNames(page), ["0", "1", "2", "3"]);
+});
+
