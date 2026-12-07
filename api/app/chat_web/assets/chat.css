@@ -130,6 +130,8 @@
   --logo-reversed: none;
   /* 바닥 띠 색. 라이트는 학교 파랑, 다크는 학교 남색이다. 라이트에서 남색을 쓰면 띠 위에 서는 테크모(어두운 깃털)가 묻힌다. */
   --foot-band: var(--blue);
+  /* 움직이는 배경을 그리지 못할 때 남는 정지 사진. 라이트는 낮 사진, 다크는 밤 사진이다(chat.js의 사진 묶음과 같은 구분). */
+  --campus-still: url("/chat-assets/campus-aerial.jpg");
   /* 현재 대화 선과 대기 표시: 라이트는 학교 파랑, 다크는 노랑. 노랑은 밝은 면과 약 1.3:1이라 라이트에서 쓰지 않는다.
      읽지 않은 코랄 점은 밝은 면과 약 2.6:1이라 라이트에서만 남색 테두리를 두른다. */
   --current-mark: #005B96;
@@ -168,7 +170,7 @@
   --panel-surface: #0B1626;
   --emboss: 6px 6px 14px rgba(0,0,0,.45), -6px -6px 14px rgba(255,255,255,.05);
   --deboss: inset 3px 3px 8px rgba(0,0,0,.5), inset -3px -3px 8px rgba(120,160,210,.08);
-  --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --current-mark: #FFD100; --unread-ring: transparent;
+  --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
   --acal-weekend: #1C2C43; --acal-today-fill: #19384F;
   --acal-enroll-bg: #17375C; --acal-enroll-ink: #BFDBFE; --acal-enroll-dot: #60A5FA;
   --acal-exam-bg: #4A2A22; --acal-exam-ink: #FFC9B8; --acal-exam-dot: #FB8A6E;
@@ -197,7 +199,7 @@
     --panel-surface: #0B1626;
     --emboss: 6px 6px 14px rgba(0,0,0,.45), -6px -6px 14px rgba(255,255,255,.05);
     --deboss: inset 3px 3px 8px rgba(0,0,0,.5), inset -3px -3px 8px rgba(120,160,210,.08);
-    --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --current-mark: #FFD100; --unread-ring: transparent;
+    --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
     --acal-weekend: #1C2C43; --acal-today-fill: #19384F;
     --acal-enroll-bg: #17375C; --acal-enroll-ink: #BFDBFE; --acal-enroll-dot: #60A5FA;
     --acal-exam-bg: #4A2A22; --acal-exam-ink: #FFC9B8; --acal-exam-dot: #FB8A6E;
@@ -884,7 +886,7 @@ textarea:hover { border-color: var(--link-ink); }
 
 /* 캠퍼스 사진은 그래픽 기능과 사진 요청이 실패해도 남색 바탕을 남긴다. */
 body { background: var(--navy); isolation: isolate; }
-.campus-backdrop { position: fixed; inset: 0; z-index: -1; background: var(--navy) url("/chat-assets/campus-aerial.jpg") center / cover no-repeat; }
+.campus-backdrop { position: fixed; inset: 0; z-index: -1; background: var(--navy) var(--campus-still) center / cover no-repeat; }
 #campus-canvas { display: block; width: 100%; height: 100%; }
 .campus-overlay { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 18% 20%, var(--overlay-sky), transparent 60%), linear-gradient(180deg, var(--overlay-top) 0%, var(--overlay-mid) 42%, var(--overlay-bottom) 100%); }
 /* 캡션은 배경 묶음 밖의 고정 줄이다(#128). 사진 이름·진행 표시는 장식이라 누름을 통과시키고, 일시정지 버튼만 누름을 받는다.

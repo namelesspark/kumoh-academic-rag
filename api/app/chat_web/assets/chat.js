@@ -5520,14 +5520,25 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]), gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program,"p");
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
+    // 라이트 테마는 낮 사진, 다크 테마는 밤 사진을 돈다(저장소 소유자 결정, 2026-12-07). 셋째 칸이 그 구분이다.
     const photos = [
-      ["campus-aerial.jpg","양호동 캠퍼스"], ["campus-hill.jpg","디지털관과 금오산 자락"],
-      ["campus-gate.jpg","정문의 밤"], ["campus-field.jpg","대운동장의 저녁"],
+      ["campus-aerial.jpg","양호동 캠퍼스","day"], ["campus-hill.jpg","디지털관과 금오산 자락","day"],
+      ["campus-gate.jpg","정문의 밤","night"], ["campus-field.jpg","대운동장의 저녁","night"],
     ];
     const photoStates = photos.map(() => "pending");
     const skippedPending = new Set();
     let shownPhoto = null;
-    const readyIndices = () => photos.map((_, index) => index).filter(index => photoStates[index] === "ready");
+    const allIndices = photos.map((_, index) => index);
+    // 지금 테마에 맞는 사진 종류. 테마 값이 light·dark가 아니면(테마를 정하기 전) 종류를 가리지 않고 네 장을 모두 돈다.
+    const themeKind = () => ({ light: "day", dark: "night" })[document.documentElement?.getAttribute?.("data-theme")] ?? null;
+    let shownKind = themeKind();
+    // 지금 도는 사진들. 테마에 맞는 사진을 받는 중이면 다른 사진을 먼저 보이지 않고 기다린다.
+    // 맞는 사진을 한 장도 받지 못했을 때만(모두 실패) 나머지 사진으로 대신한다.
+    const rotation = () => {
+      const themed = allIndices.filter(index => shownKind === null || photos[index][2] === shownKind);
+      return themed.some(index => photoStates[index] !== "failed") ? themed : allIndices;
+    };
+    const readyIndices = () => rotation().filter(index => photoStates[index] === "ready");
     const refreshProgress = () => {
       progressSteps = readyIndices().map(index => {
         const step = document.createElement("span");
@@ -5539,8 +5550,10 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
     };
     // 준비 중인 파일을 처음 만나면 그 주기만 기다리고, 다음 주기에는 받은 사진끼리 이어 간다.
     const nextPhoto = current => {
-      for (let offset = 1; offset < photos.length; offset++) {
-        const index = (current + offset) % photos.length;
+      const list = rotation(), at = list.indexOf(current);
+      // 지금 사진이 목록에 없으면 목록 처음부터 본다.
+      for (let offset = 1; offset < list.length + (at < 0 ? 1 : 0); offset++) {
+        const index = list[(at + offset) % list.length];
         if (photoStates[index] === "failed") continue;
         if (photoStates[index] === "ready") return index;
         if (skippedPending.has(index)) continue;
@@ -5611,7 +5624,8 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
       const ratio=Math.min(window.devicePixelRatio||1,1.5);
       const width=Math.max(1,Math.round(window.innerWidth*ratio)), height=Math.max(1,Math.round(window.innerHeight*ratio));
       if (canvas.width!==width || canvas.height!==height) { canvas.width=width; canvas.height=height; gl.viewport(0,0,width,height); }
-      if (currentPhoto === null) currentPhoto = readyIndices()[0];
+      if (currentPhoto === null) currentPhoto = readyIndices()[0] ?? null;
+      if (currentPhoto === null) return;
       const cycle = Math.floor(elapsed / period);
       while (cycleNumber < cycle) {
         const next = fadeDecided ? fadingPhoto : nextPhoto(currentPhoto);
@@ -5695,6 +5709,26 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
         showBackdrop();
       }
     });
+    // 테마가 바뀌면 화면 색이 한 번에 바뀌므로, 사진도 겹쳐 넘기지 않고 새 묶음의 첫 사진으로 바로 바꿔 처음부터 돈다.
+    // 새 묶음의 사진을 아직 받는 중이면 캔버스를 숨긴 채 기다린다(뒤에는 CSS의 정지 사진이 있다). 받으면 loadTexture가 다시 그린다.
+    const themeChanged = () => {
+      const kind = themeKind();
+      if (stopped || kind === shownKind) return;
+      shownKind = kind;
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = null; previous = null; elapsed = 0;
+      cycleNumber = 0; photoNumber = 0; appearedAt = -FADE;
+      currentPhoto = null; fadingPhoto = null; fadeDecided = false; singleStartedAt = null;
+      shownPhoto = null; lastPointer = -Infinity; skippedPending.clear();
+      for (let i = 0; i < 16; i++) drops[i * 3 + 2] = -1000;
+      refreshProgress();
+      canvas.hidden = true;
+      if (caption) caption.hidden = true;
+      showBackdrop();
+    };
+    if (typeof MutationObserver === "function" && document.documentElement) {
+      new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    }
     canvas.addEventListener("webglcontextlost",event=>{event.preventDefault();fail();});
     const loadTexture = async index => {
       let bitmap;
@@ -5722,6 +5756,8 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
         bitmap?.close?.();
         if (texture) gl.deleteTexture(texture);
         photoStates[index] = "failed";
+        // 테마에 맞는 사진이 모두 실패하면 이때부터 나머지 사진이 대신 돈다. 이미 받아 둔 사진으로 바로 그린다.
+        if (!stopped) { refreshProgress(); showBackdrop(); }
       }
       if (!stopped && photoStates.every(state => state === "failed")) fail();
     };
