@@ -1161,8 +1161,10 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .attach-button:hover { background: var(--paper); }
 .attach-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* 안내 줄은 큰 판이 투명에서 시작하는 위쪽 56px에 걸치므로 큰 판 없이도 대비가 나오는 보강 면을 쓴다. */
-.composer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; background: var(--main-backing); color: var(--ink); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.composer .composer-hint { flex-basis: 100%; color: var(--help-ink); font-size: .78rem; }
+/* 좌우 안쪽 여백과 둥근 모서리만 준다. 위아래 여백은 0이라 안내문이 숨고 알림이 비면 줄 높이가 0이 되어 면이 보이지 않는다. */
+.composer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--main-backing); color: var(--ink); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* 안내문은 가이드 모드를 켰을 때만 보인다(hidden 속성은 chat.js가 바꾼다). display를 적지 않아 hidden이 그대로 듣는다. */
+.composer .composer-hint { flex-basis: 100%; margin: 0; padding: 8px 0; color: var(--help-ink); font-size: .78rem; line-height: 1.6; }
 .card, .feature-panel, [data-panel-content], [data-panel-content] > .panel-action { color: var(--ink); }
 .card, .feature-panel { background: var(--main-bubble); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 [data-panel-content] { background: transparent; }
@@ -1634,6 +1636,10 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 }
 .lang-pill:hover { background: var(--tint); }
 .theme-pill { width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
+/* 가이드 모드 버튼. 테마 버튼과 같은 44px 원이다. 켠 상태(aria-pressed)는 글자색 면에 바탕색 물음표로 뒤집어 알린다.
+   두 색은 본문 글자와 면의 짝이라 두 테마 모두 대비가 충분하다. */
+.guide-pill { width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
+.guide-pill[aria-pressed="true"], .guide-pill[aria-pressed="true"]:hover { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .lang-pill-globe { flex: none; width: 18px; height: 18px; }
 .lang-pill-chevron { flex: none; width: 12px; height: 12px; }
 .lang-pill[aria-expanded="true"] .lang-pill-chevron { transform: rotate(180deg); }

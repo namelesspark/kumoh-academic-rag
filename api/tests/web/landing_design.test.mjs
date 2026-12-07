@@ -917,7 +917,7 @@ test("깊이 모드: 고정 테두리는 상태만으로 그리고, 효과는 �
   assert.equal(find(".thinking.is-waiting > summary", ["color"], { supports: false }), undefined);
 });
 
-test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊이 모드 장식이며 글자 대비를 확인한다", () => {
+test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊이 모드 장식·켠 가이드 버튼이며 글자 대비를 확인한다", () => {
   const backgrounds = new Map();
   for (const rule of rules) {
     // 글자 모양으로 오려 칠하는 배경(background-clip: text)은 면이 아니라 글자색이다.
@@ -934,6 +934,8 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
     ).map(([selector]) => selector).sort();
     assert.deepEqual(lightSurfaces, [
       ".composer-row.is-deep::before",
+      // 켠 가이드 버튼은 글자색 면이라 다크에서 밝다. 물음표는 바탕색(--surface)이다.
+      '.guide-pill[aria-pressed="true"]', '.guide-pill[aria-pressed="true"]:hover',
       ".login-safety::before", '.mode-pill[data-mode="deep"]', ".pet-dock .pet-says::before", ".pet-says", '[data-campus-step][data-current="true"]',
     ], themeName(look));
   }
@@ -947,6 +949,34 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
   assert.equal(declared(".composer-row.is-deep::before", ["mask-composite"]), "exclude");
   assert.equal(declared(".composer-row.is-deep::before", ["-webkit-mask-composite"]), "xor");
   assert.equal(declared(".mode-pill.is-flowing::before", ["pointer-events"]), "none");
+});
+
+test("가이드 버튼은 44px 원형이고 켠 상태는 글자색 면에 바탕색 물음표다", () => {
+  for (const width of [320, 390, 680, 1440]) {
+    for (const size of ["width", "height"]) assert.equal(declared(".guide-pill", [size], undefined, { width }), "44px");
+    assert.equal(declared(".guide-pill", ["border-radius"], undefined, { width }), "50%");
+    assert.equal(declared(".guide-pill", ["padding"], undefined, { width }), "0");
+  }
+  const pressed = '.guide-pill[aria-pressed="true"]';
+  // 올려도 켠 모습 그대로다. 알약의 올림 면(--tint)이 덮으면 바탕색 물음표가 묻힌다.
+  for (const selector of [pressed, `${pressed}:hover`]) {
+    assert.equal(declared(selector, ["background"]), "var(--ink)");
+    assert.equal(declared(selector, ["color"]), "var(--surface)");
+    assert.equal(declared(selector, ["border-color"]), "var(--ink)");
+  }
+  for (const look of themes) {
+    const fill = colors("var(--ink)", look)[0], mark = colors("var(--surface)", look)[0];
+    assert.equal(fill[3], 1, themeName(look));
+    assert.equal(mark[3], 1, themeName(look));
+    // 물음표와 면은 4.5:1 이상이다. 끈 버튼의 면이 --surface라 같은 값이 켠 면과 끈 면의 구별(3:1)도 보장한다.
+    assert.ok(contrast(mark.slice(0, 3), fill.slice(0, 3)) >= 4.5, themeName(look));
+  }
+  // 안내문과 안내 줄에는 display를 hidden보다 앞세우는 규칙이 없다. 안내문은 hidden 속성으로 숨는다.
+  assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes("composer-hint"))
+    && rule.declarations.some(([name]) => name === "display")));
+  // 안내 줄은 위아래 안쪽 여백이 0이다. 안내문이 숨고 알림이 비면 줄 높이가 0이 되어 면이 보이지 않는다.
+  assert.equal(declared(".composer-meta", ["padding"]), "0 12px");
+  assert.equal(declared(".composer .composer-hint", ["margin"]), "0");
 });
 
 test("로그인과 보내기 gradient 양 끝은 흰 글자 대비 4.5 이상이다", () => {
