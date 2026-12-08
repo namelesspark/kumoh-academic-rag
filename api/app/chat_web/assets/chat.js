@@ -155,6 +155,29 @@ const uiText = {
     " · 확인일 ": " · Checked on ",
     "공식 페이지에서 다시 확인해 주세요.": "Please check the official page for updates.",
     "캠퍼스 안내": "Campus guide",
+    "캠퍼스 지도": "Campus map",
+    "금오공대 캠퍼스 3D 지도": "3D map of the Kumoh Tech campus",
+    "지도에 초점을 두면 방향키로 돌리고, 더하기·빼기 키로 확대·축소하고, 0 키로 처음 보기로 돌아가요. 건물의 장소 안내는 지도 다음에 이어지는 건물 버튼으로 열 수 있어요.":
+      "With the map focused, use the arrow keys to rotate, the plus and minus keys to zoom, and 0 to reset the view. The building buttons after the map open each building's place guide.",
+    "지도 조작": "Map controls",
+    "지도 확대": "Zoom in on the map",
+    "지도 축소": "Zoom out of the map",
+    "지도 처음 보기": "Reset the map view",
+    "건물·길 윤곽": "Building and road outlines",
+    "(ODbL) · 표고 SRTM 30 m (opentopodata) · 건물 높이와 지붕 모양은 가정값": "(ODbL) · Elevation: SRTM 30 m (opentopodata) · Building heights and roof shapes are assumptions",
+    "안내 {count}곳": "{count} listed",
+    "{building}, 장소 안내 {count}곳": "{building}, places listed: {count}",
+    "위치": "Location",
+    "지도 번호": "Map number",
+    "운영 시간": "Hours",
+    "이용 대상": "Who can use it",
+    "비용": "Cost",
+    "찾아가는 길": "How to get there",
+    "적용 기간": "Valid period",
+    "지도를 불러오는 중이에요…": "Loading the map…",
+    "지도를 불러오지 못했어요.": "Could not load the map.",
+    "장소 안내를 불러오지 못했어요.": "Could not load the place guide.",
+    "이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요.": "This device cannot draw the 3D map, so the places are shown as a list.",
     "가상 학생의 이수 내역으로 남은 졸업 조건을 계산해요.": "Calculates the remaining graduation requirements from a fictional student's records.",
     "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요.": "Programs that can fill missing points appear below the graduation check.",
     "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요.": "Pick a photo of a poster or notice and AIO reads the text to find answers.",
@@ -433,6 +456,29 @@ const uiText = {
     " · 확인일 ": " · 核查日期 ",
     "공식 페이지에서 다시 확인해 주세요.": "请在官方网站确认最新信息。",
     "캠퍼스 안내": "校园指南",
+    "캠퍼스 지도": "校园地图",
+    "금오공대 캠퍼스 3D 지도": "金乌工大校园 3D 地图",
+    "지도에 초점을 두면 방향키로 돌리고, 더하기·빼기 키로 확대·축소하고, 0 키로 처음 보기로 돌아가요. 건물의 장소 안내는 지도 다음에 이어지는 건물 버튼으로 열 수 있어요.":
+      "焦点在地图上时，可用方向键旋转，用加号·减号键缩放，按 0 键回到初始视角。地图之后的建筑按钮可打开该建筑的地点指南。",
+    "지도 조작": "地图操作",
+    "지도 확대": "放大地图",
+    "지도 축소": "缩小地图",
+    "지도 처음 보기": "恢复地图初始视角",
+    "건물·길 윤곽": "建筑与道路轮廓",
+    "(ODbL) · 표고 SRTM 30 m (opentopodata) · 건물 높이와 지붕 모양은 가정값": "(ODbL) · 高程 SRTM 30 m (opentopodata) · 建筑高度和屋顶形状为假设值",
+    "안내 {count}곳": "{count} 处",
+    "{building}, 장소 안내 {count}곳": "{building}，地点指南 {count} 处",
+    "위치": "位置",
+    "지도 번호": "地图编号",
+    "운영 시간": "开放时间",
+    "이용 대상": "使用对象",
+    "비용": "费用",
+    "찾아가는 길": "路线",
+    "적용 기간": "适用期间",
+    "지도를 불러오는 중이에요…": "正在加载地图…",
+    "지도를 불러오지 못했어요.": "无法加载地图。",
+    "장소 안내를 불러오지 못했어요.": "无法加载地点指南。",
+    "이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요.": "此设备无法绘制 3D 地图，改为以列表显示。",
     "가상 학생의 이수 내역으로 남은 졸업 조건을 계산해요.": "根据虚拟学生的修读记录计算剩余毕业条件。",
     "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요.": "毕业检查结果下方会列出可补足积分的项目。",
     "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요.": "选择海报或通知的照片，即可读取文字并查找答案。",
@@ -1542,8 +1588,11 @@ function loginMessage(line, pose = "guide") {
 }
 function showScreen(main) {
   if (!main && typeof closeHandwritingPad === "function") closeHandwritingPad(false);
+  // 화면이 바뀌면 맨 위에서 시작한다. 로그인 화면에서 내려간 만큼 첫 화면이 내려간 채로 열리지 않게 한다.
+  const switched = Boolean(mainScreen) && mainScreen.hidden === main;
   if (loginScreen) loginScreen.hidden = main;
   if (mainScreen) mainScreen.hidden = !main;
+  if (switched) window.scrollTo?.(0, 0);
   document.body?.setAttribute("data-screen", main ? "main" : "login");
   // 숨어 있던 바닥은 폭이 0이라 판정을 미뤄 두었다. 보이는 바닥의 카드 줄을 다시 잰다.
   if (typeof measureQuickLinks === "function") measureQuickLinks();
@@ -3111,7 +3160,9 @@ const staticSkip = [".turn", "#conversation-list", "[data-panel-content]", ".tit
   "#ai-mode-button", ".lang-pill", ".choice-menu", ".conversation-menu", ".confirm-scrim", "#campus-caption",
   "#demo-label", "#conversation-toast-open", "#conversation-announce", ".quicklink-track", "#handwriting-status",
   // 빠른 실행 링(#137)은 quick-actions.js가 자기 사전으로 <html lang>을 따라 다시 쓴다.
-  ".quick-ring", ".quick-toggle"].join(", ");
+  ".quick-ring", ".quick-toggle",
+  // 캠퍼스 지도의 말풍선·장소 안내·알림 줄은 campus-map.js가 쓴다. 건물과 장소 이름은 번역하지 않는다.
+  "[data-map-live]"].join(", ");
 function langChoice(value) {
   return langChoices.find(choice => choice.value === value) ?? langChoices[0];
 }

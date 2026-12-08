@@ -19,9 +19,9 @@ test("시연 계정 세 개와 비밀번호 입력란, 둘러보기 진입을 �
 });
 
 test("문서 안 실행 코드와 스타일, 외부 라이브러리를 추가하지 않는다", () => {
-  // 스크립트는 chat.js와 그 뒤의 빠른 실행 링(#137) 두 개다. 둘 다 같은 출처 파일이고 순서대로 실행된다(defer).
+  // 스크립트는 chat.js와 그 뒤의 빠른 실행 링(#137), 캠퍼스 지도 세 개다. 모두 같은 출처 파일이고 순서대로 실행된다(defer).
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]), [
-    '<script src="/chat-assets/chat.js" defer>', '<script src="/chat-assets/quick-actions.js" defer>',
+    '<script src="/chat-assets/chat.js" defer>', '<script src="/chat-assets/quick-actions.js" defer>', '<script src="/chat-assets/campus-map.js" defer>',
   ]);
   assert.match(html, /<script src="\/chat-assets\/chat.js" defer><\/script>/);
   assert.doesNotMatch(html, /\sstyle\s*=|<style\b|\son\w+\s*=/i);

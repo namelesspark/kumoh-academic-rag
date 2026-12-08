@@ -48,6 +48,9 @@ CHAT_WEB_DIR = Path(__file__).with_name("chat_web")
 CHAT_WEB_MEDIA_TYPES = {
     "chat.css": "text/css", "chat.js": "text/javascript",
     "quick-actions.css": "text/css", "quick-actions.js": "text/javascript",
+    # 첫 화면 카드 아래의 캠퍼스 지도. JSON은 건물·길 윤곽(OpenStreetMap)과 땅 높이(SRTM)를 담은 지도 자료다.
+    # 말풍선에 넣는 장소는 이 파일이 아니라 `/api/v1/campus-map`이 준다.
+    "campus-map.css": "text/css", "campus-map.js": "text/javascript", "campus-map-data.json": "application/json",
     "kumoh-signature.png": "image/png",
     # 남색 띠 위에 판 없이 올리는 밝은 로고. 같은 공식 로고로 배포 준비 때 만든다.
     "kumoh-signature-light.png": "image/png",
@@ -74,6 +77,8 @@ FINGERPRINTED_IMAGES = (
     # 영어 제목 그림은 `index.html`의 data-lettering-en 속성에 주소가 있다. 다시 그리면 지문이 바뀐다.
     "title-lettering-en.png", "main-lettering-en.png",
 )
+# 캠퍼스 지도 파일. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
+CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map.js", "campus-map-data.json")
 # 테크모 그림 묶음의 칸 배치를 화면에 넘기는 자리. `index.html`에 정확히 한 번 있어야 한다.
 # 배치 파일은 서버가 읽어 화면에 넣을 뿐, `/chat-assets/` 주소로 내주지 않는다.
 TECHMO_LAYOUT_SLOT = "__TECHMO_LAYOUT__"
@@ -201,7 +206,20 @@ def fingerprint_chat_assets(html: str, css: bytes, script: bytes) -> str:
 
 def fingerprint_quick_actions(html: str) -> str:
     """빠른 실행 링 파일이 준비되면 주소에 내용 지문을 붙임."""
-    for name in ("quick-actions.css", "quick-actions.js"):
+    return fingerprint_optional_assets(html, ("quick-actions.css", "quick-actions.js"))
+
+
+def fingerprint_campus_map(html: str) -> str:
+    """캠퍼스 지도의 스타일·스크립트·지도 자료가 준비되면 주소에 내용 지문을 붙임.
+
+    지도 자료 주소는 `<section id="campus-map">`의 data-map-src 속성에 있고, 스크립트가 그 값을 그대로 받는다.
+    """
+    return fingerprint_optional_assets(html, CAMPUS_MAP_ASSETS)
+
+
+def fingerprint_optional_assets(html: str, names: tuple[str, ...]) -> str:
+    """화면에 주소가 있고 파일도 있는 것에만 내용 지문을 붙임. 같은 주소가 두 번 있으면 시작을 멈춤."""
+    for name in names:
         address = f"/chat-assets/{name}"
         if html.count(address) > 1:
             raise ValueError(f"{name} 주소는 정확히 한 번 있어야 함")
@@ -250,6 +268,7 @@ def create_app(
         (CHAT_WEB_DIR / "assets/chat.js").read_bytes(),
     )
     chat_html = fingerprint_quick_actions(chat_html)
+    chat_html = fingerprint_campus_map(chat_html)
     chat_html = fingerprint_prepared_images(chat_html, read_prepared_images())
     chat_html = inject_techmo_layout(
         chat_html, (CHAT_WEB_DIR / TECHMO_LAYOUT_FILE).read_text(encoding="utf-8"))

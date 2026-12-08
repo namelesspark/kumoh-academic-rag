@@ -510,12 +510,16 @@ class TestChatWeb(unittest.TestCase):
         self.assertIs(next_sibling(by_class(page, "conversation-note")), nav)
         self.assertEqual(nav["attrs"].get("class"), "campus-site-links campus-site-links--compact")
         self.assert_campus_links(nav)
-        # 세 묶음은 같은 이름으로 불린다. 처음 화면의 링크는 사이드바의 세 개뿐이다.
+        # 세 묶음은 같은 이름으로 불린다. 처음 화면의 교내 사이트 링크는 사이드바의 세 개뿐이다.
+        # 그 밖의 링크는 캠퍼스 지도의 지도 자료 출처 표기 하나다.
         navs = [node for node in page.elements if node["tag"] == "nav"]
         self.assertEqual([node["attrs"].get("id") for node in navs],
                          ["login-campus-site-links", "sidebar-campus-site-links", "main-campus-site-links"])
         self.assertEqual({node["attrs"].get("aria-label") for node in navs}, {"교내 주요 사이트"})
         links = [node for node in page.elements if node["tag"] == "a"]
+        credit = by_id(page, "campus-map-credit")
+        self.assertEqual(len([link for link in links if link["parent"] is credit]), 1)
+        links = [link for link in links if link["parent"] is not credit]
         self.assertEqual(len(links), 3)
         self.assertTrue(all(link["parent"] is nav for link in links))
 
@@ -1089,7 +1093,9 @@ class TestChatWeb(unittest.TestCase):
 
     def test_layout_file_is_not_served_and_page_headers_are_unchanged(self):
         self.assertNotIn(web_main.TECHMO_LAYOUT_FILE, web_main.CHAT_WEB_MEDIA_TYPES)
-        self.assertFalse([name for name in web_main.CHAT_WEB_MEDIA_TYPES if name.endswith(".json")])
+        # 내주는 JSON은 캠퍼스 지도의 윤곽 자료 하나뿐이다. 배치 파일은 여전히 내주지 않는다.
+        self.assertEqual([name for name in web_main.CHAT_WEB_MEDIA_TYPES if name.endswith(".json")],
+                         ["campus-map-data.json"])
         # 허용 목록에 없는 이름은 디스크를 보지 않고 404로 답한다.
         with patch.object(Path, "is_file", side_effect=AssertionError("읽으면 안 됨")):
             for name in (web_main.TECHMO_LAYOUT_FILE, "techmo-layout.json", "TECHMO_LAYOUT.JSON"):
@@ -1155,6 +1161,75 @@ class TestChatWeb(unittest.TestCase):
                     missing = call_app(app, "GET", address, allow_wait=True)
                 self.assertEqual(missing.status, 404)
                 self.assertEqual(missing.headers["cache-control"], "no-cache")
+
+    def test_campus_map_assets_are_served_and_fingerprinted_once_each(self):
+        # 캠퍼스 지도는 스타일·스크립트·지도 자료 세 파일이다. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
+        media_types = {"campus-map.css": "text/css", "campus-map.js": "text/javascript",
+                       "campus-map-data.json": "application/json"}
+        self.assertEqual(web_main.CAMPUS_MAP_ASSETS, tuple(media_types))
+        raw = read_index()
+        page = call_app(app, "GET", "/", allow_wait=True).text()
+        for name, media_type in media_types.items():
+            with self.subTest(name=name):
+                self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES[name], media_type)
+                address = f"/chat-assets/{name}"
+                self.assertEqual(raw.count(address), 1)
+                content = (CHAT_WEB_DIR / "assets" / name).read_bytes()
+                versioned = f"{address}?v={sha256(content).hexdigest()}"
+                self.assertEqual(page.count(address), 1)
+                self.assertEqual(page.count(versioned), 1)
+                response = call_app(app, "GET", address, allow_wait=True)
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers["content-type"].split(";")[0], media_type)
+                self.assertEqual(response.headers["cache-control"], "no-cache")
+                self.assertEqual(response.body, content)
+                with patch.object(Path, "is_file", return_value=False):
+                    self.assertEqual(call_app(app, "GET", address, allow_wait=True).status, 404)
+        # 지도 자료 주소는 지도 묶음의 data-map-src에 있고, 스크립트가 그 값을 그대로 받는다.
+        data = (CHAT_WEB_DIR / "assets" / "campus-map-data.json").read_bytes()
+        self.assertIn(f'id="campus-map" aria-labelledby="campus-map-title" '
+                      f'data-map-src="/chat-assets/campus-map-data.json?v={sha256(data).hexdigest()}" hidden>', page)
+        self.assertIn("© OpenStreetMap contributors", json.loads(data)["attribution"])
+        # 스크립트 주소가 지도 자료 주소의 앞머리가 되면 지문이 엉뚱한 곳에 붙는다. 이름을 그렇게 짓지 않는다.
+        for name in media_types:
+            self.assertEqual([other for other in media_types if other != name and other.startswith(name)], [])
+        # 같은 주소가 두 번 있으면 시작을 멈추고, 화면에 주소가 없으면 그대로 둔다.
+        for name in media_types:
+            with self.subTest(duplicate=name):
+                with self.assertRaisesRegex(ValueError, re.escape(name)):
+                    web_main.fingerprint_campus_map(f'"/chat-assets/{name}" "/chat-assets/{name}?v=old"')
+        self.assertEqual(web_main.fingerprint_campus_map("<p>지도 없는 화면</p>"), "<p>지도 없는 화면</p>")
+        # 파일이 아직 없으면 주소를 그대로 둔다(빠른 실행 링과 같은 규칙).
+        with patch.object(Path, "read_bytes", side_effect=FileNotFoundError("가상")):
+            self.assertEqual(web_main.fingerprint_campus_map('<link href="/chat-assets/campus-map.css">'),
+                             '<link href="/chat-assets/campus-map.css">')
+
+    def test_campus_map_section_sits_below_the_feature_cards_on_the_home_screen(self):
+        # 캠퍼스 지도 묶음은 첫 화면(#empty) 안, 기능 카드 묶음 바로 다음에 숨긴 채 놓인다.
+        parsed = parse_page(read_index())
+        by_id = {node["attrs"]["id"]: node for node in parsed.elements if "id" in node["attrs"]}
+        section = by_id["campus-map"]
+        self.assertEqual(section["tag"], "section")
+        self.assertIn("hidden", section["attrs"])
+        self.assertEqual(section["attrs"]["aria-labelledby"], "campus-map-title")
+        self.assertEqual(by_id["campus-map-title"]["tag"], "h3")
+        canvas = by_id["campus-map-canvas"]
+        self.assertEqual((canvas["tag"], canvas["attrs"]["role"], canvas["attrs"]["tabindex"]), ("canvas", "img", "0"))
+        self.assertTrue(canvas["attrs"]["aria-label"].strip())
+        self.assertIn(canvas["attrs"]["aria-describedby"], by_id)
+        self.assertEqual(by_id["campus-map-status"]["attrs"]["role"], "status")
+        self.assertIn("hidden", by_id["campus-map-sheet"]["attrs"])
+        self.assertIn("hidden", by_id["campus-map-list"]["attrs"])
+        raw = read_index()
+        landing = raw[raw.index('<div id="empty"'):raw.index("<noscript>")]
+        self.assertLess(landing.index('id="feature-cards"'), landing.index('id="campus-map"'))
+        self.assertLess(landing.index('id="panel-campus"'), landing.index('id="campus-map"'))
+        # 출처 표기(ODbL)는 지도 묶음 안의 보이는 글이다.
+        credit = raw[raw.index('id="campus-map-credit"'):]
+        credit = credit[:credit.index("</p>")]
+        self.assertIn('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">'
+                      "© OpenStreetMap contributors", credit)
+        self.assertIn("SRTM 30 m", credit)
 
     def test_handwriting_canvas_listens_to_every_stroke_ending_signal(self):
         # 이슈 #194: 필기 캔버스는 획을 끝내는 신호 세 가지(떼기·잡기 해제·취소)를 모두 들어야 한다.
