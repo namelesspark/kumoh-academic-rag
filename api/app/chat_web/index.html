@@ -278,11 +278,14 @@
           </section>
           <!-- 캠퍼스 지도. 기능 카드 아래, 첫 화면에만 있다. 숨긴 채 시작하고 campus-map.js가 돌아야 보인다.
                지도 자료(data-map-src)와 그리기 준비는 지도가 화면 가까이 올 때 시작한다. 건물 위 말풍선은 campus-map.js가
-               캠퍼스 안내의 장소 가운데 그 건물에 있는 것만 받아 만든다. 말풍선을 누르면 지도 아래의 장소 안내가 열리고
-               제목이 초점을 받는다. 그릴 수 없는 기기에서는 지도 자리를 숨기고 같은 장소를 #campus-map-list에 글로 적는다.
+               캠퍼스 안내의 장소 가운데 그 건물에 있는 것과, 학교 공지 가운데 올린 부서가 그 건물에 있는 것만 받아 만든다.
+               말풍선을 누르면 지도 아래의 안내가 열리고 제목이 초점을 받는다. 그릴 수 없는 기기에서는 지도 자리를 숨기고
+               같은 내용을 #campus-map-list에 글로 적는다. 건물에 공지가 하나라도 붙으면 제목이 "공지 지도"로 바뀐다.
+               #campus-map-news에는 공지 몇 건을 표시했는지와 건물을 확인하지 못한 공지를 적는다. 공지를 받지 못하면
+               그 자리에 한 줄과 공식 게시판 링크(data-board-src)만 보인다.
                data-map-live 안의 글은 campus-map.js가 쓰므로 chat.js의 고정 문구 번역이 건드리지 않는다. -->
           <section class="campus-map" id="campus-map" aria-labelledby="campus-map-title" data-map-src="/chat-assets/campus-map-data.json" hidden>
-            <h3 class="campus-map-title" id="campus-map-title">캠퍼스 지도</h3>
+            <h3 class="campus-map-title" id="campus-map-title" data-map-live>캠퍼스 지도</h3>
             <div class="campus-map-body">
               <div class="campus-map-stage" id="campus-map-stage">
                 <canvas class="campus-map-canvas" id="campus-map-canvas" tabindex="0" role="img" aria-label="금오공대 캠퍼스 3D 지도" aria-describedby="campus-map-help"></canvas>
@@ -298,7 +301,7 @@
                 <button type="button" class="campus-map-retry" id="campus-map-retry" hidden>다시 시도</button>
               </div>
             </div>
-            <p class="sr-only" id="campus-map-help">지도에 초점을 두면 방향키로 돌리고, 더하기·빼기 키로 확대·축소하고, 0 키로 처음 보기로 돌아가요. 건물의 장소 안내는 지도 다음에 이어지는 건물 버튼으로 열 수 있어요.</p>
+            <p class="sr-only" id="campus-map-help">지도에 초점을 두면 방향키로 돌리고, 더하기·빼기 키로 확대·축소하고, 0 키로 처음 보기로 돌아가요. 건물의 공지와 장소 안내는 지도 다음에 이어지는 건물 버튼으로 열 수 있어요.</p>
             <section class="campus-map-sheet" id="campus-map-sheet" aria-labelledby="campus-map-sheet-title" hidden>
               <div class="campus-map-sheet-head">
                 <h4 class="campus-map-sheet-title" id="campus-map-sheet-title" tabindex="-1" data-map-live></h4>
@@ -307,6 +310,7 @@
               <div class="campus-map-sheet-body" id="campus-map-sheet-body" data-map-live></div>
             </section>
             <div class="campus-map-list" id="campus-map-list" data-map-live hidden></div>
+            <div class="campus-map-news" id="campus-map-news" data-board-src="https://www.kumoh.ac.kr/ko/sub06_01_01_01.do" data-map-live hidden></div>
             <p class="campus-map-credit" id="campus-map-credit"><span>건물·길 윤곽</span> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors<span class="sr-only"> (새 창)</span></a> <span>(ODbL) · 표고 SRTM 30 m (opentopodata) · 건물 높이와 지붕 모양은 가정값</span></p>
           </section>
         </div>

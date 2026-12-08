@@ -1,7 +1,8 @@
 // 캠퍼스 지도. 첫 화면의 기능 카드 아래에 캠퍼스를 3D로 그리고, 캠퍼스 안내의 장소를 그 건물 위 말풍선으로 보여 준다
-// (저장소 소유자 요청, 2026-12-05). 말풍선에는 서버가 건물에 붙여 준 장소만 뜬다. 지어낸 공지는 없다.
-// 여기서는 화면 구조와 문구, 그리고 campus-map.js가 지키기로 한 동작을 가짜 화면으로 확인한다.
-// 장소와 출처 주소는 모두 가상이다. 지도 자료는 저장소의 campus-map-data.json 그대로다.
+// (저장소 소유자 요청, 2026-12-05). 말풍선에는 서버가 건물에 붙여 준 장소와, 올린 부서가 그 건물에 있는 학교 공지만 뜬다.
+// 화면이 지어내는 공지는 없다. 여기서는 화면 구조와 문구, 그리고 campus-map.js가 지키기로 한 동작을 가짜 화면으로 확인한다.
+// 장소·공지·부서·출처는 모두 가상이다. 실제 공지 글은 쓰지 않는다. 공지와 게시판 주소는 학교 누리집 주소만 받으므로
+// 주소의 앞머리만 학교 것이고 경로는 가상이다. 지도 자료는 저장소의 campus-map-data.json 그대로다.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -24,6 +25,26 @@ const fictionalPins = () => ({
     { building: "지도에 없는 가상 건물", places: [place("ghost", "가상 유령 장소", "어디에도 없음")] },
   ],
   unpinned: [place("lost", "가상 미배치 장소", "건물 이름 없음")],
+});
+// 가상 학교 공지. 학생회관에는 장소도 있고(위의 가상 장소 둘), 본관에는 공지만 있다. 도서관은 장소만 있다.
+const NOTICES = "/api/v1/campus-map/notices";
+const school = path => `https://www.kumoh.ac.kr/ko/${path}`;
+const boards = () => [["academic", "가상 학사 게시판"], ["event", "가상 행사 게시판"], ["general", "가상 일반 게시판"]].map(([key, title]) => ({ key, title, url: school(`fictional_${key}.do`) }));
+const office = (label, room, ...titles) => ({ label, room, sources: titles.map((title, index) => ({ title, url: school(`fictional_office_${index}.do`), checked_on: "2098-12-08" })) });
+const counsel = () => office("가상 상담센터", "학생회관 202호", "가상 부서 안내"), welfare = () => office("가상 복지팀", "학생회관 101호", "가상 전화번호 안내", "가상 기구표");
+const notice = (no, title, extra = {}) => ({ id: `fictional-${no}`, title, url: school(`fictional_academic.do?mode=view&articleNo=${no}`), board: "academic", category: "가상 분류", writer: "가상 글쓴이", posted_on: "2098-12-30", sticky: false, office: null, ...extra });
+const fictionalNotices = (extra = {}) => ({
+  status: "ok", fetched_at: "2099-01-01T03:20:00+00:00", boards: boards(),
+  pins: [
+    { building: "학생회관", notices: [
+      notice(1, "가상 상담 특강 안내", { sticky: true, posted_on: "2099-01-01", office: counsel() }),
+      notice(2, "가상 장학 서류 안내", { board: "general", category: null, writer: "가상 복지 담당", office: welfare() }),
+      notice(3, "가상 심리검사 안내", { board: "event", posted_on: "2098-12-20", office: counsel() }),
+    ] },
+    { building: "본관", notices: [notice(4, "가상 수강신청 안내", { office: office("가상 학사팀", "본관 303호", "가상 부서 안내") })] },
+  ],
+  unpinned: [notice(5, "가상 채용설명회", { board: "event", sticky: true }), notice(6, "가상 통학버스 안내", { category: null, posted_on: "2098-12-20" })],
+  ...extra,
 });
 
 // 가짜 화면. campus-map.js가 쓰는 만큼만 흉내 낸다.
@@ -67,15 +88,18 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
         createShader: () => ({}), createProgram: () => ({}), createBuffer: () => ({}), createTexture: () => ({}), drawArrays: () => { gl.draws++; }, bufferData: () => { gl.uploads++; } };
       return new Proxy({}, { get: (target, name) => (typeof name === "string" && /^[A-Z][A-Z0-9_]*$/.test(name) ? 1 : answers[name] ?? (() => {})) });
     }
-    // 테스트가 쓰는 찾기: 클래스 이름으로 후손을 모은다.
+    // 테스트가 쓰는 찾기: 클래스 이름이나 태그 이름으로 후손을 모은다.
     all(className) { return this.children.flatMap(child => [...(child.classes.has(className) ? [child] : []), ...child.all(className)]); }
+    tags(tag) { return this.children.flatMap(child => [...(child.tagName === tag ? [child] : []), ...child.tags(tag)]); }
   }
   const ids = [...section.matchAll(/\bid="(campus-map[^"]*)"/g)].map(match => match[1]);
   const nodes = new Map(ids.map(id => [id, new Element(id === "campus-map-canvas" ? "canvas" : "div", id)]));
   const root = nodes.get("campus-map");
   root.hidden = true;
   root.setAttribute("data-map-src", "/chat-assets/campus-map-data.json?v=fictional");
-  for (const id of ["campus-map-notice", "campus-map-retry", "campus-map-sheet", "campus-map-list"]) nodes.get(id).hidden = true;
+  for (const id of ["campus-map-notice", "campus-map-retry", "campus-map-sheet", "campus-map-list", "campus-map-news"]) nodes.get(id).hidden = true;
+  nodes.get("campus-map-title").text = "캠퍼스 지도";
+  nodes.get("campus-map-news").setAttribute("data-board-src", section.match(/id="campus-map-news" data-board-src="([^"]*)"/)?.[1] ?? "");
   const html_ = new Element("html");
   html_.setAttribute("lang", "ko"); html_.setAttribute("data-theme", theme);
   const document = {
@@ -94,7 +118,9 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
     cancelAnimationFrame: () => { state.cancelled++; frames.length = 0; },
     fetch: async url => {
       fetched.push(url);
-      const answer = (url.startsWith("/api/") ? routes.places : routes.map) ?? (url.startsWith("/api/") ? fictionalPins() : mapData);
+      // 공지 주소는 따로 답한다. 정해 주지 않으면 서버에 그 주소가 없는 것(404)으로 답한다. 그래서 공지를 다루지 않는 검사는
+      // 공지를 받지 못해도 지도와 장소가 전과 같다는 것을 함께 확인한다. 답을 Promise로 주면 그것이 풀릴 때까지 기다린다.
+      const answer = await (url === NOTICES ? routes.notices ?? 404 : (url.startsWith("/api/") ? routes.places : routes.map) ?? (url.startsWith("/api/") ? fictionalPins() : mapData));
       if (answer instanceof Error) throw answer;
       return typeof answer === "number" ? { ok: false, status: answer, json: async () => ({}) } : { ok: true, status: 200, json: async () => answer };
     },
@@ -135,14 +161,14 @@ test("지도 묶음은 첫 화면의 기능 카드 바로 아래에 숨긴 채 �
   assert.match(open, /\bhidden>$/);
   assert.match(open, /aria-labelledby="campus-map-title"/);
   assert.match(open, /data-map-src="\/chat-assets\/campus-map-data\.json"/);
-  assert.match(section, /<h3 class="campus-map-title" id="campus-map-title">캠퍼스 지도<\/h3>/);
-  // 장소 안내만 붙일 수 있으므로 제목과 문구 어디에도 "공지"라고 쓰지 않는다. 예시 표시도 없다.
-  assert.doesNotMatch(section.replace(/<!--[\s\S]*?-->/g, ""), /공지|예시|sample/i);
+  // 문서에 적힌 제목은 「캠퍼스 지도」다. 건물에 공지가 붙었을 때만 campus-map.js가 「공지 지도」로 바꾼다. 예시 표시는 없다.
+  assert.match(section, /<h3 class="campus-map-title" id="campus-map-title" data-map-live>캠퍼스 지도<\/h3>/);
+  assert.doesNotMatch(section.replace(/<!--[\s\S]*?-->/g, ""), /공지 지도|예시|sample/i);
   const canvas = section.match(/<canvas\b[^>]*>/)[0];
   for (const part of ['tabindex="0"', 'role="img"', 'aria-label="금오공대 캠퍼스 3D 지도"', 'aria-describedby="campus-map-help"']) assert.ok(canvas.includes(part), part);
   assert.match(section, /<p class="sr-only" id="campus-map-help">[^<]*방향키[^<]*0 키[^<]*<\/p>/);
-  // 초점 순서: 지도, 건물 말풍선이 들어갈 자리, 확대·축소·처음 보기, 장소 안내, 지도 자료 출처.
-  const order = ["campus-map-canvas", "campus-map-labels", "campus-map-zoom-in", "campus-map-zoom-out", "campus-map-reset", "campus-map-retry", "campus-map-sheet", "campus-map-list", "campus-map-credit"];
+  // 초점 순서: 지도, 건물 말풍선이 들어갈 자리, 확대·축소·처음 보기, 건물 안내, 글 목록, 공지 줄, 지도 자료 출처.
+  const order = ["campus-map-canvas", "campus-map-labels", "campus-map-zoom-in", "campus-map-zoom-out", "campus-map-reset", "campus-map-retry", "campus-map-sheet", "campus-map-list", "campus-map-news", "campus-map-credit"];
   assert.deepEqual(order.map(id => section.indexOf(`id="${id}"`)).filter(at => at < 0), []);
   assert.deepEqual([...order].sort((a, b) => section.indexOf(`id="${a}"`) - section.indexOf(`id="${b}"`)), order);
   for (const id of ["campus-map-zoom-in", "campus-map-zoom-out", "campus-map-reset"]) {
@@ -152,6 +178,8 @@ test("지도 묶음은 첫 화면의 기능 카드 바로 아래에 숨긴 채 �
   assert.match(section, /<section class="campus-map-sheet" id="campus-map-sheet" aria-labelledby="campus-map-sheet-title" hidden>/);
   assert.match(section, /<h4 class="campus-map-sheet-title" id="campus-map-sheet-title" tabindex="-1" data-map-live><\/h4>/);
   assert.match(section, /<div class="campus-map-list" id="campus-map-list" data-map-live hidden><\/div>/);
+  // 공지 줄은 비운 채 숨겨 두고, 공지를 받지 못했을 때 대신 이을 공식 공지 게시판 주소를 여기에 적어 둔다(스크립트에는 주소를 적지 않는다).
+  assert.match(section, /<div class="campus-map-news" id="campus-map-news" data-board-src="https:\/\/www\.kumoh\.ac\.kr\/ko\/sub06_01_01_01\.do" data-map-live hidden><\/div>/);
   // 인라인 스타일과 스크립트는 없다(CSP).
   assert.doesNotMatch(section, /\sstyle=|<script|\son[a-z]+=/);
 });
@@ -225,7 +253,9 @@ test("지도에 보이는 화면 문구는 영어와 중국어 사전에 모두 
   const fields = [...script.match(/const placeFields = (\[\[[\s\S]*?\]\]);/)[1].matchAll(/, "([^"]+)"\]/g)].map(match => match[1]);
   assert.equal(fields.length, 7);
   const keys = new Set([...texts, ...labels, ...said, ...fields]);
-  assert.ok(keys.size >= 25, `열쇠 ${keys.size}개`);
+  assert.ok(keys.size >= 43, `열쇠 ${keys.size}개`);
+  for (const key of ["공지 지도", "공지 {notices}건", "상단 고정", "부서 위치", "{time} 기준", "학교 공지를 불러오지 못했어요.", "건물을 확인하지 못한 공지 {count}건"]) assert.ok(keys.has(key), key);
+  assert.deepEqual([tables.en["공지 지도"], tables.zh["공지 지도"]], ["Notice map", "公告地图"]);
   for (const key of keys) {
     for (const lang of ["en", "zh"]) {
       assert.ok(Object.hasOwn(tables[lang], key), `${lang} 사전에 없음: ${key}`);
@@ -236,7 +266,7 @@ test("지도에 보이는 화면 문구는 영어와 중국어 사전에 모두 
   // campus-map.js가 쓰는 글은 chat.js의 고정 문구 번역이 건드리지 않는다.
   const skip = chat.slice(chat.indexOf("const staticSkip = ["));
   assert.ok(skip.slice(0, skip.indexOf('].join(", ")')).includes('"[data-map-live]"'));
-  for (const id of ["campus-map-labels", "campus-map-status", "campus-map-sheet-title", "campus-map-sheet-body", "campus-map-list"]) {
+  for (const id of ["campus-map-title", "campus-map-labels", "campus-map-status", "campus-map-sheet-title", "campus-map-sheet-body", "campus-map-list", "campus-map-news"]) {
     assert.match(section, new RegExp(`id="${id}"[^>]*\\bdata-map-live\\b`), id);
   }
 });
@@ -256,12 +286,13 @@ test("지도가 화면 가까이 오기 전에는 아무것도 받지 않고 그
   await app.see(false);
   assert.deepEqual(app.fetched, []);
   await app.see(true);
-  assert.deepEqual(app.fetched, ["/chat-assets/campus-map-data.json?v=fictional", "/api/v1/campus-map"]);
+  // 지도 자료, 장소, 학교 공지를 한 번에 받기 시작한다.
+  assert.deepEqual(app.fetched, ["/chat-assets/campus-map-data.json?v=fictional", "/api/v1/campus-map", NOTICES]);
   assert.equal(app.root.getAttribute("data-mode"), "map");
   assert.ok(app.gl.uploads > 0);
   // 다시 보여도 또 받지 않는다.
   await app.see(false); await app.see(true);
-  assert.equal(app.fetched.length, 2);
+  assert.equal(app.fetched.length, 3);
 });
 
 test("말풍선은 서버가 준 건물 가운데 지도에 있는 건물에만 버튼으로 뜬다", async () => {
@@ -469,7 +500,8 @@ test("받지 못한 쪽에 따라 지도만, 글 목록만, 또는 한 줄 알�
   delete routes.places;
   app.node("retry").click();
   await app.settle();
-  assert.deepEqual(app.fetched, ["/chat-assets/campus-map-data.json?v=fictional", "/api/v1/campus-map", "/api/v1/campus-map"], "받은 지도 자료는 다시 받지 않는다");
+  // 받지 못한 공지(이 검사에서는 서버에 공지 주소가 없다)도 다시 시도 때 함께 다시 받는다.
+  assert.deepEqual(app.fetched, ["/chat-assets/campus-map-data.json?v=fictional", "/api/v1/campus-map", NOTICES, "/api/v1/campus-map", NOTICES], "받은 지도 자료는 다시 받지 않는다");
   assert.equal(app.bubbles().length, 2);
   assert.equal(app.node("notice").hidden, true);
 
@@ -565,14 +597,14 @@ test("채팅 화면에 가 있어 지도 자리의 크기가 없으면 기다렸
   const app = page();
   app.node("canvas").isConnected = false;
   await app.see();
-  assert.equal(app.fetched.length, 2);
+  assert.equal(app.fetched.length, 3);
   assert.equal(app.root.getAttribute("data-mode"), "loading");
   assert.equal(app.gl.uploads, 0);
   app.node("canvas").isConnected = true;
   for (const watcher of app.watchers.resize) watcher.callback([]);
   assert.equal(app.root.getAttribute("data-mode"), "map");
   assert.equal(app.bubbles().length, 2);
-  assert.equal(app.fetched.length, 2, "다시 받지 않는다");
+  assert.equal(app.fetched.length, 3, "다시 받지 않는다");
   // 지도를 본 뒤 채팅 화면으로 가면 그리기를 멈춘다.
   app.frame();
   app.node("canvas").isConnected = false;
@@ -585,13 +617,13 @@ test("채팅 화면에 가 있어 지도 자리의 크기가 없으면 기다렸
 });
 
 test("말풍선은 서로 겹치지 않게 놓이고, 자리가 없으면 숫자만 든 핀으로 남아 누를 수 있다", async () => {
-  // 저장소의 실제 장소 배치와 같은 여섯 건물. 좁은 지도에서도 모든 건물이 버튼으로 남는다.
-  const six = ["테크노관", "디지털관", "글로벌관", "학생회관", "산학협력관", "도서관"];
-  const routes = { places: { pins: six.map((building, index) => ({ building, places: [place(`p${index}`, `가상 장소 ${index}`, building)] })), unpinned: [] } };
+  // 저장소의 실제 장소 배치와 같은 일곱 건물(본관 포함). 좁은 지도에서도 모든 건물이 버튼으로 남는다.
+  const seven = ["테크노관", "디지털관", "글로벌관", "학생회관", "본관", "산학협력관", "도서관"];
+  const routes = { places: { pins: seven.map((building, index) => ({ building, places: [place(`p${index}`, `가상 장소 ${index}`, building)] })), unpinned: [] } };
   for (const size of [[1034, 480], [674, 471], [336, 340]]) {
     const app = await mapPage({ routes, size, reduced: true });
     const shown = app.bubbles().filter(button => !button.classes.has("off"));
-    assert.equal(shown.length, 6, `${size[0]}px: 여섯 건물 모두 보인다`);
+    assert.equal(shown.length, 7, `${size[0]}px: 일곱 건물 모두 보인다`);
     const boxes = shown.map(button => {
       const [x, y] = where(button).split(",").map(Number.parseFloat), pin = button.classes.has("compact");
       return { name: button.getAttribute("aria-label"), pin, x, y, w: pin ? 32 : 110, h: pin ? 32 : 36 };
@@ -620,7 +652,7 @@ test("말풍선은 서로 겹치지 않게 놓이고, 자리가 없으면 숫자
 test("IntersectionObserver가 없는 브라우저에서는 바로 불러온다", async () => {
   const app = page({ observers: false });
   await app.settle();
-  assert.equal(app.fetched.length, 2);
+  assert.equal(app.fetched.length, 3);
   assert.equal(app.root.getAttribute("data-mode"), "map");
   assert.ok(app.window.listeners.has("resize"));
 });
@@ -645,4 +677,470 @@ test("로그인 화면과 첫 화면을 오갈 때 페이지는 맨 위에서 �
   const bare = { loginScreen: { hidden: false }, mainScreen: { hidden: true }, document: {}, window: {}, restoreTechmoPosition() {}, techmoBubble() {} };
   runInNewContext(`${body}\nshowScreen(true);`, bare);
   assert.equal(bare.mainScreen.hidden, false);
+});
+
+// ----- 공지 지도 -----
+// 아래 검사는 가상 공지(fictionalNotices)로 답하는 가짜 화면을 쓴다. 처음 도는 움직임은 끄고 본다.
+const MAP_SRC = "/chat-assets/campus-map-data.json?v=fictional", PLACES = "/api/v1/campus-map";
+const OFFICIAL_BOARD = "https://www.kumoh.ac.kr/ko/sub06_01_01_01.do";
+const noticePage = (options = {}) => mapPage({ reduced: true, ...options, routes: { notices: fictionalNotices(), ...options.routes } });
+const names = app => app.bubbles().map(button => button.all("campus-map-bubble-name")[0].textContent);
+const shape = node => node.children.map(child => `${child.tagName}.${child.className}`);
+const opensNewTab = link => link.tagName === "a" && link.getAttribute("target") === "_blank" && link.getAttribute("rel") === "noopener noreferrer";
+// 화면 어디에든 그려진 글 전부(말풍선, 건물 안내, 글 목록, 공지 줄).
+const drawn = app => ["labels", "sheet-body", "list", "news"].map(id => app.node(id).textContent).join("\n");
+// 공지를 받지 못했을 때의 모습: 제목은 그대로이고, 공지 줄에는 한 줄과 index.html에 적어 둔 공식 게시판 링크 하나만 있다.
+function assertNoNotices(app, message) {
+  assert.equal(app.node("title").textContent, "캠퍼스 지도", message);
+  assert.doesNotMatch(drawn(app), /특강|장학|심리검사|수강신청|채용설명회|통학버스|가상 (?:상담센터|복지팀|학사팀)|example\.invalid/, message);
+  const news = app.node("news");
+  assert.equal(news.hidden, false, message);
+  assert.deepEqual(shape(news), ["p.campus-map-news-row"], message);
+  assert.equal(news.children[0].children[0].textContent, "학교 공지를 불러오지 못했어요.", message);
+  const links = news.tags("a");
+  assert.deepEqual(links.map(link => link.getAttribute("href")), [OFFICIAL_BOARD], message);
+  assert.equal(links[0].textContent, "학교 공지 게시판 (학교 홈페이지, 새 탭에서 열림)", message);
+  assert.ok(opensNewTab(links[0]), message);
+}
+
+test("학교 공지를 받으면 올린 부서가 있는 건물의 말풍선에 공지 수가 붙고, 공지만 있는 건물에도 말풍선이 선다", async () => {
+  const app = await noticePage();
+  assert.deepEqual(app.fetched, [MAP_SRC, PLACES, NOTICES]);
+  // 공지가 붙은 건물이 서버가 준 순서로 먼저 오고, 그 뒤에 장소만 있는 건물이 온다.
+  assert.deepEqual(names(app), ["학생회관", "본관", "도서관"]);
+  const hall = app.bubble("학생회관"), main = app.bubble("본관"), library = app.bubble("도서관");
+  for (const button of [hall, main, library]) assert.ok(!button.classes.has("off"), "첫 보기에서 말풍선이 보인다");
+  // 공지와 장소가 모두 있는 건물
+  assert.equal(hall.getAttribute("aria-label"), "학생회관, 공지 3건, 장소 안내 2곳");
+  assert.deepEqual(["news", "sep", "count", "n"].map(part => hall.all(`campus-map-bubble-${part}`)[0].textContent), ["공지 3건", "·", "안내 2곳", "3"]);
+  // 공지만 있는 건물. 좁은 화면과 핀에 남는 숫자는 공지 수다.
+  assert.equal(main.getAttribute("aria-label"), "본관, 공지 1건");
+  assert.equal(main.all("campus-map-bubble-news")[0].textContent, "공지 1건");
+  assert.deepEqual(["sep", "count"].map(part => main.all(`campus-map-bubble-${part}`).length), [0, 0]);
+  assert.equal(main.all("campus-map-bubble-n")[0].textContent, "1");
+  // 장소만 있는 건물은 글이 전과 같고, 점과 숫자를 테두리만 그리는 표시(quiet)가 붙는다.
+  assert.equal(library.getAttribute("aria-label"), "도서관, 장소 안내 1곳");
+  assert.deepEqual(["news", "sep"].map(part => library.all(`campus-map-bubble-${part}`).length), [0, 0]);
+  assert.equal(library.all("campus-map-bubble-count")[0].textContent, "안내 1곳");
+  assert.deepEqual([hall, main, library].map(button => button.classes.has("quiet")), [false, false, true]);
+  // 말풍선이 선 건물은 이름표(글자)를 따로 두지 않는다.
+  const plain = app.node("labels").all("campus-map-name").map(name => name.textContent);
+  assert.ok(plain.length > 5 && !plain.includes("본관") && !plain.includes("학생회관"));
+  // 건물을 확인하지 못한 공지는 건물 위 어디에도 없다.
+  assert.doesNotMatch(app.node("labels").textContent, /채용설명회|통학버스/);
+  // 자리를 고를 때는 공지가 많은 건물이 먼저다.
+  assert.match(script, /posts\(q\.label\) - posts\(p\.label\) \|\| places\(q\.label\) - places\(p\.label\)/);
+});
+
+test("말풍선을 열면 「공지」 묶음이 먼저 오고 그 뒤에 「장소 안내」가 온다. 공지는 올린 부서별로 묶이고 부서 위치의 근거가 붙는다", async () => {
+  const app = await noticePage();
+  app.bubble("학생회관").click();
+  const body = app.node("sheet-body");
+  assert.equal(app.node("sheet-title").textContent, "학생회관");
+  assert.deepEqual(shape(body), ["section.campus-map-part", "h5.campus-map-part-name", "article.campus-map-place", "article.campus-map-place", "p.hint"]);
+  const part = body.children[0];
+  assert.deepEqual(shape(part), ["h5.campus-map-part-name", "p.hint", "div.campus-map-offices"]);
+  assert.equal(part.children[0].textContent, "공지");
+  // 말풍선이 건물에 있다는 것은 올린 부서가 그 건물에 있다는 뜻이다. 행사가 그 건물에서 열린다고 읽히지 않게 적는다.
+  assert.equal(part.children[1].textContent, "이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요.");
+  assert.doesNotMatch(body.textContent, /행사 장소 ·|열리는 곳|개최/);
+  assert.equal(body.children[1].textContent, "장소 안내");
+  // 부서마다 한 칸이다. 같은 부서의 공지는 한 칸에 모이고, 칸 안의 순서는 서버가 준 그대로(새 공지가 먼저)다.
+  const offices = part.all("campus-map-office");
+  assert.deepEqual(offices.map(card => shape(card)), Array(2).fill(["h6.campus-map-office-name", "ul.campus-map-posts", "p.campus-map-place-field", "div.sources"]));
+  assert.deepEqual(offices.map(card => card.children[0].textContent), ["가상 상담센터", "가상 복지팀"]);
+  assert.deepEqual(offices.map(card => card.all("campus-map-post-link").map(link => link.textContent)),
+    [["가상 상담 특강 안내 (학교 공지, 새 탭에서 열림)", "가상 심리검사 안내 (학교 공지, 새 탭에서 열림)"], ["가상 장학 서류 안내 (학교 공지, 새 탭에서 열림)"]]);
+  // 제목은 학교 공지 글로 가는 링크이고 새 탭에서 열린다.
+  const links = part.all("campus-map-post-link");
+  assert.deepEqual(links.map(link => link.getAttribute("href")), [1, 3, 2].map(no => school(`fictional_academic.do?mode=view&articleNo=${no}`)));
+  for (const link of links) {
+    assert.ok(opensNewTab(link));
+    assert.equal(link.all("sr-only")[0].textContent, " (학교 공지, 새 탭에서 열림)");
+    assert.equal(link.getAttribute("lang"), null, "한국어 화면에서는 lang을 붙이지 않는다");
+  }
+  // 제목 아래: 게시판 · 분류(있을 때) · 글쓴이 · 올린 날. 게시판 맨 위에 고정된 공지에만 표시가 붙는다.
+  const metas = part.all("campus-map-post-meta");
+  assert.deepEqual(metas.map(meta => meta.textContent), [
+    "상단 고정가상 학사 게시판 · 가상 분류 · 가상 글쓴이 · 2099년 1월 1일",
+    "가상 행사 게시판 · 가상 분류 · 가상 글쓴이 · 2098년 12월 20일",
+    "가상 일반 게시판 · 가상 복지 담당 · 2098년 12월 30일",
+  ]);
+  assert.deepEqual(metas.map(meta => meta.all("campus-map-post-sticky").length), [1, 0, 0]);
+  assert.deepEqual(metas.map(meta => meta.tags("time")[0].getAttribute("datetime")), ["2099-01-01", "2098-12-20", "2098-12-30"]);
+  // 부서 위치와 그 위치를 확인한 출처(제목 링크 + 확인일). 캠퍼스 안내의 출처와 같은 모양이다.
+  assert.deepEqual(offices.map(card => card.all("campus-map-place-field")[0].textContent), ["부서 위치 · 학생회관 202호", "부서 위치 · 학생회관 101호"]);
+  assert.deepEqual(offices.map(card => card.all("sources")[0].children.map(line => line.textContent)), [
+    ["가상 부서 안내 (출처, 새 탭에서 열림) · 확인일 2098년 12월 8일"],
+    ["가상 전화번호 안내 (출처, 새 탭에서 열림) · 확인일 2098년 12월 8일", "가상 기구표 (출처, 새 탭에서 열림) · 확인일 2098년 12월 8일"],
+  ]);
+  assert.deepEqual(offices[1].all("source-link").map(link => [link.getAttribute("href"), opensNewTab(link)]), [[school("fictional_office_0.do"), true], [school("fictional_office_1.do"), true]]);
+  // 「장소 안내」 아래의 장소 이름은 한 단계 아래 제목이다.
+  assert.deepEqual(body.all("campus-map-place-name").map(name => [name.tagName, name.textContent]), [["h6", "가상 회관"], ["h6", "가상 식당"]]);
+  assert.match(body.textContent, /공식 페이지에서 다시 확인해 주세요\.$/);
+
+  // 공지만 있는 건물: 「장소 안내」 제목이 없다.
+  app.bubble("본관").click();
+  assert.equal(app.node("sheet-title").textContent, "본관");
+  assert.deepEqual(shape(body), ["section.campus-map-part", "p.hint"]);
+  assert.equal(body.all("campus-map-place-field")[0].textContent, "부서 위치 · 본관 303호");
+  // 장소만 있는 건물은 전과 같다.
+  app.bubble("도서관").click();
+  assert.deepEqual(shape(body), ["article.campus-map-place", "p.hint"]);
+  assert.equal(body.all("campus-map-place-name")[0].tagName, "h5");
+
+  // 부서의 방이 적혀 있지 않으면 건물 이름만 적는다. 출처가 안전하지 않으면 링크로 만들지 않는다(장소의 출처와 같은 규칙).
+  const notices = fictionalNotices({ unpinned: [] });
+  notices.pins = [{ building: "본관", notices: [notice(9, "가상 방 없는 부서의 공지", { office: { label: "가상 부서", room: null, sources: [{ title: "가상 위험 출처", url: "javascript:alert(1)", checked_on: "2098-12-08" }] } })] }];
+  const bare = await noticePage({ routes: { notices } });
+  bare.bubble("본관").click();
+  assert.equal(bare.node("sheet-body").all("campus-map-place-field")[0].textContent, "부서 위치 · 본관");
+  assert.equal(bare.node("sheet-body").all("source-link").length, 0);
+  assert.equal(bare.node("sheet-body").all("sources")[0].textContent, "가상 위험 출처 · 확인일 2098년 12월 8일");
+});
+
+test("건물에 공지가 붙었을 때만 제목이 「공지 지도」가 되고, 지도 아래에 표시한 수·받은 시각·출처 게시판·건물을 확인하지 못한 공지를 적는다", async () => {
+  // 받기 전에는 「캠퍼스 지도」이고 공지 줄은 숨어 있다.
+  const idle = page();
+  await idle.settle();
+  assert.equal(idle.node("title").textContent, "캠퍼스 지도");
+  assert.equal(idle.node("news").hidden, true);
+
+  const app = await noticePage();
+  assert.equal(app.node("title").textContent, "공지 지도");
+  const news = app.node("news");
+  assert.equal(news.hidden, false);
+  assert.deepEqual(shape(news), ["p.campus-map-news-line", "p.campus-map-news-row", "details.campus-map-unpinned"]);
+  assert.equal(news.children[0].textContent, "학교 공지 6건 가운데 4건을 올린 부서의 건물에 표시했어요 · 2099년 1월 1일 12:20 기준");
+  assert.equal(news.children[0].tags("time")[0].getAttribute("datetime"), "2099-01-01T03:20:00+00:00");
+  assert.equal(news.children[0].tags("time")[0].textContent, "2099년 1월 1일 12:20");
+  // 출처 줄: 서버가 준 공식 게시판 셋.
+  const row = news.children[1];
+  assert.equal(row.children[0].textContent, "출처");
+  assert.deepEqual(row.tags("a").map(link => [link.textContent, link.getAttribute("href"), opensNewTab(link)]),
+    boards().map(board => [`${board.title} (학교 공지 게시판, 새 탭에서 열림)`, board.url, true]));
+  // 건물을 확인하지 못한 공지는 접힌 채 시작하는 목록이다. 제목 링크와 게시판 · 글쓴이 · 올린 날만 적고, 부서나 건물은 적지 않는다.
+  const details = news.children[2];
+  assert.equal(details.open, false);
+  assert.deepEqual(shape(details), ["summary.", "ul.campus-map-posts"]);
+  assert.equal(details.children[0].textContent, "건물을 확인하지 못한 공지 2건");
+  assert.deepEqual(details.all("campus-map-post").map(item => item.children.map(child => child.textContent)), [
+    ["가상 채용설명회 (학교 공지, 새 탭에서 열림)", "가상 행사 게시판 · 가상 글쓴이 · 2098년 12월 30일"],
+    ["가상 통학버스 안내 (학교 공지, 새 탭에서 열림)", "가상 학사 게시판 · 가상 글쓴이 · 2098년 12월 20일"],
+  ]);
+  assert.deepEqual(details.all("campus-map-post-link").map(link => [link.getAttribute("href"), opensNewTab(link)]), [5, 6].map(no => [school(`fictional_academic.do?mode=view&articleNo=${no}`), true]));
+  assert.deepEqual(["campus-map-office", "sources", "campus-map-place-field"].map(name => details.all(name).length), [0, 0, 0]);
+
+  // 받은 시각은 보는 곳이 어디든 한국 시간으로 적는다.
+  for (const [fetched_at, label] of [["2098-12-31T15:30:00Z", "2099년 1월 1일 00:30"], ["2098-12-31T23:50:00+09:00", "2098년 12월 31일 23:50"], ["2099-01-01T03:20:00.123456+00:00", "2099년 1월 1일 12:20"]]) {
+    const timed = page({ webgl: false, routes: { notices: fictionalNotices({ fetched_at }) } });
+    await timed.see();
+    assert.equal(timed.node("news").tags("time")[0].textContent, label, fetched_at);
+  }
+
+  // 학교 누리집에 닿지 못해 앞서 받은 목록일 때(stale)는 한 줄을 더 적는다. 그 밖은 같다.
+  const stale = await noticePage({ routes: { notices: fictionalNotices({ status: "stale" }) } });
+  assert.equal(stale.node("title").textContent, "공지 지도");
+  assert.deepEqual(shape(stale.node("news")), ["p.campus-map-news-line", "p.hint", "p.campus-map-news-row", "details.campus-map-unpinned"]);
+  assert.equal(stale.node("news").children[1].textContent, "학교 홈페이지에 연결하지 못해 앞서 받아 둔 목록을 보여 드려요.");
+  assert.doesNotMatch(news.textContent, /앞서 받아 둔/);
+
+  // 건물에 붙은 공지가 하나도 없으면 제목과 말풍선은 그대로다.
+  const loose = await noticePage({ routes: { notices: fictionalNotices({ pins: [] }) } });
+  assert.equal(loose.node("title").textContent, "캠퍼스 지도");
+  assert.deepEqual(names(loose), ["학생회관", "도서관"]);
+  assert.ok(loose.bubbles().every(button => !button.classes.has("quiet")));
+  assert.equal(loose.node("news").children[0].textContent, "학교 공지 2건은 올린 부서의 건물을 확인하지 못해 지도에 표시하지 않았어요 · 2099년 1월 1일 12:20 기준");
+  assert.equal(loose.node("news").all("campus-map-unpinned")[0].children[0].textContent, "건물을 확인하지 못한 공지 2건");
+
+  // 모두 건물에 붙었으면 접힌 목록을 두지 않는다.
+  const every = await noticePage({ routes: { notices: fictionalNotices({ unpinned: [] }) } });
+  assert.deepEqual(shape(every.node("news")), ["p.campus-map-news-line", "p.campus-map-news-row"]);
+  assert.match(every.node("news").textContent, /^학교 공지 4건 가운데 4건을 올린 부서의 건물에 표시했어요 · /);
+
+  // 받았지만 공지가 한 건도 없을 때는 "불러오지 못했어요"라고 하지 않는다.
+  const empty = await noticePage({ routes: { notices: fictionalNotices({ pins: [], unpinned: [] }) } });
+  assert.equal(empty.node("title").textContent, "캠퍼스 지도");
+  assert.deepEqual(shape(empty.node("news")), ["p.campus-map-news-row"]);
+  assert.equal(empty.node("news").children[0].children[0].textContent, "지금 지도에 표시할 학교 공지가 없어요.");
+  assert.deepEqual(empty.node("news").tags("a").map(link => link.getAttribute("href")), boards().map(board => board.url));
+});
+
+test("공지를 받지 못하면 지도와 장소는 전과 같고, 지도 아래에 한 줄과 공식 게시판 링크만 보인다", async () => {
+  // 서버 오류, 연결 실패, 서버에 그 주소가 아직 없을 때(404).
+  for (const notices of [500, new Error("가상 연결 실패"), 404]) {
+    const app = await mapPage({ reduced: true, routes: { notices } });
+    const message = String(notices);
+    assert.equal(app.root.getAttribute("data-mode"), "map", message);
+    assert.deepEqual(names(app), ["학생회관", "도서관"], message);
+    assert.deepEqual(app.bubbles().map(button => button.getAttribute("aria-label")), ["학생회관, 장소 안내 2곳", "도서관, 장소 안내 1곳"], message);
+    assert.ok(app.bubbles().every(button => !button.classes.has("quiet") && button.all("campus-map-bubble-news").length === 0), message);
+    // 공지 실패는 지도 위의 알림 줄(다시 시도 버튼)을 띄우지 않는다.
+    assert.equal(app.node("notice").hidden, true, message);
+    assertNoNotices(app, message);
+    app.bubble("학생회관").click();
+    assert.deepEqual(shape(app.node("sheet-body")), ["article.campus-map-place", "article.campus-map-place", "p.hint"], message);
+  }
+  // 서버가 보여 줄 공지가 없다고 답하면(unavailable) 같은 한 줄 뒤에 서버가 준 공식 게시판 셋을 잇는다.
+  const app = await mapPage({ reduced: true, routes: { notices: { status: "unavailable", fetched_at: null, boards: boards(), pins: [], unpinned: [] } } });
+  assert.equal(app.node("title").textContent, "캠퍼스 지도");
+  assert.deepEqual(names(app), ["학생회관", "도서관"]);
+  const news = app.node("news");
+  assert.deepEqual(shape(news), ["p.campus-map-news-row"]);
+  assert.equal(news.children[0].children[0].textContent, "학교 공지를 불러오지 못했어요.");
+  assert.deepEqual(news.tags("a").map(link => [link.textContent, link.getAttribute("href"), opensNewTab(link)]),
+    boards().map(board => [`${board.title} (학교 공지 게시판, 새 탭에서 열림)`, board.url, true]));
+  // unavailable 응답에 공지가 섞여 와도 그리지 않는다.
+  const mixed = await mapPage({ reduced: true, routes: { notices: fictionalNotices({ status: "unavailable", fetched_at: null }) } });
+  assert.deepEqual(names(mixed), ["학생회관", "도서관"]);
+  assert.doesNotMatch(drawn(mixed), /특강|채용설명회/);
+});
+
+test("공지나 게시판 주소가 학교 누리집 주소가 아니거나 응답 모양이 다르면 그 응답에서는 아무것도 그리지 않는다", async () => {
+  const spoiled = [];
+  // 주소 하나라도 https://www.kumoh.ac.kr/ 로 시작하지 않으면 응답 전체를 버린다. 비슷하게 생긴 주소도 받지 않는다.
+  const badUrls = ["http://www.kumoh.ac.kr/ko/a.do", "https://example.invalid/ko/a.do", "https://www.kumoh.ac.kr.example.invalid/a.do", "https://www.kumoh.ac.kr@example.invalid/a.do",
+    "https://kumoh.ac.kr/ko/a.do", "https://www.kumoh.ac.kr", "https://www.kumoh.ac.kr:8443/a.do", "//www.kumoh.ac.kr/a.do", "javascript:alert(1)", "https://www.kumoh.ac.kr/a b.do", "", null];
+  for (const url of badUrls) {
+    spoiled.push([`건물을 확인하지 못한 공지의 주소 ${url}`, data => { data.unpinned[1].url = url; }]);
+    spoiled.push([`건물에 붙은 공지의 주소 ${url}`, data => { data.pins[0].notices[2].url = url; }]);
+  }
+  spoiled.push(
+    ["게시판 주소", data => { data.boards[2].url = "https://example.invalid/board"; }],
+    ["모르는 상태", data => { data.status = "fresh"; }],
+    ["받은 시각 없음", data => { data.fetched_at = null; }],
+    ["시간대 없는 받은 시각", data => { data.fetched_at = "2099-01-01T03:20:00"; }],
+    ["게시판 목록 없음", data => { data.boards = []; }],
+    ["목록에 없는 게시판", data => { data.unpinned[0].board = "nowhere"; }],
+    ["건물에 붙었는데 부서가 없음", data => { data.pins[1].notices[0].office = null; }],
+    ["부서 이름 없음", data => { data.pins[1].notices[0].office.label = " "; }],
+    ["부서 위치의 출처 목록 없음", data => { delete data.pins[1].notices[0].office.sources; }],
+    ["건물 이름 없음", data => { data.pins[1].building = ""; }],
+    ["공지 없는 건물", data => { data.pins[1].notices = []; }],
+    ["없는 날짜", data => { data.pins[0].notices[0].posted_on = "2099-02-30"; }],
+    ["빈 제목", data => { data.unpinned[0].title = " "; }],
+    ["고정 표시가 참·거짓이 아님", data => { data.unpinned[0].sticky = "yes"; }],
+    ["목록이 아닌 unpinned", data => { data.unpinned = null; }],
+  );
+  for (const [message, spoil] of spoiled) {
+    const notices = fictionalNotices();
+    spoil(notices);
+    // 글 목록(WebGL 없음)으로 본다. 지도를 그리지 않아 빠르고, 받은 것은 모두 글로 적히므로 새어 나온 공지가 있으면 드러난다.
+    const app = page({ webgl: false, routes: { notices } });
+    await app.see();
+    assert.deepEqual(app.node("list").all("campus-map-group-name").map(name => name.textContent), ["학생회관", "도서관", "지도에 없는 가상 건물"], message);
+    assertNoNotices(app, message);
+  }
+  // 지도에서도 같다.
+  const notices = fictionalNotices();
+  notices.unpinned[0].url = "https://example.invalid/notice";
+  const app = await mapPage({ reduced: true, routes: { notices } });
+  assert.deepEqual(names(app), ["학생회관", "도서관"]);
+  assertNoNotices(app, "지도");
+  // 서버 글은 글자로만 넣는다(HTML로 해석하지 않는다). 스크립트에는 주소를 적지 않고 학교 누리집 이름만 둔다.
+  assert.doesNotMatch(script, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
+  assert.match(script, /const SCHOOL_HOST = "www\.kumoh\.ac\.kr";/);
+  assert.match(script, /const schoolUrl = value => safeUrl\(value\) && value\.startsWith\(`https:\/\/\$\{SCHOOL_HOST\}\/`\);/);
+});
+
+test("WebGL을 쓸 수 없으면 공지도 건물별 글 목록에 적고, 건물을 확인하지 못한 공지는 그 아래 접힌 목록에 둔다", async () => {
+  const app = page({ webgl: false, routes: { notices: fictionalNotices() } });
+  await app.see();
+  assert.equal(app.root.getAttribute("data-mode"), "list");
+  assert.equal(app.node("title").textContent, "공지 지도");
+  assert.equal(app.node("status").textContent, "이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요.");
+  const list = app.node("list"), groups = list.all("campus-map-group");
+  assert.equal(list.hidden, false);
+  // 공지가 붙은 건물이 먼저다. 지도를 그리지 못해도 서버가 건물에 붙여 준 것은 그대로 적는다.
+  assert.deepEqual(groups.map(group => group.children[0].textContent), ["학생회관", "본관", "도서관", "지도에 없는 가상 건물"]);
+  assert.deepEqual(groups.map(shape), [
+    ["h4.campus-map-group-name", "section.campus-map-part", "h5.campus-map-part-name", "article.campus-map-place", "article.campus-map-place"],
+    ["h4.campus-map-group-name", "section.campus-map-part"],
+    ["h4.campus-map-group-name", "article.campus-map-place"],
+    ["h4.campus-map-group-name", "article.campus-map-place"],
+  ]);
+  assert.deepEqual(groups[0].all("campus-map-office-name").map(name => [name.tagName, name.textContent]), [["h6", "가상 상담센터"], ["h6", "가상 복지팀"]]);
+  assert.deepEqual(groups.map(group => group.all("campus-map-post-link").length), [3, 1, 0, 0]);
+  assert.deepEqual(groups.map(group => group.all("campus-map-place-name").map(name => name.tagName)), [["h6", "h6"], [], ["h5"], ["h5"]]);
+  assert.match(list.textContent, /공식 페이지에서 다시 확인해 주세요\.$/);
+  // 건물을 확인하지 못한 공지는 건물 묶음 어디에도 없고, 공지 줄의 접힌 목록에만 있다.
+  assert.doesNotMatch(list.textContent, /채용설명회|통학버스/);
+  const news = app.node("news");
+  assert.equal(news.children[0].textContent, "학교 공지 6건 가운데 4건을 올린 부서의 건물에 표시했어요 · 2099년 1월 1일 12:20 기준");
+  assert.deepEqual(news.all("campus-map-unpinned")[0].all("campus-map-post-link").map(link => link.textContent), ["가상 채용설명회 (학교 공지, 새 탭에서 열림)", "가상 통학버스 안내 (학교 공지, 새 탭에서 열림)"]);
+  assert.equal(app.frames.length, 0, "그리기를 예약하지 않는다");
+
+  // 지도 자료와 장소를 둘 다 받지 못해도 받은 공지는 건물별 글로 적고, 다시 시도로 지도를 받으면 글 목록을 치운다.
+  const routes = { map: 500, places: 500, notices: fictionalNotices() };
+  const failed = page({ routes });
+  await failed.see();
+  assert.equal(failed.root.getAttribute("data-mode"), "failed");
+  assert.equal(failed.node("status").textContent, "지도를 불러오지 못했어요.");
+  assert.equal(failed.node("list").hidden, false);
+  assert.deepEqual(failed.node("list").all("campus-map-group-name").map(name => name.textContent), ["학생회관", "본관"]);
+  assert.equal(failed.node("title").textContent, "공지 지도");
+  delete routes.map; delete routes.places;
+  failed.node("retry").click();
+  await failed.settle();
+  assert.equal(failed.root.getAttribute("data-mode"), "map");
+  assert.deepEqual([failed.node("list").hidden, failed.node("list").children.length], [true, 0]);
+  assert.deepEqual(names(failed), ["학생회관", "본관", "도서관"]);
+  assert.equal(failed.fetched.filter(url => url === NOTICES).length, 1, "받은 공지는 다시 받지 않는다");
+});
+
+test("지도에 없는 건물의 공지는 말풍선을 세우지 못하므로 건물을 확인하지 못한 공지와 함께 적고, 표시한 수에서 뺀다", async () => {
+  const ghost = () => ({ building: "지도에 없는 가상 건물", notices: [notice(7, "가상 유령 공지", { office: office("가상 유령 부서", "어디에도 없음", "가상 부서 안내") })] });
+  const notices = fictionalNotices();
+  notices.pins.push(ghost());
+  const app = await noticePage({ routes: { notices } });
+  assert.deepEqual(names(app), ["학생회관", "본관", "도서관"]);
+  assert.match(app.node("news").children[0].textContent, /^학교 공지 7건 가운데 4건을 올린 부서의 건물에 표시했어요 · /);
+  const details = app.node("news").all("campus-map-unpinned")[0];
+  assert.equal(details.children[0].textContent, "건물을 확인하지 못한 공지 3건");
+  assert.deepEqual(details.all("campus-map-post-link").map(link => link.textContent.replace(/ \(.*$/, "")), ["가상 유령 공지", "가상 채용설명회", "가상 통학버스 안내"]);
+  // 말풍선을 하나도 세우지 못했으면 제목은 「캠퍼스 지도」로 남는다.
+  const only = await noticePage({ routes: { notices: fictionalNotices({ pins: [ghost()], unpinned: [] }) } });
+  assert.equal(only.node("title").textContent, "캠퍼스 지도");
+  assert.ok(only.bubbles().every(button => !button.classes.has("quiet")));
+  assert.match(only.node("news").children[0].textContent, /^학교 공지 1건은 올린 부서의 건물을 확인하지 못해 지도에 표시하지 않았어요 · /);
+});
+
+test("공지가 늦게 와도 지도와 장소는 기다리지 않고, 공지가 오면 말풍선과 열려 있던 건물 안내에 더해진다", async () => {
+  let release;
+  const routes = { notices: new Promise(resolve => { release = resolve; }) };
+  const app = await mapPage({ reduced: true, routes });
+  // 공지 응답이 아직 오지 않았다. 지도와 장소는 다 보이고, 알림 줄도 걷혔다.
+  assert.equal(app.root.getAttribute("data-mode"), "map");
+  assert.deepEqual(names(app), ["학생회관", "도서관"]);
+  assert.equal(app.node("notice").hidden, true);
+  assert.equal(app.node("title").textContent, "캠퍼스 지도");
+  assert.equal(app.node("news").hidden, true);
+  const before = app.bubble("학생회관");
+  before.click();
+  app.frame();
+  assert.deepEqual(shape(app.node("sheet-body")), ["article.campus-map-place", "article.campus-map-place", "p.hint"]);
+  app.document.activeElement = before;
+  assert.equal(app.frames.length, 0);
+  release(fictionalNotices());
+  await app.settle();
+  // 말풍선을 새로 만들어도 열려 있던 안내와 말풍선의 초점이 같은 건물의 새 말풍선으로 이어진다.
+  const after = app.bubble("학생회관");
+  assert.notEqual(after, before);
+  assert.equal(after.getAttribute("aria-expanded"), "true");
+  assert.equal(app.document.activeElement, after);
+  assert.equal(app.node("sheet").hidden, false);
+  assert.equal(shape(app.node("sheet-body"))[0], "section.campus-map-part");
+  assert.deepEqual(names(app), ["학생회관", "본관", "도서관"]);
+  assert.equal(app.node("title").textContent, "공지 지도");
+  assert.equal(app.frames.length, 1, "말풍선 자리를 다시 잡으려고 한 장을 예약한다");
+  assert.equal(app.fetched.length, 3);
+});
+
+test("처음에 받지 못한 공지는 다시 시도 때 함께 다시 받고, 받은 뒤에는 다시 받지 않는다", async () => {
+  const routes = { places: 503, notices: 503 };
+  const app = page({ routes });
+  await app.see();
+  assert.equal(app.node("status").textContent, "장소 안내를 불러오지 못했어요.");
+  assertNoNotices(app, "처음");
+  // 공지만 돌아왔다. 장소는 여전히 받지 못해 알림 줄과 다시 시도 버튼이 남는다.
+  routes.notices = fictionalNotices();
+  app.node("retry").click();
+  await app.settle();
+  assert.deepEqual(names(app), ["학생회관", "본관"]);
+  assert.equal(app.bubble("학생회관").getAttribute("aria-label"), "학생회관, 공지 3건");
+  assert.equal(app.node("title").textContent, "공지 지도");
+  assert.equal(app.node("status").textContent, "장소 안내를 불러오지 못했어요.");
+  assert.equal(app.node("retry").hidden, false);
+  // 장소도 돌아왔다. 받은 공지는 다시 받지 않는다.
+  delete routes.places;
+  app.node("retry").click();
+  await app.settle();
+  assert.deepEqual(app.fetched, [MAP_SRC, PLACES, NOTICES, PLACES, NOTICES, PLACES]);
+  assert.deepEqual(names(app), ["학생회관", "본관", "도서관"]);
+  assert.equal(app.bubble("학생회관").getAttribute("aria-label"), "학생회관, 공지 3건, 장소 안내 2곳");
+  assert.equal(app.node("notice").hidden, true);
+});
+
+test("화면 언어를 바꾸면 공지 지도의 문구만 바뀌고 학교가 쓴 공지 글은 한국어로 남는다", async () => {
+  const app = await noticePage();
+  app.bubble("학생회관").click();
+  // 접힌 목록을 펼쳐 둔 채 언어를 바꿔도 펼친 채로 남는다.
+  app.node("news").all("campus-map-unpinned")[0].open = true;
+  app.html.setAttribute("lang", "en");
+  app.language("en");
+  app.frame();
+  assert.equal(app.node("title").textContent, "Notice map");
+  const bubble = app.bubble("학생회관");
+  assert.equal(bubble.getAttribute("aria-label"), "학생회관, notices: 3, places listed: 2");
+  assert.deepEqual(["news", "count"].map(part => bubble.all(`campus-map-bubble-${part}`)[0].textContent), ["Notices 3", "2 listed"]);
+  assert.equal(app.bubble("본관").getAttribute("aria-label"), "본관, notices: 1");
+  const body = app.node("sheet-body"), part = body.children[0];
+  assert.equal(part.children[0].textContent, "Notices");
+  assert.equal(part.children[1].textContent, tables.en["이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요."]);
+  assert.match(part.children[1].textContent, /posted by offices located in this building/);
+  assert.equal(body.children[1].textContent, "Place guide");
+  // 부서 이름, 공지 제목, 게시판·분류·글쓴이는 한국어 그대로이고 lang="ko"가 붙는다. 화면이 만든 글(고정 표시, 날짜)에는 붙지 않는다.
+  const card = part.all("campus-map-office")[0], link = card.all("campus-map-post-link")[0], meta = card.all("campus-map-post-meta")[0];
+  assert.deepEqual([card.children[0].textContent, card.children[0].getAttribute("lang")], ["가상 상담센터", "ko"]);
+  assert.deepEqual([link.textContent, link.getAttribute("lang")], ["가상 상담 특강 안내 (School notice, opens in a new tab)", "ko"]);
+  assert.equal(meta.textContent, "Kept at top가상 학사 게시판 · 가상 분류 · 가상 글쓴이 · January 1 2099");
+  assert.deepEqual(meta.children.map(child => child.getAttribute("lang")), [null, "ko", null, "ko", null, "ko", null, null]);
+  assert.equal(card.all("campus-map-place-field")[0].textContent, "Office location · 학생회관 202호");
+  assert.equal(card.all("sources")[0].textContent, "가상 부서 안내 (Source, opens in a new tab) · Checked on December 8 2098");
+  // 공지 줄
+  const news = app.node("news");
+  assert.equal(news.children[0].textContent, "4 of 6 school notices are shown on the building of the office that posted them · as of January 1 2099 12:20 (KST)");
+  assert.equal(news.children[1].children[0].textContent, "Source");
+  assert.deepEqual(news.children[1].tags("a").map(board => [board.textContent, board.getAttribute("lang")]), boards().map(board => [`${board.title} (School notice board, opens in a new tab)`, "ko"]));
+  const details = news.all("campus-map-unpinned")[0];
+  assert.equal(details.open, true);
+  assert.equal(details.children[0].textContent, "Notices whose building could not be confirmed: 2");
+  assert.equal(details.all("campus-map-post-meta")[0].textContent, "가상 행사 게시판 · 가상 글쓴이 · December 30 2098");
+
+  app.html.setAttribute("lang", "zh-Hans");
+  app.language("zh");
+  assert.equal(app.node("title").textContent, "公告地图");
+  assert.equal(app.bubble("학생회관").getAttribute("aria-label"), "학생회관，公告 3 条，地点指南 2 处");
+  assert.equal(app.node("news").children[0].textContent, "6 条学校公告中，有 4 条标在发布部门所在的建筑上 · 截至 2099年1月1日 12:20（韩国时间）");
+  app.html.setAttribute("lang", "ko");
+  app.language("ko");
+  assert.equal(app.node("title").textContent, "공지 지도");
+  assert.equal(app.node("sheet-body").all("campus-map-post-link")[0].getAttribute("lang"), null);
+  assert.equal(app.node("news").all("campus-map-unpinned")[0].open, true);
+
+  // 오래된 목록 안내와, 받지 못했을 때의 줄도 언어를 따라간다.
+  const stale = page({ webgl: false, lang: "en", routes: { notices: fictionalNotices({ status: "stale" }) } });
+  stale.html.setAttribute("lang", "en");
+  await stale.see();
+  assert.equal(stale.node("news").children[1].textContent, "The school website could not be reached, so this is the list received earlier.");
+  const failed = page({ webgl: false, lang: "en" });
+  failed.html.setAttribute("lang", "en");
+  await failed.see();
+  assert.equal(failed.node("title").textContent, "Campus map");
+  assert.equal(failed.node("news").textContent, "Could not load the school notices.School notice board (University website, opens in a new tab)");
+  assert.equal(failed.node("news").tags("a")[0].getAttribute("lang"), null, "화면이 만든 링크 글에는 lang을 붙이지 않는다");
+  failed.html.setAttribute("lang", "ko");
+  failed.language("ko");
+  assert.equal(failed.node("news").children[0].children[0].textContent, "학교 공지를 불러오지 못했어요.");
+});
+
+test("공지 지도의 모양: 공지 수는 강조색, 장소만 있는 건물은 테두리만 그리고, 공지 제목과 접힌 목록의 제목은 높이 44px 이상이다", () => {
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const has = rule => assert.ok(rules.includes(rule), rule);
+  has(".campus-map-bubble-news { color: var(--accent); font-size: 13px; }");
+  // 숫자만 남는 좁은 지도에서는 "공지 N건 · 안내 N곳"을 모두 숨긴다.
+  has(".campus-map-labels.short .campus-map-bubble > :is(.campus-map-bubble-dot, .campus-map-bubble-news, .campus-map-bubble-sep, .campus-map-bubble-count) { display: none; }");
+  // 장소만 있는 건물(quiet): 점, 좁은 지도의 숫자, 핀 모두 채우지 않고 테두리만 그린다.
+  has(".campus-map-bubble.quiet .campus-map-bubble-dot { border: 2px solid var(--accent); background: none; }");
+  has(".campus-map-labels.short .campus-map-bubble.quiet:not(.compact) .campus-map-bubble-n { border: 1px solid var(--accent); background: none; color: var(--accent); }");
+  has(".campus-map-labels .campus-map-bubble.quiet.compact { border-color: var(--accent); background: var(--popup); color: var(--accent); }");
+  // 부서 칸은 장소 칸과 같은 면이다.
+  assert.match(rules, /\.campus-map-place, \.campus-map-office \{[^}]*background: var\(--relief-surface, var\(--main-backing\)\);[^}]*box-shadow: var\(--map-raise\);/);
+  assert.match(rules, /\.campus-map-sheet-body > :is\(\.campus-map-part, \.campus-map-part-name\) \{ grid-column: 1 \/ -1; \}/);
+  assert.match(rules, /\.campus-map-post-link \{[^}]*min-height: 44px;[^}]*color: var\(--link-ink\);[^}]*text-decoration: underline;/);
+  assert.match(rules, /\.campus-map-unpinned > summary \{[^}]*min-height: 44px;[^}]*cursor: pointer;/);
+  // 좁은 화면에서는 "불러오지 못했어요" 글이 한 줄을 다 쓰고 링크는 아래 줄에 모인다.
+  assert.match(rules, /@media \(max-width: 680px\) \{[^@]*\.campus-map-news-lead \{ flex-basis: 100%; \}/);
+  // 움직임(transition, animation)과 화면에 붙는 자리(fixed, sticky)는 쓰지 않는다.
+  assert.doesNotMatch(rules, /transition|animation|position:\s*(?:fixed|sticky)/);
 });

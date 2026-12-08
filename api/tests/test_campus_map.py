@@ -4,6 +4,7 @@
 여기서는 다섯 가지를 본다.
 
 - 건물은 이름이 지도 건물 이름과 글자까지 같을 때만, 시설은 위치가 지도 건물 이름으로 시작할 때만 붙는다.
+  이름이 다른데 같은 건물임을 따로 확인한 장소(본관)는 코드에 적어 둔 건물에 붙는다.
 - 붙이지 못한 장소는 짐작해서 올리지 않고 `unpinned`로 나간다.
 - 출처(제목·링크·확인일)가 응답에 그대로 남고, 출처 없는 장소는 응답으로 나가지 않는다.
 - 코드에 적어 둔 지도 건물 이름 목록이 지도 자료 파일과 같다.
@@ -33,6 +34,7 @@ from app.schemas.campus_guide import CampusPlace
 from app.schemas.campus_map import CampusMapPin, CampusMapResponse
 from app.services.campus_guide import CAMPUS_PLACES, get_campus_places
 from app.services.campus_map import (
+    CONFIRMED_SAME_BUILDING,
     MAP_BUILDING_NAMES,
     building_for,
     get_map_building_names,
@@ -181,6 +183,16 @@ class CampusMapPinningTest(CampusMapTestCase):
             with self.subTest(method=method):
                 self.assertEqual(call_app(app, method, CAMPUS_MAP).status, 405)
 
+    def test_confirmed_place_is_pinned_only_when_the_map_has_that_building(self):
+        """따로 확인한 장소도 지도에 그 건물이 있을 때만 붙는다. 표에 없는 id는 이름 규칙을 따른다."""
+
+        main = CampusPlace.model_validate(fictional("main-hall", "가상 본부(강당)", "building", "가상 구역"))
+        other = CampusPlace.model_validate(fictional("other-hall", "가상 본부(강당)", "building", "가상 구역"))
+
+        self.assertEqual(building_for(main, {"본관", "가상 온실"}), "본관")
+        self.assertIsNone(building_for(main, {"가상 온실"}))
+        self.assertIsNone(building_for(other, {"본관", "가상 온실"}))
+
     def test_pin_places_keeps_input_order(self):
         places = [
             CampusPlace.model_validate(fictional("b", "가상 찻집", "facility", "가상 온실 2층")),
@@ -225,14 +237,17 @@ class CampusMapRealDataTest(unittest.TestCase):
                 ("디지털관", ["digital-hall"]),
                 ("글로벌관", ["global-hall"]),
                 ("학생회관", ["student-union", "student-cafeteria", "medical-support-room"]),
+                ("본관", ["main-hall"]),
                 ("산학협력관", ["industry-academic-hall"]),
                 ("도서관", ["print-copy", "tumbler-washer"]),
             ],
         )
-        # 본관은 지도 자료에 그 이름의 건물이 없다. 이름 없는 윤곽으로 짐작해 붙이지 않는다.
-        self.assertEqual([place["id"] for place in body["unpinned"]], ["main-hall"])
+        # 본관은 캠퍼스 안내의 이름("본관(대학본부 및 강당)")이 지도 이름("본관")과 달라 이름으로는
+        # 붙지 않는다. 같은 건물임을 따로 확인해 적어 둔 표(`CONFIRMED_SAME_BUILDING`)로 붙는다.
+        self.assertEqual(body["unpinned"], [])
+        self.assertEqual(CONFIRMED_SAME_BUILDING, {"main-hall": "본관"})
         # 어떤 장소도 빠지거나 두 번 나가지 않는다.
-        served = [place["id"] for pin in body["pins"] for place in pin["places"]] + ["main-hall"]
+        served = [place["id"] for pin in body["pins"] for place in pin["places"]]
         self.assertCountEqual(served, [place.id for place in CAMPUS_PLACES])
         for pin in body["pins"]:
             self.assertIn(pin["building"], MAP_BUILDING_NAMES)
@@ -244,8 +259,10 @@ class CampusMapRealDataTest(unittest.TestCase):
                         self.assertTrue(source["title"].strip())
                         self.assertTrue(source["url"].startswith("https://"))
                         self.assertRegex(source["checked_on"], r"^\d{4}-\d{2}-\d{2}$")
-                    # 건물은 이름이, 시설은 위치의 첫머리가 그 건물이다.
-                    if place["category"] == "building":
+                    # 따로 확인한 장소는 표에 적힌 건물이고, 나머지 건물은 이름이, 시설은 위치의 첫머리가 그 건물이다.
+                    if place["id"] in CONFIRMED_SAME_BUILDING:
+                        self.assertEqual(CONFIRMED_SAME_BUILDING[place["id"]], pin["building"])
+                    elif place["category"] == "building":
                         self.assertEqual(place["name"], pin["building"])
                     else:
                         self.assertTrue(place["location"] == pin["building"]

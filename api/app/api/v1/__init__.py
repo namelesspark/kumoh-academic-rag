@@ -1,15 +1,15 @@
 """`/api/v1` 주소로 들어오는 요청을 담당 함수에 연결하는 부품(라우터)을 하나로 묶는다.
 
 요청 주소 하나를 맡아 처리하는 함수를 엔드포인트라 부른다. 엔드포인트 모듈(health.py,
-chat.py, campus_guide.py, campus_map.py)은 각자 접두사 없는 APIRouter를 만들고, 이 파일이 `/api/v1` 접두사를 붙여
+chat.py, campus_guide.py, campus_map.py, campus_notices.py)은 각자 접두사 없는 APIRouter를 만들고, 이 파일이 `/api/v1` 접두사를 붙여
 하나로 묶는다. 버전을 올릴 때는 `v2` 패키지를 새로 만들고 main.py에서 함께 등록하면 된다.
 """
 
 from fastapi import APIRouter
 
 from app.api.v1 import (
-    academic_calendar, campus_guide, campus_map, chat, demo_login, graduation_demo, handwriting, health,
-    poster_lookup,
+    academic_calendar, campus_guide, campus_map, campus_notices, chat, demo_login, graduation_demo, handwriting,
+    health, poster_lookup,
 )
 
 
@@ -22,6 +22,7 @@ router.include_router(health.router, tags=["health"])
 router.include_router(chat.router, tags=["chat"])
 router.include_router(campus_guide.router, tags=["campus-guide"])
 router.include_router(campus_map.router, tags=["campus-map"])
+router.include_router(campus_notices.router, tags=["campus-map"])
 router.include_router(graduation_demo.router, tags=["graduation-demo"])
 router.include_router(demo_login.router, tags=["demo-login"])
 router.include_router(poster_lookup.router, tags=["poster-lookup"])

@@ -45,9 +45,11 @@
 .campus-map-canvas:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -5px; }
 .campus-map-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 
-/* 말풍선: 장소가 있는 건물 위에 뜨는 버튼. 건물 위의 점(-point)에서 가는 줄기(-stem)로 이어진다. 점과 줄기의 자리는
-   campus-map.js가 --map-x, --map-y, --map-w, --map-h 변수로 넘긴다. 지도 자리가 좁으면(.short) "안내 N곳" 대신 숫자만 남기고, 자리가 없으면(.compact)
-   숫자만 든 동그란 핀이 되어 점과 줄기 없이 건물 위에 선다. ::before가 누르는 자리를 44px 이상으로 넓힌다. */
+/* 말풍선: 공지나 장소가 있는 건물 위에 뜨는 버튼. 건물 위의 점(-point)에서 가는 줄기(-stem)로 이어진다. 점과 줄기의 자리는
+   campus-map.js가 --map-x, --map-y, --map-w, --map-h 변수로 넘긴다. 지도 자리가 좁으면(.short) "공지 N건 · 안내 N곳" 대신 숫자만 남기고, 자리가 없으면(.compact)
+   숫자만 든 동그란 핀이 되어 점과 줄기 없이 건물 위에 선다. ::before가 누르는 자리를 44px 이상으로 넓힌다.
+   공지가 있는 건물은 이름 뒤에 "공지 N건"(-news)이 강조색으로 붙고, 숫자는 공지 수다. 지도에 공지가 하나라도 있으면
+   장소만 있는 건물(.quiet)은 점과 숫자를 테두리만 그린다. 채운 점·숫자가 공지, 빈 점·숫자가 장소 안내다. */
 .campus-map-bubble {
   position: absolute;
   left: 0;
@@ -72,15 +74,19 @@
 }
 .campus-map-bubble::before { content: ""; position: absolute; inset: -5px; border-radius: inherit; }
 .campus-map-bubble:hover { background: var(--tint); }
-.campus-map-bubble:is(:hover, :focus-visible, .selected) { z-index: 1; }
+/* 핀끼리 겹칠 때는 공지가 있는 건물의 핀이 장소만 있는 건물(.quiet)의 핀 위에 온다. 가리키거나 고른 말풍선이 가장 위다. */
+.campus-map-bubble:not(.quiet) { z-index: 1; }
+.campus-map-bubble:is(:hover, :focus-visible, .selected) { z-index: 2; }
 .campus-map-bubble-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
-.campus-map-bubble-count { color: var(--muted); font-size: 13px; font-weight: 600; }
+.campus-map-bubble-count, .campus-map-bubble-sep { color: var(--muted); font-size: 13px; font-weight: 600; }
+.campus-map-bubble-news { color: var(--accent); font-size: 13px; }
+.campus-map-bubble.quiet .campus-map-bubble-dot { border: 2px solid var(--accent); background: none; }
 .campus-map-bubble-n { display: none; }
 .campus-map-bubble :is(.campus-map-bubble-stem, .campus-map-bubble-point) { position: absolute; left: var(--map-x, 0); top: var(--map-y, 0); background: var(--accent); pointer-events: none; }
 .campus-map-bubble-stem { width: var(--map-w, 0); height: var(--map-h, 0); }
 .campus-map-bubble-point { width: 8px; height: 8px; border-radius: 50%; }
 .campus-map-labels.short .campus-map-bubble { padding: 0 6px 0 11px; }
-.campus-map-labels.short .campus-map-bubble > :is(.campus-map-bubble-dot, .campus-map-bubble-count) { display: none; }
+.campus-map-labels.short .campus-map-bubble > :is(.campus-map-bubble-dot, .campus-map-bubble-news, .campus-map-bubble-sep, .campus-map-bubble-count) { display: none; }
 .campus-map-labels.short .campus-map-bubble-n {
   display: grid;
   place-items: center;
@@ -104,6 +110,9 @@
 .campus-map-labels .campus-map-bubble.compact:hover { background: var(--link-ink); }
 .campus-map-labels .campus-map-bubble.compact > :not(.campus-map-bubble-n) { display: none; }
 .campus-map-labels .campus-map-bubble.compact .campus-map-bubble-n { display: block; min-width: 0; height: auto; background: none; color: inherit; font-size: 14px; }
+.campus-map-labels.short .campus-map-bubble.quiet:not(.compact) .campus-map-bubble-n { border: 1px solid var(--accent); background: none; color: var(--accent); }
+.campus-map-labels .campus-map-bubble.quiet.compact { border-color: var(--accent); background: var(--popup); color: var(--accent); }
+.campus-map-labels .campus-map-bubble.quiet.compact:hover { background: var(--tint); }
 .campus-map-bubble.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), var(--map-float); }
 .campus-map-bubble:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 /* 이름표: 가까이 봤을 때 장소가 붙지 않은 건물의 이름. 글자일 뿐 누를 수 없다. */
@@ -199,12 +208,12 @@
 .campus-map-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .campus-map-sheet-title { margin: 0; color: var(--ink); font-size: 1.1rem; line-height: 1.35; }
 /* 960px 이하의 펫 줄은 화면 아래에 붙어 그 밑을 가린다. 초점을 받아 화면에 들어올 때 펫 줄 위에 멈추게 한다(버튼은 chat.css가 같은 값을 준다). */
-.campus-map :is(canvas, a, .campus-map-sheet, .campus-map-sheet-title) { scroll-margin-block: 12px calc(var(--techmo-dock-height, 0px) + 12px); }
+.campus-map :is(canvas, a, summary, .campus-map-sheet, .campus-map-sheet-title) { scroll-margin-block: 12px calc(var(--techmo-dock-height, 0px) + 12px); }
 .campus-map-sheet-body, .campus-map-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); align-items: start; gap: 12px; min-width: 0; }
 /* 글 목록에서는 건물 하나가 한 칸이고, 그 건물의 장소가 칸 안에 차례로 놓인다. */
 .campus-map-group { display: grid; align-content: start; gap: 8px; min-width: 0; }
 .campus-map-group-name { margin: 0; color: var(--ink); font-size: 1.05rem; line-height: 1.35; }
-.campus-map-place {
+.campus-map-place, .campus-map-office {
   display: grid;
   align-content: start;
   gap: 4px;
@@ -216,14 +225,41 @@
   box-shadow: var(--map-raise);
   overflow-wrap: anywhere;
 }
-.campus-map-place-name { margin: 0; color: var(--ink); font-size: 1rem; line-height: 1.4; }
-.campus-map-place p { margin: 0; font-size: .92rem; line-height: 1.55; }
+.campus-map-place-name, .campus-map-office-name { margin: 0; color: var(--ink); font-size: 1rem; line-height: 1.4; }
+:is(.campus-map-place, .campus-map-office) p { margin: 0; font-size: .92rem; line-height: 1.55; }
 .campus-map-place-purpose { color: var(--ink); }
 .campus-map-place-field { color: var(--muted); }
 .campus-map-place-label { font-weight: 700; }
 .campus-map-place .sources { margin-top: 2px; }
+/* 좁은 칸에서 확인일이 날짜 가운데에서 끊기지 않게 한다("12월" 다음 줄에 "8일"만 남지 않는다). */
+.campus-map .sources time { white-space: nowrap; }
 .campus-map .hint { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
 .campus-map-sheet-body > .hint, .campus-map-list > .hint { grid-column: 1 / -1; }
+
+/* 공지 묶음: 건물 안내의 맨 앞에 온다. 공지를 올린 부서마다 한 칸(-office)이고, 칸 안에 부서 이름, 그 부서의 공지(-post),
+   부서 위치와 그 위치를 확인한 출처가 차례로 놓인다. 「공지」「장소 안내」 제목(-part-name)은 한 줄을 다 쓴다. */
+.campus-map-part { display: grid; gap: 8px; min-width: 0; }
+.campus-map-part-name { margin: 0; color: var(--ink); font-size: 1rem; line-height: 1.4; }
+.campus-map-sheet-body > :is(.campus-map-part, .campus-map-part-name) { grid-column: 1 / -1; }
+.campus-map-offices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); align-items: start; gap: 12px; min-width: 0; }
+.campus-map-office-name { font-size: .95rem; }
+.campus-map-posts { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.campus-map-post { display: grid; justify-items: start; min-width: 0; padding-block: 4px 8px; overflow-wrap: anywhere; }
+.campus-map-post + .campus-map-post { border-top: 1px solid var(--content-line); }
+/* 공지 제목은 누르는 링크라 한 줄이어도 높이 44px다(출처 링크와 같은 규칙). */
+.campus-map-post-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--link-ink); font-size: .95rem; font-weight: 700; line-height: 1.45; text-decoration: underline; text-underline-offset: 2px; }
+.campus-map .campus-map-post-meta { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+.campus-map-post-sticky { display: inline-block; margin-inline-end: 6px; padding: 0 7px; border: 1px solid var(--map-line); border-radius: 999px; color: var(--ink); font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.campus-map-office .sources { margin-top: 2px; }
+
+/* 지도 아래의 공지 줄: 공지 몇 건을 건물에 표시했는지와 받은 시각, 출처 게시판, 건물을 확인하지 못한 공지(접힌 채 시작)를 적는다.
+   공지를 받지 못하면 한 줄과 공식 게시판 링크만 보인다. */
+.campus-map-news { display: grid; gap: 2px; min-width: 0; }
+.campus-map-news-line { margin: 0; color: var(--ink); font-size: .92rem; line-height: 1.55; }
+.campus-map-news-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+.campus-map-news-row .source-link { text-decoration: underline; text-underline-offset: 2px; }
+.campus-map-unpinned > summary { min-height: 44px; padding-block: 11px; color: var(--ink); font-size: .92rem; font-weight: 700; line-height: 1.5; cursor: pointer; }
+.campus-map-unpinned > .campus-map-posts { padding-inline-start: 18px; }
 
 /* 지도 자료 출처. OpenStreetMap(ODbL)과 SRTM 표기는 지도가 보이는 동안 늘 함께 보인다. */
 .campus-map-credit { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.5; }
@@ -232,6 +268,8 @@
 @media (max-width: 680px) {
   .campus-map { padding: 14px 14px 12px; border-radius: 16px; }
   .campus-map-sheet { padding: 12px; }
+  /* 좁은 화면에서는 "불러오지 못했어요" 글이 한 줄을 다 쓰고, 게시판 링크는 그 아래 줄에 모인다. */
+  .campus-map-news-lead { flex-basis: 100%; }
   .campus-map-controls { right: 8px; bottom: 8px; gap: 6px; }
 }
 /* 좁은 화면에서는 기능 카드와 같은 진한 면을 쓴다. */
