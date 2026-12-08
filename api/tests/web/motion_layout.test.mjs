@@ -188,7 +188,7 @@ test("패널은 자리를 차지하는 상자라 펫·말풍선·입력창 위�
   }
   assert.match(first(".feature-panel"), /^display: grid;/);
   // 고정 말풍선도 펫과 함께 화면 좌표로 배치한다. 손글씨 필기 패드(#134)는 입력 줄 위에 뜨는 대화 상자라 화면 좌표를 쓴다.
-  assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-sidebar", "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".handwriting-pad"]);
+  assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-sidebar", "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".guide-tour", ".guide-spot", ".guide-card", ".handwriting-pad"]);
 
   // 닫기와 시작 버튼은 손가락으로 누를 만한 높이다.
   assert.equal(value(first(".panel-close"), "min-height"), "44px");
@@ -297,6 +297,11 @@ test("움직임 줄이기 설정은 도형·펫·대기 점·카드 전환의 �
     if (selector === "#conversation-sidebar" && body.includes("transition:")) assert.match(body, /transition: (?:transform \.35s ease|none);/);
     else if (selector === "button.card" && body.includes("transition:")) {
       assert.match(body, /transition: (?:transform \.18s ease-out, background-color \.18s ease-out, border-color \.18s ease-out|none);/);
+      assert.ok(calmRules.some(([name, declarations]) => name === selector && value(declarations, "transition") === "none"));
+    }
+    else if (selector === ".guide-spot" && body.includes("transition:")) {
+      // 가이드 모드의 밝은 자리는 다음 대상으로 미끄러져 옮겨 간다. 움직임 줄이기에서는 바로 옮긴다.
+      assert.match(body, /transition: (?:top \.26s ease, left \.26s ease, width \.26s ease, height \.26s ease|none);/);
       assert.ok(calmRules.some(([name, declarations]) => name === selector && value(declarations, "transition") === "none"));
     }
     else assert.doesNotMatch(body, /(?:^|; )transition(?:-[a-z]+)?: /, selector);

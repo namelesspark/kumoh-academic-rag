@@ -20,6 +20,23 @@ const uiText = {
     "화면 설정": "Display settings",
     "배경 움직임 일시정지": "Pause background motion",
     "가이드 모드": "Guide mode",
+    "질문 입력": "Ask a question",
+    "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요.": "Ask about an academic rule in a sentence. Answers come with the articles they rely on. Do not enter personal details such as a student ID or name.",
+    "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요.": "Fast answers right away in 1–3 seconds. Think deeply shows its reasoning and answers carefully in 10–30 seconds.",
+    "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요.": "Six features you will use most. Press a card and it opens in place.",
+    "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "Reopen earlier conversations. Your history is stored only in this browser.",
+    "언어와 라이트·다크 테마를 바꿔요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요.": "Change the language and the light or dark theme. You can open this guide again any time with the How to use button.",
+    "로그인과 새 대화": "Log in and new chat",
+    "시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요. 새 대화는 새 질문을 처음부터 시작해요.": "Log in with a demo account to check graduation requirements against a fictional student's record. Never enter a real student ID or password. New chat starts a fresh question.",
+    "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
+    "빠른 실행": "Quick actions",
+    "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요.": "Press + to open photo questions, handwriting, the academic calendar, the graduation check and BISKIT right away.",
+    "사용법": "How to use",
+    "사용법 안내": "How-to guide",
+    "그만 보기": "Skip",
+    "이전": "Back",
+    "다음": "Next",
+    "마치기": "Done",
     "테크모": "Techmo",
     "아이오": "AIO",
     "금오공대 학사 행정 AI 아이오": "Kumoh Tech Academic AI · AIO",
@@ -281,6 +298,23 @@ const uiText = {
     "화면 설정": "显示设置",
     "배경 움직임 일시정지": "暂停背景动画",
     "가이드 모드": "指南模式",
+    "질문 입력": "输入问题",
+    "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요.": "用一句话询问学务规定。回答会附上依据条文。请勿输入学号、姓名等个人信息。",
+    "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요.": "“快速”在 1~3 秒内直接回答；“深度思考”会展示思考过程，用 10~30 秒仔细作答。",
+    "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요.": "这里有六项常用功能。点击卡片，功能就在原处展开。",
+    "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "重新打开以往的对话。对话记录只保存在这个浏览器里。",
+    "언어와 라이트·다크 테마를 바꿔요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요.": "在这里切换语言和浅色、深色主题。随时可以用“使用方法”按钮再看这份指南。",
+    "로그인과 새 대화": "登录与新对话",
+    "시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요. 새 대화는 새 질문을 처음부터 시작해요.": "用演示账号登录，可按虚拟学生的修读记录查看毕业条件。请勿输入真实学号和密码。“新对话”会从头开始新的提问。",
+    "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
+    "빠른 실행": "快捷操作",
+    "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요.": "点击 + 按钮，可直接打开拍照提问、手写输入、学事日程、毕业检查和 BISKIT。",
+    "사용법": "使用方法",
+    "사용법 안내": "使用指南",
+    "그만 보기": "跳过",
+    "이전": "上一步",
+    "다음": "下一步",
+    "마치기": "完成",
     "테크모": "Techmo",
     "아이오": "AIO",
     "금오공대 학사 행정 AI 아이오": "金乌工大学务 AI · AIO",
@@ -2923,25 +2957,145 @@ function setupTheme() {
 }
 // 테마 선택기 끝.
 
-// 가이드 모드. 질문 입력 폼의 사용 안내문([data-guide], 지금은 사진·개인정보 안내 #photo-hint)은 평소에 숨기고,
-// 화면 설정 묶음의 가이드 버튼(#guide-button)을 켰을 때만 보인다(저장소 소유자 결정, 2026-12-07: 안내문이 늘 보이면 화면이 지저분하다).
-// 처음에는 꺼져 있고 고른 값은 브라우저에 남긴다. 숨긴 안내문도 aria-describedby로는 계속 읽힌다.
-const guideModeKey = "kumoh-chat-guide:v1";
-let guideOn = false;
+// 가이드 모드(사용법 안내). 가이드 버튼(#guide-button)을 누르면 화면 전체가 어두워지고 설명하는 요소 자리만 밝게 남는다.
+// 설명 카드가 그 곁에 뜨고 「다음」으로 한 곳씩 넘어간다(저장소 소유자 결정, 2026-12-08: 가이드 모드는 안내문을 켜고 끄는
+// 물음표가 아니라 이런 따라가기 안내다). 사진·개인정보 안내문(#photo-hint)은 화면에 늘 숨어 있고 같은 글이 사진 단계에 나온다.
+// 단계마다 가리킬 요소를 차례로 찾아 지금 화면에 보이는 첫 요소를 쓴다. 보이는 요소가 없는 단계는 건너뛴다.
+// 그래서 첫 화면과 채팅 화면, 넓은 화면과 좁은 화면에서 단계 수가 다르다. 본 적이 있는지는 저장하지 않는다.
+// + 버튼(.quick-toggle)은 quick-actions.js가 만든다. 그 스크립트가 돌지 않은 화면에서는 빠른 실행 단계도 건너뛴다.
+const guideSteps = [
+  { target: [".composer-row"], title: "질문 입력", text: "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
+  { target: [".quick-toggle"], title: "빠른 실행", text: "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요." },
+  // 좁은 화면에서는 클립 버튼이 빠른 실행 링 안으로 들어가 줄에서 숨는다. 그때는 + 버튼을 가리킨다. 펜 버튼 단계는 건너뛴다.
+  { target: ["#photo-attach", ".quick-toggle"], title: "사진으로 묻기", text: "글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
+  { target: ["#handwriting-button"], title: "손글씨로 입력", text: "펜이나 손가락으로 쓰고 넣기를 누르면 읽은 글자가 입력창 커서 자리에 들어가요. 바로 보내지는 않아요." },
+  { target: ["#ai-mode-button"], title: "답변 모드", text: "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요." },
+  { target: ["#feature-cards"], title: "기능 바로가기", text: "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요." },
+  { target: ["#conversation-sidebar", "#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
+  { target: ["#main-display-settings"], title: "화면 설정", text: "언어와 라이트·다크 테마를 바꿔요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요." },
+  { target: [".masthead-actions"], title: "로그인과 새 대화", text: "시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요. 새 대화는 새 질문을 처음부터 시작해요." },
+  { target: ["#main-site-footer"], title: "교내 주요 사이트", text: "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요." },
+];
 function setupGuide() {
   const button = document.querySelector("#guide-button");
-  if (typeof button?.addEventListener !== "function") return;
-  try { guideOn = historyStorage()?.getItem(guideModeKey) === "on"; } catch { guideOn = false; }
-  const render = () => {
-    button.setAttribute("aria-pressed", String(guideOn));
-    button.setAttribute("aria-label", t("가이드 모드"));
-    for (const node of document.querySelectorAll?.("[data-guide]") ?? []) node.hidden = !guideOn;
+  const tour = document.querySelector("#guide-tour");
+  if (typeof button?.addEventListener !== "function" || !tour) return;
+  const [spot, card, count, title, text, skip, prev, next] = ["spot", "card", "step", "title", "text", "skip", "prev", "next"]
+    .map(name => document.querySelector(`#guide-${name}`));
+  if (![spot, card, count, title, text, skip, prev, next].every(Boolean)) return;
+  const label = button.querySelector?.(".guide-pill-label");
+  let steps = [], index = -1, frozen = [];
+  const isOpen = () => index >= 0;
+  const shown = node => Boolean(node) && (node.getClientRects?.().length ?? 0) > 0;
+  const targetOf = step => step.target.map(selector => document.querySelector(selector)).find(shown) ?? null;
+  // 밝게 남길 자리는 요소보다 8px 넓게 잡고 화면 안으로 자른다. 카드는 자리 아래, 모자라면 위, 그것도 모자라면 오른쪽이나 왼쪽 옆에 둔다.
+  // 어디에도 자리가 없으면 위아래 가운데 넓은 쪽 화면 끝에 붙인다.
+  const place = () => {
+    if (!isOpen()) return;
+    const node = steps[index].node;
+    if (!shown(node)) { close(); return; }
+    const box = node.getBoundingClientRect(), pad = 8, gap = 14, edge = 12;
+    const width = window.innerWidth, height = window.innerHeight;
+    const top = Math.max(box.top - pad, 4), left = Math.max(box.left - pad, 4);
+    const right = Math.min(box.right + pad, width - 4), bottom = Math.min(box.bottom + pad, height - 4);
+    const put = (name, value) => tour.style.setProperty(`--guide-${name}`, `${value}px`);
+    put("spot-top", top); put("spot-left", left); put("spot-width", Math.max(right - left, 0)); put("spot-height", Math.max(bottom - top, 0));
+    const cardWidth = card.offsetWidth, cardHeight = card.offsetHeight;
+    const below = height - bottom, above = top, tall = cardHeight + gap + edge, wide = cardWidth + gap + edge;
+    const within = (value, size, limit) => Math.min(Math.max(value, edge), Math.max(limit - size - edge, edge));
+    let cardTop = within(top, cardHeight, height), cardLeft = within((left + right) / 2 - cardWidth / 2, cardWidth, width);
+    if (below >= tall) cardTop = bottom + gap;
+    else if (above >= tall) cardTop = top - gap - cardHeight;
+    else if (width - right >= wide) cardLeft = right + gap;
+    else if (left >= wide) cardLeft = left - gap - cardWidth;
+    else cardTop = below >= above ? Math.max(height - cardHeight - edge, edge) : edge;
+    put("card-top", cardTop); put("card-left", cardLeft);
   };
-  button.addEventListener("click", () => {
-    guideOn = !guideOn;
-    try { historyStorage()?.setItem(guideModeKey, guideOn ? "on" : "off"); } catch { /* 저장에 실패해도 현재 탭의 선택은 유지한다. */ }
+  const render = () => {
+    button.setAttribute("aria-label", t("사용법 안내"));
+    if (label) label.textContent = t("사용법");
+    skip.textContent = t("그만 보기");
+    prev.textContent = t("이전");
+    const last = isOpen() && index === steps.length - 1;
+    next.textContent = t(last ? "마치기" : "다음");
+    if (!isOpen()) return;
+    count.textContent = `${index + 1} / ${steps.length}`;
+    title.textContent = t(steps[index].title);
+    text.textContent = t(steps[index].text);
+    prev.hidden = index === 0;
+  };
+  // 단계를 보일 때 대상이 화면 밖이면 먼저 화면 안으로 들인다. 그다음 대상 아래에 카드가 들어갈 만큼만 문서를 올린다.
+  // 대상 윗변이 화면 위 20px보다 올라가게는 옮기지 않는다. 그래도 자리가 모자라면 카드가 대상 아랫부분을 덮는다.
+  const show = to => {
+    index = to;
     render();
-  });
+    const node = steps[index].node, height = window.innerHeight;
+    let box = node.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > height) {
+      node.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      box = node.getBoundingClientRect();
+    }
+    const room = height - (card.offsetHeight + 8 + 14 + 12);
+    const shift = box.bottom > room ? Math.min(box.bottom - room, box.top - 20) : 0;
+    if (shift > 0) window.scrollBy?.(0, shift);
+    place();
+    next.focus?.();
+  };
+  const move = delta => {
+    if (!isOpen()) return;
+    const to = index + delta;
+    if (to < 0) return;
+    if (to >= steps.length) close(); else show(to);
+  };
+  // Esc는 닫고 좌우 화살표는 앞뒤 단계로 간다. Tab은 카드의 버튼 안에서만 돈다. 뒤 화면은 inert라 초점을 받지 않는다.
+  const onKey = event => {
+    if (event.key === "Escape") { event.preventDefault?.(); event.stopPropagation?.(); close(); return; }
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault?.(); move(event.key === "ArrowRight" ? 1 : -1); return; }
+    if (event.key !== "Tab") return;
+    event.preventDefault?.();
+    const stops = [skip, prev, next].filter(node => !node.hidden);
+    const at = stops.indexOf(document.activeElement);
+    const to = at < 0 ? (event.shiftKey ? stops.length - 1 : 0) : (at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length;
+    stops[to].focus?.();
+  };
+  const open = () => {
+    if (isOpen()) return;
+    steps = guideSteps.map(step => ({ ...step, node: targetOf(step) })).filter(step => step.node);
+    if (!steps.length) return;
+    tour.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    for (const node of tour.parentElement?.children ?? []) {
+      if (node === tour || node.inert) continue;
+      node.inert = true;
+      frozen.push(node);
+    }
+    window.addEventListener?.("resize", place);
+    window.addEventListener?.("scroll", place, true);
+    document.addEventListener?.("keydown", onKey, true);
+    show(0);
+  };
+  function close(restoreFocus = true) {
+    if (!isOpen()) return;
+    index = -1;
+    steps = [];
+    tour.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    for (const node of frozen) node.inert = false;
+    frozen = [];
+    window.removeEventListener?.("resize", place);
+    window.removeEventListener?.("scroll", place, true);
+    document.removeEventListener?.("keydown", onKey, true);
+    render();
+    if (restoreFocus) button.focus?.();
+  }
+  button.addEventListener("click", open);
+  skip.addEventListener("click", () => close());
+  prev.addEventListener("click", () => move(-1));
+  next.addEventListener("click", () => move(1));
+  // 뒤로 가기로 첫 화면과 채팅 화면이 바뀌면 가리키던 요소가 사라지므로 안내를 닫는다.
+  if (typeof MutationObserver === "function" && document.body) {
+    new MutationObserver(() => close(false)).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
+  }
   render();
   onLangChange(render);
 }
