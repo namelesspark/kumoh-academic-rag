@@ -22,8 +22,9 @@ LOGO_NAME = "kumoh-signature.png"
 # 남색 띠 위에 판 없이 올리는 밝은 로고. 같은 공식 로고를 받아 배포 준비 때 바꿔 그린다.
 # 파란 공은 그대로 두고, 나머지(검정 kit·회색 학교 이름·흰 바탕)는 흰색으로 바꿔 어두울수록 진하게 남긴다.
 LIGHT_LOGO_NAME = "kumoh-signature-light.png"
-LIGHT_KEEP_SATURATION = 0.35  # 채도가 이보다 크고
-LIGHT_KEEP_BLUE_OVER_RED = 20  # 파랑이 빨강보다 이보다 크면 원래 색을 둔다
+# 파랑이 빨강보다 이보다 크면 원래 색을 둔다. 채도는 보지 않는다. 공 안의 밝은 반사광은 채도가 낮아(0.2 안팎),
+# 채도로 거르면 반사광이 투명해져 어두운 바탕에서 공에 구멍이 난 것처럼 보인다(2026-12-09에 고침).
+LIGHT_KEEP_BLUE_OVER_RED = 20
 LIGHT_ALPHA_GAIN = 1.15  # 알파 = 원래 알파 × min(1, (1 − 명도) × 이 값)
 LIGHT_WHITE = (255, 255, 255)
 MAX_DOWNLOAD = 1024 * 1024
@@ -261,9 +262,9 @@ def logo_png(data, expected_hash=LOGO_HASH):
 def light_logo_png(data):
     """검사를 마친 로고 PNG를 남색 바탕용 밝은 로고 PNG로 바꿔 돌려준다.
 
-    픽셀마다 HSV(색상·채도·명도)로 본다. 채도가 `LIGHT_KEEP_SATURATION`보다 크고 B−R이
-    `LIGHT_KEEP_BLUE_OVER_RED`보다 크면(파란 공) 그대로 둔다. 나머지는 흰색으로 바꾸고
-    알파를 `round(원래 알파 × min(1, (1 − 명도) × LIGHT_ALPHA_GAIN))`로 정한다.
+    픽셀마다 본다. B−R이 `LIGHT_KEEP_BLUE_OVER_RED`보다 크면(파란 공, 밝은 반사광까지) 그대로 둔다.
+    나머지는 흰색으로 바꾸고 알파를 `round(원래 알파 × min(1, (1 − 명도) × LIGHT_ALPHA_GAIN))`로 정한다.
+    명도는 HSV의 V(가장 큰 색 성분)다.
     흰 바탕은 투명이 되고, 검정 글자는 흰 글자, 회색 글자는 밝은 회색처럼 보인다.
     """
     try:
@@ -277,8 +278,8 @@ def light_logo_png(data):
     result = bytearray(len(raw))
     for at in range(0, len(raw), 4):
         red, green, blue, alpha = raw[at:at + 4]
-        _, saturation, value = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
-        if saturation > LIGHT_KEEP_SATURATION and blue - red > LIGHT_KEEP_BLUE_OVER_RED:
+        _, _, value = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
+        if blue - red > LIGHT_KEEP_BLUE_OVER_RED:
             result[at:at + 4] = raw[at:at + 4]
         else:
             result[at:at + 4] = bytes((*LIGHT_WHITE,

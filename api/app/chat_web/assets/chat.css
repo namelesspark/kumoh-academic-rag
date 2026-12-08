@@ -1289,6 +1289,10 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
   /* 답변 모드 효과. chat.js도 이 설정에서는 효과 클래스를 붙이지 않는다. 고정 그라데이션 테두리만 남는다. */
   .thinking.is-waiting > summary { animation: none !important; }
   .mode-pill.is-flowing::before { animation: none !important; display: none; }
+  /* 화면 전환 로딩 화면. 표식은 멈춘 네모로 남고, 걷을 때는 흐려지지 않는다(chat.js도 이 설정에서는 leaving 단계를 건너뛴다).
+     걷는 도중 설정을 켠 경우에는 곧바로 투명하게 해 마지막 모양을 보인다. 8초 안전장치(boot)는 움직임이 아니라서 끄지 않는다. */
+  .screen-loader-mark { animation: none !important; }
+  .screen-loader[data-state="leaving"] { animation: none !important; opacity: 0; }
 }
 
 /* 이동은 바깥 상자, 바라보는 방향은 안쪽 상자, 프레임은 배경이 맡는다. */
@@ -1764,6 +1768,49 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 button.card:active, .panel-close:active, .check:not(:disabled):active, [data-panel-content] > .panel-action:active, .attach-button:active,
 #demo-student-list button:active, #conversation-sidebar > button:active, #conversation-toast button:active, .confirm-actions .confirm-cancel:active,
 .handwriting-actions button:not(:disabled):active, #main-display-settings .lang-pill:active { box-shadow: var(--deboss); }
+
+/* 화면 전환 로딩 화면(2026-12-09). 문서 맨 앞의 층 하나가 첫 로딩과 로그인↔메인 전환을 함께 덮는다.
+   가이드 모드(50)를 포함한 모든 층 위에 있고, 보이는 동안 뒤 화면을 누르지 못하게 화면 전체를 차지한다.
+   면은 사진이 비치지 않는 바탕색(--bg)이다. 색은 모두 기존 변수라 테마를 따라 바뀐다.
+   로고는 공식 그림 그대로다. 받침 판·테두리·그림자·필터·움직임을 주지 않고, 폭이 모자라면 비율을 지킨 채 줄인다(background-size: contain).
+   그림 요소가 아니라 바탕 그림으로 넣는다. 문서의 그림 요소는 스크립트가 받은 것을 확인한 뒤에야 보이는데, 이 층은 스크립트보다 먼저 보여야 한다.
+   바탕 그림은 받지 못해도 깨진 그림 표시가 나오지 않고, 테마에 맞지 않아 보이지 않는 장은 받지 않는다.
+   로고 줄(.screen-loader-brand)은 높이를 미리 잡아 둔다. 그림을 늦게 받아도 아래 표식과 글이 밀리지 않는다. */
+.screen-loader { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--muted); }
+.screen-loader-stack { display: grid; justify-items: center; gap: 22px; width: min(100%, 420px); }
+.screen-loader-brand { display: grid; justify-items: center; width: 100%; height: 40px; }
+.screen-loader-logo { height: 40px; max-width: 100%; aspect-ratio: 782 / 113; background-position: center; background-size: contain; background-repeat: no-repeat; }
+.screen-loader-logo.logo-original { display: var(--logo-original); background-image: url("/chat-assets/kumoh-signature.png"); }
+.screen-loader-logo.logo-reversed { display: var(--logo-reversed); background-image: url("/chat-assets/kumoh-signature-light.png"); }
+/* 표식 세 개. 진행 중임을 알리는 장식이고 학교 상징을 본뜨거나 다시 그린 것이 아니다. 작은 둥근 네모가 원이 되었다 돌아오기를 0.2초 간격으로 차례로 한다.
+   로고와는 간격(22px)을 두고 떨어져 있어 로고의 일부로 보이지 않는다. */
+.screen-loader-marks { display: flex; align-items: center; gap: 10px; }
+.screen-loader-mark { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); animation: screen-loader-morph 1.2s ease-in-out infinite; }
+.screen-loader-mark:nth-child(2) { animation-delay: .2s; }
+.screen-loader-mark:nth-child(3) { animation-delay: .4s; }
+@keyframes screen-loader-morph { 0%, 60%, 100% { border-radius: 3px; transform: scale(1); } 30% { border-radius: 50%; transform: scale(1.2); } }
+.screen-loader-text { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.5; text-align: center; word-break: keep-all; }
+/* 걷기: 0.2초 동안 흐려진 뒤 chat.js가 hidden을 건다. 시간은 chat.js의 screenLoaderLeaveMs와 같다. */
+.screen-loader[data-state="leaving"] { animation: screen-loader-leave .2s ease-out forwards; }
+@keyframes screen-loader-leave { from { opacity: 1; } to { opacity: 0; } }
+/* 안전장치. chat.js가 돌지 않으면(받지 못했거나 오류) 문서에 적힌 boot 상태가 그대로 남는다. 그때는 8초 뒤 이 층을 보이지 않게 해
+   로그인 화면을 가리지 않는다. 보이지 않는 요소는 누름도 받지 않는다. chat.js가 넘겨받으면 상태가 show로 바뀌어 이 규칙이 풀리므로
+   뒤의 표시에는 끼어들지 않는다. 움직임이 아니라 시간 예약이라 움직임 줄이기 묶음에서도 끄지 않는다.
+   10초짜리 한 번에서 80%(8초)까지는 보이고 그 뒤로는 끝까지 숨긴다. "8초 기다린 뒤 0.01초" 꼴로 쓰면 브라우저(Chromium)의
+   소수 계산 오차로 진행률이 1에 닿지 못한 채(0.9999…) 끝나, 끝점에서만 바뀌는 visibility가 끝내 hidden이 되지 않는다(2026-12-09 확인).
+   그래서 지연을 쓰지 않고, 숨김을 끝점이 아니라 끝 구간 전체에 둔다. */
+.screen-loader[data-state="boot"] { animation: screen-loader-failsafe 10s linear forwards; }
+@keyframes screen-loader-failsafe { 0%, 80% { visibility: visible; } 80.1%, 100% { visibility: hidden; } }
+/* 로그인 성공 때의 화면 전환(View Transition) 동안에도 맨 위에 있도록 전환 이름을 준다. 이름이 없으면 이 층은 바탕 그림(root)에 섞여 찍히고,
+   이름을 가진 메인 화면 조각(.layout, .composer-row)이 전환 동안 그 위에 따로 그려져 메인 화면이 층 위로 잠깐 비친다.
+   이름을 가진 조각은 그려지는 순서대로 쌓이므로, 가장 위 층인 이 층이 전환 동안에도 가장 위에 온다. 숨은 동안에는 그려지지 않아 다른 전환에 끼지 않는다.
+   기본 효과(서서히 짙어짐, 겹친 두 장을 더해 밝아짐)는 끈다. 다른 전환에서처럼 한 번에 덮는다. */
+.screen-loader { view-transition-name: screen-loader; }
+::view-transition-old(screen-loader), ::view-transition-new(screen-loader) { animation: none; mix-blend-mode: normal; }
+@media (max-width: 680px) {
+  .screen-loader-brand { height: 30px; }
+  .screen-loader-logo { height: 30px; }
+}
 
 /* 질문 수정·다시 답하기와 답변 버전 (#140). 기존 규칙은 건드리지 않고 이름표 규칙만 더한다.
    조작 버튼·버전 번호·편집 폼·실패 문구는 모두 대화 면과 같은 불투명 음양각 면(--relief-surface) 위에 그린다.

@@ -12,6 +12,19 @@
   <script src="/chat-assets/campus-map.js" defer></script>
 </head>
 <body>
+  <!-- 화면 전환 로딩 화면. 문서 맨 앞에 두어 스크립트가 돌기 전부터 화면을 덮는다. chat.js가 준비를 마치면 걷고,
+       그 뒤 로그인 화면과 메인 화면이 바뀔 때마다 잠깐 다시 덮는다. 상태는 hidden과 data-state(boot·show·leaving·idle)로만 바꾼다.
+       로고는 학교 공식 시그니처 그림을 그대로 쓴다(자르기·색 바꾸기·움직임·받침 판 없음). 로그인 카드와 같은 두 장을
+       chat.css가 바탕 그림으로 넣어, 스크립트를 기다리지 않고 처음부터 보인다. 테마에 맞는 한 장만 받고, 받지 못하면
+       깨진 그림 표시 없이 표식과 글만 남는다. 로고와 세 표식은 장식이라 읽기 도구에서 숨기고, 알림 역할은 안내 글 한 줄에만 준다.
+       chat.js가 끝내 돌지 않으면 chat.css의 안전장치가 8초 뒤 이 층을 걷는다. -->
+  <div class="screen-loader" id="screen-loader" data-state="boot">
+    <div class="screen-loader-stack">
+      <div class="screen-loader-brand" aria-hidden="true"><span class="screen-loader-logo logo-original"></span><span class="screen-loader-logo logo-reversed"></span></div>
+      <div class="screen-loader-marks" aria-hidden="true"><span class="screen-loader-mark"></span><span class="screen-loader-mark"></span><span class="screen-loader-mark"></span></div>
+      <p class="screen-loader-text" role="status" aria-live="polite">화면을 준비하고 있어요…</p>
+    </div>
+  </div>
   <div class="campus-backdrop" aria-hidden="true">
     <canvas id="campus-canvas" aria-hidden="true" hidden></canvas>
     <div class="campus-overlay"></div>
