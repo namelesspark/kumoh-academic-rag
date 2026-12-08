@@ -28,7 +28,7 @@
   --deep-sky: #38BDF8;
   --deep-gold: #F7C500;
   --deep-shine: rgba(0,163,217,.22);
-  /* 테크모 말풍선(#128). 패널 색(--glass-dense)과 나눈 크림 바탕이다. 다크에서는 아래 두 블록이 한 단계 어두운 크림으로 바꾼다. */
+  /* 테크모 말풍선(#128). 패널 색(--relief-surface)과 나눈 크림 바탕이다. 다크에서는 아래 두 블록이 한 단계 어두운 크림으로 바꾼다. */
   --pet-bubble: #FFF6D6;
   --pet-bubble-dark: #F3E7BF;
   /* 가이드 모드(사용법 안내)가 화면을 덮는 어둠. 테마와 상관없이 같은 값이다. */
@@ -66,15 +66,12 @@
   --input-placeholder: var(--text-muted);
   --composer-ink: var(--text);
   --composer-muted: var(--text-muted);
-  --glass-composer: var(--surface);
   --well: var(--bg);
-  --popup: var(--surface);
+  --popup: var(--relief-surface);
   --edge: var(--edge-strong);
   --composer-edge: var(--control-line);
   --input-edge: var(--control-line);
-  --glass-card-edge: var(--control-line);
-  --glass-panel-edge: var(--control-line);
-  --glass-feature-edge: var(--control-line);
+  --plate-edge: var(--control-line);
 
   /* 라이트 값. 다크 블록이 같은 이름을 모두 다시 적는다. */
   --line: #6E8098;
@@ -86,22 +83,7 @@
   --bad-bg: #FBE9E9;
   --warn-bg: #FFF1D6;
   --warn-panel: #FFF6E3;
-  --glass-card: rgba(255,255,255,.95);
-  --card-end: rgba(255,255,255,.93);
-  --glass-panel: rgba(255,255,255,.90);
-  --panel-end: rgba(255,255,255,.88);
-  --glass-feature: rgba(255,255,255,.80);
-  --glass-dense: rgba(255,255,255,.94);
   --conversation-scrim: rgba(10,37,64,.35);
-  /* 메인 화면 반투명 면. 큰 면은 한 지점에 한 장만 깔고, 글자는 말풍선·보강 면 위에만 놓는다.
-     라이트는 흰 면이라 큰 면(.70) 사이로 사진이 밝게 비치고, 말풍선(.80)과 겹친 합성 불투명도는 .94다. */
-  --main-surface: rgba(255,255,255,.70);
-  --main-bubble: rgba(255,255,255,.80);
-  --main-bubble-hover: rgba(232,241,249,.86);
-  --main-bubble-active: rgba(230,240,250,.90);
-  --main-backing: rgba(255,255,255,.94);
-  /* 안쪽 상자는 흰 덧판이다. 남색을 덧칠하면 링크 글자(#0071A4)가 어두운 사진 가정에서 4.5:1 아래로 내려간다. */
-  --main-inset: rgba(255,255,255,.55);
   /* 사진 위 막. 위쪽은 흰 제목 그림과 소개 글을 받치는 남색, 아래쪽은 밝은 판이 놓이는 옅은 바탕색이다. */
   --overlay-sky: rgba(0,163,217,.14);
   --overlay-top: rgba(10,37,64,.50);
@@ -111,21 +93,19 @@
   --lettering-shadow: rgba(4,20,38,.45);
   --shadow-card: rgba(10,37,64,.18);
   --shadow-panel: rgba(10,37,64,.14);
-  --shadow-input: rgba(10,37,64,.10);
-  --shadow-button: rgba(0,91,150,.22);
   --focus-ring: #0A2540;
   --safety-bg: rgba(255,209,0,.22);
   --safety-edge: #9A5B00;
   --safety-ink: #0A2540;
-  --input-wash: rgba(255,255,255,.70);
-  --input-focus: #FFFFFF;
-  /* 시연 계정 버튼 hover는 바탕을 더 밝히고 테두리 색으로 알린다. 남색을 덧칠하면 학번 링크 글자가 4.5:1 아래로 내려간다. */
-  --account-hover: rgba(255,255,255,.92);
   --feature-hover: rgba(0,91,150,.08);
-  --panel-surface: #F5F8FC;
-  /* 음각·양각은 불투명 단색 면(입력 줄) 위에서만 쓴다. */
-  --emboss: 6px 6px 14px rgba(10,37,64,.16), -6px -6px 14px rgba(255,255,255,.9);
-  --deboss: inset 3px 3px 7px rgba(10,37,64,.14), inset -3px -3px 7px rgba(255,255,255,.85);
+  /* 음양각 면(사용자 결정, 2026-12-05). 큰 판·카드·버튼은 같은 불투명 면(--relief-surface)을 쓰고 그림자로만 높낮이를 나눈다.
+     --emboss는 볼록(카드·말풍선), --emboss-low는 낮은 볼록(작은 버튼), --deboss는 오목(입력칸·우물·눌린 상태)이다.
+     --plate는 사진이나 학교 색 띠 위에 선 판의 그림자다. 밝은 쪽 그림자를 사진 위에 흘리지 않고 판 안쪽 모서리 빛으로 대신한다. */
+  --relief-surface: #EDF1F6;
+  --emboss: 6px 6px 14px rgba(10,37,64,.22), -6px -6px 14px rgba(255,255,255,.95);
+  --emboss-low: 3px 3px 7px rgba(10,37,64,.22), -3px -3px 7px rgba(255,255,255,.95);
+  --deboss: inset 3px 3px 7px rgba(10,37,64,.20), inset -3px -3px 7px rgba(255,255,255,.9);
+  --plate: inset 1px 1px 0 rgba(255,255,255,.9), inset -1px -1px 0 rgba(10,37,64,.10), 3px 5px 12px rgba(4,20,38,.28);
   /* 학교 로고에는 받침 판을 깔지 않는다(사용자 결정, 2026-12-07). 로그인 카드에는 그림이 두 장 있고 이 두 값이 한 장만 보인다.
      라이트의 밝은 카드에는 바탕이 투명한 원래 로고(검정·회색 글자), 다크의 어두운 카드에는 밝은 로고(흰 글자)다. 값은 그림의 display다. */
   --logo-original: block;
@@ -158,20 +138,16 @@
   --bg: #0B1626; --surface: #13233A; --raised: #1A2B44; --text: #E8EEF6; --text-muted: #9DB0C7; --accent: #3DB8E8;
   --sky-text: #3DB8E8; --coral: #FF8F73; --success: #4ADE80; --warning: #FBBF24; --danger: #F87171;
   --line: rgba(140,220,255,.60); --content-line: rgba(140,220,255,.28); --control-line: rgba(140,220,255,.78);
-  --tint: #1A2B44; --paper: #1A2B44; --good-bg: #103c2c; --bad-bg: #492127; --warn-bg: #473a15; --warn-panel: #332d20;
-  --glass-card: rgba(19,35,58,.94); --card-end: rgba(11,22,38,.88);
-  --glass-panel: rgba(19,35,58,.84); --panel-end: rgba(11,22,38,.80); --glass-feature: rgba(255,255,255,.10);
-  --glass-dense: rgba(11,22,38,.84); --conversation-scrim: rgba(0,0,0,.55);
-  --main-surface: rgba(11,22,38,.50); --main-bubble: rgba(11,22,38,.76); --main-bubble-hover: rgba(14,30,52,.80); --main-bubble-active: rgba(17,36,60,.80);
-  --main-backing: rgba(11,22,38,.84); --main-inset: rgba(11,22,38,.30);
+  --tint: #1A2B44; --paper: #1A2B44; --good-bg: #103c2c; --bad-bg: #492127; --warn-bg: #473a15; --warn-panel: #332d20; --conversation-scrim: rgba(0,0,0,.55);
   --overlay-sky: rgba(0,163,217,.12); --overlay-top: rgba(11,22,38,.62); --overlay-mid: rgba(11,22,38,.40); --overlay-bottom: rgba(11,22,38,.80);
   --shadow-text: rgba(0,0,0,.65); --lettering-shadow: rgba(0,0,0,.60); --shadow-card: rgba(0,0,0,.50); --shadow-panel: rgba(0,0,0,.40);
-  --shadow-input: rgba(0,0,0,.25); --shadow-button: rgba(0,120,190,.40);
   --focus-ring: #FFFFFF; --safety-bg: rgba(255,209,0,.12); --safety-edge: rgba(255,209,0,.75); --safety-ink: #ffe9a8;
-  --input-wash: rgba(255,255,255,.06); --input-focus: rgba(255,255,255,.08); --input-placeholder: #B8C7D8; --account-hover: rgba(0,91,150,.30); --feature-hover: rgba(0,91,150,.25);
-  --panel-surface: #0B1626;
-  --emboss: 6px 6px 14px rgba(0,0,0,.45), -6px -6px 14px rgba(255,255,255,.05);
-  --deboss: inset 3px 3px 8px rgba(0,0,0,.5), inset -3px -3px 8px rgba(120,160,210,.08);
+  --input-placeholder: #B8C7D8; --feature-hover: rgba(0,91,150,.25);
+  --relief-surface: #13233A;
+  --emboss: 6px 6px 14px rgba(1,5,12,.72), -6px -6px 14px rgba(104,146,200,.26);
+  --emboss-low: 3px 3px 7px rgba(1,5,12,.72), -3px -3px 7px rgba(104,146,200,.26);
+  --deboss: inset 3px 3px 8px rgba(1,5,12,.72), inset -3px -3px 8px rgba(104,146,200,.24);
+  --plate: inset 1px 1px 0 rgba(140,180,230,.22), inset -1px -1px 0 rgba(0,0,0,.40), 3px 5px 12px rgba(0,0,0,.50);
   --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
   --acal-weekend: #1C2C43; --acal-today-fill: #19384F;
   --acal-enroll-bg: #17375C; --acal-enroll-ink: #BFDBFE; --acal-enroll-dot: #60A5FA;
@@ -187,20 +163,16 @@
     --bg: #0B1626; --surface: #13233A; --raised: #1A2B44; --text: #E8EEF6; --text-muted: #9DB0C7; --accent: #3DB8E8;
     --sky-text: #3DB8E8; --coral: #FF8F73; --success: #4ADE80; --warning: #FBBF24; --danger: #F87171;
     --line: rgba(140,220,255,.60); --content-line: rgba(140,220,255,.28); --control-line: rgba(140,220,255,.78);
-    --tint: #1A2B44; --paper: #1A2B44; --good-bg: #103c2c; --bad-bg: #492127; --warn-bg: #473a15; --warn-panel: #332d20;
-    --glass-card: rgba(19,35,58,.94); --card-end: rgba(11,22,38,.88);
-    --glass-panel: rgba(19,35,58,.84); --panel-end: rgba(11,22,38,.80); --glass-feature: rgba(255,255,255,.10);
-    --glass-dense: rgba(11,22,38,.84); --conversation-scrim: rgba(0,0,0,.55);
-    --main-surface: rgba(11,22,38,.50); --main-bubble: rgba(11,22,38,.76); --main-bubble-hover: rgba(14,30,52,.80); --main-bubble-active: rgba(17,36,60,.80);
-    --main-backing: rgba(11,22,38,.84); --main-inset: rgba(11,22,38,.30);
+    --tint: #1A2B44; --paper: #1A2B44; --good-bg: #103c2c; --bad-bg: #492127; --warn-bg: #473a15; --warn-panel: #332d20; --conversation-scrim: rgba(0,0,0,.55);
     --overlay-sky: rgba(0,163,217,.12); --overlay-top: rgba(11,22,38,.62); --overlay-mid: rgba(11,22,38,.40); --overlay-bottom: rgba(11,22,38,.80);
     --shadow-text: rgba(0,0,0,.65); --lettering-shadow: rgba(0,0,0,.60); --shadow-card: rgba(0,0,0,.50); --shadow-panel: rgba(0,0,0,.40);
-    --shadow-input: rgba(0,0,0,.25); --shadow-button: rgba(0,120,190,.40);
     --focus-ring: #FFFFFF; --safety-bg: rgba(255,209,0,.12); --safety-edge: rgba(255,209,0,.75); --safety-ink: #ffe9a8;
-    --input-wash: rgba(255,255,255,.06); --input-focus: rgba(255,255,255,.08); --input-placeholder: #B8C7D8; --account-hover: rgba(0,91,150,.30); --feature-hover: rgba(0,91,150,.25);
-    --panel-surface: #0B1626;
-    --emboss: 6px 6px 14px rgba(0,0,0,.45), -6px -6px 14px rgba(255,255,255,.05);
-    --deboss: inset 3px 3px 8px rgba(0,0,0,.5), inset -3px -3px 8px rgba(120,160,210,.08);
+    --input-placeholder: #B8C7D8; --feature-hover: rgba(0,91,150,.25);
+    --relief-surface: #13233A;
+    --emboss: 6px 6px 14px rgba(1,5,12,.72), -6px -6px 14px rgba(104,146,200,.26);
+    --emboss-low: 3px 3px 7px rgba(1,5,12,.72), -3px -3px 7px rgba(104,146,200,.26);
+    --deboss: inset 3px 3px 8px rgba(1,5,12,.72), inset -3px -3px 8px rgba(104,146,200,.24);
+    --plate: inset 1px 1px 0 rgba(140,180,230,.22), inset -1px -1px 0 rgba(0,0,0,.40), 3px 5px 12px rgba(0,0,0,.50);
     --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
     --acal-weekend: #1C2C43; --acal-today-fill: #19384F;
     --acal-enroll-bg: #17375C; --acal-enroll-ink: #BFDBFE; --acal-enroll-dot: #60A5FA;
@@ -220,7 +192,7 @@ body { margin: 0; }
 button, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .65; }
-/* 초점 표시는 어디서나 2px 실선 고리 하나다. 라이트는 남색, 다크는 흰색이라 반투명 판과 밝은·어두운 사진 위에서 3:1을 넘는다. */
+/* 초점 표시는 어디서나 2px 실선 고리 하나다. 라이트는 남색, 다크는 흰색이라 음양각 면과 밝은·어두운 사진 위에서 3:1을 넘는다. */
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 h1, h2, h3, p { margin-top: 0; }
 
@@ -505,8 +477,8 @@ h1, h2, h3, p { margin-top: 0; }
   overflow-wrap: anywhere;
 }
 
-/* 대화 영역의 초점 고리는 안쪽에 그린다. 첫 화면에서 영역 윗변은 큰 판이 투명에서 시작하는 56px 띠에 걸려 테마색 고리가 사진 위에 놓인다.
-   그래서 안쪽 6px 남색 띠를 깔고 그 위에 흰 2px 고리를 그린다(고리는 안쪽 2~4px, 띠는 0~6px). */
+/* 대화 영역의 초점 고리는 안쪽에 그린다. 영역 가장자리가 판 끝이나 사진과 맞닿아도 고리 뒤 바탕이 달라지지 않게
+   안쪽 6px 남색 띠를 깔고 그 위에 흰 2px 고리를 그린다(고리는 안쪽 2~4px, 띠는 0~6px). */
 .transcript:focus-visible { outline: 2px solid var(--white); outline-offset: -4px; box-shadow: inset 0 0 0 6px var(--navy); }
 
 .empty { display: grid; gap: 24px; }
@@ -573,7 +545,7 @@ h1, h2, h3, p { margin-top: 0; }
 button.card .card-title::after { content: "›"; margin-left: 6px; }
 button.card:hover { border-color: var(--link-ink); background: var(--tint); }
 button.card:hover .card-title { text-decoration: underline; text-underline-offset: 3px; }
-.card.soon { border-style: dashed; background: var(--glass-dense); }
+.card.soon { border-style: dashed; border-color: var(--edge); background: var(--relief-surface); box-shadow: none; }
 .card.soon .soon-label { margin-top: auto; }
 
 /* 기능 패널. 카드 목록이 있던 자리에 글 흐름대로 놓인다. 화면 위에 띄우지 않으므로 펫·말풍선·입력창을 가리지 않는다. */
@@ -639,9 +611,8 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 @keyframes feature-cards-out { from { opacity: 1; filter: blur(0); } to { opacity: 0; filter: blur(4px); } }
 
 .turn + .turn { margin-top: 25px; }
-/* 저장한 대화를 다시 열면 출처 링크와 작성자 이름이 말풍선 밖, 대화 칸 바로 아래에 붙는다. 그 자리는 큰 면 한 장뿐이라
-   글자가 사진에 묻히므로 말풍선과 같은 보강 면을 깐다. */
-.turn > .source-link, .turn > .reply-author { margin-top: 6px; padding: 0 12px; border-radius: 8px; background: var(--main-bubble); }
+/* 저장한 대화를 다시 열면 출처 링크와 작성자 이름이 말풍선 밖, 대화 칸 바로 아래에 붙는다. 글자 뒤에 대화 면과 같은 불투명 면을 깐다. */
+.turn > .source-link, .turn > .reply-author { margin-top: 6px; padding: 0 12px; border-radius: 8px; background: var(--relief-surface); }
 .turn > .reply-author { display: inline-block; color: var(--ink); }
 .question {
   width: fit-content;
@@ -793,7 +764,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 
 .status { min-height: 1.6em; margin-block: 0 5px; color: var(--muted); font-size: .86rem; }
 .status:empty { min-height: 0; margin: 0; }
-.status:not(:empty) { border-radius: 8px; background: var(--main-bubble); }
+.status:not(:empty) { border-radius: 8px; background: var(--relief-surface); }
 .composer { border-top: 1px solid var(--line); padding-block: 15px 18px; }
 .composer-row { display: flex; gap: 9px; align-items: end; }
 .attach-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px; }
@@ -819,8 +790,10 @@ textarea {
   resize: vertical;
   border: 1px solid var(--edge);
   border-radius: 8px;
-  background: var(--glass-dense);
+  /* 글을 적는 칸은 어디서나 오목한 우물이다. 오목 그림자만으로는 경계가 되지 않아 선을 그대로 둔다. */
+  background: var(--well);
   color: var(--ink);
+  box-shadow: var(--deboss);
 }
 /* 입력 안내 글자색을 브라우저 기본값에 맡기지 않는다. 일부 브라우저는 기본으로 흐리게 하므로 opacity도 고정한다. */
 textarea::placeholder { color: var(--muted); opacity: 1; }
@@ -938,26 +911,26 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 /* 소개 문구와 인사말은 본문 크기라 사진 위 막만으로는 흰 사진 가정에서 4.5:1이 안 나온다(.88 흰 글자 약 2.9:1).
    사진 이름처럼 남색 반투명 받침을 깔고 글자는 불투명 흰색으로 쓴다. 대체 제목(h1·h2)도 아래 규칙에서 같은 받침을 쓴다. */
 .intro-description { width: fit-content; max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--glass-pill); font-size: 17px; line-height: 1.7; color: var(--white); word-break: keep-all; }
-.login-card { position: relative; min-width: 0; margin-top: 61px; padding: 24px 32px; border-radius: 28px; color: var(--ink); background: linear-gradient(160deg, var(--glass-card), var(--card-end)); border: 1px solid var(--glass-card-edge); backdrop-filter: blur(1.5px) saturate(1.2); box-shadow: 0 30px 80px var(--shadow-card); animation: login-rise .8s ease-out; }
+.login-card { position: relative; min-width: 0; margin-top: 61px; padding: 24px 32px; border-radius: 28px; color: var(--ink); background: var(--relief-surface); border: 1px solid var(--plate-edge); box-shadow: var(--plate), 0 30px 80px var(--shadow-card); animation: login-rise .8s ease-out; }
 @keyframes login-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
 .login-brand img { display: block; width: auto; height: 30px; max-width: 100%; }
 .login-card h2 { margin: 14px 0 7px; font-size: 22px; }
 .login-help { margin: 0 0 12px; color: var(--muted); font-size: .86rem; line-height: 1.5; }
 #login-form { display: grid; gap: 4px; }
 #login-form label { font-size: .85rem; font-weight: 700; }
-#login-form input { min-width: 0; width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid var(--input-edge); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; }
+#login-form input { min-width: 0; width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid var(--input-edge); border-radius: 10px; background: var(--well); color: var(--ink); font: inherit; box-shadow: var(--deboss); }
 #login-form input:focus { border-color: var(--link-ink); }
 .login-safety { margin: 4px 0; padding: 8px 10px; border: 1px solid var(--safety-edge); border-radius: 10px; background: var(--safety-bg); color: var(--safety-ink); font-size: .76rem; line-height: 1.5; }
-.login-submit { width: 100%; min-height: 48px; border: 0; border-radius: 10px; background: linear-gradient(135deg,var(--control-start),var(--control-end)); color: var(--white); font-weight: 700; box-shadow: 0 10px 24px var(--shadow-button); }
+.login-submit { width: 100%; min-height: 48px; border: 0; border-radius: 10px; background: linear-gradient(135deg,var(--control-start),var(--control-end)); color: var(--white); font-weight: 700; box-shadow: var(--emboss-low); }
 #login-error { min-height: 20px; margin: 0; color: var(--bad); font-size: .8rem; line-height: 1.5; }
 #demo-students { position: static; display: block; width: auto; max-height: none; overflow: visible; margin-top: 8px; padding: 12px 0 0; border: 0; border-top: 1px dashed var(--edge); border-radius: 0; background: transparent; box-shadow: none; }
 #demo-student-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
-#demo-student-list button { min-width: 0; min-height: 56px; padding: 8px 5px; border: 1px solid var(--blue); border-radius: 8px; background: var(--paper); color: var(--account-copy); text-align: center; }
+#demo-student-list button { min-width: 0; min-height: 56px; padding: 8px 5px; border: 1px solid transparent; border-radius: 10px; background: var(--relief-surface); color: var(--account-copy); text-align: center; box-shadow: var(--emboss-low); }
 #demo-student-list strong { display: block; color: var(--link-ink); font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
 #demo-student-list button span { display: block; margin-top: 5px; font-size: .67rem; line-height: 1.4; }
 .browse-main { display: block; min-height: 44px; margin: 10px auto -8px; padding: 8px; border: 0; background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .login-pet { position: absolute; right: -30px; top: -92px; display: flex; align-items: center; gap: 10px; }
-#login-pet-line { max-width: 225px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--glass-dense); color: var(--ink); font-size: .82rem; line-height: 1.5; }
+#login-pet-line { max-width: 225px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--relief-surface); color: var(--ink); font-size: .82rem; line-height: 1.5; box-shadow: var(--plate); }
 .login-techmo { display: block; width: 112px; flex: none; animation: login-float 3.6s ease-in-out infinite; }
 .login-techmo img { display: none; }
 .login-pet[data-pose="quiet"] .pet-frame { background-position: 25% 0; }
@@ -970,7 +943,7 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 .main-welcome p { font-size: 17px; line-height: 1.6; }
 #main-screen { min-height: 100dvh; display: flex; flex-direction: column; }
 #main-screen > .masthead, #main-screen > .main-welcome { flex: none; }
-.layout { flex: 1; width: 100%; margin: -96px auto 0; padding: 0 max(24px,calc((100% - 1120px)/2)); grid-template-columns: minmax(0,1fr); gap: 0; border-radius: 0; background: linear-gradient(180deg, transparent, var(--main-surface) 56px); border: 0; backdrop-filter: none; box-shadow: none; }
+.layout { flex: 1; width: 100%; margin: -96px auto 0; padding: 0 max(24px,calc((100% - 1120px)/2)); grid-template-columns: minmax(0,1fr); gap: 0; border-radius: 0; background: var(--relief-surface); border: 0; box-shadow: none; }
 .chat, .chat:has(> .transcript > .empty) { height: auto; min-height: 380px; border: 0; border-radius: 0; background: transparent; }
 .composer { order: -1; margin-top: -62px; padding: 0; border: 0; background: transparent; color: var(--ink); }
 .composer textarea { border-width: 1.5px; }
@@ -978,12 +951,13 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 .primary:not(:disabled):hover { background: linear-gradient(135deg,var(--blue),var(--button-end)); }
 .transcript { padding: 28px 0; overflow: visible; }
 .cards { gap: 16px; }
-.card { border: 1px solid var(--glass-feature-edge); border-radius: 20px; padding: 22px; min-height: 140px; background: var(--glass-feature); }
-.feature-panel { border: 1px solid var(--glass-feature-edge); background: var(--glass-feature); }
-.reply { padding: 18px; border-radius: 18px; background: var(--main-bubble); color: var(--ink); }
+/* 기능 카드·패널·답변 말풍선은 큰 판과 같은 면에서 솟은 볼록이다. 선은 투명으로 남겨 크기를 지키고, 강제 색상 모드에서는 그 선이 경계가 된다. */
+.card { border: 1px solid transparent; border-radius: 20px; padding: 22px; min-height: 140px; background: var(--relief-surface); box-shadow: var(--emboss); }
+.feature-panel { border: 1px solid transparent; border-radius: 20px; background: var(--relief-surface); box-shadow: var(--emboss); }
+.reply { padding: 18px; border-radius: 18px; background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss); }
 .graduation table { background: transparent; }
 button.card { transform: translateY(0); transition: transform .18s ease-out, background-color .18s ease-out, border-color .18s ease-out; }
-button.card:hover:not([data-restored]) { border-color: var(--focus-ink); background: var(--main-bubble-hover); transform: translateY(-4px); }
+button.card:hover:not([data-restored]) { border-color: var(--focus-ink); background: var(--tint); transform: translateY(-4px); }
 .site-footer { flex: none; width: 100%; margin: 0; padding: 12px 24px 30px; }
 @media (max-width: 880px) {
   .login-content { width: min(680px,calc(100% - 48px)); grid-template-columns: minmax(0,1fr); gap: 84px; padding-top: 64px; }
@@ -1010,17 +984,17 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   .title-lettering { width: 78vw; }
 }
 
-/* 유리 면의 글자와 불투명 입력 줄은 테마마다 각각의 바탕에 맞춰 대비를 유지한다. */
+/* 음양각 면의 글자와 입력 줄은 테마마다 각각의 바탕에 맞춰 대비를 유지한다. */
 .login-help { color: var(--help-ink); }
 #login-form label { color: var(--label-ink); }
 #login-form input::placeholder { color: var(--input-placeholder); opacity: 1; }
-.login-submit, .primary { border: 1px solid var(--control-edge); box-shadow: 0 10px 28px var(--shadow-button); color: var(--white); }
+/* 학교 파랑 채움 버튼도 면에서 솟은 볼록이다. */
+.login-submit, .primary, .cta { border: 1px solid var(--control-edge); border-radius: 12px; box-shadow: var(--emboss-low); color: var(--white); }
 .login-safety::before { content: "!"; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; border-radius: 50%; background: var(--yellow); color: var(--safety-symbol); font-weight: 800; }
-#demo-student-list button { border-color: var(--glass-feature-edge); }
 #demo-student-list strong { color: var(--link-ink); }
-#demo-student-list button:hover { background: var(--account-hover); border-color: var(--focus-ink); }
+#demo-student-list button:hover { background: var(--tint); border-color: var(--focus-ink); }
 .browse-main { color: var(--browse-ink); }
-.check, .panel-close { background: var(--input-wash); border-color: var(--input-edge); color: var(--ink); }
+.check, .panel-close { border-color: transparent; border-radius: 12px; background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss-low); }
 .check:not(:disabled):hover, .panel-close:hover { background: var(--feature-hover); border-color: var(--focus-ink); color: var(--ink); }
 .cta, .cta:hover { background: linear-gradient(135deg,var(--control-start),var(--control-end)); border-color: var(--control-edge); color: var(--white); }
 .card-title, .panel-title { color: var(--ink); }
@@ -1034,20 +1008,21 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .composer textarea { background: var(--well); border-color: var(--edge-strong); box-shadow: var(--deboss); }
 .attach-clear { color: var(--link-ink); }
 .reply, .question, .evidence, .biskit .program, .poster-result, .reading, .fallback { color: var(--ink); border-color: var(--line); }
-/* 말풍선은 큰 면 위의 반투명 판이고, 그 안의 상자는 옅은 덧판만 깐다. */
-.reply, .question { background: var(--main-bubble); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.evidence, .biskit .program, .poster-result, .reading, .fallback { background: var(--main-inset); }
+/* 답변 말풍선은 볼록, 질문 말풍선은 옅은 색을 깐 오목이다. 답변 안의 근거 상자는 같은 면을 파낸 오목이고 얇은 선을 그대로 둔다. */
+.question { background: var(--tint); box-shadow: var(--deboss); }
+.evidence, .biskit .program, .poster-result, .reading, .fallback { border-radius: 10px; background: var(--relief-surface); box-shadow: var(--deboss); }
 .evidence h3, .text-answer h3, .evidence .source-link, .graduation .source-link, .poster-result .source-link { color: var(--link-ink); }
 .graduation caption, .biskit h3, .poster-result h3, .reading h3 { color: var(--ink); }
 .graduation th, .graduation td { border-color: var(--content-line); }
-.graduation thead th, .graduation .item th, .graduation .item td { background: var(--main-inset); color: var(--ink); }
+.graduation thead th, .graduation .item th, .graduation .item td { background: var(--tint); color: var(--ink); }
 .pet-dock { background: transparent; }
 .pet-dots span { background: var(--link-ink); }
 /* 로그인 상태 알림은 띠 아래로 뜨는 테마 면이다. 띠의 흰 글자를 물려받지 않게 테마 글자색을 적는다. */
-.demo-account > #demo-notice { background: var(--glass-dense); color: var(--ink); }
+.demo-account > #demo-notice { background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate); }
 /* 바닥은 두 화면 모두 불투명 학교 색 띠다(사용자 결정, 2026-12-07: 바닥이 흰색 일색이면 안 된다). 라이트는 학교 파랑, 다크는 학교 남색이고
-   띠의 글자는 흰색이다. 사이트 카드는 테마의 불투명 면(--surface)이라 라이트에서는 파랑 띠 위의 흰 카드, 다크에서는 한 단계 밝은 남색 카드다. */
-.site-footer { color: var(--white); background: var(--foot-band); }
+   띠의 글자는 흰색이다. 사이트 카드는 음양각 면(--relief-surface)에 띠 위 판 그림자(--plate)를 얹는다. 라이트에서는 파랑 띠 위의 밝은 카드, 다크에서는 한 단계 밝은 남색 카드다. */
+/* 다크에서는 띠(학교 남색)와 큰 판의 밝기가 거의 같다. 띠 위 끝에 옅은 흰 선 한 줄을 안쪽 그림자로 그어 판과 띠를 나눈다. 자리를 차지하지 않는다. */
+.site-footer { color: var(--white); background: var(--foot-band); box-shadow: inset 0 1px 0 var(--glass-edge); }
 .campus-site-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; min-width: 0; margin: 8px 0 12px; }
 .site-footer .campus-site-label { color: var(--white); font-weight: 700; }
 .campus-site-link { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; color: var(--link-ink); font-size: .82rem; text-underline-offset: 3px; }
@@ -1058,17 +1033,18 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 /* 교내 주요 사이트 퀵링크 캐러셀(quick-link carousel, #122). 카드 줄은 브라우저 기본 가로 스크롤이고 멈출 자리는 카드 앞 끝이다.
    ‹ › 버튼의 부드러운 이동은 chat.js의 scrollBy가 맡으므로 여기서는 스크롤 이동 방식을 정하지 않는다.
    양 끝 흐림은 카드 위에 덮는 층이라 pointer-events: none으로 클릭을 통과시키고, 끝에 닿은 쪽은 지운다.
-   카드와 흐림에는 transition을 걸지 않는다. 움직임은 넘김 하나뿐이고, 움직임 줄이기 설정은 chat.js가 따른다. */
-.quicklink-carousel { display: flex; align-items: center; gap: 8px; max-width: 1072px; margin: 8px auto 12px; }
+   카드와 흐림에는 transition을 걸지 않는다. 움직임은 넘김 하나뿐이고, 움직임 줄이기 설정은 chat.js가 따른다.
+   카드 줄은 스크롤 상자라 넘친 그림자를 자른다. 카드 그림자(--plate)가 아래로 닿는 17px만큼 줄 아래 안쪽 여백(18px)을 두고, 그만큼 캐러셀 아래 바깥 여백을 뺐다. */
+.quicklink-carousel { display: flex; align-items: center; gap: 8px; max-width: 1072px; margin: 8px auto 0; }
 .quicklink-viewport { position: relative; flex: 1 1 auto; min-width: 0; }
 .quicklink-viewport::before, .quicklink-viewport::after { content: ""; position: absolute; top: 0; bottom: 0; z-index: 1; width: 32px; pointer-events: none; }
 .quicklink-viewport::before { left: 0; background: linear-gradient(90deg, var(--foot-band), transparent); }
 .quicklink-viewport::after { right: 0; background: linear-gradient(270deg, var(--foot-band), transparent); }
 .quicklink-carousel[data-at-start="true"] .quicklink-viewport::before, .quicklink-carousel[data-at-end="true"] .quicklink-viewport::after { opacity: 0; }
-.quicklink-track { display: flex; gap: 10px; margin: 0; padding: 6px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 6px; scrollbar-width: none; }
+.quicklink-track { display: flex; gap: 10px; margin: 0; padding: 6px 6px 18px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 6px; scrollbar-width: none; }
 .quicklink-track::-webkit-scrollbar { display: none; }
 .quicklink-item { flex: none; scroll-snap-align: start; }
-.quicklink-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 200px; height: 100%; min-height: 78px; padding: 12px; border: 1px solid var(--control-line); border-radius: 14px; background: var(--surface); color: var(--ink); text-align: left; text-decoration: none; }
+.quicklink-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 200px; height: 100%; min-height: 78px; padding: 12px; border: 1px solid var(--control-line); border-radius: 14px; background: var(--relief-surface); color: var(--ink); text-align: left; text-decoration: none; box-shadow: var(--plate); }
 .quicklink-card:hover { border-color: var(--focus-ink); background: var(--tint); }
 .quicklink-icon { width: 24px; height: 24px; color: var(--link-ink); stroke-width: 1.6; }
 .quicklink-text { display: grid; gap: 3px; min-width: 0; }
@@ -1076,10 +1052,12 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .quicklink-desc { color: var(--muted); font-size: .76rem; line-height: 1.4; word-break: keep-all; }
 .quicklink-badge { justify-self: start; margin-top: 3px; padding: 1px 7px; border: 1px solid var(--safety-edge); border-radius: 999px; color: var(--safety-ink); font-size: .68rem; font-weight: 700; }
 .quicklink-card .external-link-icon { margin-top: 3px; color: var(--muted); }
-/* ‹ › 버튼은 좁은 화면에서도 누름 영역 44px를 지킨다. */
-.quicklink-nav { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--white); border-radius: 50%; background: var(--glass-pill); color: var(--white); }
+/* ‹ › 버튼은 좁은 화면에서도 누름 영역 44px를 지킨다. 아래 바깥 여백 12px는 카드 줄의 아래 안쪽 여백이 늘어난 만큼 버튼을 카드 가운데 높이로 올린다. */
+.quicklink-nav { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; margin-bottom: 12px; border: 1px solid var(--white); border-radius: 50%; background: var(--glass-pill); color: var(--white); }
 .quicklink-nav:hover { background: var(--navy); }
-.quicklink-nav[aria-disabled="true"], .quicklink-nav[aria-disabled="true"]:hover { background: var(--glass-pill); opacity: .4; cursor: default; }
+/* 더 넘길 곳이 없는 버튼은 화살표와 테두리만 흐리게 한다. 버튼 전체를 흐리게 하면 초점 고리까지 옅어져 3:1 아래로 내려간다. */
+.quicklink-nav[aria-disabled="true"], .quicklink-nav[aria-disabled="true"]:hover { border-color: var(--glass-edge); background: var(--glass-pill); cursor: default; }
+.quicklink-nav[aria-disabled="true"] svg { opacity: .4; }
 @media (max-width: 480px) {
   .quicklink-carousel { gap: 4px; }
   .quicklink-card { width: 168px; }
@@ -1102,26 +1080,14 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .feature-badge .f { fill: var(--yellow); }
 /* 출처 링크는 문장 속 글자가 아니라 답 아래 따로 놓이는 조작 요소라 한 줄이어도 높이 44px다. */
 .source-link { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--link-ink); }
-.reading textarea { background: var(--glass-dense); color: var(--ink); }
+.reading textarea { background: var(--well); color: var(--ink); }
 .reading textarea::placeholder { color: var(--muted); }
 
-/* 큰 판의 흐림은 ::before가 맡는다. .layout 자체에 backdrop-filter를 주면 안쪽 고정 서랍(#conversation-sidebar)과
-   가림막의 위치 기준이 화면에서 판으로 바뀐다. 그래서 판에는 none을 두고, 흐림 층은 판 뒤(z-index: -1)에 깐다. */
-.layout { position: relative; background: linear-gradient(180deg, transparent, var(--main-surface) 56px); backdrop-filter: none; }
-.layout::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent, var(--white) 56px);
-  mask-image: linear-gradient(180deg, transparent, var(--white) 56px);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  backdrop-filter: blur(16px) saturate(1.3);
-}
+/* 큰 판은 위 끝부터 불투명한 음양각 면이다. 사진을 흐리는 층(backdrop-filter)은 어디에도 쓰지 않아, 흐림을 지원하지 않는 브라우저에서도 같은 모양이다. */
+.layout { position: relative; }
 .primary, .primary:not(:disabled):hover { background: linear-gradient(135deg,var(--control-start),var(--control-end)); border-color: var(--control-edge); }
 /* 학번 칸의 초점도 공통 2px 실선 고리를 쓴다. 테두리와 바탕은 고리를 돕는 보조 표시다. */
-#login-form input:focus { border-color: var(--focus-ink); background: var(--input-focus); }
+#login-form input:focus { border-color: var(--focus-ink); background: var(--surface); }
 @media (max-width: 680px) {
   .masthead-inner { gap: 4px; }
   .brand { flex: none; }
@@ -1142,11 +1108,13 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   padding: 8px;
   border: 1.5px solid var(--composer-edge);
   border-radius: 18px;
-  background: var(--glass-composer);
+  background: var(--relief-surface);
   color: var(--composer-ink);
-  box-shadow: 0 8px 24px var(--shadow-input);
+  box-shadow: var(--emboss-low);
 }
-/* 입력 줄은 불투명 단색 면(--surface)이다. 그 안의 질문 칸(오목)과 답변 모드 버튼(볼록)만 음각·양각을 쓴다. */
+/* 입력 줄은 불투명 음양각 면이다. 그 안의 질문 칸은 오목, 버튼은 볼록이다.
+   첫 화면에서는 줄이 큰 판 위 끝 바깥, 사진 위에 놓여 사진 위 판 그림자(--plate)를 쓴다. */
+body[data-view="home"] .composer-row { box-shadow: var(--plate), 0 8px 24px var(--shadow-panel); }
 .composer textarea:hover { border-color: var(--focus-ink); }
 .attach-button {
   display: inline-grid;
@@ -1155,25 +1123,25 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   width: 44px;
   min-height: 44px;
   padding: 8px;
-  border: 1px solid var(--control-line);
-  border-radius: 8px;
-  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--relief-surface);
   color: var(--composer-ink);
+  box-shadow: var(--emboss-low);
 }
-.attach-button:hover { background: var(--paper); }
+.attach-button:hover { border-color: var(--focus-ink); background: var(--tint); }
 .attach-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* 안내 줄은 큰 판이 투명에서 시작하는 위쪽 56px에 걸치므로 큰 판 없이도 대비가 나오는 보강 면을 쓴다. */
+/* 안내 줄도 큰 판과 같은 불투명 면을 깐다. 채팅 화면에서는 대화 면 위에 놓인다. */
 /* 좌우 안쪽 여백과 둥근 모서리만 준다. 위아래 여백은 0이라 안내문이 숨고 알림이 비면 줄 높이가 0이 되어 면이 보이지 않는다. */
-.composer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--main-backing); color: var(--ink); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.composer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--relief-surface); color: var(--ink); }
 /* 안내문은 가이드 모드를 켰을 때만 보인다(hidden 속성은 chat.js가 바꾼다). display를 적지 않아 hidden이 그대로 듣는다. */
 .composer .composer-hint { flex-basis: 100%; margin: 0; padding: 8px 0; color: var(--help-ink); font-size: .78rem; line-height: 1.6; }
 .card, .feature-panel, [data-panel-content], [data-panel-content] > .panel-action { color: var(--ink); }
-.card, .feature-panel { background: var(--main-bubble); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 [data-panel-content] { background: transparent; }
-[data-panel-content] > .panel-action { background: var(--main-inset); }
-[data-panel-content] > .panel-action { min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+[data-panel-content] > .panel-action { background: var(--relief-surface); box-shadow: var(--emboss-low); }
+[data-panel-content] > .panel-action { min-height: 44px; padding: 10px 12px; border: 1px solid transparent; border-radius: 12px; }
 [data-panel-content] > .panel-action:hover { background: var(--tint); color: var(--link-ink); border-color: var(--focus-ink); }
-.error, .poster-result.unconfirmed, .badge.met, .badge.short, .badge.needs-check { background: var(--glass-dense); }
+.error, .poster-result.unconfirmed, .badge.met, .badge.short, .badge.needs-check { background: var(--relief-surface); }
 .evidence, .biskit .program, .poster-result, .fallback { border-color: var(--content-line); }
 .graduation .item th, .graduation .item td, .biskit { border-top-color: var(--content-line); border-bottom-color: var(--content-line); }
 
@@ -1219,30 +1187,33 @@ body[data-screen="main"][data-view="chat"] { overflow: hidden; }
 body[data-screen="main"][data-view="chat"] .main-welcome, body[data-screen="main"][data-view="chat"] .site-footer, body[data-screen="main"][data-view="chat"] #reset { display: none; }
 body[data-view="chat"] .layout { position: fixed; inset: var(--chat-header-height) var(--pet-reserve) 0; width: auto; margin: 0; padding: 16px 0; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; border: 0; border-radius: 0; }
 body[data-view="chat"] .chat { justify-self: center; width: min(760px, 100%); height: 100%; min-height: 0; overflow: hidden; }
-/* 채팅 화면에서는 판 대신 목록과 대화 영역이 각자 큰 면이 된다. 큰 면이 두 장 겹치지 않게 판은 비운다. */
+/* 채팅 화면에서는 판 대신 목록과 대화 영역이 각자 사진 위에 선 음양각 판이 된다. 판(.layout)은 비워 두 판 사이로 사진이 보인다. */
 body[data-view="chat"] .layout { background: transparent; }
-body[data-view="chat"] .layout::before { display: none; }
-body[data-view="chat"] .chat { border-radius: 16px; background: var(--main-surface); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); }
-body[data-view="chat"] .transcript { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 12px; }
-body[data-view="chat"] .composer { order: 1; flex: none; margin: 0; padding: 8px 12px 0; }
-body[data-view="chat"] .status { order: 2; flex: none; margin: 0; padding: 4px 12px; }
+body[data-view="chat"] .chat { border-radius: 16px; background: var(--relief-surface); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); }
+/* 대화 칸은 스크롤 상자라 넘친 그림자를 자른다. 말풍선의 볼록 그림자가 닿는 20px만큼 안쪽 여백을 둔다. */
+body[data-view="chat"] .transcript { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px; }
+body[data-view="chat"] .composer { order: 1; flex: none; margin: 0; padding: 10px 12px 0; }
+body[data-view="chat"] .status { order: 2; flex: none; margin: 0; padding: 4px 12px 8px; }
 body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-height: 44px; resize: none; }
-#conversation-sidebar { align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--content-line); border-radius: 16px; background: var(--main-surface); color: var(--ink); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); }
-#conversation-sidebar button, #conversation-toggle, #home-button, #conversation-toast button { border: 1px solid var(--control-line); border-radius: 8px; background: transparent; color: var(--ink); min-width: 44px; min-height: 44px; padding: 8px 10px; }
+#conversation-sidebar { align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--content-line); border-radius: 16px; background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); }
+#conversation-sidebar button, #conversation-toggle, #home-button, #conversation-toast button { border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink); min-width: 44px; min-height: 44px; padding: 8px 10px; }
 #conversation-sidebar button:hover, #conversation-toggle:hover, #home-button:hover, #conversation-toast button:hover { background: var(--feature-hover); }
 /* 대화 목록·홈 버튼은 머리글 띠 안에 있어 .reset과 같은 띠 위 버튼 모양을 쓴다. */
 #conversation-toggle, #home-button { border-color: var(--white); background: var(--glass-pill); color: var(--white); }
 #conversation-toggle:hover, #home-button:hover { background: var(--navy); }
-/* 목록 판(.50) 위에 글자를 바로 두면 밝은 사진 위에서 대비가 3.3:1까지 떨어진다. 글자가 놓이는 자리에만 보강 면을 깐다. */
-#conversation-sidebar > button, #conversation-sidebar .conversation-archive-toggle, .conversation-item, .conversation-note, .campus-site-links--compact { background: var(--main-bubble); }
-#conversation-sidebar button:hover { background: var(--main-bubble-hover); }
+/* 목록 판 위의 버튼과 대화 항목은 볼록, 지금 보는 대화는 옅은 색을 깐 오목이다. 안내 글과 링크 묶음은 판과 같은 면에 놓인다. */
+#conversation-sidebar > button, #conversation-sidebar .conversation-archive-toggle, .conversation-item, .conversation-note, .campus-site-links--compact, #conversation-toast button { background: var(--relief-surface); }
+#conversation-sidebar > button, .conversation-item, #conversation-toast button { box-shadow: var(--emboss-low); }
+#conversation-sidebar button:hover, #conversation-toast button:hover { border-color: var(--focus-ink); background: var(--tint); }
 #conversation-sidebar .conversation-item button { background: transparent; }
 #conversation-sidebar .conversation-item button:hover { background: var(--feature-hover); }
 .conversation-note, .campus-site-links--compact { padding: 6px 8px; border-radius: 8px; }
 #new-conversation { width: 100%; font-weight: 700; }
-#conversation-list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.conversation-item { position: relative; display: flex; min-width: 0; border-inline-start: 3px solid transparent; border-radius: 8px; }
-.conversation-item[aria-current="true"], .conversation-item:has(.conversation-open[aria-current="true"]) { border-inline-start-color: var(--current-mark); background: var(--main-bubble-active); }
+/* 목록은 스크롤 상자라 넘친 그림자와 초점 고리를 자른다. 안쪽 여백 10px를 두고 같은 만큼 바깥 여백을 당겨 항목 폭은 위 버튼과 맞춘다. */
+#conversation-list { flex: 1; min-height: 0; margin: 0 -10px; padding: 10px; overflow-y: auto; list-style: none; }
+.conversation-item { position: relative; display: flex; min-width: 0; border-inline-start: 3px solid transparent; border-radius: 12px; }
+.conversation-item + .conversation-item { margin-top: 10px; }
+.conversation-item[aria-current="true"], .conversation-item:has(.conversation-open[aria-current="true"]) { border-inline-start-color: var(--current-mark); background: var(--tint); box-shadow: var(--deboss); }
 #conversation-sidebar .conversation-open { flex: 1; min-width: 0; border: 0; text-align: left; }
 .conversation-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conversation-time { display: block; margin-top: 4px; color: var(--muted); font-size: .75rem; }
@@ -1266,7 +1237,7 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
 .conversation-pending { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--content-line); border-top-color: var(--current-mark); border-radius: 50%; animation: conversation-wait .8s linear infinite; }
 @keyframes conversation-wait { to { transform: rotate(360deg); } }
 #conversation-close { display: none; }
-#conversation-toast { position: fixed; top: 92px; right: 24px; z-index: 12; display: flex; gap: 8px; width: min(390px, calc(100% - 24px)); padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--glass-dense); color: var(--ink); box-shadow: 0 10px 30px var(--shadow-panel); }
+#conversation-toast { position: fixed; top: 92px; right: 24px; z-index: 12; display: flex; gap: 8px; width: min(390px, calc(100% - 24px)); padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 10px 30px var(--shadow-panel); }
 #conversation-toast-open { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
 #conversation-toast-close { flex: none; }
 @media (min-width: 961px) {
@@ -1282,9 +1253,14 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
 }
 @media (max-width: 960px) {
   body[data-view="chat"] .layout { grid-template-columns: minmax(0, 1fr); bottom: var(--techmo-dock-height); }
-  body[data-view="chat"] .pet-dock { position: fixed; inset: auto 12px 0; height: var(--techmo-dock-height); padding: 6px 12px; background: var(--glass-dense); }
-  #conversation-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 11; width: min(300px, calc(100vw - 36px)); border-radius: 0 16px 16px 0; transform: translateX(-105%); transition: transform .35s ease; }
-  body[data-conversation-drawer="open"] #conversation-sidebar { transform: translateX(0); }
+  body[data-view="chat"] .pet-dock { position: fixed; inset: auto 12px 0; height: var(--techmo-dock-height); padding: 6px 12px; border-top-color: var(--content-line); border-radius: 16px 16px 0 0; background: var(--relief-surface); box-shadow: var(--plate); }
+  /* 첫 화면의 테크모 줄은 큰 판과 바닥 띠 사이에 놓이고 줄 자체는 투명이다. 두 이웃이 불투명이라 그 틈으로 사진이 띠처럼 보였다.
+     테크모를 옮겨 놓지 않은 동안에는 큰 판을 줄 높이만큼 아래로 늘려 줄 밑에 같은 면을 깐다. 줄의 위 선도 같은 면 위라 감춘다. */
+  body[data-view="home"]:has(.pet-dock:not([data-placed="true"])) .layout { margin-bottom: calc(-1 * var(--techmo-dock-height)); padding-bottom: var(--techmo-dock-height); }
+  body[data-view="home"] .pet-dock { border-top-color: transparent; }
+  /* 닫힌 서랍은 화면 왼쪽 밖에 있다. 그림자가 화면 안으로 번지지 않게 열린 동안에만 그린다. */
+  #conversation-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 11; width: min(300px, calc(100vw - 36px)); border-radius: 0 16px 16px 0; box-shadow: none; transform: translateX(-105%); transition: transform .35s ease; }
+  body[data-conversation-drawer="open"] #conversation-sidebar { box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); transform: translateX(0); }
   #conversation-close { display: block; }
   #conversation-backdrop { position: fixed; inset: 0; z-index: 10; background: var(--conversation-scrim); }
   body[data-screen="main"][data-view="chat"] .masthead-inner { width: calc(100% - 24px); }
@@ -1297,8 +1273,8 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
   body[data-screen="main"][data-view="chat"] .brand-logo { padding: 0; }
   body[data-screen="main"][data-view="chat"] .brand-logo img { width: auto; height: 22px; min-height: 22px; }
   body[data-view="chat"] #home-button, body[data-view="chat"] #conversation-toggle { flex: none; min-width: 44px; min-height: 44px; padding-inline: 4px; font-size: .72rem; }
-  body[data-view="chat"] .composer { padding-inline: 0; }
-  body[data-view="chat"] .transcript { padding-inline: 0; }
+  body[data-view="chat"] .composer { padding-inline: 8px; }
+  body[data-view="chat"] .transcript { padding-inline: 14px; }
   body[data-view="chat"] .composer-row { gap: 5px; padding: 5px; }
   body[data-view="chat"] .primary { padding-inline: 8px; }
   #conversation-toast { right: 12px; top: 84px; }
@@ -1327,8 +1303,10 @@ body[data-techmo-dragging="true"] { user-select: none; }
   height: var(--techmo-pet-height);
   padding: 0;
   border: 0;
+  border-radius: 0;
   display: block;
   background: transparent;
+  box-shadow: none;
   left: var(--techmo-x);
   top: var(--techmo-y);
   transform: none;
@@ -1448,18 +1426,18 @@ body[data-techmo-dragging="true"] { user-select: none; }
   border-radius: 10px;
   background: var(--popup);
   color: var(--ink);
-  box-shadow: 0 10px 30px var(--shadow-panel);
+  box-shadow: var(--plate), 0 10px 30px var(--shadow-panel);
 }
 .conversation-menu-item { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; text-align: left; white-space: nowrap; }
 .conversation-menu-item:hover, .conversation-menu-item:focus-visible { background: var(--feature-hover); }
 .conversation-menu-item.danger { color: var(--bad); }
 .confirm-scrim { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: var(--conversation-scrim); }
-.confirm-box { width: min(400px, 100%); padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--popup); color: var(--ink); box-shadow: 0 30px 80px var(--shadow-card); }
+.confirm-box { width: min(400px, 100%); padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--popup); color: var(--ink); box-shadow: var(--plate), 0 30px 80px var(--shadow-card); }
 .confirm-title { margin: 0 0 8px; color: var(--ink); font-size: 1.1rem; line-height: 1.4; }
 .confirm-text { margin: 0; color: var(--ink); line-height: 1.6; overflow-wrap: anywhere; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-.confirm-actions button { min-height: 44px; padding: 8px 18px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font-weight: 700; }
-.confirm-actions .confirm-cancel:hover { background: var(--feature-hover); }
+.confirm-actions button { min-height: 44px; padding: 8px 18px; border: 1px solid transparent; border-radius: 10px; background: var(--relief-surface); color: var(--ink); font-weight: 700; box-shadow: var(--emboss-low); }
+.confirm-actions .confirm-cancel:hover { border-color: var(--focus-ink); background: var(--tint); }
 .confirm-actions .confirm-delete { border-color: var(--bad-line); background: var(--bad-bg); color: var(--bad); }
 
 /* 입력 상자 안 답변 모드 버튼. chat.js가 data-mode와 효과 클래스만 바꾸고 모양은 여기서 정한다.
@@ -1476,14 +1454,14 @@ body[data-techmo-dragging="true"] { user-select: none; }
   padding: 0 12px;
   border: 1.5px solid var(--edge-strong);
   border-radius: 999px;
-  background: var(--raised);
+  background: var(--relief-surface);
   color: var(--composer-ink);
   font-size: .86rem;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: var(--emboss);
+  box-shadow: var(--emboss-low);
 }
-.mode-pill:hover { background: var(--paper); }
+.mode-pill:hover { background: var(--tint); }
 /* 메뉴가 열린 동안은 눌린 모양(오목)이다. 그림자만으로 알리지 않고 테두리 색과 aria-expanded도 함께 바뀐다. */
 .mode-pill[aria-expanded="true"] { border-color: var(--focus-ink); box-shadow: var(--deboss); }
 .mode-icon { display: inline-block; flex: none; width: 18px; height: 18px; }
@@ -1497,11 +1475,11 @@ body[data-techmo-dragging="true"] { user-select: none; }
 /* 깊이 모드의 고정 표시. 움직임과 상관없이 테두리 그라데이션만 그린다. */
 .mode-pill[data-mode="deep"] {
   border-color: transparent;
-  background: linear-gradient(var(--raised), var(--raised)) padding-box, linear-gradient(90deg, var(--sky), var(--deep-sky), var(--deep-gold)) 0 0 / 100% 100% border-box;
+  background: linear-gradient(var(--relief-surface), var(--relief-surface)) padding-box, linear-gradient(90deg, var(--sky), var(--deep-sky), var(--deep-gold)) 0 0 / 100% 100% border-box;
 }
-/* 세 색 고리는 장식이고 흰 면과 약 1.6~2.9:1이다. 닫힌 동안은 고리 바로 안쪽 1px 경계선(#6E8098)이 3:1 경계가 된다.
+/* 세 색 고리는 장식이고 면과의 대비가 3:1에 못 미친다. 닫힌 동안은 고리 바로 안쪽 1px 경계선(#6E8098)이 3:1 경계가 된다.
    메뉴가 열린 동안은 위 규칙이 덮은 테두리색을 되돌리고 오목 그림자를 쓴다. */
-.mode-pill[data-mode="deep"] { box-shadow: inset 0 0 0 1px var(--edge-strong), var(--emboss); }
+.mode-pill[data-mode="deep"] { box-shadow: inset 0 0 0 1px var(--edge-strong), var(--emboss-low); }
 .mode-pill[data-mode="deep"][aria-expanded="true"] { border-color: var(--focus-ink); box-shadow: var(--deboss); }
 .composer-row { position: relative; }
 .composer-row.is-deep { border-color: transparent; }
@@ -1551,7 +1529,7 @@ body[data-techmo-dragging="true"] { user-select: none; }
   border-radius: 14px;
   background: var(--popup);
   color: var(--ink);
-  box-shadow: 0 12px 32px var(--shadow-panel);
+  box-shadow: var(--plate), 0 12px 32px var(--shadow-panel);
 }
 .choice-menu-title { margin: 0; padding: 8px 10px 4px; color: var(--muted); font-size: .78rem; font-weight: 700; }
 .choice-menu-item {
@@ -1571,8 +1549,8 @@ body[data-techmo-dragging="true"] { user-select: none; }
   text-align: left;
 }
 .choice-menu-item:hover { background: var(--feature-hover); }
-/* 고른 항목은 바탕색·테두리·체크 표시·aria-checked 네 가지로 알린다. */
-.choice-menu-item[aria-checked="true"] { background: var(--main-bubble-active); border-color: var(--control-line); }
+/* 고른 항목은 옅은 색을 깐 오목·테두리·체크 표시·aria-checked로 알린다. */
+.choice-menu-item[aria-checked="true"] { background: var(--tint); border-color: var(--control-line); box-shadow: var(--deboss); }
 .choice-menu-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .choice-menu-icon { grid-area: icon; display: block; width: 20px; height: 20px; color: var(--link-ink); }
 .choice-menu-icon svg { display: block; width: 100%; height: 100%; }
@@ -1603,19 +1581,6 @@ body[data-techmo-dragging="true"] { user-select: none; }
 }
 @keyframes thinking-shine { to { background-position: -150% 0; } }
 
-/* 흐림을 지원하지 않는 브라우저는 반투명 면 뒤 사진이 그대로 비쳐 글이 흔들려 보인다. 큰 판은 불투명 바탕(--panel-surface),
-   글이 놓이는 면은 진한 면(--glass-dense)으로 바꾼다. 두 테마 모두 같은 대비 검사를 받는다. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .layout { background: linear-gradient(180deg, transparent, var(--panel-surface) 56px); }
-  /* 채팅 화면에는 위에 제목이 없어 판 위쪽까지 대화 영역이 닿는다. 투명 띠 없이 처음부터 불투명 바탕을 깐다. */
-  body[data-view="chat"] .layout { background: var(--panel-surface); }
-  .layout::before { display: none; }
-  #conversation-sidebar { background: var(--glass-dense); }
-  body[data-view="chat"] .chat { background: transparent; }
-  .reply, .question, .card, .feature-panel, .composer-meta { background: var(--glass-dense); }
-  button.card:hover:not([data-restored]) { background: var(--feature-hover); }
-}
-
 /* 언어 선택(#116). 머리글과 로그인 화면 오른쪽 위의 알약 버튼이다. 메뉴는 답변 모드와 같은 .choice-menu를 쓴다.
    중국어 화면에서는 같은 한자도 간체 글꼴로 그리도록 중국어 글꼴을 앞에 둔다. 외부 글꼴은 쓰지 않는다. */
 html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
@@ -1627,17 +1592,20 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   min-width: 44px;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--edge);
+  /* 알약은 음양각 면 위의 볼록 버튼이다. 선은 투명으로 남겨 크기를 지키고, 강제 색상 모드에서는 그 선이 경계가 된다.
+     로그인 머리글의 알약은 띠 위 버튼이라 아래 .login-lang 규칙에서 남색 면·흰 선을 쓰고 그림자를 뺀다. */
+  border: 1px solid transparent;
   border-radius: 999px;
-  /* 알약은 테마의 불투명 면 위에 #6E8098 경계를 그린다. 투명하면 머리글 유리 뒤 사진(사진을 못 받으면 남색 대체 바탕)에 따라
-     경계 대비가 3:1 아래로 내려간다. 로그인 머리글의 알약은 아래 .login-lang 규칙에서 남색 면을 쓴다. */
-  background: var(--surface);
+  background: var(--relief-surface);
   color: var(--ink);
   font-size: .86rem;
   font-weight: 700;
   white-space: nowrap;
+  box-shadow: var(--emboss-low);
 }
-.lang-pill:hover { background: var(--tint); }
+.lang-pill:hover { border-color: var(--focus-ink); background: var(--tint); }
+/* 메뉴가 열린 동안은 눌린 모양(오목)이다. 그림자만으로 알리지 않고 테두리 색과 aria-expanded도 함께 바뀐다. */
+.lang-pill[aria-expanded="true"] { border-color: var(--focus-ink); box-shadow: var(--deboss); }
 .theme-pill { width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
 /* 가이드 모드 버튼. 물음표와 「사용법」 글자를 함께 보이는 알약이다. 안내가 열린 동안(aria-expanded)은 글자색 면에 바탕색 글자로 뒤집는다.
    두 색은 본문 글자와 면의 짝이라 두 테마 모두 대비가 충분하다. */
@@ -1671,7 +1639,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 .lang-pill-chevron { flex: none; width: 12px; height: 12px; }
 .lang-pill[aria-expanded="true"] .lang-pill-chevron { transform: rotate(180deg); }
 .login-lang { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 8px; }
-.login-lang .lang-pill { border-color: var(--white); background: var(--glass-pill); color: var(--white); }
+.login-lang .lang-pill { border-color: var(--white); background: var(--glass-pill); color: var(--white); box-shadow: none; }
 .login-lang .lang-pill:hover { background: var(--navy); }
 .login-lang .lang-pill:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; box-shadow: 0 0 0 6px var(--navy); }
 /* 인용 카드의 조문 원문은 번역하지 않는다. 한국어가 아닌 화면에서만 원문 위에 이 표시가 붙는다. */
@@ -1708,7 +1676,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 
 /* 손글씨 필기 패드(#134). 넓은 화면은 입력 줄 바로 위에 띄우고 좌표(--handwriting-x·bottom·width)는 chat.js가 입력 줄에서 잰다.
    좁은 화면(680px 이하)은 폭 전체를 쓰는 시트를 입력 줄 바로 위에 붙인다(아래 미디어 쿼리 참고). 테크모(20) 위, 선택 메뉴(30) 아래다.
-   불투명 면이라 사진이 비치지 않고, 경계는 그림자 대신 얇은 선이다. 전환·움직임은 넣지 않는다.
+   불투명 음양각 면이라 사진이 비치지 않는다. 경계는 얇은 선이고 사진 위 판 그림자(--plate)를 더한다. 전환·움직임은 넣지 않는다.
    touch-action: none은 캔버스에만 준다. 질문 칸(textarea)은 손대지 않아 iPad Scribble이 그대로 동작한다. */
 .handwriting-pad {
   position: fixed;
@@ -1727,16 +1695,19 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   border-radius: 16px;
   background: var(--popup);
   color: var(--ink);
+  box-shadow: var(--plate), 0 12px 32px var(--shadow-panel);
 }
 .handwriting-title { margin: 0; color: var(--ink); font-size: .95rem; font-weight: 700; }
 /* 테두리와 둥근 모서리는 캔버스를 감싼 판(.handwriting-well)에만 준다. 캔버스는 테두리·둥근 모서리가 없는 사각형이라
    화면에 보이는 필기 칸이 getBoundingClientRect 사각형과 정확히 같다(모서리가 잉크를 가리거나 테두리 1px만큼 좌표가 밀리지 않는다).
-   안쪽 여백 3px는 둥근 안쪽 모서리(반지름 9px)의 곡선이 캔버스 모서리에 닿지 않는 최소값 9 × (1 − 1/√2) ≈ 2.64px보다 크다. */
+   안쪽 여백 3px는 둥근 안쪽 모서리(반지름 9px)의 곡선이 캔버스 모서리에 닿지 않는 최소값 9 × (1 − 1/√2) ≈ 2.64px보다 크다.
+   판은 오목한 우물이다. 캔버스 바탕을 비워 판의 우물 색과 오목 그림자가 캔버스 너머로 그대로 보인다. */
 .handwriting-well {
   padding: 3px;
   border: 1px solid var(--control-line);
   border-radius: 10px;
   background: var(--well);
+  box-shadow: var(--deboss);
 }
 .handwriting-canvas {
   display: block;
@@ -1744,7 +1715,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   height: clamp(160px, 30vh, 240px);
   border: 0;
   border-radius: 0;
-  background: var(--well);
+  background: transparent;
   color: var(--ink);
   cursor: crosshair;
   touch-action: none;
@@ -1759,11 +1730,12 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   min-width: 44px;
   min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid var(--control-line);
-  border-radius: 8px;
-  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--relief-surface);
   color: var(--ink);
   font-weight: 700;
+  box-shadow: var(--emboss-low);
 }
 .handwriting-actions button:not(:disabled):hover { border-color: var(--focus-ink); }
 /* 넣기는 보내기 버튼과 같은 학교 파랑 채움에 흰 글자다. 다크에서도 밝은 면을 새로 만들지 않는다. */
@@ -1787,16 +1759,20 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   .handwriting-actions button { flex: 1 1 0; padding-inline: 6px; }
 }
 
+/* 누르는 동안 볼록 버튼은 오목으로 바뀐다. 띠 위 버튼(머리글·바닥·로그인 머리글 알약)은 그림자를 쓰지 않아 여기에 넣지 않는다.
+   그림자만 바뀌고 크기와 자리는 그대로라 움직임 줄이기 설정에서도 같은 모양이다. */
+button.card:active, .panel-close:active, .check:not(:disabled):active, [data-panel-content] > .panel-action:active, .attach-button:active,
+#demo-student-list button:active, #conversation-sidebar > button:active, #conversation-toast button:active, .confirm-actions .confirm-cancel:active,
+.handwriting-actions button:not(:disabled):active, #main-display-settings .lang-pill:active { box-shadow: var(--deboss); }
+
 /* 질문 수정·다시 답하기와 답변 버전 (#140). 기존 규칙은 건드리지 않고 이름표 규칙만 더한다.
-   대화 칸은 사진이 비치는 반투명 면이라, 조작 버튼·버전 번호·편집 폼·실패 문구는 모두 불투명한 --surface 위에 그린다.
-   조작 줄(.turn-actions)도 불투명 --surface 면이다. 버튼 경계·초점 고리·대기 점선이 반투명 대화 면 너머의 사진에 닿지 않게 하려는 것이다.
-   바깥 대화 면은 사진에 따라 얼마든지 밝거나 어두워진다. 덮개가 가장 옅은 42% 지점에서 다크 화면에 밝은 사진이 깔리면
-   버튼 선과 약 2.97:1까지 떨어졌다. 그래서 대비는 사진과 상관없이 테마별 --surface 위에서만 잰다.
-   편집 폼(form.turn-editor)도 --surface 면이고 바깥 선은 긋지 않는다. 폼 안의 편집 칸과 버튼이 각자 --surface 위에 선을 가진다.
-   680px 이하에서 대화 칸(.transcript)은 좌우 여백 없이 가로 넘침을 숨긴다. 그래서 초점 고리와 대기 점선을 차례 밖에 그리지 않는다.
+   조작 버튼·버전 번호·편집 폼·실패 문구는 모두 대화 면과 같은 불투명 음양각 면(--relief-surface) 위에 그린다.
+   조작 줄(.turn-actions)과 편집 폼(form.turn-editor)도 같은 면이고 바깥 선은 긋지 않는다. 폼 안의 편집 칸과 버튼이 각자 그 면 위에 선을 가진다.
+   버튼 경계·초점 고리·대기 점선의 대비는 사진과 상관없이 이 면 위에서만 잰다.
+   680px 이하에서 대화 칸(.transcript)은 가로 넘침을 숨긴다. 그래서 초점 고리와 대기 점선을 차례 밖에 그리지 않는다.
    조작 줄 안쪽에 초점 고리가 닿는 거리(4px)보다 넓은 6px 여백을 두고, 대기 점선은 조작 줄 안쪽 가장자리에 긋는다.
    test_chat_versions_style.py가 실제 선언을 모아 이 값들을 계산한다.
-   경계는 1px 선이고 그림자·그라데이션·움직임(transition·animation)은 쓰지 않는다. */
+   이 구역의 버튼은 볼록 그림자 없이 1px 선으로 경계를 그린다. 그라데이션·움직임(transition·animation)도 쓰지 않는다. */
 .turn-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1807,7 +1783,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   margin-top: 2px;
   padding: 6px;
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--relief-surface);
 }
 .version-picker { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; }
 .version-count {
@@ -1818,7 +1794,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   min-height: 44px;
   padding: 0 8px;
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--relief-surface);
   color: var(--text);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -1829,7 +1805,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   padding: 8px 14px;
   border: 1px solid var(--text-muted);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--relief-surface);
   color: var(--text);
   font-weight: 700;
   line-height: 1.2;
@@ -1842,7 +1818,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
    채움을 본문색으로 바꾸면 다크에서 밝은 면이 새로 생긴다(landing_design.test.mjs의 다크 밝은 면 목록). */
 .turn-editor-submit:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
 /* 초점 고리는 공통 2px 고리 그대로다. 그림자 띠는 깔지 않는다(#140: 그림자 금지).
-   고리 양옆에는 조작 줄이나 편집 폼의 --surface만 닿고, 라이트 남색·다크 흰 고리는 그 면과 3:1을 넘는다.
+   고리 양옆에는 조작 줄이나 편집 폼의 면(--relief-surface)만 닿고, 라이트 남색·다크 흰 고리는 그 면과 3:1을 넘는다.
    고리가 닿는 거리(간격 2px + 굵기 2px)는 조작 줄 안쪽 여백 6px 안이라 좁은 화면에서도 잘리지 않는다. */
 :is(.turn-edit, .turn-regenerate, .version-prev, .version-next, .turn-editor-cancel, .turn-editor-submit):focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -1854,7 +1830,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   opacity: 1;
   border-style: dashed;
   border-color: var(--text-muted);
-  background: var(--surface);
+  background: var(--relief-surface);
   color: var(--text-muted);
 }
 form.turn-editor {
@@ -1867,14 +1843,14 @@ form.turn-editor {
   padding: 12px;
   border: 0;
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--relief-surface);
 }
 form.turn-editor textarea {
   flex: 1 1 100%;
   min-height: 88px;
   max-height: 40vh;
   border-color: var(--control-line);
-  background: var(--surface);
+  background: var(--relief-surface);
   color: var(--text);
 }
 /* 새 답 후보를 받는 차례. 움직이는 표시 대신 잠긴 조작 줄을 점선으로 두르고, 잠긴 버튼에 기다림 커서를 보인다.
@@ -1882,8 +1858,8 @@ form.turn-editor textarea {
    점선은 조작 줄 상자 안쪽(-1px)에 그려 좁은 화면에서도 잘리지 않고, outline이라 자리를 차지하지 않는다. */
 .turn[data-version-state="pending"] .turn-actions { outline: 1px dashed var(--text-muted); outline-offset: -1px; }
 .turn[data-version-state="pending"] :is(.turn-edit, .turn-regenerate, .version-prev, .version-next):disabled { cursor: progress; }
-/* 실패한 차례. 폼 안쪽 --surface에만 닿는 편집 칸 선을 위험 색으로 바꾼다. 다시 시도 버튼은 .turn-editor-submit을 쓴다.
-   실패 문구는 편집 폼 밖, 조작 줄 바로 다음에 놓인다. 판 바깥 선 없이 --surface 면에 위험 색 글자로 쓴다. */
+/* 실패한 차례. 폼 안쪽 면에만 닿는 편집 칸 선을 위험 색으로 바꾼다. 다시 시도 버튼은 .turn-editor-submit을 쓴다.
+   실패 문구는 편집 폼 밖, 조작 줄 바로 다음에 놓인다. 판 바깥 선 없이 같은 면에 위험 색 글자로 쓴다. */
 .turn[data-version-state="failed"] form.turn-editor textarea { border-color: var(--danger); }
 .version-error {
   flex: 1 1 100%;
@@ -1892,7 +1868,7 @@ form.turn-editor textarea {
   padding: 8px 12px;
   border: 0;
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--relief-surface);
   color: var(--danger);
   font-size: .88rem;
   line-height: 1.5;
@@ -1906,7 +1882,7 @@ form.turn-editor textarea {
 }
 
 /* 학사일정 월 달력 (#143). 기존 규칙은 건드리지 않고 .acal 이름표 규칙만 더한다.
-   기능 패널은 사진이 비치는 반투명 면이라 달력 전체(.acal)를 불투명 --surface 면으로 깐다. 글자·선·고리 대비는 그 면 위에서 잰다.
+   달력 전체(.acal)는 기능 패널 안에 불투명 --surface 면을 따로 깐다. 글자·선·고리 대비는 그 면 위에서 잰다.
    주 한 줄(.acal-week)은 7열 4행 격자다. 날짜 칸은 1–4행을 모두 덮고, 기간 막대는 2·3행(data-lane 0·1)에 칸 위로 겹쳐 놓인다.
    막대 위치는 인라인 style 없이 data-col·data-span·data-lane 선택자로만 정한다(CSP default-src 'self').
    패널 안쪽 폭이 560px 미만이면(컨테이너 쿼리) 막대를 숨기고 칸마다 점을 보인다. 스크립트는 화면 폭을 몰라도 된다.
