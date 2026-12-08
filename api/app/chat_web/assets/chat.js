@@ -59,6 +59,9 @@ const uiText = {
     "학점이 많이 남음": "Many credits left",
     "비교과 점수 부족": "Short on extracurricular points",
     "로그인 없이 둘러보기": "Browse without logging in",
+    "화면을 준비하고 있어요…": "Getting things ready…",
+    "첫 화면을 여는 중이에요…": "Opening the home screen…",
+    "로그인 화면을 여는 중이에요…": "Opening the sign-in screen…",
     "교내 주요 사이트": "Campus websites",
     "학교 홈페이지": "University website",
     "포털(Onekit)": "Portal (Onekit)",
@@ -378,6 +381,9 @@ const uiText = {
     "학점이 많이 남음": "剩余学分较多",
     "비교과 점수 부족": "非学科积分不足",
     "로그인 없이 둘러보기": "不登录先看看",
+    "화면을 준비하고 있어요…": "正在准备页面…",
+    "첫 화면을 여는 중이에요…": "正在打开主页…",
+    "로그인 화면을 여는 중이에요…": "正在打开登录页面…",
     "교내 주요 사이트": "校内主要网站",
     "학교 홈페이지": "学校主页",
     "포털(Onekit)": "门户（Onekit）",
@@ -1616,6 +1622,93 @@ const demoAccounts = {
   "20990003": "demo-d03-pass",
   "20990004": "demo-d04-pass",
 };
+// 화면 전환 로딩 화면(2026-12-09). 문서 맨 앞의 층(#screen-loader) 하나를 첫 로딩과 로그인↔메인 전환이 함께 쓴다.
+// 상태는 hidden과 data-state로만 적는다. boot는 문서에 적힌 첫 상태(chat.css의 8초 안전장치가 걸려 있다),
+// show는 스크립트가 보이는 중, leaving은 흐려지는 중, idle은 숨긴 상태다.
+// 화면은 예전처럼 즉시 바뀌고 초점도 그대로 옮긴다. 이 층은 그 위를 잠깐 덮을 뿐이라 뒤 화면을 inert로 만들지 않는다.
+// 안내 글 자리가 없는 문서에서는 층을 쓰지 않는다. 걷을 방법이 없는 층을 남기지 않으려고 숨겨만 둔다.
+const screenLoader = document.querySelector("#screen-loader");
+const screenLoaderText = typeof screenLoader?.querySelector === "function" ? screenLoader.querySelector(".screen-loader-text") : null;
+const screenLoaderLines = { main: "첫 화면을 여는 중이에요…", login: "로그인 화면을 여는 중이에요…" };
+// 보이는 시간. 첫 로딩에서는 문서를 연 때부터 잰다. 너무 짧으면 번쩍임으로만 보인다.
+const screenLoaderShowMs = 600;
+// 흐려지는 시간. chat.css의 screen-loader-leave와 같은 값이다.
+const screenLoaderLeaveMs = 200;
+// 첫 로딩이 학생 복원을 기다리는 한도. chat.css의 안전장치와 같은 8초다. 응답이 늦어도 로그인 화면을 그 이상 가리지 않는다.
+const screenLoaderGiveUpMs = 8000;
+let screenLoaderBooting = Boolean(screenLoaderText);
+// 표시 순번. 새로 보이거나 숨길 때마다 올린다. 예약은 걸 때의 순번을 기억해, 늦게 온 예약이 새 표시를 걷지 못한다.
+let screenLoaderTurn = 0;
+let screenLoaderTimer = null;
+// 문서를 연 뒤 지난 시간(ms). 잴 수 없는 환경에서는 null이고, 그때는 최소 표시 시간을 기다리지 않는다.
+function screenLoaderAge() {
+  if (typeof performance !== "object" || performance === null || typeof performance.now !== "function") return null;
+  const age = performance.now();
+  return Number.isFinite(age) ? age : null;
+}
+function clearScreenLoaderTimer() {
+  if (screenLoaderTimer !== null && typeof clearTimeout === "function") clearTimeout(screenLoaderTimer);
+  screenLoaderTimer = null;
+}
+function scheduleScreenLoader(step, delay) {
+  const turn = screenLoaderTurn;
+  screenLoaderTimer = setTimeout(() => {
+    if (turn !== screenLoaderTurn) return;
+    screenLoaderTimer = null;
+    step();
+  }, delay);
+}
+function hideScreenLoader() {
+  screenLoaderTurn++;
+  clearScreenLoaderTimer();
+  screenLoader.hidden = true;
+  screenLoader.setAttribute("data-state", "idle");
+}
+// 걷기. 움직임 줄이기 설정이거나 타이머가 없으면 흐려지는 단계 없이 바로 숨긴다. 숨길 때 글은 바꾸지 않아 읽기 도구가 아무것도 읽지 않는다.
+function leaveScreenLoader() {
+  clearScreenLoaderTimer();
+  if (reducedMotion() || typeof setTimeout !== "function") { hideScreenLoader(); return; }
+  screenLoader.setAttribute("data-state", "leaving");
+  scheduleScreenLoader(hideScreenLoader, screenLoaderLeaveMs);
+}
+// 로그인 화면과 메인 화면이 실제로 바뀐 직후 showScreen이 부른다. 첫 로딩 중에는 층이 이미 덮고 있어 글도 예약도 건드리지 않는다.
+// 연달아 바뀌면 글을 바꾸고 시간을 처음부터 다시 잰다. 층을 먼저 보인 뒤 글을 넣어 알림 줄(role="status")이 바뀐 글을 읽게 한다.
+function showScreenLoader(main) {
+  if (!screenLoaderText || screenLoaderBooting) return;
+  if (typeof setTimeout !== "function") { hideScreenLoader(); return; }
+  screenLoaderTurn++;
+  clearScreenLoaderTimer();
+  screenLoader.setAttribute("data-state", "show");
+  screenLoader.hidden = false;
+  say(screenLoaderText, main ? screenLoaderLines.main : screenLoaderLines.login);
+  scheduleScreenLoader(leaveScreenLoader, screenLoaderShowMs);
+}
+// 첫 로딩 끝내기. 파일 끝에서 한 번 부른다. 저장된 학생이 있으면 복원이 끝날 때까지 기다려, 돌아온 학생이 로그인 화면을 스쳐 보지 않게 한다.
+// 여기서 상태를 show로 바꿔 CSS 안전장치를 풀고, 그 뒤로는 아래 예약이 층을 걷는다. 스크립트가 이 줄에 닿기 전에 멈추면 안전장치가 그대로 남는다.
+function endScreenLoaderBoot(restoring) {
+  if (!screenLoader) return;
+  if (!screenLoaderText) { screenLoader.hidden = true; return; }
+  // 스크립트가 8초 넘게 늦었으면 안전장치가 이미 층을 걷었다. 다시 보이면 번쩍이므로 그대로 숨긴다.
+  const startedAt = screenLoaderAge();
+  if (startedAt !== null && startedAt >= screenLoaderGiveUpMs) {
+    screenLoaderBooting = false;
+    hideScreenLoader();
+    return;
+  }
+  screenLoader.setAttribute("data-state", "show");
+  const finish = () => {
+    if (!screenLoaderBooting) return;
+    screenLoaderBooting = false;
+    clearScreenLoaderTimer();
+    const age = screenLoaderAge();
+    const rest = age === null ? 0 : screenLoaderShowMs - age;
+    if (rest > 0 && typeof setTimeout === "function") scheduleScreenLoader(leaveScreenLoader, rest);
+    else leaveScreenLoader();
+  };
+  // 복원이 성공하든 실패하든 걷는다. 실패 문구는 restoreStudent가 로그인 화면에 적어 둔다.
+  Promise.resolve(restoring).then(finish, finish);
+  if (typeof setTimeout === "function") scheduleScreenLoader(finish, screenLoaderGiveUpMs);
+}
 function loginMessage(line, pose = "guide") {
   say(loginPetLine, line);
   loginPet?.setAttribute("data-pose", pose);
@@ -1636,6 +1729,8 @@ function showScreen(main) {
     restoreTechmoPosition();
     techmoBubble();
   }
+  // 화면이 실제로 바뀌었을 때만 로딩 화면이 그 위를 잠깐 덮는다. 화면과 초점은 위에서 이미 바뀌었다.
+  if (switched && typeof showScreenLoader === "function") showScreenLoader(main);
 }
 function closeStudents() {
   studentGeneration++;
@@ -5336,7 +5431,8 @@ if (window.location?.hash === "#chat") {
 }
 switchHistoryAccount("browse");
 setupLang();
-void restoreStudent();
+// 저장된 학생 복원. 첫 로딩 화면은 이 약속이 끝날 때까지 남는다(파일 끝의 endScreenLoaderBoot).
+const studentRestore = restoreStudent();
 
 const calendarScope = { year: 2027, semester: 1 };
 let translateCalendar;
@@ -6033,3 +6129,6 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
   } catch { fail(); }
 }
 void initializeCampusBackdrop();
+
+// 시작 작업의 마지막 줄이다. 여기까지 왔으면 화면을 쓸 준비가 끝났으므로 첫 로딩 화면을 걷는다.
+endScreenLoaderBoot(studentRestore);

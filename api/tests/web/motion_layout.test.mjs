@@ -157,7 +157,8 @@ test("로그인 머리글과 화면 설정은 한 줄이고 메인 이동은 메
 
 test("전환 이름은 CSS가 누른 카드와 열린 패널에만 주고, 패널이 열리면 카드 목록은 보이지 않는다", () => {
   const named = rules.filter(([, body]) => body.includes("view-transition-name"));
-  assert.deepEqual(named, [[".card[data-morph], .feature-panel:not([hidden])", "view-transition-name: feature-morph;"], ["body[data-feature-direction] #feature-cards", "view-transition-name: feature-cards;"], [".composer-row", "view-transition-name: chat-composer;"], [".layout", "view-transition-name: chat-surface;"]]);
+  // 마지막 이름은 화면 전환 로딩 화면이다. 전환 동안에도 이름을 가진 다른 조각(.layout, .composer-row)보다 위에 그려지게 한다(screen_loader.test.mjs).
+  assert.deepEqual(named, [[".card[data-morph], .feature-panel:not([hidden])", "view-transition-name: feature-morph;"], ["body[data-feature-direction] #feature-cards", "view-transition-name: feature-cards;"], [".composer-row", "view-transition-name: chat-composer;"], [".layout", "view-transition-name: chat-surface;"], [".screen-loader", "view-transition-name: screen-loader;"]]);
   assert.ok(rules.filter(([selector]) => selector === "#feature-cards").every(([, declarations]) => !declarations.includes("view-transition-name")));
   // 숨긴 요소는 그려지지 않아 이름을 갖지 않는다. hidden 속성이 display 선언에 지지 않아야 한다.
   assert.equal(first("[hidden]"), "display: none !important;");
@@ -188,7 +189,7 @@ test("패널은 자리를 차지하는 상자라 펫·말풍선·입력창 위�
   }
   assert.match(first(".feature-panel"), /^display: grid;/);
   // 고정 말풍선도 펫과 함께 화면 좌표로 배치한다. 손글씨 필기 패드(#134)는 입력 줄 위에 뜨는 대화 상자라 화면 좌표를 쓴다.
-  assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-sidebar", "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".guide-tour", ".guide-spot", ".guide-card", ".handwriting-pad"]);
+  assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-sidebar", "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".guide-tour", ".guide-spot", ".guide-card", ".handwriting-pad", ".screen-loader"]);
 
   // 닫기와 시작 버튼은 손가락으로 누를 만한 높이다.
   assert.equal(value(first(".panel-close"), "min-height"), "44px");
@@ -285,6 +286,8 @@ test("움직임 줄이기 설정은 도형·펫·대기 점·카드 전환의 �
     .flatMap(([selector]) => selector.split(", "));
   assert.ok(moving.includes(".hero-art::before"));
   for (const selector of moving) {
+    // 화면 전환 로딩 화면의 안전장치(boot)는 움직임이 아니라 8초 뒤 층을 걷는 예약이다. 스크립트가 돌지 않는 화면에서 설정과 상관없이 남아야 한다.
+    if (selector === '.screen-loader[data-state="boot"]') continue;
     // 자세·상태 조건이 붙은 선택자(.pet-dock[data-pose="quiet"] .pet-hop)는 마지막 요소 이름으로 찾는다.
     const target = selector.includes("::view-transition-") ? selector.slice(selector.indexOf("::view-transition-")) : selector.split(" ").at(-1);
     assert.ok(stopped.includes(selector) || stopped.includes(target) || (/::view-transition-(old|new|group)/.test(target) && stopped.includes(target.replace(/\([^)]*\)/, "(*)"))), `${selector}의 움직임을 끄는 규칙이 없다`);

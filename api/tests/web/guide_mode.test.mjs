@@ -371,9 +371,9 @@ test("가이드 버튼이나 안내 층이 없는 문서에서는 아무것도 �
 test("안내 층은 화면 전체를 덮고 밝은 자리의 바깥 그림자가 나머지를 어둡게 한다", () => {
   const rule = selector => styles.match(new RegExp(`(?:^|\\n)${selector.replace(/[.[\]"=]/g, "\\$&")} \\{([^}]*)\\}`))?.[1].replace(/\s+/g, " ").trim();
   assert.equal(rule(".guide-tour"), "position: fixed; inset: 0; z-index: 50;");
-  // 다른 층(확인 상자 40, 메뉴 30)보다 위다.
+  // 다른 층(확인 상자 40, 메뉴 30)보다 위다. 안내 층 위에는 화면 전환 로딩 화면(60) 하나만 있다.
   const layers = [...styles.matchAll(/z-index: (\d+)/g)].map(match => Number(match[1]));
-  assert.equal(Math.max(...layers), 50);
+  assert.deepEqual([...new Set(layers)].sort((a, b) => b - a).slice(0, 2), [60, 50]);
   const spot = rule(".guide-spot");
   assert.match(spot, /^position: fixed; top: var\(--guide-spot-top, 0px\); left: var\(--guide-spot-left, 0px\); width: var\(--guide-spot-width, 0px\); height: var\(--guide-spot-height, 0px\);/);
   assert.match(spot, /pointer-events: none;/);

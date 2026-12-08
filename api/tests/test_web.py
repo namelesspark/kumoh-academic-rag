@@ -586,12 +586,14 @@ class TestChatWeb(unittest.TestCase):
 
     def test_screen_requests_exactly_these_images_in_order(self):
         page = parse_page(read_index())
+        # 맨 앞 두 장은 화면 전환 로딩 화면의 로고다(2026-12-09). 로그인 카드와 같은 두 장이라 새로 받는 파일은 없다.
         self.assertEqual(image_addresses(page), [
+            ORIGINAL_LOGO, LIGHT_LOGO,
             "/chat-assets/title-lettering.png", "/chat-assets/techmo-sprite.png",
             ORIGINAL_LOGO, LIGHT_LOGO, LIGHT_LOGO, MAIN_LETTERING, "/chat-assets/techmo-sprite.png",
         ])
-        # 바탕이 투명한 원래 로고는 로그인 카드 한 곳에서만 요청한다(라이트의 밝은 카드용).
-        self.assertEqual(image_addresses(page).count(ORIGINAL_LOGO), 1)
+        # 바탕이 투명한 원래 로고는 밝은 바탕에 놓이는 두 곳, 로딩 화면과 로그인 카드에서만 요청한다.
+        self.assertEqual(image_addresses(page).count(ORIGINAL_LOGO), 2)
         # 그림은 모두 숨긴 그림 자리 바로 안, 맨 앞에 이어서 있다. 로드에 성공해야 스크립트가 자리를 보인다.
         for node in page.elements:
             if node["tag"] == "img":
@@ -623,14 +625,14 @@ class TestChatWeb(unittest.TestCase):
         with patch.object(web_main, "read_prepared_images",
                           return_value={"kumoh-signature-light.png": png}):
             html = call_app(create_app(), "GET", "/", allow_wait=True).text()
-        # 상단 띠와 로그인 카드, 두 자리 모두 같은 지문이 붙는다.
-        self.assertEqual(image_addresses(parse_page(html)).count(f"{LIGHT_LOGO}?v={digest}"), 2)
+        # 로딩 화면과 상단 띠와 로그인 카드, 세 자리 모두 같은 지문이 붙는다.
+        self.assertEqual(image_addresses(parse_page(html)).count(f"{LIGHT_LOGO}?v={digest}"), 3)
         self.assertNotIn(f'"{LIGHT_LOGO}"', html)
-        self.assertEqual(sum("?v=" in src for src in image_addresses(parse_page(html))), 2)
+        self.assertEqual(sum("?v=" in src for src in image_addresses(parse_page(html))), 3)
 
         with patch.object(web_main, "read_prepared_images", return_value={}):
             html = call_app(create_app(), "GET", "/", allow_wait=True).text()
-        self.assertEqual(image_addresses(parse_page(html)).count(LIGHT_LOGO), 2)
+        self.assertEqual(image_addresses(parse_page(html)).count(LIGHT_LOGO), 3)
         self.assertFalse(any("?v=" in src for src in image_addresses(parse_page(html))))
 
     def test_image_fingerprint_depends_on_content_and_leaves_other_addresses(self):
