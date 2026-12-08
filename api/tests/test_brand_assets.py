@@ -1375,8 +1375,9 @@ class TestLightLogo(unittest.TestCase):
 
     def test_constants_match_the_agreed_rule(self):
         self.assertEqual(assets.LIGHT_LOGO_NAME, LIGHT_LOGO_NAME)
-        self.assertEqual((assets.LIGHT_KEEP_SATURATION, assets.LIGHT_KEEP_BLUE_OVER_RED,
-                          assets.LIGHT_ALPHA_GAIN), (0.35, 20, 1.15))
+        self.assertEqual((assets.LIGHT_KEEP_BLUE_OVER_RED, assets.LIGHT_ALPHA_GAIN), (20, 1.15))
+        # 채도로는 거르지 않는다. 공 안의 밝은 반사광이 채도가 낮아 함께 지워졌었다.
+        self.assertFalse(hasattr(assets, "LIGHT_KEEP_SATURATION"))
 
     def test_blue_stays_white_becomes_clear_and_black_becomes_white(self):
         blue, white, black, gray = self.convert(self.BLUE, self.WHITE, self.BLACK, self.GRAY)
@@ -1393,15 +1394,20 @@ class TestLightLogo(unittest.TestCase):
         self.assertEqual(clear, (255, 255, 255, 0))
         self.assertEqual(half_gray, (255, 255, 255, round(128 * min(1, (1 - 64 / 255) * 1.15))))
 
-    def test_only_saturated_blue_keeps_its_color(self):
+    def test_only_blue_well_over_red_keeps_its_color(self):
         red, pale_blue, cyan_edge = self.convert(
             (220, 30, 30, 255),  # 채도는 높지만 파랑이 빨강보다 작다
-            (200, 200, 215, 255),  # 파랑이 크지만 채도가 0.35 이하다
-            (150, 160, 170, 255))  # 채도 0.12, B−R 20: 둘 다 넘지 않는다
+            (200, 200, 215, 255),  # B−R 15: 넘지 않는다
+            (150, 160, 170, 255))  # B−R 20: 딱 20은 넘은 것이 아니다
         for pixel in (red, pale_blue, cyan_edge):
             self.assertEqual(pixel[:3], (255, 255, 255))
-        kept = self.convert((100, 140, 175, 255))[0]  # 채도 0.43, B−R 75
+        kept = self.convert((100, 140, 175, 255))[0]  # B−R 75
         self.assertEqual(kept, (100, 140, 175, 255))
+
+    def test_the_pale_highlight_inside_the_blue_ball_keeps_its_color(self):
+        # 공의 밝은 반사광을 본뜬 가상 값이다. 채도 0.18, B−R 44. 채도로 거르던 때에는 투명해져 어두운 바탕에서 구멍처럼 보였다.
+        highlight = self.convert((206, 234, 250, 255))[0]
+        self.assertEqual(highlight, (206, 234, 250, 255))
 
     def test_logo_without_alpha_and_full_size_logo_are_converted(self):
         _, mode, size, raw = pixels_of(assets.light_logo_png(image_bytes((782, 113))))

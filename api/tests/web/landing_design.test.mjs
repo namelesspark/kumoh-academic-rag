@@ -1145,13 +1145,13 @@ test("기능 카드 여섯 개·패널·질문과 보안 문서 약속을 유지
 
 test("그림 자리는 숨긴 채 시작하며 서버가 준비하는 주소만 읽는다",()=>{
   const images=[...html.matchAll(/<img\b[^>]*>/g)].map(m=>m[0]);
-  // 그림은 모두 그림 자리의 맨 앞에 이어서 놓인다. 화면 전환 로딩 화면과 로그인 카드의 로고 자리만 테마별 그림 두 장을 담는다.
+  // 그림은 모두 그림 자리의 맨 앞에 이어서 놓인다. 로그인 카드의 로고 자리만 테마별 그림 두 장을 담는다.
   const slots=[...html.matchAll(/<\w+[^>]*\bdata-brand-slot\b[^>]*>\s*((?:<img\b[^>]*>\s*)+)/g)];
   const inside=slots.map(m=>[...m[1].matchAll(/<img\b[^>]*>/g)].map(image=>image[0]));
   assert.deepEqual(inside.flat(),images); for(const [slot]of slots)assert.match(slot,/data-brand-slot hidden>/);
   const pairs=slots.filter((_,index)=>inside[index].length>1);
-  assert.equal(pairs.length,2); assert.match(pairs[0][0],/^<span class="screen-loader-logo" data-brand-slot hidden>/); assert.match(pairs[1][0],/^<span class="login-brand" data-brand-slot hidden>/);
-  for(const pair of pairs)assert.deepEqual(inside[slots.indexOf(pair)].map(image=>[/class="([^"]+)"/.exec(image)?.[1],/src="([^"]+)"/.exec(image)[1]]),
+  assert.equal(pairs.length,1); assert.match(pairs[0][0],/^<span class="login-brand" data-brand-slot hidden>/);
+  assert.deepEqual(inside[slots.indexOf(pairs[0])].map(image=>[/class="([^"]+)"/.exec(image)?.[1],/src="([^"]+)"/.exec(image)[1]]),
     [["logo-original","/chat-assets/kumoh-signature.png"],["logo-reversed","/chat-assets/kumoh-signature-light.png"]]);
   const allowed = new Set(["/chat-assets/title-lettering.png", "/chat-assets/main-lettering.png", "/chat-assets/techmo-sprite.png", "/chat-assets/kumoh-signature.png", "/chat-assets/kumoh-signature-light.png"]);
   for (const image of images) assert.ok(allowed.has(/src="([^"]+)"/.exec(image)[1]));

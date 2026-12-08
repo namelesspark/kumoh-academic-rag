@@ -231,23 +231,25 @@ test("안내 글 한 줄만 알림으로 읽히고, 표식 세 개는 장식으�
   assert.match(loaderMarkup, /<p class="screen-loader-text" role="status" aria-live="polite">화면을 준비하고 있어요…<\/p>/);
   assert.equal(loaderMarkup.split('role="status"').length, 2);
   assert.equal(loaderMarkup.split("aria-live=").length, 2);
-  // 층 자체에는 알림 역할을 주지 않는다. status는 바뀔 때 안의 글을 통째로 읽으므로 로고 이름이 함께 읽힌다.
+  // 층 자체에는 알림 역할을 주지 않는다. 읽을 것은 안내 글 한 줄뿐이다.
   assert.doesNotMatch(/^<div[^>]*>/.exec(loaderMarkup)[0], /role=|aria-live=/);
   assert.match(loaderMarkup, /<div class="screen-loader-marks" aria-hidden="true">(?:<span class="screen-loader-mark"><\/span>){3}<\/div>/);
   // 누를 것이 없다. 초점을 받는 요소도 없다.
   assert.doesNotMatch(loaderMarkup, /<button|<a\b|<input|tabindex/);
 });
 
-test("로고는 로그인 카드와 글자 하나까지 같은 공식 그림 두 장이고, 그림 자리는 숨긴 채 시작한다", () => {
-  const slot = /<span class="screen-loader-logo" data-brand-slot hidden>((?:<img\b[^>]*>)+)<\/span>/.exec(loaderMarkup);
-  assert.ok(slot);
+test("로고는 로그인 카드와 같은 공식 그림 두 장을 바탕 그림으로 쓰고, 스크립트를 기다리지 않고 처음부터 보인다", () => {
+  assert.match(loaderMarkup, /<div class="screen-loader-brand" aria-hidden="true"><span class="screen-loader-logo logo-original"><\/span><span class="screen-loader-logo logo-reversed"><\/span><\/div>/);
+  // 그림 요소를 쓰지 않는다. 문서의 그림 요소는 모두 숨긴 채 시작하는 그림 자리 안에 있고 스크립트가 받은 것을 확인한 뒤에만 보이는데,
+  // 로딩 화면은 스크립트보다 먼저 보여야 한다. 바탕 그림은 받지 못해도 깨진 그림 표시가 나오지 않는다.
+  assert.deepEqual(images(loaderMarkup), []);
+  assert.doesNotMatch(loaderMarkup, /data-brand-slot|\shidden[\s>=]/);
+  // 주소는 로그인 카드의 두 그림과 같다.
   const card = /<span class="login-brand" data-brand-slot hidden>((?:<img\b[^>]*>)+)<\/span>/.exec(html);
   assert.ok(card);
-  assert.deepEqual(images(slot[1]), images(card[1]));
-  assert.deepEqual(images(loaderMarkup), [
-    '<img class="logo-original" src="/chat-assets/kumoh-signature.png" alt="국립금오공과대학교" width="782" height="113">',
-    '<img class="logo-reversed" src="/chat-assets/kumoh-signature-light.png" alt="국립금오공과대학교" width="782" height="113">',
-  ]);
+  const cardSources = images(card[1]).map(image => [/class="([^"]+)"/.exec(image)[1], /src="([^"]+)"/.exec(image)[1]]);
+  assert.deepEqual(cardSources, [["logo-original", "/chat-assets/kumoh-signature.png"], ["logo-reversed", "/chat-assets/kumoh-signature-light.png"]]);
+  for (const [name, source] of cardSources) assert.equal(value(first(`.screen-loader-logo.${name}`), "background-image"), `url("${source}")`);
   // 그림을 받지 못했을 때 대신 보일 학교 이름 글자는 두지 않는다. 글은 안내 한 줄뿐이다.
   const texts = [...loaderMarkup.matchAll(/>([^<]+)</g)].map(match => match[1].trim()).filter(Boolean);
   assert.deepEqual(texts, ["화면을 준비하고 있어요…"]);
@@ -528,7 +530,7 @@ test("영어와 중국어 화면에서는 그 언어의 글로 덮는다", async
   for (const lang of ["en", "zh"]) {
     for (const name of ["boot", "main", "login"]) assert.equal(tables[lang][lines.ko[name]], lines[lang][name], `${lang} ${name}`);
   }
-  // 로딩 화면은 고정 문구 번역에서 빼지 않는다. 뺐다면 첫 로딩 글과 로고 이름이 한국어로 남는다.
+  // 로딩 화면은 고정 문구 번역에서 빼지 않는다. 뺐다면 첫 로딩 글이 한국어로 남는다.
   const skip = script.slice(script.indexOf("const staticSkip = ["), script.indexOf('].join(", ")', script.indexOf("const staticSkip = [")));
   assert.doesNotMatch(skip, /screen-loader/);
 });
@@ -678,27 +680,29 @@ test("색은 기존 변수만 쓰고 새 색 값을 적지 않는다", () => {
   assert.doesNotMatch(styles, /--screen-loader/);
 });
 
-test("로고에는 받침·테두리·그림자·필터·움직임을 주지 않고, 비율을 지킨 채 34px(좁은 화면 26px)로 보인다", () => {
+test("로고에는 받침·테두리·그림자·필터·움직임을 주지 않고, 비율을 지킨 채 40px(좁은 화면 30px)로 보인다", () => {
   const logoRules = loaderRules.filter(([selector]) => /screen-loader-(?:logo|brand)/.test(selector));
   assert.deepEqual(logoRules.map(([selector]) => selector), [
-    ".screen-loader-brand", ".screen-loader-logo", ".screen-loader-logo img",
-    ".screen-loader-logo > .logo-original", ".screen-loader-logo > .logo-reversed",
-    ".screen-loader-brand", ".screen-loader-logo img",
+    ".screen-loader-brand", ".screen-loader-logo", ".screen-loader-logo.logo-original", ".screen-loader-logo.logo-reversed",
+    ".screen-loader-brand", ".screen-loader-logo",
   ]);
   for (const [selector, body] of logoRules) {
-    assert.doesNotMatch(body, /background|border|box-shadow|filter|transform|animation|transition|opacity|padding|clip|mask|rotate|scale/, selector);
+    // 바탕에는 공식 그림 한 장만 온다. 색이나 다른 그림을 깔지 않는다.
+    assert.doesNotMatch(body, /background(?!-(?:image|position|size|repeat): )|border|box-shadow|filter|transform|animation|transition|opacity|padding|clip|mask|rotate|scale/, selector);
   }
-  const image = first(".screen-loader-logo img");
-  assert.equal(value(image, "height"), "34px");
-  assert.equal(value(image, "width"), "auto");
-  assert.equal(value(image, "max-width"), "100%");
-  assert.equal(value(image, "object-fit"), "contain");
-  // 테마에 맞는 한 장만 보인다. 로그인 카드와 같은 변수다.
-  assert.equal(first(".screen-loader-logo > .logo-original"), "display: var(--logo-original);");
-  assert.equal(first(".screen-loader-logo > .logo-reversed"), "display: var(--logo-reversed);");
-  // 로고 줄은 높이를 미리 잡아, 그림 자리가 늦게 보여도 아래 줄이 밀리지 않는다.
-  assert.equal(value(first(".screen-loader-brand"), "height"), "34px");
-  assert.match(styles, /@media \(max-width: 680px\) \{\s*\.screen-loader-brand \{ height: 26px; \}\s*\.screen-loader-logo img \{ height: 26px; \}\s*\}/);
+  const logo = first(".screen-loader-logo");
+  assert.equal(value(logo, "height"), "40px");
+  assert.equal(value(logo, "aspect-ratio"), "782 / 113");
+  assert.equal(value(logo, "max-width"), "100%");
+  assert.equal(value(logo, "background-size"), "contain");
+  assert.equal(value(logo, "background-repeat"), "no-repeat");
+  assert.equal(value(logo, "background-position"), "center");
+  // 테마에 맞는 한 장만 보인다(로그인 카드와 같은 변수). 보이지 않는 장은 받지 않는다.
+  assert.equal(first(".screen-loader-logo.logo-original"), 'display: var(--logo-original); background-image: url("/chat-assets/kumoh-signature.png");');
+  assert.equal(first(".screen-loader-logo.logo-reversed"), 'display: var(--logo-reversed); background-image: url("/chat-assets/kumoh-signature-light.png");');
+  // 로고 줄은 높이를 미리 잡아, 그림을 늦게 받아도 아래 줄이 밀리지 않는다.
+  assert.equal(value(first(".screen-loader-brand"), "height"), "40px");
+  assert.match(styles, /@media \(max-width: 680px\) \{\s*\.screen-loader-brand \{ height: 30px; \}\s*\.screen-loader-logo \{ height: 30px; \}\s*\}/);
   // 표식은 로고와 떨어져 있다.
   assert.equal(value(first(".screen-loader-stack"), "gap"), "22px");
 });
@@ -734,8 +738,11 @@ test("걷을 때는 0.2초 흐려지고, 그 시간과 표시 시간이 스크�
 
 test("스크립트가 돌지 않으면 CSS만으로 8초 뒤 층이 보이지 않게 되고, 이 안전장치는 boot 상태에만 걸린다", () => {
   const failsafe = '.screen-loader[data-state="boot"]';
-  assert.equal(first(failsafe), "animation: screen-loader-failsafe .01s linear 8s forwards;");
-  assert.match(styles, /@keyframes screen-loader-failsafe \{ to \{ visibility: hidden; \} \}/);
+  // 지연 없이 10초짜리 한 번이다. 80%(8초)까지 보이고 그 뒤 끝 구간 전체가 hidden이다.
+  // "8초 지연 + 0.01초"는 브라우저의 소수 계산 오차로 진행률이 1에 닿지 못해 숨겨지지 않았다(실제 브라우저에서 확인). 그 꼴로 돌아가지 않는다.
+  assert.equal(first(failsafe), "animation: screen-loader-failsafe 10s linear forwards;");
+  assert.match(styles, /@keyframes screen-loader-failsafe \{ 0%, 80% \{ visibility: visible; \} 80\.1%, 100% \{ visibility: hidden; \} \}/);
+  assert.doesNotMatch(styles, /@keyframes screen-loader-failsafe \{ to \{/);
   // 조건 묶음 밖의 규칙이라 화면 크기나 설정과 상관없이 걸린다.
   assert.equal(depthAt(styles.indexOf(`${failsafe} {`)), 0);
   // 같은 선택자의 규칙은 파일 전체에 이 하나뿐이다. 뒤에서 덮어써 안전장치를 끄는 규칙이 없다.
