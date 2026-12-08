@@ -6,6 +6,12 @@
 // 캠퍼스 안내 목록에서 건물 이름이 글자까지 맞는 것만 골라 준 것이다. 이 파일은 장소를 만들거나 짐작하지 않고,
 // 건물 이름도 번역하지 않는다.
 //
+// 학교 공지(/api/v1/campus-map/notices)도 같은 말풍선에 올린다. 공지가 건물에 붙는다는 것은 그 공지를 올린 부서가
+// 그 건물에 있다는 뜻이다(부서 위치는 서버가 공식 페이지에서 확인한 것이고 근거를 함께 준다). 행사가 그 건물에서
+// 열린다는 뜻이 아니므로 화면 문구도 그렇게 읽히지 않게 쓴다. 부서 위치를 확인하지 못한 공지는 건물에 올리지 않고
+// 지도 아래에 따로 적는다. 공지는 지도·장소와 따로 받아서, 늦거나 받지 못해도 지도와 장소는 그대로 보인다.
+// 공지 제목·글쓴이·분류는 학교가 쓴 한국어 그대로 둔다.
+//
 // 지도 자료(약 52KB)와 그리기 준비는 지도가 화면 가까이 올 때까지 미룬다. 그림은 바뀔 때만 한 장씩 그리고,
 // 지도가 화면 밖에 있거나 탭이 가려지면 멈춘다. WebGL을 쓸 수 없으면 같은 장소를 글 목록으로 보여 준다.
 // 방향키·더하기·빼기·0 키는 지도에 초점이 있을 때만 받고, 휠 확대는 지도에 초점이 있거나 Ctrl을 누른 때만 한다.
@@ -20,11 +26,14 @@
   const controls = find("campus-map-controls"), zoomIn = find("campus-map-zoom-in"), zoomOut = find("campus-map-zoom-out"), resetView = find("campus-map-reset");
   const notice = find("campus-map-notice"), statusLine = find("campus-map-status"), retryButton = find("campus-map-retry");
   const sheet = find("campus-map-sheet"), sheetTitle = find("campus-map-sheet-title"), sheetBody = find("campus-map-sheet-body"), sheetClose = find("campus-map-sheet-close");
-  const listBox = find("campus-map-list");
-  if ([stage, canvas, labelsBox, controls, zoomIn, zoomOut, resetView, notice, statusLine, retryButton, sheet, sheetTitle, sheetBody, sheetClose, listBox].some(node => !node)) return;
+  const listBox = find("campus-map-list"), title = find("campus-map-title"), newsBox = find("campus-map-news");
+  if ([stage, canvas, labelsBox, controls, zoomIn, zoomOut, resetView, notice, statusLine, retryButton, sheet, sheetTitle, sheetBody, sheetClose, listBox, title, newsBox].some(node => !node)) return;
 
   const mapSrc = root.getAttribute("data-map-src") || "/chat-assets/campus-map-data.json";
-  const placesSrc = "/api/v1/campus-map";
+  const placesSrc = "/api/v1/campus-map", noticesSrc = "/api/v1/campus-map/notices";
+  // 공지와 게시판 링크는 학교 누리집 주소만 받는다. 공지를 받지 못했을 때 대신 보일 공식 게시판 주소는
+  // index.html(#campus-map-news의 data-board-src)에 있고, 이 파일에는 주소를 적지 않는다.
+  const SCHOOL_HOST = "www.kumoh.ac.kr";
 
   // ----- 문구 -----
   // 화면 문구는 chat.js의 사전(t)을 쓴다. 건물·장소 이름과 설명은 서버가 준 한국어 그대로 둔다.
@@ -58,6 +67,7 @@
       return false;
     }
   }
+  const schoolUrl = value => safeUrl(value) && value.startsWith(`https://${SCHOOL_HOST}/`);
   function isDate(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const date = new Date(`${value}T00:00:00Z`);
@@ -68,6 +78,22 @@
     const month = say("1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월").split(" ")[date.getUTCMonth()];
     return say("{year}년 {month}", { year: date.getUTCFullYear(), month: say("{month} {day}일", { month, day: date.getUTCDate() }) });
   }
+  // 받은 시각(시간대가 붙은 ISO 8601)을 읽는다. 공지 날짜가 한국 날짜이므로 보는 곳이 어디든 한국 시간(UTC+9)으로 적는다.
+  function readTime(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) return null;
+    const time = new Date(value.replace(/(\.\d{3})\d+/, "$1")).getTime();
+    if (!Number.isFinite(time)) return null;
+    const korea = new Date(time + 9 * 3600000).toISOString();
+    return { iso: value, date: korea.slice(0, 10), clock: korea.slice(11, 16) };
+  }
+  // 새 탭으로 여는 링크. 낭독기에는 무엇의 링크인지와 새 탭에서 열린다는 것을 함께 읽어 준다.
+  function outLink(link, url, context) {
+    link.setAttribute("href", url);
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener noreferrer");
+    link.append(make("span", "sr-only", say(" ({context}, 새 탭에서 열림)", { context })));
+    return link;
+  }
   // 캠퍼스 안내 패널과 같은 모양이다. 출처 제목이 링크이고 그 뒤에 확인일이 붙는다. 확인일이 없는 출처는 링크로 만들지 않는다.
   function sourcesBox(sources) {
     const box = make("div", "sources");
@@ -75,14 +101,8 @@
       if (!source || !filled(source.title)) continue;
       const line = make("p", "hint");
       const checked = isDate(source.checked_on);
-      if (checked && safeUrl(source.url)) {
-        const link = dataNode("a", "source-link", source.title);
-        link.setAttribute("href", source.url);
-        link.setAttribute("target", "_blank");
-        link.setAttribute("rel", "noopener noreferrer");
-        link.append(make("span", "sr-only", say(" ({context}, 새 탭에서 열림)", { context: say("출처") })));
-        line.append(link);
-      } else line.append(dataNode("span", null, source.title));
+      if (checked && safeUrl(source.url)) line.append(outLink(dataNode("a", "source-link", source.title), source.url, say("출처")));
+      else line.append(dataNode("span", null, source.title));
       if (checked) {
         const time = make("time", null, dateLabel(source.checked_on));
         time.setAttribute("datetime", source.checked_on);
@@ -107,6 +127,45 @@
   }
   const recheckLine = () => make("p", "hint", say("공식 페이지에서 다시 확인해 주세요."));
 
+  // ----- 공지 -----
+  // 공지 한 건: 제목이 학교 공지 글로 가는 링크이고, 그 아래에 게시판 · 분류 · 글쓴이 · 올린 날이 온다.
+  // 게시판 맨 위에 고정된 공지는 표시를 붙인다. brief는 건물을 확인하지 못한 공지의 짧은 줄이다(게시판 · 글쓴이 · 올린 날).
+  function noticeItem(item, brief = false) {
+    const row = make("li", "campus-map-post"), meta = make("p", "campus-map-post-meta");
+    if (item.sticky && !brief) meta.append(make("span", "campus-map-post-sticky", say("상단 고정")));
+    const posted = make("time", null, dateLabel(item.posted_on));
+    posted.setAttribute("datetime", item.posted_on);
+    const parts = [item.board, brief ? null : item.category, item.writer].filter(filled).map(text => dataNode("span", null, text));
+    [...parts, posted].forEach((part, index) => meta.append(...(index ? [make("span", null, " · "), part] : [part])));
+    row.append(outLink(dataNode("a", "campus-map-post-link", item.title), item.url, say("학교 공지")), meta);
+    return row;
+  }
+  // 공지를 올린 부서마다 한 칸이다. 칸의 제목이 부서 이름이고, 그 부서의 공지, 부서 위치, 위치를 확인한 출처가 차례로 온다.
+  // 칸의 순서는 그 부서의 가장 새 공지 순서이고, 칸 안의 공지 순서는 서버가 준 그대로(새 공지가 먼저)다.
+  function officeCards(building, notices, headingTag) {
+    const groups = new Map();
+    for (const item of notices) {
+      const key = JSON.stringify([item.office.label, item.office.room]);
+      (groups.get(key) ?? groups.set(key, { office: item.office, items: [] }).get(key)).items.push(item);
+    }
+    return [...groups.values()].map(({ office, items }) => {
+      const card = make("article", "campus-map-office"), list = make("ul", "campus-map-posts"), where = make("p", "campus-map-place-field");
+      list.append(...items.map(item => noticeItem(item)));
+      where.append(make("span", "campus-map-place-label", say("부서 위치")), make("span", null, " · "), dataNode("span", null, filled(office.room) ? office.room : building));
+      card.append(dataNode(headingTag, "campus-map-office-name", office.label), list, where, sourcesBox(office.sources));
+      return card;
+    });
+  }
+  // 건물 하나에 붙은 것. 공지가 있으면 「공지」 묶음이 먼저 오고 그 뒤에 「장소 안내」가 온다. 공지가 없는 건물은 장소 칸만 놓는다.
+  function spotParts(spot, headingTag, cardTag) {
+    if (!spot.notices.length) return spot.places.map(place => placeCard(place, headingTag));
+    const part = make("section", "campus-map-part"), cards = make("div", "campus-map-offices");
+    cards.append(...officeCards(spot.building, spot.notices, cardTag));
+    part.append(make(headingTag, "campus-map-part-name", say("공지")), make("p", "hint", say("이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요.")), cards);
+    if (!spot.places.length) return [part];
+    return [part, make(headingTag, "campus-map-part-name", say("장소 안내")), ...spot.places.map(place => placeCard(place, cardTag))];
+  }
+
   // 서버 응답에서 말풍선에 쓸 것만 확인해 꺼낸다. 모양이 다르면 그리지 않고 실패로 다룬다.
   function readPins(result) {
     if (!result || !Array.isArray(result.pins)) throw new Error("format");
@@ -117,6 +176,34 @@
       }
       return { building: pin.building, places: pin.places };
     });
+  }
+  // 학교 공지 응답에서 화면에 쓸 것만 확인해 꺼낸다. 모양이 다르거나 공지·게시판 주소 하나라도 학교 누리집 주소가 아니면
+  // 그 응답에서는 아무것도 그리지 않고 받지 못한 것으로 다룬다. 건물에 붙은 공지에는 올린 부서와 그 위치의 출처 목록이 있어야 한다.
+  function readNotices(result) {
+    if (!["ok", "stale", "unavailable"].includes(result?.status) || ![result.boards, result.pins, result.unpinned].every(Array.isArray) || !result.boards.length) throw new Error("format");
+    const boards = result.boards.map(board => {
+      if (!board || !filled(board.key) || !filled(board.title) || !schoolUrl(board.url)) throw new Error("format");
+      return { key: board.key, title: board.title, url: board.url };
+    });
+    if (result.status === "unavailable") return { status: "unavailable", at: null, boards, pins: [], unpinned: [] };
+    const at = readTime(result.fetched_at), boardTitle = new Map(boards.map(board => [board.key, board.title]));
+    if (!at) throw new Error("format");
+    const read = item => {
+      if (!item || !filled(item.id) || !filled(item.title) || !schoolUrl(item.url) || !boardTitle.has(item.board) || !isDate(item.posted_on) ||
+          typeof item.writer !== "string" || !(item.category == null || typeof item.category === "string") || typeof item.sticky !== "boolean") throw new Error("format");
+      return { id: item.id, title: item.title, url: item.url, board: boardTitle.get(item.board), category: item.category ?? null, writer: item.writer, posted_on: item.posted_on, sticky: item.sticky };
+    };
+    const byBuilding = new Map();
+    for (const pin of result.pins) {
+      if (!pin || !filled(pin.building) || !Array.isArray(pin.notices) || !pin.notices.length) throw new Error("format");
+      const list = byBuilding.get(pin.building) ?? byBuilding.set(pin.building, []).get(pin.building);
+      for (const item of pin.notices) {
+        const office = item?.office;
+        if (!office || !filled(office.label) || !(office.room == null || typeof office.room === "string") || !Array.isArray(office.sources)) throw new Error("format");
+        list.push({ ...read(item), office: { label: office.label, room: office.room ?? null, sources: office.sources } });
+      }
+    }
+    return { status: result.status, at, boards, pins: [...byBuilding].map(([building, notices]) => ({ building, notices })), unpinned: result.unpinned.map(read) };
   }
   function readMap(result) {
     const e = result?.elev;
@@ -373,6 +460,8 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   let onScreen = false, frame = null, dirty = false, lastTime = null, cssW = 1, cssH = 1, mvp = null;
   let home = null, touched = false, intro = null, tween = null, selected = -1, openLabel = null, labelsStale = true;
   let statusNow = null, obstacles = [];
+  // 학교 공지. newsState: idle(아직 안 받음) → loading → ready(news에 받은 것이 있다) | failed(받지 못했거나 모양이 다름)
+  let news = null, newsState = "idle", labelsFrom = null, unpinnedBox = null;
   const camera = { az: 0.5, pol: 0.82, dist: 1500, target: [0, 0, 0] };
   const labels = [];
 
@@ -557,27 +646,42 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   }
 
   // ----- 건물 위 말풍선과 이름표 -----
-  // 말풍선은 장소가 붙은 건물에만 뜨는 버튼이다. 이름표는 가까이 봤을 때 나머지 건물 이름을 보여 주는 글자이고 낭독기에는 숨긴다.
+  // 건물마다 붙일 것을 모은다. 공지가 붙은 건물이 서버가 준 순서로 먼저 오고, 그 뒤에 장소만 있는 건물이 온다.
+  function spots() {
+    const byName = new Map();
+    const spot = building => byName.get(building) ?? byName.set(building, { building, notices: [], places: [] }).get(building);
+    for (const pin of news?.pins ?? []) spot(pin.building).notices = pin.notices;
+    for (const pin of pins ?? []) spot(pin.building).places = pin.places;
+    return [...byName.values()];
+  }
+  // 말풍선은 공지나 장소가 붙은 건물에만 뜨는 버튼이다. 이름표는 가까이 봤을 때 나머지 건물 이름을 보여 주는 글자이고 낭독기에는 숨긴다.
   function buildLabels() {
     labelsBox.replaceChildren();
     labels.length = 0;
+    labelsFrom = pins;
     const byName = new Map(scene.anchors.map(anchor => [anchor.name, anchor]));
-    const pinned = new Set();
-    for (const pin of pins ?? []) {
-      const anchor = byName.get(pin.building);
-      if (!anchor) continue; // 지도 자료에 없는 건물 이름이면 말풍선을 만들지 않는다
-      pinned.add(anchor.name);
-      const el = make("button", "campus-map-bubble off");
+    // 지도 자료에 없는 건물 이름이면 말풍선을 만들지 않는다.
+    const shown = spots().filter(spot => byName.has(spot.building));
+    // 공지가 지도에 하나라도 있으면, 장소만 있는 건물의 말풍선은 점과 숫자를 테두리만 그려(quiet) 공지가 있는 건물과 구별한다.
+    const noticeMap = shown.some(spot => spot.notices.length);
+    for (const pin of shown) {
+      const anchor = byName.get(pin.building), quiet = noticeMap && !pin.notices.length;
+      const el = make("button", quiet ? "campus-map-bubble quiet off" : "campus-map-bubble off");
       el.type = "button";
       el.setAttribute("aria-expanded", "false");
       el.setAttribute("aria-controls", "campus-map-sheet");
-      const count = make("span", "campus-map-bubble-count"), stem = make("span", "campus-map-bubble-stem"), point = make("span", "campus-map-bubble-point");
-      el.append(make("span", "campus-map-bubble-dot"), dataNode("span", "campus-map-bubble-name", pin.building), count, make("span", "campus-map-bubble-n", String(pin.places.length)), stem, point);
-      const label = { kind: "bubble", anchor, pin, el, count, stem, point, state: "off", w: 0, h: 0 };
+      const posts = pin.notices.length ? make("span", "campus-map-bubble-news") : null, count = pin.places.length ? make("span", "campus-map-bubble-count") : null;
+      const stem = make("span", "campus-map-bubble-stem"), point = make("span", "campus-map-bubble-point");
+      // 숫자만 남는 좁은 화면과 핀에서는 공지가 있으면 공지 수를, 없으면 장소 수를 적는다.
+      el.append(make("span", "campus-map-bubble-dot"), dataNode("span", "campus-map-bubble-name", pin.building),
+        ...[posts, posts && count ? make("span", "campus-map-bubble-sep", "·") : null, count].filter(Boolean),
+        make("span", "campus-map-bubble-n", String(pin.notices.length || pin.places.length)), stem, point);
+      const label = { kind: "bubble", anchor, pin, el, posts, count, stem, point, state: "off", w: 0, h: 0 };
       el.addEventListener("click", () => (openLabel === label ? closeSheet(true) : openSheet(label)));
       labelsBox.append(el);
       labels.push(label);
     }
+    const pinned = new Set(shown.map(spot => spot.building));
     for (const anchor of scene.anchors) {
       if (pinned.has(anchor.name) || anchor.small) continue;
       const el = dataNode("span", "campus-map-name off", anchor.name);
@@ -590,9 +694,12 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   function wordLabels() {
     for (const label of labels) {
       if (label.kind !== "bubble") continue;
-      const values = { building: label.pin.building, count: label.pin.places.length };
-      label.count.textContent = say("안내 {count}곳", values);
-      label.el.setAttribute("aria-label", say("{building}, 장소 안내 {count}곳", values));
+      const values = { building: label.pin.building, notices: label.pin.notices.length, count: label.pin.places.length };
+      if (label.posts) label.posts.textContent = say("공지 {notices}건", values);
+      if (label.count) label.count.textContent = say("안내 {count}곳", values);
+      if (!label.posts) label.el.setAttribute("aria-label", say("{building}, 장소 안내 {count}곳", values));
+      else if (label.count) label.el.setAttribute("aria-label", say("{building}, 공지 {notices}건, 장소 안내 {count}곳", values));
+      else label.el.setAttribute("aria-label", say("{building}, 공지 {notices}건", values));
     }
     labelsStale = true;
   }
@@ -680,9 +787,9 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
       const x = (c[0] / c[3] * 0.5 + 0.5) * cssW, y = (1 - (c[1] / c[3] * 0.5 + 0.5)) * cssH;
       return { label, depth: c[3], x, y, inView: c[3] > 0 && x > 8 && x < cssW - 8 && y > 8 && y < cssH + 24 };
     });
-    // 자리를 고르는 순서: 고른 건물, 장소가 많은 건물, 가까운 건물.
-    const places = label => label.pin?.places.length ?? 0;
-    items.sort((p, q) => (q.label.anchor.id === selected) - (p.label.anchor.id === selected) || places(q.label) - places(p.label) || p.depth - q.depth);
+    // 자리를 고르는 순서: 고른 건물, 공지가 많은 건물, 장소가 많은 건물, 가까운 건물.
+    const posts = label => label.pin?.notices.length ?? 0, places = label => label.pin?.places.length ?? 0;
+    items.sort((p, q) => (q.label.anchor.id === selected) - (p.label.anchor.id === selected) || posts(q.label) - posts(p.label) || places(q.label) - places(p.label) || p.depth - q.depth);
     const spots = arrange(items);
     // 자리는 CSS 변수로만 넘긴다(--map-x, --map-y, --map-w, --map-h). 모양은 campus-map.css가 정한다.
     const put = (node, values) => { for (const [name, value] of Object.entries(values)) node.style.setProperty(`--map-${name}`, `${value.toFixed(1)}px`); };
@@ -703,12 +810,12 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     }
   }
 
-  // ----- 장소 안내 (말풍선을 누르면 지도 아래에 열린다) -----
+  // ----- 건물 안내 (말풍선을 누르면 지도 아래에 열린다. 공지가 먼저, 그 다음이 장소 안내다) -----
   function drawSheet() {
     const { pin } = openLabel;
     sheetTitle.textContent = pin.building;
     if (koreanScreen()) sheetTitle.removeAttribute("lang"); else sheetTitle.setAttribute("lang", "ko");
-    sheetBody.replaceChildren(...pin.places.map(place => placeCard(place, "h5")), recheckLine());
+    sheetBody.replaceChildren(...spotParts(pin, "h5", "h6"), recheckLine());
   }
   function openSheet(label) {
     stopIntro();
@@ -744,12 +851,15 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   });
 
   // ----- 글 목록 (WebGL을 쓸 수 없을 때) -----
+  // 건물 하나가 한 묶음이고, 그 안에 말풍선을 눌렀을 때와 같은 내용(공지, 장소 안내)이 놓인다. 적을 것이 없으면 자리를 숨긴다.
   function drawList() {
-    listBox.replaceChildren(...pins.map(pin => {
+    const groups = spots().map(spot => {
       const group = make("section", "campus-map-group");
-      group.append(dataNode("h4", "campus-map-group-name", pin.building), ...pin.places.map(place => placeCard(place, "h5")));
+      group.append(dataNode("h4", "campus-map-group-name", spot.building), ...spotParts(spot, "h5", "h6"));
       return group;
-    }), recheckLine());
+    });
+    listBox.replaceChildren(...groups, ...(groups.length ? [recheckLine()] : []));
+    listBox.hidden = !groups.length;
   }
   function showList() {
     pause();
@@ -757,8 +867,68 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     setMode("list");
     stage.hidden = true;
     drawList();
-    listBox.hidden = false;
     showStatus("이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요.");
+  }
+
+  // ----- 지도 아래의 공지 줄 -----
+  // 지도에서는 지도에 있는 건물의 공지만, 글 목록에서는 건물에 붙은 공지 모두를 표시한 것으로 센다. 지도에 건물이 없어
+  // 말풍선을 세우지 못한 공지는 건물을 확인하지 못한 공지와 함께 아래 목록(rest)에 적어, 받은 공지가 말없이 빠지지 않게 한다.
+  function newsView() {
+    const onMap = mode === "map" && scene ? new Set(scene.anchors.map(anchor => anchor.name)) : null;
+    const shown = [], rest = [];
+    for (const pin of news?.pins ?? []) (onMap && !onMap.has(pin.building) ? rest : shown).push(...pin.notices);
+    rest.push(...(news?.unpinned ?? []));
+    const count = list => new Set(list.map(item => item.id)).size;
+    return { pinned: count(shown), total: count([...shown, ...rest]), rest };
+  }
+  // 공식 게시판 링크 한 줄. 앞에 놓을 글(lead)과 링크들이 한 줄에 놓이고, 좁으면 다음 줄로 넘어간다.
+  function boardRow(lead, boards) {
+    const row = make("p", "campus-map-news-row");
+    row.append(lead);
+    if (boards) row.append(...boards.map(board => outLink(dataNode("a", "source-link", board.title), board.url, say("학교 공지 게시판"))));
+    else {
+      // 응답을 받지 못해 게시판 목록이 없으면 index.html에 적어 둔 공식 공지 게시판 하나만 잇는다.
+      const url = newsBox.getAttribute("data-board-src");
+      if (schoolUrl(url)) row.append(outLink(make("a", "source-link", say("학교 공지 게시판")), url, say("학교 홈페이지")));
+    }
+    return row;
+  }
+  function drawNews() {
+    const view = newsView();
+    // 건물에 붙은 공지가 하나라도 있을 때만 「공지 지도」라고 부른다.
+    title.textContent = view.pinned > 0 ? say("공지 지도") : say("캠퍼스 지도");
+    if (newsState === "idle") { newsBox.replaceChildren(); newsBox.hidden = true; return; }
+    // 받는 중에는 앞서 보이던 줄을 그대로 둔다(다시 시도하는 동안의 "불러오지 못했어요" 줄).
+    if (newsState === "loading") return;
+    // 접어 둔 목록을 펼쳐 둔 채 언어를 바꾸거나 다시 그려도 펼친 상태를 지킨다.
+    const wasOpen = unpinnedBox?.open === true;
+    unpinnedBox = null;
+    if (!news || news.status === "unavailable" || view.total === 0) {
+      const lead = news && news.status !== "unavailable" ? say("지금 지도에 표시할 학교 공지가 없어요.") : say("학교 공지를 불러오지 못했어요.");
+      newsBox.replaceChildren(boardRow(make("span", "campus-map-news-lead", lead), news?.boards ?? null));
+      newsBox.hidden = false;
+      return;
+    }
+    const line = make("p", "campus-map-news-line"), [before, after] = say("{time} 기준").split("{time}");
+    const fetched = make("time", null, `${dateLabel(news.at.date)} ${news.at.clock}`);
+    fetched.setAttribute("datetime", news.at.iso);
+    line.append(make("span", null, view.pinned > 0
+      ? say("학교 공지 {total}건 가운데 {pinned}건을 올린 부서의 건물에 표시했어요", view)
+      : say("학교 공지 {total}건은 올린 부서의 건물을 확인하지 못해 지도에 표시하지 않았어요", view)),
+    make("span", null, ` · ${before ?? ""}`), fetched, make("span", null, after ?? ""));
+    const parts = [line];
+    if (news.status === "stale") parts.push(make("p", "hint", say("학교 홈페이지에 연결하지 못해 앞서 받아 둔 목록을 보여 드려요.")));
+    parts.push(boardRow(make("span", "campus-map-place-label", say("출처")), news.boards));
+    if (view.rest.length) {
+      unpinnedBox = make("details", "campus-map-unpinned");
+      const list = make("ul", "campus-map-posts");
+      list.append(...view.rest.map(item => noticeItem(item, true)));
+      unpinnedBox.append(make("summary", null, say("건물을 확인하지 못한 공지 {count}건", { count: view.rest.length })), list);
+      unpinnedBox.open = wasOpen;
+      parts.push(unpinnedBox);
+    }
+    newsBox.replaceChildren(...parts);
+    newsBox.hidden = false;
   }
 
   // ----- 조작 -----
@@ -837,6 +1007,8 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     fitHome();
     buildLabels();
     setMode("map");
+    // 지도를 그리기 전에 적어 둔 글 목록(지도와 장소를 둘 다 받지 못했을 때의 공지 목록)은 치운다.
+    listBox.replaceChildren(); listBox.hidden = true;
     // 처음 한 번, 살짝 돌면서 자리를 잡는다. 동작 줄이기에서는 바로 제자리에 놓는다.
     if (reduced()) { intro = null; goHome(); } else { intro = { t: 0 }; introPose(0); }
     invalidate();
@@ -847,34 +1019,50 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     return response.json();
   }
   // 지도 자료와 장소를 함께 받는다. 이미 받은 쪽은 다시 받지 않는다(다시 시도는 실패한 쪽만 받는다).
+  // 학교 공지도 같은 때에 받기 시작하지만 기다리지 않는다. 공지가 늦거나 실패해도 지도와 장소는 제때 보인다.
   async function load() {
     if (loading) return;
     loading = true;
     if (mode !== "map") setMode("loading");
     showStatus("지도를 불러오는 중이에요…");
-    const [mapResult, pinResult] = await Promise.allSettled([
+    const both = Promise.allSettled([
       mapData ?? loadJson(mapSrc).then(readMap),
       pins ?? loadJson(placesSrc).then(readPins),
     ]);
+    void loadNotices();
+    const [mapResult, pinResult] = await both;
     if (mapResult.status === "fulfilled") mapData = mapResult.value;
     if (pinResult.status === "fulfilled") pins = pinResult.value;
     loading = false;
     settle();
   }
-  // 받은 것으로 무엇을 보일지 정한다. 지도를 그릴 수 있으면 지도, 못 그리면 같은 장소의 글 목록이다.
+  // 학교 공지를 한 번 받는다. 받지 못했으면 다음 다시 시도 때 함께 다시 받는다.
+  async function loadNotices() {
+    if (newsState === "loading" || newsState === "ready") return;
+    newsState = "loading";
+    try { news = readNotices(await loadJson(noticesSrc)); newsState = "ready"; } catch { news = null; newsState = "failed"; }
+    // 건물에 붙일 공지가 있을 때만 말풍선과 글 목록을 다시 만든다. 없으면 지도는 받기 전 그대로다.
+    if (news?.pins.length) {
+      if (mode === "map") relabel();
+      else if (mode === "list" || mode === "failed") drawList();
+    }
+    drawNews();
+  }
+  // 받은 것으로 무엇을 보일지 정한다. 지도를 그릴 수 있으면 지도, 못 그리면 같은 내용의 글 목록이다.
   function settle() {
     if (mode !== "map" && mapData && !mapFailed) {
       const rect = canvas.getBoundingClientRect();
       // 받는 사이 채팅 화면으로 바뀌어 지도가 문서에서 빠져 있으면, 첫 화면으로 돌아왔을 때 이어서 시작한다.
       if (!(rect.width > 0 && rect.height > 0)) { waitingForSize = true; return; }
       try { startMap(); } catch { mapFailed = true; gl = null; glParts = null; scene = null; }
-    } else if (mode === "map" && pins && !labels.some(label => label.kind === "bubble")) buildLabels();
+    } else if (mode === "map" && pins !== labelsFrom) relabel(); // 다시 시도로 장소를 새로 받았다
     waitingForSize = false;
     if (mode === "map") {
       if (pins) showStatus(null); else showStatus("장소 안내를 불러오지 못했어요.", load);
       invalidate();
     } else if (pins) showList();
-    else { setMode("failed"); showStatus("지도를 불러오지 못했어요.", load); }
+    else { setMode("failed"); showStatus("지도를 불러오지 못했어요.", load); drawList(); }
+    drawNews();
   }
 
   // 색 테마와 화면 언어가 바뀌면 다시 그린다. 테마는 chat.js가 <html data-theme>에 적는다.
@@ -890,23 +1078,31 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   function showFallback() {
     pause();
     mapFailed = true; gl = null; glParts = null; scene = null;
-    if (pins) showList(); else { closeSheet(false); setMode("failed"); stage.hidden = true; showStatus("지도를 불러오지 못했어요."); }
+    if (pins) showList(); else { closeSheet(false); setMode("failed"); stage.hidden = true; showStatus("지도를 불러오지 못했어요."); drawList(); }
+    drawNews();
   }
   function reword() {
     if (statusNow) statusLine.textContent = say(statusNow.message);
-    if (mode === "map") {
-      buildLabelsKeepingOpen();
-      if (openLabel) drawSheet();
-      invalidate();
-    } else if (mode === "list") drawList();
+    if (mode === "map") relabel();
+    else if (mode === "list" || mode === "failed") drawList();
+    drawNews();
   }
-  // 언어가 바뀌면 말풍선을 새로 만든다. 열려 있던 장소 안내는 같은 건물의 새 말풍선에 다시 잇는다.
+  // 언어가 바뀌거나 장소·공지를 새로 받으면 말풍선을 새로 만들고, 열려 있던 건물 안내도 다시 쓴다.
+  function relabel() {
+    buildLabelsKeepingOpen();
+    if (openLabel) drawSheet();
+    invalidate();
+  }
+  // 열려 있던 건물 안내는 같은 건물의 새 말풍선에 다시 잇고, 말풍선에 있던 초점도 새 말풍선으로 옮긴다.
   function buildLabelsKeepingOpen() {
+    const bubbleOf = name => (name === null ? null : labels.find(label => label.kind === "bubble" && label.pin.building === name) ?? null);
     const openName = openLabel?.pin.building ?? null;
+    const focusName = labels.find(label => label.kind === "bubble" && label.el === doc.activeElement)?.pin.building ?? null;
     buildLabels();
-    openLabel = openName === null ? null : labels.find(label => label.kind === "bubble" && label.pin.building === openName) ?? null;
+    openLabel = bubbleOf(openName);
     if (openLabel) openLabel.el.setAttribute("aria-expanded", "true");
     else if (openName !== null) { selected = -1; sheet.hidden = true; sheetBody.replaceChildren(); }
+    bubbleOf(focusName)?.el.focus();
   }
   if (typeof onLangChange === "function") onLangChange(reword);
 
@@ -943,6 +1139,7 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   // 지도 묶음은 숨긴 채 시작한다(index.html). 이 스크립트가 돌아야 보인다.
   root.hidden = false;
   setMode("idle");
+  drawNews(); // 제목을 지금 언어로 적는다. 공지를 받기 전이라 「캠퍼스 지도」다.
   const seen = showing => {
     onScreen = showing;
     if (!showing) { pause(); return; }
