@@ -74,7 +74,9 @@
 }
 .campus-map-bubble::before { content: ""; position: absolute; inset: -5px; border-radius: inherit; }
 .campus-map-bubble:hover { background: var(--tint); }
-.campus-map-bubble:is(:hover, :focus-visible, .selected) { z-index: 1; }
+/* 핀끼리 겹칠 때는 공지가 있는 건물의 핀이 장소만 있는 건물(.quiet)의 핀 위에 온다. 가리키거나 고른 말풍선이 가장 위다. */
+.campus-map-bubble:not(.quiet) { z-index: 1; }
+.campus-map-bubble:is(:hover, :focus-visible, .selected) { z-index: 2; }
 .campus-map-bubble-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
 .campus-map-bubble-count, .campus-map-bubble-sep { color: var(--muted); font-size: 13px; font-weight: 600; }
 .campus-map-bubble-news { color: var(--accent); font-size: 13px; }
@@ -229,6 +231,8 @@
 .campus-map-place-field { color: var(--muted); }
 .campus-map-place-label { font-weight: 700; }
 .campus-map-place .sources { margin-top: 2px; }
+/* 좁은 칸에서 확인일이 날짜 가운데에서 끊기지 않게 한다("12월" 다음 줄에 "8일"만 남지 않는다). */
+.campus-map .sources time { white-space: nowrap; }
 .campus-map .hint { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
 .campus-map-sheet-body > .hint, .campus-map-list > .hint { grid-column: 1 / -1; }
 
