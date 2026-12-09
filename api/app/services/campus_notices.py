@@ -10,6 +10,14 @@
 3. 붙이기: 공지를 올린 부서가 어느 건물에 있는지 공식 페이지에서 확인해 둔 표(`OFFICE_RULES`)에
    맞는 공지만 그 건물에 붙인다. 표에 없는 부서의 공지는 건물에 올리지 않는다(`unpinned`).
 
+4. 대신 읽은 목록 쓰기(2026-12-09): 운영 서버는 해외에 있어 학교 사이트에 연결되지 않는다
+   (싱가포르의 서버와 미국의 GitHub Actions 실행기 모두 연결 단계에서 시간 초과). 그래서 한국에 있는
+   컴퓨터가 이 파일의 읽기 코드로 게시판을 읽어 저장소의 `notice-data` 브랜치에 목록을 올려 두고
+   (`api/scripts/publish_campus_notices.py`), 서버는 그 목록을 먼저 본다. 올려 둔 목록이 두 시간 안에
+   읽은 것이면 그대로 쓰고 학교 사이트에는 요청하지 않는다. 더 오래됐으면 학교 사이트를 직접 읽어 보고,
+   그것도 안 되면 올려 둔 목록을 "이전 목록"이라고 밝히고 돌려준다. 올려 둔 목록도 직접 읽은 것과 같은
+   규칙으로 다시 확인하고, 하나라도 맞지 않으면 통째로 버린다.
+
 붙이는 기준은 게시판에 적힌 글자와 표의 글자가 같은지뿐이다. 제목이나 부서 이름의 뜻으로 건물을
 짐작하지 않는다. 건물에 붙었다는 것은 "올린 부서가 그 건물에 있다"는 뜻이지, 행사가 그 건물에서
 열린다는 뜻이 아니다.
@@ -23,6 +31,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import time
@@ -354,13 +363,13 @@ class NoticeFetchError(Exception):
     """게시판 쪽을 받지 못했거나, 받은 것이 게시판 목록이 아니다."""
 
 
-async def fetch_board_page(url: str) -> str:
-    """게시판 목록 쪽 하나를 받아 글자로 돌려준다. 다른 주소로 넘기는 응답은 따라가지 않는다."""
+async def _fetch_text(url: str, accept: str, max_bytes: int) -> str:
+    """주소 하나를 받아 글자로 돌려준다. 다른 주소로 넘기는 응답은 따라가지 않고, 정한 크기를 넘으면 버린다."""
 
-    import httpx  # 실제 전송에서만 불러온다. 테스트는 이 함수 자리에 가짜를 끼운다.
+    import httpx  # 실제 전송에서만 불러온다. 테스트는 전송 함수 자리에 가짜를 끼운다.
 
     timeout = httpx.Timeout(READ_TIMEOUT_SECONDS, connect=CONNECT_TIMEOUT_SECONDS)
-    headers = {"User-Agent": USER_AGENT, "Accept": "text/html", "Accept-Language": "ko"}
+    headers = {"User-Agent": USER_AGENT, "Accept": accept, "Accept-Language": "ko"}
     body = bytearray()
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, headers=headers) as client:
         async with client.stream("GET", url) as reply:
@@ -368,10 +377,129 @@ async def fetch_board_page(url: str) -> str:
                 raise NoticeFetchError(f"status {reply.status_code}")
             async for chunk in reply.aiter_bytes():
                 body.extend(chunk)
-                if len(body) > MAX_PAGE_BYTES:
+                if len(body) > max_bytes:
                     raise NoticeFetchError("page too large")
 
     return body.decode("utf-8", errors="replace")
+
+
+async def fetch_board_page(url: str) -> str:
+    """게시판 목록 쪽 하나를 받아 글자로 돌려준다."""
+
+    return await _fetch_text(url, "text/html", MAX_PAGE_BYTES)
+
+
+# ---------------------------------------------------------------------------
+# 대신 읽어 올려 둔 목록
+# ---------------------------------------------------------------------------
+
+# 한국에 있는 컴퓨터가 올려 두는 목록의 주소. 이 저장소의 `notice-data` 브랜치에 있는 파일 하나다.
+RELAY_URL = "https://raw.githubusercontent.com/namelesspark/kumoh-academic-rag/notice-data/campus-notices.json"
+RELAY_VERSION = 1
+MAX_RELAY_BYTES = 300_000
+# 학교 사이트에서 읽은 지 이 시간이 안 된 목록은 방금 읽은 것으로 친다. 올리는 쪽은 30분마다 읽고,
+# 바뀐 것이 없어도 한 시간에 한 번은 읽은 시각을 새로 올린다. 한 번 거른 것까지는 봐준다.
+RELAY_OK_SECONDS = 2 * 60 * 60
+# 올려 둔 목록은 5분에 한 번만 다시 받는다. 받지 못했을 때도 5분을 기다린다.
+RELAY_FRESH_SECONDS = 5 * 60
+# 올린 컴퓨터와 서버의 시계 차이로 읽은 시각이 조금 앞설 수 있다. 이보다 더 앞선 목록은 믿지 않는다.
+MAX_CLOCK_SKEW_SECONDS = 5 * 60
+
+_RELAY_KEYS = frozenset({"version", "fetched_at", "notices"})
+_RELAY_NOTICE_KEYS = frozenset({"id", "title", "url", "board", "category", "writer", "posted_on", "sticky"})
+
+
+@dataclass(frozen=True)
+class RelayList:
+    """대신 읽어 올려 둔 목록 하나."""
+
+    # 올린 컴퓨터가 학교 사이트에서 읽은 시각.
+    fetched_at: datetime
+    notices: tuple[CampusNotice, ...]
+
+
+def relay_payload(notices: Iterable[CampusNotice], fetched_at: datetime) -> dict:
+    """올려 둘 목록의 모양. 부서의 자리(`office`)는 넣지 않는다. 자리는 서버가 자기 표로 붙인다."""
+
+    return {
+        "version": RELAY_VERSION,
+        "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(timespec="seconds"),
+        "notices": [notice.model_dump(mode="json", exclude={"office"}) for notice in notices],
+    }
+
+
+def _relay_notice(item: object, boards: dict[str, Board]) -> CampusNotice:
+    """올려 둔 목록의 한 줄을 공지로 바꾼다. 직접 읽을 때 만드는 값과 글자 하나라도 다르면 받지 않는다."""
+
+    if not isinstance(item, dict) or set(item) != _RELAY_NOTICE_KEYS:
+        raise NoticeFetchError("relay notice fields")
+    board = boards.get(item["board"]) if isinstance(item["board"], str) else None
+    title, writer, category, sticky = item["title"], item["writer"], item["category"], item["sticky"]
+    if board is None or not isinstance(item["id"], str) or not isinstance(item["posted_on"], str):
+        raise NoticeFetchError("relay notice board")
+    article = item["id"].removeprefix(f"{board.key}-")
+    # 주소는 여기서 다시 만든 것과 같아야 한다. 올려 둔 글자로 다른 주소를 만들 수 없다.
+    if not _ARTICLE_NUMBER.fullmatch(article) or item["url"] != f"{board.url}?mode=view&articleNo={article}":
+        raise NoticeFetchError("relay notice address")
+    if not (isinstance(title, str) and isinstance(writer, str) and isinstance(sticky, bool)):
+        raise NoticeFetchError("relay notice text")
+    if category is not None and not isinstance(category, str):
+        raise NoticeFetchError("relay notice text")
+    texts = (title, writer) if category is None else (title, writer, category)
+    if any(not value or value != _clean(value) for value in texts):
+        raise NoticeFetchError("relay notice text")
+    if len(title) > MAX_TITLE_CHARS or len(writer) > MAX_WRITER_CHARS or len(category or "") > MAX_CATEGORY_CHARS:
+        raise NoticeFetchError("relay notice text")
+    if board.only_categories is not None and category not in board.only_categories:
+        raise NoticeFetchError("relay notice category")
+    if not _DATE.fullmatch(item["posted_on"]):
+        raise NoticeFetchError("relay notice date")
+
+    return CampusNotice(
+        id=item["id"], title=title, url=item["url"], board=board.key, category=category, writer=writer,
+        posted_on=date.fromisoformat(item["posted_on"]), sticky=sticky,
+    )
+
+
+def parse_relay_list(text: str, boards: Sequence[Board] = BOARDS) -> RelayList:
+    """올려 둔 목록(JSON 글자)을 확인해 공지로 바꾼다. 하나라도 맞지 않으면 통째로 버린다."""
+
+    try:
+        found = json.loads(text)
+        if not isinstance(found, dict) or set(found) != _RELAY_KEYS:
+            raise NoticeFetchError("relay list fields")
+        # `True == 1`이라 종류까지 본다.
+        if type(found["version"]) is not int or found["version"] != RELAY_VERSION:
+            raise NoticeFetchError("relay list version")
+        items = found["notices"]
+        if not isinstance(found["fetched_at"], str) or not isinstance(items, list):
+            raise NoticeFetchError("relay list fields")
+        fetched_at = datetime.fromisoformat(found["fetched_at"])
+        if fetched_at.tzinfo is None:
+            raise NoticeFetchError("relay list time")
+        if not 0 < len(items) <= MAX_NOTICES_PER_BOARD * len(boards):
+            raise NoticeFetchError("relay list size")
+        by_key = {board.key: board for board in boards}
+        notices = tuple(_relay_notice(item, by_key) for item in items)
+    except NoticeFetchError:
+        raise
+    except (ValueError, TypeError, KeyError, RecursionError) as error:
+        # JSON이 아니거나 날짜·모델 확인에서 걸린 경우다. 어느 것이든 "쓸 수 없는 목록"이다.
+        raise NoticeFetchError(f"relay list unreadable ({type(error).__name__})") from None
+
+    if len({notice.id for notice in notices}) != len(notices):
+        raise NoticeFetchError("relay list duplicates")
+    for board in boards:
+        if sum(1 for notice in notices if notice.board == board.key) > MAX_NOTICES_PER_BOARD:
+            raise NoticeFetchError("relay list size")
+
+    return RelayList(fetched_at=fetched_at, notices=notices)
+
+
+async def fetch_relay_text() -> str:
+    """올려 둔 목록을 받아 글자로 돌려준다."""
+
+    return await _fetch_text(RELAY_URL, "application/json, text/plain", MAX_RELAY_BYTES)
 
 
 # ---------------------------------------------------------------------------
@@ -383,6 +511,7 @@ RETRY_SECONDS = 5 * 60
 KEEP_SECONDS = 24 * 60 * 60
 
 Fetch = Callable[[str], Awaitable[str]]
+RelayFetch = Callable[[], Awaitable[str]]
 
 
 @dataclass
@@ -408,7 +537,11 @@ class NoticeSnapshot:
 
 
 class NoticeFeed:
-    """게시판 목록을 읽어 두었다가 돌려준다. 서버 하나에 하나만 둔다."""
+    """게시판 목록을 읽어 두었다가 돌려준다. 서버 하나에 하나만 둔다.
+
+    `relay`를 주면 대신 읽어 올려 둔 목록을 먼저 본다. 주지 않으면 학교 사이트만 읽는다
+    (목록을 올리는 쪽이 이렇게 쓴다).
+    """
 
     def __init__(
         self,
@@ -417,6 +550,7 @@ class NoticeFeed:
         boards: Sequence[Board] = BOARDS,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        relay: RelayFetch | None = None,
     ) -> None:
         self._fetch = fetch or fetch_board_page
         self._boards = tuple(boards)
@@ -424,6 +558,9 @@ class NoticeFeed:
         self._now = now
         self._shelves = {board.key: _Shelf() for board in self._boards}
         self._lock: asyncio.Lock | None = None
+        self._relay = relay
+        self._relayed: RelayList | None = None
+        self._relay_tried_at: float | None = None
 
     @property
     def boards(self) -> tuple[Board, ...]:
@@ -462,8 +599,70 @@ class NoticeFeed:
         shelf.failed = False
         return True
 
+    def _relay_due(self) -> bool:
+        return self._relay_tried_at is None or self._clock() - self._relay_tried_at >= RELAY_FRESH_SECONDS
+
+    async def _refresh_relay(self) -> None:
+        """올려 둔 목록을 다시 받는다. 받지 못하거나 맞지 않으면 앞서 받은 목록을 그대로 둔다."""
+
+        self._relay_tried_at = self._clock()
+        try:
+            found = parse_relay_list(await self._relay(), self._boards)
+            if (found.fetched_at - self._now()).total_seconds() > MAX_CLOCK_SKEW_SECONDS:
+                raise NoticeFetchError("relay list from the future")
+        except Exception as error:  # noqa: BLE001 - 어느 오류든 "이번에는 못 받음"이다
+            log.warning("올려 둔 공지 목록을 읽지 못했습니다 (%s)", type(error).__name__)
+            return
+
+        # 더 오래된 목록으로 되돌아가지 않는다.
+        if self._relayed is None or found.fetched_at > self._relayed.fetched_at:
+            self._relayed = found
+            log.info("올려 둔 공지 목록을 받았습니다: 공지 %d건", len(found.notices))
+
+    def _relay_age(self) -> float | None:
+        """올려 둔 목록이 학교 사이트에서 읽힌 지 몇 초 지났는지. 목록이 없으면 `None`."""
+
+        if self._relayed is None:
+            return None
+
+        return (self._now() - self._relayed.fetched_at).total_seconds()
+
+    def _relay_snapshot(self, status: str) -> NoticeSnapshot:
+        notices = sorted(self._relayed.notices, key=lambda notice: notice.posted_on, reverse=True)
+        return NoticeSnapshot(status=status, fetched_at=self._relayed.fetched_at, notices=tuple(notices))
+
     async def read(self) -> NoticeSnapshot:
-        """공지 목록을 돌려준다. 다시 읽을 때가 된 게시판이 있으면 먼저 읽는다.
+        """공지 목록을 돌려준다.
+
+        대신 읽어 올려 둔 목록이 있고 두 시간 안에 읽은 것이면 그것을 돌려주고 학교 사이트에는 요청하지
+        않는다. 아니면 학교 사이트를 직접 읽는다. 직접 읽은 것이 온전하지 않으면, 직접 읽어 둔 것과
+        올려 둔 목록 중 더 나중에 읽은 쪽을 "이전 목록"으로 돌려준다.
+        """
+
+        if self._relay is None:
+            return await self._read_boards()
+
+        if self._relay_due():
+            if self._lock is None:
+                self._lock = asyncio.Lock()
+            async with self._lock:
+                if self._relay_due():
+                    await self._refresh_relay()
+
+        age = self._relay_age()
+        if age is not None and age < RELAY_OK_SECONDS:
+            return self._relay_snapshot("ok")
+
+        direct = await self._read_boards()
+        if direct.status == "ok" or age is None or age >= KEEP_SECONDS:
+            return direct
+        if direct.fetched_at is not None and direct.fetched_at >= self._relayed.fetched_at:
+            return direct
+
+        return self._relay_snapshot("stale")
+
+    async def _read_boards(self) -> NoticeSnapshot:
+        """학교 사이트에서 직접 읽은 목록을 돌려준다. 다시 읽을 때가 된 게시판이 있으면 먼저 읽는다.
 
         게시판은 하나씩 차례로 읽는다. 하나가 실패하면 이번에는 나머지를 읽지 않는다. 학교 사이트에
         닿지 않을 때 방문자를 오래 기다리게 하지 않고, 사이트에도 요청을 거듭 보내지 않기 위해서다.
@@ -506,7 +705,7 @@ class NoticeFeed:
         )
 
 
-_FEED = NoticeFeed()
+_FEED = NoticeFeed(relay=fetch_relay_text)
 
 
 async def get_notice_feed() -> NoticeFeed:
