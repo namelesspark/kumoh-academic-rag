@@ -258,11 +258,11 @@ Windows 작업 스케줄러에 작업을 하나 등록한다. 창이 뜨지 않�
 $folder = "<폴더>"
 $action = New-ScheduledTaskAction -Execute "$folder\venv\Scripts\pythonw.exe" -Argument "-B repo\api\scripts\publish_campus_notices.py --data-dir data --log-file publish.log" -WorkingDirectory $folder
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 30)
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName "KumohNoticePublisher" -Action $action -Trigger $trigger -Settings $settings -Description "학교 공지 목록을 notice-data 브랜치에 올림"
 ```
 
-- 이렇게 등록한 작업은 등록한 사람이 Windows에 로그인해 있는 동안에만 돈다(화면 잠금은 괜찮다). PC가 꺼져 있거나
+- 이렇게 등록한 작업은 등록한 사람이 Windows에 로그인해 있는 동안에만 돈다(화면 잠금은 괜찮다). 노트북이 배터리로 돌 때도 돈다. PC가 꺼져 있거나
   절전 중이면 돌지 않고, 다시 켜면 다음 차례에 이어진다.
 - 끄기: `Unregister-ScheduledTask -TaskName "KumohNoticePublisher" -Confirm:$false`
 - 지금 한 번 돌리기: `Start-ScheduledTask -TaskName "KumohNoticePublisher"`
