@@ -1,13 +1,15 @@
 """학교 공지를 건물에 붙이는 주소(GET /api/v1/campus-map/notices)를 확인하는 테스트.
 
-여기서는 다섯 가지를 본다.
+여기서는 여섯 가지를 본다.
 
 - 게시판 목록 쪽(HTML)에서 제목·분류·작성 부서·등록일·글 번호만 꺼내고, 이상한 줄은 버린다.
 - 공지 주소는 게시판 주소에 숫자 글 번호만 붙여 만든다. 목록에 적힌 링크를 그대로 쓰지 않는다.
 - 올린 부서의 자리를 확인해 둔 공지만 건물에 붙고, 나머지는 `unpinned`로 나간다.
 - 학교 사이트는 30분에 게시판마다 한 번만 읽고, 실패하면 5분 동안 다시 시도하지 않는다.
   실패했을 때는 그전에 읽어 둔 목록을 "stale"로, 없으면 "unavailable"로 돌려준다.
-- 테스트는 학교 사이트에 요청을 보내지 않는다. 전송 자리에 가짜 함수를 끼운다.
+- 대신 읽어 올려 둔 목록(`notice-data` 브랜치의 파일)이 두 시간 안에 읽은 것이면 그것을 쓰고 학교 사이트에는
+  요청하지 않는다. 올려 둔 목록은 직접 읽을 때와 같은 규칙으로 다시 확인하고, 하나라도 맞지 않으면 통째로 버린다.
+- 테스트는 학교 사이트에도 GitHub에도 요청을 보내지 않는다. 전송 자리에 가짜 함수를 끼운다.
 
 실행(저장소 루트, api/requirements.txt를 설치한 Python 3.12 환경):
     python -B -m unittest api/tests/test_campus_notices.py -v
@@ -15,6 +17,7 @@
 "가상"이 붙은 제목·부서·건물은 모두 지어낸 것이다. 실제 공지 문구는 테스트에 넣지 않는다.
 """
 
+import json
 import logging
 import pathlib
 import sys
@@ -42,17 +45,26 @@ from app.services.campus_notices import (
     BOARDS,
     FRESH_SECONDS,
     KEEP_SECONDS,
+    MAX_CLOCK_SKEW_SECONDS,
     MAX_NOTICES_PER_BOARD,
+    MAX_RELAY_BYTES,
     OFFICE_RULES,
+    RELAY_FRESH_SECONDS,
+    RELAY_OK_SECONDS,
+    RELAY_URL,
     RETRY_SECONDS,
     USER_AGENT,
     Board,
     NoticeFeed,
+    NoticeFetchError,
     OfficeRule,
+    fetch_relay_text,
     get_notice_feed,
     office_for,
     parse_board,
+    parse_relay_list,
     pin_notices,
+    relay_payload,
 )
 
 
@@ -452,6 +464,254 @@ class NoticeFeedTest(unittest.TestCase):
         # 브라우저인 척하지 않고, 어디서 온 요청인지 밝힌다.
         self.assertNotIn("Mozilla", USER_AGENT)
         self.assertIn("https://github.com/namelesspark/kumoh-academic-rag", USER_AGENT)
+
+
+def relayed(board, article, title="가상 올려 둔 공지", writer="가상 교무과", category="가상교내", posted=date(2099, 1, 1), sticky=False):
+    """대신 읽어 올려 둔 목록에 들어갈 공지 하나. 주소는 서버가 직접 읽을 때 만드는 것과 같다."""
+
+    return CampusNotice(
+        id=f"{board.key}-{article}", title=title, url=f"{board.url}?mode=view&articleNo={article}",
+        board=board.key, category=category, writer=writer, posted_on=posted, sticky=sticky,
+    )
+
+
+class RelayListTest(unittest.TestCase):
+    FIRST = NoticeFeedTest.FIRST
+    SECOND = NoticeFeedTest.SECOND
+    BOARDS = (FIRST, SECOND)
+
+    def payload(self, *notices):
+        found = notices or (relayed(self.FIRST, 1, category=None), relayed(self.SECOND, 2, posted=date(2099, 1, 2)))
+        return relay_payload(found, START)
+
+    def parse(self, payload):
+        return parse_relay_list(json.dumps(payload, ensure_ascii=False), self.BOARDS)
+
+    def refuse(self, payload):
+        with self.assertRaises(NoticeFetchError):
+            self.parse(payload)
+
+    def test_a_list_goes_out_and_comes_back_the_same_without_the_office(self):
+        first = relayed(self.FIRST, 1, category=None, sticky=True)
+        placed = relayed(self.SECOND, 2).model_copy(update={"office": office()})
+
+        payload = relay_payload([first, placed], START.astimezone(timezone(timedelta(hours=9))))
+
+        self.assertEqual(payload["version"], 1)
+        # 읽은 시각은 어느 시간대에서 만들어도 UTC로 적는다.
+        self.assertEqual(payload["fetched_at"], "2099-01-01T03:00:00+00:00")
+        self.assertEqual(set(payload["notices"][1]), {"id", "title", "url", "board", "category", "writer", "posted_on", "sticky"})
+        found = self.parse(payload)
+        self.assertEqual(found.fetched_at, START)
+        self.assertEqual(found.notices, (first, placed.model_copy(update={"office": None})))
+
+    def test_text_that_is_not_the_agreed_shape_is_refused(self):
+        good = self.payload()
+        for text in ("", "가상 안내문", "[]", "null", json.dumps({**good, "extra": 1}), json.dumps({"version": 1, "notices": good["notices"]})):
+            with self.subTest(text=text[:20]), self.assertRaises(NoticeFetchError):
+                parse_relay_list(text, self.BOARDS)
+        for version in (2, 0, True, "1", 1.0):
+            with self.subTest(version=version):
+                self.refuse({**good, "version": version})
+        # 시간대가 없는 시각, 시각이 아닌 값.
+        for stamp in ("2099-01-01T03:00:00", "가상 시각", 20990101, None):
+            with self.subTest(stamp=stamp):
+                self.refuse({**good, "fetched_at": stamp})
+        self.refuse({**good, "notices": []})
+        self.refuse({**good, "notices": "가상"})
+
+    def test_a_notice_must_match_what_a_direct_read_would_build(self):
+        good = self.payload()
+
+        def changed(**fields):
+            return {**good, "notices": [{**good["notices"][1], **fields}, good["notices"][0]]}
+
+        odd = {
+            "모르는 게시판": changed(board="moon", id="moon-2"),
+            "다른 주소": changed(url="https://www.kumoh.ac.kr/ko/second.do?mode=view&articleNo=3"),
+            "주소에 덧붙인 값": changed(url=f"{self.SECOND.url}?mode=view&articleNo=2&next=https://example.invalid/"),
+            "숫자가 아닌 글 번호": changed(id="second-2a", url=f"{self.SECOND.url}?mode=view&articleNo=2a"),
+            "다른 게시판의 이름표": changed(id="first-2"),
+            "빈 제목": changed(title=""),
+            "제어 글자": changed(title="가상\u0000 공지"),
+            "이어진 공백": changed(title="가상  공지"),
+            "긴 제목": changed(title="가" * 301),
+            "긴 작성 부서": changed(writer="가" * 61),
+            "빈 분류": changed(category=""),
+            "정해 둔 분류가 아님": changed(category="가상교외"),
+            "분류 없음(분류를 정해 둔 게시판)": changed(category=None),
+            "없는 날짜": changed(posted_on="2099-13-40"),
+            "날짜 모양이 아님": changed(posted_on="2099/01/02"),
+            "참거짓이 아닌 고정": changed(sticky="yes"),
+            "숫자인 제목": changed(title=7),
+            "덧붙인 칸": changed(office=None),
+        }
+        for name, payload in odd.items():
+            with self.subTest(name=name):
+                self.refuse(payload)
+        missing = {**good, "notices": [{key: value for key, value in good["notices"][0].items() if key != "writer"}]}
+        self.refuse(missing)
+        self.refuse({**good, "notices": ["가상"]})
+
+    def test_duplicates_and_too_many_notices_are_refused(self):
+        self.refuse(self.payload(relayed(self.FIRST, 1), relayed(self.FIRST, 1)))
+        full = [relayed(self.FIRST, number) for number in range(1, MAX_NOTICES_PER_BOARD + 1)]
+        self.assertEqual(len(self.parse(self.payload(*full)).notices), MAX_NOTICES_PER_BOARD)
+        self.refuse(self.payload(*full, relayed(self.FIRST, MAX_NOTICES_PER_BOARD + 1)))
+
+    def test_the_relay_address_is_one_file_on_the_data_branch_of_this_repository(self):
+        self.assertEqual(
+            RELAY_URL, "https://raw.githubusercontent.com/namelesspark/kumoh-academic-rag/notice-data/campus-notices.json"
+        )
+        self.assertLessEqual(MAX_RELAY_BYTES, 300_000)
+        # 서버가 실제로 쓰는 목록은 올려 둔 목록을 먼저 본다.
+        self.assertIs(run(get_notice_feed())._relay, fetch_relay_text)
+
+
+class FakeRelay:
+    """올려 둔 목록의 자리에 끼우는 가짜. 돌려줄 글자(또는 오류)를 바꿔 가며 쓰고, 받은 횟수를 센다."""
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.requests = 0
+
+    async def fetch(self):
+        self.requests += 1
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+class NoticeFeedRelayTest(unittest.TestCase):
+    FIRST = NoticeFeedTest.FIRST
+    SECOND = NoticeFeedTest.SECOND
+
+    def text(self, read_at, *notices):
+        found = notices or (
+            relayed(self.FIRST, 7, "가상 올려 둔 옛 공지", category=None, posted=date(2098, 12, 30)),
+            relayed(self.SECOND, 8, "가상 올려 둔 새 공지", posted=date(2099, 1, 4)),
+        )
+        return json.dumps(relay_payload(found, read_at), ensure_ascii=False)
+
+    def feed(self, answer, pages=None):
+        self.clock = Clock()
+        down = {self.FIRST.url: OSError("가상 연결 실패"), self.SECOND.url: OSError("가상 연결 실패")}
+        self.site = FakeSite(down if pages is None else pages)
+        self.relay = FakeRelay(answer)
+        return NoticeFeed(self.site.fetch, boards=(self.FIRST, self.SECOND), clock=self.clock, now=self.clock.now,
+                          relay=self.relay.fetch)
+
+    def test_a_list_read_within_two_hours_is_served_and_the_school_site_is_not_asked(self):
+        read_at = START - timedelta(seconds=RELAY_OK_SECONDS - 1)
+        feed = self.feed(self.text(read_at), NoticeFeedTest().pages())
+
+        snapshot = run(feed.read())
+
+        self.assertEqual(snapshot.status, "ok")
+        self.assertEqual(snapshot.fetched_at, read_at)
+        self.assertEqual([each.id for each in snapshot.notices], ["second-8", "first-7"])
+        self.assertEqual(self.site.requests, [])
+        self.assertEqual(self.relay.requests, 1)
+
+    def test_the_uploaded_list_is_fetched_again_only_after_five_minutes(self):
+        feed = self.feed(self.text(START))
+        for _ in range(20):
+            run(feed.read())
+            self.clock.advance((RELAY_FRESH_SECONDS - 1) / 20)
+        self.assertEqual(self.relay.requests, 1)
+
+        self.clock.advance(2)
+        self.relay.answer = self.text(START + timedelta(seconds=60), relayed(self.FIRST, 9, "가상 방금 올라온 공지"))
+        snapshot = run(feed.read())
+
+        self.assertEqual(self.relay.requests, 2)
+        self.assertEqual([each.id for each in snapshot.notices], ["first-9"])
+        self.assertEqual(self.site.requests, [])
+
+    def test_an_older_list_makes_the_server_try_the_school_site_and_a_full_direct_read_wins(self):
+        feed = self.feed(self.text(START - timedelta(seconds=RELAY_OK_SECONDS)), NoticeFeedTest().pages())
+
+        snapshot = run(feed.read())
+
+        self.assertEqual(self.site.requests, [self.FIRST.url, self.SECOND.url])
+        self.assertEqual(snapshot.status, "ok")
+        self.assertEqual(snapshot.fetched_at, START)
+        self.assertEqual([each.id for each in snapshot.notices], ["first-2", "second-3", "first-1"])
+
+    def test_an_older_list_is_served_as_stale_when_the_school_site_cannot_be_reached_until_a_day_passes(self):
+        read_at = START - timedelta(seconds=RELAY_OK_SECONDS)
+        feed = self.feed(self.text(read_at))
+
+        snapshot = run(feed.read())
+
+        # 하나가 실패하면 나머지 게시판은 이번에 묻지 않는다(예전과 같다).
+        self.assertEqual(self.site.requests, [self.FIRST.url])
+        self.assertEqual(snapshot.status, "stale")
+        self.assertEqual(snapshot.fetched_at, read_at)
+        self.assertEqual([each.id for each in snapshot.notices], ["second-8", "first-7"])
+
+        self.clock.advance(KEEP_SECONDS - RELAY_OK_SECONDS - 1)
+        self.assertEqual(run(feed.read()).status, "stale")
+        self.clock.advance(2)
+        gone = run(feed.read())
+        self.assertEqual((gone.status, gone.fetched_at, gone.notices), ("unavailable", None, ()))
+
+    def test_a_direct_read_kept_from_before_wins_over_an_even_older_uploaded_list(self):
+        feed = self.feed(self.text(START - timedelta(hours=3)), NoticeFeedTest().pages())
+        run(feed.read())
+
+        self.site.pages[self.FIRST.url] = OSError("가상 연결 실패")
+        self.clock.advance(FRESH_SECONDS + 1)
+        snapshot = run(feed.read())
+
+        self.assertEqual(snapshot.status, "stale")
+        self.assertEqual(snapshot.fetched_at, START)
+        self.assertEqual([each.id for each in snapshot.notices], ["first-2", "second-3", "first-1"])
+
+    def test_without_an_uploaded_list_the_server_behaves_as_before(self):
+        for answer in (OSError("가상 연결 실패"), "가상 안내문", self.text(START - timedelta(seconds=KEEP_SECONDS))):
+            with self.subTest(answer=str(answer)[:12]):
+                feed = self.feed(answer, NoticeFeedTest().pages())
+                snapshot = run(feed.read())
+                self.assertEqual((snapshot.status, snapshot.fetched_at), ("ok", START))
+                self.assertEqual(self.site.requests, [self.FIRST.url, self.SECOND.url])
+
+                down = self.feed(answer)
+                self.assertEqual(run(down.read()).status, "unavailable")
+
+    def test_a_broken_or_older_upload_does_not_replace_the_list_already_held(self):
+        feed = self.feed(self.text(START))
+        run(feed.read())
+
+        for answer in ("가상 깨진 글자", OSError("가상 연결 실패"), self.text(START - timedelta(minutes=30), relayed(self.FIRST, 1))):
+            with self.subTest(answer=str(answer)[:12]):
+                self.clock.advance(RELAY_FRESH_SECONDS + 1)
+                self.relay.answer = answer
+                snapshot = run(feed.read())
+                self.assertEqual(snapshot.status, "ok")
+                self.assertEqual(snapshot.fetched_at, START)
+                self.assertEqual([each.id for each in snapshot.notices], ["second-8", "first-7"])
+
+    def test_a_list_dated_in_the_future_is_not_trusted(self):
+        ahead = START + timedelta(seconds=MAX_CLOCK_SKEW_SECONDS + 1)
+        self.assertEqual(run(self.feed(self.text(ahead)).read()).status, "unavailable")
+
+        # 시계 차이로 조금 앞선 것은 받는다.
+        near = START + timedelta(seconds=MAX_CLOCK_SKEW_SECONDS)
+        snapshot = run(self.feed(self.text(near)).read())
+        self.assertEqual((snapshot.status, snapshot.fetched_at), ("ok", near))
+
+    def test_a_failed_upload_read_is_logged_with_the_kind_of_error_only(self):
+        feed = self.feed("가상 깨진 글자 가상 비밀 문구")
+        SERVICE_LOG.disabled = False
+        try:
+            with self.assertLogs(SERVICE_LOG, level="WARNING") as caught:
+                run(feed.read())
+        finally:
+            SERVICE_LOG.disabled = True
+
+        self.assertTrue(any("NoticeFetchError" in line for line in caught.output))
+        self.assertFalse(any("가상 비밀 문구" in line for line in caught.output))
 
 
 class CampusNoticesEndpointTest(unittest.TestCase):

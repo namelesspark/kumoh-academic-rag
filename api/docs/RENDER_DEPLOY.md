@@ -217,6 +217,64 @@ ngrok 주소는 누구나 열 수 있으므로 토큰 없이는 답하지 않게
 
 PC나 LM Studio, ngrok 중 하나라도 꺼져 있으면 연결 실패나 시간 초과로 대체 답을 낸다. 화면에는 근거 조문 원문과 「AI 답변을 만들지 못해 근거 조문만 보여 드려요」라는 작은 안내가 나온다. JSON 응답에서는 `notice` 필드에 같은 문구가 실린다. 근거와 `공식 원문 보기` 링크는 AI와 무관하게 검색 결과로 만들므로 그대로 나온다. 보류되는 질문은 AI를 부르지 않으므로 PC 상태와 관계없이 지금의 보류 안내가 나온다.
 
+## 학교 공지 목록 올리기 (공지 지도)
+
+운영 서버는 학교 사이트(`www.kumoh.ac.kr`)에 연결하지 못한다. 2026-12-09에 Render(싱가포르)와 GitHub Actions
+실행기(미국 동부)에서 모두 연결 단계에서 시간 초과였고, 한국의 PC에서는 바로 연결됐다. 그래서 공지 지도의 공지는
+한국에 있는 PC가 읽어 이 저장소의 `notice-data` 브랜치에 올려 두고, 서버는 그 파일을 읽는다.
+
+- 올리는 스크립트: `api/scripts/publish_campus_notices.py`. 서버와 같은 코드로 게시판 세 곳을 읽어
+  `campus-notices.json`을 만들고, 바뀌었거나 55분이 지났을 때만 커밋해 올린다.
+- 서버가 읽는 주소: `https://raw.githubusercontent.com/namelesspark/kumoh-academic-rag/notice-data/campus-notices.json`
+  (`app/services/campus_notices.py`의 `RELAY_URL`). 환경 변수는 없다.
+- `notice-data` 브랜치는 이 파일과 안내문만 있는 따로 떨어진 브랜치다. `main`이 아니라서 올려도 Render가 다시
+  배포하지 않는다. 이 브랜치를 `main`에 합치지 않는다.
+
+### PC에 준비하기
+
+폴더 하나에 코드, 올릴 곳, 파이썬 환경을 나란히 둔다. 아래는 PowerShell에서 그 폴더 안에서 치는 명령이다.
+
+```powershell
+git clone https://github.com/namelesspark/kumoh-academic-rag.git repo
+git clone --single-branch --branch notice-data https://github.com/namelesspark/kumoh-academic-rag.git data
+python -m venv venv
+venv\Scripts\python -m pip install httpx==0.28.1 pydantic==2.14.3
+venv\Scripts\python -B repo\api\scripts\publish_campus_notices.py --data-dir data --log-file publish.log
+```
+
+- 마지막 줄이 한 번 읽어 올리는 명령이다. `올림: 공지 59건, 읽은 시각 …`이나 `올릴 것이 없음: …`이 나오면 된 것이다.
+  `--dry-run`을 붙이면 읽고 비교만 한다.
+- 올릴 때는 이 PC에 저장된 GitHub 로그인을 쓴다. 스크립트는 비밀번호나 토큰을 다루지 않는다. 이 저장소에
+  올릴 권한이 있는 계정이어야 한다.
+- 라이브러리 버전은 `api/requirements.txt`와 같게 둔다. 스크립트는 이 둘만 쓴다.
+- `repo` 폴더의 코드는 저절로 바뀌지 않는다. 게시판 읽는 코드를 고쳤으면 `git -C repo pull`로 받아 온다.
+
+### 30분마다 돌리기
+
+Windows 작업 스케줄러에 작업을 하나 등록한다. 창이 뜨지 않도록 `pythonw.exe`로 돌리고, 결과는 `publish.log`에 남는다.
+아래에서 `<폴더>`는 위에서 준비한 폴더의 전체 경로다.
+
+```powershell
+$folder = "<폴더>"
+$action = New-ScheduledTaskAction -Execute "$folder\venv\Scripts\pythonw.exe" -Argument "-B repo\api\scripts\publish_campus_notices.py --data-dir data --log-file publish.log" -WorkingDirectory $folder
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 30)
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+Register-ScheduledTask -TaskName "KumohNoticePublisher" -Action $action -Trigger $trigger -Settings $settings -Description "학교 공지 목록을 notice-data 브랜치에 올림"
+```
+
+- 이렇게 등록한 작업은 등록한 사람이 Windows에 로그인해 있는 동안에만 돈다(화면 잠금은 괜찮다). PC가 꺼져 있거나
+  절전 중이면 돌지 않고, 다시 켜면 다음 차례에 이어진다.
+- 끄기: `Unregister-ScheduledTask -TaskName "KumohNoticePublisher" -Confirm:$false`
+- 지금 한 번 돌리기: `Start-ScheduledTask -TaskName "KumohNoticePublisher"`
+
+### 확인하기와 멈췄을 때
+
+- `publish.log`의 마지막 줄이 가장 최근 결과다. 공지 제목은 적히지 않고 건수와 시각만 적힌다.
+- 운영 주소의 `GET /api/v1/campus-map/notices` 응답에서 `status`가 `ok`이고 `fetched_at`이 두 시간 안이면 정상이다.
+- PC가 멈추면 두 시간 뒤부터 `stale`(화면에는 "앞서 받아 둔 목록" 안내), 하루 뒤부터 `unavailable`(게시판 링크만)이 된다.
+- `올리지 않음: 게시판을 다 읽지 못함`이 이어지면 PC에서 학교 사이트가 열리는지 본다. `그만둠: 올리지 못함`이면
+  `git -C data push`를 직접 쳐서 로그인이 살아 있는지 본다.
+
 ## 앱용 출처 허용 (CORS)
 
 앱 저장소 `kumoh-aio/aio-app`(설치형 웹앱 PWA·안드로이드)은 이 서버와 다른 주소에서 뜬 채로 API를 부른다. 브라우저는 다른 주소의 응답을 서버가 허용했을 때만 앱에 넘긴다. 이 허용 규칙이 CORS(Cross-Origin Resource Sharing)다. 건물 출입 명부처럼 적힌 출처만 들어온다.
