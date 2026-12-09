@@ -1,0 +1,29 @@
+name: 학교 공지 게시판 연결 시험
+
+# 운영 서버(Render, 싱가포르)에서는 www.kumoh.ac.kr 연결이 시간 초과된다(2026-12-09 확인).
+# GitHub Actions 실행기에서는 연결되는지만 본다. 저장소 소유자가 2026-12-09에 이 시험을 허락했다.
+# 공지 제목이나 본문은 기록에 남기지 않는다. 숫자(시간, 크기, 건수)와 오류 이름만 남긴다.
+# 이 브랜치에 올릴 때와 손으로 돌릴 때만 실행한다. main에는 넣지 않는다.
+on:
+  workflow_dispatch:
+  push:
+    branches: [notice-reach-test]
+
+permissions:
+  contents: read
+
+jobs:
+  reach:
+    name: 연결 시험
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # 서버 코드를 그대로 쓰는 데 필요한 두 가지만 넣는다. 버전은 api/requirements.txt와 같다.
+      - name: 필요한 라이브러리 넣기
+        run: python -m pip install --quiet httpx==0.28.1 pydantic==2.14.3
+      - name: 연결 시험
+        run: python -B .github/scripts/notice_reach_test.py
