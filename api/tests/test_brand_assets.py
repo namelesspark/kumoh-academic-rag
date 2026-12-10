@@ -528,11 +528,20 @@ class TestTitleLettering(unittest.TestCase):
         ))
         self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES[MAIN_TITLE_NAME], "image/png")
         self.assertEqual([title.name for title in assets.TITLE_IMAGES],
-                         [TITLE_NAME, MAIN_TITLE_NAME, "title-lettering-en.png", "main-lettering-en.png"])
-        for title in assets.TITLE_IMAGES[2:4]:
+                         [TITLE_NAME, MAIN_TITLE_NAME, "title-lettering-en.png", "main-lettering-en.png",
+                          "brand-lettering.png", "brand-lettering-en.png"])
+        for title in assets.TITLE_IMAGES[2:]:
             self.assertEqual((title.url, title.size, title.sha256),
                              (FONT_URL, 990856, FONT_HASH))
-        self.assertEqual([title.lines for title in assets.TITLE_IMAGES[2:]], [
+        # 로그인 화면 머리글의 서비스 이름(2026-12-10). 한 줄이고 띠 위의 다른 글자처럼 모두 흰색이다.
+        self.assertEqual([title.lines for title in assets.TITLE_IMAGES[4:]], [
+            ((("금오공대 학사 안내", (255, 255, 255)),),),
+            ((("Kumoh Tech Academic Guide", (255, 255, 255)),),),
+        ])
+        self.assertEqual(assets.BRAND_TITLE_LINES, assets.TITLE_IMAGES[4].lines)
+        for name in ("brand-lettering.png", "brand-lettering-en.png"):
+            self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES[name], "image/png")
+        self.assertEqual([title.lines for title in assets.TITLE_IMAGES[2:4]], [
             ((("To graduation,", (255, 255, 255)),),
              (("with ", (255, 255, 255)), ("AIO", (255, 209, 0)))),
             ((("Ask ", (255, 255, 255)), ("AIO", (255, 209, 0))),),
@@ -702,7 +711,7 @@ class TestTitleLettering(unittest.TestCase):
         # 흰 글자가 왼쪽에서 끝난 뒤에 노란 낱말이 시작한다.
         self.assertLess(max(white), min(yellow))
 
-    def test_main_draws_four_titles_from_one_font_download(self):
+    def test_main_draws_six_titles_from_one_font_download(self):
         font_bytes = b"fictional Gugi"
         titles = tuple(assets.TitleImage(title.name, title.url, len(font_bytes),
                                         sha256(font_bytes).hexdigest(),
@@ -721,7 +730,7 @@ class TestTitleLettering(unittest.TestCase):
                                writer=lambda path, data: written.__setitem__(path.name, data),
                                report=logs.append)
         self.assertEqual(code, 0)
-        self.assertEqual(len(titles), 4)
+        self.assertEqual(len(titles), 6)
         for title in titles:
             self.assertEqual(written[title.name], assets.render_title(self.font, title.lines))
         self.assertEqual(logs[-len(titles):], [f"{title.name}: 준비 완료" for title in titles])
@@ -903,7 +912,7 @@ class TestStoredSources(unittest.TestCase):
                 self.assertIn(f"{photo.name}: 준비 완료", logs)
         # 글꼴은 보관하지 않으므로 받으려 한 주소는 글꼴 하나뿐이고, 제목 그림만 빠진다.
         self.assertEqual([call.args for call in download.call_args_list], [(FONT_URL,)])
-        self.assertEqual(len(assets.TITLE_IMAGES), 4)
+        self.assertEqual(len(assets.TITLE_IMAGES), 6)
         for title in assets.TITLE_IMAGES:
             with self.subTest(name=title.name):
                 self.assertNotIn(title.name, written)

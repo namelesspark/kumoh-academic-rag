@@ -136,6 +136,8 @@ function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-ch
   const context = {
     window: {
       innerWidth: 800,
+      // 넓은 화면(960px 초과). 지난 대화 서랍은 바깥을 가리지 않는 판으로 열린다. 다른 물음(동작 줄이기 등)에는 전처럼 답하지 않는다.
+      matchMedia: query => query === "(max-width: 960px)" ? { matches: false } : undefined,
       location: { pathname: "/chat", search: "", hash: "" },
       localStorage: {
         getItem: key => values.get(key) ?? null,
@@ -620,6 +622,14 @@ test("질문 수정으로 이전 출처 링크가 사라지면 초점은 본문�
 });
 
 const sidebarButtons = p => p.conversationList.querySelectorAll(".conversation-open");
+// 지난 대화 목록은 왼쪽 끝의 서랍 안에 있다. 닫힌 서랍은 inert라 목록 버튼이 초점을 받지 못한다.
+// 그래서 목록에 초점을 두는 검사는 학생이 손잡이를 눌러 서랍을 열어 둔(고정) 상태에서 시작한다.
+function focusInList(p, target) {
+  p.run("openDrawer()");
+  assert.equal(p.body.getAttribute("data-conversation-drawer"), "open");
+  assert.equal(p.run("sidebar.inert"), false);
+  target.focus();
+}
 const conversationId = button => button.parentNode.dataset.conversationId;
 
 const revisionCompletions = ["스트림 성공", "JSON 대체 성공", "최종 실패"];
@@ -668,7 +678,7 @@ for (const { action, archived, label } of sidebarCases) {
     const regularIds = archived ? [] : ["fictional-chat"];
     assert.deepEqual(buttons.map(conversationId), [...regularIds, otherId, selectedId]);
     const target = buttons.find(button => conversationId(button) === selectedId);
-    target.focus();
+    focusInList(p, target);
     assert.equal(p.focus(), target);
     const focusStart = p.focusCalls.length;
     // 다음 목록 갱신에서 두 가상 대화의 위치를 뒤집는다.
@@ -725,7 +735,7 @@ test("질문 수정 중 옮긴 사이드바 초점은 수정 완료 뒤 같은 �
   const p = page();
   edit(p, "가상 수정 질문");
   const [target] = sidebarButtons(p);
-  target.focus();
+  focusInList(p, target);
   assert.equal(p.focus(), target);
   await finish(p.requests[0], "가상 수정 답");
   assert.equal(find(p, ".version-count").textContent, "2/2");
@@ -753,7 +763,7 @@ for (const [label, beforeFocus, afterFocus] of [
     if (archived) p.run("archiveToggle.click()");
     if (beforeFocus) p.run(beforeFocus);
     const target = sidebarButtons(p).find(button => conversationId(button) === "fictional-other");
-    target.focus();
+    focusInList(p, target);
     assert.equal(p.focus(), target);
     if (afterFocus) p.run(afterFocus);
     const focusStart = p.focusCalls.length;
@@ -779,11 +789,11 @@ test("질문 수정 응답을 정지한 뒤 늦은 완료가 사이드바 초점
   out.emit("meta", { answered: true });
   await setImmediate();
   const [target] = sidebarButtons(p);
-  target.focus();
+  focusInList(p, target);
   assert.equal(p.focus(), target);
   assert.equal(p.run("stopActiveAnswer()"), true);
   assert.equal(p.focus(), p.input);
-  target.focus();
+  focusInList(p, target);
   const focusStart = p.focusCalls.length;
   out.emit("answer", { text: "가상 정지된 답" });
   out.done();

@@ -459,7 +459,7 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   let gl = null, glParts = null, scene = null, theme = "light", contextLost = false;
   let onScreen = false, frame = null, dirty = false, lastTime = null, cssW = 1, cssH = 1, mvp = null;
   let home = null, touched = false, intro = null, tween = null, selected = -1, openLabel = null, labelsStale = true;
-  let statusNow = null, obstacles = [];
+  let statusNow = null, obstacles = [], frameSeconds = 0, labelsMoving = false;
   // 학교 공지. newsState: idle(아직 안 받음) → loading → ready(news에 받은 것이 있다) | failed(받지 못했거나 모양이 다름)
   let news = null, newsState = "idle", labelsFrom = null, unpinnedBox = null;
   const camera = { az: 0.5, pol: 0.82, dist: 1500, target: [0, 0, 0] };
@@ -472,6 +472,8 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   const INTRO_SECONDS = 3.6, INTRO_TURN = 0.55, INTRO_PULL = 0.14;
   // 말풍선 자리: 건물 위 점에서 띄우는 높이(px), 옆으로 미는 정도(말풍선 폭의 비율), 건물 옆에 둘 때의 거리, 핀 지름, 글자를 줄이는 지도 폭, 자리를 찾아보는 횟수의 한도.
   const LIFTS = [12, 42, 72, 102, 132], SHIFTS = [0, -0.3, 0.3, -0.45, 0.45], REACH = 16, PIN = 32, SHORT_BELOW = 560, SEARCH_BUDGET = 600;
+  // 말풍선이 새 자리로 미끄러져 가는 빠르기(남은 거리가 이 시간마다 약 63% 줄어든다)와, 카메라가 건물이나 처음 보기로 옮겨 가는 시간(초).
+  const LABEL_EASE = 0.14, GLIDE_SECONDS = 0.45, HOME_SECONDS = 0.6;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
   const themeNow = () => {
@@ -560,6 +562,13 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     home = { az: best.az, pol: HOME_POL, dist: best.dist, target };
   }
   function goHome() { Object.assign(camera, { az: home.az, pol: home.pol, dist: home.dist, target: [...home.target] }); dirty = true; }
+  // 카메라를 to(방향·기울기·거리·보는 점)까지 부드럽게 옮긴다. 방향은 가까운 쪽으로 돈다. 동작 줄이기에서는 바로 옮긴다.
+  function glide(to, seconds = GLIDE_SECONDS) {
+    const turn = to.az - camera.az, az = camera.az + turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
+    const goal = { az, pol: to.pol, dist: to.dist, target: [...to.target] };
+    if (reduced()) { Object.assign(camera, goal); tween = null; dirty = true; return; }
+    tween = { t: 0, seconds, from: { az: camera.az, pol: camera.pol, dist: camera.dist, target: [...camera.target] }, to: goal };
+  }
   function introPose(k) { Object.assign(camera, { az: home.az - INTRO_TURN * (1 - k), pol: home.pol, dist: home.dist * (1 + INTRO_PULL * (1 - k)), target: [...home.target] }); dirty = true; }
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -615,7 +624,7 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   }
   const active = () => mode === "map" && onScreen && !contextLost && doc.hidden !== true && canvas.isConnected !== false;
   function schedule() {
-    if (frame !== null || !active() || !(dirty || intro || tween)) return;
+    if (frame !== null || !active() || !(dirty || intro || tween || labelsMoving)) return;
     frame = window.requestAnimationFrame(tick);
   }
   function invalidate() { dirty = true; schedule(); }
@@ -634,15 +643,18 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
       if (intro.t >= 1) intro = null;
     }
     if (tween) {
-      tween.t = Math.min(1, tween.t + dt / 0.45);
-      const k = 1 - Math.pow(1 - tween.t, 3);
-      camera.target = tween.from.target.map((v, i) => v + (tween.to.target[i] - v) * k);
-      camera.dist = tween.from.dist + (tween.to.dist - tween.from.dist) * k;
+      tween.t = Math.min(1, tween.t + dt / tween.seconds);
+      const k = 1 - Math.pow(1 - tween.t, 3), mix = (a, b) => a + (b - a) * k;
+      camera.target = tween.from.target.map((v, i) => mix(v, tween.to.target[i]));
+      camera.dist = mix(tween.from.dist, tween.to.dist);
+      camera.az = mix(tween.from.az, tween.to.az); camera.pol = mix(tween.from.pol, tween.to.pol);
       if (tween.t >= 1) tween = null;
       dirty = true;
     }
-    if (dirty) { dirty = false; render(); }
-    if (intro || tween || dirty) schedule(); else lastTime = null;
+    frameSeconds = dt;
+    // 카메라가 멈춘 뒤에도 말풍선이 새 자리에 닿을 때까지는 말풍선만 옮긴다(지도는 다시 그리지 않는다).
+    if (dirty) { dirty = false; render(); } else if (labelsMoving) placeLabels();
+    if (intro || tween || dirty || labelsMoving) schedule(); else lastTime = null;
   }
 
   // ----- 건물 위 말풍선과 이름표 -----
@@ -710,9 +722,9 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     for (const label of labels) label.el.classList.remove("compact");
     for (const label of labels) { label.w = label.el.offsetWidth; label.h = label.el.offsetHeight; }
     for (const label of labels) label.el.classList.toggle("compact", label.state === "compact");
-    // 말풍선이 덮으면 안 되는 자리: 확대·축소 버튼 묶음과, 떠 있는 알림 줄.
+    // 말풍선이 덮으면 안 되는 자리: 확대·축소 버튼 묶음, 떠 있는 알림 줄, 지도 위에 열린 건물 안내 판.
     const base = stage.getBoundingClientRect();
-    obstacles = [controls, notice].filter(node => !node.hidden).map(node => {
+    obstacles = [controls, notice, sheet].filter(node => !node.hidden).map(node => {
       const rect = node.getBoundingClientRect();
       return [rect.left - base.left, rect.top - base.top, rect.width, rect.height];
     }).filter(rect => rect[2] > 0 && rect[3] > 0);
@@ -722,8 +734,10 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   // 옆으로 밀거나, 건물 옆에 놓거나, 더 높이 올린다. 어디에도 자리가 없는 건물은 숫자만 든 핀으로 줄여 건물 위에 세운다.
   // 장소가 많은 건물과 가까운 건물부터 자리를 고르고, 뒤의 건물이 핀조차 세울 수 없게 되면 앞의 건물이 다른 자리로
   // 물러난다(되돌아가며 찾기). 이름 든 말풍선이 가장 많은 배치를 고르되, 찾는 횟수에 한도를 두어 한 장 그리는 시간을 넘기지 않는다.
-  const above = (x, y, w, h, lift, shift) => ({ state: "full", rect: [x - w / 2 + shift * w, y - lift - h, w, h], stem: [x - 1, y - lift, 2, lift] });
-  const beside = (x, y, w, h, side, reach) => ({ state: "full", rect: [side < 0 ? x - reach - w : x + reach, y - h / 2, w, h], stem: [side < 0 ? x - reach : x, y - 1, reach, 2] });
+  // 자리마다 이름(key)이 있다. 카메라가 조금 움직였을 때 앞 장에서 앉았던 자리를 먼저 살펴, 앉을 수 있으면 그대로 둔다.
+  // 그래야 말풍선이 장마다 다른 자리로 튀지 않는다. 자리를 바꿔야 할 때는 placeLabels가 새 자리까지 미끄러지게 옮긴다.
+  const above = (x, y, w, h, lift, shift) => ({ state: "full", key: `a${lift}:${shift}`, rect: [x - w / 2 + shift * w, y - lift - h, w, h], stem: [x - 1, y - lift, 2, lift] });
+  const beside = (x, y, w, h, side, reach) => ({ state: "full", key: `b${side}`, rect: [side < 0 ? x - reach - w : x + reach, y - h / 2, w, h], stem: [side < 0 ? x - reach : x, y - 1, reach, 2] });
   function seats(x, y, w, h) {
     const rows = lifts => lifts.flatMap(lift => SHIFTS.map(shift => above(x, y, w, h, lift, shift)));
     return [...rows(LIFTS.slice(0, 2)), beside(x, y, w, h, -1, REACH), beside(x, y, w, h, 1, REACH), ...rows(LIFTS.slice(2))];
@@ -738,10 +752,13 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
       if (!item.inView || item.label.kind !== "bubble") continue;
       const { x, y, label } = item;
       // 핀은 줄기 없이 건물 위의 점 자리에 바로 선다. 위로 띄우면 뒤 건물의 점과 줄기가 앞 건물 핀의 숫자를 가린다.
-      const pin = { state: "compact", rect: [clamp(x - PIN / 2, 4, cssW - 4 - PIN), clamp(y - PIN / 2, 4, cssH - 2 - PIN), PIN, PIN], stem: [x, y, 0, 0] };
+      const pin = { state: "compact", key: "pin", rect: [clamp(x - PIN / 2, 4, cssW - 4 - PIN), clamp(y - PIN / 2, 4, cssH - 2 - PIN), PIN, PIN], stem: [x, y, 0, 0] };
       // 지도 단추 아래에 깔리는 핀은 누를 수 없으니 세우지 않는다.
       if (hit(pin.rect, label, 4, true)) continue;
-      bubbles.push({ label, x, y, pin, options: [...seats(x, y, label.w, label.h).filter(seat => inside(seat.rect)), pin] });
+      const options = [...seats(x, y, label.w, label.h).filter(seat => inside(seat.rect)), pin];
+      const kept = options.findIndex(option => option.key === label.seat);
+      if (kept > 0) options.unshift(...options.splice(kept, 1));
+      bubbles.push({ label, x, y, pin, options });
     }
     // 말풍선이 가리키는 점은 다른 말풍선이 덮지 않게 먼저 잡아 둔다. 핀끼리는 겹쳐도 되므로 핀으로 친다.
     for (const { label, x, y } of bubbles) placed.push([x - 6, y - 6, 12, 12, label, true]);
@@ -791,22 +808,43 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     const posts = label => label.pin?.notices.length ?? 0, places = label => label.pin?.places.length ?? 0;
     items.sort((p, q) => (q.label.anchor.id === selected) - (p.label.anchor.id === selected) || posts(q.label) - posts(p.label) || places(q.label) - places(p.label) || p.depth - q.depth);
     const spots = arrange(items);
-    // 자리는 CSS 변수로만 넘긴다(--map-x, --map-y, --map-w, --map-h). 모양은 campus-map.css가 정한다.
-    const put = (node, values) => { for (const [name, value] of Object.entries(values)) node.style.setProperty(`--map-${name}`, `${value.toFixed(1)}px`); };
     for (const { label, x, y } of items) {
       const spot = spots.get(label), state = spot?.state ?? "off";
+      // 숨어 있다가 나타나는 말풍선은 미끄러지지 않고 제자리에서 나타난다.
+      if (label.state === "off") label.shown = null;
       if (state !== label.state) {
         label.el.classList.toggle("off", state === "off"); label.el.classList.toggle("compact", state === "compact");
         label.state = state;
       }
-      if (spot) put(label.el, { x: spot.rect[0], y: spot.rect[1] });
-      if (spot?.stem) {
-        // 줄기와 점은 말풍선 테두리(1px) 안쪽을 기준으로 놓인다.
-        const left = spot.rect[0] + 1, top = spot.rect[1] + 1;
-        put(label.stem, { x: spot.stem[0] - left, y: spot.stem[1] - top, w: spot.stem[2], h: spot.stem[3] });
-        put(label.point, { x: x - 4 - left, y: y - 4 - top });
-      }
+      label.seat = spot?.key ?? null;
+      // 가야 할 자리는 건물 위의 점에서 말풍선 한가운데까지의 거리로 기억한다. 카메라가 움직이면 점이 움직이고 말풍선은 그 거리만큼 떨어져 따라간다.
+      label.at = spot ? { x, y, w: spot.rect[2], h: spot.rect[3], dx: spot.rect[0] + spot.rect[2] / 2 - x, dy: spot.rect[1] + spot.rect[3] / 2 - y, stem: Boolean(spot.stem) } : null;
       if (label.kind === "bubble") label.el.classList.toggle("selected", label.anchor.id === selected);
+    }
+    placeLabels();
+  }
+  // 말풍선을 가야 할 자리 쪽으로 한 걸음 옮긴다. 자리가 바뀌면 한 번에 건너뛰지 않고 미끄러져 가서, 눈으로 따라갈 수 있다.
+  // 줄기는 건물 위의 점에서 말풍선의 가장 가까운 가장자리까지 긋는다. 말풍선이 옮겨 가는 동안에는 줄기가 비스듬해진다.
+  // 자리는 CSS 변수로만 넘긴다(--map-x, --map-y, --map-w, --map-h, --map-a). 모양은 campus-map.css가 정한다.
+  function placeLabels() {
+    const put = (node, values) => { for (const [name, value] of Object.entries(values)) node.style.setProperty(`--map-${name}`, `${value.toFixed(1)}px`); };
+    // 쉬다가 다시 그리는 첫 장은 지난 시간을 모른다. 그때는 한 장(1/60초)만큼만 옮긴다.
+    const ease = reduced() ? 1 : 1 - Math.exp(-(frameSeconds > 0 ? frameSeconds : 1 / 60) / LABEL_EASE);
+    labelsMoving = false;
+    for (const label of labels) {
+      const at = label.at;
+      if (!at) continue;
+      const shown = label.shown ??= { dx: at.dx, dy: at.dy };
+      shown.dx += (at.dx - shown.dx) * ease; shown.dy += (at.dy - shown.dy) * ease;
+      if (Math.abs(at.dx - shown.dx) < 0.3 && Math.abs(at.dy - shown.dy) < 0.3) { shown.dx = at.dx; shown.dy = at.dy; } else labelsMoving = true;
+      const left = at.x + shown.dx - at.w / 2, top = at.y + shown.dy - at.h / 2;
+      put(label.el, { x: left, y: top });
+      if (!at.stem) continue;
+      // 줄기와 점은 말풍선 테두리(1px) 안쪽을 기준으로 놓인다.
+      const px = clamp(at.x, left, left + at.w), py = clamp(at.y, top, top + at.h), inner = [left + 1, top + 1];
+      put(label.stem, { x: at.x - inner[0], y: at.y - inner[1], w: Math.hypot(px - at.x, py - at.y), h: 2 });
+      label.stem.style.setProperty(`--map-a`, `${Math.atan2(py - at.y, px - at.x).toFixed(3)}rad`);
+      put(label.point, { x: at.x - 4 - inner[0], y: at.y - 4 - inner[1] });
     }
   }
 
@@ -817,6 +855,13 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     if (koreanScreen()) sheetTitle.removeAttribute("lang"); else sheetTitle.setAttribute("lang", "ko");
     sheetBody.replaceChildren(...spotParts(pin, "h5", "h6"), recheckLine());
   }
+  // 넓은 화면에서는 건물 안내가 지도 왼쪽 위에 판으로 뜬다(campus-map.css). 그때 판이 지도를 가린 폭을 돌려준다. 지도 아래에 놓일 때는 0이다.
+  function sheetCover() {
+    if (sheet.hidden) return 0;
+    const box = sheet.getBoundingClientRect(), base = stage.getBoundingClientRect();
+    const over = box.width > 0 && box.top < base.bottom && box.bottom > base.top && box.left < base.right && box.right > base.left;
+    return over ? clamp(box.right - base.left, 0, cssW * 0.6) : 0;
+  }
   function openSheet(label) {
     stopIntro();
     openLabel?.el.setAttribute("aria-expanded", "false");
@@ -824,14 +869,15 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     label.el.setAttribute("aria-expanded", "true");
     drawSheet();
     sheet.hidden = false;
-    // 고른 건물을 가운데로 가져온다. 동작 줄이기에서는 움직이지 않고 바로 옮긴다.
-    const to = { target: [label.anchor.pos[0], label.anchor.pos[1] - 3, label.anchor.pos[2]], dist: Math.min(camera.dist, home.dist * 0.62) };
-    if (reduced()) { camera.target = to.target; camera.dist = to.dist; tween = null; } else tween = { t: 0, from: { target: [...camera.target], dist: camera.dist }, to };
-    // 제목이 초점을 받아 낭독기가 건물 이름부터 읽는다.
-    sheetTitle.focus();
-    sheet.scrollIntoView?.({ block: "nearest" });
+    labelsStale = true;
+    // 고른 건물을 지도에서 판이 가리지 않은 쪽의 가운데로 가져온다. 방향과 기울기는 그대로 둔다. 동작 줄이기에서는 바로 옮긴다.
+    const dist = Math.min(camera.dist, home.dist * 0.62), aside = sheetCover() / 2 * (2 * dist * Math.tan(FOV / 2) / cssH);
+    glide({ az: camera.az, pol: camera.pol, dist, target: [label.anchor.pos[0] - Math.cos(camera.az) * aside, label.anchor.pos[1] - 3, label.anchor.pos[2] + Math.sin(camera.az) * aside] });
+    // 제목이 초점을 받아 낭독기가 건물 이름부터 읽는다. 페이지는 스크롤하지 않는다(저장소 소유자 결정, 2026-12-10: 눌렀을 때 화면이 아래로 끌려가면 불편하다).
+    sheetTitle.focus({ preventScroll: true });
     invalidate();
   }
+  // 닫으면 지도가 처음 보기로 돌아간다. 열린 말풍선을 다시 눌러도, 닫기 버튼이나 Esc로 닫아도 같다(저장소 소유자 결정, 2026-12-10).
   function closeSheet(restoreFocus) {
     if (!openLabel) return;
     const label = openLabel;
@@ -839,7 +885,9 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     label.el.setAttribute("aria-expanded", "false");
     sheet.hidden = true;
     sheetBody.replaceChildren();
-    if (restoreFocus) (label.state === "off" ? canvas : label.el).focus();
+    labelsStale = true;
+    if (ready()) { glide(home, HOME_SECONDS); touched = false; }
+    if (restoreFocus) (label.state === "off" ? canvas : label.el).focus({ preventScroll: true });
     invalidate();
   }
   sheetClose.addEventListener("click", () => closeSheet(true));
@@ -1112,7 +1160,7 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     const changed = event => {
       if (!event.matches || mode !== "map") return;
       if (intro) { intro = null; goHome(); }
-      if (tween) { camera.target = [...tween.to.target]; camera.dist = tween.to.dist; tween = null; }
+      if (tween) { Object.assign(camera, tween.to, { target: [...tween.to.target] }); tween = null; }
       invalidate();
     };
     if (typeof media?.addEventListener === "function") media.addEventListener("change", changed);

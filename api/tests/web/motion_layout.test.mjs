@@ -151,7 +151,9 @@ test("로그인 머리글과 화면 설정은 한 줄이고 메인 이동은 메
   assert.equal(value(first(".login-lang"), "position"), undefined);
   const script = read("../../app/chat_web/assets/chat.js");
   assert.match(script, /querySelector\("#main-screen \.brand"\)\?\.addEventListener\("click"/);
-  assert.equal([...script.matchAll(/querySelector\("#main-screen \.masthead"\)/g)].length, 2);
+  // 메인 머리글을 찾는 곳은 좁은 화면의 서랍이 뒤 화면을 잠글 때 쓰는 목록(drawerBlocked) 하나다.
+  assert.equal([...script.matchAll(/querySelector\("#main-screen \.masthead"\)/g)].length, 1);
+  assert.match(script, /const drawerBlocked = \(\) => \[composer, transcript, document\.querySelector\("#main-screen \.masthead"\), assistant, document\.querySelector\("#conversation-toast"\)\];/);
   assert.doesNotMatch(script, /querySelector\("\.(?:brand|masthead)"\)/);
 });
 
@@ -189,7 +191,9 @@ test("패널은 자리를 차지하는 상자라 펫·말풍선·입력창 위�
   }
   assert.match(first(".feature-panel"), /^display: grid;/);
   // 고정 말풍선도 펫과 함께 화면 좌표로 배치한다. 손글씨 필기 패드(#134)는 입력 줄 위에 뜨는 대화 상자라 화면 좌표를 쓴다.
-  assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-sidebar", "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".guide-tour", ".guide-spot", ".guide-card", ".handwriting-pad", ".screen-loader"]);
+  // 지난 대화 서랍(#conversation-sidebar)과 손잡이(.conversation-edge, 마우스를 올리는 자리는 ::before)는 두 화면 모두에서 화면 왼쪽 끝에 붙는다.
+  // 맨 끝의 .page-scroll은 브라우저 기본 막대 대신 띄우는 얇은 스크롤 표시다(저장소 소유자 결정, 2026-12-10).
+  assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-sidebar", ".conversation-edge", ".conversation-edge::before", "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".guide-tour", ".guide-spot", ".guide-card", ".handwriting-pad", ".screen-loader", ".page-scroll"]);
 
   // 닫기와 시작 버튼은 손가락으로 누를 만한 높이다.
   assert.equal(value(first(".panel-close"), "min-height"), "44px");
@@ -275,7 +279,8 @@ test("390px 묶음은 그림을 120px 이하로 줄여 제목 옆에 놓고 카�
 });
 
 test("움직임 줄이기 설정은 도형·펫·대기 점·카드 전환의 움직임을 모두 끈다", () => {
-  assert.equal(styles.split("prefers-reduced-motion").length, 4);
+  // 묶음은 네 곳이다: 장식과 화면 전환, 서랍·카드·가이드, 테크모 그림, 스크롤 표시.
+  assert.equal(styles.split("prefers-reduced-motion").length, 5);
   assert.ok(calmRules.length >= 2);
   for (const [selector, body] of calmRules) assert.match(body, /(?:animation|transition|transform): none(?: !important)?;/, selector);
 
@@ -295,19 +300,29 @@ test("움직임 줄이기 설정은 도형·펫·대기 점·카드 전환의 �
   for (const pseudo of ["::view-transition-group(*)", "::view-transition-old(*)", "::view-transition-new(*)"]) {
     assert.ok(stopped.includes(pseudo), pseudo);
   }
-  // 상태를 따라가는 카드와 목록 판의 transition도 움직임 줄이기에서 끈다.
+  // 상태를 따라가는 움직임(transition)은 이 표에 있는 것뿐이다. 표의 선택자는 모두 움직임 줄이기 묶음에서 transition: none으로 끈다.
+  const transitions = new Map([
+    ["button.card", ["transform .18s ease-out, background-color .18s ease-out, border-color .18s ease-out"]],
+    // 지난 대화 서랍(저장소 소유자 결정, 2026-12-10). 넓은 화면에서는 손잡이 모양에서 판으로 넓어지며 미끄러져 나오고(transform과 가린 자리),
+    // 좁은 화면에서는 통째로 미끄러진다. 판 안의 글은 옅어지며 나타나고, 손잡이는 옅어지며 사라진다.
+    ["#conversation-sidebar", ["transform .36s cubic-bezier(.2, .8, .2, 1), clip-path .36s cubic-bezier(.2, .8, .2, 1)", "transform .35s ease"]],
+    ["#conversation-sidebar > *", ["opacity .2s ease"]],
+    [".conversation-edge", ["opacity .2s ease, width .2s ease"]],
+    // 가이드 모드의 밝은 자리는 다음 대상으로 미끄러져 옮겨 간다. 움직임 줄이기에서는 바로 옮긴다.
+    [".guide-spot", ["top .26s ease, left .26s ease, width .26s ease, height .26s ease"]],
+    // 스크롤 표시는 마우스를 올리면 조금 굵어지고 또렷해진다.
+    [".page-scroll-thumb", ["opacity .2s ease, width .2s ease"]],
+  ]);
   for (const [selector, body] of rules) {
-    if (selector === "#conversation-sidebar" && body.includes("transition:")) assert.match(body, /transition: (?:transform \.35s ease|none);/);
-    else if (selector === "button.card" && body.includes("transition:")) {
-      assert.match(body, /transition: (?:transform \.18s ease-out, background-color \.18s ease-out, border-color \.18s ease-out|none);/);
-      assert.ok(calmRules.some(([name, declarations]) => name === selector && value(declarations, "transition") === "none"));
-    }
-    else if (selector === ".guide-spot" && body.includes("transition:")) {
-      // 가이드 모드의 밝은 자리는 다음 대상으로 미끄러져 옮겨 간다. 움직임 줄이기에서는 바로 옮긴다.
-      assert.match(body, /transition: (?:top \.26s ease, left \.26s ease, width \.26s ease, height \.26s ease|none);/);
-      assert.ok(calmRules.some(([name, declarations]) => name === selector && value(declarations, "transition") === "none"));
-    }
-    else assert.doesNotMatch(body, /(?:^|; )transition(?:-[a-z]+)?: /, selector);
+    if (!/(?:^|; )transition(?:-[a-z]+)?: /.test(body)) continue;
+    assert.doesNotMatch(body, /(?:^|; )transition-[a-z]+: /, selector);
+    const declared = value(body, "transition");
+    if (declared === "none") for (const name of selector.split(", ")) assert.ok(transitions.has(name), `${name}: 표에 없는 선택자의 transition을 끈다`);
+    else assert.ok(transitions.get(selector)?.includes(declared), `${selector}: ${declared}`);
+  }
+  for (const [name, kinds] of transitions) {
+    for (const kind of kinds) assert.ok(rules.some(([selector, body]) => selector === name && value(body, "transition") === kind), `${name}: ${kind}`);
+    assert.ok(calmRules.some(([selector, declarations]) => selector.split(", ").includes(name) && value(declarations, "transition") === "none"), `${name}의 transition을 끄는 규칙이 없다`);
   }
 });
 

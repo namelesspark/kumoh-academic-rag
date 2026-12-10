@@ -29,7 +29,7 @@ test("배경 사진 순서와 캔버스의 접근성·보안 약속을 지킨다
   const themeReady = script.search(/^setupLang\(\);$/m);
   assert.ok(themeReady >= 0 && themeReady < script.indexOf("void initializeCampusBackdrop();"));
   assert.doesNotMatch(html, /\sstyle=|<style\b|<script(?![^>]*\bsrc=)/);
-  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide)-)|setInterval/);
+  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll)-)|setInterval/);
   assert.match(script, /setTimeout/);
 });
 

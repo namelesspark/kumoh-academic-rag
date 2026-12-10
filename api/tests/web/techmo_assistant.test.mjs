@@ -116,7 +116,7 @@ test("펫은 요청 중에 잠기지 않는 버튼이다", () => {
   // 화면 보안 정책이 막는 style 속성과 스크립트의 그림 주소 교체는 쓰지 않는다.
   // 스크립트는 테크모·대화 메뉴·선택 메뉴(답변 모드) 좌표를 CSS 변수로만 넘긴다.
   assert.doesNotMatch(html, /\sstyle=/);
-  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide)-)/);
+  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll)-)/);
   // 예외는 하나다(#122). 언어별 제목 그림은 index.html의 data-lettering-* 주소로만, letteringSwitcher 안에서만 바꾼다.
   const swapStart = script.indexOf("function letteringSwitcher(");
   const swapEnd = script.indexOf("// 퀵링크 카드 한 장", swapStart);
@@ -225,10 +225,12 @@ function pixels(value, width) {
   return runInNewContext(expression, {}, { timeout: 100 });
 }
 
-test("360·680px 상단은 한 줄과 44px 버튼을 유지하고 보조 줄을 숨긴다", () => {
+test("360·680px 상단은 한 줄과 44px 버튼을 유지하고 계정 이름 아래에 보조 줄이 없다", () => {
+  // 계정 이름 아래의 보조 줄("가상 학생 데이터입니다")은 문서에서 뺐다(저장소 소유자 결정, 2026-12-10). 숨기는 규칙도 함께 없앴다.
+  assert.match(html, /<div id="demo-identity" hidden>\s*<span class="demo-person"><span id="demo-label"><\/span><\/span>\s*<button type="button" class="reset" id="demo-logout">로그아웃<\/button>\s*<\/div>/);
+  assert.doesNotMatch(styles, /#demo-identity \.hint/);
   for (const width of [360, 680]) {
     assert.equal(declarationsAtWidth("#demo-identity", width)["flex-wrap"], "nowrap");
-    assert.equal(declarationsAtWidth("#demo-identity .hint", width).display, "none");
     assert.equal(declarationsAtWidth("#demo-label", width)["text-overflow"], "ellipsis");
     assert.equal(declarationsAtWidth(".brand-logo img", width).height, "22px");
     assert.equal(declarationsAtWidth(".login-brand img", width).height, "22px");

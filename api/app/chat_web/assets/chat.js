@@ -25,9 +25,10 @@ const uiText = {
     "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요.": "Fast answers right away in 1–3 seconds. Think deeply shows its reasoning and answers carefully in 10–30 seconds.",
     "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요.": "Six features you will use most. Press a card and it opens in place.",
     "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "Reopen earlier conversations. Your history is stored only in this browser.",
-    "언어와 라이트·다크 테마를 바꿔요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요.": "Change the language and the light or dark theme. You can open this guide again any time with the How to use button.",
-    "로그인과 새 대화": "Log in and new chat",
-    "시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요. 새 대화는 새 질문을 처음부터 시작해요.": "Log in with a demo account to check graduation requirements against a fictional student's record. Never enter a real student ID or password. New chat starts a fresh question.",
+    "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "Move the mouse to the left edge of the screen, or press this handle, to open your past conversations. Your history is stored only in this browser.",
+    "언어와 라이트·다크 테마를 바꿔요.": "Change the language and the light or dark theme.",
+    "새 대화·사용법·로그인": "New chat, guide and login",
+    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. You can open this guide again any time with the How to use button. Log in with a demo account to check graduation requirements against a fictional student's record. Never enter a real student ID or password.",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
     "빠른 실행": "Quick actions",
     "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요.": "Press + to open photo questions, handwriting, the academic calendar, the graduation check and BISKIT right away.",
@@ -40,21 +41,18 @@ const uiText = {
     "테크모": "Techmo",
     "아이오": "AIO",
     "금오공대 학사 행정 AI 아이오": "Kumoh Tech Academic AI · AIO",
-    "국립금오공과대학교 학사 안내": "Kumoh National Institute of Technology · Academic Guide",
-    "근거 조문과 함께 답하는 금오공대 학사 안내": "Academic answers from Kumoh Tech, backed by the regulation articles",
+    "근거 조문과 함께 답하는 학사 행정 AI": "An academic affairs AI that answers with the regulation articles behind it",
     "졸업까지, 아이오와 함께": "To graduation, with AIO",
     "물어봐요, 아이오": "Ask AIO",
     "학번으로 들어와 보세요!": "Sign in with your student number!",
     "국립금오공과대학교": "Kumoh National Institute of Technology",
     "금오공대 학사 안내": "Kumoh Tech Academic Guide",
     "로그인": "Log in",
-    "시연 계정으로 이수 내역을 확인해 보세요.": "Check course records with a demo account.",
     "학번": "Student number",
     "예: 20990002": "e.g. 20990002",
     "비밀번호": "Password",
     "시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.": "Demo accounts only. Do not enter a real student number or password.",
     "시연 계정": "Demo accounts",
-    "시연 계정 · 누르면 채워집니다": "Demo accounts · tap to fill in",
     "졸업 요건에 가까움": "Close to graduating",
     "학점이 많이 남음": "Many credits left",
     "비교과 점수 부족": "Short on extracurricular points",
@@ -92,13 +90,12 @@ const uiText = {
     "부서 연락처": "Department contacts",
     "에브리타임": "Everytime",
     "학생 커뮤니티·시간표": "Student community and timetable",
-    "교내 대회 출품작 · 가상 학생 데이터로 동작하는 시연입니다": "Campus contest entry · a demo running on fictional student data",
     "대화 목록": "Conversations",
     "홈": "Home",
-    "가상 학생 데이터입니다": "Fictional student data",
     "로그아웃": "Log out",
     "새 대화": "New chat",
     "지난 대화": "Past conversations",
+    "지난 대화 열기": "Open past conversations",
     "닫기": "Close",
     "기록 모두 지우기": "Clear all history",
     "대화 기록은 이 브라우저에만 저장돼요": "History is saved only in this browser",
@@ -199,14 +196,14 @@ const uiText = {
     "학교 공지를 불러오지 못했어요.": "Could not load the school notices.",
     "지금 지도에 표시할 학교 공지가 없어요.": "There are no school notices to show right now.",
     "학교 공지 게시판": "School notice board",
-    "가상 학생의 이수 내역으로 남은 졸업 조건을 계산해요.": "Calculates the remaining graduation requirements from a fictional student's records.",
+    "이수 내역으로 남은 졸업 조건을 계산해요.": "Calculates the remaining graduation requirements from the course record.",
     "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요.": "Programs that can fill missing points appear below the graduation check.",
     "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요.": "Pick a photo of a poster or notice and AIO reads the text to find answers.",
     "궁금한 점을 적으면 근거 조문과 함께 답해요.": "Write your question and get an answer with the supporting articles.",
     "확인한 수강신청 일정을 날짜순으로 보여 줘요.": "Shows confirmed course registration dates in order.",
     "장소를 고르면 용도와 위치를 볼 수 있어요.": "Pick a place to see what it is for and where it is.",
-    "가상 학생의 이수 내역으로 남은 졸업 조건을 계산해요. 항목마다 충족·부족·확인 필요를 표로 보여 주고, 적용한 근거를 함께 적어요.":
-      "Calculates the remaining graduation requirements from a fictional student's records. Each item is shown as met, short, or needs checking, with the basis applied.",
+    "이수 내역으로 남은 졸업 조건을 계산해요. 항목마다 충족·부족·확인 필요를 표로 보여 주고, 적용한 근거를 함께 적어요.":
+      "Calculates the remaining graduation requirements from the course record. Each item is shown as met, short, or needs checking, with the basis applied.",
     "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요. 접수 상태와 정원은 공식 페이지에서 다시 확인해 주세요.":
       "Programs that can fill missing points appear below the graduation check. Please recheck application status and capacity on the official page.",
     "글자가 보이는 사진 한 장을 고르면 글자를 읽어 답을 찾아요. JPEG·PNG, 5MB 이하만 받아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 사진을 고른 뒤 「보내기」를 눌러 주세요.":
@@ -347,9 +344,10 @@ const uiText = {
     "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요.": "“快速”在 1~3 秒内直接回答；“深度思考”会展示思考过程，用 10~30 秒仔细作答。",
     "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요.": "这里有六项常用功能。点击卡片，功能就在原处展开。",
     "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "重新打开以往的对话。对话记录只保存在这个浏览器里。",
-    "언어와 라이트·다크 테마를 바꿔요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요.": "在这里切换语言和浅色、深色主题。随时可以用“使用方法”按钮再看这份指南。",
-    "로그인과 새 대화": "登录与新对话",
-    "시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요. 새 대화는 새 질문을 처음부터 시작해요.": "用演示账号登录，可按虚拟学生的修读记录查看毕业条件。请勿输入真实学号和密码。“新对话”会从头开始新的提问。",
+    "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "把鼠标移到屏幕左侧边缘，或点击这个把手，就能打开以往的对话列表。对话记录只保存在这个浏览器里。",
+    "언어와 라이트·다크 테마를 바꿔요.": "在这里切换语言和浅色、深色主题。",
+    "새 대화·사용법·로그인": "新对话、使用方法与登录",
+    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。随时可以用“使用方法”按钮再看这份指南。用演示账号登录，可按虚拟学生的修读记录检查毕业条件。请勿输入真实的学号和密码。",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
     "빠른 실행": "快捷操作",
     "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요.": "点击 + 按钮，可直接打开拍照提问、手写输入、学事日程、毕业检查和 BISKIT。",
@@ -362,21 +360,18 @@ const uiText = {
     "테크모": "Techmo",
     "아이오": "AIO",
     "금오공대 학사 행정 AI 아이오": "金乌工大学务 AI · AIO",
-    "국립금오공과대학교 학사 안내": "国立金乌工科大学 · 学业指南",
-    "근거 조문과 함께 답하는 금오공대 학사 안내": "附上依据条款作答的金乌工大学业指南",
+    "근거 조문과 함께 답하는 학사 행정 AI": "附上依据条款作答的学务行政 AI",
     "졸업까지, 아이오와 함께": "直到毕业，与 AIO 同行",
     "물어봐요, 아이오": "问问 AIO",
     "학번으로 들어와 보세요!": "用学号登录试试吧！",
     "국립금오공과대학교": "国立金乌工科大学",
     "금오공대 학사 안내": "金乌工大学业指南",
     "로그인": "登录",
-    "시연 계정으로 이수 내역을 확인해 보세요.": "用演示账号查看修读记录。",
     "학번": "学号",
     "예: 20990002": "例：20990002",
     "비밀번호": "密码",
     "시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.": "仅限演示账号。请勿输入真实学号或密码。",
     "시연 계정": "演示账号",
-    "시연 계정 · 누르면 채워집니다": "演示账号 · 点击即可填入",
     "졸업 요건에 가까움": "接近毕业要求",
     "학점이 많이 남음": "剩余学分较多",
     "비교과 점수 부족": "非学科积分不足",
@@ -414,13 +409,12 @@ const uiText = {
     "부서 연락처": "部门联系方式",
     "에브리타임": "Everytime",
     "학생 커뮤니티·시간표": "学生社区·课表",
-    "교내 대회 출품작 · 가상 학생 데이터로 동작하는 시연입니다": "校内竞赛参赛作品 · 使用虚拟学生数据运行的演示",
     "대화 목록": "对话列表",
     "홈": "首页",
-    "가상 학생 데이터입니다": "虚拟学生数据",
     "로그아웃": "退出登录",
     "새 대화": "新对话",
     "지난 대화": "以往对话",
+    "지난 대화 열기": "打开以往对话",
     "닫기": "关闭",
     "기록 모두 지우기": "清除全部记录",
     "대화 기록은 이 브라우저에만 저장돼요": "对话记录只保存在此浏览器中",
@@ -521,14 +515,14 @@ const uiText = {
     "학교 공지를 불러오지 못했어요.": "无法加载学校公告。",
     "지금 지도에 표시할 학교 공지가 없어요.": "目前没有可显示的学校公告。",
     "학교 공지 게시판": "学校公告栏",
-    "가상 학생의 이수 내역으로 남은 졸업 조건을 계산해요.": "根据虚拟学生的修读记录计算剩余毕业条件。",
+    "이수 내역으로 남은 졸업 조건을 계산해요.": "根据修读记录计算剩余毕业条件。",
     "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요.": "毕业检查结果下方会列出可补足积分的项目。",
     "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요.": "选择海报或通知的照片，即可读取文字并查找答案。",
     "궁금한 점을 적으면 근거 조문과 함께 답해요.": "写下疑问，即可获得附上依据条款的回答。",
     "확인한 수강신청 일정을 날짜순으로 보여 줘요.": "按日期顺序显示已确认的选课日程。",
     "장소를 고르면 용도와 위치를 볼 수 있어요.": "选择地点即可查看用途和位置。",
-    "가상 학생의 이수 내역으로 남은 졸업 조건을 계산해요. 항목마다 충족·부족·확인 필요를 표로 보여 주고, 적용한 근거를 함께 적어요.":
-      "根据虚拟学生的修读记录计算剩余毕业条件。每一项以表格显示满足·不足·需确认，并注明所依据的标准。",
+    "이수 내역으로 남은 졸업 조건을 계산해요. 항목마다 충족·부족·확인 필요를 표로 보여 주고, 적용한 근거를 함께 적어요.":
+      "根据修读记录计算剩余毕业条件。每一项以表格显示满足·不足·需确认，并注明所依据的标准。",
     "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요. 접수 상태와 정원은 공식 페이지에서 다시 확인해 주세요.":
       "毕业检查结果下方会列出可补足积分的项目。报名状态和名额请在官方页面再次确认。",
     "글자가 보이는 사진 한 장을 고르면 글자를 읽어 답을 찾아요. JPEG·PNG, 5MB 이하만 받아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 사진을 고른 뒤 「보내기」를 눌러 주세요.":
@@ -1031,35 +1025,86 @@ function switchHistoryAccount(account) {
   setChatView(false, false);
   renderConversations();
 }
+// 지난 대화 서랍(저장소 소유자 결정, 2026-12-10). 첫 화면과 채팅 화면 모두에서 화면 왼쪽 끝에 있다.
+// 넓은 화면(960px 초과)에서는 왼쪽 끝에 마우스를 올리면 열리고, 서랍 밖으로 나가 잠시 머물면 닫힌다("엿보기").
+// 엿보기는 바깥을 가리지 않고 다른 조작도 막지 않는다. 손잡이를 누르거나 키보드로 열면 마우스가 떠나도 닫히지 않고(고정),
+// Esc, 바깥 누르기, 대화 고르기로 닫힌다. 좁은 화면에서는 채팅 화면 머리글의 대화 목록 버튼이 열고, 바깥을 가리며 다른 조작을 막는다.
+const drawerEdge = document.querySelector("#conversation-edge");
+const drawerHoverMs = 90, drawerLeaveMs = 260, drawerReach = 24;
+let drawerPeek = false, drawerPinned = false, drawerHoverTimer = null, drawerLeaveTimer = null;
+// 엿보기 서랍을 닫은 뒤에는 포인터가 왼쪽 끝을 한 번 벗어나야 다시 마우스로 열린다. Esc로 닫자마자 같은 자리의 마우스 때문에 다시 열리지 않는다.
+let drawerHoverHold = false;
+const drawerBlocked = () => [composer, transcript, document.querySelector("#main-screen .masthead"), assistant, document.querySelector("#conversation-toast")];
+function clearDrawerTimers() {
+  if (drawerHoverTimer !== null) clearTimeout(drawerHoverTimer);
+  if (drawerLeaveTimer !== null) clearTimeout(drawerLeaveTimer);
+  drawerHoverTimer = null; drawerLeaveTimer = null;
+}
 function closeDrawer(restoreFocus = true) {
-  drawerOpen = false;
+  const wasPeek = drawerPeek, focusInside = Boolean(sidebar?.contains?.(document.activeElement));
+  drawerOpen = false; drawerPeek = false; drawerPinned = false;
+  if (wasPeek) drawerHoverHold = true;
+  clearDrawerTimers();
   document.body?.removeAttribute?.("data-conversation-drawer");
   drawerToggle?.setAttribute("aria-expanded", "false");
+  drawerEdge?.setAttribute("aria-expanded", "false");
   if (drawerBackdrop) drawerBackdrop.hidden = true;
-  for (const node of [composer, transcript, document.querySelector("#main-screen .masthead"), assistant, document.querySelector("#conversation-toast")]) {
+  for (const node of drawerBlocked()) {
     if (node) node.inert = false;
   }
   updateSidebarAvailability();
-  if (restoreFocus) drawerToggle?.focus();
+  if (!restoreFocus) return;
+  // 좁은 화면의 서랍은 연 버튼으로 초점을 돌려준다. 엿보기는 초점이 서랍 안에 있었을 때만 손잡이로 옮긴다.
+  if (!wasPeek) drawerToggle?.focus();
+  else if (focusInside) drawerEdge?.focus?.({ preventScroll: true });
 }
-function openDrawer() {
-  if (window.matchMedia?.("(max-width: 960px)")?.matches === false) return;
-  if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
-  drawerOpen = true;
+// pinned가 거짓이면 마우스를 올려 연 것이다. 초점을 옮기지 않고, 마우스가 떠나면 닫힌다.
+function openDrawer(pinned = true) {
+  const wide = window.matchMedia?.("(max-width: 960px)")?.matches === false;
+  if (drawerOpen) {
+    if (drawerPeek && pinned) { drawerPinned = true; clearDrawerTimers(); }
+    return;
+  }
+  clearDrawerTimers();
+  drawerOpen = true; drawerPeek = wide; drawerPinned = wide && pinned;
   if (sidebar) sidebar.inert = false;
   if (sidebar) sidebar.hidden = false;
-  if (drawerBackdrop) drawerBackdrop.hidden = false;
   document.body?.setAttribute("data-conversation-drawer", "open");
   drawerToggle?.setAttribute("aria-expanded", "true");
-  for (const node of [composer, transcript, document.querySelector("#main-screen .masthead"), assistant, document.querySelector("#conversation-toast")]) {
+  drawerEdge?.setAttribute("aria-expanded", "true");
+  if (wide) {
+    if (pinned) document.querySelector("#new-conversation")?.focus?.({ preventScroll: true });
+    return;
+  }
+  if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
+  if (drawerBackdrop) drawerBackdrop.hidden = false;
+  for (const node of drawerBlocked()) {
     if (node) node.inert = true;
   }
   document.querySelector("#new-conversation")?.focus();
 }
+// 닫힌 서랍은 손잡이만 보이므로 안의 버튼이 초점을 받지 않게 한다. 열린 채 화면 폭이 넓은 화면과 좁은 화면의 경계를 넘으면 닫는다.
 function updateSidebarAvailability() {
   const narrow = window.matchMedia?.("(max-width: 960px)")?.matches;
-  if (drawerOpen && narrow === false) closeDrawer(false);
-  if (sidebar) sidebar.inert = !drawerOpen && Boolean(narrow);
+  if (drawerOpen && typeof narrow === "boolean" && narrow === drawerPeek) closeDrawer(false);
+  if (sidebar) sidebar.inert = !drawerOpen;
+}
+// 엿보기로 열린 서랍은 포인터가 서랍 밖으로 나가 잠시 머물면 닫힌다. 대화 메뉴나 삭제 확인 창이 떠 있는 동안에는 닫지 않는다.
+// 서랍이 미끄러져 나오는 동안에도 다 열린 자리(폭 전체)를 기준으로 본다.
+function drawerPointerMoved(event) {
+  if (drawerHoverHold && event.clientX > 2 * drawerReach) drawerHoverHold = false;
+  if (!drawerOpen || !drawerPeek || drawerPinned || !sidebar || event.pointerType === "touch") return;
+  const box = sidebar.getBoundingClientRect();
+  const inside = event.clientX <= (sidebar.offsetWidth || box.width) + drawerReach && event.clientY >= box.top - drawerReach && event.clientY <= box.bottom + drawerReach;
+  if (inside || menuRecord || confirmRequest) {
+    if (drawerLeaveTimer !== null) clearTimeout(drawerLeaveTimer);
+    drawerLeaveTimer = null;
+    return;
+  }
+  drawerLeaveTimer ??= setTimeout(() => {
+    drawerLeaveTimer = null;
+    if (drawerOpen && drawerPeek && !drawerPinned && !menuRecord && !confirmRequest) closeDrawer();
+  }, drawerLeaveMs);
 }
 function setChatView(next, push = true) {
   // 뒤로 가기 같은 화면 이동은 inert로 막을 수 없다. 떠 있는 확인 창과 메뉴를 취소로 닫는다.
@@ -1090,10 +1135,11 @@ function setChatView(next, push = true) {
     if (!next && typeof measureQuickLinks === "function") measureQuickLinks();
     const welcome = document.querySelector(".main-welcome");
     if (welcome) welcome.hidden = next;
-    if (sidebar) sidebar.hidden = !next;
+    // 서랍과 손잡이는 두 화면 모두에 있다. 머리글의 새 대화도 두 화면에서 같은 자리에 있다.
+    if (sidebar) sidebar.hidden = false;
+    if (drawerEdge) drawerEdge.hidden = false;
     if (homeButton) homeButton.hidden = !next;
     if (drawerToggle) drawerToggle.hidden = !next;
-    reset.hidden = next;
     if (next) renderActiveConversation();
     closeDrawer(false);
     updateSend();
@@ -1543,8 +1589,25 @@ function dismissConversationToast() {
   toastTimer = null;
   toastRecord = null;
 }
-drawerToggle?.addEventListener("click", openDrawer);
+drawerToggle?.addEventListener("click", () => openDrawer());
 drawerBackdrop?.addEventListener("click", () => closeDrawer());
+// 손잡이: 마우스를 올리면 아주 잠깐 뒤에 엿보기로 열린다(스쳐 지나가는 마우스에는 열리지 않는다). 누르면 고정해서 연다.
+drawerEdge?.addEventListener("pointerenter", event => {
+  if (event.pointerType === "touch" || drawerOpen || drawerHoverHold) return;
+  drawerHoverTimer ??= setTimeout(() => { drawerHoverTimer = null; openDrawer(false); }, drawerHoverMs);
+});
+drawerEdge?.addEventListener("pointerleave", () => {
+  if (drawerHoverTimer !== null) clearTimeout(drawerHoverTimer);
+  drawerHoverTimer = null;
+});
+drawerEdge?.addEventListener("click", () => openDrawer());
+document.addEventListener?.("pointermove", drawerPointerMoved, { passive: true });
+// 엿보기 서랍은 바깥을 누르면 닫힌다. 대화 메뉴와 삭제 확인 창은 서랍에 딸린 것이라 바깥으로 치지 않는다.
+document.addEventListener?.("pointerdown", event => {
+  if (!drawerOpen || !drawerPeek || confirmRequest) return;
+  if (within(sidebar, event.target) || within(menu, event.target) || within(drawerEdge, event.target)) return;
+  closeDrawer(false);
+}, true);
 document.querySelector("#conversation-close")?.addEventListener("click", () => closeDrawer());
 homeButton?.addEventListener("click", () => setChatView(false));
 document.querySelector("#main-screen .brand")?.addEventListener("click", () => setChatView(false));
@@ -3151,9 +3214,11 @@ const guideSteps = [
   { target: ["#handwriting-button"], title: "손글씨로 입력", text: "펜이나 손가락으로 쓰고 넣기를 누르면 읽은 글자가 입력창 커서 자리에 들어가요. 바로 보내지는 않아요." },
   { target: ["#ai-mode-button"], title: "답변 모드", text: "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요." },
   { target: ["#feature-cards"], title: "기능 바로가기", text: "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요." },
-  { target: ["#conversation-sidebar", "#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
-  { target: ["#main-display-settings"], title: "화면 설정", text: "언어와 라이트·다크 테마를 바꿔요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요." },
-  { target: [".masthead-actions"], title: "로그인과 새 대화", text: "시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요. 새 대화는 새 질문을 처음부터 시작해요." },
+  // 지난 대화는 넓은 화면에서는 왼쪽 끝의 손잡이를, 좁은 화면의 채팅 화면에서는 머리글의 대화 목록 버튼을 가리킨다. 둘 중 보이는 하나만 나온다.
+  { target: ["#conversation-edge"], title: "지난 대화", text: "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요." },
+  { target: ["#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
+  { target: ["#main-display-settings"], title: "화면 설정", text: "언어와 라이트·다크 테마를 바꿔요." },
+  { target: [".masthead-actions"], title: "새 대화·사용법·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
   { target: ["#main-site-footer"], title: "교내 주요 사이트", text: "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요." },
 ];
 function setupGuide() {
@@ -3974,6 +4039,8 @@ photoClear.addEventListener("click", () => {
   updateSend();
 });
 
+// 머리글의 새 대화. 입력과 열린 기능, 고른 사진을 비우고 첫 화면을 처음 모습으로 되돌린다.
+// 채팅 화면에서 누르면 그렇게 비운 첫 화면으로 돌아간다. 첫 화면에서 보내는 질문은 늘 새 대화가 된다.
 reset.addEventListener("click", () => {
   if (busy || (requestedChatView && activeConversation?.pending)) return;
   // 입력창을 비우는 새 대화이므로 열린 필기 패드와 읽던 요청도 버린다(#134).
@@ -3981,7 +4048,15 @@ reset.addEventListener("click", () => {
   changeFeature(null, { animate: false, focus: false });
   sessionId = null;
   graduationTurn = null;
-  transcript.replaceChildren(empty);
+  if (requestedChatView) {
+    // 보던 대화는 목록에 남는다. 첫 화면으로 돌아갈 때 놓일 내용을 빈 첫 화면으로 바꿔 두고 화면을 옮긴다.
+    // 채팅 화면으로 넘어가는 중이었다면(아직 첫 화면 내용이 놓여 있다) 여기서 바로 비운다.
+    activeConversation = null;
+    homeNodes = [empty];
+    if (!chatView) transcript.replaceChildren(empty);
+    setChatView(false);
+    renderConversations();
+  } else transcript.replaceChildren(empty);
   // 고른 사진도 함께 비운다. 남겨 두면 다시 고르지 않아도 같은 사진이 또 전송된다.
   photoFile.value = "";
   photoNote.textContent = "";
@@ -5221,10 +5296,12 @@ try {
 // 파일이 없거나(404) 깨졌으면 자리를 숨긴 채 두고, 다른 그림으로 바꾸지 않는다.
 // 두 제목 그림은 한국어와 영어 두 벌이다(#122). 영어 주소는 그림의 data-lettering-en 속성에 있고,
 // 서버가 준비된 그림에만 내용 지문을 붙여 둔다. lettering이 영어 그림으로 바꾸는 일을 맡는다.
+// 글씨 그림 둘레의 여백(px). api/scripts/prepare_brand_assets.py의 TITLE_MARGIN과 같은 값이어야 한다(테스트가 두 값을 견준다).
+const letteringMargin = 16;
 for (const slot of document.querySelectorAll?.("[data-brand-slot]") ?? []) {
   const image = slot.querySelector("img");
   if (!image) continue;
-  const isLettering = /(^|\s)(title|main)-lettering(\s|$)/.test(typeof slot.className === "string" ? slot.className : "");
+  const isLettering = /(^|\s)(title|main|brand)-lettering(\s|$)/.test(typeof slot.className === "string" ? slot.className : "");
   const lettering = isLettering ? letteringSwitcher(image) : null;
   // 로그인 카드의 로고 자리에는 테마별 그림이 두 장 있다(바탕이 투명한 원래 로고와 밝은 로고).
   // 자리의 그림을 모두 받았을 때만 보이므로, 한 장만 받아 다른 테마에서 깨진 그림이 보이는 일이 없다.
@@ -5232,6 +5309,9 @@ for (const slot of document.querySelectorAll?.("[data-brand-slot]") ?? []) {
   const settle = () => {
     lettering?.follow();
     slot.hidden = !images.every(each => each.complete && each.naturalWidth > 0) || (lettering ? !lettering.ready() : false);
+    // 글씨 그림은 글자 둘레에 여백(letteringMargin)이 있다. 그 여백이 그림 폭에서 차지하는 비율을 자리의 부모에 적어 두면
+    // chat.css가 그만큼 당겨 글자의 왼쪽 끝을 다른 줄과 맞추고, 줄자의 폭을 글자 폭에 맞춘다. 영어 그림으로 바뀌면 다시 적는다.
+    if (lettering && image.naturalWidth > 0) (slot.parentElement ?? slot).style?.setProperty("--lettering-inset", (letteringMargin / image.naturalWidth).toFixed(5));
     configureTechmoSprite(slot, image);
     if (slot === pet && !slot.hidden) {
       restoreTechmoPosition();
@@ -6129,6 +6209,60 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
   } catch { fail(); }
 }
 void initializeCampusBackdrop();
+
+// 스크롤 위치 표시(저장소 소유자 결정, 2026-12-10: 화면 옆에 굵은 스크롤 막대가 생기지 않게 한다).
+// 브라우저의 기본 막대를 감추고(<html>의 page-scroll-on, chat.css) 화면 오른쪽 끝에 얇은 막대 하나를 띄운다. 스크롤할 것이 없으면 숨긴다.
+// 기본 막대가 차지하던 폭이 없어져, 스크롤이 생기는 화면과 생기지 않는 화면을 오갈 때 머리글이 좌우로 밀리지 않는다.
+// 마우스처럼 정밀한 포인터가 있는 기기에서만 쓴다. 터치 기기의 기본 막대는 자리를 차지하지 않고 저절로 사라지므로 그대로 둔다.
+// 이 스크립트가 여기까지 오지 못하면 page-scroll-on이 붙지 않아 기본 막대가 그대로 보인다.
+function setupPageScroll() {
+  const track = document.querySelector("#page-scroll"), thumb = document.querySelector("#page-scroll-thumb");
+  const root = document.documentElement;
+  if (!track || !thumb || !root?.classList || typeof thumb.addEventListener !== "function") return;
+  if (window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches !== true) return;
+  let queued = false, idle = null, drag = null;
+  const measure = () => {
+    queued = false;
+    const view = window.innerHeight, full = root.scrollHeight, room = full - view;
+    track.hidden = !(room > 1);
+    if (track.hidden) return;
+    const length = track.clientHeight, size = Math.max(40, Math.round(length * view / full));
+    const at = (length - size) * Math.min(Math.max(window.scrollY / room, 0), 1);
+    thumb.style.setProperty("--page-scroll-size", `${size}px`);
+    thumb.style.setProperty("--page-scroll-at", `${at.toFixed(1)}px`);
+  };
+  const update = () => {
+    if (queued) return;
+    queued = true;
+    if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(measure); else measure();
+  };
+  // 스크롤하는 동안과 끌고 있는 동안에는 막대가 짙어진다. 멈추면 잠시 뒤 다시 옅어진다.
+  const wake = () => {
+    track.setAttribute("data-active", "true");
+    if (idle !== null) clearTimeout(idle);
+    idle = setTimeout(() => { idle = null; if (!drag) track.removeAttribute("data-active"); }, 900);
+  };
+  window.addEventListener?.("scroll", () => { wake(); update(); }, { passive: true });
+  window.addEventListener?.("resize", update);
+  if (typeof ResizeObserver === "function" && document.body) new ResizeObserver(update).observe(document.body);
+  // 막대를 끌면 끈 거리만큼 페이지가 움직인다. 휠·터치·키보드 스크롤은 그대로다.
+  thumb.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    event.preventDefault?.();
+    try { thumb.setPointerCapture?.(event.pointerId); } catch { /* 잡지 못해도 막대 위에서는 끌린다. */ }
+    drag = { y: event.clientY, top: window.scrollY };
+    wake();
+  });
+  thumb.addEventListener("pointermove", event => {
+    if (!drag) return;
+    const room = root.scrollHeight - window.innerHeight, travel = track.clientHeight - thumb.offsetHeight;
+    if (room > 0 && travel > 0) window.scrollTo({ top: drag.top + (event.clientY - drag.y) * room / travel, behavior: "instant" });
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) thumb.addEventListener(type, () => { if (drag) { drag = null; wake(); } });
+  root.classList.add("page-scroll-on");
+  update();
+}
+setupPageScroll();
 
 // 시작 작업의 마지막 줄이다. 여기까지 왔으면 화면을 쓸 준비가 끝났으므로 첫 로딩 화면을 걷는다.
 endScreenLoaderBoot(studentRestore);
