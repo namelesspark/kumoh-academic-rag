@@ -118,7 +118,12 @@ TITLE_FONT_URL = ("https://raw.githubusercontent.com/google/fonts/16680f8688ffcd
                   "/ofl/gugi/Gugi-Regular.ttf")
 TITLE_FONT_BYTES = 990856
 TITLE_FONT_HASH = "c0b1f979979cfc309fb2438fa9464f96173353e0c4842cc7a5919658184ed9d3"
-# 한국어·영어 그림 네 장은 같은 Gugi 글꼴을 한 번 받아 함께 쓴다.
+# 로그인 화면 머리글의 서비스 이름. 한 줄이고 띠 위의 다른 글자처럼 흰색이다.
+# 서비스 이름은 화면에서 이 그림 한 곳에만 적는다(저장소 소유자 결정, 2026-12-10).
+BRAND_TITLE_LINES = (
+    (("금오공대 학사 안내", TITLE_WHITE),),
+)
+# 한국어·영어 그림 여섯 장은 같은 Gugi 글꼴을 한 번 받아 함께 쓴다.
 TITLE_IMAGES = (
     TitleImage("title-lettering.png", TITLE_FONT_URL, TITLE_FONT_BYTES, TITLE_FONT_HASH),
     TitleImage("main-lettering.png", TITLE_FONT_URL, TITLE_FONT_BYTES, TITLE_FONT_HASH,
@@ -128,6 +133,10 @@ TITLE_IMAGES = (
                 (("with ", TITLE_WHITE), ("AIO", TITLE_YELLOW)))),
     TitleImage("main-lettering-en.png", TITLE_FONT_URL, TITLE_FONT_BYTES, TITLE_FONT_HASH,
                ((("Ask ", TITLE_WHITE), ("AIO", TITLE_YELLOW)),)),
+    TitleImage("brand-lettering.png", TITLE_FONT_URL, TITLE_FONT_BYTES, TITLE_FONT_HASH,
+               BRAND_TITLE_LINES),
+    TitleImage("brand-lettering-en.png", TITLE_FONT_URL, TITLE_FONT_BYTES, TITLE_FONT_HASH,
+               ((("Kumoh Tech Academic Guide", TITLE_WHITE),),)),
 )
 
 

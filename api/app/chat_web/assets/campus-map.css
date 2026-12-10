@@ -83,7 +83,9 @@
 .campus-map-bubble.quiet .campus-map-bubble-dot { border: 2px solid var(--accent); background: none; }
 .campus-map-bubble-n { display: none; }
 .campus-map-bubble :is(.campus-map-bubble-stem, .campus-map-bubble-point) { position: absolute; left: var(--map-x, 0); top: var(--map-y, 0); background: var(--accent); pointer-events: none; }
-.campus-map-bubble-stem { width: var(--map-w, 0); height: var(--map-h, 0); }
+/* 줄기는 건물 위의 점에서 시작해 말풍선 쪽으로 뻗는 굵기 2px의 선이다. 길이(--map-w)와 방향(--map-a)은 campus-map.js가 넘긴다.
+   말풍선이 새 자리로 미끄러져 가는 동안에는 선이 비스듬해졌다가 제자리에서 다시 곧아진다. */
+.campus-map-bubble-stem { width: var(--map-w, 0); height: var(--map-h, 0); margin-top: -1px; transform-origin: 0 50%; transform: rotate(var(--map-a, 0rad)); }
 .campus-map-bubble-point { width: 8px; height: 8px; border-radius: 50%; }
 .campus-map-labels.short .campus-map-bubble { padding: 0 6px 0 11px; }
 .campus-map-labels.short .campus-map-bubble > :is(.campus-map-bubble-dot, .campus-map-bubble-news, .campus-map-bubble-sep, .campus-map-bubble-count) { display: none; }
@@ -131,7 +133,12 @@
   white-space: nowrap;
   will-change: transform;
 }
-.campus-map-bubble.off, .campus-map-name.off { visibility: hidden; }
+/* 숨는 말풍선과 이름표는 옅어지며 사라지고, 나타날 때도 옅은 데서 짙어진다. 자리를 옮기는 일은 campus-map.js가 맡는다. */
+.campus-map-bubble, .campus-map-name { transition: opacity .18s ease, visibility .18s; }
+.campus-map-bubble.off, .campus-map-name.off { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .campus-map-bubble, .campus-map-name { transition: none; }
+}
 
 /* 확대·축소·처음 보기. 지도 자리 오른쪽 아래에 세로로 놓는다. 버튼은 44px다. */
 .campus-map-controls { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 8px; }
@@ -196,14 +203,39 @@
 /* 글 목록만 보일 때는 지도 윤곽을 그리지 않으므로 지도 자료 출처 줄을 숨긴다. */
 .campus-map:is([data-mode="list"], [data-mode="failed"]) .campus-map-credit { display: none; }
 
-/* 장소 안내: 말풍선을 누르면 지도 아래의 글 흐름 안에 열린다. 화면 위에 띄우지 않는다. */
+/* 건물 안내: 말풍선을 누르면 열린다. 넓은 화면에서는 지도 왼쪽에 판으로 떠서, 누른 자리에서 눈을 떼지 않고 읽을 수 있다
+   (저장소 소유자 결정, 2026-12-10: 눌렀을 때 페이지가 아래로 끌려가면 불편하다). 판 안에서만 스크롤한다.
+   지도가 좁으면(760px 이하) 지도 바로 아래의 글 흐름에 놓이고, 이때도 페이지를 스크롤하지 않는다. */
 .campus-map-sheet {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  bottom: 12px;
+  z-index: 3;
   display: grid;
+  align-content: start;
   gap: 12px;
+  width: min(360px, calc(100% - 24px));
   padding: 14px 16px 16px;
   border: 1px solid var(--map-line);
   border-radius: 14px;
   background: var(--relief-surface, var(--main-inset));
+  box-shadow: var(--map-float);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 판 안의 스크롤 막대는 가늘게 그린다. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--map-line) transparent;
+  animation: campus-map-sheet-in .28s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes campus-map-sheet-in { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: translateX(0); } }
+/* 판 안은 한 줄이다. 부서 칸과 장소 칸이 위에서 아래로 차례로 놓인다. */
+.campus-map-sheet :is(.campus-map-sheet-body, .campus-map-offices) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) {
+  .campus-map-sheet { position: static; width: auto; margin-top: 12px; box-shadow: none; overflow-y: visible; animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campus-map-sheet { animation: none; }
 }
 .campus-map-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .campus-map-sheet-title { margin: 0; color: var(--ink); font-size: 1.1rem; line-height: 1.35; }

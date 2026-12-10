@@ -257,7 +257,6 @@ h1, h2, h3, p { margin-top: 0; }
 .demo-account { position: relative; min-width: 0; max-width: 100%; }
 #demo-identity { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .demo-person { display: grid; min-width: 0; }
-#demo-identity .hint { margin: 0; font-size: .65rem; white-space: nowrap; }
 #demo-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #demo-notice { margin: 4px 0 0; font-size: .85rem; overflow-wrap: anywhere; }
 .demo-account > #demo-notice {
@@ -896,15 +895,22 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 [data-campus-step][data-current="true"] { background: var(--yellow); }
 .login-screen { min-height: 100dvh; display: flex; flex-direction: column; }
 #login-screen .brand { font-weight: 700; }
-.login-content { flex: 1; width: min(1180px, calc(100% - 64px)); margin-inline: auto; padding-block: 48px 66px; display: grid; grid-template-columns: minmax(0, 1fr) 440px; align-items: center; gap: 56px; }
+/* 서비스 이름 붓글씨. 제목 글씨와 같은 글꼴로 그린 그림이고 이 머리글 한 곳에만 둔다. 그림이 보이면 같은 글자는 감춘다(그림의 대체 글이 읽힌다). */
+.brand-lettering { display: block; min-width: 0; }
+.brand-lettering img { display: block; width: auto; height: 36px; max-width: min(100%, 46vw); object-fit: contain; object-position: left center; transform: translateX(calc(var(--lettering-inset, 0) * -100%)); }
+.brand-lettering:not([hidden]) + .brand-name { display: none; }
+/* 본문 폭은 머리글 안쪽 폭(.masthead-inner)과 같다. 그래서 머리글의 서비스 이름과 소개 글의 왼쪽 끝, 머리글 버튼과 로그인 카드의 오른쪽 끝이 한 줄에 선다.
+   위아래 여백은 창 높이를 따라 줄어, 높이 880px 안팎의 창에서도 바닥 띠까지 스크롤 없이 한 화면에 든다. */
+.login-content { flex: 1; width: min(1080px, calc(100% - 2 * var(--pet-reserve))); margin-inline: auto; padding-block: clamp(12px, 2.5vh, 48px) clamp(16px, 3.5vh, 66px); display: grid; grid-template-columns: minmax(0, 1fr) 440px; align-items: center; gap: 56px; }
 .login-intro { color: var(--white); text-shadow: 0 2px 18px var(--shadow-text); }
-.intro-badge { display: inline-flex; align-items: center; padding: 9px 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-pill); }
-.intro-badge { font-size: .9rem; }
 .login-intro h1 { margin: 18px 0; font-size: clamp(34px,4.6vw,58px); font-weight: 800; line-height: 1.22; letter-spacing: -.045em; word-break: keep-all; }
 /* 대체 제목의 강조 글자는 흰색이고 노랑은 굵은 밑줄로만 쓴다. 노란 글자는 흰 사진 위 막과 약 2.2:1이라 큰 글자 기준 3:1에도 못 미친다. */
 .login-intro em { color: var(--white); font-style: normal; text-decoration: underline .12em var(--yellow); text-underline-offset: .16em; }
-.title-lettering { display: block; width: clamp(280px, 40vw, 507px); max-width: 100%; margin: 18px 0; }
-.title-lettering img { display: block; width: 100%; height: auto; }
+/* 제목 글씨와 그 아래 줄자는 같은 폭 변수(--title-width)를 쓴다. 글씨 그림은 글자 둘레에 여백이 있어, 그 여백만큼 왼쪽으로 당겨
+   글자의 왼쪽 끝이 다른 줄의 왼쪽 끝과 맞는다. 여백이 그림 폭에서 차지하는 비율(--lettering-inset)은 chat.js가 그림을 받은 뒤 적는다. */
+.login-intro { --title-width: min(clamp(280px, 40vw, 507px), 100%); }
+.title-lettering { display: block; width: var(--title-width); margin: 18px 0; }
+.title-lettering img { display: block; width: 100%; height: auto; transform: translateX(calc(var(--lettering-inset, 0) * -100%)); }
 .title-fallback span { display: block; padding-left: 0; }
 .title-lettering:not([hidden]) + .title-fallback { display: none; }
 .title-fallback { width: fit-content; max-width: 100%; padding: 4px 16px; border-radius: 14px; background: var(--glass-pill); }
@@ -966,6 +972,7 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 }
 @media (max-width: 680px) {
   .brand-logo img, .login-brand img { width: auto; height: 22px; min-height: 22px; }
+  .brand-lettering img { height: 26px; }
   .masthead-inner { min-height: 72px; }
   .main-welcome { width: calc(100% - 32px); min-height: 270px; padding-top: 28px; }
   .main-welcome p { font-size: .95rem; }
@@ -981,7 +988,7 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   #login-pet-line { max-width: 210px; padding: 8px 10px; font-size: .76rem; }
 }
 @media (max-width: 390px) {
-  .title-lettering { width: 78vw; }
+  .login-intro { --title-width: min(78vw, 100%); }
 }
 
 /* 음양각 면의 글자와 입력 줄은 테마마다 각각의 바탕에 맞춰 대비를 유지한다. */
@@ -1072,7 +1079,11 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .login-brand:not([hidden]) + .login-brand-name { display: none; }
 .login-brand-name { color: var(--ink); font-size: .9rem; }
 .drawing-dimension { width: fit-content; max-width: 100%; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--drawing-line); color: var(--drawing-ink); font-family: ui-monospace, Consolas, monospace; font-size: 11px; letter-spacing: .22em; }
-.title-ticks { width: clamp(280px, 40vw, 507px); max-width: 100%; height: 13px; margin: 14px 0 20px; border-bottom: 1px solid var(--drawing-line); background: repeating-linear-gradient(90deg,var(--drawing-line) 0 1px,transparent 1px 24px); }
+/* 줄자. 폭은 제목 글씨의 글자 폭(그림 폭에서 양쪽 여백을 뺀 값)과 같아 글자의 양 끝에서 시작하고 끝난다. 눈금 21개를 양 끝에 맞춰
+   고르게 벌려 놓으므로 끝 눈금 밖으로 밑줄이 삐져나오지 않는다. 다섯 칸마다 긴 눈금이다. */
+.title-ticks { display: flex; align-items: flex-end; justify-content: space-between; width: calc(var(--title-width) * (1 - 2 * var(--lettering-inset, 0))); height: 13px; margin: 14px 0 20px; border-bottom: 1px solid var(--drawing-line); }
+.title-ticks i { flex: none; width: 1px; height: 7px; background: var(--drawing-line); }
+.title-ticks i:nth-child(5n + 1) { height: 13px; }
 .card-heading, .panel-title { display: flex; align-items: center; gap: 12px; }
 .feature-badge { display: inline-grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 6px 50% 50% 50%; background: radial-gradient(120% 120% at 68% 70%,var(--icon-bright) 0%,var(--sky) 38%,var(--blue) 100%); box-shadow: 0 6px 14px var(--icon-shadow); }
 .feature-badge svg { width: 23px; height: 23px; fill: none; stroke: var(--white); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -1097,7 +1108,6 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   .demo-account { flex: 1 1 0; min-width: 0; }
   #demo-identity { flex-wrap: nowrap; gap: 4px; }
   .demo-person { flex: 1 1 0; }
-  #demo-identity .hint { display: none; }
   #demo-label { font-size: .75rem; }
   #demo-logout, .masthead-actions > .reset { min-height: 44px; padding-inline: 4px; font-size: .72rem; }
   .campus-site-links { gap: 8px 14px; }
@@ -1184,10 +1194,11 @@ html:has(body[data-chat-direction="back"])::view-transition-new(chat-surface) { 
 @keyframes chat-fade-out { from { opacity: 1; } to { opacity: 0; } }
 /* 채팅에서 로그인으로 이동해도 대화 화면 상태는 남으므로 현재 화면도 확인한다. */
 body[data-screen="main"][data-view="chat"] { overflow: hidden; }
-body[data-screen="main"][data-view="chat"] .main-welcome, body[data-screen="main"][data-view="chat"] .site-footer, body[data-screen="main"][data-view="chat"] #reset { display: none; }
-body[data-view="chat"] .layout { position: fixed; inset: var(--chat-header-height) var(--pet-reserve) 0; width: auto; margin: 0; padding: 16px 0; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; border: 0; border-radius: 0; }
+body[data-screen="main"][data-view="chat"] .main-welcome, body[data-screen="main"][data-view="chat"] .site-footer { display: none; }
+body[data-view="chat"] .layout { position: fixed; inset: var(--chat-header-height) var(--pet-reserve) 0; width: auto; margin: 0; padding: 16px 0; grid-template-columns: minmax(0, 1fr); border: 0; border-radius: 0; }
 body[data-view="chat"] .chat { justify-self: center; width: min(760px, 100%); height: 100%; min-height: 0; overflow: hidden; }
-/* 채팅 화면에서는 판 대신 목록과 대화 영역이 각자 사진 위에 선 음양각 판이 된다. 판(.layout)은 비워 두 판 사이로 사진이 보인다. */
+/* 채팅 화면에서는 큰 판 대신 대화 영역이 사진 위에 선 음양각 판이 되어 화면 가운데에 선다. 판(.layout)은 비워 둘레로 사진이 보인다.
+   지난 대화 목록은 이 줄에 나란히 서지 않고 화면 왼쪽 끝의 서랍이다(아래 「지난 대화 서랍」). */
 body[data-view="chat"] .layout { background: transparent; }
 body[data-view="chat"] .chat { border-radius: 16px; background: var(--relief-surface); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); }
 /* 대화 칸은 스크롤 상자라 넘친 그림자를 자른다. 말풍선의 볼록 그림자가 닿는 20px만큼 안쪽 여백을 둔다. */
@@ -1195,7 +1206,27 @@ body[data-view="chat"] .transcript { flex: 1; min-height: 0; overflow-y: auto; o
 body[data-view="chat"] .composer { order: 1; flex: none; margin: 0; padding: 10px 12px 0; }
 body[data-view="chat"] .status { order: 2; flex: none; margin: 0; padding: 4px 12px 8px; }
 body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-height: 44px; resize: none; }
-#conversation-sidebar { align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--content-line); border-radius: 16px; background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); }
+/* 지난 대화 서랍(저장소 소유자 결정, 2026-12-10). 화면 왼쪽 끝에 붙은 판이고 첫 화면과 채팅 화면 모두에 있다.
+   닫힌 동안에는 판의 오른쪽 끝 14px, 가운데 112px만 손잡이처럼 보인다(나머지는 clip-path로 가린다. 손가락으로 누르는 기기에서는 24px, 132px). 왼쪽 끝에 마우스를 올리거나
+   손잡이(.conversation-edge)를 누르면 가린 자리가 걷히면서 판이 미끄러져 나와, 손잡이가 넓어져 목록이 되는 것처럼 보인다.
+   열린 동안의 clip-path는 판보다 넓게 잡아 그림자가 잘리지 않는다. 좁은 화면(960px 이하)의 모양은 아래 미디어 규칙이 맡는다. */
+.layout { --drawer-handle-width: 14px; --drawer-handle-height: 112px; }
+@media (pointer: coarse) {
+  .layout { --drawer-handle-width: 24px; --drawer-handle-height: 132px; }
+}
+#conversation-sidebar { position: fixed; left: 0; top: calc(var(--chat-header-height) + 19px); bottom: 16px; z-index: 11; width: 300px; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--content-line); border-left: 0; border-radius: 0 16px 16px 0; background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel);
+  transform: translateX(calc(var(--drawer-handle-width) - 100%)); clip-path: inset(calc(50% - var(--drawer-handle-height) / 2) 0 calc(50% - var(--drawer-handle-height) / 2) calc(100% - var(--drawer-handle-width)) round 0 12px 12px 0); transition: transform .36s cubic-bezier(.2, .8, .2, 1), clip-path .36s cubic-bezier(.2, .8, .2, 1); }
+body[data-conversation-drawer="open"] #conversation-sidebar { transform: translateX(0); clip-path: inset(-60px -60px -60px 0 round 0 16px 16px 0); }
+/* 닫힌 동안 목록의 글과 버튼은 옅게 감춰, 손잡이에는 판의 면만 보인다. */
+#conversation-sidebar > * { transition: opacity .2s ease; }
+body:not([data-conversation-drawer="open"]) #conversation-sidebar > * { opacity: 0; }
+/* 손잡이. 닫힌 서랍의 보이는 자리 위에 놓인 버튼이다. 머리글 띠 위 버튼과 같은 남색 면·흰 화살표라 밝은 판 위에서도 사진 위에서도 보인다.
+   ::before가 화면 왼쪽 끝 전체(폭 10px)를 마우스를 올리는 자리로 넓힌다. 서랍이 열리면 옅어지며 사라지고 그 자리에서 판이 넓어진다. */
+.conversation-edge { position: fixed; left: 0; top: calc((100dvh + var(--chat-header-height) + 3px) / 2 - var(--drawer-handle-height) / 2); z-index: 12; display: grid; place-items: center; width: var(--drawer-handle-width); height: var(--drawer-handle-height); min-width: 0; min-height: 0; padding: 0; border: 1px solid var(--drawing-line); border-left: 0; border-radius: 0 12px 12px 0; background: var(--navy); color: var(--white); cursor: pointer; transition: opacity .2s ease, width .2s ease; }
+.conversation-edge::before { content: ""; position: fixed; left: 0; top: calc(var(--chat-header-height) + 3px); bottom: 0; width: 10px; }
+.conversation-edge:hover, .conversation-edge:focus-visible { width: calc(var(--drawer-handle-width) + 4px); }
+.conversation-edge:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+body[data-conversation-drawer="open"] .conversation-edge { opacity: 0; pointer-events: none; }
 #conversation-sidebar button, #conversation-toggle, #home-button, #conversation-toast button { border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink); min-width: 44px; min-height: 44px; padding: 8px 10px; }
 #conversation-sidebar button:hover, #conversation-toggle:hover, #home-button:hover, #conversation-toast button:hover { background: var(--feature-hover); }
 /* 대화 목록·홈 버튼은 머리글 띠 안에 있어 .reset과 같은 띠 위 버튼 모양을 쓴다. */
@@ -1258,9 +1289,13 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
      테크모를 옮겨 놓지 않은 동안에는 큰 판을 줄 높이만큼 아래로 늘려 줄 밑에 같은 면을 깐다. 줄의 위 선도 같은 면 위라 감춘다. */
   body[data-view="home"]:has(.pet-dock:not([data-placed="true"])) .layout { margin-bottom: calc(-1 * var(--techmo-dock-height)); padding-bottom: var(--techmo-dock-height); }
   body[data-view="home"] .pet-dock { border-top-color: transparent; }
-  /* 닫힌 서랍은 화면 왼쪽 밖에 있다. 그림자가 화면 안으로 번지지 않게 열린 동안에만 그린다. */
-  #conversation-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 11; width: min(300px, calc(100vw - 36px)); border-radius: 0 16px 16px 0; box-shadow: none; transform: translateX(-105%); transition: transform .35s ease; }
-  body[data-conversation-drawer="open"] #conversation-sidebar { box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); transform: translateX(0); }
+  /* 좁은 화면의 서랍은 화면 높이를 다 쓰고, 닫힌 동안에는 손잡이 없이 화면 왼쪽 밖에 있다. 채팅 화면 머리글의 대화 목록 버튼이 연다.
+     그림자가 화면 안으로 번지지 않게 열린 동안에만 그린다. */
+  #conversation-sidebar { inset: 0 auto 0 0; width: min(300px, calc(100vw - 36px)); box-shadow: none; transform: translateX(-105%); clip-path: none; transition: transform .35s ease; }
+  body[data-conversation-drawer="open"] #conversation-sidebar { box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); transform: translateX(0); clip-path: none; }
+  .conversation-edge { display: none; }
+  /* 좁은 채팅 화면의 머리글에는 대화 목록·홈 버튼이 더 서므로 새 대화는 서랍 안의 것을 쓴다. */
+  body[data-screen="main"][data-view="chat"] #reset { display: none; }
   #conversation-close { display: block; }
   #conversation-backdrop { position: fixed; inset: 0; z-index: 10; background: var(--conversation-scrim); }
   body[data-screen="main"][data-view="chat"] .masthead-inner { width: calc(100% - 24px); }
@@ -1282,7 +1317,7 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
 @media (prefers-reduced-motion: reduce) {
   button.card { transition: none; }
   button.card:hover:not([data-restored]) { transform: none; }
-  #conversation-sidebar { transition: none; }
+  #conversation-sidebar, #conversation-sidebar > *, .conversation-edge { transition: none; }
   .guide-spot { transition: none; }
   .conversation-pending { animation: none; }
   ::view-transition-group(chat-composer), ::view-transition-old(chat-surface), ::view-transition-new(chat-surface) { animation: none !important; }
@@ -1611,10 +1646,17 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 /* 메뉴가 열린 동안은 눌린 모양(오목)이다. 그림자만으로 알리지 않고 테두리 색과 aria-expanded도 함께 바뀐다. */
 .lang-pill[aria-expanded="true"] { border-color: var(--focus-ink); box-shadow: var(--deboss); }
 .theme-pill { width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
-/* 가이드 모드 버튼. 물음표와 「사용법」 글자를 함께 보이는 알약이다. 안내가 열린 동안(aria-expanded)은 글자색 면에 바탕색 글자로 뒤집는다.
-   두 색은 본문 글자와 면의 짝이라 두 테마 모두 대비가 충분하다. */
+/* 가이드 모드 버튼. 물음표와 「사용법」 글자를 함께 보이는 알약이다. 색은 바로 아래의 머리글 규칙이 정한다. */
 .guide-pill { padding: 0 14px 0 10px; }
-.guide-pill[aria-expanded="true"], .guide-pill[aria-expanded="true"]:hover { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+/* 사용법 버튼은 메인 머리글 띠 위에 있다. 띠 위의 다른 버튼처럼 남색 반투명 면·흰 테두리·흰 글자를 쓰고 그림자를 뺀다.
+   안내가 열린 동안(aria-expanded)은 흰 면에 남색 글자로 뒤집는다. 좁은 화면에서는 물음표만 남긴다(이름은 aria-label이 읽어 준다). */
+.masthead-actions > .guide-pill { border-color: var(--white); background: var(--glass-pill); color: var(--white); box-shadow: none; }
+.masthead-actions > .guide-pill:hover { border-color: var(--white); background: var(--navy); }
+.masthead-actions > .guide-pill[aria-expanded="true"], .masthead-actions > .guide-pill[aria-expanded="true"]:hover { border-color: var(--white); background: var(--white); color: var(--navy); }
+@media (max-width: 680px) {
+  .masthead-actions > .guide-pill { width: 44px; padding: 0; justify-content: center; }
+  .masthead-actions > .guide-pill .guide-pill-label { display: none; }
+}
 
 /* 가이드 모드(사용법 안내). .guide-tour가 화면 전체를 덮어 뒤 화면의 조작을 막는다. 밝게 남길 자리(.guide-spot)는 속이 빈 상자이고,
    그 바깥 그림자(--guide-dim)가 나머지 화면을 어둡게 한다. 자리 둘레에는 학교 노랑 선을 둘러 어두운 화면과 나눈다.
@@ -1810,6 +1852,21 @@ button.card:active, .panel-close:active, .check:not(:disabled):active, [data-pan
 @media (max-width: 680px) {
   .screen-loader-brand { height: 30px; }
   .screen-loader-logo { height: 30px; }
+}
+
+/* 스크롤 위치 표시(저장소 소유자 결정, 2026-12-10: 화면 옆에 굵은 스크롤 막대가 생기지 않게 한다).
+   chat.js가 준비를 마치면 <html>에 page-scroll-on을 붙여 브라우저의 기본 막대를 감추고, 화면 오른쪽 끝에 얇은 막대(.page-scroll-thumb) 하나를 띄운다.
+   기본 막대가 없으니 스크롤이 생기는 화면과 생기지 않는 화면의 폭이 같아, 화면을 오갈 때 머리글의 로고와 버튼이 좌우로 밀리지 않는다.
+   막대의 길이와 자리는 chat.js가 --page-scroll-size, --page-scroll-at 변수로 넘긴다. 스크롤할 것이 없는 화면에서는 숨는다.
+   막대는 끌어서 옮길 수 있다. 휠·터치·키보드 스크롤은 그대로다. 남색 반투명 면에 밝은 테두리라 밝은 판 위에서도 사진 위에서도 보인다. */
+html.page-scroll-on { scrollbar-width: none; }
+html.page-scroll-on::-webkit-scrollbar { display: none; }
+.page-scroll { position: fixed; top: calc(var(--chat-header-height) + 9px); right: 3px; bottom: 6px; z-index: 22; width: 8px; pointer-events: none; }
+.page-scroll-thumb { position: absolute; top: 0; right: 0; width: 6px; height: var(--page-scroll-size, 40px); border-radius: 3px; background: var(--glass-pill); box-shadow: 0 0 0 1px var(--drawing-line); opacity: .7; transform: translateY(var(--page-scroll-at, 0px)); transition: opacity .2s ease, width .2s ease; pointer-events: auto; cursor: grab; touch-action: none; }
+.page-scroll-thumb::before { content: ""; position: absolute; inset: 0 -3px 0 -8px; }
+.page-scroll-thumb:hover, .page-scroll[data-active="true"] .page-scroll-thumb { width: 8px; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .page-scroll-thumb { transition: none; }
 }
 
 /* 질문 수정·다시 답하기와 답변 버전 (#140). 기존 규칙은 건드리지 않고 이름표 규칙만 더한다.

@@ -1010,9 +1010,10 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
     ).map(([selector]) => selector).sort();
     assert.deepEqual(lightSurfaces, [
       ".composer-row.is-deep::before",
-      // 안내가 열린 동안의 가이드 버튼과 안내 카드의 「다음」은 글자색 면이라 다크에서 밝다. 글자는 바탕색(--surface)이다.
-      ".guide-actions .guide-next", '.guide-pill[aria-expanded="true"]', '.guide-pill[aria-expanded="true"]:hover',
-      ".login-safety::before", '.mode-pill[data-mode="deep"]', ".pet-dock .pet-says::before", ".pet-says", '[data-campus-step][data-current="true"]',
+      // 안내 카드의 「다음」은 글자색 면이라 다크에서 밝다. 글자는 바탕색(--surface)이다.
+      // 안내가 열린 동안의 사용법 버튼은 머리글 띠 위에서 흰 면에 남색 글자로 뒤집힌다(두 테마 같은 색).
+      ".guide-actions .guide-next",
+      ".login-safety::before", '.masthead-actions > .guide-pill[aria-expanded="true"]', '.masthead-actions > .guide-pill[aria-expanded="true"]:hover', '.mode-pill[data-mode="deep"]', ".pet-dock .pet-says::before", ".pet-says", '[data-campus-step][data-current="true"]',
     ], themeName(look));
   }
   checkText([
@@ -1027,25 +1028,45 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
   assert.equal(declared(".mode-pill.is-flowing::before", ["pointer-events"]), "none");
 });
 
-test("가이드 버튼은 물음표와 글자를 함께 보이는 알약이고 안내가 열린 동안은 글자색 면에 바탕색 글자다", () => {
-  for (const width of [320, 390, 680, 1440]) assert.equal(declared(".guide-pill", ["padding"], undefined, { width }), "0 14px 0 10px");
-  // 알약 공통 규칙의 44px 높이와 둥근 끝을 그대로 쓴다. 원형으로 줄이는 선언은 없다.
-  for (const name of ["width", "height", "border-radius"]) {
-    assert.ok(!rules.some(rule => rule.selectors.includes(".guide-pill") && rule.declarations.some(([key]) => key === name)), name);
+test("가이드 버튼은 머리글 띠 위에서 물음표와 글자를 함께 보이는 알약이고 안내가 열린 동안은 흰 면에 남색 글자다", () => {
+  // 저장소 소유자 결정(2026-12-10): 사용법 버튼은 머리글에 둔다. 띠 위의 새 대화 버튼과 같은 남색 반투명 면·흰 테두리·흰 글자를 쓴다.
+  const pill = ".masthead-actions > .guide-pill", label = `${pill} .guide-pill-label`;
+  for (const width of [681, 1440]) {
+    assert.equal(declared(".guide-pill", ["padding"], pill, { width }), "0 14px 0 10px");
+    assert.equal(find(pill, ["width"], { width }), undefined, "넓은 머리글에서는 폭을 정하지 않는다");
+    assert.equal(find(label, ["display"], { width }), undefined);
+  }
+  // 680px 이하의 머리글에서는 물음표만 남긴 44px 버튼이다. 이름은 aria-label이 읽어 준다.
+  for (const width of [320, 390, 680]) {
+    assert.equal(declared(pill, ["width"], undefined, { width }), "44px");
+    assert.equal(declared(pill, ["padding"], undefined, { width }), "0");
+    assert.equal(declared(label, ["display"], undefined, { width }), "none");
+  }
+  assert.match(html, /id="guide-button"[^>]*aria-label="사용법 안내"/);
+  // 알약 공통 규칙의 44px 높이와 둥근 끝을 그대로 쓴다.
+  for (const name of ["height", "border-radius"]) {
+    assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes(".guide-pill")) && rule.declarations.some(([key]) => key === name)), name);
   }
   assert.equal(declared(".lang-pill", ["min-height"]), "44px");
-  const pressed = '.guide-pill[aria-expanded="true"]';
-  // 올려도 열린 모습 그대로다. 알약의 올림 면(--tint)이 덮으면 바탕색 글자가 묻힌다.
+  // 닫힌 모습은 새 대화 버튼과 같은 색이다. 그림자는 없다(띠 위에는 음양각을 쓰지 않는다).
+  for (const [name, value] of [["background", "var(--glass-pill)"], ["color", "var(--white)"], ["border-color", "var(--white)"]]) {
+    assert.equal(declared(pill, [name]), value, name);
+    assert.equal(declared(".reset", [name]), value, `.reset ${name}`);
+  }
+  assert.equal(declared(pill, ["box-shadow"]), "none");
+  assert.equal(declared(`${pill}:hover`, ["background"]), "var(--navy)");
+  const pressed = `${pill}[aria-expanded="true"]`;
+  // 올려도 열린 모습 그대로다. 올림 면(남색)이 덮으면 남색 글자가 묻힌다.
   for (const selector of [pressed, `${pressed}:hover`]) {
-    assert.equal(declared(selector, ["background"]), "var(--ink)");
-    assert.equal(declared(selector, ["color"]), "var(--surface)");
-    assert.equal(declared(selector, ["border-color"]), "var(--ink)");
+    assert.equal(declared(selector, ["background"]), "var(--white)");
+    assert.equal(declared(selector, ["color"]), "var(--navy)");
+    assert.equal(declared(selector, ["border-color"]), "var(--white)");
   }
   for (const look of themes) {
-    const fill = colors("var(--ink)", look)[0], mark = colors("var(--surface)", look)[0];
+    const fill = colors("var(--white)", look)[0], mark = colors("var(--navy)", look)[0];
     assert.equal(fill[3], 1, themeName(look));
     assert.equal(mark[3], 1, themeName(look));
-    // 물음표와 면은 4.5:1 이상이다. 끈 버튼의 면이 --surface라 같은 값이 켠 면과 끈 면의 구별(3:1)도 보장한다.
+    // 물음표와 면은 4.5:1 이상이다. 닫힌 버튼의 면이 남색이라 같은 값이 연 면과 닫힌 면의 구별(3:1)도 보장한다.
     assert.ok(contrast(mark.slice(0, 3), fill.slice(0, 3)) >= 4.5, themeName(look));
   }
   // 안내문과 안내 줄에는 display를 hidden보다 앞세우는 규칙이 없다. 안내문은 hidden 속성으로 숨는다.
@@ -1117,8 +1138,17 @@ test("확정 제목 그림과 치수선·눈금·대체 제목을 제공하고 �
   assert.match(html,/class="title-ticks"[^>]*aria-hidden="true"/);
   assert.match(html,/<h1 class="title-fallback">졸업까지, <span><em>아이오<\/em>와 함께<\/span><\/h1>/);
   assert.equal(declared(".title-fallback span",["padding-left"]),"0");
-  assert.equal(declared(".title-lettering",["width"],undefined,{width:390}),"78vw");
+  // 제목 글씨와 줄자는 같은 폭 변수를 쓴다. 390px 이하에서는 화면 폭의 78%다.
+  assert.equal(declared(".title-lettering",["width"],undefined,{width:390}),"var(--title-width)");
+  assert.equal(declared(".login-intro",["--title-width"],undefined,{width:1440}),"min(clamp(280px, 40vw, 507px), 100%)");
+  assert.equal(declared(".login-intro",["--title-width"],undefined,{width:390}),"min(78vw, 100%)");
   assert.ok(styles.includes("clamp(280px, 40vw, 507px)"));
+  // 소개 알약("국립금오공과대학교 학사 안내")은 없다. 서비스 이름 글씨는 로그인 머리글 한 곳에만 있다(저장소 소유자 결정, 2026-12-10).
+  assert.doesNotMatch(html+styles+script,/intro-badge/);
+  assert.equal(html.split("국립금오공과대학교 학사 안내").length,1);
+  assert.equal(html.split("/chat-assets/brand-lettering.png").length,2);
+  assert.match(html,/<header class="masthead">[\s\S]*?<span class="brand-lettering" data-brand-slot hidden><img src="\/chat-assets\/brand-lettering\.png" alt="금오공대 학사 안내" data-lettering-en="\/chat-assets\/brand-lettering-en\.png"><\/span><span class="brand-name">금오공대 학사 안내<\/span>/);
+  assert.equal(declared(".brand-lettering:not([hidden]) + .brand-name",["display"]),"none");
   assert.equal(declared(".drawing-dimension",["font-size"]),"11px");
   assert.equal(declared(".drawing-dimension",["letter-spacing"]),".22em");
   assert.equal(declared(".intro-description",["font-size"]),"17px");
@@ -1153,7 +1183,7 @@ test("그림 자리는 숨긴 채 시작하며 서버가 준비하는 주소만 
   assert.equal(pairs.length,1); assert.match(pairs[0][0],/^<span class="login-brand" data-brand-slot hidden>/);
   assert.deepEqual(inside[slots.indexOf(pairs[0])].map(image=>[/class="([^"]+)"/.exec(image)?.[1],/src="([^"]+)"/.exec(image)[1]]),
     [["logo-original","/chat-assets/kumoh-signature.png"],["logo-reversed","/chat-assets/kumoh-signature-light.png"]]);
-  const allowed = new Set(["/chat-assets/title-lettering.png", "/chat-assets/main-lettering.png", "/chat-assets/techmo-sprite.png", "/chat-assets/kumoh-signature.png", "/chat-assets/kumoh-signature-light.png"]);
+  const allowed = new Set(["/chat-assets/brand-lettering.png", "/chat-assets/title-lettering.png", "/chat-assets/main-lettering.png", "/chat-assets/techmo-sprite.png", "/chat-assets/kumoh-signature.png", "/chat-assets/kumoh-signature-light.png"]);
   for (const image of images) assert.ok(allowed.has(/src="([^"]+)"/.exec(image)[1]));
 });
 

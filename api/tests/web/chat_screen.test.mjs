@@ -444,12 +444,18 @@ test("미지원 환경은 같은 문서에서 #chat과 홈 상태를 바로 바�
   assert.equal(p.document.body.attributes.get("data-view"), "chat");
   assert.deepEqual(p.pushes, ["#chat"]);
   assert.equal(p.get(".main-welcome").hidden, true);
-  assert.equal(p.get("#reset").hidden, true);
+  // 머리글의 새 대화는 두 화면에서 같은 자리에 있다. 화면이 바뀌어도 숨기지 않는다(저장소 소유자 결정, 2026-12-10).
+  assert.equal(p.get("#reset").hidden, false);
+  // 지난 대화 서랍과 손잡이도 두 화면 모두에 있다. 닫힌 서랍은 초점을 받지 않는다.
+  for (const id of ["#conversation-sidebar", "#conversation-edge"]) assert.equal(p.get(id).hidden, false, id);
+  assert.equal(p.get("#conversation-sidebar").inert, true);
   assert.equal(p.get("#transcript").children.length, 0);
   p.window.location.hash = "";
   p.windowEvents.get("popstate")();
   assert.equal(p.document.body.attributes.get("data-view"), "home");
   assert.equal(p.get(".main-welcome").hidden, false);
+  assert.equal(p.get("#reset").hidden, false);
+  for (const id of ["#conversation-sidebar", "#conversation-edge"]) assert.equal(p.get(id).hidden, false, id);
   assert.equal(p.get("#transcript").children[0], p.get("#empty"));
 });
 
@@ -967,12 +973,199 @@ test("전환 콜백을 기다리는 동안 같은 질문을 다시 보내도 요
   assert.equal(p.run("activeConversation.messages.length"), 2);
 });
 
-test("데스크톱에서는 서랍을 열어 본문을 잠그지 않는다", () => {
+test("데스크톱에서는 서랍을 열어도 바깥을 가리지 않고 본문을 잠그지 않는다", () => {
   const p = page();
   p.window.matchMedia = () => ({ matches: false });
   p.run("setChatView(true); openDrawer()");
+  assert.equal(p.document.body.attributes.get("data-conversation-drawer"), "open");
+  assert.equal(p.get("#conversation-sidebar").inert, false);
+  assert.equal(p.get("#conversation-backdrop").hidden, true);
+  for (const id of ["#composer", "#transcript", "#pet-dock", "#main-screen .masthead"]) assert.notEqual(p.get(id).inert, true, id);
+  // 열린 채 화면이 좁아지면(960px 이하) 닫는다. 좁은 화면의 서랍은 바깥을 가리는 다른 모양이라 이어 갈 수 없다.
+  p.window.matchMedia = () => ({ matches: true });
+  p.windowEvents.get("resize")();
   assert.equal(p.document.body.attributes.has("data-conversation-drawer"), false);
-  assert.notEqual(p.get("#composer").inert, true);
+  assert.equal(p.get("#conversation-sidebar").inert, true);
+});
+
+// 넓은 화면의 서랍(저장소 소유자 결정, 2026-12-10): 왼쪽 끝에 마우스를 올리면 열리는 창으로 대화 기록에 바로 들어간다.
+// 가짜 화면의 서랍은 가로 0~120px, 세로 500~540px 자리다(getBoundingClientRect). 그 둘레 24px까지는 서랍 안으로 친다.
+function widePage() {
+  const p = page();
+  p.window.matchMedia = () => ({ matches: false });
+  const sidebar = p.get("#conversation-sidebar");
+  sidebar.append(p.get("#new-conversation"), p.get("#conversation-list"));
+  const opened = () => p.document.body.attributes.get("data-conversation-drawer") === "open";
+  const move = (clientX, clientY = 520) => p.events.get("pointermove")({ clientX, clientY, pointerType: "mouse" });
+  return { p, sidebar, edge: p.get("#conversation-edge"), opened, move };
+}
+
+test("넓은 화면에서 왼쪽 끝 손잡이에 마우스를 올리면 서랍이 열리고, 밖으로 나가 잠시 머물면 닫힌다", () => {
+  for (const view of ["home", "chat"]) {
+    const { p, sidebar, edge, opened, move } = widePage();
+    p.run(`setChatView(${view === "chat"}, false)`);
+    p.get("#question").focus();
+    assert.equal(sidebar.inert, true, view);
+    // 스쳐 지나가는 마우스에는 열리지 않는다. 0.09초 머물러야 열린다.
+    edge.fire("pointerenter", { pointerType: "mouse" });
+    assert.equal(opened(), false, view);
+    edge.fire("pointerleave");
+    p.tick(90);
+    assert.equal(opened(), false, view);
+    edge.fire("pointerenter", { pointerType: "mouse" });
+    p.tick(90);
+    assert.equal(opened(), true, view);
+    assert.equal(sidebar.inert, false, view);
+    assert.equal(edge.attributes.get("aria-expanded"), "true", view);
+    // 마우스로 연 서랍은 초점을 가져가지 않고, 바깥을 가리거나 잠그지 않는다.
+    assert.equal(p.focus(), p.get("#question"), view);
+    assert.equal(p.get("#conversation-backdrop").hidden, true, view);
+    assert.notEqual(p.get("#composer").inert, true, view);
+    // 서랍 안이나 그 둘레에 있는 동안에는 닫히지 않는다.
+    move(60); move(140);
+    p.tick(260);
+    assert.equal(opened(), true, view);
+    // 밖으로 나갔다가 0.26초 안에 돌아오면 닫히지 않는다.
+    move(400);
+    move(100);
+    p.tick(260);
+    assert.equal(opened(), true, view);
+    // 밖에 머물면 닫힌다.
+    move(400);
+    assert.equal(opened(), true, view);
+    p.tick(260);
+    assert.equal(opened(), false, view);
+    assert.equal(sidebar.inert, true, view);
+    assert.equal(edge.attributes.get("aria-expanded"), "false", view);
+    assert.equal(p.focus(), p.get("#question"), view);
+    // 손가락으로 스친 것은 마우스를 올린 것으로 치지 않는다.
+    move(400);
+    edge.fire("pointerenter", { pointerType: "touch" });
+    p.tick(90);
+    assert.equal(opened(), false, view);
+  }
+});
+
+test("넓은 화면에서 손잡이를 눌러 연 서랍은 마우스가 떠나도 남고 Esc·바깥 누르기·대화 고르기로 닫힌다", () => {
+  const { p, sidebar, edge, opened, move } = widePage();
+  p.run("setChatView(true)");
+  history(p, [fictional("a", 2), fictional("b", 1)]);
+  edge.click();
+  assert.equal(opened(), true);
+  assert.equal(p.focus(), p.get("#new-conversation"), "키보드로도 쓸 수 있게 서랍 안으로 초점을 옮긴다");
+  assert.equal(p.get("#new-conversation").focusOptions?.preventScroll, true);
+  move(400);
+  p.tick(260);
+  assert.equal(opened(), true, "고정한 서랍은 마우스가 떠나도 닫히지 않는다");
+  // Esc로 닫으면 초점은 손잡이로 돌아온다.
+  escape(p);
+  assert.equal(opened(), false);
+  assert.equal(p.focus(), edge);
+  // 마우스를 올려 연 서랍도 손잡이를 누르면 고정된다.
+  move(400);
+  edge.fire("pointerenter", { pointerType: "mouse" });
+  p.tick(90);
+  edge.click();
+  move(400);
+  p.tick(260);
+  assert.equal(opened(), true);
+  // 서랍 안이나 대화 메뉴를 누르는 것은 바깥 누르기가 아니다.
+  p.events.get("pointerdown")({ target: p.get("#conversation-list") });
+  assert.equal(opened(), true);
+  p.events.get("pointerdown")({ target: p.get("#composer") });
+  assert.equal(opened(), false);
+  // 대화를 고르면 그 대화가 열리고 서랍은 닫힌다. 초점은 입력창으로 간다.
+  edge.click();
+  listItems(p)[1].children[0].focus();
+  listItems(p)[1].children[0].click();
+  assert.equal(p.run("activeConversation.id"), "b");
+  assert.equal(opened(), false);
+  assert.equal(p.focus(), p.get("#question"));
+});
+
+test("넓은 화면에서 Esc로 닫은 서랍은 마우스가 왼쪽 끝을 벗어났다 돌아와야 다시 열린다", () => {
+  const { p, edge, opened, move } = widePage();
+  p.run("setChatView(true)");
+  move(4);
+  edge.fire("pointerenter", { pointerType: "mouse" });
+  p.tick(90);
+  assert.equal(opened(), true);
+  escape(p);
+  assert.equal(opened(), false);
+  // 마우스는 그대로 왼쪽 끝에 있다. 닫자마자 다시 열리면 Esc가 듣지 않는 것처럼 보인다.
+  edge.fire("pointerenter", { pointerType: "mouse" });
+  move(6);
+  p.tick(90);
+  assert.equal(opened(), false);
+  move(200);
+  edge.fire("pointerenter", { pointerType: "mouse" });
+  p.tick(90);
+  assert.equal(opened(), true);
+});
+
+test("넓은 화면에서 대화 메뉴나 삭제 확인 창이 떠 있는 동안에는 마우스가 떠나도 서랍을 닫지 않는다", () => {
+  const { p, edge, opened, move } = widePage();
+  p.run("setChatView(true)");
+  history(p, [fictional("a", 2), fictional("b", 1)]);
+  edge.fire("pointerenter", { pointerType: "mouse" });
+  p.tick(90);
+  listItems(p)[0].children[1].click();
+  assert.equal(menuNode(p).hidden, false);
+  move(400);
+  p.tick(260);
+  assert.equal(opened(), true, "메뉴는 서랍 밖 자리에 뜬다");
+  menuNode(p).fire("keydown", { key: "End" });
+  menuNode(p).fire("keydown", { key: "Enter" });
+  assert.equal(scrimNode(p).hidden, false);
+  move(400);
+  p.tick(260);
+  assert.equal(opened(), true);
+  // Esc는 확인 창 → 서랍 순으로 하나씩 닫는다.
+  escape(p);
+  assert.equal(scrimNode(p).hidden, true);
+  assert.equal(opened(), true);
+  escape(p);
+  assert.equal(opened(), false);
+});
+
+test("머리글의 새 대화는 채팅 화면에서 비운 첫 화면으로 돌아가고 보던 대화는 목록에 남긴다", async () => {
+  // 저장소 소유자 결정(2026-12-10): 머리글 버튼은 두 화면에서 같은 자리에 있다. 새 대화도 채팅 화면에 그대로 남아 같은 일을 한다.
+  const p = page();
+  const input = p.get("#question"), reset = p.get("#reset"), attrs = p.document.body.attributes;
+  input.value = "가상 질문";
+  p.get("#composer").listeners.get("submit")({ preventDefault() {} });
+  assert.equal(attrs.get("data-view"), "chat");
+  // 답을 기다리는 동안에는 눌리지 않는다.
+  reset.click();
+  assert.equal(attrs.get("data-view"), "chat");
+  assert.equal(p.run("activeConversation.messages.length"), 1);
+  p.requests[0].resolve(answer);
+  await setImmediate();
+  assert.equal(p.run("activeConversation.messages.length"), 2);
+  input.value = "가상 쓰다 만 질문";
+  reset.click();
+  assert.equal(attrs.get("data-view"), "home");
+  assert.equal(p.get(".main-welcome").hidden, false);
+  assert.deepEqual(p.get("#transcript").children, [p.get("#empty")]);
+  assert.equal(input.value, "");
+  assert.equal(p.focus(), input);
+  assert.equal(p.run("activeConversation"), null);
+  assert.equal(p.run("conversations.length"), 1, "보던 대화는 지난 대화 목록에 남는다");
+  assert.equal(p.run("conversations[0].messages.length"), 2);
+  assert.equal(reset.hidden, false);
+  // 이어서 보내는 질문은 보던 대화에 붙지 않고 새 대화가 된다.
+  input.value = "가상 다음 질문";
+  p.get("#composer").listeners.get("submit")({ preventDefault() {} });
+  assert.equal(p.run("conversations.length"), 2);
+  assert.equal(p.run("activeConversation.messages.length"), 1);
+  // 첫 화면에서 누르면 화면은 그대로이고 입력만 비운다.
+  const home = page();
+  home.run("setChatView(false, false)");
+  home.get("#question").value = "가상 초안";
+  home.get("#reset").click();
+  assert.equal(home.document.body.attributes.get("data-view"), "home");
+  assert.equal(home.get("#question").value, "");
+  assert.deepEqual(home.get("#transcript").children, [home.get("#empty")]);
 });
 
 test("새 대화 한도를 적용할 때 최근 답변을 받은 예전 대화를 남긴다", async () => {
@@ -1481,7 +1674,9 @@ test("확인 창이나 메뉴가 열린 채 뒤로 가기로 홈에 가면 취�
   p.window.location.hash = "";
   p.windowEvents.get("popstate")();
   assert.equal(p.document.body.attributes.get("data-view"), "home");
-  assert.equal(p.get("#conversation-sidebar").hidden, true);
+  // 서랍은 첫 화면에도 있지만 닫혀 있어(inert) 초점을 받지 않는다.
+  assert.equal(p.get("#conversation-sidebar").hidden, false);
+  assert.equal(p.get("#conversation-sidebar").inert, true);
   assert.equal(scrim.hidden, true);
   assert.notEqual(menuNode(p).inert, true);
   assert.equal(p.run("conversations.length"), 2, "화면 이동은 취소다");

@@ -50,7 +50,7 @@ const fictionalNotices = (extra = {}) => ({
 // 가짜 화면. campus-map.js가 쓰는 만큼만 흉내 낸다.
 function page({ webgl = true, reduced = false, lang = "ko", theme = "light", routes = {}, size = [800, 400], observers = true } = {}) {
   const frames = [], fetched = [], gl = { draws: 0, uploads: 0 };
-  const state = { reduced, size, hidden: false, cancelled: 0 };
+  const state = { reduced, size, hidden: false, cancelled: 0, scrolled: 0, focusOptions: [] };
   class Element {
     constructor(tag = "div", id = "") { this.tagName = tag; this.id = id; this.attrs = new Map(); this.listeners = new Map(); this.children = []; this.hidden = false;
       const props = new Map();
@@ -71,8 +71,8 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
     addEventListener(type, listener, options) { (this.listeners.get(type) ?? this.listeners.set(type, []).get(type)).push({ listener, options }); }
     fire(type, event = {}) { const full = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, ...event }; for (const { listener } of this.listeners.get(type) ?? []) listener(full); return full; }
     click() { return this.fire("click"); }
-    focus() { document.activeElement = this; }
-    scrollIntoView() {}
+    focus(options) { document.activeElement = this; state.focusOptions.push(options); }
+    scrollIntoView() { state.scrolled++; }
     setPointerCapture() {}
     get offsetWidth() { return this.classes.has("campus-map-bubble") || this.classes.has("campus-map-name") ? 110 : 0; }
     get offsetHeight() { return this.classes.has("campus-map-bubble") || this.classes.has("campus-map-name") ? 36 : 0; }
@@ -143,6 +143,13 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
 }
 // 말풍선이 놓인 자리. campus-map.js는 자리를 --map-x, --map-y 변수로만 넘긴다.
 const where = node => `${node.style.props.get("--map-x")},${node.style.props.get("--map-y")}`;
+// 말풍선이 가리키는 건물 위의 점(지도 자리 기준). 점은 말풍선 테두리(1px) 안쪽에서 잰 자리에 지름 8px로 놓인다.
+// 이 값은 카메라에만 달려 있고 말풍선이 어느 자리에 앉았는지와는 상관없다.
+const numbers = node => ["x", "y"].map(name => Number.parseFloat(node.style.props.get(`--map-${name}`)));
+const pointOf = node => { const [x, y] = numbers(node), [px, py] = numbers(node.all("campus-map-bubble-point")[0]); return [x + px + 5, y + py + 5]; };
+// 말풍선 한가운데가 그 점에서 떨어진 거리. 자리를 바꾸면 이 값이 바뀐다(가짜 화면의 말풍선은 110×36이다).
+const offsetOf = node => { const [px, py] = numbers(node.all("campus-map-bubble-point")[0]); return [55 - (px + 5), 18 - (py + 5)]; };
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 async function mapPage(options) {
   const app = page(options);
   await app.see();
@@ -363,6 +370,101 @@ test("말풍선을 누르면 지도 아래에 그 건물의 장소와 출처가 
   bubble.click(); app.node("sheet-close").click();
   assert.equal(sheet.hidden, true);
   assert.equal(app.document.activeElement, bubble);
+});
+
+test("열린 말풍선을 다시 누르거나 안내를 닫으면 지도가 처음 보기로 돌아가고, 열 때 페이지를 스크롤하지 않는다", async () => {
+  // 저장소 소유자 결정(2026-12-10): 다시 누르면 처음 보기로 돌아간다. 눌렀을 때 페이지가 아래로 끌려가지 않는다.
+  const app = await mapPage({ reduced: true });
+  const bubble = app.bubble("학생회관"), other = app.bubble("도서관"), sheet = app.node("sheet");
+  const home = [pointOf(bubble), pointOf(other)];
+  bubble.click(); app.frame();
+  assert.ok(apart(pointOf(other), home[1]) > 5, "고른 건물로 다가가 다른 건물의 자리도 바뀐다");
+  assert.equal(app.state.scrolled, 0, "안내를 화면 안으로 끌어오지 않는다");
+  assert.equal(app.state.focusOptions.at(-1)?.preventScroll, true, "제목은 스크롤 없이 초점만 받는다");
+  // 같은 말풍선을 다시 누르면 닫히고 처음 보기로 돌아간다.
+  bubble.click(); app.frame();
+  assert.equal(sheet.hidden, true);
+  assert.ok(apart(pointOf(bubble), home[0]) < 0.2 && apart(pointOf(other), home[1]) < 0.2);
+  assert.equal(app.state.focusOptions.at(-1)?.preventScroll, true, "말풍선으로 돌아가는 초점도 스크롤하지 않는다");
+  // 닫기 버튼과 Esc도 같다.
+  for (const close of [() => app.node("sheet-close").click(), () => app.root.fire("keydown", { key: "Escape" })]) {
+    other.click(); app.frame();
+    assert.ok(apart(pointOf(bubble), home[0]) > 5);
+    close(); app.frame();
+    assert.equal(sheet.hidden, true);
+    assert.ok(apart(pointOf(bubble), home[0]) < 0.2 && apart(pointOf(other), home[1]) < 0.2);
+  }
+  assert.equal(app.state.scrolled, 0);
+  // 다른 말풍선으로 바꿔 누를 때는 닫지 않으므로 처음 보기로 가지 않고 그 건물로 간다.
+  bubble.click(); app.frame();
+  const atFirst = pointOf(other);
+  other.click(); app.frame();
+  assert.equal(sheet.hidden, false);
+  assert.ok(apart(pointOf(other), atFirst) > 5 && apart(pointOf(other), home[1]) > 5);
+
+  // 움직임을 줄이지 않은 화면에서는 한 번에 건너뛰지 않고 여러 장에 걸쳐 돌아간다. 1초 안에 끝난다.
+  const moving = await mapPage();
+  let frames = 0;
+  while (moving.frame(0.1) && frames < 100) frames++;
+  const start = pointOf(moving.bubble("도서관"));
+  moving.bubble("학생회관").click();
+  frames = 0;
+  while (moving.frame(0.05) && frames < 100) frames++;
+  const near = pointOf(moving.bubble("도서관"));
+  assert.ok(apart(near, start) > 5);
+  moving.bubble("학생회관").click();
+  moving.frame(0.05); moving.frame(0.05);
+  const partway = apart(pointOf(moving.bubble("도서관")), start);
+  assert.ok(partway > 1 && partway < apart(near, start), `돌아가는 길 위에 있다(${partway.toFixed(1)}px 남음)`);
+  frames = 2;
+  while (moving.frame(0.05) && frames < 100) frames++;
+  assert.ok(frames <= 40, `처음 보기로 돌아가고 말풍선이 제자리에 서기까지 ${frames * 0.05}초`);
+  assert.ok(apart(pointOf(moving.bubble("도서관")), start) < 0.2);
+  assert.equal(moving.frames.length, 0, "다 돌아가면 그리기를 예약하지 않는다");
+});
+
+test("카메라가 움직여 말풍선이 앉을 자리가 바뀌면 한 장에 건너뛰지 않고 새 자리까지 미끄러져 간다", async () => {
+  // 저장소 소유자 결정(2026-12-10): 각도를 조금 바꿨을 때 말풍선이 휙휙 옮겨 가지 않고 눈으로 따라갈 수 있게 옮겨 간다.
+  const seven = ["테크노관", "디지털관", "글로벌관", "학생회관", "본관", "산학협력관", "도서관"];
+  const routes = { places: { pins: seven.map((building, index) => ({ building, places: [place(`p${index}`, `가상 장소 ${index}`, building)] })), unpinned: [] } };
+  const settleAll = app => { let frames = 0; while (app.frame(0.016) && frames < 600) frames++; return frames; };
+  const full = app => app.bubbles().filter(button => !button.classes.has("off") && !button.classes.has("compact"));
+  const app = await mapPage({ routes, size: [1034, 480] });
+  let frames = 0;
+  while (app.frame(0.1) && frames < 100) frames++;
+  // 지도를 조금씩 돌리다가, 어느 말풍선이 앉을 자리를 바꾸는 장을 찾는다.
+  let moved = null;
+  for (let turn = 0; turn < 60 && !moved; turn++) {
+    const before = new Map(full(app).map(button => [button, offsetOf(button)]));
+    app.node("canvas").fire("keydown", { key: "ArrowLeft" });
+    app.frame(0.016);
+    const first = full(app).filter(button => before.has(button)).map(button => ({ button, from: before.get(button), step: apart(offsetOf(button), before.get(button)) })).find(entry => entry.step > 0.5);
+    if (!first) continue;
+    // 그 말풍선이 새 자리에 다 갈 때까지 장을 넘기며 한 장마다 옮긴 거리를 적는다.
+    const steps = [first.step];
+    let last = offsetOf(first.button), count = 1;
+    while (app.frame(0.016) && count < 600) { count++; const now = offsetOf(first.button); steps.push(apart(now, last)); last = now; }
+    moved = { total: apart(last, first.from), steps, count, button: first.button };
+  }
+  assert.ok(moved, "돌리는 동안 자리를 바꾸는 말풍선이 있다");
+  assert.ok(moved.total > 20, `자리를 바꾼 거리 ${moved.total.toFixed(1)}px`);
+  assert.ok(Math.max(...moved.steps) < moved.total * 0.3, `한 장에 가장 많이 옮긴 거리 ${Math.max(...moved.steps).toFixed(1)}px / 전체 ${moved.total.toFixed(1)}px`);
+  assert.ok(moved.steps.filter(step => step > 0.05).length >= 8, "여러 장에 걸쳐 옮겨 간다");
+  assert.ok(moved.count * 0.016 < 1.5, `새 자리에 서기까지 ${(moved.count * 0.016).toFixed(2)}초`);
+  assert.equal(app.frames.length, 0, "새 자리에 서면 그리기를 예약하지 않는다");
+  // 카메라가 그대로면 말풍선도 그대로다(앉은 자리를 다시 고르지 않는다).
+  const still = full(app).map(offsetOf);
+  app.node("zoom-in").click(); app.node("zoom-out").click();
+  settleAll(app);
+
+  // 동작 줄이기에서는 미끄러지지 않고 바로 새 자리에 선다.
+  const snap = await mapPage({ routes, size: [1034, 480], reduced: true });
+  for (let turn = 0; turn < 60; turn++) {
+    snap.node("canvas").fire("keydown", { key: "ArrowLeft" });
+    snap.frame(0.016);
+    assert.equal(snap.frames.length, 0, "한 장으로 끝난다");
+  }
+  assert.ok(still.length > 0);
 });
 
 test("안전하지 않은 주소나 확인일이 없는 출처는 링크로 만들지 않는다", async () => {
@@ -1141,6 +1243,19 @@ test("공지 지도의 모양: 공지 수는 강조색, 장소만 있는 건물�
   assert.match(rules, /\.campus-map-unpinned > summary \{[^}]*min-height: 44px;[^}]*cursor: pointer;/);
   // 좁은 화면에서는 "불러오지 못했어요" 글이 한 줄을 다 쓰고 링크는 아래 줄에 모인다.
   assert.match(rules, /@media \(max-width: 680px\) \{[^@]*\.campus-map-news-lead \{ flex-basis: 100%; \}/);
-  // 움직임(transition, animation)과 화면에 붙는 자리(fixed, sticky)는 쓰지 않는다.
-  assert.doesNotMatch(rules, /transition|animation|position:\s*(?:fixed|sticky)/);
+  // 화면에 붙는 자리(fixed, sticky)는 쓰지 않는다. 건물 안내는 지도 자리 안에만 뜬다(absolute).
+  assert.doesNotMatch(rules, /position:\s*(?:fixed|sticky)/);
+  // 움직임은 두 가지뿐이다(저장소 소유자 결정, 2026-12-10): 말풍선·이름표가 옅어지며 나타나고 사라지는 것과, 건물 안내 판이 옆에서 들어오는 것.
+  // 말풍선이 자리를 옮기는 움직임은 campus-map.js가 장마다 그린다. 동작 줄이기에서는 둘 다 끈다.
+  assert.deepEqual(rules.match(/(?:transition|animation):[^;]*;/g), [
+    "transition: opacity .18s ease, visibility .18s;", "transition: none;",
+    "animation: campus-map-sheet-in .28s cubic-bezier(.2, .8, .2, 1);", "animation: none;", "animation: none;",
+  ]);
+  assert.match(rules, /@media \(prefers-reduced-motion: reduce\) \{\s*\.campus-map-bubble, \.campus-map-name \{ transition: none; \}\s*\}/);
+  assert.match(rules, /@media \(prefers-reduced-motion: reduce\) \{\s*\.campus-map-sheet \{ animation: none; \}\s*\}/);
+  // 건물 안내: 넓은 지도에서는 지도 왼쪽에 뜬 판이고 판 안에서만 스크롤한다. 760px 이하에서는 지도 아래의 글 흐름이다.
+  assert.match(rules, /\.campus-map-sheet \{[^}]*position: absolute;[^}]*left: 12px;[^}]*top: 12px;[^}]*bottom: 12px;[^}]*width: min\(360px, calc\(100% - 24px\)\);[^}]*overflow-y: auto;[^}]*overscroll-behavior: contain;/);
+  assert.match(rules, /@media \(max-width: 760px\) \{\s*\.campus-map-sheet \{ position: static; width: auto; margin-top: 12px; box-shadow: none; overflow-y: visible; animation: none; \}\s*\}/);
+  // 줄기는 건물 위의 점에서 말풍선 쪽으로 돌려 긋는 선이다. 방향은 --map-a 변수로 받는다.
+  has(".campus-map-bubble-stem { width: var(--map-w, 0); height: var(--map-h, 0); margin-top: -1px; transform-origin: 0 50%; transform: rotate(var(--map-a, 0rad)); }");
 });

@@ -10,14 +10,17 @@ const html = readFileSync(new URL("../../app/chat_web/index.html", import.meta.u
 const styles = readFileSync(new URL("../../app/chat_web/assets/chat.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
-// 넓은 첫 화면(1280×800)에서 보이는 요소의 자리. 지난 대화 목록과 서랍 버튼은 첫 화면에 없다.
+// 넓은 첫 화면(1280×800)에서 보이는 요소의 자리. 머리글의 대화 목록 버튼(#conversation-toggle)은 좁은 채팅 화면에만 있다.
 // 빠른 실행의 + 버튼(.quick-toggle)은 다른 스크립트가 만들므로 기본 화면에서는 뺐다. + 버튼이 있는 화면은 따로 본다.
+// 지난 대화 서랍의 손잡이(#conversation-edge)는 넓은 화면의 첫 화면과 채팅 화면 모두에 있다. 단계 번호를 세는 기본 화면에서는
+// + 버튼처럼 뺐고, 손잡이가 있는 화면은 「지금 화면에 보이지 않는 요소의 단계는 건너뛴다」에서 따로 본다.
 const homeBoxes = {
   ".composer-row": box(300, 200, 700, 62), "#photo-attach": box(352, 209, 44, 44), "#handwriting-button": box(404, 209, 44, 44),
   "#ai-mode-button": box(820, 209, 110, 44), "#feature-cards": box(100, 330, 1000, 200), "#main-display-settings": box(300, 270, 300, 44),
   ".masthead-actions": box(1040, 16, 200, 48), "#main-site-footer": box(0, 600, 1280, 200),
 };
-const homeTitles = ["질문 입력", "사진으로 묻기", "손글씨로 입력", "답변 모드", "기능 바로가기", "화면 설정", "로그인과 새 대화", "교내 주요 사이트"];
+const homeTitles = ["질문 입력", "사진으로 묻기", "손글씨로 입력", "답변 모드", "기능 바로가기", "화면 설정", "새 대화·사용법·로그인", "교내 주요 사이트"];
+const edgeBox = box(0, 344, 14, 112);
 
 function page({ boxes = homeBoxes, width = 1280, height = 800, card = [360, 200], withButton = true, withTour = true, withObserver = true } = {}) {
   let document;
@@ -42,7 +45,7 @@ function page({ boxes = homeBoxes, width = 1280, height = 800, card = [360, 200]
   tour.hidden = true;
   for (const name of ["spot", "card", "step", "title", "text", "skip", "prev", "next"]) make(`#guide-${name}`);
   [nodes.get("#guide-card").offsetWidth, nodes.get("#guide-card").offsetHeight] = card;
-  for (const selector of [...Object.keys(homeBoxes), "#conversation-sidebar", "#conversation-toggle", ".quick-toggle"]) make(selector).rect = boxes[selector] ?? null;
+  for (const selector of [...Object.keys(homeBoxes), "#conversation-edge", "#conversation-toggle", ".quick-toggle"]) make(selector).rect = boxes[selector] ?? null;
   // 안내 층의 형제는 머리글·본문·바닥이다. 이미 inert인 형제(닫힌 판)는 안내가 건드리지 않아야 한다.
   const siblings = [new Node(), new Node(), new Node()];
   siblings[2].inert = true;
@@ -74,9 +77,13 @@ function page({ boxes = homeBoxes, width = 1280, height = 800, card = [360, 200]
 }
 const walk = app => { const seen = []; app.button.click(); while (!app.tour.hidden) { seen.push(app.title()); app.next(); } return seen; };
 
-test("가이드 버튼은 화면 설정 묶음의 테마 버튼 다음에 있고 사용법 안내를 여는 버튼이다", () => {
+test("가이드 버튼은 메인 머리글의 새 대화와 계정 사이에 있고 사용법 안내를 여는 버튼이다", () => {
+  // 저장소 소유자 결정(2026-12-10): 사용법 버튼은 입력 줄 아래의 화면 설정 묶음이 아니라 머리글에 둔다. 화면 설정에는 언어와 테마만 남는다.
   const group = html.match(/<div id="main-display-settings"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
-  assert.deepEqual([...group.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["lang-button", "theme-button", "guide-button"]);
+  assert.deepEqual([...group.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["lang-button", "theme-button"]);
+  const actions = html.match(/<div class="masthead-actions">([\s\S]*?)<div class="demo-account">/)?.[1];
+  assert.ok(actions, "머리글 버튼 줄은 계정 묶음으로 끝난다");
+  assert.deepEqual([...actions.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["reset", "guide-button"]);
   const button = html.match(/<button\b[^>]*id="guide-button"[\s\S]*?<\/button>/)?.[0];
   assert.ok(button);
   assert.match(button, /class="lang-pill guide-pill"/);
@@ -182,20 +189,29 @@ test("닫으면 뒤 화면을 되살리고 초점을 가이드 버튼에 돌려�
 });
 
 test("지금 화면에 보이지 않는 요소의 단계는 건너뛴다", () => {
-  // 넓은 채팅 화면: 기능 카드와 바닥이 없고 지난 대화 목록이 보인다.
+  // 넓은 채팅 화면: 기능 카드와 바닥이 없고 화면 왼쪽 끝에 지난 대화 서랍의 손잡이가 보인다.
   const { "#feature-cards": cards, "#main-site-footer": footer, ...chat } = homeBoxes;
-  const wide = page({ boxes: { ...chat, "#conversation-sidebar": box(0, 80, 300, 720), "#conversation-toggle": box(12, 16, 44, 44) } });
-  assert.deepEqual(walk(wide), ["질문 입력", "사진으로 묻기", "손글씨로 입력", "답변 모드", "지난 대화", "화면 설정", "로그인과 새 대화"]);
+  const wide = page({ boxes: { ...chat, "#conversation-edge": edgeBox } });
+  assert.deepEqual(walk(wide), ["질문 입력", "사진으로 묻기", "손글씨로 입력", "답변 모드", "지난 대화", "화면 설정", "새 대화·사용법·로그인"]);
   wide.button.click();
   for (let count = 0; count < 4; count += 1) wide.next();
-  assert.deepEqual([wide.step(), wide.vars()["--guide-spot-width"]], ["5 / 7", "304px"], "목록이 보이면 목록을 가리킨다(왼쪽은 화면 안 4px에서 자른다)");
-  // 목록은 화면 높이를 거의 다 차지한다. 위아래에 자리가 없으므로 카드는 목록 오른쪽 옆, 목록 윗변 높이에 놓는다.
-  assert.deepEqual([wide.vars()["--guide-card-left"], wide.vars()["--guide-card-top"]], ["322px", "72px"]);
-  // 좁은 채팅 화면: 목록은 서랍이라 숨어 있고 서랍 버튼이 보인다.
+  assert.deepEqual([wide.step(), wide.title()], ["5 / 7", "지난 대화"]);
+  assert.match(wide.text(), /^화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요\./);
+  // 밝은 자리는 손잡이보다 사방으로 8px 넓되 왼쪽은 화면 안 4px에서 자른다. 카드는 손잡이 아래, 화면 왼쪽 여백(12px)에 붙는다.
+  assert.deepEqual([wide.vars()["--guide-spot-left"], wide.vars()["--guide-spot-top"], wide.vars()["--guide-spot-width"], wide.vars()["--guide-spot-height"]], ["4px", "336px", "18px", "128px"]);
+  assert.deepEqual([wide.vars()["--guide-card-left"], wide.vars()["--guide-card-top"]], ["12px", "478px"]);
+  // 넓은 첫 화면에도 손잡이가 있다. 기능 바로가기 다음에 같은 단계가 나온다.
+  const home = page({ boxes: { ...homeBoxes, "#conversation-edge": edgeBox } });
+  assert.deepEqual(walk(home), [...homeTitles.slice(0, 5), "지난 대화", ...homeTitles.slice(5)]);
+  // 좁은 채팅 화면: 손잡이가 없고 머리글의 대화 목록 버튼이 보인다. 같은 제목의 단계가 그 버튼을 가리키고 설명은 버튼에 맞는 글이다.
   const narrow = page({ boxes: { ...chat, "#conversation-toggle": box(12, 16, 44, 44) } });
+  assert.deepEqual(walk(narrow), ["질문 입력", "사진으로 묻기", "손글씨로 입력", "답변 모드", "지난 대화", "화면 설정", "새 대화·사용법·로그인"]);
   narrow.button.click();
   for (let count = 0; count < 4; count += 1) narrow.next();
-  assert.deepEqual([narrow.title(), narrow.vars()["--guide-spot-width"]], ["지난 대화", "60px"], "목록이 숨으면 서랍 버튼을 가리킨다");
+  assert.deepEqual([narrow.title(), narrow.vars()["--guide-spot-width"]], ["지난 대화", "60px"], "손잡이가 없으면 대화 목록 버튼을 가리킨다");
+  assert.match(narrow.text(), /^지난 대화를 다시 열어요\./);
+  // 좁은 첫 화면에는 손잡이도 버튼도 없다. 지난 대화 단계는 나오지 않는다(기본 화면이 그렇다).
+  assert.equal(walk(page()).includes("지난 대화"), false);
   // 가리킬 요소가 하나도 없으면 열지 않는다.
   const none = page({ boxes: {} });
   none.button.click();
@@ -217,7 +233,7 @@ test("+ 버튼이 있으면 빠른 실행 단계가 생기고 좁은 화면의 �
   // 좁은 화면: 클립·펜 버튼이 링 안으로 들어가 줄에서 숨는다. 사진·개인정보 안내는 + 버튼을 가리키며 그대로 나온다.
   const { "#photo-attach": clip, "#handwriting-button": pen, ...rest } = homeBoxes;
   const narrow = page({ boxes: { ...rest, ".quick-toggle": box(20, 209, 44, 44) }, width: 390, height: 844, card: [366, 240] });
-  assert.deepEqual(walk(narrow), ["질문 입력", "빠른 실행", "사진으로 묻기", "답변 모드", "기능 바로가기", "화면 설정", "로그인과 새 대화", "교내 주요 사이트"]);
+  assert.deepEqual(walk(narrow), ["질문 입력", "빠른 실행", "사진으로 묻기", "답변 모드", "기능 바로가기", "화면 설정", "새 대화·사용법·로그인", "교내 주요 사이트"]);
   narrow.button.click();
   narrow.next();
   narrow.next();
@@ -343,7 +359,9 @@ test("버튼 이름과 열려 있는 단계의 글은 언어를 따라 바뀐다
 
 test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전에 모두 있다", () => {
   const app = page();
-  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "빠른 실행", ...homeTitles.slice(1, 5), "지난 대화", ...homeTitles.slice(5)]);
+  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "빠른 실행", ...homeTitles.slice(1, 5), "지난 대화", "지난 대화", ...homeTitles.slice(5)]);
+  // 지난 대화 단계는 둘이다. 넓은 화면의 손잡이와 좁은 채팅 화면의 대화 목록 버튼을 따로 가리키고, 한 화면에는 둘 중 하나만 보인다.
+  assert.deepEqual([...app.steps].filter(step => step.title === "지난 대화").map(step => [...step.target]), [["#conversation-edge"], ["#conversation-toggle"]]);
   for (const step of app.steps) assert.ok(Array.isArray(step.target) && step.target.length > 0, step.title);
   const words = [...app.steps.flatMap(step => [step.title, step.text]), "사용법", "사용법 안내", "그만 보기", "이전", "다음", "마치기"];
   for (const lang of ["en", "zh"]) {

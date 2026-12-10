@@ -584,7 +584,7 @@ function langPage({ storage = memoryStorage(), language } = {}) {
   const headerButton = pill("lang-button", { left: 980, right: 1100, top: 10, bottom: 50, width: 120, height: 40 });
   const body = make("body", {},
     loginButton,
-    make("p", { class: "intro-badge" }, "국립금오공과대학교 학사 안내"),
+    make("p", { class: "intro-description" }, "근거 조문과 함께 답하는 학사 행정 AI"),
     make("h1", { class: "title-fallback" }, "졸업까지, ", make("span", {}, make("em", {}, "아이오"), "와 함께")),
     make("input", { id: "student-number", placeholder: "예: 20990002" }),
     make("button", { id: "login-submit" }, "로그인"),
@@ -799,7 +799,7 @@ test("고르면 새로고침 없이 html lang·탭 제목·두 버튼·고정 �
     assert.equal(button.querySelector(".lang-pill-label").textContent, "English");
     assert.equal(button.getAttribute("aria-label"), "Language: English");
   }
-  assert.equal(text(".intro-badge"), "Kumoh National Institute of Technology · Academic Guide");
+  assert.equal(text(".intro-description"), "An academic affairs AI that answers with the regulation articles behind it");
   assert.equal(p.get("#student-number").getAttribute("placeholder"), "e.g. 20990002");
   assert.equal(text("#send"), "Send");
   assert.equal(text("#login-submit"), "Log in");
@@ -828,7 +828,7 @@ test("고르면 새로고침 없이 html lang·탭 제목·두 버튼·고정 �
   p.choose(p.headerButton, "ko");
   assert.equal(p.root.getAttribute("lang"), "ko");
   assert.equal(p.document.title, "(2) 금오공대 학사 행정 AI 아이오");
-  assert.equal(text(".intro-badge"), "국립금오공과대학교 학사 안내");
+  assert.equal(text(".intro-description"), "근거 조문과 함께 답하는 학사 행정 AI");
   assert.equal(p.get("#student-number").getAttribute("placeholder"), "예: 20990002");
   assert.equal(text("#send"), "보내기");
   assert.equal(text(".campus-site-link"), "학교 홈페이지 (새 창)");

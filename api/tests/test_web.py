@@ -120,7 +120,10 @@ ORIGINAL_LOGO = "/chat-assets/kumoh-signature.png"
 TITLE_LETTERING = "/chat-assets/title-lettering.png"
 # 이슈 #122: 제목 글자 그림의 언어별 주소. (그림 기본 주소, 속성 이름, 언어별 주소) 순서다.
 # 중국어 그림은 글꼴 지문을 고정하는 다음 이슈에서 더한다. 그때까지 화면도 서버도 중국어 그림 주소를 모른다.
+# 로그인 화면 머리글의 서비스 이름 글씨(2026-12-10). 서비스 이름은 화면에서 이 그림 한 곳에만 적는다.
+BRAND_LETTERING = "/chat-assets/brand-lettering.png"
 LANGUAGE_LETTERINGS = (
+    (BRAND_LETTERING, "data-lettering-en", "/chat-assets/brand-lettering-en.png"),
     (TITLE_LETTERING, "data-lettering-en", "/chat-assets/title-lettering-en.png"),
     (MAIN_LETTERING, "data-lettering-en", "/chat-assets/main-lettering-en.png"),
 )
@@ -132,7 +135,13 @@ CAMPUS_SITES = (
     ("포털(Onekit)", "https://onekit.kumoh.ac.kr/"),
     ("BISKIT", "https://biskit.kumoh.ac.kr/"),
 )
-FOOTER_NOTE = "교내 대회 출품작 · 가상 학생 데이터로 동작하는 시연입니다"
+# 저장소 소유자 결정(2026-12-10): 시연을 설명하는 문구는 화면에 두지 않는다. 실제 서비스처럼 보여야 한다.
+RETIRED_DEMO_COPY = (
+    "교내 대회 출품작 · 가상 학생 데이터로 동작하는 시연입니다", "가상 학생 데이터입니다",
+    "시연 계정으로 이수 내역을 확인해 보세요.", "시연 계정 · 누르면 채워집니다", "국립금오공과대학교 학사 안내",
+)
+# 실제 학번과 비밀번호를 받지 않는 서비스라, 학생을 지키는 이 안내만 남긴다.
+LOGIN_SAFETY = "시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요."
 # 이슈 #91의 테크모 칸 배치. 화면 담당과 함께 쓰는 값이라 글자 하나까지 같아야 한다.
 TECHMO_LAYOUT_TEXT = ('{"version":1,"cell":192,"columns":8,"motions":[{"name":"idle","frames":8},'
                       '{"name":"guide","frames":6},{"name":"celebrate","frames":8},'
@@ -147,8 +156,10 @@ class TestChatWeb(unittest.TestCase):
         self.assertTrue(response.headers["content-type"].startswith("text/html"))
         self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
         self.assertIn('lang="ko"', response.text())
-        # 예전 안내 상자의 문구 대신, 화면에 남아 있는 하단 표시의 문구를 본다.
-        self.assertIn("가상 학생 데이터입니다", response.text())
+        # 시연을 설명하던 문구는 없고, 실제 비밀번호를 넣지 말라는 안내는 남아 있다.
+        self.assertIn(LOGIN_SAFETY, response.text())
+        for gone in RETIRED_DEMO_COPY:
+            self.assertNotIn(gone, response.text())
         self.assertIn('id="demo-login"', response.text())
         self.assertIn('id="demo-logout"', response.text())
         class PasswordFields(HTMLParser):
@@ -323,7 +334,7 @@ class TestChatWeb(unittest.TestCase):
         home = by_id(page, "home-button")
         self.assertEqual(home["text"].strip(), "홈")
         self.assertIn("hidden", home["attrs"])
-        # 기존 「새 대화」 버튼은 자리와 이름을 지킨다. 채팅 화면에서 숨기는 일은 스크립트가 한다.
+        # 기존 「새 대화」 버튼은 자리와 이름을 지킨다. 두 화면에서 같은 자리에 있고, 좁은 채팅 화면에서만 스타일이 숨긴다.
         reset = by_id(page, "reset")
         self.assertEqual(reset["text"].strip(), "새 대화")
         self.assertNotIn("hidden", reset["attrs"])
@@ -334,8 +345,18 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(layout["tag"], "main")
         self.assertEqual([(child["tag"], child["attrs"].get("id") or child["attrs"].get("class"))
                           for child in layout["children"]],
-                         [("aside", "conversation-sidebar"), ("div", "conversation-backdrop"),
-                          ("section", "chat")])
+                         [("button", "conversation-edge"), ("aside", "conversation-sidebar"),
+                          ("div", "conversation-backdrop"), ("section", "chat")])
+        # 손잡이(2026-12-10): 넓은 화면에서 닫힌 서랍을 여는 버튼이다. 서랍과 함께 숨긴 채 시작하고 스크립트가 보인다.
+        edge = by_id(page, "conversation-edge")
+        self.assertEqual((edge["tag"], edge["attrs"].get("type"), edge["attrs"].get("class")),
+                         ("button", "button", "conversation-edge"))
+        self.assertEqual(edge["attrs"].get("aria-label"), "지난 대화 열기")
+        self.assertEqual(edge["attrs"].get("aria-controls"), "conversation-sidebar")
+        self.assertEqual(edge["attrs"].get("aria-expanded"), "false")
+        self.assertIn("hidden", edge["attrs"])
+        self.assertEqual([child["tag"] for child in edge["children"]], ["svg"])
+        self.assertEqual(edge["children"][0]["attrs"].get("aria-hidden"), "true")
 
         sidebar = by_id(page, "conversation-sidebar")
         self.assertEqual(sidebar["attrs"].get("aria-label"), "지난 대화")
@@ -402,10 +423,12 @@ class TestChatWeb(unittest.TestCase):
         size = {"alt": "국립금오공과대학교", "width": "782", "height": "113"}
         # 머리글 띠는 두 테마 모두 어두운 학교 색이라 밝은 로고 한 장이다.
         # 로그인 카드는 라이트에서 밝고 다크에서 어두워, 바탕이 투명한 원래 로고와 밝은 로고를 순서대로 함께 둔다.
-        for slot_class, fallback_class, expected in (
-            ("brand-logo", "brand-name", [{"src": LIGHT_LOGO, **size}]),
-            ("login-brand", "login-brand-name", [{"class": "logo-original", "src": ORIGINAL_LOGO, **size},
-                                                 {"class": "logo-reversed", "src": LIGHT_LOGO, **size}]),
+        # 그림이 없을 때 보이는 글자: 메인 머리글은 서비스 이름, 로그인 카드는 로고가 적은 학교 이름이다.
+        for slot_class, fallback_class, fallback_text, expected in (
+            ("brand-logo", "brand-name", "금오공대 학사 안내", [{"src": LIGHT_LOGO, **size}]),
+            ("login-brand", "login-brand-name", "국립금오공과대학교",
+             [{"class": "logo-original", "src": ORIGINAL_LOGO, **size},
+              {"class": "logo-reversed", "src": LIGHT_LOGO, **size}]),
         ):
             with self.subTest(slot=slot_class):
                 slot = by_class(page, slot_class)
@@ -418,7 +441,7 @@ class TestChatWeb(unittest.TestCase):
                 fallback = next_sibling(slot)
                 self.assertEqual((fallback["tag"], fallback["attrs"].get("class")),
                                  ("span", fallback_class))
-                self.assertEqual(fallback["text"].strip(), "금오공대 학사 안내")
+                self.assertEqual(fallback["text"].strip(), fallback_text)
 
     def assert_campus_links(self, nav):
         self.assertEqual(nav["tag"], "nav")
@@ -479,7 +502,7 @@ class TestChatWeb(unittest.TestCase):
             yield child
             yield from self.descendants(child)
 
-    def test_login_and_main_footers_carry_the_campus_links_and_the_demo_note(self):
+    def test_login_and_main_footers_carry_the_campus_links_and_no_demo_note(self):
         page = parse_page(read_index())
         for screen_id, footer_id, nav_id in (
             ("login-screen", "login-site-footer", "login-campus-site-links"),
@@ -492,10 +515,9 @@ class TestChatWeb(unittest.TestCase):
                 self.assertIs(parent["children"][-1], footer)
                 self.assertEqual([(child["tag"], child["attrs"].get("id") or child["attrs"].get("class"))
                                   for child in footer["children"]],
-                                 [("p", "campus-site-label"), ("nav", nav_id), ("p", "site-footer-note")])
-                label, nav, note = footer["children"]
+                                 [("p", "campus-site-label"), ("nav", nav_id)])
+                label, nav = footer["children"]
                 self.assertEqual(label["text"], "교내 주요 사이트")
-                self.assertEqual(note["text"], FOOTER_NOTE)
                 self.assert_quicklink_carousel(nav, nav_id)
                 # 처음 화면의 바닥에는 링크가 없다. 사이트 카드는 스크립트가 채운다.
                 self.assertFalse([node for node in self.descendants(footer) if node["tag"] == "a"])
@@ -587,7 +609,7 @@ class TestChatWeb(unittest.TestCase):
     def test_screen_requests_exactly_these_images_in_order(self):
         page = parse_page(read_index())
         self.assertEqual(image_addresses(page), [
-            "/chat-assets/title-lettering.png", "/chat-assets/techmo-sprite.png",
+            BRAND_LETTERING, "/chat-assets/title-lettering.png", "/chat-assets/techmo-sprite.png",
             ORIGINAL_LOGO, LIGHT_LOGO, LIGHT_LOGO, MAIN_LETTERING, "/chat-assets/techmo-sprite.png",
         ])
         # 바탕이 투명한 원래 로고는 로그인 카드 한 곳에서만 요청한다(라이트의 밝은 카드용).
@@ -652,7 +674,8 @@ class TestChatWeb(unittest.TestCase):
     def test_missing_or_unreadable_lettering_does_not_stop_startup(self):
         self.assertEqual(web_main.FINGERPRINTED_IMAGES,
                          ("main-lettering.png", "kumoh-signature-light.png",
-                          "title-lettering-en.png", "main-lettering-en.png"))
+                          "title-lettering-en.png", "main-lettering-en.png",
+                          "brand-lettering.png", "brand-lettering-en.png"))
         real_read = Path.read_bytes
         target = CHAT_WEB_DIR / "assets" / "main-lettering.png"
         for failure in (FileNotFoundError(2, "fictional missing"), PermissionError(13, "fictional denied")):
@@ -693,7 +716,9 @@ class TestChatWeb(unittest.TestCase):
                              {"main-lettering.png": b"fictional main-lettering.png",
                               "kumoh-signature-light.png": b"fictional kumoh-signature-light.png",
                               "title-lettering-en.png": b"fictional title-lettering-en.png",
-                              "main-lettering-en.png": b"fictional main-lettering-en.png"})
+                              "main-lettering-en.png": b"fictional main-lettering-en.png",
+                              "brand-lettering.png": b"fictional brand-lettering.png",
+                              "brand-lettering-en.png": b"fictional brand-lettering-en.png"})
         self.assertEqual(asked, [CHAT_WEB_DIR / "assets" / name for name in web_main.FINGERPRINTED_IMAGES])
 
     def test_language_letterings_are_served_as_png_and_missing_file_is_404(self):
@@ -785,8 +810,16 @@ class TestChatWeb(unittest.TestCase):
         brand, login_settings = inner["children"]
         self.assertNotEqual(brand["tag"], "h1")
         self.assertIn("brand", brand["attrs"].get("class", "").split())
-        brand_name, = brand["children"]
+        # 서비스 이름은 글씨 그림 자리와, 그림을 받지 못했을 때 보이는 같은 글자다.
+        brand_lettering, brand_name = brand["children"]
+        self.assertEqual((brand_lettering["tag"], brand_lettering["attrs"].get("class")), ("span", "brand-lettering"))
+        self.assertIn("data-brand-slot", brand_lettering["attrs"])
+        self.assertIn("hidden", brand_lettering["attrs"])
+        lettering_image, = brand_lettering["children"]
+        self.assertEqual(lettering_image["attrs"], {"src": BRAND_LETTERING, "alt": "금오공대 학사 안내",
+                                                    "data-lettering-en": "/chat-assets/brand-lettering-en.png"})
         self.assertIn("brand-name", brand_name["attrs"].get("class", "").split())
+        self.assertEqual(brand_name["text"].strip(), lettering_image["attrs"]["alt"])
         main_brand = next(node for node in page.elements if node["tag"] == "h1"
                           and "brand" in node["attrs"].get("class", "").split())
         self.assertEqual(brand_name["text"].strip(), main_brand["children"][-1]["text"].strip())
@@ -797,9 +830,14 @@ class TestChatWeb(unittest.TestCase):
         self.assertIs(settings["children"][0], login)
         main_settings = by_id(page, "main-display-settings")
         self.assertIs(next_sibling(by_class(page, "composer-meta")), main_settings)
-        self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button", "guide-button"])
+        self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button"])
         # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 물음표 SVG와 「사용법」 글자가 있다.
+        # 2026-12-10부터 메인 머리글에 있다. 머리글 버튼은 새 대화, 사용법, 계정 순서다.
         guide = by_id(page, "guide-button")
+        actions = by_class(page, "masthead-actions")
+        self.assertEqual([child["attrs"].get("id") or child["attrs"].get("class") for child in actions["children"]],
+                         ["reset", "guide-button", "demo-account"])
+        self.assertIs(guide["parent"], actions)
         self.assertEqual((guide["tag"], guide["attrs"].get("type")), ("button", "button"))
         self.assertEqual(guide["attrs"].get("class", "").split(), ["lang-pill", "guide-pill"])
         self.assertEqual(guide["attrs"].get("aria-haspopup"), "dialog")
