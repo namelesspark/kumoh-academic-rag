@@ -3827,8 +3827,9 @@ async function ask(question, reply, record = activeConversation, revise = null) 
   // answerRaw는 지금 화면에 그린 답의 원문이다. 화면 요소의 글자에는 서식 기호가 없으므로 이어 붙일 때는 이 값을 쓴다.
   let streamed = "", answerRaw = "";
   try {
+    // 이 화면은 답의 Markdown을 그리므로(rich-text.js) 서식 답을 청한다. 이 값을 보내지 않는 화면(앱)은 지금처럼 문장만 받는다.
     const result = await requestChatAnswer({ message: question,
-      session_id: record ? record.sessionId || null : sessionId, use_academic_data: false, mode, lang }, (name, data) => {
+      session_id: record ? record.sessionId || null : sessionId, use_academic_data: false, mode, lang, answer_format: "markdown" }, (name, data) => {
       if (revise || !valid() || controller?.signal.aborted) return;
       if (name === "reset") {
         // 스트림이 끝맺지 못해 JSON으로 다시 묻는 동안 학생이 멈추면, 그때까지 스트림으로 받은 글을 되살린다(#137).
@@ -3845,7 +3846,7 @@ async function ask(question, reply, record = activeConversation, revise = null) 
         if (!answerNode) { answerNode = element("p"); reply.append(answerNode); }
         answerRaw = data.replace ? data.text : answerRaw + data.text;
         answerNode.textContent = answerRaw;
-        globalThis.RichText?.paint(answerNode, "answer", answerRaw);
+        globalThis.RichText?.paint(answerNode, "answer", answerRaw, true);
         if (visible()) showAssistant("answer");
       }
       if (visible()) scrollToLatest();

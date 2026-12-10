@@ -777,6 +777,21 @@ test("보류 응답에 서버 글이 없거나 비었으면 고른 화면 언어
   }
 });
 
+test("질문 요청은 서식 답(answer_format: markdown)을 청하고 JSON 재질문도 같은 본문을 쓴다", async () => {
+  // 이 화면은 답의 Markdown을 그린다(rich-text.js). 서버는 이 값이 있을 때만 목록·굵은 글씨를 쓰는 지침으로 묻는다.
+  const p = page();
+  const finished = begin(p);
+  const sent = JSON.parse(p.requests[0].options.body);
+  assert.equal(sent.answer_format, "markdown");
+  assert.deepEqual(Object.keys(sent).sort(), ["answer_format", "lang", "message", "mode", "session_id", "use_academic_data"]);
+  p.requests[0].reject(Error("가상 스트림 실패"));
+  await setImmediate();
+  assert.deepEqual(p.requests.map(request => request.path), ["/api/v1/chat/stream", "/api/v1/chat"]);
+  assert.equal(p.requests[1].options.body, p.requests[0].options.body);
+  p.requests[1].resolve(answer);
+  await finished;
+});
+
 test("요청 본문의 lang은 보낼 때의 화면 언어이고 JSON 재질문도 같은 값을 쓴다", async () => {
   const p = page();
   begin(p);

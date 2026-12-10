@@ -27,6 +27,13 @@ Base URL: `/api/v1`
 | `use_academic_data` | bool | 학적 연동 동의 여부. `true`와 `false`만 받으며 생략 시 `false` |
 | `mode` | string | AI 답변 방식. `"fast"`(빠르게)와 `"deep"`(깊이 생각하기)만 받으며 생략 시 `"fast"`. 다른 값은 400 |
 | `lang` | string | 답변 언어. `"ko"`, `"en"`, `"zh"`. 생략하거나 다른 값이면 오류 없이 `"ko"`로 처리 |
+| `answer_format` | string | 답의 서식. `"plain"`과 `"markdown"`. 생략하거나 다른 값이면 오류 없이 `"plain"`으로 처리 |
+
+`answer_format`은 AI가 쓰는 답의 모양만 고른다. `"markdown"`이면 조건이 여러 개인 답을 목록(`- `, `1. `)으로 쓰고
+핵심 숫자 기준을 굵게(`**…**`) 쓴다. Markdown을 그리는 화면(웹)만 이 값을 보낸다. 생략하거나 `"plain"`이면
+지금처럼 서식 기호 없는 문장 세 개 이내로 답하므로, 답을 글자 그대로 보이는 화면(앱)은 요청을 바꾸지 않아도 된다.
+두 주소 모두 같은 규칙을 쓴다. 근거(`citations`), 보류 문구, AI 꺼짐·실패 대체 답, 안내 모드 답은 이 값과 관계없이 같다.
+자세한 지침과 다듬기 규칙은 [프롬프트 설계](PROMPTING.md#서식-답-answer_formatmarkdown)에 있다.
 
 일반 요청과 조각 전송 요청 모두 같은 `lang` 규칙을 쓴다. `lang`이 없거나 `"ko"`이면 기존
 `answer`, `notice`, `citations`, 보류 문구와 `notice` 유무를 그대로 유지한다.

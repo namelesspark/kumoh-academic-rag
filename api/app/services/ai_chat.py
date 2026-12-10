@@ -11,6 +11,8 @@
 - 설정 값, 질문, 답, 생각, 위쪽 응답, 예외 글을 로그나 파일에 남기지 않는다. 이 모듈은
   로그 함수를 부르지 않고, 잡은 예외의 글도 버린다(`from None`).
 - 실제 전송은 httpx를 쓰지만 그 안에서만 불러온다. 테스트는 같은 모양의 가짜 전송을 넣는다.
+- 요청이 서식 답(`answer_format:"markdown"`)을 고르면 목록과 굵은 글씨를 쓰는 지침으로 묻고, 답도 줄 단위로
+  다듬는다. 고르지 않은 요청(앱처럼 답을 글자 그대로 보이는 화면)의 지침과 답은 한 글자도 바뀌지 않는다.
 """
 
 from __future__ import annotations
@@ -140,8 +142,58 @@ TRANSLATION_PROMPT = (
 MAX_SENTENCES = 3
 
 
-def answer_format(lang: str) -> str:
+def answer_format(lang: str, *, markdown: bool = False) -> str:
+    if markdown:
+        return MARKDOWN_FOREIGN_ANSWER_FORMATS.get(lang, MARKDOWN_ANSWER_FORMAT)
     return FOREIGN_ANSWER_FORMATS.get(lang, ANSWER_FORMAT)
+
+
+# 서식 답(요청의 answer_format:"markdown")의 지침. 웹 화면은 Markdown을 그리므로(rich-text.js) 조건이 여럿인 답을
+# 목록으로 받는다. 답을 글자 그대로 보이는 화면(앱)은 이 값을 보내지 않고 위 지침을 그대로 쓴다.
+# 위 지침에서 규칙 6·9 두 줄만 바꾼다. 나머지 줄은 한 글자도 다르지 않다.
+MARKDOWN_RULES = {
+    6: (
+        '6. 화면이 마크다운을 그립니다. 조건·절차·항목이 둘 이상이면 한 줄에 하나씩 "- " 목록으로 쓰고, '
+        '순서가 있는 절차만 "1. " 번호 목록으로 씁니다. 학점·학기·평점·기간 같은 핵심 기준은 **굵게** 씁니다. '
+        "제목(#), 표, 코드 블록, 링크, 목록 안의 목록은 쓰지 않습니다. 계산식을 적어야 할 때만 $…$ 안에 LaTeX로 씁니다."
+    ),
+    9: (
+        "9. 첫 줄에 질문의 답을 근거 조 번호와 함께 마침표로 끝나는 한 문장으로 씁니다. "
+        "조건·경우·항목이 둘 이상이면 문장 속에 쉼표로 늘어놓지 말고 빈 줄 뒤에 목록으로 나누어, "
+        "항목 하나에 조건이나 경우 하나만 짧게 씁니다. "
+        "목록이 필요 없으면 3문장 이내로 답합니다. 조문을 통째로 옮기지 않고, 목록 뒤에 같은 말을 되풀이하지 않습니다."
+    ),
+}
+
+
+def markdown_prompt(prompt: str) -> str:
+    """일반 답 지침의 규칙 6·9를 서식 답 규칙으로 바꾼다. 바꿀 줄이 하나씩이 아니면 멈춘다."""
+
+    lines = prompt.split("\n")
+    for number, rule in MARKDOWN_RULES.items():
+        found = [index for index, line in enumerate(lines) if line.startswith(f"{number}. ")]
+        if len(found) != 1:
+            raise ValueError("지침에서 바꿀 규칙 줄을 찾지 못함")
+        lines[found[0]] = rule
+    return "\n".join(lines)
+
+
+MARKDOWN_SYSTEM_PROMPT = markdown_prompt(SYSTEM_PROMPT)
+MARKDOWN_ANSWER_FORMAT = (
+    "답 형식: 첫 줄은 「제N조에 따르면 …입니다.」처럼 마침표로 끝나는 완결된 문장 하나. "
+    "조건·항목이 둘 이상이면 빈 줄 뒤에 「- 」 목록으로 한 줄에 하나씩."
+)
+MARKDOWN_FOREIGN_ANSWER_FORMATS = {
+    "en": (
+        "Answer format: write the whole answer in English. Start with one complete sentence that ends with a period, "
+        'like "According to Article N (제N조), ....". If there are two or more conditions or items, '
+        'list them after a blank line as "- " bullets, one per line.'
+    ),
+    "zh": (
+        "回答格式：全部用中文回答。第一行写一个以句号结尾的完整句子，例如「根据第N条（제N조），……。」。"
+        "条件或项目有两个以上时，空一行后用「- 」列表逐行列出。"
+    ),
+}
 
 
 GUIDANCE_PROMPT = f"""{IDENTITY_LINES["ko"]}
@@ -358,8 +410,11 @@ def _clean(text: str) -> str:
     return text
 
 
-def build_messages(result: dict, message: str, *, lang: str = "ko") -> list[dict]:
-    """시스템 지시, 그리고 조문과 질문을 나눈 사용자 글 하나. 이전 대화와 학적 정보는 넣지 않는다."""
+def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bool = False) -> list[dict]:
+    """시스템 지시, 그리고 조문과 질문을 나눈 사용자 글 하나. 이전 대화와 학적 정보는 넣지 않는다.
+
+    `markdown`은 일반 답의 지침과 답 형식 줄만 바꾼다. 안내 모드는 늘 서식 없는 한두 문장이다.
+    """
 
     if not result["answered"]:
         return [
@@ -374,9 +429,10 @@ def build_messages(result: dict, message: str, *, lang: str = "ko") -> list[dict
     )
     user = (
         f"<조문>\n{articles}\n</조문>\n\n<질문>\n{_clean(message)}\n</질문>\n\n"
-        f"{answer_format(lang)}"
+        f"{answer_format(lang, markdown=markdown)}"
     )
-    return [{"role": "system", "content": language_prompt(SYSTEM_PROMPT, lang)}, {"role": "user", "content": user}]
+    system = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT
+    return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
 
 
 def meta_event(result: dict) -> dict:
@@ -502,12 +558,90 @@ def finish_answer(answer: str, question: str) -> str:
     return "".join(kept) + tail
 
 
-def _cut_markers(answer: str) -> str:
-    """처음 나온 '근거:'·'규정명:'부터 끝까지 자른다. 앞부분이 비면 원문을 둔다."""
+# 서식 답의 구조 줄: 목록 항목(「- 」「* 」「1. 」「1) 」)과 표의 행(「|」). 문장으로 나누지 않고 줄 하나를 통째로 다룬다.
+_STRUCTURE_LINE = re.compile(r"[ \t]*(?:[-*+][ \t]+|[0-9]{1,2}[.)][ \t]+|\|)")
+_STRUCTURE_MARK = re.compile(r"[ \t]*(?:[-*+]|[0-9]{1,2}[.)]|\|)?")
+# 서식 답에 남길 구조 줄 수. 모델이 항목을 끝없이 늘어놓는 것만 막는다. 조문 하나의 호는 이보다 적다.
+MAX_STRUCTURE_LINES = 24
+
+
+def _unasked_graduate(piece: str, question: str) -> bool:
+    return "대학원" not in question and "대학원" in piece and any(word in piece for word in _LACKING)
+
+
+def finish_markdown(answer: str, question: str) -> str:
+    """합친 서식 답(Markdown)을 줄 단위로 한 번 다듬는다. 바꿀 것이 없으면 원문 그대로 돌려준다.
+
+    `finish_answer`와 같은 것을 지운다. 다만 목록 항목과 표의 행은 줄 하나를 통째로 다루고,
+    그 밖의 줄만 문장으로 나눠 답 전체에서 앞 세 문장을 남긴다. 목록 번호 「1. 」을 문장 끝으로
+    세면 목록이 세 항목에서 잘리기 때문이다.
+    """
+
+    text = _PERIOD_GAP.sub(lambda m: "다." + (m.group(1) or " "), answer)
+    kept: list[str] = []
+    sentences = structures = 0
+    changed = False
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        ending = line[len(body):]
+        if not body.strip():
+            kept.append(line)
+            continue
+        if _STRUCTURE_LINE.match(body):
+            if REFUSAL_PREFIX in body:
+                body = _REFUSAL.sub("", body)
+                changed = True
+            dropped = _unasked_graduate(body, question) or not _STRUCTURE_MARK.sub("", body, count=1).strip(" \t.。*|")
+            if not dropped:
+                structures += 1
+                dropped = structures > MAX_STRUCTURE_LINES
+            if dropped:
+                changed = True
+                continue
+            kept.append(body + ending)
+            continue
+        pieces, tail = _sentences(body)
+        line_kept: list[str] = []
+        for piece in pieces:
+            if _unasked_graduate(piece, question):
+                continue
+            if REFUSAL_PREFIX in piece:
+                piece = _REFUSAL.sub("", piece)
+                if not piece.strip(" \t.。"):
+                    continue
+            sentences += 1
+            if sentences > MAX_SENTENCES:
+                continue
+            line_kept.append(piece)
+        if "".join(line_kept) == "".join(pieces):
+            kept.append(line)
+            continue
+        changed = True
+        if line_kept:
+            line_kept[0] = line_kept[0].lstrip()
+            kept.append("".join(line_kept) + ending)
+    if not changed:
+        return text
+    # 줄을 지워 겹친 빈 줄과 앞뒤 공백을 정리한다. 모두 지워졌으면 빈 글이 되어 보류로 바뀐다.
+    return re.sub(r"\n(?:[ \t]*\n){2,}", "\n\n", "".join(kept)).strip()
+
+
+def _cut_markers(answer: str, *, markdown: bool = False) -> str:
+    """처음 나온 '근거:'·'규정명:'부터 끝까지 자른다. 앞부분이 비면 원문을 둔다.
+
+    서식 답은 「**근거:**」「- 근거:」처럼 표식 앞에 서식 기호만 있으면 그 줄 처음부터 자른다.
+    """
 
     markers = [position for position in (answer.find("근거:"), answer.find("규정명:")) if position >= 0]
-    if markers and answer[:min(markers)].strip():
-        return answer[:min(markers)].rstrip()
+    if not markers:
+        return answer
+    cut = min(markers)
+    if markdown:
+        line_start = answer.rfind("\n", 0, cut) + 1
+        if not answer[line_start:cut].strip(" \t*#>_-"):
+            cut = line_start
+    if answer[:cut].strip():
+        return answer[:cut].rstrip()
     return answer
 
 
@@ -562,13 +696,14 @@ class AiChat:
 
     def request_body(
         self, result: dict, message: str, mode: str, *, lang: str = "ko", translating: bool = False,
+        markdown: bool = False,
     ) -> bytes:
         payload = {
             "model": self._settings.model,
             "messages": ([
                 {"role": "system", "content": TRANSLATION_PROMPT},
                 {"role": "user", "content": _clean(message)},
-            ] if translating else build_messages(result, message, lang=lang)),
+            ] if translating else build_messages(result, message, lang=lang, markdown=markdown)),
             "stream": True,
         }
         if mode == "fast":
@@ -587,7 +722,7 @@ class AiChat:
 
     async def _pieces(
         self, result: dict, message: str, mode: str, started: float, *,
-        lang: str = "ko", slot_held: bool = False, translating: bool = False,
+        lang: str = "ko", slot_held: bool = False, translating: bool = False, markdown: bool = False,
     ) -> AsyncIterator[tuple[str, str]]:
         """자리를 잡고 위쪽에 묻는다. ("thinking" | "answer", 조각)을 차례로 낸다."""
 
@@ -607,7 +742,7 @@ class AiChat:
                 self._transport(
                     self._settings.endpoint,
                     self.request_headers(),
-                    self.request_body(result, message, mode, lang=lang, translating=translating),
+                    self.request_body(result, message, mode, lang=lang, translating=translating, markdown=markdown),
                     limits.connect,
                 ),
             )
@@ -644,7 +779,7 @@ class AiChat:
                 self._slots.release()
 
     async def localized_events(
-        self, message: str, mode: str, search: Callable[[str], dict], *, lang: str = "ko",
+        self, message: str, mode: str, search: Callable[[str], dict], *, lang: str = "ko", markdown: bool = False,
     ) -> AsyncIterator[Event]:
         started = self._clock()
         acquired = False
@@ -679,7 +814,9 @@ class AiChat:
                     pass
             # 검색어가 없으면 검색 생략 표지를 넘긴다. 요청을 아는 쪽(build_result)이 대화 번호를 담는다.
             result = search(SKIP_SEARCH if query is None else query)
-            async with aclosing(self.events(result, message, mode, lang=lang, started=started, slot_held=True)) as events:
+            async with aclosing(self.events(
+                result, message, mode, lang=lang, started=started, slot_held=True, markdown=markdown,
+            )) as events:
                 async for event in events:
                     yield event
         finally:
@@ -692,9 +829,9 @@ class AiChat:
 
     async def events(
         self, result: dict, message: str, mode: str, *, lang: str = "ko",
-        started: float | None = None, slot_held: bool = False,
+        started: float | None = None, slot_held: bool = False, markdown: bool = False,
     ) -> AsyncIterator[Event]:
-        """일반 답과 안내 답을 같은 전송 흐름으로 만든다."""
+        """일반 답과 안내 답을 같은 전송 흐름으로 만든다. `markdown`이면 서식 답 지침으로 묻고 줄 단위로 다듬는다."""
 
         started = self._clock() if started is None else started
         yield "meta", meta_event(result)
@@ -703,7 +840,9 @@ class AiChat:
         guided = not result["answered"]
         done = {}
         try:
-            async with aclosing(self._pieces(result, message, mode, started, lang=lang, slot_held=slot_held)) as pieces:
+            async with aclosing(self._pieces(
+                result, message, mode, started, lang=lang, slot_held=slot_held, markdown=markdown,
+            )) as pieces:
                 async for kind, text in pieces:
                     if kind == "thinking":
                         if mode == "deep":
@@ -724,7 +863,10 @@ class AiChat:
                 final = _REFUSAL.sub("", answer).strip() if refused else answer
                 held = refused and (judgment.startswith(REFUSAL_PREFIX) or not final)
             else:
-                final = finish_answer(_cut_markers(answer), message)
+                if markdown:
+                    final = finish_markdown(_cut_markers(answer, markdown=True), message)
+                else:
+                    final = finish_answer(_cut_markers(answer), message)
                 held = not final.strip() or (
                     refused and (judgment.startswith(REFUSAL_PREFIX) or not _EVIDENCE.search(final))
                 )
@@ -744,15 +886,16 @@ class AiChat:
                 yield "notice", {"text": notice_text(lang)}
         yield "done", {"latency_ms": self._latency(started), **done}
 
-    async def complete(self, result: dict, message: str, mode: str, *, lang: str = "ko") -> dict:
+    async def complete(
+        self, result: dict, message: str, mode: str, *, lang: str = "ko", markdown: bool = False,
+    ) -> dict:
         """기존 JSON 주소용. 이벤트를 모아 완성된 응답 하나로 만든다."""
 
         answer: list[str] = []
         notice = None
         latency = result["latency_ms"]
         final = {}
-        source = self.events(result, message, mode) if lang == "ko" else self.events(result, message, mode, lang=lang)
-        async with aclosing(source) as events:
+        async with aclosing(self.events(result, message, mode, **_options(lang, markdown))) as events:
             async for name, data in events:
                 if name == "answer":
                     if data["replace"]:
@@ -781,8 +924,15 @@ async def static_events(result: dict, *, notice: bool, lang: str = "ko") -> Asyn
     yield "done", {"latency_ms": dict(result["latency_ms"])}
 
 
+def _options(lang: str, markdown: bool) -> dict:
+    """기본값이 아닌 선택만 담는다. 한국어·일반 답 요청은 예전과 똑같은 인자로 부른다."""
+
+    return {**({"lang": lang} if lang != "ko" else {}), **({"markdown": True} if markdown else {})}
+
+
 def chat_events(
-    result: dict, message: str, mode: str, ai: AiChat | None, *, searched: bool, lang: str = "ko"
+    result: dict, message: str, mode: str, ai: AiChat | None, *, searched: bool, lang: str = "ko",
+    markdown: bool = False,
 ) -> AsyncIterator[Event]:
     """스트림 주소의 이벤트를 고른다.
 
@@ -795,9 +945,7 @@ def chat_events(
         return static_events(result, notice=False, lang=lang)
     if ai is None:
         return static_events(result, notice=True, lang=lang)
-    if lang == "ko":
-        return ai.events(result, message, mode)
-    return ai.events(result, message, mode, lang=lang)
+    return ai.events(result, message, mode, **_options(lang, markdown))
 
 
 def format_event(name: str, data: dict) -> bytes:

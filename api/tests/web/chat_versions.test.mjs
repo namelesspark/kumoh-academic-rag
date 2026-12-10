@@ -293,6 +293,7 @@ test("두 번째 질문을 수정하면 같은 수정 버튼에 한 번 초점�
   assert.equal(field.readOnly, true);
   assert.equal(p.requests.length, 1);
   assert.equal(sentQuestion(p.requests[0]), revised);
+  assert.equal(JSON.parse(p.requests[0].options.body).answer_format, "markdown", "고친 질문도 서식 답을 청한다");
   assert.equal(turn(p, 1).dataset.versionState, "pending");
   for (const index of [0, 1]) {
     for (const selector of [".turn-edit", ".turn-regenerate"]) {

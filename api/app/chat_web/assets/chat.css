@@ -1908,7 +1908,8 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
 .md-code, .md-pre { border-radius: 6px; background: var(--content-line); font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
 .md-code { padding: .1em .35em; overflow-wrap: anywhere; }
 .md-pre { padding: .7em .9em; white-space: pre; }
-.md-ref { color: var(--link-ink); }
+/* 조 번호는 줄 끝에서 「제」와 숫자가 갈라지지 않게 한 덩어리로 둔다. */
+.md-ref { color: var(--link-ink); white-space: nowrap; }
 .md-math { font-size: 1.1em; }
 .md-formula { padding: .15em 0; overflow-y: hidden; }
 .rich del { color: var(--muted); }
