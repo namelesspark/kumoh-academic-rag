@@ -752,8 +752,10 @@ test("meta가 답함이어도 done.answered가 false면 근거·안내 없이 �
   assert.equal(message.answered, false);
   assert.equal(Object.hasOwn(message, "guided"), false);
   assert.equal(message.sources.length, 0);
-  const [question, restored] = reopen(p.saved.at(-1));
-  assert.equal(question.className, "question");
+  // 질문 말풍선은 질문 줄(.turn-question) 안에 있다. 「수정」 버튼 줄이 그 옆에 붙는다.
+  const [asked, restored] = reopen(p.saved.at(-1));
+  assert.equal(asked.className, "turn-question");
+  assert.equal(asked.children[0].className, "question");
   assert.equal(restored.className, "reply fallback");
   assert.equal(restored.textContent, "가상 교체 보류");
 });
@@ -800,8 +802,8 @@ test("저장한 예전 답과 질문은 화면 언어가 바뀌어도 다시 번
     { role: "answer", text: heldText, answered: false, sources: [] },
   ] }]) });
   p.run('uiLang = "en"; switchHistoryAccount("browse"); openConversation(conversations[0])');
-  const [question, restored] = p.get("#transcript").children[0].children;
-  assert.equal(question.textContent, "가상 예전 질문");
+  const [asked, restored] = p.get("#transcript").children[0].children;
+  assert.equal(asked.children[0].textContent, "가상 예전 질문");
   assert.equal(restored.textContent, heldText);
   assert.equal(restored.className, "reply fallback");
 });

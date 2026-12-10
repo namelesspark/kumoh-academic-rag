@@ -203,6 +203,24 @@ test("화면은 글자를 먼저 넣고 그 위에 서식을 입힌다. 서식 �
   assert.equal(RichText.paint(plain, "regulation", "제1조는 **가상**입니다."), false);
   assert.equal(RichText.paint(failed, "answer", "제1조는 **가상**입니다."), false);
   for (const node of [plain, failed]) assert.equal(shape(node), "p[제1조는 **가상**입니다.]");
+  // 답 자리에 조문이 그대로 오면 답도 조문으로 그린다(AI 답을 만들지 못해 서버가 첫 근거 조문을 답으로 보낼 때). 줄바꿈이 섞여 있어도 같다.
+  for (const [name, sent] of [["한 줄", ARTICLE], ["여러 줄", ARTICLE.replace(/ (?=\d\. |[①-⑳])/g, "\n")], ["항으로 시작", ARTICLE.slice(ARTICLE.indexOf("②"))],
+    ["항 없이 호만", "제8조(가상 휴학) 가상 휴학은 다음 각 호와 같다. <개정 2090.2.28.> 1. 가상 일반휴학 2. 가상 군휴학"],
+    ["개정 표시만", "제9조(가상 후기졸업) 가상 후기졸업은 학기말에 한다. <개정 2090.2.28.>"]]) {
+    const node = make();
+    assert.equal(RichText.paint(node, "answer", sent), true, name);
+    assert.equal(text(node.children).replace(/\s+/g, ""), sent.replace(/\s+/g, ""), name);
+    assert.ok(node.children.every(child => ["reg-title", "reg-para"].includes(child.className)), name);
+    assert.ok(all(node.children, child => child.className === "reg-note").length >= 1, name);
+  }
+  // 「제N조(제목)에 따르면 …」처럼 조문을 가리키는 문장은 답변 글이다. 조문으로 나누지 않는다.
+  for (const prose of ["제7조(가상 졸업요건)에 따르면 가상 평점은 2.0 이상입니다.", "제7조에 따라 ① 가상 심사를 합니다.", "가상 답입니다. ① 첫째 ② 둘째",
+    "제7조(가상 졸업요건) 제1항에 따르면 가상 평점은 2.0 이상입니다.", "제7조(가상 졸업요건) 가상 졸업은 학기말에 합니다."]) {
+    const node = make();
+    assert.equal(RichText.paint(node, "answer", prose), true);
+    assert.equal(all(node.children, child => String(child.className).startsWith("reg-")).length, 0, prose);
+    assert.equal(text(node.children), prose);
+  }
   // 받는 중인 답, 다 받은 답, 멈춘 답, 저장해 둔 답, 사진 글 답과 근거 조문이 서식을 거친다. 질문 글은 거치지 않는다.
   // 묶음을 받지 못한 화면에서는 부르지 않고(?.) 글자만 남는다.
   assert.deepEqual(chat.match(/RichText\S*\((?:[^()]|\([^()]*\))*\)/g), [

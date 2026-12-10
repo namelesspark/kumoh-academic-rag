@@ -2,6 +2,7 @@
 // 글을 받아 화면 요소의 목록을 돌려준다. 그릴 것이 없으면 null을 돌려주고, 그때 화면은 넣어 둔 글자를 그대로 보인다.
 // - RichText.paint(요소, "answer" | "regulation", 글): 글자가 이미 들어 있는 요소 위에 서식을 입힌다.
 //   그릴 것이 없거나 그리다 실패하면 넣어 둔 글자를 그대로 둔다. chat.js는 이 함수만 부른다.
+//   답 자리에 조문이 그대로 오면(AI 답을 만들지 못해 서버가 근거 조문을 답으로 보낼 때) 답도 조문으로 그린다.
 // - RichText.answer(글, document): 모델이 쓴 Markdown(굵게·기울임·목록·표·제목·인용·코드)과
 //   LaTeX 수식($…$, $$…$$, \(…\), \[…\])을 그린다. 「제N조」는 눈에 띄게 굵게 한다.
 // - RichText.regulation(글, document): 「제N조(제목) ① … 1. … 가. … <개정 …>」처럼 한 줄로 온 조문을
@@ -556,9 +557,23 @@
     return out;
   }
 
+  // 답 자리에 조문이 그대로 왔는지 본다. AI 답을 만들지 못하면 서버가 첫 근거 조문을 답으로 보낸다.
+  // 항 번호(①)로 시작하는 글, 또는 「제N조(제목)」 뒤에 빈칸이 오고 그 안에 항 번호·둘 이상의 호·개정 표시가 있는 글만 조문으로 본다.
+  // 「제N조(제목)에 따르면 …」, 「제N조(제목) 제1항에 따르면 …」 같은 문장은 답변 글이다.
+  function articleLike(text) {
+    if (typeof text !== "string") return false;
+    const title = TITLE.exec(text);
+    if (!title) return /^\s*[①-⑳]/.test(text);
+    if (!/\s$/.test(title[0])) return false;
+    const tree = regulationTree(text);
+    return Boolean(tree) && tree.paragraphs.some(paragraph => paragraph.mark || paragraph.items.length > 1 || paragraph.parts.some(part => part.note));
+  }
+
   function paint(node, kind, text) {
     try {
-      const parts = (kind === "regulation" ? regulation : answer)(text, node.ownerDocument);
+      const doc = node.ownerDocument;
+      const article = kind === "regulation" || articleLike(text) ? regulation(text, doc) : null;
+      const parts = article ?? (kind === "regulation" ? null : answer(text, doc));
       if (!parts) return false;
       node.replaceChildren(...parts);
       node.classList.add("rich");

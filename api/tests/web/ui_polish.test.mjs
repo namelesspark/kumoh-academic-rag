@@ -209,3 +209,55 @@ test("브라우저 탭 그림은 같은 출처의 SVG 하나다", () => {
   assert.match(icon, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 64 64">/);
   assert.doesNotMatch(icon, /<script|href|url\(|<image|<foreignObject|<text|style|font/);
 });
+
+test("「수정」 버튼은 질문 말풍선 옆에 있고, 답 아래 조작 줄에는 들어가지 않는다", () => {
+  const start = script.indexOf("function setupTurnActions("), setup = script.slice(start, script.indexOf("\nasync function ask(", start));
+  assert.ok(start > 0 && setup.length > 1000);
+  // 질문 말풍선은 차례를 만들 때부터 질문 줄에 들어가고, 버튼 줄은 그 줄 끝에 한 번 붙는다.
+  assert.match(script, /\nfunction appendStoredTurn\(turn, question, answer\) \{\n  const asked = element\("div", "turn-question"\);\n  appendStoredMessage\(asked, question\);\n  turn\.append\(asked\);\n/);
+  assert.match(script, /\n  const asked = element\("div", "turn-question"\);\n  asked\.append\(prompt\);\n  turn\.append\(asked, reply, element\("small", "reply-author", t\("아이오"\)\)\);\n/);
+  assert.match(setup, /const tools = element\("div", "turn-actions turn-question-actions"\);\n  tools\.append\(edit\);/);
+  assert.match(setup, /\n  prompt\.append\(tools\);\n/);
+  assert.doesNotMatch(setup, /panel\.append\(edit\)/);
+  // 버전을 넘길 때 버튼 줄은 떼지 않고 말풍선만 갈아 끼운다. 버튼을 떼었다 붙이면 초점을 잃는다.
+  assert.match(setup, /if \(child !== panel && child !== status && child !== prompt\) child\.remove\(\);/);
+  assert.match(setup, /\n    prompt\.children\[0\]\.remove\(\);\n    prompt\.insertBefore\(asked\.children\[0\], tools\);\n/);
+  assert.match(styles, /\n\.turn-question \{\n  display: flex;\n  flex-direction: row-reverse;\n  align-items: flex-end;\n  justify-content: flex-start;\n  gap: 2px;\n  margin: 0 0 17px;\n\}\n\.turn-question\[hidden\] \{ display: none; \}\n/);
+  assert.match(styles, /\n\.turn-question > \.question \{ flex: 0 1 auto; min-width: 0; max-width: min\(calc\(100% - 72px\), 530px\); margin: 0; \}\n\.turn-question > \.turn-question-actions \{ flex: none; max-width: none; margin: -6px 0; \}\n/);
+});
+
+test("그림만 있는 버튼은 마우스나 키보드 초점이 가면 이름을 보인다", () => {
+  const start = styles.indexOf("  :where(.attach-button, .theme-pill, #campus-motion-toggle)[aria-label] { position: relative; }");
+  assert.ok(start > 0);
+  const section = styles.slice(styles.lastIndexOf("@media", start), styles.indexOf("\n}\n", start) + 3);
+  assert.match(section, /^@media \(hover: hover\) and \(pointer: fine\) \{\n/);
+  // 이름은 화면 낭독기가 읽는 aria-label 그대로다. 평소에는 감춰 두고, 마우스를 올리거나 키보드 초점이 갈 때만 보인다. 메뉴를 펼친 버튼에는 띄우지 않는다.
+  assert.match(section, /\n  :where\(\.attach-button, \.theme-pill, #campus-motion-toggle\)\[aria-label\]::after \{\n    content: attr\(aria-label\);\n    display: none;\n    position: absolute;/);
+  assert.match(section, /\n  :where\(\.attach-button, \.theme-pill, #campus-motion-toggle\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n/);
+  assert.match(section, /background: var\(--navy\);\n    color: var\(--white\);/);
+  assert.match(section, /pointer-events: none;/);
+  assert.doesNotMatch(section, /transition|animation/);
+  // 이름표가 읽을 이름이 버튼에 있다.
+  for (const id of ["photo-attach", "handwriting-button", "theme-button", "campus-motion-toggle"]) {
+    assert.match(html, new RegExp(`<button [^>]*id="${id}"[^>]* aria-label="[^"]+"`), id);
+  }
+});
+
+test("좁은 화면의 채팅에서 배경 멈춤 버튼은 펫 줄 왼쪽에 있어 질문을 가리지 않는다", () => {
+  const narrow = '@media (max-width: 960px) {\n  body[data-screen="main"][data-view="chat"] .campus-caption { top: auto; right: auto; bottom: 70px; left: 12px; }\n}\n' +
+    '@media (max-width: 680px) {\n  body[data-screen="main"][data-view="chat"] .campus-caption { bottom: 26px; }\n}\n';
+  assert.equal(styles.split(narrow).length - 1, 1);
+  // 넓은 화면의 자리(머리글 아래 오른쪽)는 그대로 두고, 그 뒤에 온 규칙으로만 바꾼다.
+  const wide = styles.indexOf('body[data-screen="main"][data-view="chat"] .campus-caption { top: calc(var(--chat-header-height) + 12px); right: 12px; bottom: auto; left: auto; }');
+  assert.ok(wide > 0 && wide < styles.indexOf(narrow));
+});
+
+test("영어 로그인 화면의 글은 한국어와 같은 줄 수에 들어가는 길이다", () => {
+  // 실제 브라우저(1911×901, 링크 카드 글 폭 118px)에서 잰 문구다. 더 길어지면 영어 로그인 화면에만 화면 스크롤이 생긴다.
+  for (const [korean, english] of [["시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.", "Demo only. Don't enter a real student ID or password."],
+    ["비교과 점수 부족", "Low activity points"], ["공지와 학교 소식", "Notices and news"], ["학습관리시스템(LMS)", "LMS"],
+    ["학기 주요 날짜", "Key semester dates"], ["학생상담센터", "Counseling"], ["국제교류·어학교육", "International"],
+    ["학생 커뮤니티·시간표", "Forum and timetable"]]) {
+    assert.ok(script.includes(`"${korean}": "${english}",`), korean);
+  }
+});

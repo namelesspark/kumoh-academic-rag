@@ -51,11 +51,11 @@ const uiText = {
     "학번": "Student number",
     "예: 20990002": "e.g. 20990002",
     "비밀번호": "Password",
-    "시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.": "Demo accounts only. Do not enter a real student number or password.",
+    "시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.": "Demo only. Don't enter a real student ID or password.",
     "시연 계정": "Demo accounts",
     "졸업 요건에 가까움": "Close to graduating",
     "학점이 많이 남음": "Many credits left",
-    "비교과 점수 부족": "Short on extracurricular points",
+    "비교과 점수 부족": "Low activity points",
     "로그인 없이 둘러보기": "Browse without logging in",
     "화면을 준비하고 있어요…": "Getting things ready…",
     "첫 화면을 여는 중이에요…": "Opening the home screen…",
@@ -67,29 +67,29 @@ const uiText = {
     "이전 사이트 보기": "Previous sites",
     "다음 사이트 보기": "Next sites",
     "외부 서비스": "External service",
-    "공지와 학교 소식": "Notices and campus news",
+    "공지와 학교 소식": "Notices and news",
     "수강신청·성적·학적": "Registration, grades, records",
     "비교과·마일리지": "Extracurriculars and mileage",
-    "학습관리시스템(LMS)": "Learning system (LMS)",
+    "학습관리시스템(LMS)": "LMS",
     "강의 자료와 과제": "Course materials and assignments",
     "도서관": "Library",
     "자료 검색·열람실": "Catalog search and reading rooms",
     "생활관(기숙사)": "Dormitory",
     "입사 신청과 생활 안내": "Move-in applications and dorm life",
     "학사일정": "Academic calendar",
-    "학기 주요 날짜": "Key dates of the semester",
+    "학기 주요 날짜": "Key semester dates",
     "식당 메뉴": "Cafeteria menu",
     "오늘의 학식": "Today's campus meals",
     "웹메일": "Webmail",
     "학교 메일": "University email",
-    "학생상담센터": "Student Counseling Center",
+    "학생상담센터": "Counseling",
     "심리·진로 상담": "Personal and career counseling",
-    "국제교류·어학교육": "International exchange and languages",
+    "국제교류·어학교육": "International",
     "교환학생·한국어 과정": "Exchange programs and Korean courses",
     "교내 전화번호": "Campus phone directory",
     "부서 연락처": "Department contacts",
     "에브리타임": "Everytime",
-    "학생 커뮤니티·시간표": "Student community and timetable",
+    "학생 커뮤니티·시간표": "Forum and timetable",
     "대화 목록": "Conversations",
     "홈": "Home",
     "로그아웃": "Log out",
@@ -3588,8 +3588,11 @@ function appendStoredMessage(node, message) {
   }
 }
 
+// 질문 말풍선은 질문 줄(.turn-question)에 넣는다. 「수정」 버튼이 그 줄에 말풍선과 나란히 붙는다(setupTurnActions).
 function appendStoredTurn(turn, question, answer) {
-  appendStoredMessage(turn, question);
+  const asked = element("div", "turn-question");
+  appendStoredMessage(asked, question);
+  turn.append(asked);
   if (answer) appendStoredMessage(turn, answer);
 }
 
@@ -3631,6 +3634,10 @@ function setupTurnActions(record, turn, question, answer) {
   const previous = button("version-prev", "이전 버전", () => select(selected - 1, previous), "‹");
   const next = button("version-next", "다음 버전", () => select(selected + 1, next), "›");
   picker.append(previous, count, next);
+  // 「수정」은 질문 말풍선 바로 옆에 둔다. 차례의 첫 요소인 질문 줄(.turn-question)에 버튼 줄을 붙이고, 편집하는 동안에는 그 줄을 통째로 숨긴다.
+  // 버튼 줄은 한 번만 붙이고 버전을 넘길 때는 말풍선만 갈아 끼운다. 버튼을 떼었다 붙이면 초점을 잃는다.
+  const tools = element("div", "turn-actions turn-question-actions");
+  tools.append(edit);
   function showEditor() {
     if (!editor) {
       editor = element("form", "turn-editor");
@@ -3700,12 +3707,14 @@ function setupTurnActions(record, turn, question, answer) {
   }
   function redraw() {
     for (const child of [...turn.children]) {
-      if (child !== panel && child !== status) child.remove();
+      if (child !== panel && child !== status && child !== prompt) child.remove();
     }
     const content = element("div");
     appendStoredTurn(content, question, answer);
-    for (const child of [...content.children]) turn.insertBefore(child, panel);
-    prompt = turn.children[0];
+    const [asked, ...rest] = [...content.children];
+    prompt.children[0].remove();
+    prompt.insertBefore(asked.children[0], tools);
+    for (const child of rest) turn.insertBefore(child, panel);
     if (versions.length > 1 && picker.parentNode !== panel) panel.insertBefore(picker, regenerate);
     update();
   }
@@ -3767,7 +3776,7 @@ function setupTurnActions(record, turn, question, answer) {
     });
   }
   turn.updateActions = update;
-  panel.append(edit);
+  prompt.append(tools);
   if (versions.length > 1) panel.append(picker);
   panel.append(regenerate);
   turn.append(panel, status);
@@ -4015,7 +4024,9 @@ composer.addEventListener("submit", event => {
   if (file) prompt.append(element("span", "attachment", t("사진 1장")));
   const reply = element("div", file ? "reply photo" : "reply");
   if (!file) reply.chatTurn = { turn, question: questionMessage };
-  turn.append(prompt, reply, element("small", "reply-author", t("아이오")));
+  const asked = element("div", "turn-question");
+  asked.append(prompt);
+  turn.append(asked, reply, element("small", "reply-author", t("아이오")));
   record.turns.push(turn);
   if (chatView && requestedChatView) {
     empty.remove();

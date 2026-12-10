@@ -2095,7 +2095,7 @@ test("퀵링크 캐러셀: 언어를 바꾸면 이름·설명·표시·(새 창)
   page.switchTo("en");
   let cards = cardsOf(page.roots[1]);
   assert.deepEqual([cardPart(cards[0], "quicklink-name"), cardPart(cards[0], "quicklink-desc"), cardPart(cards[0], "sr-only")],
-    ["University website", "Notices and campus news", " (new window)"]);
+    ["University website", "Notices and news", " (new window)"]);
   assert.equal(cardPart(cards[2], "quicklink-name"), "BISKIT");
   assert.equal(cardPart(cards[12], "quicklink-badge"), "External service");
   page.switchTo("zh");
