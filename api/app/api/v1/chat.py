@@ -120,10 +120,16 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
     return result, chat_retrieval is not None
 
 
+def _format_options(request: ChatRequest) -> dict:
+    """서식 답을 고른 요청만 `markdown=True`를 넘긴다. 고르지 않은 요청은 예전과 똑같은 인자로 부른다."""
+
+    return {"markdown": True} if request.answer_format == "markdown" else {}
+
+
 def _localized_events(request: ChatRequest, state) -> AsyncIterator[Event]:
     return state.ai_chat.localized_events(
         request.message, request.mode,
-        lambda query: _search(request, state, query=query)[0], lang=request.lang,
+        lambda query: _search(request, state, query=query)[0], lang=request.lang, **_format_options(request),
     )
 
 
@@ -179,7 +185,7 @@ async def post_chat(request: ChatRequest, http_request: Request):
     # 전체 90초 제한이 상한이다. 끊긴 연결에 보낼 응답은 아무도 읽지 않지만, 서버가 응답
     # 하나를 끝내야 하므로 조문 원문과 안내를 담는다.
     finished, body = await run_until_disconnect(
-        http_request.receive, ai.complete(result, request.message, request.mode)
+        http_request.receive, ai.complete(result, request.message, request.mode, **_format_options(request))
     )
     if not finished:
         body = dict(result)
@@ -218,6 +224,7 @@ async def post_chat_stream(request: ChatRequest, http_request: Request):
         return EventStreamResponse(encode_events(_localized_events(request, state), lang=request.lang))
     result, searched = _search(request, state)
     events = chat_events(
-        result, request.message, request.mode, getattr(state, "ai_chat", None), searched=searched, lang=request.lang
+        result, request.message, request.mode, getattr(state, "ai_chat", None), searched=searched, lang=request.lang,
+        **_format_options(request),
     )
     return EventStreamResponse(encode_events(events, lang=request.lang))

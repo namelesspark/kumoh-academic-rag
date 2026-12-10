@@ -225,7 +225,7 @@ test("화면은 글자를 먼저 넣고 그 위에 서식을 입힌다. 서식 �
   // 묶음을 받지 못한 화면에서는 부르지 않고(?.) 글자만 남는다.
   assert.deepEqual(chat.match(/RichText\S*\((?:[^()]|\([^()]*\))*\)/g), [
     'RichText?.paint(snippet, "regulation", citation.snippet)', 'RichText?.paint(body, "answer", answer)',
-    'RichText?.paint(body, "answer", message.text)', 'RichText?.paint(answerNode, "answer", answerRaw)',
+    'RichText?.paint(body, "answer", message.text)', 'RichText?.paint(answerNode, "answer", answerRaw, true)',
     'RichText?.paint(answerNode, "answer", text)', 'RichText?.paint(answerNode, "answer", partial)',
   ]);
   assert.equal(chat.match(/globalThis\.RichText\?\.paint\(/g).length, 6);
@@ -237,10 +237,66 @@ test("화면은 글자를 먼저 넣고 그 위에 서식을 입힌다. 서식 �
   assert.doesNotMatch(chat, /answerNode\??\.textContent\.trim\(\)/);
 });
 
+test("받는 중인 답은 반쯤 온 굵은 글씨·목록 기호를 글자로 보이지 않는다", () => {
+  // 마지막 줄만 다듬는다: 내용 없는 목록 기호는 그리지 않고, 열린 굵은 글씨는 닫고, 줄 끝에 걸린 별 하나는 그리지 않는다.
+  for (const [sent, shown] of [
+    ["", ""], ["가상 답", "가상 답"], ["가상 답\n", "가상 답\n"], ["가상 답\n\n-", "가상 답\n\n"], ["가상 답\n\n- ", "가상 답\n\n"],
+    ["가상 답\n\n- 가", "가상 답\n\n- 가"], ["가상\n1.", "가상\n"], ["가상\n1", "가상\n1"], ["가상\n*", "가상\n"],
+    ["가상 면담 *", "가상 면담 "], ["가상 면담 **", "가상 면담 "], ["가상 면담 ** ", "가상 면담 "], ["**", ""],
+    ["가상 면담 **2", "가상 면담 **2**"], ["가상 면담 **2회 ", "가상 면담 **2회**"], ["가상 면담 **2회*", "가상 면담 **2회**"],
+    ["가상 면담 **2회**", "가상 면담 **2회**"], ["가상 면담 **2회** 이상 *", "가상 면담 **2회** 이상 "],
+    // 닫힌 기울임과 별표 목록 기호는 그대로 둔다.
+    ["가 *기울임*", "가 *기울임*"], ["* 가상 별표 항목", "* 가상 별표 항목"],
+    // 앞줄은 건드리지 않는다.
+    ["가상 **열린 줄\n- 가상 **2", "가상 **열린 줄\n- 가상 **2**"],
+  ]) assert.equal(RichText.pending(sent), shown, JSON.stringify(sent));
+
+  const make = raw => {
+    const node = new FakeNode("p");
+    node.ownerDocument = document;
+    node.classList = { add: name => { node.className = name; } };
+    node.replaceChildren = (...nodes) => { node.own = ""; node.children = nodes; };
+    node.textContent = raw;
+    return node;
+  };
+  // 한 글자씩 받아도 별표가 화면에 글자로 나타나지 않고, 굵은 글씨는 열리자마자 굵게 보인다.
+  const full = "제3조에 따르면 가상 조건은 다음과 같습니다.\n\n- 가상 면담 **2회** 이상\n- 가상 학점 **12학점** 이상";
+  for (let cut = 1; cut <= full.length; cut += 1) {
+    const raw = full.slice(0, cut), node = make(raw);
+    assert.equal(RichText.paint(node, "answer", raw, true), true, JSON.stringify(raw));
+    assert.doesNotMatch(node.textContent, /\*/, JSON.stringify(raw));
+    const items = all(node.children, child => child.className === "md-item");
+    assert.ok(items.every(item => item.textContent.replace(/^[•\s]+/, "") !== ""), JSON.stringify(raw));
+    if (raw.endsWith("**2")) assert.equal(all(node.children, child => child.tag === "strong" && child.className === "").map(child => child.textContent).join(), "2");
+  }
+  // 다 받은 답과 조문은 다듬지 않는다. 넷째 값이 없으면 닫히지 않은 기호는 글자로 남는다.
+  const whole = make(full), strict = make("가상 면담 **2"), article = make(ARTICLE);
+  RichText.paint(whole, "answer", full, true);
+  const done = make(full);
+  RichText.paint(done, "answer", full);
+  assert.equal(shape(whole), shape(done));
+  RichText.paint(strict, "answer", "가상 면담 **2");
+  assert.equal(strict.textContent, "가상 면담 **2");
+  RichText.paint(article, "regulation", ARTICLE, true);
+  const plainArticle = make(ARTICLE);
+  RichText.paint(plainArticle, "regulation", ARTICLE);
+  assert.equal(shape(article), shape(plainArticle));
+  // 그리다 실패하면 다듬은 글이 아니라 받은 원문이 남는다.
+  const failed = make("가상 면담 **2");
+  failed.replaceChildren = () => { throw new Error("가상 오류"); };
+  assert.equal(RichText.paint(failed, "answer", "가상 면담 **2", true), false);
+  assert.equal(failed.textContent, "가상 면담 **2");
+  // 받는 중인 답만 이렇게 그린다. 다 받은 답·멈춘 답·저장한 답은 원문 그대로 그린다.
+  assert.equal(chat.match(/RichText\?\.paint\([^;]*, true\);/g).length, 1);
+  assert.ok(chat.includes('globalThis.RichText?.paint(answerNode, "answer", answerRaw, true);'));
+});
+
 test("서식 요소의 모양: 색은 변수만 쓰고 움직임은 더하지 않는다", () => {
   const start = css.indexOf("/* 답변 서식과 조문 나눠 보이기");
   const section = css.slice(start, css.indexOf("/* 질문 수정·다시 답하기와 답변 버전 (#140).", start));
   assert.ok(start > 0 && section.length > 200);
+  // 조 번호(「제23조」)는 좁은 화면의 줄 끝에서 「제」와 숫자가 갈라지지 않는다.
+  assert.match(css, /\.md-ref \{[^}]*white-space: nowrap;[^}]*\}/);
   for (const selector of [".md-block", ".md-list", ".md-item", ".md-mark", ".md-table", ".md-cell", ".md-pre", ".md-code", ".md-quote", ".md-ref", ".md-math",
     ".reg-title", ".reg-para", ".reg-item", ".reg-items", ".reg-mark", ".reg-note"]) assert.ok(section.includes(selector), selector);
   assert.doesNotMatch(section, /#[0-9a-f]{3,8}\b|rgba?\(|transition|animation/i);

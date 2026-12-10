@@ -1,7 +1,8 @@
 // 답변 글과 규정 조문에 서식을 입히는 묶음(저장소 소유자 요청, 2026-12-10: 한 덩어리 글은 눈에 들어오지 않는다).
 // 글을 받아 화면 요소의 목록을 돌려준다. 그릴 것이 없으면 null을 돌려주고, 그때 화면은 넣어 둔 글자를 그대로 보인다.
-// - RichText.paint(요소, "answer" | "regulation", 글): 글자가 이미 들어 있는 요소 위에 서식을 입힌다.
+// - RichText.paint(요소, "answer" | "regulation", 글, 받는 중): 글자가 이미 들어 있는 요소 위에 서식을 입힌다.
 //   그릴 것이 없거나 그리다 실패하면 넣어 둔 글자를 그대로 둔다. chat.js는 이 함수만 부른다.
+//   받는 중인 답(넷째 값이 true)은 RichText.pending으로 끝을 다듬어 그린다. 반쯤 온 「**」가 글자로 깜박이지 않는다.
 //   답 자리에 조문이 그대로 오면(AI 답을 만들지 못해 서버가 근거 조문을 답으로 보낼 때) 답도 조문으로 그린다.
 // - RichText.answer(글, document): 모델이 쓴 Markdown(굵게·기울임·목록·표·제목·인용·코드)과
 //   LaTeX 수식($…$, $$…$$, \(…\), \[…\])을 그린다. 「제N조」는 눈에 띄게 굵게 한다.
@@ -569,11 +570,29 @@
     return Boolean(tree) && tree.paragraphs.some(paragraph => paragraph.mark || paragraph.items.length > 1 || paragraph.parts.some(part => part.note));
   }
 
-  function paint(node, kind, text) {
+  // 받는 중인 답의 마지막 줄은 서식 기호가 반쯤만 온 상태일 수 있다. 그대로 그리면 「**」나 「-」가 글자로 보였다가 사라진다.
+  // 마지막 줄만 고쳐서 돌려준다. 원문은 바꾸지 않으며, 다 받은 답은 이 함수를 거치지 않는다.
+  // - 내용이 아직 없는 목록 기호(「-」「1.」)만 있는 줄은 그리지 않는다.
+  // - 열린 채인 굵은 글씨는 닫아서 그린다. 여는 기호만 왔으면 기호를 그리지 않는다.
+  // - 줄 끝에 걸린 별 하나(「**」의 앞 절반)는 그리지 않는다.
+  function pending(text) {
+    const start = text.lastIndexOf("\n") + 1;
+    let line = text.slice(start);
+    if (/^[ \t]*(?:[-*+]|\d{1,2}[.)])?[ \t]*$/.test(line)) return text.slice(0, start);
+    if ((line.match(/\*\*/g) ?? []).length % 2 === 1) {
+      // 닫는 기호의 앞 절반과 끝 공백을 떼고 닫는다. 닫는 기호 앞에 공백이 있으면 굵은 글씨로 읽히지 않기 때문이다.
+      const body = line.endsWith("**") ? line : line.replace(/\*$/, "").replace(/[ \t]+$/, "");
+      line = body.endsWith("**") ? body.slice(0, -2) : body + "**";
+    } else if ((line.replace(/\*\*/g, "").match(/\*/g) ?? []).length % 2 === 1) line = line.replace(/([^*])\*$/, "$1");
+    return text.slice(0, start) + line;
+  }
+
+  function paint(node, kind, text, receiving = false) {
     try {
       const doc = node.ownerDocument;
-      const article = kind === "regulation" || articleLike(text) ? regulation(text, doc) : null;
-      const parts = article ?? (kind === "regulation" ? null : answer(text, doc));
+      const shown = receiving && kind === "answer" ? pending(text) : text;
+      const article = kind === "regulation" || articleLike(shown) ? regulation(shown, doc) : null;
+      const parts = article ?? (kind === "regulation" ? null : answer(shown, doc));
       if (!parts) return false;
       node.replaceChildren(...parts);
       node.classList.add("rich");
@@ -584,5 +603,5 @@
     }
   }
 
-  root.RichText = { answer, regulation, regulationTree, paint };
+  root.RichText = { answer, regulation, regulationTree, paint, pending };
 })(typeof globalThis !== "undefined" ? globalThis : this);
