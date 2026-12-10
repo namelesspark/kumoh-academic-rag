@@ -240,6 +240,40 @@ async function finish(request, text, flags = {}, citations = []) {
 const savedMessages = p => JSON.parse(p.raw())[0].messages;
 const sentQuestion = request => JSON.parse(request.options.body).message;
 
+test("수정 버튼은 질문 말풍선과 같은 줄에 있고, 버전을 넘겨도 같은 버튼이 그 자리에 남는다", async () => {
+  const p = page();
+  const second = turn(p, 1), row = second.children[0], button = find(p, ".turn-edit", 1);
+  assert.equal(row.className, "turn-question");
+  assert.deepEqual(row.children.map(child => child.className), ["question", "turn-actions turn-question-actions"]);
+  assert.equal(button.parentNode, row.children[1]);
+  assert.equal(second.querySelectorAll(".turn-edit").length, 1);
+  // 답 아래 조작 줄에는 수정 버튼이 없다.
+  const lower = second.children.filter(child => child.className === "turn-actions");
+  assert.equal(lower.length, 1);
+  assert.equal(lower[0].querySelector(".turn-edit"), null);
+  assert.ok(lower[0].querySelector(".turn-regenerate"));
+  // 편집하는 동안에는 질문 줄을 통째로 숨기고, 편집 폼이 그 앞에 온다.
+  button.click();
+  assert.equal(row.hidden, true);
+  assert.equal(second.children[0].className, "turn-editor");
+  assert.equal(second.children[1], row);
+  find(p, ".turn-editor-cancel", 1).click();
+  assert.equal(row.hidden, false);
+  assert.equal(second.children[0], row);
+  assert.equal(p.focus(), button);
+  // 고쳐 물어 버전이 생겨도, 버전을 넘겨도 버튼은 같은 요소이고 말풍선만 바뀐다.
+  edit(p, "가상 슬쩍 고친 질문", 1);
+  await finish(p.requests[0], "가상 안내 답");
+  assert.equal(second.children[0], row);
+  assert.equal(find(p, ".turn-edit", 1), button);
+  assert.deepEqual(row.children.map(child => child.className), ["question", "turn-actions turn-question-actions"]);
+  assert.equal(row.children[0].textContent, "가상 슬쩍 고친 질문");
+  find(p, ".version-prev", 1).click();
+  assert.equal(row.children[0].textContent, "가상 다음 질문");
+  assert.equal(row.children[1].children[0], button);
+  assert.equal(second.querySelectorAll(".question").length, 1);
+});
+
 test("두 번째 질문을 수정하면 같은 수정 버튼에 한 번 초점이 돌아오고 두 버전을 복원한다", async () => {
   const p = page();
   assert.equal(turn(p).querySelector(".version-picker"), null);

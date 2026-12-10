@@ -1924,6 +1924,63 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
 .reg-body:first-child + .reg-items { grid-column: 1 / -1; padding-left: .5em; }
 .reg-note { color: var(--muted); font-size: .8em; }
 
+/* 그림만 있는 버튼의 이름표 (2026-12-10). 마우스를 올리거나 키보드 초점이 가면 버튼 이름(aria-label)을 버튼 곁에 작게 보인다.
+   화면 낭독기가 읽는 이름과 같은 글이라 언어를 바꾸면 같이 바뀐다. 메뉴를 펼친 버튼과 손가락으로 쓰는 화면에는 띄우지 않는다.
+   이름표 면은 두 테마 모두 남색(--navy) 위 흰 글자(--white)다. 움직임은 넣지 않는다. */
+@media (hover: hover) and (pointer: fine) {
+  :where(.attach-button, .theme-pill, #campus-motion-toggle)[aria-label] { position: relative; }
+  :where(.attach-button, .theme-pill, #campus-motion-toggle)[aria-label]::after {
+    content: attr(aria-label);
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    z-index: 6;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--navy);
+    color: var(--white);
+    font-size: .78rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  :where(.attach-button, .theme-pill, #campus-motion-toggle)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
+  #campus-motion-toggle[aria-label]::after { top: calc(100% + 8px); right: 0; bottom: auto; left: auto; }
+  @media (max-width: 960px) {
+    body[data-screen="main"][data-view="chat"] #campus-motion-toggle[aria-label]::after { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; }
+  }
+}
+
+/* 좁은 화면의 채팅에서 배경 멈춤 버튼이 질문을 가리지 않게 한다 (2026-12-10).
+   960px 이하는 대화 카드가 화면 폭을 거의 다 써서, 머리글 아래 오른쪽에 뜬 버튼이 오른쪽에 붙는 질문 말풍선 위에 놓였다.
+   이 폭에서는 화면 아래쪽 전체가 펫 줄(680px 이하 96px, 그 위 184px)이고 테크모는 오른쪽에 있으므로, 버튼을 펫 줄 왼쪽에 세로 가운데로 둔다. */
+@media (max-width: 960px) {
+  body[data-screen="main"][data-view="chat"] .campus-caption { top: auto; right: auto; bottom: 70px; left: 12px; }
+}
+@media (max-width: 680px) {
+  body[data-screen="main"][data-view="chat"] .campus-caption { bottom: 26px; }
+}
+
+/* 「수정」 버튼은 질문 말풍선 바로 옆에 둔다 (2026-12-10). 답 아래 조작 줄에는 버전 선택과 다시 답하기만 남는다.
+   질문 줄(.turn-question)은 말풍선과 버튼 줄을 오른쪽 끝에 붙여 놓는다. 문서 순서는 말풍선 다음에 버튼이고, 화면에서는 버튼이 말풍선 왼쪽이다.
+   버튼 줄은 답 아래 조작 줄과 같은 면·여백·버튼 규칙을 그대로 쓴다(아래 질문 수정 절). 여기서는 놓는 자리만 정한다.
+   버튼 줄의 안쪽 여백(6px)만큼 위아래를 당겨 질문 줄 높이를 말풍선 높이에 맞추고, 버튼 아래 끝을 말풍선 아래 끝에 맞춘다.
+   말풍선 아래 여백(17px)은 질문 줄이 갖는다. 대화 칸 위쪽 여백(20px)이 당긴 6px보다 넓어 첫 질문에서도 초점 고리가 잘리지 않는다. */
+.turn-question {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 2px;
+  margin: 0 0 17px;
+}
+.turn-question[hidden] { display: none; }
+.turn-question > .question { flex: 0 1 auto; min-width: 0; max-width: min(calc(100% - 72px), 530px); margin: 0; }
+.turn-question > .turn-question-actions { flex: none; max-width: none; margin: -6px 0; }
+
 /* 질문 수정·다시 답하기와 답변 버전 (#140). 기존 규칙은 건드리지 않고 이름표 규칙만 더한다.
    조작 버튼·버전 번호·편집 폼·실패 문구는 모두 대화 면과 같은 불투명 음양각 면(--relief-surface) 위에 그린다.
    조작 줄(.turn-actions)과 편집 폼(form.turn-editor)도 같은 면이고 바깥 선은 긋지 않는다. 폼 안의 편집 칸과 버튼이 각자 그 면 위에 선을 가진다.
