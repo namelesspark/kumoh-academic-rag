@@ -100,7 +100,7 @@ function assertCitationContent(card, expected) {
   assert.equal(card.tagName, "section");
   assert.equal(card.className, "evidence");
   const [heading, reference, dateLine, snippet] = card.children;
-  assert.equal(heading.textContent, "가상 답변 근거");
+  assert.equal(heading.textContent, "답변 근거");
   assert.equal(reference.textContent, `${expected.document} · ${expected.article_path}`);
   assert.equal(dateLine.textContent, "시행일 ");
   const [date] = dateLine.children;
@@ -176,8 +176,8 @@ test("한국어 화면은 요청에 lang ko를 싣고 인용 카드에 원문 �
 });
 
 for (const [lang, labels] of [
-  ["en", { heading: "Answer basis (fictional)", date: "Effective ", original: "Original (Korean)", link: "View the official original", tab: "opens in a new tab" }],
-  ["zh", { heading: "回答依据（虚拟）", date: "施行日期 ", original: "原文（韩语）", link: "查看官方原文", tab: "在新标签页打开" }],
+  ["en", { heading: "Answer basis", date: "Effective ", original: "Original (Korean)", link: "View the official original", tab: "opens in a new tab" }],
+  ["zh", { heading: "回答依据", date: "施行日期 ", original: "原文（韩语）", link: "查看官方原文", tab: "在新标签页打开" }],
 ]) {
   test(`${lang} 화면의 인용 카드는 문서명·조문 원문을 그대로 두고 원문이 한국어라는 표시만 번역한다`, async () => {
     const bodies = [];

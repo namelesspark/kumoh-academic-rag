@@ -1200,6 +1200,42 @@ class TestChatWeb(unittest.TestCase):
                 self.assertEqual(missing.status, 404)
                 self.assertEqual(missing.headers["cache-control"], "no-cache")
 
+    def test_rich_text_script_and_tab_icon_are_served_and_fingerprinted_once_each(self):
+        # 답변 서식 묶음과 탭 그림. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
+        media_types = {"rich-text.js": "text/javascript", "favicon.svg": "image/svg+xml"}
+        self.assertEqual(web_main.PAGE_EXTRA_ASSETS, tuple(media_types))
+        raw = read_index()
+        page = call_app(app, "GET", "/", allow_wait=True).text()
+        for name, media_type in media_types.items():
+            with self.subTest(name=name):
+                self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES[name], media_type)
+                address = f"/chat-assets/{name}"
+                self.assertEqual(raw.count(address), 1)
+                content = (CHAT_WEB_DIR / "assets" / name).read_bytes()
+                self.assertEqual(page.count(address), 1)
+                self.assertEqual(page.count(f"{address}?v={sha256(content).hexdigest()}"), 1)
+                response = call_app(app, "GET", address, allow_wait=True)
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers["content-type"].split(";")[0], media_type)
+                self.assertEqual(response.headers["cache-control"], "no-cache")
+                self.assertEqual(response.body, content)
+                with patch.object(Path, "is_file", return_value=False):
+                    self.assertEqual(call_app(app, "GET", address, allow_wait=True).status, 404)
+        # 서식 묶음은 chat.js보다 먼저 받는다. 탭 그림은 같은 출처의 SVG 하나다.
+        self.assertLess(raw.index('<script src="/chat-assets/rich-text.js" defer></script>'),
+                        raw.index('<script src="/chat-assets/chat.js" defer></script>'))
+        self.assertEqual(raw.count('<link rel="icon" type="image/svg+xml" href="/chat-assets/favicon.svg">'), 1)
+        # 탭 그림은 도형만 담는다. 스크립트·바깥 주소·글꼴·다른 그림을 넣지 않는다.
+        icon = (CHAT_WEB_DIR / "assets" / "favicon.svg").read_text(encoding="utf-8")
+        self.assertTrue(icon.startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'))
+        for banned in ("<script", "href", "url(", "<image", "<foreignObject", "<text", "style", "font"):
+            self.assertNotIn(banned, icon)
+        # 같은 주소가 두 번 있으면 시작을 멈춘다.
+        for name in media_types:
+            with self.assertRaisesRegex(ValueError, re.escape(name)):
+                web_main.fingerprint_optional_assets(
+                    f'"/chat-assets/{name}" "/chat-assets/{name}?v=old"', web_main.PAGE_EXTRA_ASSETS)
+
     def test_campus_map_assets_are_served_and_fingerprinted_once_each(self):
         # 캠퍼스 지도는 스타일·스크립트·지도 자료 세 파일이다. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
         media_types = {"campus-map.css": "text/css", "campus-map.js": "text/javascript",

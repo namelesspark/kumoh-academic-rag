@@ -1869,6 +1869,61 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
   .page-scroll-thumb { transition: none; }
 }
 
+/* 안쪽 스크롤 막대(2026-12-10). 대화 칸·지난 대화 목록·지도 안내·입력 칸처럼 화면 안에서 따로 스크롤되는 곳의 막대를
+   화살표 없는 얇은 막대로 맞춘다. 마우스를 쓰는 기기에서만 바꾸고, 막대가 글 위에 겹쳐 뜨는 터치 기기는 그대로 둔다.
+   표준 속성(scrollbar-width)은 Firefox에만 준다. Chromium은 표준 속성이 있으면 ::-webkit-scrollbar 규칙을 버리고 화살표 막대를 다시 그린다.
+   빠른 링크 줄처럼 막대를 감춘 곳은 그 규칙이 더 구체적이라 그대로 감춰진다. */
+@media (hover: hover) and (pointer: fine) {
+  body ::-webkit-scrollbar { width: 10px; height: 10px; }
+  body ::-webkit-scrollbar-button { display: none; }
+  body ::-webkit-scrollbar-track, body ::-webkit-scrollbar-corner { background: transparent; }
+  body ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 5px; background: var(--line); background-clip: content-box; }
+  body ::-webkit-scrollbar-thumb:hover { background: var(--muted); background-clip: content-box; }
+}
+@supports (-moz-appearance: none) {
+  body * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+}
+
+/* 답변 서식과 조문 나눠 보이기(저장소 소유자 요청, 2026-12-10: 한 덩어리 글은 눈에 들어오지 않는다).
+   rich-text.js가 만든 요소의 모양이다. 답변 자리(<p>)와 조문 자리(<blockquote>) 안에는 span·strong·code·math만 들어가므로
+   줄 나눔과 들여쓰기는 여기서 만든다. 글자 크기는 둘레 글에 맞춘 em 단위다. 색은 변수만 쓰고 움직임은 더하지 않는다.
+   md-는 모델이 쓴 Markdown, reg-는 규정 조문의 항·호·목이다. */
+.md-block { display: block; margin-top: .75em; }
+.md-block:first-child { margin-top: 0; }
+.md-h { font-weight: 800; line-height: 1.35; }
+.md-h1, .md-h2 { font-size: 1.14em; }
+.md-h3 { font-size: 1.06em; }
+.md-list { display: block; }
+.md-item { display: flex; gap: .5em; align-items: baseline; }
+.md-item + .md-item, .md-body > .md-list { margin-top: .3em; }
+.md-mark { flex: none; min-width: 1.1em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.md-body { flex: 1; min-width: 0; }
+.md-quote { padding-left: .8em; border-left: 3px solid var(--content-line); color: var(--muted); }
+.md-hr { height: 1px; background: var(--content-line); }
+.md-table-wrap, .md-pre, .md-formula { max-width: 100%; overflow-x: auto; }
+.md-table { display: table; border-collapse: collapse; white-space: normal; }
+.md-row { display: table-row; }
+.md-cell { display: table-cell; padding: .35em .75em; border: 1px solid var(--content-line); vertical-align: top; }
+.md-head > .md-cell { font-weight: 700; background: var(--content-line); }
+.md-code, .md-pre { border-radius: 6px; background: var(--content-line); font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
+.md-code { padding: .1em .35em; overflow-wrap: anywhere; }
+.md-pre { padding: .7em .9em; white-space: pre; }
+.md-ref { color: var(--link-ink); }
+.md-math { font-size: 1.1em; }
+.md-formula { padding: .15em 0; overflow-y: hidden; }
+.rich del { color: var(--muted); }
+.reg-title { display: block; font-weight: 800; }
+.reg-para, .reg-item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .45em; align-items: baseline; white-space: normal; }
+.reg-para { margin-top: .6em; }
+.reg-item { margin-top: .32em; }
+.reg-para:first-child { margin-top: 0; }
+.reg-mark { color: var(--link-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.reg-body { min-width: 0; }
+.reg-para > .reg-body:first-child { grid-column: 1 / -1; }
+.reg-items { display: block; grid-column: 2; }
+.reg-body:first-child + .reg-items { grid-column: 1 / -1; padding-left: .5em; }
+.reg-note { color: var(--muted); font-size: .8em; }
+
 /* 질문 수정·다시 답하기와 답변 버전 (#140). 기존 규칙은 건드리지 않고 이름표 규칙만 더한다.
    조작 버튼·버전 번호·편집 폼·실패 문구는 모두 대화 면과 같은 불투명 음양각 면(--relief-surface) 위에 그린다.
    조작 줄(.turn-actions)과 편집 폼(form.turn-editor)도 같은 면이고 바깥 선은 긋지 않는다. 폼 안의 편집 칸과 버튼이 각자 그 면 위에 선을 가진다.

@@ -261,7 +261,7 @@ test("허용된 시연 학번의 비밀번호를 그대로 보내고 불일치�
   assert.deepEqual(JSON.parse(page.requests[0].options.body), { student_number: "20990002", password: " 다른 비밀번호 " });
   assert.equal(page.storage.size, 0);
   assert.match(text(page.get("#login-error")), /학번 또는 비밀번호가 맞지 않아요/);
-  assert.match(text(page.get("#login-pet-line")), /쉿, 시연 계정으로만 들어올 수 있어요/);
+  assert.match(text(page.get("#login-pet-line")), /쉿, 다시 한 번 확인해 볼까요\?/);
 });
 
 test("세 시연 학번 밖의 값은 서버로 보내지 않고 같은 불일치 문구를 표시한다", async () => {
@@ -390,7 +390,7 @@ test("목록 조회가 일시 실패하면 ID를 남기고 탭 저장소가 막�
   await flush();
   assert.deepEqual([...failed.storage], [[storageKey, "demo-d04"]]);
   assert.equal(failed.get("#demo-identity").hidden, true);
-  assert.match(text(failed.get("#login-error")), /복원하지 못했어요/);
+  assert.match(text(failed.get("#login-error")), /로그인 정보를 불러오지 못했어요/);
   const page = loadPage({ storageFails: true });
   await select(page);
   click(page.buttons[0]);

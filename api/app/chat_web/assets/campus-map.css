@@ -223,9 +223,7 @@
   box-shadow: var(--map-float);
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* 판 안의 스크롤 막대는 가늘게 그린다. */
-  scrollbar-width: thin;
-  scrollbar-color: var(--map-line) transparent;
+  /* 판 안의 스크롤 막대는 chat.css의 안쪽 스크롤 막대 규칙이 그린다. 여기에 표준 속성을 두면 Chromium이 화살표 막대로 되돌린다. */
   animation: campus-map-sheet-in .28s cubic-bezier(.2, .8, .2, 1);
 }
 @keyframes campus-map-sheet-in { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: translateX(0); } }

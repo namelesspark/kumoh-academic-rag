@@ -170,3 +170,42 @@ test("손가락으로 쓰는 기기와 표시 막대가 없는 문서에서는 �
   assert.doesNotMatch(styles, /\n(?:html|body|:root) \{[^}]*(?:scrollbar-width|overflow(?:-y)?: hidden)/, "스크립트가 돌지 않는 문서의 스크롤을 막거나 막대를 감추지 않는다");
   assert.match(styles, /\n\.page-scroll \{ position: fixed; top: calc\(var\(--chat-header-height\) \+ 9px\); right: 3px; bottom: 6px; z-index: 22; width: 8px; pointer-events: none; \}/);
 });
+
+test("로그인 뒤 화면에도 시연·가상 표현을 남기지 않는다. 결과를 잘못 읽지 않게 하는 글만 남는다", () => {
+  for (const gone of ["시연 계정으로만 들어올 수 있어요", "가상 학생을 복원하지 못했어요", "시연 계정으로 로그인한 뒤", "먼저 가상 학생을 골라 주세요",
+    "가상 답변 근거", "가상 규정에서 근거를 찾지 못했어요", "가상 학생 졸업 체크", "only demo accounts", "fictional student", "(fictional)", "fictional regulations",
+    "演示账号登录", "虚拟学生", "虚拟规定", "（虚拟）"]) {
+    assert.equal(script.includes(gone), false, `chat.js: ${gone}`);
+    assert.equal(html.includes(gone), false, `index.html: ${gone}`);
+  }
+  for (const kept of ["쉿, 다시 한 번 확인해 볼까요?", "로그인 정보를 불러오지 못했어요. 다시 로그인해 주세요.", "이 기능은 로그인한 뒤 쓸 수 있어요", "먼저 로그인해 주세요",
+    "답변 근거", "이 질문은 규정에서 근거를 찾지 못했어요."]) {
+    // 한국어 문구마다 영어·중국어 사전에 한 줄씩 있다.
+    assert.equal(script.split(`"${kept}": "`).length - 1, 2, kept);
+  }
+  // 졸업 체크는 지어낸 이수 내역으로 계산한다. 실제 학적으로 읽지 않게 하는 글은 남긴다.
+  assert.ok(script.includes("가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요."));
+});
+
+test("안쪽 스크롤 막대는 화살표 없는 얇은 막대이고, 표준 속성은 Firefox에만 준다", () => {
+  const start = styles.indexOf("@media (hover: hover) and (pointer: fine) {\n  body ::-webkit-scrollbar {");
+  const section = styles.slice(start, styles.indexOf(".md-block {", start));
+  assert.ok(start > 0 && section.length > 300);
+  assert.match(section, /^@media \(hover: hover\) and \(pointer: fine\) \{\n  body ::-webkit-scrollbar \{ width: 10px; height: 10px; \}\n  body ::-webkit-scrollbar-button \{ display: none; \}\n/);
+  assert.match(section, /\n  body ::-webkit-scrollbar-thumb \{ border: 3px solid transparent; border-radius: 5px; background: var\(--line\); background-clip: content-box; \}\n/);
+  assert.match(section, /\n@supports \(-moz-appearance: none\) \{\n  body \* \{ scrollbar-width: thin; scrollbar-color: var\(--line\) transparent; \}\n\}\n/);
+  // 표준 속성으로 막대 모양을 정한 곳이 따로 있으면 Chromium이 그 요소에서 화살표 막대를 다시 그린다. 막대를 아예 감추는 none만 다른 곳에 있다.
+  const mapStyles = read("../../app/chat_web/assets/campus-map.css"), ringStyles = read("../../app/chat_web/assets/quick-actions.css");
+  for (const sheet of [styles.replace(section, ""), mapStyles.replace(/\/\*[\s\S]*?\*\//g, ""), ringStyles]) {
+    assert.doesNotMatch(sheet, /scrollbar-width\s*:(?!\s*none)|scrollbar-color\s*:/);
+  }
+  // 막대를 감춘 곳은 더 구체적인 규칙이라 그대로 감춰진다.
+  assert.match(styles, /\n\.quicklink-track::-webkit-scrollbar \{ display: none; \}/);
+});
+
+test("브라우저 탭 그림은 같은 출처의 SVG 하나다", () => {
+  assert.equal(html.split('<link rel="icon" type="image/svg+xml" href="/chat-assets/favicon.svg">').length - 1, 1);
+  const icon = read("../../app/chat_web/assets/favicon.svg");
+  assert.match(icon, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 64 64">/);
+  assert.doesNotMatch(icon, /<script|href|url\(|<image|<foreignObject|<text|style|font/);
+});

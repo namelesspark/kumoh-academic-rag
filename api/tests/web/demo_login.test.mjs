@@ -13,14 +13,15 @@ test("시연 계정 세 개와 비밀번호 입력란, 둘러보기 진입을 �
   for (const number of ["20990002", "20990003", "20990004"]) assert.match(html, new RegExp(`data-demo-account="${number}"`));
   const numberInput = /<input\b[^>]*id="student-number"[^>]*>/.exec(html)?.[0] ?? "";
   for (const attribute of ['inputmode="numeric"', 'maxlength="8"', 'placeholder="예: 20990002"']) assert.ok(numberInput.includes(attribute));
-  for (const line of ["학번으로 들어와 보세요!", "좋아요, 로그인을 눌러 보세요", "쉿, 시연 계정으로만 들어올 수 있어요"]) {
+  for (const line of ["학번으로 들어와 보세요!", "좋아요, 로그인을 눌러 보세요", "쉿, 다시 한 번 확인해 볼까요?"]) {
     assert.ok((html + script).includes(line));
   }
 });
 
 test("문서 안 실행 코드와 스타일, 외부 라이브러리를 추가하지 않는다", () => {
-  // 스크립트는 chat.js와 그 뒤의 빠른 실행 링(#137), 캠퍼스 지도 세 개다. 모두 같은 출처 파일이고 순서대로 실행된다(defer).
+  // 스크립트는 답변 서식 묶음, chat.js, 그 뒤의 빠른 실행 링(#137), 캠퍼스 지도 네 개다. 모두 같은 출처 파일이고 순서대로 실행된다(defer).
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]), [
+    '<script src="/chat-assets/rich-text.js" defer>',
     '<script src="/chat-assets/chat.js" defer>', '<script src="/chat-assets/quick-actions.js" defer>', '<script src="/chat-assets/campus-map.js" defer>',
   ]);
   assert.match(html, /<script src="\/chat-assets\/chat.js" defer><\/script>/);
