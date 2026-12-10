@@ -18,11 +18,8 @@ from app.services.chat_retrieval import SKIP_SEARCH
 
 HELD = {**RESULT, "answered": False, "citations": []}
 FOREIGN = {"en": "who hands out the fictional moon permit?", "zh": "虚构的月光阅览证由谁发放？"}
-# 일반 답의 영어·중국어 지침 끝에 붙는 글. 이 PR이 바꾸지 않았다는 것을 글자로 못 박는다.
-ARTICLE_RULES = (
-    " 조문 번호(제N조)와 문서명은 한국어 원문 표기를 괄호로 남긴다. "
-    "숫자 기준은 그대로 쓴다. 보류할 때는 반드시 규정 문서에서 근거를 찾지 못했어요로 시작한다."
-)
+# 일반 답의 영어·중국어 지침 끝에 붙는 글. 보류 문구는 여기에 없고 규칙 4에만 있다(test_foreign_hold).
+ARTICLE_RULES = " 조문 번호(제N조)와 문서명은 한국어 원문 표기를 괄호로 남긴다. 숫자 기준은 그대로 쓴다."
 
 
 def localized(transport, message, lang, **options):
@@ -135,7 +132,8 @@ class GuidanceLanguageTests(unittest.TestCase):
                 self.assertEqual(lines[-2], f"답은 {name}로 쓴다.")
                 self.assertTrue(lines[-1].startswith(f"학교 이름은 {ai_chat.SCHOOL_NAMES[lang]}로만 쓰고"))
                 # 모델이 답 첫머리에 그대로 옮겨 적던 줄. 안내 모드에는 조문도 보류도 없다.
-                for part in ("보류할 때는", ai_chat.REFUSAL_PREFIX, "조문 번호(제N조)", "숫자 기준은 그대로"):
+                for part in ("보류할 때는", ai_chat.REFUSAL_PREFIX, ai_chat.FOREIGN_REFUSALS[lang],
+                             "조문 번호(제N조)", "숫자 기준은 그대로"):
                     self.assertNotIn(part, system)
 
     def test_foreign_guidance_question_ends_with_the_format_line_of_its_language(self):
@@ -152,7 +150,7 @@ class GuidanceLanguageTests(unittest.TestCase):
                     self.assertNotIn("- ", user.splitlines()[-1])
                     self.assertFalse(any(ai_chat.is_hangul(c) for c in user.splitlines()[-1]))
 
-    def test_article_answer_prompts_of_foreign_languages_are_exactly_the_old_ones(self):
+    def test_article_answer_prompts_of_foreign_languages_end_with_the_article_rules(self):
         for prompt in (ai_chat.SYSTEM_PROMPT, ai_chat.MARKDOWN_SYSTEM_PROMPT):
             for lang, name in (("en", "영어"), ("zh", "중국어")):
                 with self.subTest(lang=lang, markdown=prompt is ai_chat.MARKDOWN_SYSTEM_PROMPT):
