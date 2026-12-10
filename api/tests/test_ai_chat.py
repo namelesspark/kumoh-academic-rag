@@ -840,8 +840,10 @@ class LanguageTests(unittest.TestCase):
             for lang, name in (("en", "영어"), ("zh", "중국어")):
                 prompt = ai_chat.build_messages(result, QUESTION, lang=lang)[0]["content"]
                 self.assertIn(f"답은 {name}로 쓴다", prompt)
-                self.assertIn(ai_chat.REFUSAL_PREFIX, prompt)
-                self.assertIn("숫자 기준은 그대로", prompt)
+                # 조문 번호·숫자·보류 문구 줄은 조문으로 답하는 일반 답에만 붙는다. 안내 모드에는 조문도 보류도 없다.
+                check = self.assertIn if result["answered"] else self.assertNotIn
+                check(ai_chat.REFUSAL_PREFIX, prompt)
+                check("숫자 기준은 그대로", prompt)
         self.assertEqual(ai_chat.notice_text(), "AI 답변을 만들지 못해 근거 조문만 보여 드려요")
         self.assertEqual(ai_chat.refusal_text(), "해당 내용은 보유한 규정 문서에서 확인할 수 없습니다. 담당 부서에 문의해 주세요.")
 
@@ -1109,7 +1111,12 @@ class ForeignQualityTests(unittest.TestCase):
                     "You are AIO, the academic administration AI of Kumoh National Institute of Technology."))
                 self.assertNotIn("테크모", system)
                 self.assertIn("Kumoh National Institute of Technology", system)
-                self.assertEqual(transport.calls[1]["messages"][1]["content"], "<질문>\nhi\n</질문>")
+                self.assertEqual(transport.calls[0]["messages"][1]["content"], "<질문>\nhi\n</질문>")
+                # 영어·중국어 안내 답은 사용자 글 끝에 그 언어의 답 형식 줄이 붙는다.
+                self.assertEqual(
+                    transport.calls[1]["messages"][1]["content"],
+                    "<질문>\nhi\n</질문>\n\n" + ai_chat.GUIDANCE_FORMATS["en"],
+                )
                 self.assertEqual(ai.available_slots, 4)
 
     def test_skip_marker_keeps_session_and_never_calls_the_retriever(self):
