@@ -334,7 +334,7 @@ test("복원에 실패하면 걷고, 로그인 화면에 기존 오류 문구가
   const page = loadPage({ endsAt: 700, saved: "demo-d02", listResult: () => { throw new Error("가상 실패"); } });
   await flush();
   assert.equal(page.screen(), "login");
-  assert.match(page.get("#login-error").textContent, /가상 학생을 복원하지 못했어요/);
+  assert.match(page.get("#login-error").textContent, /로그인 정보를 불러오지 못했어요/);
   assert.deepEqual([...page.storage], [[storageKey, "demo-d02"]]);
   assert.deepEqual(page.states, ["show", "leaving"]);
   page.advance(200);

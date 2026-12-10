@@ -585,7 +585,7 @@ const trimConversations = runInNewContext(
     "\ntrimConversations",
   { URL },
 );
-const heldText = "이 질문은 가상 규정에서 근거를 찾지 못했어요.";
+const heldText = "이 질문은 규정에서 근거를 찾지 못했어요.";
 
 function reopen(saved) {
   const p = page({ storedConversations: trimConversations(saved) });
@@ -760,8 +760,8 @@ test("meta가 답함이어도 done.answered가 false면 근거·안내 없이 �
 
 test("보류 응답에 서버 글이 없거나 비었으면 고른 화면 언어의 고정 보류 문구를 쓴다", async () => {
   for (const [lang, answer, text] of [["ko", undefined, heldText], ["ko", "  ", heldText],
-    ["en", null, "No basis for this question was found in the fictional regulations."],
-    ["zh", "", "在虚拟规定中未找到此问题的依据。"]]) {
+    ["en", null, "No basis for this question was found in the regulations."],
+    ["zh", "", "在规定中未找到此问题的依据。"]]) {
     const p = page();
     p.run(`uiLang = "${lang}"`);
     const finished = begin(p);

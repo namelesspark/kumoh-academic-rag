@@ -48,6 +48,10 @@ CHAT_WEB_DIR = Path(__file__).with_name("chat_web")
 CHAT_WEB_MEDIA_TYPES = {
     "chat.css": "text/css", "chat.js": "text/javascript",
     "quick-actions.css": "text/css", "quick-actions.js": "text/javascript",
+    # 답변의 Markdown·수식과 규정 조문의 항·호를 그리는 묶음. 없으면 화면은 글자를 그대로 보인다.
+    "rich-text.js": "text/javascript",
+    # 브라우저 탭에 보이는 작은 그림. 대학 공식 상징이 아니라 이 서비스가 직접 그린 표시다.
+    "favicon.svg": "image/svg+xml",
     # 첫 화면 카드 아래의 캠퍼스 지도. JSON은 건물·길 윤곽(OpenStreetMap)과 땅 높이(SRTM)를 담은 지도 자료다.
     # 말풍선에 넣는 장소는 이 파일이 아니라 `/api/v1/campus-map`이 준다.
     "campus-map.css": "text/css", "campus-map.js": "text/javascript", "campus-map-data.json": "application/json",
@@ -82,6 +86,8 @@ FINGERPRINTED_IMAGES = (
 )
 # 캠퍼스 지도 파일. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
 CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map.js", "campus-map-data.json")
+# 서식 묶음과 탭 그림. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
+PAGE_EXTRA_ASSETS = ("rich-text.js", "favicon.svg")
 # 테크모 그림 묶음의 칸 배치를 화면에 넘기는 자리. `index.html`에 정확히 한 번 있어야 한다.
 # 배치 파일은 서버가 읽어 화면에 넣을 뿐, `/chat-assets/` 주소로 내주지 않는다.
 TECHMO_LAYOUT_SLOT = "__TECHMO_LAYOUT__"
@@ -272,6 +278,7 @@ def create_app(
     )
     chat_html = fingerprint_quick_actions(chat_html)
     chat_html = fingerprint_campus_map(chat_html)
+    chat_html = fingerprint_optional_assets(chat_html, PAGE_EXTRA_ASSETS)
     chat_html = fingerprint_prepared_images(chat_html, read_prepared_images())
     chat_html = inject_techmo_layout(
         chat_html, (CHAT_WEB_DIR / TECHMO_LAYOUT_FILE).read_text(encoding="utf-8"))

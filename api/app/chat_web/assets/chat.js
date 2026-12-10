@@ -28,7 +28,7 @@ const uiText = {
     "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "Move the mouse to the left edge of the screen, or press this handle, to open your past conversations. Your history is stored only in this browser.",
     "언어와 라이트·다크 테마를 바꿔요.": "Change the language and the light or dark theme.",
     "새 대화·사용법·로그인": "New chat, guide and login",
-    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. You can open this guide again any time with the How to use button. Log in with a demo account to check graduation requirements against a fictional student's record. Never enter a real student ID or password.",
+    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. You can open this guide again any time with the How to use button. Log in to check graduation requirements against your course record. Never enter a real student ID or password.",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
     "빠른 실행": "Quick actions",
     "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요.": "Press + to open photo questions, handwriting, the academic calendar, the graduation check and BISKIT right away.",
@@ -243,23 +243,23 @@ const uiText = {
     "안녕하세요, {label} 님": "Hello, {label}",
     "좋아요, 로그인을 눌러 보세요": "Great, now press Log in",
     "학번 또는 비밀번호가 맞지 않아요": "Student number or password is incorrect",
-    "쉿, 시연 계정으로만 들어올 수 있어요": "Shh, only demo accounts can sign in",
+    "쉿, 다시 한 번 확인해 볼까요?": "Shh, let's check that once more",
     "학번을 확인하고 있어요": "Checking your student number",
     "로그인하지 못했어요. 다시 시도해 주세요.": "Could not log in. Please try again.",
     "서버에 연결하지 못했어요. 다시 시도해 주세요.": "Could not reach the server. Please try again.",
-    "가상 학생을 복원하지 못했어요. 다시 로그인해 주세요.": "Could not restore the fictional student. Please log in again.",
-    "이 기능은 시연 계정으로 로그인한 뒤 쓸 수 있어요": "Log in with a demo account to use this feature",
-    "먼저 가상 학생을 골라 주세요": "Please choose a fictional student first",
+    "로그인 정보를 불러오지 못했어요. 다시 로그인해 주세요.": "Could not load your sign-in. Please log in again.",
+    "이 기능은 로그인한 뒤 쓸 수 있어요": "Log in to use this feature",
+    "먼저 로그인해 주세요": "Please log in first",
     "서버에 질문을 보내는 중…": "Sending your question…",
     "시행일 ": "Effective ",
-    "가상 답변 근거": "Answer basis (fictional)",
+    "답변 근거": "Answer basis",
     "공식 원문 보기": "View the official original",
     " ({context}, 새 탭에서 열림)": " ({context}, opens in a new tab)",
     "원문(한국어)": "Original (Korean)",
     "아이오가 생각하는 중": "AIO is thinking",
     "모델이 쓴 원문, 영어일 수 있음": "The model's own words, may be in English",
     "아이오가 {seconds}초 동안 생각함": "AIO thought for {seconds}s",
-    "이 질문은 가상 규정에서 근거를 찾지 못했어요.": "No basis for this question was found in the fictional regulations.",
+    "이 질문은 규정에서 근거를 찾지 못했어요.": "No basis for this question was found in the regulations.",
     "다시 시도": "Try again",
     "수정": "Edit",
     "질문 수정": "Edit question",
@@ -273,7 +273,6 @@ const uiText = {
     "내 질문: ": "My question: ",
     "사진 1장": "1 photo",
     "내 요청: ": "My request: ",
-    "가상 학생 졸업 체크": "Graduation check for a fictional student",
     "졸업 체크 결과를 불러오는 중…": "Loading the graduation check…",
     "졸업 체크 결과를 받지 못했어요.": "Could not get the graduation check.",
     "답변 모드": "Answer mode",
@@ -347,7 +346,7 @@ const uiText = {
     "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "把鼠标移到屏幕左侧边缘，或点击这个把手，就能打开以往的对话列表。对话记录只保存在这个浏览器里。",
     "언어와 라이트·다크 테마를 바꿔요.": "在这里切换语言和浅色、深色主题。",
     "새 대화·사용법·로그인": "新对话、使用方法与登录",
-    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。随时可以用“使用方法”按钮再看这份指南。用演示账号登录，可按虚拟学生的修读记录检查毕业条件。请勿输入真实的学号和密码。",
+    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。随时可以用“使用方法”按钮再看这份指南。登录后可按修读记录检查毕业条件。请勿输入真实的学号和密码。",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
     "빠른 실행": "快捷操作",
     "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요.": "点击 + 按钮，可直接打开拍照提问、手写输入、学事日程、毕业检查和 BISKIT。",
@@ -562,23 +561,23 @@ const uiText = {
     "안녕하세요, {label} 님": "你好，{label}",
     "좋아요, 로그인을 눌러 보세요": "好的，请点击登录",
     "학번 또는 비밀번호가 맞지 않아요": "学号或密码不正确",
-    "쉿, 시연 계정으로만 들어올 수 있어요": "嘘，只能用演示账号登录",
+    "쉿, 다시 한 번 확인해 볼까요?": "嘘，再确认一下吧",
     "학번을 확인하고 있어요": "正在确认学号",
     "로그인하지 못했어요. 다시 시도해 주세요.": "登录失败，请重试。",
     "서버에 연결하지 못했어요. 다시 시도해 주세요.": "无法连接服务器，请重试。",
-    "가상 학생을 복원하지 못했어요. 다시 로그인해 주세요.": "无法恢复虚拟学生，请重新登录。",
-    "이 기능은 시연 계정으로 로그인한 뒤 쓸 수 있어요": "使用演示账号登录后才能使用此功能",
-    "먼저 가상 학생을 골라 주세요": "请先选择虚拟学生",
+    "로그인 정보를 불러오지 못했어요. 다시 로그인해 주세요.": "无法读取登录信息，请重新登录。",
+    "이 기능은 로그인한 뒤 쓸 수 있어요": "登录后才能使用此功能",
+    "먼저 로그인해 주세요": "请先登录",
     "서버에 질문을 보내는 중…": "正在发送问题…",
     "시행일 ": "施行日期 ",
-    "가상 답변 근거": "回答依据（虚拟）",
+    "답변 근거": "回答依据",
     "공식 원문 보기": "查看官方原文",
     " ({context}, 새 탭에서 열림)": "（{context}，在新标签页打开）",
     "원문(한국어)": "原文（韩语）",
     "아이오가 생각하는 중": "AIO 正在思考",
     "모델이 쓴 원문, 영어일 수 있음": "模型原文，可能是英文",
     "아이오가 {seconds}초 동안 생각함": "AIO 思考了 {seconds} 秒",
-    "이 질문은 가상 규정에서 근거를 찾지 못했어요.": "在虚拟规定中未找到此问题的依据。",
+    "이 질문은 규정에서 근거를 찾지 못했어요.": "在规定中未找到此问题的依据。",
     "다시 시도": "重试",
     "수정": "编辑",
     "질문 수정": "编辑问题",
@@ -592,7 +591,6 @@ const uiText = {
     "내 질문: ": "我的问题：",
     "사진 1장": "照片 1 张",
     "내 요청: ": "我的请求：",
-    "가상 학생 졸업 체크": "虚拟学生毕业检查",
     "졸업 체크 결과를 불러오는 중…": "正在加载毕业检查结果…",
     "졸업 체크 결과를 받지 못했어요.": "未能获取毕业检查结果。",
     "답변 모드": "回答模式",
@@ -1915,7 +1913,7 @@ loginForm?.addEventListener("submit", async event => {
   if (loginError) loginError.textContent = "";
   if (!Object.hasOwn(demoAccounts, studentNumber.value)) {
     say(loginError, "학번 또는 비밀번호가 맞지 않아요");
-    loginMessage("쉿, 시연 계정으로만 들어올 수 있어요", "quiet");
+    loginMessage("쉿, 다시 한 번 확인해 볼까요?", "quiet");
     return;
   }
   loginMessage("학번을 확인하고 있어요");
@@ -1929,14 +1927,14 @@ loginForm?.addEventListener("submit", async event => {
     if (generation !== studentGeneration) return;
     if (response.status !== 200 || !validStudent(result?.student)) {
       say(loginError, response.status === 401 ? "학번 또는 비밀번호가 맞지 않아요" : "로그인하지 못했어요. 다시 시도해 주세요.");
-      loginMessage("쉿, 시연 계정으로만 들어올 수 있어요", "quiet");
+      loginMessage("쉿, 다시 한 번 확인해 볼까요?", "quiet");
       return;
     }
     selectStudent(result.student);
   } catch {
     if (generation !== studentGeneration) return;
     say(loginError, "서버에 연결하지 못했어요. 다시 시도해 주세요.");
-    loginMessage("쉿, 시연 계정으로만 들어올 수 있어요", "quiet");
+    loginMessage("쉿, 다시 한 번 확인해 볼까요?", "quiet");
   }
 });
 document.querySelector("#browse-main")?.addEventListener("click", () => {
@@ -1959,8 +1957,8 @@ async function restoreStudent() {
     else rememberStudent(null);
   } catch {
     if (generation === studentGeneration) {
-      say(demoNotice, "가상 학생을 복원하지 못했어요. 다시 로그인해 주세요.");
-      say(loginError, "가상 학생을 복원하지 못했어요. 다시 로그인해 주세요.");
+      say(demoNotice, "로그인 정보를 불러오지 못했어요. 다시 로그인해 주세요.");
+      say(loginError, "로그인 정보를 불러오지 못했어요. 다시 로그인해 주세요.");
     }
   }
 }
@@ -2006,7 +2004,7 @@ function changeFeature(card, { animate = true, focus = true } = {}) {
   const previous = openedCard;
   const panel = featurePanels.find(node => node.dataset.panel === card?.dataset.feature);
   if (card && (!panel || !featureList)) return;
-  if (!selectedStudent && ["graduation", "biskit"].includes(card?.dataset.feature)) { openStudents("이 기능은 시연 계정으로 로그인한 뒤 쓸 수 있어요"); return; }
+  if (!selectedStudent && ["graduation", "biskit"].includes(card?.dataset.feature)) { openStudents("이 기능은 로그인한 뒤 쓸 수 있어요"); return; }
   if (animate && card === openedCard) return;
   openedCard = card;
   const change = ++panelChange;
@@ -2283,8 +2281,11 @@ function citationCard(citation) {
   const dateLine = element("p", "date", t("시행일 "));
   dateLine.append(date);
   // 문서명·조문 위치·조문 원문은 번역하지 않는다. 한국어가 아닌 화면에서만 원문이 한국어라는 표시를 붙인다.
+  // 글자를 먼저 넣고 그 위에 서식을 입힌다(rich-text.js). 조문은 글자를 바꾸지 않고 항·호·목으로만 나눠 보인다.
+  // 서식 묶음을 받지 못했거나 그리다 실패하면 넣어 둔 글자가 그대로 남는다. 답변 글도 같은 방식이다.
   const snippet = element("blockquote", null, citation.snippet);
-  card.append(element("h3", null, t("가상 답변 근거")), element("p", null, reference), dateLine);
+  globalThis.RichText?.paint(snippet, "regulation", citation.snippet);
+  card.append(element("h3", null, t("답변 근거")), element("p", null, reference), dateLine);
   if (uiLang !== "ko") {
     snippet.setAttribute("lang", "ko");
     card.append(element("p", "original-lang", t("원문(한국어)")));
@@ -2387,7 +2388,7 @@ function graduationResult(result) {
   }
 
   const table = element("table");
-  table.append(element("caption", null, who.join(" · ") || "가상 학생 졸업 체크"), thead, tbody);
+  table.append(element("caption", null, who.join(" · ") || "졸업 체크"), thead, tbody);
   const scroller = element("div", "table-scroll");
   scroller.tabIndex = 0;
   scroller.setAttribute("role", "region");
@@ -2528,7 +2529,7 @@ function biskitRecommendations(recommendation, items) {
 async function checkGraduation() {
   if (chatView) return;
   if (!selectedStudent) {
-    void openStudents("먼저 가상 학생을 골라 주세요");
+    void openStudents("먼저 로그인해 주세요");
     return;
   }
   if (busy) return;
@@ -2539,7 +2540,7 @@ async function checkGraduation() {
   graduationTurn?.remove();
   const turn = element("div", "turn");
   const prompt = element("p", "question");
-  prompt.append(element("span", "sr-only", t("내 요청: ")), document.createTextNode(t("가상 학생 졸업 체크")));
+  prompt.append(element("span", "sr-only", t("내 요청: ")), document.createTextNode(t("졸업 체크")));
   const reply = element("div", "reply graduation");
   turn.append(prompt, reply);
   transcript.append(turn);
@@ -2554,7 +2555,7 @@ async function checkGraduation() {
     if (!current()) return;
     if (response.status === 404) {
       leaveStudent();
-      void openStudents("먼저 가상 학생을 골라 주세요");
+      void openStudents("먼저 로그인해 주세요");
       return;
     }
     if (!response.ok) throw new Error("Graduation request failed");
@@ -2758,7 +2759,9 @@ function textAnswer(result) {
   if (!answer) throw new TypeError("Malformed photo answer");
 
   const section = element("section", "text-answer");
-  section.append(element("h3", null, t(textAnswerKinds[kind])), element("p", null, answer));
+  const body = element("p", null, answer);
+  globalThis.RichText?.paint(body, "answer", answer);
+  section.append(element("h3", null, t(textAnswerKinds[kind])), body);
   const sources = sourceList(result.sources);
   if (sources) section.append(sources);
   return [section, () => t("{kind}에서 답을 찾았어요.", { kind: t(textAnswerKinds[kind]) })];
@@ -3218,7 +3221,7 @@ const guideSteps = [
   { target: ["#conversation-edge"], title: "지난 대화", text: "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#main-display-settings"], title: "화면 설정", text: "언어와 라이트·다크 테마를 바꿔요." },
-  { target: [".masthead-actions"], title: "새 대화·사용법·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 시연 계정으로 로그인하면 가상 학생의 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
+  { target: [".masthead-actions"], title: "새 대화·사용법·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
   { target: ["#main-site-footer"], title: "교내 주요 사이트", text: "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요." },
 ];
 function setupGuide() {
@@ -3574,7 +3577,10 @@ async function requestChatAnswer(body, onEvent, stop = null, versionRequest = fa
 function appendStoredMessage(node, message) {
   const held = message.answered === false && message.guided !== true;
   const className = message.role === "question" ? "question" : held ? "reply fallback" : "reply";
-  node.append(element("p", className, message.text));
+  // 서식은 답변에만 입힌다. 학생이 쓴 질문은 글자 그대로 보인다.
+  const body = element("p", className, message.text);
+  if (message.role === "answer") globalThis.RichText?.paint(body, "answer", message.text);
+  node.append(body);
   if (message.role === "answer") node.append(element("small", "reply-author", t("아이오")));
   for (const source of message.sources || []) {
     const link = sourceLink(source.url, source.title, source.title);
@@ -3809,15 +3815,16 @@ async function ask(question, reply, record = activeConversation, revise = null) 
     thinkingLabel.textContent = t("아이오가 {seconds}초 동안 생각함", { seconds: Math.max(0, Math.round((Date.now() - thinkingStarted) / 1000)) });
   }
   startThinking();
-  let streamed = "";
+  // answerRaw는 지금 화면에 그린 답의 원문이다. 화면 요소의 글자에는 서식 기호가 없으므로 이어 붙일 때는 이 값을 쓴다.
+  let streamed = "", answerRaw = "";
   try {
     const result = await requestChatAnswer({ message: question,
       session_id: record ? record.sessionId || null : sessionId, use_academic_data: false, mode, lang }, (name, data) => {
       if (revise || !valid() || controller?.signal.aborted) return;
       if (name === "reset") {
         // 스트림이 끝맺지 못해 JSON으로 다시 묻는 동안 학생이 멈추면, 그때까지 스트림으로 받은 글을 되살린다(#137).
-        if (answerNode?.textContent.trim()) streamed = answerNode.textContent;
-        finishThinking(); reply.replaceChildren(); answerNode = null; thinking = null; thinkingContent = null; thinkingLabel = null;
+        if (answerNode && answerRaw.trim()) streamed = answerRaw;
+        finishThinking(); reply.replaceChildren(); answerNode = null; answerRaw = ""; thinking = null; thinkingContent = null; thinkingLabel = null;
       }
       if (name === "thinking" && mode === "deep" && data.text) {
         startThinking();
@@ -3827,7 +3834,9 @@ async function ask(question, reply, record = activeConversation, revise = null) 
       if (name === "answer" && typeof data.text === "string") {
         finishThinking();
         if (!answerNode) { answerNode = element("p"); reply.append(answerNode); }
-        answerNode.textContent = data.replace ? data.text : answerNode.textContent + data.text;
+        answerRaw = data.replace ? data.text : answerRaw + data.text;
+        answerNode.textContent = answerRaw;
+        globalThis.RichText?.paint(answerNode, "answer", answerRaw);
         if (visible()) showAssistant("answer");
       }
       if (visible()) scrollToLatest();
@@ -3840,7 +3849,7 @@ async function ask(question, reply, record = activeConversation, revise = null) 
     // 서버 글이 없거나 비었을 때만 화면의 고정 보류 문구를 쓴다.
     const spoken = typeof result.answer === "string" && result.answer.trim() !== "";
     const guided = result.answered !== true && result.guided === true && spoken;
-    const text = result.answered || guided || spoken ? result.answer : t("이 질문은 가상 규정에서 근거를 찾지 못했어요.");
+    const text = result.answered || guided || spoken ? result.answer : t("이 질문은 규정에서 근거를 찾지 못했어요.");
     const citations = result.answered && Array.isArray(result.citations) ? result.citations : [];
     const message = { role: "answer", text, time: Date.now(), sources: citations.map(citation => ({
       title: citation.document + " · " + citation.article_path, url: citation.source_url,
@@ -3856,6 +3865,7 @@ async function ask(question, reply, record = activeConversation, revise = null) 
     if (!answerNode) { answerNode = element("p"); reply.append(answerNode); }
     answerNode.className = result.answered || guided ? "" : "fallback";
     answerNode.textContent = text;
+    globalThis.RichText?.paint(answerNode, "answer", text);
     if (result.answered && result.notice) reply.append(element("small", "ai-notice", result.notice));
     for (const citation of citations) reply.append(citationCard(citation));
     if (record) {
@@ -3877,8 +3887,11 @@ async function ask(question, reply, record = activeConversation, revise = null) 
     // 학생이 멈춘 답은 받은 부분까지만 남긴다. 다시 묻지 않고, 오류 문구·다시 시도·새 답변 알림도 내지 않는다.
     if (controller?.signal.aborted) {
       finishThinking();
-      const partial = answerNode && answerNode.textContent.trim() ? answerNode.textContent : streamed;
-      if (partial && !answerNode) { answerNode = element("p"); answerNode.textContent = partial; reply.append(answerNode); }
+      const partial = answerNode && answerRaw.trim() ? answerRaw : streamed;
+      if (partial && !answerNode) {
+        answerNode = element("p"); answerNode.textContent = partial; reply.append(answerNode);
+        globalThis.RichText?.paint(answerNode, "answer", partial);
+      }
       commitChatTurn(record, reply, question, partial ? { role: "answer", text: partial, time: Date.now(), sources: [] } : null);
       persistConversations();
       if (visible()) showAssistant("idle");
