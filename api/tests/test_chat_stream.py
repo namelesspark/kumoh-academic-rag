@@ -74,24 +74,58 @@ def joined_answer(events) -> str:
 
 class StreamRouteTests(unittest.TestCase):
     def test_foreign_question_conversion_on_json_and_stream(self):
+        # 첫 호출은 검색어, 둘째 호출은 조 번호를 밝힌 답이다. 조 번호가 없는 영어·중국어 답은 보류되어 근거가 빈다.
+        answers = {
+            "en": "According to Article 1 (제1조), the fictional comet telescope is lent on full-moon days.",
+            "zh": "根据第1条（제1조），虚构的彗星望远镜在满月日出借。",
+        }
         for lang in ("en", "zh"):
             for path in (CHAT, STREAM):
-                transport = FakeTransport([sse(delta(content=QUESTION))])
+                transport = CallsTransport(sse(delta(content=QUESTION)), sse(delta(content=answers[lang])))
                 application = regulation_app(transport)
                 request = {"message": "fictional comet telescope", "lang": lang}
                 if path == CHAT:
                     response = stream_app(application, CHAT, json_body=request)
                     self.assertEqual(response.status, 200)
-                    citations = json.loads(response.text())["citations"]
+                    body = json.loads(response.text())
+                    citations, answer, answered = body["citations"], body["answer"], body["answered"]
                 else:
                     response, events = stream(application, request)
                     self.assertEqual(response.status, 200)
-                    citations = events[0][1]["citations"]
+                    citations, answer = events[0][1]["citations"], joined_answer(events)
+                    answered = events[-1][1].get("answered", events[0][1]["answered"])
                 self.assertEqual(citations, [CITATION])
+                self.assertEqual(answer, answers[lang])
+                self.assertIs(answered, True)
                 self.assertEqual(len(transport.calls), 2)
-                self.assertEqual(transport.calls[0]["body"]["reasoning_effort"], "none")
-                self.assertIn(request["message"], transport.calls[1]["body"]["messages"][1]["content"])
+                self.assertEqual(transport.calls[0]["reasoning_effort"], "none")
+                self.assertIn(request["message"], transport.calls[1]["messages"][1]["content"])
                 self.assertEqual(application.state.ai_chat.available_slots, 4)
+
+    def test_foreign_answer_without_an_article_number_is_held_on_json_and_stream(self):
+        # 실제 모델이 무관한 조문을 받고 쓴 글. 보류 문구가 아니어도 조 번호가 없으면 그 언어의 보류 안내로 끝낸다.
+        replies = {"en": "I could not find the basis in the regulation document.", "zh": "规定文档에서 근거를 찾지 못했어요."}
+        fixed = {
+            "en": "This information could not be found in the available regulations. Please contact the responsible office.",
+            "zh": "现有规章文件中未找到相关内容。请咨询负责部门。",
+        }
+        for lang in ("en", "zh"):
+            for markdown in (False, True):
+                request = {"message": "fictional comet telescope", "lang": lang}
+                if markdown:
+                    request["answer_format"] = "markdown"
+                with self.subTest(lang=lang, markdown=markdown):
+                    streams = (sse(delta(content=QUESTION)), sse(delta(content=replies[lang])))
+                    body = json.loads(stream_app(regulation_app(CallsTransport(*streams)), CHAT, json_body=request).text())
+                    self.assertEqual(body["answer"], fixed[lang])
+                    self.assertIs(body["answered"], False)
+                    self.assertEqual(body["citations"], [])
+                    self.assertNotIn("notice", body)
+                    _, events = stream(regulation_app(CallsTransport(*streams)), request)
+                    self.assertEqual(events[0][1]["citations"], [CITATION])
+                    self.assertEqual(joined_answer(events), fixed[lang])
+                    self.assertIs(events[-1][1]["answered"], False)
+                    self.assertNotIn("notice", [name for name, _ in events])
 
     def test_none_conversion_keeps_session_and_skips_retriever_on_json_and_stream(self):
         # 이슈 #119 검토 지적: 외국어 인사(NONE)에서 요청의 대화 번호가 새로 바뀌었다.
