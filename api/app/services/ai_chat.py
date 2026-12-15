@@ -307,37 +307,86 @@ class UpstreamResponse:
 Transport = Callable[[str, Mapping[str, str], bytes, float], Awaitable[UpstreamResponse]]
 
 
+# 위쪽 서버와 맺은 연결을 다음 호출이 다시 쓴다. 호출마다 새로 맺으면 질문 하나에 연결이
+# 한두 개씩 늘고, 연결을 맺는 왕복도 매번 든다.
+KEEPALIVE_SECONDS = 30.0  # 쉬는 연결을 두는 시간. 넘으면 닫고 다음 호출이 새로 맺는다.
+KEEPALIVE_CONNECTIONS = 8  # 두는 연결 수. 동시 호출 4개와 손글씨 1개보다 조금 넉넉하다.
+DRAIN_SECONDS = 0.5  # 닫을 때 남은 본문을 마저 읽는 시간
+DRAIN_BYTES = 64 * 1024  # 닫을 때 마저 읽는 양
+
+_shared_client: tuple[object, object] | None = None  # (이벤트 루프, httpx 클라이언트)
+
+
+def _client():
+    """여러 호출이 나눠 쓰는 클라이언트. 처음 쓸 때 만들고, 이벤트 루프가 바뀌면 새로 만든다."""
+
+    import httpx  # 실제 전송에서만 불러온다. 테스트 환경에는 없어도 된다.
+
+    global _shared_client
+    loop = asyncio.get_running_loop()
+    if _shared_client is None or _shared_client[0] is not loop or getattr(_shared_client[1], "is_closed", False):
+        client = httpx.AsyncClient(
+            transport=httpx.AsyncHTTPTransport(
+                retries=0,
+                limits=httpx.Limits(
+                    max_connections=None,  # 동시 호출 수는 `AiChat`의 자리와 손글씨 잠금이 막는다.
+                    max_keepalive_connections=KEEPALIVE_CONNECTIONS,
+                    keepalive_expiry=KEEPALIVE_SECONDS,
+                ),
+            ),
+            follow_redirects=False,
+            trust_env=False,
+        )
+        _shared_client = (loop, client)
+    return _shared_client[1]
+
+
 async def httpx_transport(
     url: str, headers: Mapping[str, str], body: bytes, connect_timeout: float
 ) -> UpstreamResponse:
     """httpx로 요청을 보내고 응답 머리까지 받는다. 재시도와 주소 이동 따라가기는 끈다.
 
     httpx의 읽기 제한은 조각 사이 대기만 재므로 끈다. 첫 글자와 전체 제한은
-    `AiChat`이 따로 잰다.
+    `AiChat`이 따로 잰다. 연결은 호출이 끝나도 닫지 않고 다음 호출이 다시 쓴다.
     """
 
-    import httpx  # 실제 전송에서만 불러온다. 테스트 환경에는 없어도 된다.
+    import httpx
 
-    client = httpx.AsyncClient(
+    client = _client()
+    request = client.build_request(
+        "POST", url, headers=dict(headers), content=body,
         timeout=httpx.Timeout(connect=connect_timeout, read=None, write=connect_timeout, pool=connect_timeout),
-        transport=httpx.AsyncHTTPTransport(retries=0),
-        follow_redirects=False,
-        trust_env=False,
     )
-    try:
-        request = client.build_request("POST", url, headers=dict(headers), content=body)
-        response = await client.send(request, stream=True)
-    except BaseException:
-        await client.aclose()
-        raise
+    response = await client.send(request, stream=True)
+    source = response.aiter_bytes()
+
+    async def chunks() -> AsyncIterator[bytes]:
+        # 받는 쪽이 이 반복자를 먼저 닫아도 안쪽 반복자는 남아 `close`가 남은 본문을 읽을 수 있다.
+        async for chunk in source:
+            yield chunk
 
     async def close() -> None:
+        # 본문을 끝까지 읽은 연결만 다시 쓸 수 있다. 끝 표시(`[DONE]`)에서 읽기를 멈추면 끝 조각이
+        # 남으므로 잠깐 마저 읽는다. 답 도중에 끊은 호출처럼 남은 것이 많거나 늦으면 그대로 닫아
+        # 연결을 끊는다. 그래야 위쪽 서버도 답 만들기를 멈춘다.
         try:
-            await response.aclose()
+            left = DRAIN_BYTES
+            async with asyncio.timeout(DRAIN_SECONDS):
+                async for chunk in source:
+                    left -= len(chunk)
+                    if left < 0:
+                        break
+        except Exception:
+            pass
         finally:
-            await client.aclose()
+            try:
+                await source.aclose()
+            except Exception:
+                pass
+            finally:
+                await response.aclose()
 
-    return UpstreamResponse(status=response.status_code, chunks=response.aiter_bytes(), close=close)
+    return UpstreamResponse(status=response.status_code, chunks=chunks(), close=close)
 
 
 # ---------------------------------------------------------------------------

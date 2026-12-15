@@ -628,24 +628,39 @@ class HttpxTransportTests(unittest.TestCase):
         ] + [node.module for node in tree.body if isinstance(node, ast.ImportFrom)]
         self.assertNotIn("httpx", top_level)
 
-    def test_real_transport_turns_off_retries_redirects_and_read_limit(self):
-        recorded = {}
+    def setUp(self):
+        # 나눠 쓰는 클라이언트는 모듈에 남는다. 가짜가 다른 테스트로 넘어가지 않게 앞뒤로 비운다.
+        ai_chat._shared_client = None
+        self.addCleanup(setattr, ai_chat, "_shared_client", None)
+
+    @staticmethod
+    def fake_httpx(recorded, body=(b"data: [DONE]\n\n",)):
+        """httpx 자리에 넣는 가짜. 만든 클라이언트와 보낸 요청, 읽은 조각 수를 `recorded`에 적는다."""
+
+        recorded.update(clients=[], requests=[], read=0, response_closed=0, client_closed=0)
 
         class Response:
             status_code = 200
 
             async def aiter_bytes(self):
-                yield b"data: [DONE]\n\n"
+                for chunk in body:
+                    if chunk is None:
+                        await asyncio.Event().wait()  # 끝나지 않는 본문
+                    recorded["read"] += 1
+                    yield chunk
+                recorded["ended"] = True
 
             async def aclose(self):
-                recorded["response_closed"] = True
+                recorded["response_closed"] += 1
 
         class Client:
-            def __init__(self, **kwargs):
-                recorded["client"] = kwargs
+            is_closed = False
 
-            def build_request(self, method, url, headers, content):
-                recorded["request"] = (method, url, headers, content)
+            def __init__(self, **kwargs):
+                recorded["clients"].append(kwargs)
+
+            def build_request(self, method, url, headers, content, timeout):
+                recorded["requests"].append((method, url, headers, content, timeout))
                 return "request"
 
             async def send(self, request, stream):
@@ -653,31 +668,156 @@ class HttpxTransportTests(unittest.TestCase):
                 return Response()
 
             async def aclose(self):
-                recorded["client_closed"] = True
+                recorded["client_closed"] += 1
 
-        fake = types.SimpleNamespace(
+        return types.SimpleNamespace(
             AsyncClient=Client,
             Timeout=lambda **kwargs: ("timeout", kwargs),
+            Limits=lambda **kwargs: ("limits", kwargs),
             AsyncHTTPTransport=lambda **kwargs: ("transport", kwargs),
         )
 
+    @staticmethod
+    async def call(connect=5.0):
+        return await ai_chat.httpx_transport("https://fictional.example.invalid/x", {"a": "b"}, b"{}", connect)
+
+    def test_real_transport_turns_off_retries_redirects_and_read_limit(self):
+        recorded = {}
+
         async def run():
-            response = await ai_chat.httpx_transport("https://fictional.example.invalid/x", {"a": "b"}, b"{}", 5.0)
+            response = await self.call()
             chunks = [chunk async for chunk in response.chunks]
             await response.close()
             return response.status, chunks
 
-        with mock.patch.dict(sys.modules, {"httpx": fake}):
+        with mock.patch.dict(sys.modules, {"httpx": self.fake_httpx(recorded)}):
             status, chunks = run_without_sockets(run())
         self.assertEqual((status, chunks), (200, [b"data: [DONE]\n\n"]))
-        client = recorded["client"]
+        client = recorded["clients"][0]
         self.assertIs(client["follow_redirects"], False)
-        self.assertEqual(client["transport"], ("transport", {"retries": 0}))
-        self.assertEqual(client["timeout"][1]["connect"], 5.0)
-        self.assertIsNone(client["timeout"][1]["read"])
+        self.assertIs(client["trust_env"], False)
+        self.assertEqual(client["transport"][1]["retries"], 0)
+        method, url, headers, content, timeout = recorded["requests"][0]
+        self.assertEqual((method, url, headers, content), ("POST", "https://fictional.example.invalid/x", {"a": "b"}, b"{}"))
+        self.assertEqual(timeout[1]["connect"], 5.0)
+        self.assertIsNone(timeout[1]["read"])
         self.assertIs(recorded["stream"], True)
-        self.assertEqual(recorded["request"][:2], ("POST", "https://fictional.example.invalid/x"))
-        self.assertTrue(recorded["response_closed"] and recorded["client_closed"])
+        self.assertEqual(recorded["response_closed"], 1)
+
+    def test_real_transport_keeps_one_client_for_every_call(self):
+        # 호출마다 클라이언트를 새로 만들면 위쪽 서버와 연결도 매번 새로 맺는다.
+        recorded = {}
+
+        async def run():
+            for connect in (5.0, 3.0):
+                response = await self.call(connect)
+                async for _ in response.chunks:
+                    pass
+                await response.close()
+
+        with mock.patch.dict(sys.modules, {"httpx": self.fake_httpx(recorded)}):
+            run_without_sockets(run())
+        self.assertEqual(len(recorded["clients"]), 1)
+        self.assertEqual(recorded["client_closed"], 0)
+        self.assertEqual(recorded["response_closed"], 2)
+        # 연결 제한 시간은 클라이언트가 아니라 요청마다 정한다.
+        self.assertEqual([request[4][1]["connect"] for request in recorded["requests"]], [5.0, 3.0])
+        limits = recorded["clients"][0]["transport"][1]["limits"][1]
+        self.assertEqual(limits["keepalive_expiry"], ai_chat.KEEPALIVE_SECONDS)
+        self.assertEqual(limits["max_keepalive_connections"], ai_chat.KEEPALIVE_CONNECTIONS)
+        self.assertGreater(ai_chat.KEEPALIVE_CONNECTIONS, ai_chat.AiLimits().slots)
+        self.assertIsNone(limits["max_connections"])
+
+    def test_real_transport_makes_a_new_client_for_a_new_event_loop_or_a_closed_client(self):
+        recorded = {}
+
+        async def run():
+            await (await self.call()).close()
+
+        with mock.patch.dict(sys.modules, {"httpx": self.fake_httpx(recorded)}):
+            run_without_sockets(run())
+            run_without_sockets(run())  # 이벤트 루프가 바뀌었다
+            self.assertEqual(len(recorded["clients"]), 2)
+
+            async def same_loop_closed_client():
+                # 같은 이벤트 루프라도 닫힌 클라이언트는 다시 쓰지 않는다.
+                await run()
+                self.assertEqual(len(recorded["clients"]), 3)
+                await run()
+                self.assertEqual(len(recorded["clients"]), 3)
+                ai_chat._shared_client[1].is_closed = True
+                await run()
+
+            run_without_sockets(same_loop_closed_client())
+            self.assertEqual(len(recorded["clients"]), 4)
+
+    def test_close_reads_the_rest_after_the_end_mark_so_the_connection_can_be_reused(self):
+        # 본문을 끝까지 읽은 연결만 다시 쓸 수 있다. 받는 쪽은 `[DONE]`에서 읽기를 멈추고 반복자를 닫는다.
+        recorded = {}
+        body = (b"data: {}\n\n", b"data: [DONE]\n\n", b"")
+
+        async def run():
+            response = await self.call()
+            seen = []
+            async for chunk in response.chunks:
+                seen.append(chunk)
+                if b"[DONE]" in chunk:
+                    break
+            read_by_caller = recorded["read"]
+            await ai_chat._quietly_close(response)
+            return seen, read_by_caller
+
+        with mock.patch.dict(sys.modules, {"httpx": self.fake_httpx(recorded, body)}):
+            seen, read_by_caller = run_without_sockets(run())
+        self.assertEqual(seen, list(body[:2]))
+        self.assertEqual(read_by_caller, 2)
+        self.assertEqual(recorded["read"], 3)
+        self.assertTrue(recorded["ended"])
+        self.assertEqual((recorded["response_closed"], recorded["client_closed"]), (1, 0))
+
+    def test_close_reads_an_unread_error_body(self):
+        recorded = {}
+
+        async def run():
+            await (await self.call()).close()
+
+        with mock.patch.dict(sys.modules, {"httpx": self.fake_httpx(recorded, (b'{"error":"x"}',))}):
+            run_without_sockets(run())
+        self.assertTrue(recorded["ended"])
+        self.assertEqual(recorded["response_closed"], 1)
+
+    def test_close_does_not_wait_for_a_rest_that_does_not_end(self):
+        # 답 도중에 끊은 호출은 남은 본문이 길다. 잠깐만 읽고 닫아야 위쪽 서버도 답 만들기를 멈춘다.
+        recorded = {}
+
+        async def run():
+            response = await self.call()
+            async for _ in response.chunks:
+                break
+            await ai_chat._quietly_close(response)
+
+        with mock.patch.dict(sys.modules, {"httpx": self.fake_httpx(recorded, (b"data: {}\n\n", None))}), \
+                mock.patch.object(ai_chat, "DRAIN_SECONDS", 0.01):
+            run_without_sockets(run())
+        self.assertNotIn("ended", recorded)
+        self.assertEqual((recorded["read"], recorded["response_closed"], recorded["client_closed"]), (1, 1, 0))
+
+    def test_close_stops_reading_a_rest_that_is_too_large(self):
+        recorded = {}
+        body = (b"data: {}\n\n",) + (b"x" * 1024,) * 200
+
+        async def run():
+            response = await self.call()
+            async for _ in response.chunks:
+                break
+            await response.close()
+
+        with mock.patch.dict(sys.modules, {"httpx": self.fake_httpx(recorded, body)}), \
+                mock.patch.object(ai_chat, "DRAIN_BYTES", 4096):
+            run_without_sockets(run())
+        self.assertNotIn("ended", recorded)
+        self.assertEqual(recorded["read"], 1 + 5)  # 4096바이트를 넘긴 조각에서 멈춘다
+        self.assertEqual(recorded["response_closed"], 1)
 
 
 
