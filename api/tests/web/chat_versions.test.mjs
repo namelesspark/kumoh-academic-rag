@@ -1100,3 +1100,121 @@ test("저장할 수 없는 여섯 번째 후보 때문에 기존 다섯 버전�
   assert.equal(find(restored, ".reply").textContent, "가상 유효 답 4");
   assert.equal(turn(restored, 1).querySelector(".reply").textContent, "가상 다음 답");
 });
+
+// 이어 묻기: 서버는 대화를 기억하지 않으므로 화면이 앞 질문을 함께 보내고, 서버가 이해한 질문을 답 위에 보인다.
+const understoodText = "가상 다음 질문을 온전하게 쓴 글";
+const sentPrevious = request => JSON.parse(request.options.body).previous_questions;
+const understoodLines = (p, index) => turn(p, index).querySelectorAll(".understood").map(node => node.textContent);
+function submitQuestion(p, text) {
+  p.run(`input.value = ${JSON.stringify(text)}; composer.fire("submit");`);
+  return p.requests.at(-1);
+}
+async function finishUnderstood(request, text, understood_question) {
+  const out = stream(request);
+  out.emit("meta", { answered: true, citations: [], session_id: "fictional-session", understood_question });
+  out.emit("answer", { text });
+  out.done();
+  await setImmediate();
+}
+
+test("새 질문은 앞 질문을 오래된 것부터 셋까지 보내고 답은 보내지 않는다", async () => {
+  const p = page();
+  const first = submitQuestion(p, "가상 셋째 질문");
+  assert.deepEqual(sentPrevious(first), [question, "가상 다음 질문"]);
+  assert.equal(first.options.body.includes(answer), false);
+  await finish(first, "가상 셋째 답");
+  const second = submitQuestion(p, "가상 넷째 질문");
+  await finish(second, "가상 넷째 답");
+  assert.deepEqual(sentPrevious(second), [question, "가상 다음 질문", "가상 셋째 질문"]);
+  assert.deepEqual(sentPrevious(submitQuestion(p, "가상 다섯째 질문")), ["가상 다음 질문", "가상 셋째 질문", "가상 넷째 질문"]);
+});
+
+test("학번 같은 긴 번호가 든 앞 질문은 보내지 않는다", () => {
+  const messages = [message("question", "가상 번호 99999999 질문"), message("answer", "가상 답"), ...legacy];
+  const p = page();
+  p.run(`activeConversation.messages = ${JSON.stringify(messages)}`);
+  const request = submitQuestion(p, "가상 새 질문");
+  assert.deepEqual(sentPrevious(request), [question, "가상 다음 질문"]);
+  assert.equal(request.options.body.includes("99999999"), false);
+});
+
+test("서버가 이해한 질문을 질문과 답 사이에 한 줄로 보이고, 저장하고, 다음 질문에는 그 글을 보낸다", async () => {
+  const p = page();
+  const request = submitQuestion(p, "가상 그건요?");
+  const out = stream(request);
+  out.emit("meta", { answered: true, citations: [], session_id: "fictional-session", understood_question: understoodText });
+  await setImmediate();
+  // 답이 오기 전에 먼저 보인다.
+  assert.deepEqual(understoodLines(p, 2), [`이렇게 이해했어요: ${understoodText}`]);
+  out.emit("answer", { text: "가상 이어진 답" });
+  out.done();
+  await setImmediate();
+  const shown = turn(p, 2);
+  assert.deepEqual(shown.children.slice(0, 3).map(child => child.className.split(" ")[0]), ["turn-question", "understood", "reply"]);
+  assert.deepEqual(understoodLines(p, 2), [`이렇게 이해했어요: ${understoodText}`]);
+  assert.equal(savedMessages(p).at(-2).text, "가상 그건요?", "학생이 쓴 질문은 고치지 않는다");
+  assert.equal(savedMessages(p).at(-1).understood, understoodText);
+  assert.equal(Object.hasOwn(savedMessages(p)[1], "understood"), false);
+
+  const restored = page(p.values);
+  assert.deepEqual(understoodLines(restored, 2), [`이렇게 이해했어요: ${understoodText}`]);
+  assert.deepEqual([understoodLines(restored, 0), understoodLines(restored, 1)], [[], []]);
+  assert.deepEqual(sentPrevious(submitQuestion(p, "가상 또 그건요?")), [question, "가상 다음 질문", understoodText]);
+});
+
+test("이해한 질문이 없거나 글이 아니거나 긴 번호가 들어 있으면 줄을 만들지 않는다", async () => {
+  for (const value of [undefined, null, 3, "", "  ", "가상 번호 99999999 질문"]) {
+    const p = page();
+    await finishUnderstood(submitQuestion(p, "가상 그건요?"), "가상 답", value);
+    assert.deepEqual(understoodLines(p, 2), [], String(value));
+    assert.equal(Object.hasOwn(savedMessages(p).at(-1), "understood"), false, String(value));
+  }
+});
+
+test("스트림이 끊겨 JSON으로 다시 물으면 앞 줄을 지우고 JSON 답의 이해한 질문을 보인다", async () => {
+  const p = page();
+  const first = submitQuestion(p, "가상 그건요?");
+  const out = stream(first);
+  out.emit("meta", { answered: true, citations: [], session_id: "fictional-session", understood_question: "가상 먼저 이해한 글" });
+  await setImmediate();
+  assert.equal(understoodLines(p, 2).length, 1);
+  out.close();
+  await setImmediate();
+  assert.deepEqual(understoodLines(p, 2), []);
+  const again = p.requests.at(-1);
+  assert.equal(again.path, "/api/v1/chat");
+  assert.equal(again.options.body, first.options.body);
+  again.resolve({ ok: true, json: async () => ({ session_id: "fictional-session", answered: true,
+    answer: "가상 JSON 답", citations: [], understood_question: understoodText }) });
+  await setImmediate();
+  assert.deepEqual(understoodLines(p, 2), [`이렇게 이해했어요: ${understoodText}`]);
+  assert.equal(savedMessages(p).at(-1).understood, understoodText);
+});
+
+test("수정과 다시 답하기는 그 질문보다 앞선 질문만 보낸다", async () => {
+  const p = page();
+  find(p, ".turn-regenerate", 0).click();
+  assert.equal(sentPrevious(p.requests.at(-1)), undefined, "첫 질문에는 앞 질문이 없다");
+  await finish(p.requests.at(-1), "가상 새 첫 답");
+  find(p, ".turn-regenerate", 1).click();
+  assert.deepEqual(sentPrevious(p.requests.at(-1)), [question]);
+  await finish(p.requests.at(-1), "가상 새 다음 답");
+  edit(p, "가상 고친 다음 질문", 1);
+  assert.deepEqual(sentPrevious(p.requests.at(-1)), [question]);
+});
+
+test("버전을 넘기면 그 답의 이해한 질문이 함께 바뀐다", async () => {
+  const p = page();
+  edit(p, "가상 그건요?", 1);
+  await finishUnderstood(p.requests.at(-1), "가상 이어진 답", understoodText);
+  assert.deepEqual(understoodLines(p, 1), [`이렇게 이해했어요: ${understoodText}`]);
+  assert.equal(replyText(p, 1), "가상 이어진 답");
+  const arrows = turn(p, 1).querySelectorAll("button").filter(button => /버전/.test(button.getAttribute("aria-label") ?? ""));
+  assert.equal(arrows.length, 2);
+  arrows[0].click();
+  assert.equal(replyText(p, 1), legacy[3].text);
+  assert.deepEqual(understoodLines(p, 1), []);
+  arrows[1].click();
+  assert.deepEqual(understoodLines(p, 1), [`이렇게 이해했어요: ${understoodText}`]);
+  assert.deepEqual(understoodLines(page(p.values), 1), [`이렇게 이해했어요: ${understoodText}`]);
+});

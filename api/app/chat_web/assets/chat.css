@@ -1180,6 +1180,8 @@ body[data-view="home"] .composer-row { box-shadow: var(--plate), 0 8px 24px var(
 .thinking summary small { margin-inline-start: 8px; }
 .thinking p { max-height: 220px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-notice { display: block; margin-block: 8px; color: var(--muted); }
+/* 이어 묻는 질문을 서버가 어떻게 이해했는지 답 바로 위에 적는 한 줄. 대화 면 밖에 놓이므로 불투명 면을 깐다. */
+.understood { display: block; width: fit-content; max-width: min(100%, 670px); margin: 0 0 6px; padding: 5px 12px; border-radius: 8px; background: var(--relief-surface); color: var(--muted); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .layout { view-transition-name: chat-surface; }
 /* 화면 판은 위치와 투명도로 겹쳐 전환한다. 입력창은 같은 이름으로 시작·도착 위치를 잇는다. */
 ::view-transition-group(chat-composer) { animation-duration: .35s; animation-timing-function: ease-in-out; }
