@@ -36,6 +36,7 @@ from app.services.chat_relevance import (
     is_supported,
     keep_supported,
     search_query,
+    title_hints,
 )
 from app.services.chat_stub import UNANSWERABLE_TEXT
 from kumoh_rag_core.chunking import chunk_articles
@@ -203,21 +204,22 @@ class SearchQueryTests(unittest.TestCase):
         queries = []
         hits = [object()]
 
-        def search(query):
-            queries.append(query)
+        def search(query, *, title_hints):
+            queries.append((query, title_hints))
             return hits
 
         self.assertIs(cleaned_search(search)(GRADUATION_QUESTION), hits)
-        self.assertEqual(queries, ["졸업 학점 이수"])
+        self.assertIs(cleaned_search(search)("졸업은 언제 하나요"), hits)
+        self.assertEqual(queries, [("졸업 학점 이수", ()), ("졸업", ("시기", "기간"))])
 
     def test_app_judges_support_with_the_original_question(self):
         # 검색기는 정리한 질의만 받고, 근거 판정은 원래 질문의 핵심 낱말로 한다.
         retriever_queries = []
         retriever = BM25Retriever(demo_chunks())
 
-        def recording(query, top_k=5):
+        def recording(query, **options):
             retriever_queries.append(query)
-            return retriever.retrieve(query, top_k)
+            return retriever.retrieve(query, **options)
 
         search = keep_supported(cleaned_search(recording))
         hits = search("달빛열람증을 누가 내주나요")
@@ -227,12 +229,53 @@ class SearchQueryTests(unittest.TestCase):
         self.assertEqual(search("달빛열람증 휴학"), [])
 
 
+class TitleHintTests(unittest.TestCase):
+    def test_hints_follow_the_kind_of_question(self):
+        for question, expected in (
+            ("휴학 신청은 언제까지 해요?", ("시기", "기간")),
+            ("휴학은 어떻게 신청해?", ("절차", "방법", "제출")),
+            ("복수전공 신청 자격이 뭐야?", ("자격", "대상", "요건")),
+            ("전과는 언제 어떻게 해?", ("시기", "기간", "절차", "방법", "제출")),
+            ("휴학은 몇 학기까지 할 수 있나요?", ()),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(title_hints(question), expected)
+
+    def test_casual_endings_are_removed_like_polite_ones(self):
+        for question, expected in (
+            ("전과 할 수 있어?", ("전과",)),
+            ("자퇴하고 싶어요", ("자퇴",)),
+            ("출석 인정돼?", ("출석", "인정")),
+            # '-한'은 떼지 않는다. 떼면 '재학연한'이 '재학연'이 된다.
+            ("재학연한 제한", ("재학연한", "제한")),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(core_words(question), expected)
+
+
 class SynonymTests(unittest.TestCase):
     # 본문에는 동의어 '계절수업'만 있고 원래 낱말 '계절학기'는 없는 가상 조문.
     SEASON_CLASS = chunk("제7조(가상 계절수업) 가상의 별빛 계절수업은 여름밤에 연다.", "제7조(가상 계절수업)")
 
-    def test_table_starts_with_one_directed_entry(self):
-        self.assertEqual(SYNONYMS, {"계절학기": ("계절수업",)})
+    def test_table_entries_are_reachable_and_directed(self):
+        self.assertEqual(SYNONYMS["계절학기"], ("계절수업",))
+        self.assertNotIn("계절수업", SYNONYMS)
+        for word, synonyms in SYNONYMS.items():
+            with self.subTest(word=word):
+                # 핵심 낱말로 뽑히지 않는 낱말을 적으면 표가 영영 쓰이지 않는다.
+                self.assertEqual(core_words(f"{word}은 어떻게 하나요"), (word,))
+                self.assertNotIn(word, synonyms)
+                self.assertTrue(synonyms)
+
+    def test_student_words_reach_regulation_words(self):
+        for question, expected in (
+            ("군대 가려고 하는데 휴학 돼?", "군입대"),
+            ("커닝하면 어떻게 돼?", "부정행위"),
+            ("등록금 환불돼?", "반환"),
+            ("예비군 가면 결석이야?", "공결"),
+        ):
+            with self.subTest(question=question):
+                self.assertIn(expected, search_query(question).split())
 
     def test_synonyms_follow_the_original_words_once(self):
         cases = (
@@ -425,9 +468,9 @@ class AppAnswerTests(unittest.TestCase):
         original = BM25Retriever.retrieve
         queries = []
 
-        def recording(retriever, query, top_k=5):
+        def recording(retriever, query, top_k=5, **options):
             queries.append(query)
-            return original(retriever, query, top_k)
+            return original(retriever, query, top_k, **options)
 
         with mock.patch.object(BM25Retriever, "retrieve", recording):
             demo = create_demo_app()
@@ -447,6 +490,73 @@ class AppAnswerTests(unittest.TestCase):
         self.assertEqual(
             [c["article_path"] for c in relaxed["citations"]][:1], ["제1조(망원경 예약)"]
         )
+
+    LEAVE = {
+        "source": "\n".join((
+            "제1조(휴학시기) 가상의 휴학은 별빛 기간에 한다. 달빛휴학원을 낸다.",
+            "제2조(구름신청 취소) 가상의 휴학을 한 사람의 구름 신청은 지운다. "
+            + "종이배와 종이학을 접어 창가에 둔다. " * 12,
+            "제3조(등대 놀이) 종을 울린다.",
+            "제4조(달빛 놀이) 가상의 달빛 신청은 밤에, 별빛 신청은 새벽에 한다.",
+        )),
+        "document_title": "가상 구름 휴학 규정",
+        "effective_date": date(2099, 7, 8),
+        "source_url": None,
+    }
+
+    def test_without_ai_only_the_first_candidate_is_quoted(self):
+        # 질문의 낱말이 우연히 다 든 제2조가 아래 순위에 있어도, 1위가 판정을 통과하지 못하면 보류한다.
+        question = "휴학 신청은 언제까지 해요?"
+        retrieval = build_regulations_retrieval([self.LEAVE]).chat_retrieval
+        ranked = [hit.chunk.article_path for hit in retrieval.raw_search(question)]
+        self.assertEqual(ranked[0], "제1조(휴학시기)")
+        self.assertIn("제2조(구름신청 취소)", ranked)
+        self.assertEqual(retrieval.build_result(question, None)["citations"], [])
+        # AI가 켜진 채팅은 두 조를 모두 받아 스스로 고른다.
+        relaxed = retrieval.build_result(question, None, relaxed=True)
+        self.assertEqual([c["article_path"] for c in relaxed["citations"]], ranked)
+
+    def test_photo_lines_are_still_judged_in_rank_order(self):
+        retrieval = build_regulations_retrieval([self.LEAVE]).chat_retrieval
+        # 첫 줄은 규정에 없는 '접수증' 때문에 통과하지 못하고, 둘째 줄(판독문)은 2위 조문에 맞는다.
+        query = "휴학시기 접수증은 언제 내요?\n종이학"
+        ranked = [hit.chunk.article_path for hit in retrieval.raw_search(query)]
+        self.assertEqual(ranked[:2], ["제1조(휴학시기)", "제2조(구름신청 취소)"])
+        cited = [c["article_path"] for c in retrieval.build_result(query, None)["citations"]]
+        self.assertEqual(cited, ["제2조(구름신청 취소)"])
+
+    def test_long_article_leaves_room_for_other_articles(self):
+        marks = "①②③④⑤⑥"
+        source = "\n".join((
+            "제1조(별빛 장부)",
+            *(f"{mark} 가상의 별빛 장부를 {mark} 칸에 적는다. 장부는 별빛 아래 둔다." for mark in marks),
+            "제2조(달빛 기록) 가상의 별빛 장부는 달빛 아래에서도 본다. " + "종이배를 접는다. " * 6,
+            "제3조(구름 놀이) 종을 울린다.",
+        ))
+        document = {**self.LEAVE, "source": source}
+        retrieval = build_regulations_retrieval([document], max_chars=60).chat_retrieval
+        result = retrieval.build_result("별빛 장부는 어떻게 적나요", None, relaxed=True)
+        paths = [c["article_path"] for c in result["citations"]]
+        self.assertEqual(sum(path.startswith("제1조") for path in paths), 2)
+        self.assertIn("제2조(달빛 기록)", paths)
+
+    def test_article_asked_by_number_reaches_the_ai_with_all_its_paragraphs(self):
+        source = "\n".join((
+            "제1조(별빛 장부)",
+            *(f"{mark} 가상의 별빛 장부를 {mark} 칸에 적는다. 장부는 별빛 아래 둔다." for mark in "①②③④"),
+            "제2조(달빛 기록) 가상의 규정 내용은 달빛 아래에서 본다.",
+            "제3조(구름 놀이) 종을 울린다.",
+        ))
+        retrieval = build_regulations_retrieval(
+            [{**self.LEAVE, "source": source}], max_chars=40
+        ).chat_retrieval
+        # '규정', '내용'은 제1조 본문에 없는 말이다.
+        for question in ("제1조 알려줘", "제1조 내용 알려줘", "가상 규정 제1조 설명해줘"):
+            with self.subTest(question=question):
+                result = retrieval.build_result(question, None, relaxed=True)
+                paths = [c["article_path"] for c in result["citations"]]
+                self.assertEqual(sum(path.startswith("제1조") for path in paths), 4)
+                self.assertTrue(paths[0].startswith("제1조"))
 
     def test_single_chunk_app_answers_its_topic_and_holds_the_rest(self):
         document = {
