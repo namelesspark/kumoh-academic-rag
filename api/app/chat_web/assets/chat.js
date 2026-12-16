@@ -260,6 +260,7 @@ const uiText = {
     "모델이 쓴 원문, 영어일 수 있음": "The model's own words, may be in English",
     "아이오가 {seconds}초 동안 생각함": "AIO thought for {seconds}s",
     "이 질문은 규정에서 근거를 찾지 못했어요.": "No basis for this question was found in the regulations.",
+    "이렇게 이해했어요: {question}": "Understood as: {question}",
     "다시 시도": "Try again",
     "수정": "Edit",
     "질문 수정": "Edit question",
@@ -578,6 +579,7 @@ const uiText = {
     "모델이 쓴 원문, 영어일 수 있음": "模型原文，可能是英文",
     "아이오가 {seconds}초 동안 생각함": "AIO 思考了 {seconds} 秒",
     "이 질문은 규정에서 근거를 찾지 못했어요.": "在规定中未找到此问题的依据。",
+    "이렇게 이해했어요: {question}": "理解为：{question}",
     "다시 시도": "重试",
     "수정": "编辑",
     "질문 수정": "编辑问题",
@@ -751,6 +753,10 @@ function limitCommittedChatMessages(record, committed, question) {
   const kept = new Set(record.messages);
   record.committedMessages = committed.filter(message => kept.has(message));
 }
+// 이어 묻는 질문을 서버가 고쳐 이해한 글. 글이 아니거나 긴 번호가 들어 있으면 쓰지 않는다.
+function cleanUnderstood(text) {
+  return typeof text === "string" && !/\b\d{8,10}\b/.test(text) ? text.trim().slice(0, 200) : "";
+}
 // 저장 객체는 허용한 텍스트 필드만 복사한다. DOM과 서버 세션은 저장하지 않는다.
 function trimConversations(records) {
   if (!Array.isArray(records)) return [];
@@ -769,6 +775,7 @@ function cleanChatMessage(message) {
   return { role: message.role, text: message.text, time: Number(message.time) || 0,
     ...(message.role === "answer" && message.answered === false ? { answered: false } : {}),
     ...(message.role === "answer" && message.answered === false && message.guided === true ? { guided: true } : {}),
+    ...(message.role === "answer" && cleanUnderstood(message.understood) ? { understood: cleanUnderstood(message.understood) } : {}),
     sources: (Array.isArray(message.sources) ? message.sources : [])
       .filter(source => source && typeof source.title === "string" && isSafeSourceUrl(source.url))
       .map(source => ({ title: source.title, url: source.url })) };
@@ -3574,8 +3581,12 @@ async function requestChatAnswer(body, onEvent, stop = null, versionRequest = fa
   }
 }
 
+function understoodLine(question) {
+  return element("small", "understood", t("이렇게 이해했어요: {question}", { question }));
+}
 function appendStoredMessage(node, message) {
   const held = message.answered === false && message.guided !== true;
+  if (message.role === "answer" && message.understood) node.append(understoodLine(message.understood));
   const className = message.role === "question" ? "question" : held ? "reply fallback" : "reply";
   // 서식은 답변에만 입힌다. 학생이 쓴 질문은 글자 그대로 보인다.
   const body = element("p", className, message.text);
@@ -3773,7 +3784,7 @@ function setupTurnActions(record, turn, question, answer) {
         choose(limitChatVersions(versions, versions.length - 1));
       }
       update();
-    });
+    }, question);
   }
   turn.updateActions = update;
   prompt.append(tools);
@@ -3783,7 +3794,8 @@ function setupTurnActions(record, turn, question, answer) {
   update();
 }
 
-async function ask(question, reply, record = activeConversation, revise = null) {
+// asked는 대화 기록에 있는 이 질문이다. 그 앞의 질문만 이어 묻기에 보낸다.
+async function ask(question, reply, record = activeConversation, revise = null, asked = reply?.chatTurn?.question) {
   if (record?.pending) return;
   const account = historyAccount;
   const requestScreen = revise ? screenSequence : null;
@@ -3795,6 +3807,8 @@ async function ask(question, reply, record = activeConversation, revise = null) 
   showAssistant("searching");
   updateSend(); renderConversations();
   reply?.replaceChildren();
+  showUnderstood(reply, "");
+  const previous = previousQuestions(record, asked);
   const mode = aiMode;
   // 답변 언어는 보낼 때 정한다. 답을 기다리는 동안 언어를 바꾸면 다음 질문부터 적용되고, JSON으로 다시 물을 때도 같은 값을 쓴다.
   const lang = uiLang;
@@ -3825,13 +3839,16 @@ async function ask(question, reply, record = activeConversation, revise = null) 
   }
   startThinking();
   // answerRaw는 지금 화면에 그린 답의 원문이다. 화면 요소의 글자에는 서식 기호가 없으므로 이어 붙일 때는 이 값을 쓴다.
-  let streamed = "", answerRaw = "";
+  let streamed = "", answerRaw = "", understood = "";
   try {
     // 이 화면은 답의 Markdown을 그리므로(rich-text.js) 서식 답을 청한다. 이 값을 보내지 않는 화면(앱)은 지금처럼 문장만 받는다.
     const result = await requestChatAnswer({ message: question,
-      session_id: record ? record.sessionId || null : sessionId, use_academic_data: false, mode, lang, answer_format: "markdown" }, (name, data) => {
+      session_id: record ? record.sessionId || null : sessionId, use_academic_data: false, mode, lang, answer_format: "markdown",
+      ...(previous.length ? { previous_questions: previous } : {}) }, (name, data) => {
       if (revise || !valid() || controller?.signal.aborted) return;
+      if (name === "meta") showUnderstood(reply, understood = cleanUnderstood(data.understood_question));
       if (name === "reset") {
+        showUnderstood(reply, understood = "");
         // 스트림이 끝맺지 못해 JSON으로 다시 묻는 동안 학생이 멈추면, 그때까지 스트림으로 받은 글을 되살린다(#137).
         if (answerNode && answerRaw.trim()) streamed = answerRaw;
         finishThinking(); reply.replaceChildren(); answerNode = null; answerRaw = ""; thinking = null; thinkingContent = null; thinkingLabel = null;
@@ -3861,9 +3878,10 @@ async function ask(question, reply, record = activeConversation, revise = null) 
     const guided = result.answered !== true && result.guided === true && spoken;
     const text = result.answered || guided || spoken ? result.answer : t("이 질문은 규정에서 근거를 찾지 못했어요.");
     const citations = result.answered && Array.isArray(result.citations) ? result.citations : [];
+    if (understood !== cleanUnderstood(result.understood_question)) showUnderstood(reply, understood = cleanUnderstood(result.understood_question));
     const message = { role: "answer", text, time: Date.now(), sources: citations.map(citation => ({
       title: citation.document + " · " + citation.article_path, url: citation.source_url,
-    })), ...(result.answered ? {} : { answered: false }), ...(guided ? { guided: true } : {}) };
+    })), ...(result.answered ? {} : { answered: false }), ...(guided ? { guided: true } : {}), ...(understood ? { understood } : {}) };
     if (revise) {
       revise("", message);
       if (visible()) {
@@ -3902,7 +3920,7 @@ async function ask(question, reply, record = activeConversation, revise = null) 
         answerNode = element("p"); answerNode.textContent = partial; reply.append(answerNode);
         globalThis.RichText?.paint(answerNode, "answer", partial);
       }
-      commitChatTurn(record, reply, question, partial ? { role: "answer", text: partial, time: Date.now(), sources: [] } : null);
+      commitChatTurn(record, reply, question, partial ? { role: "answer", text: partial, time: Date.now(), sources: [], ...(understood ? { understood } : {}) } : null);
       persistConversations();
       if (visible()) showAssistant("idle");
       return;
@@ -3950,6 +3968,25 @@ async function ask(question, reply, record = activeConversation, revise = null) 
       if (!revise) scrollToLatest();
     }
   }
+}
+// 이어 묻기에 보낼 앞 질문 셋(오래된 것부터). 서버는 대화를 기억하지 않으므로 화면이 질문마다 함께 보낸다.
+// 서버가 고쳐 이해한 질문은 주제가 이미 채워져 있어 학생이 쓴 글 대신 보낸다. 답은 보내지 않는다.
+function previousQuestions(record, question) {
+  if (!record || record.photo) return [];
+  const earlier = record.messages.slice(0, Math.max(0, record.messages.indexOf(question)));
+  return earlier.flatMap((message, index) => {
+    if (message.role !== "question") return [];
+    const answer = earlier[index + 1];
+    return cleanUnderstood((answer?.role === "answer" && answer.understood) || message.text) || [];
+  }).slice(-3);
+}
+// 답을 기다리는 차례에서 질문과 답 사이의 한 줄을 갈아 끼운다. 글이 비면 줄을 없앤다.
+function showUnderstood(reply, question) {
+  const shown = reply?.chatTurn;
+  if (!shown?.turn) return;
+  shown.understood?.remove();
+  shown.understood = question ? understoodLine(question) : null;
+  if (question) shown.turn.insertBefore(shown.understood, reply);
 }
 function commitChatTurn(record, reply, text, answer) {
   const time = Date.now();

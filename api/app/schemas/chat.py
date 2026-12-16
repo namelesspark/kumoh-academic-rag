@@ -17,6 +17,10 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 
+MAX_PREVIOUS_QUESTIONS = 3  # 이어 묻기에 쓰는 앞 질문 수. 가장 가까운 질문부터 센다.
+MAX_PREVIOUS_CHARS = 200  # 앞 질문 하나에서 쓰는 글자 수
+
+
 # ---------------------------------------------------------------------------
 # 요청
 # ---------------------------------------------------------------------------
@@ -45,6 +49,21 @@ class ChatRequest(BaseModel):
         ...,
         description="사용자 질문. 공백만으로는 받지 않는다.",
     )
+
+    # 같은 대화에서 먼저 한 질문들(오래된 것부터). 서버는 대화를 기억하지 않으므로 화면이 질문마다 보낸다.
+    # 생략하거나 모양이 다르면 오류 없이 빈 목록으로 처리해, 이 값을 모르는 화면(앱)은 지금처럼 질문 하나로 답한다.
+    previous_questions: list[str] = Field(
+        default_factory=list,
+        description="이어 묻기에 쓰는 앞 질문. 가장 가까운 3개만 쓰고, 하나에 200자까지만 본다.",
+    )
+
+    @field_validator("previous_questions", mode="before")
+    @classmethod
+    def _previous_questions(cls, value: object) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        questions = [item.strip()[:MAX_PREVIOUS_CHARS] for item in value if isinstance(item, str) and item.strip()]
+        return questions[-MAX_PREVIOUS_QUESTIONS:]
 
     session_id: str | None = Field(
         default=None,

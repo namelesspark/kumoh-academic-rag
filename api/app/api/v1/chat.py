@@ -2,6 +2,7 @@
 
 두 주소 모두 검색과 관련성 검사를 먼저 한다. 근거가 있고 AI가 설정돼 있을 때만 AI를 부른다.
 AI가 꺼져 있거나 보류인 질문은 기존 주소가 기다림 없이 지금 답을 그대로 돌려준다.
+외국어 화면의 질문과 앞 질문이 딸린 질문은 검색 앞에 AI를 먼저 불러 검색할 글을 정한다(`localized_events`).
 """
 
 import asyncio
@@ -126,10 +127,20 @@ def _format_options(request: ChatRequest) -> dict:
     return {"markdown": True} if request.answer_format == "markdown" else {}
 
 
+def _asks_before_search(request: ChatRequest, state) -> bool:
+    """검색 앞에 AI를 먼저 부를 요청인지. AI나 검색이 없으면 앞 질문을 쓰지 않고 예전 흐름으로 간다."""
+
+    return (
+        (request.lang != "ko" or bool(request.previous_questions))
+        and getattr(state, "ai_chat", None) is not None and state.chat_retrieval is not None
+    )
+
+
 def _localized_events(request: ChatRequest, state) -> AsyncIterator[Event]:
+    previous = {"previous": request.previous_questions} if request.previous_questions else {}
     return state.ai_chat.localized_events(
         request.message, request.mode,
-        lambda query: _search(request, state, query=query)[0], lang=request.lang, **_format_options(request),
+        lambda query: _search(request, state, query=query)[0], lang=request.lang, **_format_options(request), **previous,
     )
 
 
@@ -153,11 +164,14 @@ async def _localized_complete(request: ChatRequest, state) -> dict:
 def _json_response(body: dict):
     notice = body.pop("notice", None)
     guided = body.pop("guided", None)
+    understood = body.pop("understood_question", None)
     content = ChatResponse.model_validate(body).model_dump(mode="json")
     if notice is not None:
         content["notice"] = notice
     if guided is True:
         content["guided"] = True
+    if understood is not None:
+        content["understood_question"] = understood
     return JSONResponse(content)
 
 
@@ -167,11 +181,11 @@ async def post_chat(request: ChatRequest, http_request: Request):
 
     요청 본문이 ChatRequest 검증을 통과하지 못하면 여기 들어오지 않고 main.py의 핸들러가
     400을 돌려준다. 응답은 여섯 필드이고, AI 답을 만들지 못해 조문 원문으로 대체했을 때만
-    `notice` 필드를 더한다.
+    `notice` 필드를 더한다. 이어 묻는 질문을 고쳐 썼을 때만 `understood_question` 필드를 더한다.
     """
 
     state = http_request.app.state
-    if request.lang != "ko" and getattr(state, "ai_chat", None) is not None and state.chat_retrieval is not None:
+    if _asks_before_search(request, state):
         finished, body = await run_until_disconnect(http_request.receive, _localized_complete(request, state))
         if not finished:
             body = _search(request, state)[0]
@@ -220,7 +234,7 @@ async def post_chat_stream(request: ChatRequest, http_request: Request):
     """질문을 받아 답을 조각 전송(SSE, Server-Sent Events)으로 흘려보낸다."""
 
     state = http_request.app.state
-    if request.lang != "ko" and getattr(state, "ai_chat", None) is not None and state.chat_retrieval is not None:
+    if _asks_before_search(request, state):
         return EventStreamResponse(encode_events(_localized_events(request, state), lang=request.lang))
     result, searched = _search(request, state)
     events = chat_events(
