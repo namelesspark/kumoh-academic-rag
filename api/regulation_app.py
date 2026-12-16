@@ -4,6 +4,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -15,7 +16,12 @@ sys.path[:0] = [str(API_DIR), str(API_DIR.parent / "core" / "src")]
 
 from app.main import create_app
 from app.services.chat_relevance import cleaned_search, keep_supported
-from app.services.chat_retrieval import ChatRetrieval, RegulationDocument, SearchChunk
+from app.services.chat_retrieval import (
+    AI_CANDIDATE_LIMIT,
+    ChatRetrieval,
+    RegulationDocument,
+    SearchChunk,
+)
 from kumoh_rag_core.chunking import ArticleChunk, chunk_articles
 from kumoh_rag_core.retrieval import BM25Retriever
 
@@ -38,11 +44,27 @@ def _owning_document(chunk: SearchChunk) -> RegulationDocument:
     return chunk.document
 
 
+# 긴 조는 항마다 조각이 된다. 한 조가 AI 후보 다섯 자리를 다 차지하지 않게 한다.
+_CHUNKS_PER_ARTICLE = 2
+
+
 def _searches(retriever: BM25Retriever) -> dict:
     # 검색기에는 서술 어미를 덜어 낸 질의를 넘기고, 근거 판정은 원래 질문으로 한다.
-    search = cleaned_search(retriever.retrieve)
-    # 글자 몇 개만 겹친 후보는 답으로 쓰지 않는다.
-    return {"search": keep_supported(search), "raw_search": search}
+    retrieve = partial(retriever.retrieve, per_article=_CHUNKS_PER_ARTICLE)
+    first_only = keep_supported(cleaned_search(partial(retrieve, top_k=1)))
+    in_rank_order = keep_supported(cleaned_search(retrieve))
+
+    def supported_search(query: str) -> list:
+        # AI 없이 조문을 그대로 인용하는 길이다. 질문 한 줄은 1위가 근거 판정을 통과할 때만 쓴다.
+        # 아래 순위까지 내려가면 낱말만 우연히 다 든 다른 조를 인용한다(휴학 신청 → 수강신청 취소).
+        # 사진 질문은 질문과 판독문을 여러 줄로 이어 보내 1위가 다른 줄의 것일 수 있어 순위대로 본다.
+        return (in_rank_order if len(query.splitlines()) > 1 else first_only)(query)
+
+    return {
+        "search": supported_search,
+        # AI 후보는 핵심 낱말이 없는 조각을 한 번 더 걸러 내므로 넉넉히 받는다.
+        "raw_search": cleaned_search(partial(retrieve, top_k=AI_CANDIDATE_LIMIT * 2)),
+    }
 
 
 def build_regulations_retrieval(

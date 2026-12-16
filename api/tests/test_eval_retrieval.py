@@ -70,10 +70,11 @@ def run_main(**kwargs):
 
 
 class QuestionFileTests(unittest.TestCase):
-    def test_question_file_has_eleven_questions_with_expected_lists(self):
+    def test_question_file_has_unique_questions_with_expected_lists(self):
         questions = load_questions()
 
-        self.assertEqual(len(questions), 11)
+        self.assertGreaterEqual(len(questions), 81)
+        self.assertEqual(len({item.question for item in questions}), len(questions))
         for item in questions:
             with self.subTest(question=item.question):
                 self.assertTrue(item.expected)
@@ -260,14 +261,15 @@ class MainTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(err, "")
         lines = out.splitlines()
-        self.assertEqual(len(lines), 12)
+        total = len(load_questions())
+        self.assertEqual(len(lines), total + 1)
         for line, item in zip(lines, load_questions()):
             with self.subTest(question=item.question):
                 self.assertRegex(line, r"^\[(적중|놓침)\] ")
                 self.assertIn(item.question, line)
                 self.assertIn(" | 기대: ", line)
                 self.assertIn(" | 상위 5개: ", line)
-        self.assertRegex(lines[-1], r"^적중률: [0-9]+/11 \([0-9.]+%\)$")
+        self.assertRegex(lines[-1], rf"^적중률: [0-9]+/{total} \([0-9.]+%\)$")
         self.assertNotIn(str(FIXTURES), out)
         self.assertNotIn("fictional_manifest", out)
         for text in FICTIONAL_TEXTS:

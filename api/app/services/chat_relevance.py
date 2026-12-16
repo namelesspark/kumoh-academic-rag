@@ -60,6 +60,9 @@ _PREDICATE_ENDINGS = tuple(sorted(
         "하려면", "되려면", "받으려면", "하려고",
         "해야", "돼야", "되어야", "하면", "되면",
         "하나요", "되나요", "있나요", "없나요", "할",
+        # 반말과 이어 말하는 꼴. '-한', '-했'은 '재학연한', '제한'을 깎으므로 넣지 않는다.
+        "있어", "없어", "하나", "되나", "하고", "해서", "해도", "하기", "하다가", "하러", "하는지",
+        "하는", "하는데", "했는데", "하려는데", "한다고", "되는", "되는데", "됐는데", "돼", "해", "받으면", "받고",
     ),
     key=len,
     reverse=True,
@@ -68,7 +71,43 @@ _PREDICATE_ENDINGS = tuple(sorted(
 # 검색 질의와 AI 후보 판정에만 쓰고, 엄격한 근거 판정(`is_supported`)에는 쓰지 않는다.
 SYNONYMS: dict[str, tuple[str, ...]] = {
     "계절학기": ("계절수업",),
+    "여름학기": ("계절수업",),
+    "겨울학기": ("계절수업",),
+    "군대": ("군입대", "병역", "군복무"),
+    "입대": ("군입대", "병역"),
+    "군휴학": ("군입대휴학",),
+    "학고": ("학사경고",),
+    "커닝": ("부정행위",),
+    "컨닝": ("부정행위",),
+    "환불": ("반환",),
+    "분납": ("분할",),
+    "온라인": ("원격수업",),
+    "비대면": ("원격수업",),
+    "인강": ("원격수업",),
+    "병결": ("공결",),
+    "예비군": ("공결",),
+    "재시험": ("추가시험",),
+    "수강정정": ("수강신청", "변경"),
+    "수강철회": ("수강신청", "취소"),
+    "이의신청": ("정정",),
+    "자퇴": ("퇴학",),
+    "조건": ("자격", "요건"),
+    "졸업시험": ("졸업전공시험",),
+    "졸업유예": ("학사학위취득유예",),
+    "졸논": ("졸업논문",),
+    "복전": ("복수전공",),
+    "부전": ("부전공",),
+    "재학증명서": ("증명서",),
+    "성적증명서": ("증명서",),
+    "졸업증명서": ("증명서",),
 }
+# 물음의 종류 -> 그 답이 실릴 조 제목의 낱말. 검색 질의에는 넣지 않고, 주제가 맞는 조 가운데
+# 순위를 가를 때만 쓴다. '언제'는 묻는 말이라 핵심 낱말에서 빠져 '휴학시기'를 알아보지 못했다.
+_TITLE_HINTS = (
+    (re.compile(r"언제|며칠|기한"), ("시기", "기간")),
+    (re.compile(r"어떻게|어떡|방법|어디|서류"), ("절차", "방법", "제출")),
+    (re.compile(r"자격|조건|기준|누가|누구"), ("자격", "대상", "요건")),
+)
 
 
 def _plain(text: str) -> str:
@@ -143,13 +182,22 @@ def search_query(query: str) -> str:
     return "\n".join(lines)
 
 
+def title_hints(query: str) -> tuple[str, ...]:
+    """질문이 시기, 절차, 자격 가운데 무엇을 묻는지 보고 답이 실릴 조 제목의 낱말을 돌려준다."""
+
+    text = _plain(query)
+    return tuple(dict.fromkeys(
+        hint for pattern, hints in _TITLE_HINTS if pattern.search(text) for hint in hints
+    ))
+
+
 def cleaned_search(
-    search: Callable[[str], Sequence[Hit]],
+    search: Callable[..., Sequence[Hit]],
 ) -> Callable[[str], Sequence[Hit]]:
-    """검색 함수를 감싸, 원래 질문 대신 `search_query`로 정리한 질의를 넘기게 한다."""
+    """검색 함수를 감싸, 원래 질문 대신 `search_query`로 정리한 질의와 `title_hints`를 넘기게 한다."""
 
     def search_cleaned(query: str) -> Sequence[Hit]:
-        return search(search_query(query))
+        return search(search_query(query), title_hints=title_hints(query))
 
     return search_cleaned
 
@@ -189,14 +237,14 @@ def keep_supported(
 
 
 def is_ai_candidate(query: str, chunk: JudgedChunk) -> bool:
-    """AI에 보낼 후보는 핵심 낱말이나 그 동의어 하나 이상으로 판정한다."""
+    """AI에 보낼 후보는 핵심 낱말이나 그 동의어 하나 이상, 또는 질문에 적힌 조 번호로 판정한다."""
     text = "".join(_plain(chunk.text).split())
     number = _ARTICLE_NUMBER.match(_plain(chunk.article_path))
     for line in query.splitlines():
+        # '제165조 설명해줘', '제11조 내용'처럼 조문에 없는 말이 곁에 있어도 번호로 짚은 조는 받는다.
+        if number and number.group() in _ARTICLE_NUMBER.findall(_plain(line)):
+            return True
         words = _with_synonyms(core_words(line))
-        if words:
-            if any(word in text or (len(word) > 2 and word[:-1] in text) for word in words):
-                return True
-        elif number and number.group() in _ARTICLE_NUMBER.findall(_plain(line)):
+        if any(word in text or (len(word) > 2 and word[:-1] in text) for word in words):
             return True
     return False

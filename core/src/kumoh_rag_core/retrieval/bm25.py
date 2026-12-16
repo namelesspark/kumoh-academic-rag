@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from math import log1p
 from unicodedata import normalize
@@ -11,6 +11,11 @@ from ..chunking import ArticleChunk
 
 
 _ARTICLE_NUMBER = re.compile(r"제[0-9]+조(?:의[0-9]+)?")
+# 제목 전체가 질문 낱말과 같을 때 더하는 몫(최고점 기준). '신청 및 선발절차'처럼 흔한 낱말로
+# 줄어드는 제목이 주제가 맞는 조문을 밀어내지 않게 작게 둔다.
+_EXACT_TITLE_SHARE = 0.25
+# 주제가 겹치는 제목에 물음의 종류(시기, 절차 등)까지 나올 때 더하는 몫.
+_TITLE_HINT_SHARE = 0.3
 
 
 @dataclass(frozen=True)
@@ -45,6 +50,7 @@ class BM25Retriever:
         self._title_units = []
         self._exact_titles = []
         self._graduate = []
+        self._articles = []
         self._lengths = []
         self._postings = defaultdict(list)
         for index, chunk in enumerate(self._chunks):
@@ -54,6 +60,17 @@ class BM25Retriever:
             title = title_match.group(1) if title_match else ""
             compact_title = "".join(title.split())
             self._exact_titles.append(re.sub(r"(?:등|및.*|에관한.*)$", "", compact_title))
+            # 한 조에서 나뉜 항 조각은 이어서 들어온다. 조 이름이 바뀌거나 원문 위치가 앞으로
+            # 돌아가면(다음 문서) 다른 조로 센다.
+            previous = self._chunks[index - 1] if index else None
+            same_article = (
+                previous is not None
+                and article is not None
+                and chunk.start > previous.start
+                and self._article_numbers[index - 1] == self._article_numbers[index]
+                and self._exact_titles[index - 1] == self._exact_titles[index]
+            )
+            self._articles.append(self._articles[-1] if same_article else index)
             self._title_units.append({
                 compact_title[start:start + 2]
                 for start in range(len(compact_title) - 1)
@@ -77,13 +94,24 @@ class BM25Retriever:
             for term, postings in self._postings.items()
         }
 
-    def retrieve(self, query: str, top_k: int = 5) -> list[RetrievedChunk]:
+    def retrieve(
+        self,
+        query: str,
+        top_k: int = 5,
+        *,
+        title_hints: Collection[str] = (),
+        per_article: int | None = None,
+    ) -> list[RetrievedChunk]:
         """여러 조각은 일부에만 있는 검색 단위나 일치하는 조 번호로 찾는다.
 
-        조각이 하나면 겹치는 검색 단위만으로 찾는다.
+        조각이 하나면 겹치는 검색 단위만으로 찾는다. `title_hints`는 물음의 종류를 나타내는 두 글자
+        낱말('시기', '절차')이다. 질문의 주제와 이미 겹치는 제목에만 조금 더한다. `per_article`을
+        주면 한 조에서 나온 항 조각을 그 수까지만 싣는다. 질문이 번호로 짚은 조는 제한하지 않는다.
         """
         if top_k < 1:
             raise ValueError("top_k must be at least 1")
+        if per_article is not None and per_article < 1:
+            raise ValueError("per_article must be at least 1")
 
         text = _search_text(query)
         article_numbers = set(_ARTICLE_NUMBER.findall(text))
@@ -118,8 +146,10 @@ class BM25Retriever:
                 scores[index] += score_scale * coverage
                 if query_units <= self._title_units[index]:
                     scores[index] += score_scale
+                if not self._title_units[index].isdisjoint(title_hints):
+                    scores[index] += score_scale * _TITLE_HINT_SHARE
             if self._exact_titles[index] and self._exact_titles[index] in exact_queries:
-                scores[index] += score_scale * 2
+                scores[index] += score_scale * _EXACT_TITLE_SHARE
             if self._graduate[index] and not graduate_query:
                 scores[index] *= 0.5
 
@@ -131,6 +161,15 @@ class BM25Retriever:
                 self._chunks[index].start,
             ),
         )
+        if per_article is not None:
+            taken = Counter()
+            kept = []
+            for index in ranked:
+                asked = self._article_numbers[index] in article_numbers
+                if asked or taken[self._articles[index]] < per_article:
+                    taken[self._articles[index]] += 1
+                    kept.append(index)
+            ranked = kept
         return [
             RetrievedChunk(self._chunks[index], scores[index], rank)
             for rank, index in enumerate(ranked[:top_k], start=1)

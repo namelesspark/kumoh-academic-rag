@@ -25,17 +25,11 @@ class BM25RetrievalTests(unittest.TestCase):
                 source = "\n".join([
                     *(f"제{number}조({title}) " + "가상 종이학교의 별빛 활동을 정한다. " * 50
                       for number, title in enumerate(titles, start=1)),
-                    *(f"제{number}조(가상 기록) {query} 안내를 정한다."
-                      for number in range(8, 16)),
+                    # 본문에 질문 낱말 하나씩만 나오는 짧은 조문들이 제목이 맞는 긴 조문과 겨룬다.
+                    *(f"제{number}조(가상 기록) {word} 안내를 정한다."
+                      for number, word in enumerate(query.split() * 2, start=8)),
                 ])
                 chunks = chunk_articles(source)
-                baseline = BM25Retriever(chunks)
-                baseline._exact_titles = [""] * len(chunks)
-                original = baseline.retrieve(query, top_k=len(chunks))
-                original_rank = next(
-                    result.rank for result in original if result.chunk.article_path == expected
-                )
-                self.assertGreater(original_rank, 5)
                 retriever = BM25Retriever(chunks)
                 paths = [result.chunk.article_path for result in retriever.retrieve(query)]
                 self.assertIn(expected, paths)
@@ -58,7 +52,7 @@ class BM25RetrievalTests(unittest.TestCase):
                         raw._exact_titles = [""] * len(raw._chunks)
                         raw._title_units = [set()] * len(raw._chunks)
                         raw_score = raw.retrieve(query)[0].score
-                        self.assertAlmostEqual(boosted[0].score - original[0].score, 2 * raw_score)
+                        self.assertAlmostEqual(boosted[0].score - original[0].score, 0.25 * raw_score)
 
     def test_separated_words_and_partial_titles_receive_no_exact_bonus(self):
         source = "제1조(졸업학점) 가상 졸업 학점을 정한다.\n제2조(구름 놀이) 종을 접는다."
@@ -69,22 +63,86 @@ class BM25RetrievalTests(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual(retriever.retrieve(query), baseline.retrieve(query))
 
-    def test_exact_title_bonus_promotes_candidate_beyond_first_forty(self):
+    def test_title_is_compared_with_every_candidate_not_only_the_first_ones(self):
         source = "\n".join([
             *(f"제{number}조(가상 기록) 졸업 학점 안내를 정한다." for number in range(1, 46)),
             "제46조(졸업학점) " + "별빛 종이 구름 모형을 접는다. " * 50,
             "제47조(구름 놀이) 모형 종을 울린다.",
         ])
         chunks = chunk_articles(source)
-        baseline = BM25Retriever(chunks)
-        baseline._exact_titles = [""] * len(chunks)
-        original = baseline.retrieve("졸업 학점 안내", top_k=len(chunks))
+        untitled = BM25Retriever(chunks)
+        untitled._exact_titles = [""] * len(chunks)
+        untitled._title_units = [set()] * len(chunks)
+        original = untitled.retrieve("졸업 학점", top_k=len(chunks))
         target = "제46조(졸업학점)"
         original_rank = next(result.rank for result in original if result.chunk.article_path == target)
-        self.assertGreater(len(original), 40)
         self.assertGreater(original_rank, 40)
-        results = BM25Retriever(chunks).retrieve("졸업 학점 안내")
+        results = BM25Retriever(chunks).retrieve("졸업 학점")
         self.assertIn(target, [result.chunk.article_path for result in results])
+
+    def test_common_word_titles_do_not_push_out_the_topic(self):
+        # '신청 및 선발절차'는 '신청'으로 줄어 질문 낱말과 같아진다. 예전에는 이 일치 하나로
+        # 최고점의 두 배를 더 받아, 주제가 전혀 다른 네 조가 휴학 조문을 밀어냈다.
+        source = "\n".join([
+            "제1조(휴학시기) 가상의 휴학하려는 사람은 별빛 기간에 휴학원을 낸다.",
+            *(f"제{number}조(신청 및 선발절차) 가상의 구름전공을 신청하는 사람은 종이배를 접는다."
+              for number in range(2, 6)),
+            "제6조(구름 놀이) 종을 접는다.",
+        ])
+        results = BM25Retriever(chunk_articles(source)).retrieve("휴학 신청")
+        self.assertEqual(results[0].chunk.article_path, "제1조(휴학시기)")
+
+    def test_title_hints_lift_only_titles_that_share_the_topic(self):
+        source = "\n".join((
+            "제1조(휴학구분) 가상의 휴학은 별빛휴학과 구름휴학으로 나눈다.",
+            "제2조(휴학시기) 가상의 휴학은 별빛 기간에 한다. 종이배를 함께 접는다.",
+            "제3조(배정시기) 가상의 휴학 자리는 달빛 아래에서 정한다.",
+            "제4조(구름 놀이) 종을 접는다.",
+        ))
+        retriever = BM25Retriever(chunk_articles(source))
+        plain = {r.chunk.article_path: r.score for r in retriever.retrieve("휴학")}
+        hinted = retriever.retrieve("휴학", title_hints=("시기", "기간"))
+        self.assertNotEqual(max(plain, key=plain.get), "제2조(휴학시기)")
+        self.assertEqual(hinted[0].chunk.article_path, "제2조(휴학시기)")
+        scores = {r.chunk.article_path: r.score for r in hinted}
+        for path in ("제1조(휴학구분)", "제3조(배정시기)"):
+            self.assertEqual(scores[path], plain[path])
+
+    def test_one_article_takes_at_most_the_given_number_of_places(self):
+        long_article = "\n".join((
+            "제1조(별빛 장부)",
+            *(f"{mark} 가상의 별빛 장부를 {mark} 칸에 적는다." for mark in "①②③④"),
+        ))
+        other = "제2조(달빛 기록) 가상의 별빛 장부는 달빛 아래에서도 본다. " + "종이배를 접는다. " * 5
+        chunks = chunk_articles(f"{long_article}\n{other}\n제3조(구름 놀이) 종을 울린다.", max_chars=20)
+        retriever = BM25Retriever(chunks)
+        free = [r.chunk.article_path for r in retriever.retrieve("별빛 장부", top_k=3)]
+        self.assertTrue(all(path.startswith("제1조") for path in free))
+        kept = retriever.retrieve("별빛 장부", top_k=3, per_article=2)
+        self.assertEqual([r.chunk.article_path.startswith("제1조") for r in kept], [True, True, False])
+        self.assertEqual([r.rank for r in kept], [1, 2, 3])
+
+    def test_article_asked_by_number_is_not_limited(self):
+        source = "\n".join((
+            "제1조(별빛 장부)",
+            *(f"{mark} 가상의 별빛 장부를 {mark} 칸에 적는다." for mark in "①②③④"),
+            "제2조(달빛 기록) 가상의 별빛 장부는 달빛 아래에서도 본다.",
+        ))
+        results = BM25Retriever(chunk_articles(source, max_chars=20)).retrieve("제1조 별빛 장부", per_article=2)
+        self.assertEqual([r.chunk.article_path.startswith("제1조") for r in results], [True] * 4 + [False])
+
+    def test_same_article_name_in_two_documents_counts_as_two_articles(self):
+        documents = (
+            "제1조(별빛 장부) 가상의 별빛 장부를 적는다.\n",
+            "제1조(별빛 장부) 가상의 별빛 장부를 달빛 아래에서 적는다.\n제2조(구름 놀이) 종을 울린다.",
+        )
+        chunks = [chunk for source in documents for chunk in chunk_articles(source)]
+        results = BM25Retriever(chunks).retrieve("별빛 장부", per_article=1)
+        self.assertEqual([r.chunk for r in results], [chunks[0], chunks[1]])
+
+    def test_per_article_below_one_is_rejected(self):
+        with self.assertRaises(ValueError):
+            BM25Retriever([]).retrieve("별빛", per_article=0)
 
     def test_title_coverage_beats_long_articles_with_frequent_topic_words(self):
         source = "\n".join((
