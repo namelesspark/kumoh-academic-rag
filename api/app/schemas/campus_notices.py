@@ -126,6 +126,76 @@ class CampusNotice(BaseModel):
         return value
 
 
+class RelatedNoticesRequest(BaseModel):
+    """POST /notices/related 요청 본문."""
+
+    # 학생의 질문. 공백만으로는 받지 않는다. 서버는 앞의 500자만 본다.
+    question: str = Field(..., max_length=2000)
+
+    @field_validator("question")
+    @classmethod
+    def _question_not_blank(cls, value: str) -> str:
+        return _not_blank(value)
+
+
+class RelatedNotice(BaseModel):
+    """질문과 제목이 맞는 공지 하나. 화면이 제목·날짜·부서·링크로 보여 준다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # "게시판 이름표-글 번호". 예: "academic-581375"
+    id: str
+
+    # 게시판 목록에 적힌 제목 그대로.
+    title: str
+
+    # 학교 사이트의 공지 주소.
+    url: str
+
+    # 공지가 실린 게시판의 이름. 예: "학사안내"
+    board: str
+
+    # 게시판에 적힌 작성 부서.
+    writer: str
+
+    # 등록일.
+    posted_on: date
+
+    _check_text = field_validator("id", "title", "board", "writer")(_not_blank)
+
+    @field_validator("url")
+    @classmethod
+    def _url_is_official(cls, value: str) -> str:
+        if not value.startswith(OFFICIAL_NOTICE_PREFIX) or any(ch.isspace() for ch in value):
+            raise ValueError("notice url must be an official kumoh.ac.kr address")
+
+        return value
+
+
+class RelatedNoticesResponse(BaseModel):
+    """POST /notices/related 응답 본문."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # 고를 때 쓴 목록의 상태. 뜻은 `CampusNoticesResponse.status`와 같다.
+    status: Literal["ok", "stale", "unavailable"]
+
+    # 그 목록을 학교 사이트에서 읽은 시각. 목록이 없으면 비운다.
+    fetched_at: datetime | None
+
+    # 질문과 제목이 맞는 공지. 없으면 빈 목록이다.
+    notices: list[RelatedNotice]
+
+    @model_validator(mode="after")
+    def _unavailable_is_empty(self) -> "RelatedNoticesResponse":
+        if self.status == "unavailable" and (self.notices or self.fetched_at is not None):
+            raise ValueError("unavailable means no notices and no fetch time")
+        if self.status != "unavailable" and self.fetched_at is None:
+            raise ValueError("a served list needs the time it was fetched")
+
+        return self
+
+
 class CampusNoticePin(BaseModel):
     """지도의 건물 하나와, 그 건물에 있는 부서가 올린 공지들."""
 

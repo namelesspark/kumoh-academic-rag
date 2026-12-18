@@ -422,7 +422,7 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
     ".mode-pill", '.mode-pill[data-mode="deep"]', ".lang-pill", ".handwriting-actions button"].sort());
   // 오목: 글자 입력칸, 내 질문과 답 안의 상자, 고른 항목과 열린 메뉴 버튼, 누르는 동안의 버튼.
   assert.deepEqual(users("deboss"), ["textarea", "#login-form input", ".composer textarea", ".handwriting-well",
-    ".question", ".evidence", ".biskit .program", ".poster-result", ".reading", ".fallback",
+    ".question", ".evidence", ".related-notices", ".biskit .program", ".poster-result", ".reading", ".fallback",
     '.conversation-item[aria-current="true"]', '.conversation-item:has(.conversation-open[aria-current="true"])', '.choice-menu-item[aria-checked="true"]',
     '.mode-pill[aria-expanded="true"]', '.mode-pill[data-mode="deep"][aria-expanded="true"]', '.lang-pill[aria-expanded="true"]',
     "button.card:active", ".panel-close:active", ".check:not(:disabled):active", "[data-panel-content] > .panel-action:active", ".attach-button:active",

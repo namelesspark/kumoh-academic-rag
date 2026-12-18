@@ -133,7 +133,8 @@ test("새 질문과 대화 열기만 자리를 다시 맞추고, 답을 받는 �
   assert.match(between("function renderActiveConversation(", "function openConversation("), /scrollToLatest\(true\);/);
   assert.match(between('composer.addEventListener("submit"', "// 클립 버튼은"), /scrollToLatest\(true\);/);
   const ask = between("async function ask(", "function previousQuestions(");
-  assert.deepEqual(ask.match(/scrollToLatest\([^)]*\)/g), ["scrollToLatest()", "scrollToLatest()"]);
+  // 답을 받는 동안, 답 뒤에 관련 공지를 끼울 때, 끝난 뒤. 셋 다 학생이 옮긴 자리를 따른다.
+  assert.deepEqual(ask.match(/scrollToLatest\([^)]*\)/g), ["scrollToLatest()", "scrollToLatest()", "scrollToLatest()"]);
   assert.doesNotMatch(between("async function whileBusy(", "function scrollToLatest("), /scrollToLatest\(true\)/);
   assert.doesNotMatch(script, /transcript\.scrollTop = transcript\.scrollHeight/);
 });

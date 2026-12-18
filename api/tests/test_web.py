@@ -1201,8 +1201,8 @@ class TestChatWeb(unittest.TestCase):
                 self.assertEqual(missing.headers["cache-control"], "no-cache")
 
     def test_rich_text_script_and_tab_icon_are_served_and_fingerprinted_once_each(self):
-        # 답변 서식 묶음과 탭 그림. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
-        media_types = {"rich-text.js": "text/javascript", "favicon.svg": "image/svg+xml"}
+        # 답변 서식 묶음, 관련 공지 묶음, 탭 그림. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
+        media_types = {"rich-text.js": "text/javascript", "related-notices.js": "text/javascript", "favicon.svg": "image/svg+xml"}
         self.assertEqual(web_main.PAGE_EXTRA_ASSETS, tuple(media_types))
         raw = read_index()
         page = call_app(app, "GET", "/", allow_wait=True).text()
@@ -1221,9 +1221,10 @@ class TestChatWeb(unittest.TestCase):
                 self.assertEqual(response.body, content)
                 with patch.object(Path, "is_file", return_value=False):
                     self.assertEqual(call_app(app, "GET", address, allow_wait=True).status, 404)
-        # 서식 묶음은 chat.js보다 먼저 받는다. 탭 그림은 같은 출처의 SVG 하나다.
-        self.assertLess(raw.index('<script src="/chat-assets/rich-text.js" defer></script>'),
-                        raw.index('<script src="/chat-assets/chat.js" defer></script>'))
+        # 서식 묶음과 관련 공지 묶음은 chat.js보다 먼저 받는다. 탭 그림은 같은 출처의 SVG 하나다.
+        for name in ("rich-text.js", "related-notices.js"):
+            self.assertLess(raw.index(f'<script src="/chat-assets/{name}" defer></script>'),
+                            raw.index('<script src="/chat-assets/chat.js" defer></script>'))
         self.assertEqual(raw.count('<link rel="icon" type="image/svg+xml" href="/chat-assets/favicon.svg">'), 1)
         # 탭 그림은 도형만 담는다. 스크립트·바깥 주소·글꼴·다른 그림을 넣지 않는다.
         icon = (CHAT_WEB_DIR / "assets" / "favicon.svg").read_text(encoding="utf-8")

@@ -653,7 +653,24 @@ class NoticeFeed:
         if age is not None and age < RELAY_OK_SECONDS:
             return self._relay_snapshot("ok")
 
-        direct = await self._read_boards()
+        return self._newer(await self._read_boards())
+
+    def cached(self) -> NoticeSnapshot:
+        """지금 가지고 있는 목록을 돌려준다. 어디에도 요청하지 않는다.
+
+        `read`가 늦을 때 기다리지 않고 쓸 목록이다(공지 찾아 주기). 고르는 기준은 `read`와 같다.
+        """
+
+        age = self._relay_age()
+        if age is not None and age < RELAY_OK_SECONDS:
+            return self._relay_snapshot("ok")
+
+        return self._newer(self._snapshot())
+
+    def _newer(self, direct: NoticeSnapshot) -> NoticeSnapshot:
+        """직접 읽은 목록이 온전하지 않으면, 그것과 올려 둔 목록 중 더 나중에 읽은 쪽을 돌려준다."""
+
+        age = self._relay_age()
         if direct.status == "ok" or age is None or age >= KEEP_SECONDS:
             return direct
         if direct.fetched_at is not None and direct.fetched_at >= self._relayed.fetched_at:

@@ -274,6 +274,8 @@ Register-ScheduledTask -TaskName "KumohNoticePublisher" -Action $action -Trigger
 - `publish.log`의 마지막 줄이 가장 최근 결과다. 공지 제목은 적히지 않고 건수와 시각만 적힌다.
 - 운영 주소의 `GET /api/v1/campus-map/notices` 응답에서 `status`가 `ok`이고 `fetched_at`이 두 시간 안이면 정상이다.
 - PC가 멈추면 두 시간 뒤부터 `stale`(화면에는 "앞서 받아 둔 목록" 안내), 하루 뒤부터 `unavailable`(게시판 링크만)이 된다.
+- 채팅 답 아래의 「관련 공지」도 같은 목록에서 고른다(`POST /api/v1/notices/related`). `stale`일 때는 앞서 받아 둔 목록에서 고르고,
+  `unavailable`이면 공지 칸이 나오지 않는다. 채팅 답은 어느 경우에도 그대로다.
 - `올리지 않음: 게시판을 다 읽지 못함`이 이어지면 PC에서 학교 사이트가 열리는지 본다. `그만둠: 올리지 못함`이면
   `git -C data push`를 직접 쳐서 로그인이 살아 있는지 본다.
 
