@@ -1204,7 +1204,7 @@ body[data-view="chat"] .chat { justify-self: center; width: min(760px, 100%); he
 body[data-view="chat"] .layout { background: transparent; }
 body[data-view="chat"] .chat { border-radius: 16px; background: var(--relief-surface); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); }
 /* 대화 칸은 스크롤 상자라 넘친 그림자를 자른다. 말풍선의 볼록 그림자가 닿는 20px만큼 안쪽 여백을 둔다. */
-body[data-view="chat"] .transcript { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px; }
+body[data-view="chat"] .transcript { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px; overflow-anchor: none; }
 body[data-view="chat"] .composer { order: 1; flex: none; margin: 0; padding: 10px 12px 0; }
 body[data-view="chat"] .status { order: 2; flex: none; margin: 0; padding: 4px 12px 8px; }
 body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-height: 44px; resize: none; }

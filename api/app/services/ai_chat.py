@@ -719,6 +719,160 @@ def _sentences(text: str) -> tuple[list[str], str]:
     return pieces, rest
 
 
+# 보류 문구 앞에 이 말만 있으면 문구와 함께 지운다(「다만 규정 문서에서 근거를 찾지 못했어요.」).
+_JOINERS = ("다만", "그러나", "하지만", "그런데", "그리고", "또한", "한편", "단", "따라서", "그래서")
+_LEAD_MARKS = " \t\r\n,，、:：;-–—*_>#|"
+_CLOSING_MARKS = " \t\r\n\"'”’」』)]*_"
+# 보류 문구를 서술어로 삼는 말끝. 「…제한 사항은」「…에 대해서는」「…여부도」처럼 무엇을 찾지 못했는지 밝힌 문장이다.
+_TOPIC_END = re.compile(r"(?:[은는도]|대해|관해|대하여|관하여|경우|인지|여부)$")
+
+
+def _without_refusal(piece: str) -> str:
+    """보류 문구가 든 문장 하나(또는 목록 항목의 글)에서 문구를 지운다. 지우면 안 되는 문장은 그대로 돌려준다.
+
+    「…제한 사항은 규정 문서에서 근거를 찾지 못했어요.」처럼 무엇을 찾지 못했는지 적은 문장은 그대로 둔다.
+    문구만 지우면 「…제한 사항은」에서 끊긴 글이 화면에 남았다. 「다만」 같은 잇는 말만 앞에 있으면 그 말까지
+    지운다. 그 밖에는 전처럼 문구만 지운다(끝난 문장이나 목록 항목 뒤에 붙은 문구, 영어·중국어 답).
+    """
+
+    position = piece.find(REFUSAL_PREFIX)
+    if position < 0:
+        return piece
+    head = piece[:position]
+    lead = head.strip(_LEAD_MARKS)
+    if lead in _JOINERS:
+        return _REFUSAL.sub("", piece[position:])  # 「다만, 」까지 버린다.
+    if lead and _TOPIC_END.search(head.rstrip(_CLOSING_MARKS)):
+        return piece
+    return _REFUSAL.sub("", piece)
+
+
+def strip_refusal(text: str) -> str:
+    """글 전체에서 문장마다 보류 문구를 지운다(`_without_refusal`). 줄바꿈은 그대로 둔다."""
+
+    lines = []
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        pieces, tail = _sentences(body)
+        lines.append("".join(_without_refusal(piece) for piece in pieces) + tail + line[len(body):])
+    return "".join(lines)
+
+
+def beside_refusal(text: str) -> str:
+    """보류 문구가 든 문장을 뺀 글. 근거 문장이 따로 있는지 볼 때 쓴다.
+
+    「제5조에 따르면 그 기준은 규정 문서에서 근거를 찾지 못했어요.」의 조 번호는 근거가 아니다.
+    """
+
+    kept = []
+    for line in text.splitlines():
+        pieces, _ = _sentences(line)
+        kept.append("".join(piece for piece in pieces if REFUSAL_PREFIX not in piece))
+    return "\n".join(kept)
+
+
+# 이보다 짧은 문장은 지침의 한 토막과 우연히 같을 수 있어 지우지 않는다(공백을 뺀 글자 수).
+MIN_ECHO_CHARS = 12
+
+
+def _squeezed(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def echo_source(messages: Sequence[dict]) -> str:
+    """모델에 보낸 글 가운데 답에 그대로 나오면 안 되는 지시문. 공백을 뺀 한 줄로 돌려준다.
+
+    시스템 지침의 첫 줄(이름 소개)과 사용자 글의 조문·질문 구획은 뺀다. 자기소개와 조문 인용은 정상 답이다.
+    """
+
+    rules = messages[0]["content"].split("\n", 1)[-1]
+    answer_format_line = messages[-1]["content"].rsplit("</질문>", 1)[-1]
+    return _squeezed(rules + "\n" + answer_format_line)
+
+
+def _is_echo(piece: str, source: str) -> bool:
+    core = _squeezed(piece).strip(".。!！*_\"'“”「」")
+    return len(core) >= MIN_ECHO_CHARS and REFUSAL_PREFIX not in piece and core in source
+
+
+def without_echo(text: str, source: str) -> str:
+    """지침 문장을 그대로 옮겨 적은 문장을 지운다. 지울 것이 없으면 원문 그대로 돌려준다.
+
+    모델은 보류 문구 뒤에 지침 규칙 4의 나머지를 따라 적었다(「…찾지 못했어요. 질문에 맞는 조문이 하나라도
+    있으면 그 조문으로 답하고, 답 끝에 이 문장을 붙이지 않습니다.」). 문구만 지우면 그 문장이 답으로 남는다.
+    보류 문구가 든 문장은 건드리지 않는다. 보류 판정이 따로 다룬다.
+    """
+
+    lines, changed = [], False
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        mark = _STRUCTURE_MARK.match(body).end() if _STRUCTURE_LINE.match(body) else 0
+        pieces, tail = _sentences(body[mark:])
+        kept = [piece for piece in pieces if not _is_echo(piece, source)]
+        if len(kept) == len(pieces):
+            lines.append(line)
+            continue
+        changed = True
+        if kept:
+            if kept[0] is not pieces[0]:
+                kept[0] = kept[0].lstrip()
+            lines.append(body[:mark] + "".join(kept) + tail + line[len(body):])
+    return "".join(lines).strip() if changed else text
+
+
+# 답 끝에 붙는 근거 줄의 표식. 이 자리부터 끝까지 자른다.
+BASIS_MARKS = ("근거:", "규정명:")
+# 줄 앞에 오는 서식 기호와 공백.
+_LINE_MARKS = " \t*#>_-"
+
+
+class ShownText:
+    """모델이 보낸 조각 가운데 화면에 바로 내도 되는 만큼만 돌려준다.
+
+    보류 문구가 시작될 수 있는 자리부터는 내보내지 않는다. 그 문구는 끝에서 지우거나 답 전체를 고정 보류
+    문구로 바꾸므로, 먼저 내보내면 화면에 떴다가 사라진다. 모델은 문구 뒤에 지침 문장을 따라 적기도 했다
+    (「…찾지 못했어요. 질문에 맞는 조문이 하나라도 있으면 …」). 붙든 글은 `events`가 끝에서 한 번에 정리한다.
+
+    「근거:」「규정명:」 표식도 같다. `_cut_markers`가 그 자리부터 끝까지 자르므로 내보내지 않는다.
+    줄 앞의 서식 기호(`- `, `**`)는 뒤따르는 글과 함께 낸다. 「**근거:**」 줄은 그 줄 처음부터 잘리기 때문이다.
+    """
+
+    def __init__(self, lang: str = "ko") -> None:
+        foreign = FOREIGN_REFUSALS.get(lang, "").rstrip(".。").lower()
+        self._phrases = (REFUSAL_PREFIX, *BASIS_MARKS, foreign) if foreign else (REFUSAL_PREFIX, *BASIS_MARKS)
+        self._text = ""
+        self._closed = False
+        self.shown = ""
+
+    def feed(self, piece: str) -> str:
+        if self._closed:
+            return ""
+        self._text += piece
+        low = self._text.lower()
+        if len(low) != len(self._text):  # 소문자로 바꾸면 길이가 달라지는 글자가 있으면 자리를 맞출 수 없다.
+            low = self._text
+        cut = len(low)
+        found = [position for position in (low.find(phrase) for phrase in self._phrases) if position >= 0]
+        if found:
+            cut, self._closed = min(found), True
+        else:
+            for phrase in self._phrases:
+                for size in range(min(len(phrase) - 1, len(low)), 0, -1):
+                    if low.endswith(phrase[:size]):
+                        cut = min(cut, len(low) - size)
+                        break
+        # 줄에 서식 기호만 있으면 그 줄은 아직 내지 않는다.
+        line_start = self._text.rfind("\n", 0, cut) + 1
+        if not self._text[line_start:cut].strip(_LINE_MARKS):
+            cut = line_start
+        # 끝의 공백은 다음 글과 함께 낸다. 문구 앞 공백은 문구와 함께 지워지므로 먼저 내면 끝에서 답을 통째로 바꾸게 된다.
+        while cut > len(self.shown) and self._text[cut - 1].isspace():
+            cut -= 1
+        out = self._text[len(self.shown):max(cut, len(self.shown))]
+        self.shown += out
+        return out
+
+
 def hold_foreign(answer: str, lang: str) -> str:
     """영어·중국어 보류 문구가 든 문장을 한국어 보류 문구로 바꾼다. 문구가 없거나 한국어 요청이면 원문 그대로다.
 
@@ -745,7 +899,7 @@ def finish_answer(answer: str, question: str) -> str:
     """합친 일반 답을 한 번 다듬는다. 바꿀 것이 없으면 원문 그대로 돌려준다.
 
     '다' 뒤 조 번호 앞에 마침표를 넣고, 질문에 없는 대학원의 근거 부족 문장과 보류 문구를
-    지운 뒤 앞 세 문장만 남긴다.
+    지운 뒤 앞 세 문장만 남긴다. 보류 문구는 문장 단위로 다룬다(`_without_refusal`).
     """
 
     text = _PERIOD_GAP.sub(lambda m: "다." + (m.group(1) or " "), answer)
@@ -755,7 +909,7 @@ def finish_answer(answer: str, question: str) -> str:
         if "대학원" not in question and "대학원" in piece and any(word in piece for word in _LACKING):
             continue
         if REFUSAL_PREFIX in piece:
-            piece = _REFUSAL.sub("", piece)
+            piece = _without_refusal(piece)
             if not piece.strip(" \t\n.。"):
                 continue
         kept.append(piece)
@@ -799,8 +953,10 @@ def finish_markdown(answer: str, question: str) -> str:
             continue
         if _STRUCTURE_LINE.match(body):
             if REFUSAL_PREFIX in body:
-                body = _REFUSAL.sub("", body)
-                changed = True
+                mark = _STRUCTURE_MARK.match(body).end()
+                cleaned = body[:mark] + _without_refusal(body[mark:])
+                changed = changed or cleaned != body
+                body = cleaned
             dropped = _unasked_graduate(body, question) or not _STRUCTURE_MARK.sub("", body, count=1).strip(" \t.。*|")
             if not dropped:
                 structures += 1
@@ -816,7 +972,7 @@ def finish_markdown(answer: str, question: str) -> str:
             if _unasked_graduate(piece, question):
                 continue
             if REFUSAL_PREFIX in piece:
-                piece = _REFUSAL.sub("", piece)
+                piece = _without_refusal(piece)
                 if not piece.strip(" \t.。"):
                     continue
             sentences += 1
@@ -842,13 +998,13 @@ def _cut_markers(answer: str, *, markdown: bool = False) -> str:
     서식 답은 「**근거:**」「- 근거:」처럼 표식 앞에 서식 기호만 있으면 그 줄 처음부터 자른다.
     """
 
-    markers = [position for position in (answer.find("근거:"), answer.find("규정명:")) if position >= 0]
+    markers = [position for position in (answer.find(mark) for mark in BASIS_MARKS) if position >= 0]
     if not markers:
         return answer
     cut = min(markers)
     if markdown:
         line_start = answer.rfind("\n", 0, cut) + 1
-        if not answer[line_start:cut].strip(" \t*#>_-"):
+        if not answer[line_start:cut].strip(_LINE_MARKS):
             cut = line_start
     if answer[:cut].strip():
         return answer[:cut].rstrip()
@@ -1075,6 +1231,7 @@ class AiChat:
         yield "meta", meta_event(result)
         sent_answer = False
         parts: list[str] = []
+        shown = ShownText(lang)
         guided = not result["answered"]
         done = {}
         try:
@@ -1089,27 +1246,33 @@ class AiChat:
                         continue
                     sent_answer = True
                     parts.append(text)
-                    yield "answer", {"text": text, "replace": False}
+                    text = shown.feed(text)
+                    if text:
+                        yield "answer", {"text": text, "replace": False}
             answer = "".join(parts)
             judgment = answer.strip()
             if not judgment:
                 raise AiUnavailable  # 빈 답이나 생각만 온 답
-            # 보류 문구로 시작하면 보류한다. 다른 자리에 있으면 문구만 지우고, 일반 답은
-            # 조 번호를 밝힌 근거 문장이, 안내 답은 글이 남지 않을 때 보류한다.
+            # 보류 문구로 시작하면 보류한다. 다른 자리에 있으면 문장 단위로 지우고(`_without_refusal`), 일반 답은
+            # 보류 문구가 없는 문장에 조 번호가, 안내 답은 글이 남지 않을 때 보류한다.
             refused = REFUSAL_PREFIX in answer
+            foreign = lang in FOREIGN_REFUSALS
+            # 지침 문장을 옮겨 적은 문장은 먼저 지운다. 보류 문구만 지우면 그 뒤에 따라 적은 지침이 답으로 남는다.
+            source = echo_source(build_messages(result, message, lang=lang, markdown=markdown))
             if guided:
-                final = _REFUSAL.sub("", answer).strip() if refused else answer
-                held = refused and (judgment.startswith(REFUSAL_PREFIX) or not final)
+                final = without_echo(answer, source)
+                if refused:
+                    final = strip_refusal(final).strip()
+                held = not final.strip() or (refused and judgment.startswith(REFUSAL_PREFIX))
             else:
                 # 영어·중국어 답은 그 언어의 보류 문구를 한국어 문구로 바꿔 같은 판정에 넣는다.
-                foreign = lang in FOREIGN_REFUSALS
-                judged = hold_foreign(answer, lang)
+                judged = without_echo(hold_foreign(answer, lang), source)
                 refused = REFUSAL_PREFIX in judged
                 if markdown:
                     final = finish_markdown(_cut_markers(judged, markdown=True), message)
                 else:
                     final = finish_answer(_cut_markers(judged), message)
-                evidence = (_FOREIGN_EVIDENCE if foreign else _EVIDENCE).search(final)
+                evidence = (_FOREIGN_EVIDENCE if foreign else _EVIDENCE).search(beside_refusal(final))
                 held = not final.strip() or (refused and (judged.strip().startswith(REFUSAL_PREFIX) or not evidence))
                 # 영어·중국어 답에 조 번호가 하나도 없으면 근거를 대지 못한 답이다. 모델이 보류 문구를
                 # 제 말로 바꿔 써도 조문 상자를 붙이지 않게 보류한다. 한국어 답의 판정은 그대로다.
@@ -1118,7 +1281,11 @@ class AiChat:
                 yield "answer", {"text": refusal_text(lang), "replace": True}
                 done["answered"] = False
             else:
-                if final != answer:
+                # 붙들어 둔 끝부분은 이어 붙이고, 화면에 나간 글과 달라졌으면 통째로 바꾼다.
+                if final.startswith(shown.shown):
+                    if final != shown.shown:
+                        yield "answer", {"text": final[len(shown.shown):], "replace": False}
+                else:
                     yield "answer", {"text": final, "replace": True}
                 if guided:
                     done.update(answered=False, guided=True)
