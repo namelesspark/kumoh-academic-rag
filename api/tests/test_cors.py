@@ -26,6 +26,8 @@ HEALTH = "/api/v1/health"
 STREAM = "/api/v1/chat/stream"
 CHAT = "/api/v1/chat"
 ALLOWED = "https://aio-app.example.invalid"
+# 아이폰 앱 껍데기(Capacitor)가 보내는 출처. 안드로이드 앱 껍데기는 `https://localhost`를 보낸다.
+IPHONE_APP = "capacitor://localhost"
 OTHER = "https://stranger.example.invalid"
 ALLOW_ORIGIN = "access-control-allow-origin"
 ALLOW_CREDENTIALS = "access-control-allow-credentials"
@@ -87,7 +89,7 @@ def stream_with_origin(app, origin: str, json_body: dict) -> tuple[int, dict, st
 
 class OriginSettingTests(unittest.TestCase):
     def test_missing_or_blank_setting_uses_defaults(self):
-        self.assertEqual(DEFAULT_CORS_ORIGINS, ("https://localhost", "http://127.0.0.1:5173"))
+        self.assertEqual(DEFAULT_CORS_ORIGINS, ("https://localhost", IPHONE_APP, "http://127.0.0.1:5173"))
         for environ in ({}, {CORS_ENV: ""}, {CORS_ENV: "  "}, {CORS_ENV: " , ,"}):
             with self.subTest(environ=environ):
                 self.assertEqual(cors_origins_from_environ(environ), DEFAULT_CORS_ORIGINS)
@@ -100,6 +102,9 @@ class OriginSettingTests(unittest.TestCase):
         )
         self.assertEqual(
             cors_origins_from_environ({CORS_ENV: "http://[::1]:8080"}), ("http://[::1]:8080",)
+        )
+        self.assertEqual(
+            cors_origins_from_environ({CORS_ENV: f"{ALLOWED},{IPHONE_APP}"}), (ALLOWED, IPHONE_APP)
         )
 
     def test_bad_origins_stop_with_setting_name_and_reason_only(self):
@@ -119,6 +124,13 @@ class OriginSettingTests(unittest.TestCase):
             "HTTPS://aio-app.example.invalid",
             "https://aio-app.example.invalid:port",
             "https://aio-app.example.invalid:",
+            # 아이폰 앱 출처도 같은 모양 검사를 받고, 다른 앞머리는 받지 않는다.
+            "capacitor://",
+            f"{IPHONE_APP}/",
+            "CAPACITOR://localhost",
+            "capacitor:localhost",
+            "ionic://localhost",
+            "file://localhost",
         )
         for value in bad:
             with self.subTest(value=value):
@@ -129,7 +141,7 @@ class OriginSettingTests(unittest.TestCase):
                 self.assertNotIn("example.invalid", message)
 
     def test_install_rejects_bad_origin_given_directly(self):
-        for origins in (("*",), ("https://localhost/",)):
+        for origins in (("*",), ("https://localhost/",), (f"{IPHONE_APP}/",), ("ionic://localhost",)):
             with self.subTest(origins=origins), self.assertRaises(ValueError):
                 install_cors(FastAPI(), origins)
 
@@ -156,6 +168,7 @@ class CorsResponseTests(unittest.TestCase):
         cases = (
             (self.configured_app, ALLOWED),
             (self.default_serve_app, "https://localhost"),
+            (self.default_serve_app, IPHONE_APP),
             (self.default_serve_app, "http://127.0.0.1:5173"),
         )
         for application, origin in cases:
@@ -171,8 +184,11 @@ class CorsResponseTests(unittest.TestCase):
             (self.configured_app, OTHER),
             # 설정 값을 넣으면 기본 출처 대신 적은 출처만 허용한다.
             (self.configured_app, "https://localhost"),
+            (self.configured_app, IPHONE_APP),
             (self.default_serve_app, OTHER),
             (self.default_serve_app, "https://localhost/"),
+            (self.default_serve_app, f"{IPHONE_APP}/"),
+            (self.default_serve_app, "capacitor://stranger.example.invalid"),
         )
         for application, origin in cases:
             with self.subTest(origin=origin):
@@ -191,6 +207,23 @@ class CorsResponseTests(unittest.TestCase):
                 self.assertEqual(parse_events(text)[-1][0], "done")
                 self.assertEqual(headers.get(ALLOW_ORIGIN), expected)
                 self.assertNotIn(ALLOW_CREDENTIALS, headers)
+
+    def test_iphone_app_origin_passes_preflight_and_stream_by_default(self):
+        # 아이폰 앱은 질문을 보내기 전에 사전 요청(OPTIONS)을 먼저 보낸다. 여기서 막히면 답변을 받지 못한다.
+        for path_method in ("GET", "POST"):
+            with self.subTest(method=path_method):
+                response = self.preflight(self.default_serve_app, IPHONE_APP, path_method)
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get(ALLOW_ORIGIN), IPHONE_APP)
+                self.assertNotIn(ALLOW_CREDENTIALS, response.headers)
+        status, headers, text = stream_with_origin(self.default_serve_app, IPHONE_APP, {"message": "얼룩말 풍금"})
+        self.assertEqual(status, 200)
+        self.assertTrue(headers["content-type"].startswith("text/event-stream"))
+        self.assertEqual(parse_events(text)[-1][0], "done")
+        self.assertEqual(headers.get(ALLOW_ORIGIN), IPHONE_APP)
+        self.assertNotIn(ALLOW_CREDENTIALS, headers)
+        # 설정 값을 넣어 기본 출처를 바꾼 서버는 아이폰 앱을 따로 적어야 받는다.
+        self.assertEqual(self.preflight(self.configured_app, IPHONE_APP, "POST").status, 400)
 
     def test_preflight_allows_only_get_post_and_content_type(self):
         for method in ("GET", "POST"):
