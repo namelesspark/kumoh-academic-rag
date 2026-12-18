@@ -250,17 +250,27 @@ class EventTests(unittest.TestCase):
         self.assertNotEqual(plain, NUMBERED_ANSWER)
         self.assertEqual(run_without_sockets(chat.complete(RESULT, QUESTION, "fast"))["answer"], plain)
 
-    def test_basis_line_and_trailing_refusal_are_removed_once_before_done(self):
-        for tail in ("\n\n**근거:** 가상 구름 도서관 규정 제3조", f"\n\n{ai_chat.REFUSAL_PREFIX}."):
-            with self.subTest(tail=tail):
-                chat = AiChat(SETTINGS, transport=FakeTransport([chunks(LIST_ANSWER + tail)]))
-                events = collect(chat, markdown=True)
-                replacements = [data for name, data in events if name == "answer" and data["replace"]]
-                self.assertEqual(replacements, [{"text": LIST_ANSWER, "replace": True}])
-                self.assertEqual(events[-2], ("answer", replacements[0]))
-                self.assertEqual(events[-1][0], "done")
-                self.assertNotIn("answered", events[-1][1])
-                self.assertEqual(run_without_sockets(chat.complete(RESULT, QUESTION, "fast", markdown=True))["answer"], LIST_ANSWER)
+    def test_basis_line_is_never_sent_so_nothing_is_replaced(self):
+        # 근거 줄은 서식 기호(**)까지 화면에 나간 적이 없으므로 답을 바꿔 보낼 것도 없다.
+        chat = AiChat(SETTINGS, transport=FakeTransport([chunks(LIST_ANSWER + "\n\n**근거:** 가상 구름 도서관 규정 제3조")]))
+        events = collect(chat, markdown=True)
+        sent = [data for name, data in events if name == "answer"]
+        self.assertEqual([data for data in sent if data["replace"]], [])
+        self.assertEqual("".join(data["text"] for data in sent), LIST_ANSWER)
+        self.assertEqual(events[-1][0], "done")
+        self.assertNotIn("answered", events[-1][1])
+        self.assertEqual(run_without_sockets(chat.complete(RESULT, QUESTION, "fast", markdown=True))["answer"], LIST_ANSWER)
+
+    def test_trailing_refusal_is_never_sent_so_nothing_is_replaced(self):
+        # 끝에 붙은 보류 문구는 화면에 나간 적이 없으므로 답을 바꿔 보낼 것도 없다.
+        chat = AiChat(SETTINGS, transport=FakeTransport([chunks(LIST_ANSWER + f"\n\n{ai_chat.REFUSAL_PREFIX}.")]))
+        events = collect(chat, markdown=True)
+        sent = [data for name, data in events if name == "answer"]
+        self.assertEqual([data for data in sent if data["replace"]], [])
+        self.assertEqual("".join(data["text"] for data in sent), LIST_ANSWER)
+        self.assertEqual(events[-1][0], "done")
+        self.assertNotIn("answered", events[-1][1])
+        self.assertEqual(run_without_sockets(chat.complete(RESULT, QUESTION, "fast", markdown=True))["answer"], LIST_ANSWER)
 
     def test_answer_that_starts_with_refusal_or_keeps_no_article_number_is_held(self):
         for answer in (

@@ -488,9 +488,10 @@ class AnswerCleanupTests(unittest.TestCase):
                 transport = FakeTransport([sse(*(delta(content=part) for part in parts))])
                 chat = AiChat(SETTINGS, transport=transport)
                 events = collect(chat)
-                replacements = [data for name, data in events if name == "answer" and data["replace"]]
-                self.assertEqual(replacements, [{"text": expected, "replace": True}])
-                self.assertEqual(events[-2], ("answer", replacements[0]))
+                sent = [data for name, data in events if name == "answer"]
+                # 표식부터는 화면에 나간 적이 없으므로 바꿔 보낼 것이 없다.
+                self.assertEqual([data for data in sent if data["replace"]], [])
+                self.assertEqual("".join(data["text"] for data in sent), expected)
                 self.assertEqual(events[-1][0], "done")
                 self.assertEqual(answer_text(events), expected)
                 self.assertEqual(events[0][1]["citations"][0]["snippet"], ARTICLE)

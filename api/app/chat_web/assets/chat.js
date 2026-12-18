@@ -1195,7 +1195,7 @@ function renderActiveConversation() {
   transcript.replaceChildren(...(activeConversation?.turns || []));
   localizeReplyAuthors();
   for (const turn of activeConversation?.turns || []) turn.updateActions?.();
-  scrollToLatest();
+  scrollToLatest(true);
 }
 function openConversation(record) {
   if (!conversations.includes(record)) return;
@@ -2260,9 +2260,26 @@ async function runPhotoRequest(record, message, work) {
   }
 }
 
-function scrollToLatest() {
-  transcript.scrollTop = transcript.scrollHeight;
+// 대화 칸을 마지막 차례에 맞춘다. 차례가 칸에 다 들어오면 맨 아래에 붙이고, 칸보다 길면 그 차례의 질문을 칸 맨 위에 둔다.
+// 맨 아래로만 내리면 근거 조문이 긴 답에서 질문과 답의 첫 줄이 화면 위로 밀려났다.
+// 학생이 직접 옮긴 자리는 건드리지 않는다. 새 질문을 보내거나 대화를 열 때만(force) 다시 맞춘다.
+function scrollToLatest(force = false) {
+  const bottom = Math.max(0, transcript.scrollHeight - transcript.clientHeight);
+  const now = transcript.scrollTop;
+  // 글이 줄어 브라우저가 당겨 올린 자리(bottom)는 학생이 옮긴 것이 아니다.
+  if (!force && followedScrollTop !== null && Math.abs(now - Math.min(followedScrollTop, bottom)) > 2) return;
+  const turn = transcript.lastElementChild;
+  let target = bottom;
+  if (turn) {
+    const gap = parseFloat(globalThis.getComputedStyle?.(transcript).paddingTop) || 0;
+    const top = turn.getBoundingClientRect().top - transcript.getBoundingClientRect().top + now - gap;
+    target = Math.max(0, Math.min(bottom, Math.round(top)));
+  }
+  transcript.scrollTop = target;
+  followedScrollTop = transcript.scrollTop;
 }
+// scrollToLatest가 마지막으로 맞춘 자리. 지금 자리가 이 값과 다르면 학생이 옮긴 것이다.
+let followedScrollTop = null;
 
 function isSafeSourceUrl(value) {
   const prefix = "https://";
@@ -4073,7 +4090,7 @@ composer.addEventListener("submit", event => {
   renderConversations();
   input.value = "";
   photoNote.textContent = "";
-  scrollToLatest();
+  scrollToLatest(true);
   if (!file) {
     void ask(question, reply, record);
     return;
