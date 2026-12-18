@@ -1,0 +1,229 @@
+// 관련 공지 묶음(related-notices.js) 검사. 공지 제목·부서·주소는 모두 이 검사를 위해 지어낸 것이다.
+// 대화 흐름 안에서의 동작(이어 묻기, 저장, 수정, 정지)은 chat_versions.test.mjs가 본다.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { runInNewContext } from "node:vm";
+
+const asset = name => readFileSync(new URL(`../../app/chat_web/assets/${name}`, import.meta.url), "utf8");
+const script = asset("related-notices.js"), chat = asset("chat.js"), css = asset("chat.css");
+const index = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
+const ADDRESS = "/api/v1/notices/related";
+
+const notice = (number, changes = {}) => ({
+  id: `academic-${number}`, title: `가상 공지 ${number}`,
+  url: `https://www.kumoh.ac.kr/ko/sub06_01_01_01.do?mode=view&articleNo=${number}`,
+  board: "학사안내", writer: "가상 학사팀", posted_on: "2099-01-04", ...changes,
+});
+const kept = (number, changes = {}) => { const { id, ...rest } = notice(number, changes); return rest; };
+const plain = value => JSON.parse(JSON.stringify(value));
+
+// 묶음을 새 화면에 싣는다. 받은 요청을 적어 두고, respond가 돌려주는 값을 서버 답으로 쓴다.
+function load(respond = () => ({ ok: true, json: async () => ({ status: "ok", notices: [] }) }), extra = {}) {
+  const requests = [];
+  const context = {
+    URL, AbortSignal, AbortController,
+    fetch: async (path, options) => { requests.push({ path, options }); return respond(path, options); },
+    ...extra,
+  };
+  runInNewContext(script, context);
+  return { notices: context.RelatedNotices, requests };
+}
+
+class El {
+  constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; this.className = ""; this.text = ""; }
+  get textContent() { return this.text + this.children.map(child => child.textContent).join(""); }
+  set textContent(value) { this.text = String(value); }
+  append(...nodes) { this.children.push(...nodes); }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  all(tag) { return this.children.flatMap(child => [...(child.tag === tag ? [child] : []), ...child.all(tag)]); }
+}
+const doc = { createElement: tag => new El(tag) };
+
+test("학교 공지 주소이고 모양이 맞는 항목만, 정해 둔 다섯 값으로 셋까지 남긴다", () => {
+  const { notices } = load();
+  assert.deepEqual(plain(notices.clean([notice(1), notice(2), notice(3), notice(4)])), [kept(1), kept(2), kept(3)]);
+  assert.deepEqual(plain(notices.clean([notice(1, { title: "  가상 앞뒤 공백  ", extra: "가상 덤", body: "가상 본문" })])),
+    [kept(1, { title: "가상 앞뒤 공백" })]);
+  // 게시판과 부서가 없어도 제목·주소·날짜가 맞으면 남기고, 빈 글자로 둔다.
+  assert.deepEqual(plain(notices.clean([notice(1, { board: undefined, writer: 7 })])), [kept(1, { board: "", writer: "" })]);
+  assert.equal(notices.clean([notice(1, { title: "가".repeat(500) })])[0].title.length, 200);
+  for (const value of [undefined, null, "가상", 7, {}, { 0: notice(1), length: 1 }]) assert.deepEqual(plain(notices.clean(value)), []);
+});
+
+test("학교 사이트가 아니거나 다르게 읽힐 수 있는 주소, 날짜·제목이 틀린 항목은 버린다", () => {
+  const { notices } = load();
+  const bad = [
+    null, "가상", 7, [],
+    notice(1, { title: "" }), notice(1, { title: "   " }), notice(1, { title: 7 }),
+    notice(1, { posted_on: "2099-1-4" }), notice(1, { posted_on: "어제" }), notice(1, { posted_on: 20990104 }),
+    ...[
+      "http://www.kumoh.ac.kr/ko/a.do", "https://kumoh.ac.kr/ko/a.do", "https://www.kumoh.ac.kr.example.invalid/a.do",
+      "https://www.kumoh.ac.kr@example.invalid/a.do", "https://www.kumoh.ac.kr:8443/a.do", "https://example.invalid/https://www.kumoh.ac.kr/",
+      "https://www.kumoh.ac.kr/ko/a.do 가상", "https://www.kumoh.ac.kr/ko/a\n.do", "https://www.kumoh.ac.kr/\\example.invalid",
+      "HTTPS://WWW.KUMOH.AC.KR/ko/a.do", "javascript:alert(1)", "//www.kumoh.ac.kr/ko/a.do", "", null, undefined, 7,
+    ].map(url => notice(1, { url })),
+  ];
+  for (const item of bad) assert.deepEqual(plain(notices.clean([item])), [], JSON.stringify(item));
+  assert.deepEqual(plain(notices.clean([...bad, notice(9)])), [kept(9)]);
+});
+
+test("질문은 본문(JSON)에만 싣고 받은 목록은 같은 검사를 거친다", async () => {
+  const page = load(() => ({ ok: true, json: async () => ({ status: "ok", fetched_at: "2099-01-01T03:00:00Z",
+    notices: [notice(1), notice(2, { url: "https://example.invalid/a" })] }) }));
+  assert.deepEqual(plain(await page.notices.find("  가상 휴학 질문  ")), [kept(1)]);
+  assert.equal(page.requests.length, 1);
+  const [{ path, options }] = page.requests;
+  assert.equal(path, ADDRESS);
+  assert.equal(path.includes("?"), false);
+  assert.equal(options.method, "POST");
+  assert.deepEqual(plain(options.headers), { "Content-Type": "application/json" });
+  assert.deepEqual(JSON.parse(options.body), { question: "가상 휴학 질문" });
+  // 이전 목록(stale)도 보여 준다. 목록이 없다는 답(unavailable)과 모르는 상태는 비운다.
+  for (const [status, count] of [["ok", 1], ["stale", 1], ["unavailable", 0], ["fresh", 0], [undefined, 0]]) {
+    const other = load(() => ({ ok: true, json: async () => ({ status, notices: [notice(1)] }) }));
+    assert.equal((await other.notices.find("가상 질문")).length, count, String(status));
+  }
+});
+
+test("긴 질문은 앞의 500자만 보내고, 빈 질문과 학번처럼 보이는 숫자가 든 질문은 보내지 않는다", async () => {
+  const page = load();
+  await page.notices.find("가".repeat(700));
+  assert.equal(JSON.parse(page.requests[0].options.body).question.length, 500);
+  for (const question of ["", "   ", null, undefined, 7, "가상 20990002 질문", "학번 2099000212 휴학"]) {
+    assert.deepEqual(plain(await page.notices.find(question)), [], String(question));
+  }
+  assert.equal(page.requests.length, 1);
+  // 일곱 자리 이하나 열한 자리 이상의 숫자, 연도는 보낸다(대화 저장과 같은 기준).
+  await page.notices.find("가상 2099학년도 1학기 휴학");
+  assert.equal(page.requests.length, 2);
+});
+
+test("요청이 실패하거나 답의 모양이 다르면 빈 목록으로 끝나고 오류를 던지지 않는다", async () => {
+  const responses = [
+    () => { throw new TypeError("가상 연결 실패"); },
+    () => Promise.reject(new DOMException("가상 시간 초과", "TimeoutError")),
+    () => ({ ok: false, status: 500, json: async () => ({ status: "ok", notices: [notice(1)] }) }),
+    () => ({ ok: true, json: async () => { throw new SyntaxError("가상 깨진 본문"); } }),
+    () => ({ ok: true, json: async () => null }),
+    () => ({ ok: true, json: async () => [notice(1)] }),
+    () => ({ ok: true, json: async () => ({ status: "ok" }) }),
+    () => ({ ok: true, json: async () => ({ status: "ok", notices: "가상" }) }),
+    () => ({}),
+  ];
+  for (const [position, respond] of responses.entries()) {
+    assert.deepEqual(plain(await load(respond).notices.find("가상 질문")), [], String(position));
+  }
+  // 요청 함수가 없는 화면에서도 던지지 않는다.
+  assert.deepEqual(plain(await load(undefined, { fetch: undefined }).notices.find("가상 질문")), []);
+});
+
+test("정지 신호와 4초 시간 제한을 함께 걸고, 묶는 함수가 없으면 있는 쪽 하나만 건다", async () => {
+  const page = load();
+  const stop = new AbortController();
+  await page.notices.find("가상 질문", stop.signal);
+  const { signal } = page.requests[0].options;
+  assert.equal(signal.aborted, false);
+  stop.abort();
+  assert.equal(signal.aborted, true);
+
+  const waits = [];
+  const timed = { aborted: false };
+  const old = load(undefined, { AbortSignal: { timeout: ms => { waits.push(ms); return timed; } } });
+  await old.notices.find("가상 질문");
+  await old.notices.find("가상 질문", stop.signal);
+  assert.deepEqual(waits, [4000, 4000]);
+  assert.equal(old.requests[0].options.signal, timed);
+  assert.equal(old.requests[1].options.signal, stop.signal);
+  const bare = load(undefined, { AbortSignal: undefined });
+  await bare.notices.find("가상 질문");
+  assert.equal(bare.requests[0].options.signal, undefined);
+});
+
+test("공지 칸은 제목 링크와 게시판·부서·날짜를 요소로만 만들고, 링크는 새 탭에서 연다", () => {
+  const { notices } = load();
+  const block = notices.block([notice(1, { title: "가상 <b>굵은</b> 공지" }), notice(2)], doc);
+  assert.equal(block.tag, "section");
+  assert.equal(block.className, "related-notices");
+  assert.deepEqual(block.children.map(child => child.tag), ["h3", "ul"]);
+  assert.equal(block.children[0].textContent, "관련 공지");
+  const items = block.all("li");
+  assert.equal(items.length, 2);
+  const [link, facts] = items[0].children;
+  assert.equal(link.tag, "a");
+  assert.equal(link.className, "source-link notice-link");
+  assert.deepEqual([link.attributes.href, link.target, link.rel], [notice(1).url, "_blank", "noopener noreferrer"]);
+  // 제목에 태그가 섞여 있어도 글자로만 보인다. 낭독기에는 학교 공지이고 새 탭에서 열린다는 말이 덧붙는다.
+  assert.deepEqual(link.children.map(child => [child.tag, child.className, child.textContent]),
+    [["span", "", "가상 <b>굵은</b> 공지"], ["span", "sr-only", " (학교 공지, 새 탭에서 열림)"]]);
+  assert.equal(link.children[0].attributes.lang, undefined);
+  assert.equal(facts.className, "notice-facts");
+  assert.deepEqual(facts.children.map(child => [child.tag, child.textContent]), [["span", "학사안내"], ["span", "가상 학사팀"], ["time", "2099-01-04"]]);
+  assert.equal(facts.children[2].attributes.datetime, "2099-01-04");
+  assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(/);
+});
+
+test("받은 목록을 그대로 넘겨도 쓸 수 없는 항목은 그리지 않고, 게시판·부서가 비면 날짜만 보인다", () => {
+  const { notices } = load();
+  const block = notices.block([notice(1, { url: "https://example.invalid/a" }), notice(2, { board: "", writer: "" })], doc);
+  const items = block.all("li");
+  assert.equal(items.length, 1);
+  assert.deepEqual(items[0].children[1].children.map(child => child.tag), ["time"]);
+});
+
+test("다른 언어 화면에서는 문구와 게시판 이름만 옮기고, 학교가 쓴 제목과 부서에는 한국어 표시를 붙인다", () => {
+  const { notices } = load();
+  const words = { "관련 공지": "Related notices", "학교 공지": "School notice", "학사안내": "Academic notices",
+    " ({context}, 새 탭에서 열림)": " ({context}, opens in a new tab)" };
+  const block = notices.block([notice(1)], doc, { say: source => words[source] ?? source, lang: "en" });
+  assert.equal(block.children[0].textContent, "Related notices");
+  const [link, facts] = block.all("li")[0].children;
+  assert.deepEqual(link.children.map(child => [child.textContent, child.attributes.lang]),
+    [["가상 공지 1", "ko"], [" (School notice, opens in a new tab)", undefined]]);
+  assert.deepEqual(facts.children.map(child => [child.textContent, child.attributes.lang]),
+    [["Academic notices", undefined], ["가상 학사팀", "ko"], ["2099-01-04", undefined]]);
+});
+
+test("화면 문구와 세 게시판 이름은 영어·중국어 사전에 있다", () => {
+  const context = { window: {} };
+  runInNewContext(chat.slice(0, chat.indexOf("function trimConversations(")) + "\nglobalThis.words = uiText;", context);
+  for (const lang of ["en", "zh"]) {
+    for (const source of ["관련 공지", "학교 공지", "학사안내", "행사안내", "일반소식", " ({context}, 새 탭에서 열림)"]) {
+      assert.ok(Object.hasOwn(context.words[lang], source), `${lang} ${source}`);
+      assert.notEqual(context.words[lang][source], source);
+    }
+  }
+});
+
+test("화면은 이 묶음을 chat.js보다 먼저 받고, chat.js는 묶음이 없어도 멈추지 않게 부른다", () => {
+  const tag = '<script src="/chat-assets/related-notices.js" defer></script>';
+  assert.equal(index.split(tag).length, 2);
+  assert.ok(index.indexOf(tag) < index.indexOf('<script src="/chat-assets/chat.js" defer></script>'));
+  // 묶음을 찾을 때는 늘 「있으면」으로 부른다. 곧바로 부르는 곳은 공지를 이미 받은 뒤에만 쓰는 noticeBlock 하나다.
+  const uses = chat.match(/globalThis\.RelatedNotices\??\.\w+/g);
+  assert.deepEqual(uses.sort(), ["globalThis.RelatedNotices.block", "globalThis.RelatedNotices?.clean", "globalThis.RelatedNotices?.clean",
+    "globalThis.RelatedNotices?.find"]);
+  // 공지 요청은 이 묶음만 보낸다. chat.js는 그 주소를 모른다.
+  assert.equal(chat.includes(ADDRESS), false);
+  assert.equal(script.split(`"${ADDRESS}"`).length, 2);
+});
+
+test("공지 칸은 근거 상자와 같은 오목한 면이되 왼쪽 띠가 없고, 제목 링크의 누름 영역은 44px 이상이다", () => {
+  const rule = selector => {
+    const found = css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`));
+    assert.ok(found, selector);
+    return found[1];
+  };
+  const box = rule(".related-notices");
+  assert.match(box, /background: var\(--relief-surface\);/);
+  assert.match(box, /box-shadow: var\(--deboss\);/);
+  assert.match(box, /border: 1px solid var\(--content-line\);/);
+  assert.match(box, /max-width: 670px;/);
+  assert.doesNotMatch(box, /border-inline-start/);
+  const link = rule(".related-notices .notice-link");
+  assert.match(link, /min-height: 44px;/);
+  assert.match(link, /word-break: keep-all;/);
+  assert.match(link, /overflow-wrap: anywhere;/);
+  assert.match(rule(".related-notices ul"), /list-style: none;/);
+  assert.match(rule(".related-notices .notice-facts"), /color: var\(--muted\);/);
+});

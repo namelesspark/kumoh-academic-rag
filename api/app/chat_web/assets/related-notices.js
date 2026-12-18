@@ -1,0 +1,108 @@
+// 관련 공지 묶음(저장소 소유자 요청, 2026-12-19: 공지 찾아 주기 1단계).
+// 학교 공지 게시판에서 질문과 제목이 맞는 글을 받아, 답 아래에 제목·게시판·부서·날짜와 학교 사이트 링크로 보여 준다.
+// 공지는 답의 근거가 아니다. 서버는 공지의 제목만 가지고 있고(본문은 없다), 답을 쓰는 모델에게 공지를 주지도 않는다.
+// 그래서 근거 상자(chat.js의 citationCard)와 따로 그리고, 본문은 학교 사이트에서 읽게 한다.
+// - RelatedNotices.find(질문, 정지 신호): POST /api/v1/notices/related. 실패하거나 늦으면 빈 목록이다.
+// - RelatedNotices.clean(목록): 학교 공지 주소이고 모양이 맞는 항목만 셋까지 남긴다. 받을 때와 저장한 대화를 읽을 때 쓴다.
+// - RelatedNotices.block(목록, document, { say, lang }): 공지 칸 요소를 만든다. say는 화면 언어로 옮기는 함수다.
+// chat.js는 이 묶음이 있을 때만 공지를 찾는다. 이 파일을 받지 못하면 지금까지처럼 답만 보인다.
+(function (root) {
+  "use strict";
+
+  const SCHOOL = "https://www.kumoh.ac.kr/";
+  const MAX_NOTICES = 3, MAX_QUESTION = 500, WAIT_MS = 4000;
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+  // 학번처럼 보이는 긴 숫자. 이런 숫자가 든 질문은 대화 기록에도 남기지 않으므로(chat.js) 여기서도 보내지 않는다.
+  const LONG_NUMBER = /\b\d{8,10}\b/;
+
+  // 학교 사이트의 https 주소만 링크로 만든다. 공백·제어 문자, 계정 정보, 다른 호스트로 읽히는 주소는 버린다.
+  function schoolUrl(value) {
+    if (typeof value !== "string" || !value.startsWith(SCHOOL) || /[\p{Z}\p{C}\\]/u.test(value)) return false;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && url.hostname === "www.kumoh.ac.kr" && !url.username && !url.password && !url.port;
+    } catch {
+      return false;
+    }
+  }
+
+  function text(value, size) {
+    return typeof value === "string" ? value.trim().slice(0, size) : "";
+  }
+
+  function clean(value) {
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter(notice => notice && text(notice.title, 200) && schoolUrl(notice.url) &&
+        typeof notice.posted_on === "string" && DAY.test(notice.posted_on))
+      .slice(0, MAX_NOTICES)
+      .map(notice => ({
+        title: text(notice.title, 200), url: notice.url, board: text(notice.board, 40),
+        writer: text(notice.writer, 60), posted_on: notice.posted_on,
+      }));
+  }
+
+  // 정지 신호와 시간 제한을 함께 건다. 묶는 함수가 없는 브라우저에서는 있는 쪽 하나만 건다.
+  function waitSignal(stop) {
+    const timeout = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(WAIT_MS) : null;
+    if (stop && timeout && typeof AbortSignal.any === "function") return AbortSignal.any([stop, timeout]);
+    return stop || timeout || undefined;
+  }
+
+  // 질문은 주소가 아니라 본문에 싣는다(주소는 접속 기록에 남는다). 어떤 실패든 빈 목록으로 끝난다.
+  async function find(question, stop = null) {
+    const asked = text(question, MAX_QUESTION);
+    if (!asked || LONG_NUMBER.test(asked)) return [];
+    try {
+      const response = await root.fetch("/api/v1/notices/related", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: asked }), signal: waitSignal(stop),
+      });
+      if (!response.ok) return [];
+      const result = await response.json();
+      return result && (result.status === "ok" || result.status === "stale") ? clean(result.notices) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function block(notices, doc, { say = source => source, lang = "ko" } = {}) {
+    const make = (tag, className, content) => {
+      const node = doc.createElement(tag);
+      if (className) node.className = className;
+      if (content) node.textContent = content;
+      return node;
+    };
+    // 제목과 부서 이름은 학교가 쓴 글이라 번역하지 않는다. 한국어가 아닌 화면에서는 한국어 표시를 붙여 낭독기가 맞게 읽게 한다.
+    const korean = node => {
+      if (lang !== "ko") node.setAttribute("lang", "ko");
+      return node;
+    };
+    const section = make("section", "related-notices");
+    const list = make("ul");
+    for (const notice of clean(notices)) {
+      const link = make("a", "source-link notice-link");
+      link.setAttribute("href", notice.url);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      const context = say(" ({context}, 새 탭에서 열림)").replace("{context}", say("학교 공지"));
+      link.append(korean(make("span", null, notice.title)), make("span", "sr-only", context));
+
+      const facts = make("p", "notice-facts");
+      if (notice.board) facts.append(make("span", null, say(notice.board)));
+      if (notice.writer) facts.append(korean(make("span", null, notice.writer)));
+      const posted = make("time", null, notice.posted_on);
+      posted.setAttribute("datetime", notice.posted_on);
+      facts.append(posted);
+
+      const item = make("li");
+      item.append(link, facts);
+      list.append(item);
+    }
+    section.append(make("h3", null, say("관련 공지")), list);
+    return section;
+  }
+
+  root.RelatedNotices = { clean, find, block };
+})(typeof globalThis !== "undefined" ? globalThis : this);

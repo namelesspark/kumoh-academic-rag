@@ -256,6 +256,10 @@ const uiText = {
     "공식 원문 보기": "View the official original",
     " ({context}, 새 탭에서 열림)": " ({context}, opens in a new tab)",
     "원문(한국어)": "Original (Korean)",
+    "관련 공지": "Related notices",
+    "학사안내": "Academic notices",
+    "행사안내": "Events",
+    "일반소식": "General news",
     "아이오가 생각하는 중": "AIO is thinking",
     "모델이 쓴 원문, 영어일 수 있음": "The model's own words, may be in English",
     "아이오가 {seconds}초 동안 생각함": "AIO thought for {seconds}s",
@@ -575,6 +579,10 @@ const uiText = {
     "공식 원문 보기": "查看官方原文",
     " ({context}, 새 탭에서 열림)": "（{context}，在新标签页打开）",
     "원문(한국어)": "原文（韩语）",
+    "관련 공지": "相关公告",
+    "학사안내": "学士公告",
+    "행사안내": "活动公告",
+    "일반소식": "一般消息",
     "아이오가 생각하는 중": "AIO 正在思考",
     "모델이 쓴 원문, 영어일 수 있음": "模型原文，可能是英文",
     "아이오가 {seconds}초 동안 생각함": "AIO 思考了 {seconds} 秒",
@@ -772,7 +780,10 @@ function trimConversations(records) {
 function cleanChatMessage(message) {
   if (!message || message.photo || !["question", "answer"].includes(message.role) ||
       typeof message.text !== "string" || /\b\d{8,10}\b/.test(message.text)) return null;
+  // 답에 붙은 관련 공지는 학교 공지 주소이고 모양이 맞는 것만 남긴다(related-notices.js). 그 묶음이 없으면 남기지 않는다.
+  const notices = message.role === "answer" ? globalThis.RelatedNotices?.clean(message.notices) ?? [] : [];
   return { role: message.role, text: message.text, time: Number(message.time) || 0,
+    ...(notices.length ? { notices } : {}),
     ...(message.role === "answer" && message.answered === false ? { answered: false } : {}),
     ...(message.role === "answer" && message.answered === false && message.guided === true ? { guided: true } : {}),
     ...(message.role === "answer" && cleanUnderstood(message.understood) ? { understood: cleanUnderstood(message.understood) } : {}),
@@ -2320,6 +2331,17 @@ function citationCard(citation) {
   return card;
 }
 
+// 관련 공지 칸(related-notices.js)은 답 글 바로 아래, 근거 상자 위에 둔다. 공지는 답의 근거가 아니라서 근거 상자와 따로 그린다.
+// 근거 상자가 먼저 그려진 뒤에 공지를 받았으면 그 앞에 끼운다.
+function noticeBlock(notices) {
+  return globalThis.RelatedNotices.block(notices, document, { say: t, lang: uiLang });
+}
+function placeNotices(reply, notices) {
+  const evidence = Array.from(reply.children).find(child => child.classList?.contains("evidence"));
+  if (evidence) reply.insertBefore(noticeBlock(notices), evidence);
+  else reply.append(noticeBlock(notices));
+}
+
 // 안전 주소 검사를 통과한 주소만 새 탭 링크로 만든다. 통과하지 못하면 null을 돌려준다.
 function sourceLink(url, label, context) {
   if (!isSafeSourceUrl(url)) return null;
@@ -3610,6 +3632,8 @@ function appendStoredMessage(node, message) {
   if (message.role === "answer") globalThis.RichText?.paint(body, "answer", message.text);
   node.append(body);
   if (message.role === "answer") node.append(element("small", "reply-author", t("아이오")));
+  const notices = message.role === "answer" ? globalThis.RelatedNotices?.clean(message.notices) ?? [] : [];
+  if (notices.length) node.append(noticeBlock(notices));
   for (const source of message.sources || []) {
     const link = sourceLink(source.url, source.title, source.title);
     if (link) node.append(link);
@@ -3857,13 +3881,30 @@ async function ask(question, reply, record = activeConversation, revise = null, 
   startThinking();
   // answerRaw는 지금 화면에 그린 답의 원문이다. 화면 요소의 글자에는 서식 기호가 없으므로 이어 붙일 때는 이 값을 쓴다.
   let streamed = "", answerRaw = "", understood = "";
+  // 관련 공지는 답과 따로, 답을 기다리는 동안 받는다(related-notices.js). 그 묶음이 없으면 찾지 않고 답만 보인다.
+  // 이어 묻는 질문은 서버가 고쳐 이해한 글(meta)이 와야 주제를 알 수 있어 그때 찾고, 첫 질문은 보내자마자 찾는다.
+  // 찾는 글이 바뀌면 다시 찾는다. foundNotices는 공지를 받기 전에는 null이다.
+  const findNotices = globalThis.RelatedNotices?.find;
+  let noticeQuery = "", noticeLookup = Promise.resolve([]), foundNotices = null;
+  const lookUpNotices = () => {
+    const query = understood || question;
+    if (!findNotices || query === noticeQuery) return noticeLookup;
+    noticeQuery = query; foundNotices = null;
+    const lookup = noticeLookup = findNotices(query, controller?.signal ?? null);
+    void lookup.then(notices => { if (lookup === noticeLookup) foundNotices = notices; });
+    return lookup;
+  };
+  if (!previous.length) lookUpNotices();
   try {
     // 이 화면은 답의 Markdown을 그리므로(rich-text.js) 서식 답을 청한다. 이 값을 보내지 않는 화면(앱)은 지금처럼 문장만 받는다.
     const result = await requestChatAnswer({ message: question,
       session_id: record ? record.sessionId || null : sessionId, use_academic_data: false, mode, lang, answer_format: "markdown",
       ...(previous.length ? { previous_questions: previous } : {}) }, (name, data) => {
       if (revise || !valid() || controller?.signal.aborted) return;
-      if (name === "meta") showUnderstood(reply, understood = cleanUnderstood(data.understood_question));
+      if (name === "meta") {
+        showUnderstood(reply, understood = cleanUnderstood(data.understood_question));
+        lookUpNotices();
+      }
       if (name === "reset") {
         showUnderstood(reply, understood = "");
         // 스트림이 끝맺지 못해 JSON으로 다시 묻는 동안 학생이 멈추면, 그때까지 스트림으로 받은 글을 되살린다(#137).
@@ -3899,7 +3940,15 @@ async function ask(question, reply, record = activeConversation, revise = null, 
     const message = { role: "answer", text, time: Date.now(), sources: citations.map(citation => ({
       title: citation.document + " · " + citation.article_path, url: citation.source_url,
     })), ...(result.answered ? {} : { answered: false }), ...(guided ? { guided: true } : {}), ...(understood ? { understood } : {}) };
+    const lookup = lookUpNotices();
     if (revise) {
+      // 고친 질문의 답은 한 번에 그리므로 공지도 받은 뒤 함께 그린다. 공지 요청에는 시간 제한이 있다.
+      if (findNotices) {
+        const notices = await lookup;
+        if (!valid()) return;
+        if (controller?.signal.aborted) throw new Error("Chat request stopped");
+        if (notices.length) message.notices = notices;
+      }
       revise("", message);
       if (visible()) {
         if (result.answered) celebrate();
@@ -3912,7 +3961,17 @@ async function ask(question, reply, record = activeConversation, revise = null, 
     answerNode.textContent = text;
     globalThis.RichText?.paint(answerNode, "answer", text);
     if (result.answered && result.notice) reply.append(element("small", "ai-notice", result.notice));
+    // 공지를 이미 받았으면 답 글과 근거 상자 사이에 바로 그린다. 아직이면 답을 먼저 보이고, 받는 대로 그 자리에 끼운다.
+    if (foundNotices?.length) { message.notices = foundNotices; reply.append(noticeBlock(foundNotices)); }
     for (const citation of citations) reply.append(citationCard(citation));
+    if (findNotices && !foundNotices) void lookup.then(notices => {
+      if (!notices.length || lookup !== noticeLookup || account !== historyAccount) return;
+      if (record && !(conversations.includes(record) && record.messages.includes(message))) return;
+      message.notices = notices;
+      placeNotices(reply, notices);
+      if (record) persistConversations();
+      if (!record || (requestedChatView && activeConversation === record)) scrollToLatest();
+    });
     if (record) {
       commitChatTurn(record, reply, question, message);
       if (!requestedChatView || activeConversation !== record || document.hidden) notifyConversation(record);

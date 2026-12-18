@@ -5,6 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
 
 const source = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
+const noticesSource = readFileSync(new URL("../../app/chat_web/assets/related-notices.js", import.meta.url), "utf8");
 const historyKey = "kumoh-chat-history:v1:browse";
 const message = (role, text, sources = []) => ({ role, text, sources, time: 1 });
 const question = "가상 첫 질문";
@@ -28,6 +29,7 @@ const controller = [
   section("const sidebar =", "function storedStudentId("),
   section("function updateSend(", "function setBusy("),
   section("function isSafeSourceUrl(", "function citationCard("),
+  section("function noticeBlock(", "// 안전 주소 검사를 통과한 주소만"),
   section("function applyLang(", "function localizeReplyAuthors("),
   section("async function readChatStream(", 'input.addEventListener("input"'),
   section("function stopActiveAnswer(", "// 보내기 버튼에 초점을 두고"),
@@ -35,7 +37,8 @@ const controller = [
   section('composer.addEventListener("submit"', "// 클립 버튼은"),
 ].join("\n");
 
-function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-chat", time: 1, messages: legacy }])]])) {
+// notices를 켜면 관련 공지 묶음(related-notices.js)을 함께 싣는다. 끄면 그 묶음을 받지 못한 화면과 같다.
+function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-chat", time: 1, messages: legacy }])]]), { notices = false } = {}) {
   let focus;
   const focusCalls = [];
   class Node {
@@ -132,7 +135,7 @@ function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-ch
   const theme = get("#theme-button");
   const conversationList = get("#conversation-list");
   get("body").append(transcript, get("#question"), theme, conversationList);
-  const requests = [], timeouts = [];
+  const requests = [], timeouts = [], noticeRequests = [];
   const context = {
     window: {
       innerWidth: 800,
@@ -149,6 +152,7 @@ function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-ch
       body: get("body"), title: "가상 채팅", querySelector: get,
       querySelectorAll: selector => get("body").querySelectorAll(selector),
       createTextNode: text => text,
+      createElement: tag => context.element(tag),
       get activeElement() { return focus ?? this.body; },
     },
     URL, TextDecoder, AbortController,
@@ -168,7 +172,7 @@ function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-ch
     techmoBubble() {}, scrollToLatest() {}, showAssistant() {}, celebrate() {}, localizeReplyAuthors() {},
     showTitle() {}, resay() {}, translateStatic() {}, renderTitles() {}, renderLangButtons() {},
     sourceLink: (url, title) => context.element("a", "test-source", title),
-    citationCard: () => new Node(),
+    citationCard: () => context.element("section", "evidence"),
     element(tag, className = "", text) {
       const node = new Node();
       node.tagName = tag.toUpperCase();
@@ -177,13 +181,15 @@ function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-ch
       return node;
     },
     fetch(path, options) {
-      return new Promise((resolve, reject) => requests.push({ path, options, resolve, reject }));
+      // 관련 공지 요청은 따로 모은다. 채팅 요청의 순서를 세는 검사는 그대로 채팅 요청만 본다.
+      const queue = path === "/api/v1/notices/related" ? noticeRequests : requests;
+      return new Promise((resolve, reject) => queue.push({ path, options, resolve, reject }));
     },
   };
   const run = code => runInNewContext(code, context);
-  run(controller + '\nswitchHistoryAccount("browse"); openConversation(conversations[0]);');
+  run((notices ? noticesSource + "\n" : "") + controller + '\nswitchHistoryAccount("browse"); openConversation(conversations[0]);');
   return {
-    run, transcript, conversationList, requests, timeouts, values, focusCalls,
+    run, transcript, conversationList, requests, timeouts, values, focusCalls, noticeRequests,
     body: context.document.body, input: context.input, theme,
     raw: () => values.get(historyKey), focus: () => context.document.activeElement,
   };
@@ -1217,4 +1223,191 @@ test("버전을 넘기면 그 답의 이해한 질문이 함께 바뀐다", asyn
   arrows[1].click();
   assert.deepEqual(understoodLines(p, 1), [`이렇게 이해했어요: ${understoodText}`]);
   assert.deepEqual(understoodLines(page(p.values), 1), [`이렇게 이해했어요: ${understoodText}`]);
+});
+
+// --- 관련 공지(related-notices.js). 제목·부서·주소는 모두 지어낸 것이다.
+const noticePage = values => page(values, { notices: true });
+const fictionalNotice = (number, title = "가상 휴학 신청 안내") => ({
+  id: `academic-${number}`, title, url: `https://www.kumoh.ac.kr/ko/sub06_01_01_01.do?mode=view&articleNo=${number}`,
+  board: "학사안내", writer: "가상 학사팀", posted_on: "2099-01-04",
+});
+const storedNotice = number => { const { id, ...rest } = fictionalNotice(number); return rest; };
+const noticeList = (...notices) => ({ ok: true, json: async () => ({ status: "ok", fetched_at: "2099-01-01T03:00:00Z", notices }) });
+const noticeBlocks = (p, index) => turn(p, index).querySelectorAll("section.related-notices");
+const noticeTitles = (p, index) => noticeBlocks(p, index).flatMap(block => block.querySelectorAll("a.notice-link")).map(link => link.children[0].textContent);
+const replyParts = (p, index) => find(p, ".reply", index).children.map(child => child.className || child.tagName);
+async function answerStream(request, text, { understood_question, citations = [] } = {}) {
+  const out = stream(request);
+  out.emit("meta", { answered: true, citations, session_id: "fictional-session", understood_question });
+  await setImmediate();
+  return { out, async end() { out.emit("answer", { text }); out.done(); await setImmediate(); } };
+}
+const fictionalCitation = { document: "가상 규정", article_path: "제1조", effective_date: "2099-01-01", snippet: "가상 조문", source_url: "https://example.invalid/rule" };
+
+test("이어 묻는 질문은 서버가 이해한 글로 공지를 찾고, 받은 공지를 답 글과 근거 상자 사이에 그리고 저장한다", async () => {
+  const p = noticePage();
+  const request = submitQuestion(p, "가상 그건요?");
+  assert.equal(p.noticeRequests.length, 0, "이해한 글이 오기 전에는 찾지 않는다");
+  const answering = await answerStream(request, "가상 이어진 답", { understood_question: understoodText, citations: [fictionalCitation, fictionalCitation] });
+  assert.equal(p.noticeRequests.length, 1);
+  const [lookup] = p.noticeRequests;
+  assert.equal(lookup.options.method, "POST");
+  assert.equal(lookup.options.headers["Content-Type"], "application/json");
+  // 질문은 본문에만 싣는다. 학생이 쓴 글이 아니라 서버가 이해한 글이고, 대화 번호나 앞 질문은 보내지 않는다.
+  assert.deepEqual(JSON.parse(lookup.options.body), { question: understoodText });
+  assert.equal(request.options.body.includes("notices"), false, "채팅 요청은 달라지지 않는다");
+  lookup.resolve(noticeList(fictionalNotice(11), { ...fictionalNotice(12), url: "https://example.invalid/notice" }));
+  await setImmediate();
+  assert.equal(noticeBlocks(p, 2).length, 0, "답이 끝나기 전에는 그리지 않는다");
+  await answering.end();
+  assert.deepEqual(replyParts(p, 2), ["P", "related-notices", "evidence", "evidence"]);
+  assert.deepEqual(noticeTitles(p, 2), ["가상 휴학 신청 안내"]);
+  const link = noticeBlocks(p, 2)[0].querySelector("a.notice-link");
+  assert.equal(link.getAttribute("href"), fictionalNotice(11).url);
+  assert.deepEqual([link.target, link.rel], ["_blank", "noopener noreferrer"]);
+  assert.equal(noticeBlocks(p, 2)[0].querySelector("p.notice-facts").textContent, "학사안내가상 학사팀2099-01-04");
+  // 저장하는 것은 제목·주소·게시판·부서·날짜뿐이고, 학교 공지 주소가 아닌 항목은 버린다.
+  assert.deepEqual(savedMessages(p).at(-1).notices, [storedNotice(11)]);
+  assert.equal(Object.hasOwn(savedMessages(p)[1], "notices"), false);
+
+  const restored = noticePage(p.values);
+  assert.deepEqual(noticeTitles(restored, 2), ["가상 휴학 신청 안내"]);
+  assert.deepEqual(turn(restored, 2).children.map(child => child.className.split(" ")[0]).slice(0, 5),
+    ["turn-question", "understood", "reply", "reply-author", "related-notices"]);
+  assert.deepEqual([noticeBlocks(restored, 0).length, noticeBlocks(restored, 1).length], [0, 0]);
+  // 관련 공지 묶음을 받지 못한 화면은 공지 없이 답만 보인다.
+  const bare = page(p.values);
+  assert.equal(noticeBlocks(bare, 2).length, 0);
+  assert.equal(replyText(bare, 2), "가상 이어진 답");
+});
+
+test("앞 질문이 없으면 보내자마자 공지를 찾고, 서버가 질문을 고쳐 이해하면 그 글로 다시 찾아 나중 것만 쓴다", async () => {
+  // 답만 남은 옛 기록 뒤에 묻는다. 앞 질문이 없으므로 새 질문은 둘째 차례다.
+  const fresh = () => noticePage(new Map([[historyKey, JSON.stringify([{ id: "fictional-chat", time: 1, messages: [message("answer", "가상 첫인사")] }])]]));
+  const p = fresh();
+  const request = submitQuestion(p, "가상 휴학 질문");
+  assert.equal(sentPrevious(request), undefined);
+  assert.deepEqual(p.noticeRequests.map(lookup => JSON.parse(lookup.options.body)), [{ question: "가상 휴학 질문" }]);
+  const answering = await answerStream(request, "가상 답");
+  assert.equal(p.noticeRequests.length, 1, "같은 글로는 다시 찾지 않는다");
+  p.noticeRequests[0].resolve(noticeList(fictionalNotice(11)));
+  await answering.end();
+  assert.deepEqual(noticeTitles(p, 1), ["가상 휴학 신청 안내"]);
+
+  const changed = fresh();
+  const again = await answerStream(submitQuestion(changed, "가상 휴학 질문"), "가상 답", { understood_question: understoodText });
+  assert.deepEqual(changed.noticeRequests.map(lookup => JSON.parse(lookup.options.body).question), ["가상 휴학 질문", understoodText]);
+  changed.noticeRequests[1].resolve(noticeList(fictionalNotice(21, "가상 나중 공지")));
+  changed.noticeRequests[0].resolve(noticeList(fictionalNotice(22, "가상 먼저 찾은 공지")));
+  await again.end();
+  assert.deepEqual(noticeTitles(changed, 1), ["가상 나중 공지"]);
+  assert.deepEqual(savedMessages(changed).at(-1).notices, [{ ...storedNotice(21), title: "가상 나중 공지" }]);
+});
+
+test("공지가 답보다 늦게 오면 답을 먼저 보이고, 받는 대로 근거 상자 앞에 끼워 저장한다", async () => {
+  const p = noticePage();
+  const answering = await answerStream(submitQuestion(p, "가상 그건요?"), "가상 이어진 답", { citations: [fictionalCitation] });
+  await answering.end();
+  assert.deepEqual(replyParts(p, 2), ["P", "evidence"]);
+  assert.equal(Object.hasOwn(savedMessages(p).at(-1), "notices"), false);
+  assert.equal(p.run("activeConversation.pending"), false, "공지를 기다리느라 답을 붙잡지 않는다");
+  p.noticeRequests[0].resolve(noticeList(fictionalNotice(11)));
+  await setImmediate();
+  assert.deepEqual(replyParts(p, 2), ["P", "related-notices", "evidence"]);
+  assert.deepEqual(savedMessages(p).at(-1).notices, [storedNotice(11)]);
+});
+
+test("공지 요청이 실패하거나 맞는 공지가 없으면 답만 보이고 아무것도 저장하지 않는다", async () => {
+  const failures = [
+    ["연결 실패", lookup => lookup.reject(new Error("가상 연결 실패"))],
+    ["서버 오류", lookup => lookup.resolve({ ok: false, json: async () => ({}) })],
+    ["깨진 본문", lookup => lookup.resolve({ ok: true, json: async () => { throw new Error("가상 깨진 본문"); } })],
+    ["맞는 공지 없음", lookup => lookup.resolve(noticeList())],
+    ["목록 없음", lookup => lookup.resolve({ ok: true, json: async () => ({ status: "unavailable", fetched_at: null, notices: [] }) })],
+    ["모르는 상태", lookup => lookup.resolve({ ok: true, json: async () => ({ status: "fresh", notices: [fictionalNotice(11)] }) })],
+    ["모양이 다른 목록", lookup => lookup.resolve({ ok: true, json: async () => ({ status: "ok", notices: { 0: fictionalNotice(11) } }) })],
+    ["쓸 수 없는 항목뿐", lookup => lookup.resolve(noticeList(null, "가상", { ...fictionalNotice(11), url: "http://www.kumoh.ac.kr/ko/a.do" },
+      { ...fictionalNotice(12), posted_on: "어제" }, { ...fictionalNotice(13), title: "  " }))],
+  ];
+  for (const [name, respond] of failures) {
+    for (const early of [true, false]) {
+      const p = noticePage();
+      const answering = await answerStream(submitQuestion(p, "가상 그건요?"), "가상 이어진 답", { citations: [fictionalCitation] });
+      if (early) { respond(p.noticeRequests[0]); await setImmediate(); }
+      await answering.end();
+      if (!early) { respond(p.noticeRequests[0]); await setImmediate(); }
+      assert.deepEqual(replyParts(p, 2), ["P", "evidence"], name);
+      assert.equal(find(p, ".reply", 2).children[0].textContent, "가상 이어진 답", name);
+      assert.equal(Object.hasOwn(savedMessages(p).at(-1), "notices"), false, name);
+      assert.equal(p.run("activeConversation.pending"), false, name);
+    }
+  }
+});
+
+test("공지는 셋까지만 그리고, 학번처럼 보이는 숫자가 든 질문으로는 찾지 않는다", async () => {
+  const p = noticePage();
+  const answering = await answerStream(submitQuestion(p, "가상 그건요?"), "가상 이어진 답");
+  p.noticeRequests[0].resolve(noticeList(...[1, 2, 3, 4, 5].map(number => fictionalNotice(number, `가상 공지 ${number}`))));
+  await answering.end();
+  assert.deepEqual(noticeTitles(p, 2), ["가상 공지 1", "가상 공지 2", "가상 공지 3"]);
+  assert.equal(savedMessages(p).at(-1).notices.length, 3);
+
+  const numbered = noticePage();
+  const held = await answerStream(submitQuestion(numbered, "가상 20990002 휴학 질문"), "가상 답");
+  await held.end();
+  assert.equal(numbered.noticeRequests.length, 0);
+});
+
+test("답을 멈추면 공지 요청도 끊고, 늦게 온 공지를 붙이지 않는다", async () => {
+  const p = noticePage();
+  const request = submitQuestion(p, "가상 그건요?");
+  const out = stream(request);
+  out.emit("meta", { answered: true, citations: [], session_id: "fictional-session" });
+  out.emit("answer", { text: "가상 받다 만 답" });
+  await setImmediate();
+  const [lookup] = p.noticeRequests;
+  assert.equal(lookup.options.signal.aborted, false);
+  assert.equal(p.run("stopActiveAnswer()"), true);
+  await setImmediate();
+  assert.equal(lookup.options.signal.aborted, true);
+  lookup.resolve(noticeList(fictionalNotice(11)));
+  await setImmediate();
+  assert.equal(noticeBlocks(p, 2).length, 0);
+  assert.equal(replyText(p, 2), "가상 받다 만 답");
+  assert.equal(Object.hasOwn(savedMessages(p).at(-1), "notices"), false);
+});
+
+test("질문을 고쳐 물으면 고친 질문으로 공지를 찾아 답과 함께 그리고, 버전을 넘기면 그 답의 공지가 함께 바뀐다", async () => {
+  const p = noticePage();
+  edit(p, "가상 고친 휴학 질문", 1);
+  await finish(p.requests.at(-1), "가상 고친 답");
+  assert.deepEqual(p.noticeRequests.map(lookup => JSON.parse(lookup.options.body)), [{ question: "가상 고친 휴학 질문" }]);
+  assert.equal(turn(p, 1).dataset.versionState, "pending", "공지를 받을 때까지는 고친 답을 그리지 않는다");
+  p.noticeRequests[0].resolve(noticeList(fictionalNotice(11)));
+  await setImmediate();
+  assert.equal(turn(p, 1).dataset.versionState, undefined);
+  assert.equal(replyText(p, 1), "가상 고친 답");
+  assert.deepEqual(noticeTitles(p, 1), ["가상 휴학 신청 안내"]);
+  const arrows = turn(p, 1).querySelectorAll("button").filter(button => /버전/.test(button.getAttribute("aria-label") ?? ""));
+  arrows[0].click();
+  assert.equal(replyText(p, 1), legacy[3].text);
+  assert.deepEqual(noticeTitles(p, 1), []);
+  arrows[1].click();
+  assert.deepEqual(noticeTitles(p, 1), ["가상 휴학 신청 안내"]);
+  assert.deepEqual(noticeTitles(noticePage(p.values), 1), ["가상 휴학 신청 안내"]);
+  assert.deepEqual(savedMessages(p)[2].versions.map(version => version.answer.notices), [undefined, [storedNotice(11)]]);
+});
+
+test("고친 질문의 공지를 기다리는 동안 멈추면 버전을 더하지 않는다", async () => {
+  const p = noticePage();
+  const original = p.raw();
+  edit(p, "가상 고친 휴학 질문", 1);
+  await finish(p.requests.at(-1), "가상 고친 답");
+  assert.equal(p.noticeRequests.length, 1);
+  assert.equal(p.run("stopActiveAnswer()"), true);
+  p.noticeRequests[0].reject(new DOMException("가상 중단", "AbortError"));
+  await setImmediate();
+  assert.equal(p.raw(), original);
+  assert.equal(replyText(p, 1), legacy[3].text);
+  assert.equal(p.run("activeConversation.pending"), false);
 });
