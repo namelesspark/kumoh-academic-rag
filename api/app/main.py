@@ -97,8 +97,10 @@ TECHMO_LAYOUT_FILE = "techmo_layout.json"
 # 다른 주소에서 띄운 앱(kumoh-aio/aio-app)이 이 API를 부르도록 허용할 출처 목록(CORS, 이슈 #125).
 # 환경 변수는 배포 진입점(api/serve.py)이 읽어 아래 함수에 건넨다. 이 모듈은 환경 변수를 읽지 않는다.
 CORS_ENV = "CORS_ALLOW_ORIGINS"
-# 안드로이드 앱 껍데기(Capacitor)의 출처와 로컬 미리보기 주소.
-DEFAULT_CORS_ORIGINS = ("https://localhost", "http://127.0.0.1:5173")
+# 안드로이드 앱 껍데기(Capacitor)의 출처, 아이폰 앱 껍데기의 출처, 로컬 미리보기 주소.
+DEFAULT_CORS_ORIGINS = ("https://localhost", "capacitor://localhost", "http://127.0.0.1:5173")
+# 출처의 앞머리(스킴). 아이폰 앱 껍데기는 화면 파일을 `capacitor://` 주소로 열고 그 값을 `Origin`으로 보낸다.
+CORS_SCHEMES = ("http", "https", "capacitor")
 CORS_METHODS = ("GET", "POST")
 CORS_HEADERS = ("Content-Type",)
 
@@ -113,8 +115,8 @@ def _check_origin(origin: str) -> None:
     if origin == "*":
         raise ValueError(f"{CORS_ENV}: *는 쓸 수 없고 출처를 하나씩 적어야 합니다.")
     parts = urlsplit(origin)
-    if parts.scheme not in ("http", "https"):
-        raise ValueError(f"{CORS_ENV}: http:// 또는 https:// 로 시작하는 출처가 아닙니다.")
+    if parts.scheme not in CORS_SCHEMES:
+        raise ValueError(f"{CORS_ENV}: http://, https://, capacitor:// 가운데 하나로 시작하는 출처가 아닙니다.")
     if not parts.hostname:
         raise ValueError(f"{CORS_ENV}: 출처에 호스트가 없습니다.")
     if "@" in parts.netloc:
