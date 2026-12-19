@@ -84,6 +84,14 @@ def numbers(question, *notices, **options):
     return [int(found.id.rsplit("-", 1)[1]) for found in related_notices(question, notices, **options)]
 
 
+def focus(question, title):
+    """제목 하나가 질문의 주제를 얼마나 바로 다루는지(2, 1, 0)."""
+
+    read = notice_search._read(question)
+    asked = frozenset(notice_search._GROUP_OF[key] for key in read.topics)
+    return notice_search._focus(read, notice_search._title(title), asked)
+
+
 class TopicWordTest(unittest.TestCase):
     def test_a_topic_word_finds_the_notice_whose_title_has_it(self):
         leave = notice(1, "가상 2099학년도 1학기 휴학 및 복학 신청 안내")
@@ -138,6 +146,13 @@ class TopicWordTest(unittest.TestCase):
 
         self.assertEqual(numbers("전과 신청 언제 해?", change, grades), [1])
         self.assertEqual(numbers("전과목 평균은 어디서 봐?", change), [])
+
+    def test_the_hangul_middle_dot_splits_words_like_the_other_dots(self):
+        for dot in ("·", "ㆍ", "・", "/", ","):
+            with self.subTest(dot=dot):
+                both = notice(1, f"가상 2099학년도 1학기 휴학{dot}복학 신청 안내")
+                self.assertEqual(numbers("복학 신청은 언제 해?", both), [1])
+                self.assertEqual(numbers("휴학 신청은 언제 해?", both), [1])
 
     def test_a_word_that_hides_inside_other_words_must_be_a_whole_title_word(self):
         # "성적"은 성적장학생·성적표 속에도 있다. 제목의 낱말과 통째로 같을 때만 성적 공지다.
@@ -253,9 +268,12 @@ class OrderTest(unittest.TestCase):
         term = notice(2, "가상 연장학기 등록 안내", posted=date(2099, 1, 9))
 
         self.assertEqual(numbers("휴학 연장학기 문의", leave, term), [1])
+        # 「연장학기」 속의 「장학」은 장학금이 아니다.
+        self.assertEqual(numbers("장학금 신청하고 싶어", term), [])
+        self.assertEqual(numbers("장학금 신청하고 싶어", term, notice(3, "가상 장학금 신청 안내")), [3])
 
     def test_who_it_is_for_and_shared_words_set_the_order_inside_the_kept_ones(self):
-        everyone = notice(1, "가상 생활관 입사 안내", posted=date(2099, 1, 9))
+        everyone = notice(1, "가상 생활관생 선발 안내", posted=date(2099, 1, 9))
         freshmen = notice(2, "가상 신입생 생활관 선발 공고", posted=date(2099, 1, 1))
         letter = notice(3, "가상 장학금 추천서 제출 안내", posted=date(2099, 1, 1))
         result = notice(4, "가상 장학금 선발 결과 안내", posted=date(2099, 1, 9))
@@ -267,17 +285,16 @@ class OrderTest(unittest.TestCase):
         # 붙여 읽은 두 낱말("장학금추천서")까지 맞는 공지가 있으면 그 공지만 남는다.
         self.assertEqual(numbers("장학금 추천서를 내야 해", letter, result), [3])
 
-    def test_a_title_that_names_the_topic_goes_before_one_matched_by_a_wider_word(self):
-        workers = notice(1, "가상 근로장학생 모집", posted=date(2099, 1, 9))
-        grant = notice(2, "가상 장학금 시행 안내", posted=date(2099, 1, 1))
+    def test_a_title_that_names_the_topic_goes_before_one_matched_by_another_word(self):
+        hall = notice(1, "가상 생활관생 선발 안내", posted=date(2099, 1, 9))
+        dorm = notice(2, "가상 기숙사생 선발 안내", posted=date(2099, 1, 1))
 
-        # 둘 다 「장학」으로 맞지만, 물은 낱말이 제목에 그대로 있는 공지가 더 새 공지보다 앞이다.
-        self.assertEqual(numbers("장학금 어떻게 받아?", workers, grant), [2, 1])
-        # 외국어 질문에는 제목과 겹치는 낱말이 없으므로 이 순서가 없으면 새 공지가 앞에 온다.
-        self.assertEqual(numbers("How do I apply for a scholarship?", workers, grant), [2, 1])
-        self.assertEqual(numbers("怎么申请奖学金？", workers, grant), [2, 1])
+        # 둘 다 기숙사 공지다. 물은 낱말이 제목에 그대로 있는 공지가 더 새 공지보다 앞이다.
+        self.assertEqual(numbers("기숙사 언제 들어가?", hall, dorm), [2, 1])
+        self.assertEqual(numbers("생활관 언제 들어가?", hall, dorm), [1, 2])
         # 주제 낱말이 어느 제목에도 그대로 없으면 새 공지부터다.
-        self.assertEqual(numbers("근로 하고 싶어", workers, notice(3, "가상 국가근로 안내")), [1, 3])
+        workers = notice(3, "가상 근로장학생 모집", posted=date(2099, 1, 9))
+        self.assertEqual(numbers("근로 하고 싶어", workers, notice(4, "가상 국가근로 안내")), [3, 4])
 
     def test_the_given_list_is_not_changed_and_the_notices_come_back_as_they_were(self):
         found = [notice(1, "가상 휴학 안내"), notice(2, "가상 복학 안내")]
@@ -287,6 +304,154 @@ class OrderTest(unittest.TestCase):
 
         self.assertEqual(found, before)
         self.assertIs(picked[0], found[0])
+
+
+class FocusOrderTest(unittest.TestCase):
+    """남은 공지 가운데 질문의 주제를 바로 다루는 공지가 앞에 온다. 고르는 공지는 바뀌지 않는다."""
+
+    SELECTION = notice(1, "가상 2099-1학기 생활관생 선발 안내(재학생, 복학생)", posted=date(2099, 1, 1))
+    CAFETERIA = notice(2, "가상 생활관(가상관) 식당 근로장학생 추가 모집", posted=date(2099, 1, 9))
+
+    def test_a_notice_about_another_matter_goes_after_the_ones_about_the_topic(self):
+        # 기숙사를 물었다. 식당 근로장학생 모집은 더 새 공지여도 선발 안내 뒤다. 빠지지는 않는다.
+        self.assertEqual(numbers("기숙사 신청 언제 해?", self.CAFETERIA, self.SELECTION), [1, 2])
+        self.assertEqual(numbers("When is the dormitory application?", self.CAFETERIA, self.SELECTION), [1, 2])
+        self.assertEqual(numbers("宿舍申请", self.CAFETERIA, self.SELECTION), [1, 2])
+        self.assertEqual(numbers("기숙사 신청 언제 해?", self.CAFETERIA), [2])
+
+        bus = notice(3, "가상 통학버스 동계 계절학기 및 방학 기간 운행 안내", posted=date(2099, 1, 9))
+        course = notice(4, "가상 겨울 계절수업 개설과목 및 수강신청 안내", posted=date(2099, 1, 1))
+        self.assertEqual(numbers("계절학기 듣고 싶어요", bus, course), [4, 3])
+        self.assertEqual(numbers("통학버스 방학에도 다녀?", bus, course), [3])
+
+    def test_the_same_notice_is_about_the_topic_when_that_topic_is_asked(self):
+        # 근로장학을 물으면 식당 근로장학생 모집이 바로 그 공지다. 생활관이라는 말이 있다고 뒤로 가지 않는다.
+        older = notice(3, "가상 방학 중 근로장학생 선발 알림", posted=date(2099, 1, 1))
+
+        self.assertEqual(numbers("근로장학생 하고 싶어", self.CAFETERIA, older), [2, 3])
+        self.assertEqual(focus("근로장학생 하고 싶어", self.CAFETERIA.title), 2)
+        self.assertEqual(focus("기숙사 신청 언제 해?", self.CAFETERIA.title), 0)
+
+    def test_work_study_is_another_matter_for_a_scholarship_question(self):
+        workers = notice(1, "가상 국가근로장학금 근로장학생 선발 안내", posted=date(2099, 1, 9))
+        grant = notice(2, "가상 교내 성적장학생 선발 안내", posted=date(2099, 1, 1))
+
+        # 「근로장학생」에도 「장학」이 들어 있지만, 장학금을 물은 사람에게는 다른 일이다.
+        self.assertEqual(numbers("장학금 신청하고 싶어", workers, grant), [2, 1])
+        self.assertEqual(numbers("How do I apply for a scholarship?", workers, grant), [2, 1])
+        self.assertEqual(numbers("怎么申请奖学金？", workers, grant), [2, 1])
+        # 반대로 근로장학을 물으면 근로장학 공지만 남는다.
+        self.assertEqual(numbers("국가근로 신청", workers, grant), [1])
+
+    def test_topics_one_notice_handles_together_are_not_another_matter(self):
+        both = notice(1, "가상 2099학년도 1학기 휴학·복학 신청(1차) 안내", posted=date(2099, 1, 9))
+        leave = notice(2, "가상 2098학년도 2학기 휴학 신청 안내", posted=date(2099, 1, 1))
+        carried = notice(3, "가상 군입대 휴학자 등록금 이월 안내", posted=date(2099, 1, 20))
+
+        # 휴학과 복학은 한 공지가 같이 다룬다. 등록금은 다른 일이다.
+        self.assertEqual(numbers("휴학 신청 언제까지야?", carried, both, leave), [1, 2, 3])
+        self.assertEqual(focus("휴학 신청 언제까지야?", both.title), 2)
+        self.assertEqual(focus("계절학기 듣고 싶어요", "가상 겨울 계절수업 정원 외 수강신청 안내"), 2)
+
+    def test_an_event_word_is_not_another_matter(self):
+        talk = notice(1, "가상 장애대학생 자기표현 향상 및 취업 특강 프로그램 운영 안내", posted=date(2099, 1, 1))
+        absent = notice(2, "가상 겨울계절수업 조기취업자 출석인정신청 안내", posted=date(2099, 1, 9))
+
+        self.assertEqual(numbers("취업 준비 어떻게 해?", absent, talk), [1, 2])
+        self.assertEqual(focus("취업 준비 어떻게 해?", talk.title), 2)
+        self.assertEqual(focus("취업 준비 어떻게 해?", absent.title), 0)
+        self.assertEqual(focus("창업 지원 받고 싶어", "가상 해양 창업 아이디어 공모전 모집 공고"), 1)
+        # 다른 주제에 「신청」이 붙은 낱말은 하는 일이 아니라 그 주제다.
+        self.assertEqual(focus("계절학기 듣고 싶어요", "가상 겨울계절수업 공결신청 방법 안내"), 0)
+
+    def test_the_topic_followed_by_what_is_done_goes_first(self):
+        researchers = notice(3, "가상 연구자생활관 입주자 신청 안내(9차)", posted=date(2099, 1, 9))
+        parcels = notice(4, "가상 교내 택배방(생활관 관리동) 우편함 이용 안내", posted=date(2099, 1, 8))
+
+        # 질문의 「신청」, 「생활관」이 제목에 그대로 있어도, 주제 바로 뒤에 하는 일이 오는 공지가 먼저다.
+        self.assertEqual(numbers("기숙사 신청 언제 해?", researchers, self.SELECTION), [1, 3])
+        self.assertEqual(numbers("생활관 신청 방법 알려줘", parcels, researchers, self.SELECTION), [1, 3, 4])
+        for title, expected in (
+            ("가상 생활관생 선발 안내", 2), ("가상 생활관 2차 신청 안내", 2), ("가상 생활관 입사 안내", 1),
+            ("가상 2099학년도 1학기 생활관", 2), ("가상 생활관 및 기숙사 신청 안내", 2),
+        ):
+            with self.subTest(title=title):
+                self.assertEqual(focus("기숙사 신청 언제 해?", title), expected)
+        # 「및」은 끼어든 말이 아니다(「성적 확인」까지가 주제 낱말이고, 그 뒤가 「및 이의신청」이다).
+        self.assertEqual(focus("성적 언제 나와?", "가상 1학기 성적 확인 및 이의신청 기간 안내"), 2)
+        # 질문에 있는 낱말은 끼어든 말로 세지 않는다.
+        self.assertEqual(focus("기숙사 입사 언제야?", "가상 생활관 입사 안내"), 2)
+        self.assertEqual(focus("장학금 신청하고 싶어", "가상 국가장학금 2차 신청 안내"), 2)
+
+    def test_a_topic_word_that_only_says_who_it_is_for_is_not_the_topic(self):
+        visit = notice(1, "가상 희망 장학생 대상 기업탐방 프로그램 참여자 모집", posted=date(2099, 1, 9))
+        grant = notice(2, "가상 희망 장학생 선발 안내", posted=date(2099, 1, 1))
+
+        # 「장학생 대상」은 장학금 공지가 아니라 장학생이 볼 공지다. 더 새 공지여도 선발 안내 뒤다.
+        self.assertEqual(numbers("장학금 신청하고 싶어", visit, grant), [2, 1])
+        self.assertEqual(focus("장학금 신청하고 싶어", visit.title), 1)
+        self.assertEqual(focus("장학금 신청하고 싶어", "가상 국가장학금 대상자 확인 안내"), 2)
+        # 질문이 「대상」을 물었으면 건너뛰고 그 뒤를 본다.
+        self.assertEqual(focus("장학금 대상 누구야?", "가상 장학금 대상 확인 안내"), 2)
+
+    def test_what_is_done_may_carry_a_short_word_in_front(self):
+        for word, expected in (
+            ("신청", True), ("신청기간", True), ("선발관련", True), ("분할납부", True), ("입사신청", True),
+            ("출석인정신청", False), ("입주자", False), ("식당", False), ("근로장학생", False),
+        ):
+            with self.subTest(word=word):
+                self.assertEqual(notice_search._is_act(word), expected)
+
+        split = notice(1, "가상 2학기 등록금 분할납부 4차분 등록기간 변경 안내", posted=date(2099, 1, 9))
+        support = notice(2, "가상 하반기 가상군 대학생 등록금 지원사업 안내", posted=date(2099, 1, 1))
+        self.assertEqual(numbers("등록금 언제 내?", support, split), [1, 2])
+
+    def test_who_it_is_for_goes_before_directness_but_not_before_another_matter(self):
+        guide = notice(3, "가상 대학원 생활관 오리엔테이션 일정 안내", posted=date(2099, 1, 1))
+        graduates = notice(4, "가상 대학원 생활관 식당 근로장학생 모집", posted=date(2099, 1, 9))
+
+        self.assertEqual(numbers("대학원생도 기숙사 돼?", self.SELECTION, guide), [3, 1])
+        self.assertEqual(numbers("대학원생도 기숙사 돼?", graduates, self.SELECTION), [1, 4])
+
+    def test_a_question_matched_by_a_long_word_only_keeps_the_plain_order(self):
+        old = notice(1, "가상 구미시 전입신고 혜택 안내", posted=date(2099, 1, 1))
+        new = notice(2, "가상 장학금 받는 전입신고 방법", posted=date(2099, 1, 9))
+
+        self.assertEqual(numbers("전입신고 어떻게 해?", old, new), [2, 1])
+        self.assertEqual(focus("전입신고 어떻게 해?", new.title), 1)
+
+    def test_two_asked_things_take_turns(self):
+        grants = [notice(day, f"가상 장학금 신청 안내 {day}", posted=date(2099, 1, day)) for day in (5, 6, 7)]
+        mileage = notice(1, "가상 비교과 마일리지 적용 여부 확인 안내", posted=date(2099, 1, 1))
+
+        # 둘 다 다루는 공지가 없으면 한쪽이 칸을 다 차지하지 않는다.
+        self.assertEqual(numbers("마일리지 장학금", *grants, mileage), [7, 1, 6])
+        self.assertEqual(numbers("장학금 신청", *grants, mileage), [7, 6, 5])
+        # 둘 다 다루는 공지가 있으면 그 공지만 남는다.
+        both = notice(9, "가상 비교과 마일리지 장학금 신청 안내", posted=date(2099, 1, 2))
+        self.assertEqual(numbers("마일리지 장학금", *grants, mileage, both), [9])
+
+    def test_the_groups_fit_the_topic_table(self):
+        listed = [key for keys in (*notice_search._TOGETHER, notice_search._EVENTS) for key in keys]
+        self.assertEqual(sorted(set(listed)), sorted(listed))
+        self.assertLessEqual(set(listed), set(TOPICS))
+
+        def words(key):
+            return tuple(word.lstrip("^") for word in TOPICS[key] if not word.startswith(("~", "=")))
+
+        # 한 주제의 말이 다른 주제의 말 속에 들어 있으면 두 주제는 한 묶음이어야 한다. 아니면 긴 말이 든 제목마다
+        # 다른 주제도 다룬다고 본다. 일부러 가른 것은 장학과 근로장학뿐이다.
+        apart = {
+            (TOPICS[inner], TOPICS[outer])
+            for inner in TOPICS for outer in TOPICS
+            if notice_search._GROUP_OF[inner] != notice_search._GROUP_OF[outer]
+            and any(a in b for a in words(inner) for b in words(outer))
+        }
+        scholarship, work = TOPICS["장학"], {TOPICS["근로장학"], TOPICS["국가근로"], TOPICS["교내근로"]}
+        self.assertEqual(apart, {(scholarship, needles) for needles in work})
+        self.assertEqual(notice_search._GROUP_OF["장학금"], notice_search._GROUP_OF["국가장학금"])
+        self.assertEqual(notice_search._GROUP_OF["군휴학"], notice_search._GROUP_OF["복학"])
+        self.assertLess(notice_search._GROUP_OF["특강"], 0)
 
 
 class ForeignQuestionTest(unittest.TestCase):
@@ -490,7 +655,8 @@ class RelatedNoticesEndpointTest(unittest.TestCase):
 
         self.assertEqual(imports, [
             "from __future__ import annotations", "import re", "from collections.abc import Iterable, Sequence",
-            "from dataclasses import dataclass", "from unicodedata import normalize",
+            "from dataclasses import dataclass", "from itertools import islice, zip_longest",
+            "from unicodedata import normalize",
             "from app.schemas.campus_notices import CampusNotice",
         ])
 

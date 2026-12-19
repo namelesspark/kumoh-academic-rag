@@ -15,8 +15,12 @@
 3. "신청", "안내", "신입생"처럼 어느 공지에나 나오는 말은 공지를 고르는 데 쓰지 않는다. 대상을 가리키는
    말(신입생, 복학생, 대학원 등)은 이미 고른 공지의 순서를 정할 때만 쓴다.
 
-질문에서 맞은 것이 가장 많은 공지만 남기고, 같으면 새 공지부터 `MAX_RELATED`건까지 돌려준다. 그래서
-"졸업사정"을 물으면 졸업사정 공지만 남고, 그런 공지가 없을 때만 다른 졸업 공지가 나온다.
+질문에서 맞은 것이 가장 많은 공지만 남기고 `MAX_RELATED`건까지 돌려준다. 그래서 "졸업사정"을 물으면
+졸업사정 공지만 남고, 그런 공지가 없을 때만 다른 졸업 공지가 나온다.
+
+남은 공지가 여럿이면 질문의 주제를 바로 다루는 공지를 앞에 둔다(`_focus`). 제목에 주제 낱말이 있어도 그
+공지가 다른 일을 다루면 뒤로 간다: 기숙사를 물었을 때 "생활관 식당 근로장학생 모집"은 "생활관생 선발
+안내" 뒤다. 순서만 바꾸고, 남길 공지를 더 줄이지는 않는다.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import islice, zip_longest
 from unicodedata import normalize
 
 from app.schemas.campus_notices import CampusNotice
@@ -39,7 +44,9 @@ _TOKEN = re.compile(r"\w+")
 
 
 def _plain(text: str) -> str:
-    return normalize("NFKC", text).casefold()
+    # 가운뎃점으로 쓰는 "ㆍ"(U+318D, 정규화하면 U+119E)는 글자로 분류되어 앞뒤 낱말을 하나로 붙인다
+    # ("휴학ㆍ복학"). 다른 가운뎃점처럼 낱말을 가르게 띄어 둔다.
+    return normalize("NFKC", text).replace("\u119e", " ").casefold()
 
 
 def _tokens(text: str) -> tuple[str, ...]:
@@ -160,6 +167,7 @@ TOPICS: dict[str, tuple[str, ...]] = {
 
 # 열쇠로 시작하지만 다른 뜻인 낱말. 이 낱말에서는 그 열쇠를 찾지 않는다.
 _OTHER_WORDS: dict[str, tuple[str, ...]] = {
+    "장학": ("연장학기",),
     "전과": ("전과목",),
     "국장": ("국장님",),
     "제적": ("제적등본",),
@@ -227,20 +235,24 @@ class _Title:
     """제목 하나를 맞춰 보기 좋게 쪼갠 것."""
 
     tokens: tuple[str, ...]
-    # 낱말을 붙여 쓴 글과, 그 글에서 각 낱말이 시작하는 자리.
+    # 낱말을 붙여 쓴 글과, 그 글에서 각 낱말이 시작하는 자리(낱말 순서대로).
     joined: str
+    offsets: tuple[int, ...]
+    # 낱말이 시작하는 자리와 끝나는 자리의 모음.
     starts: frozenset[int]
     ends: frozenset[int]
 
 
 def _title(text: str) -> _Title:
     tokens = _tokens(text)
-    starts, ends, position = set(), set(), 0
+    offsets, ends, position = [], set(), 0
     for token in tokens:
-        starts.add(position)
+        offsets.append(position)
         position += len(token)
         ends.add(position)
-    return _Title(tokens=tokens, joined="".join(tokens), starts=frozenset(starts), ends=frozenset(ends))
+    return _Title(
+        tokens=tokens, joined="".join(tokens), offsets=tuple(offsets), starts=frozenset(offsets), ends=frozenset(ends)
+    )
 
 
 def _spans(text: str, needle: str) -> Iterable[int]:
@@ -254,22 +266,34 @@ def _spans(text: str, needle: str) -> Iterable[int]:
 _PEOPLE = ("휴학생", "복학생", "졸업생", "편입생")
 
 
-def _has(title: _Title, needle: str) -> bool:
-    """제목에 `needle`이 있는지. 앞의 기호(`^`, `=`)는 `TOPICS`의 설명을 따른다."""
+def _at(title: _Title, index: int, needle: str) -> int:
+    """제목의 `index`번째 낱말에서 `needle`이 맞으면 그 말이 끝난 다음 낱말의 번호, 아니면 0.
 
+    앞의 기호(`^`, `=`)는 `TOPICS`의 설명을 따른다.
+    """
+
+    token = title.tokens[index]
     if needle.startswith("="):
-        return needle[1:] in title.tokens
-    anywhere = not needle.startswith("^")
+        return index + 1 if needle[1:] == token else 0
     word = needle.lstrip("^")
-    position = 0
-    for token in title.tokens:
-        other = any(person.startswith(word) and person in token for person in _PEOPLE)
-        other = other or token.startswith(_OTHER_WORDS.get(word, ("\0",)))
-        # 낱말 첫머리에서 시작해 다음 낱말로 이어지거나(띄어 쓴 제목), 낱말 하나 안에 있다.
-        if not other and (title.joined.startswith(word, position) or (anywhere and word in token)):
-            return True
-        position += len(token)
-    return False
+    if any(person.startswith(word) and person in token for person in _PEOPLE):
+        return 0
+    if token.startswith(_OTHER_WORDS.get(word, ("\0",))):
+        return 0
+    # 낱말 첫머리에서 시작해 다음 낱말로 이어지거나(띄어 쓴 제목), 낱말 하나 안에 있다.
+    if title.joined.startswith(word, title.offsets[index]):
+        end, length = index, 0
+        while length < len(word):
+            length += len(title.tokens[end])
+            end += 1
+        return end
+    return index + 1 if not needle.startswith("^") and word in token else 0
+
+
+def _has(title: _Title, needle: str) -> bool:
+    """제목에 `needle`이 있는지."""
+
+    return any(_at(title, index, needle) for index in range(len(title.tokens)))
 
 
 def _has_long_word(title: _Title, word: str) -> bool:
@@ -407,6 +431,127 @@ def _shared_words(question: _Question, title: _Title) -> int:
     )
 
 
+# ---------------------------------------------------------------------------
+# 순서: 질문의 주제를 바로 다루는 공지 먼저
+# ---------------------------------------------------------------------------
+
+# 한 공지가 함께 다루곤 하는 주제의 묶음(`TOPICS`의 열쇠. 제목에서 찾는 말이 같은 열쇠는 하나만 적는다).
+# 여기 없는 열쇠는 저 혼자 한 묶음이다. 한 묶음 안의 주제가 제목에 같이 있으면 한 일을 다루는 공지로 보고
+# ("휴학·복학 신청 안내", "계절수업 수강신청 안내"), 다른 묶음의 주제가 있으면 다른 일도 다루는 공지로 본다.
+# 한 주제의 말이 다른 주제의 말 속에 들어 있으면(졸업 ⊂ 조기졸업, 버스 ⊂ 통학버스) 한 묶음에 둔다.
+# 장학과 근로장학은 일부러 갈랐다: 장학금을 물은 사람에게 근로장학생 모집은 다른 일이다.
+_TOGETHER: tuple[tuple[str, ...], ...] = (
+    ("휴학", "복학"),
+    ("복수전공", "부전공", "융합전공", "연계전공"),
+    ("수강신청", "수강정정", "수강철회", "수강꾸러미", "재수강", "계절학기"),
+    ("공결", "예비군", "예비군훈련"),
+    ("졸업", "조기졸업", "졸업유예", "졸업식", "졸업논문", "학위논문"),
+    ("장학", "국가장학금", "성적장학금"),
+    ("근로장학", "국가근로", "교내근로"),
+    ("통학버스", "버스"),
+    ("병역", "신검"),
+    ("취업", "진로"),
+    ("현장실습", "인턴"),
+    ("비교과", "마일리지"),
+    ("토익", "토플"),
+)
+# 행사의 꼴을 가리키는 주제. 어느 주제에나 붙으므로("취업 특강", "봉사 수기 공모전") 다른 주제로 세지 않는다.
+_EVENTS = ("특강", "공모전", "설문")
+
+
+def _own_words(key: str) -> tuple[str, ...]:
+    """주제가 제목에서 찾는 제 말. 넓은 말(`~`)은 뺀다."""
+
+    return tuple(needle for needle in TOPICS[key] if not needle.startswith("~"))
+
+
+def _topic_groups() -> tuple[dict[str, int], tuple[tuple[str, int], ...]]:
+    """(열쇠 → 묶음 번호, (제목에서 찾는 말, 묶음 번호)의 목록). 행사의 꼴은 묶음 번호가 음수다."""
+
+    numbers: dict[tuple[str, ...], int] = {}
+    for number, keys in enumerate(_TOGETHER, start=1):
+        for key in keys:
+            numbers[_own_words(key)] = number
+    for number, key in enumerate(_EVENTS, start=1):
+        numbers[_own_words(key)] = -number
+    for key in TOPICS:
+        numbers.setdefault(_own_words(key), len(_TOGETHER) + len(numbers) + 1)
+    by_key = {key: numbers[_own_words(key)] for key in TOPICS}
+    return by_key, tuple(dict.fromkeys((word, number) for words, number in numbers.items() for word in words))
+
+
+_GROUP_OF, _GROUP_WORDS = _topic_groups()
+
+
+def _is_act(token: str) -> bool:
+    """제목의 낱말이 「하는 일」을 가리키는지. "신청기간"처럼 그 말로 시작하거나, 두 글자 이하의 말 뒤에 붙은 꼴이다
+    ("분할납부", "입사신청"). 앞말이 더 길면 그 앞말이 따로 다루는 것이다("출석인정신청")."""
+
+    return token.startswith(_ACT_WORDS) or any(
+        token.endswith(act) and len(token) - len(act) <= 2 for act in _ACT_WORDS
+    )
+
+
+def _focus(question: _Question, title: _Title, asked: frozenset[int]) -> int:
+    """제목이 질문의 주제를 얼마나 바로 다루는지. 클수록 앞에 온다.
+
+    2  주제 낱말 바로 뒤에 「하는 일」이 오거나 제목이 거기서 끝난다: "생활관생 선발 안내", "휴학·복학 신청 안내".
+    1  그렇지는 않지만 다른 주제도 없다: "연구자생활관 입주자 신청 안내", "장학생 대상 기업탐방 모집".
+    0  질문이 묻지 않은 주제가 있고, 물은 주제는 그 주제를 꾸미는 말로만 나온다:
+       기숙사를 물었을 때 "생활관 식당 근로장학생 모집", 계절학기를 물었을 때 "통학버스 계절학기 운행 안내".
+
+    `asked`는 질문이 물은 주제의 묶음이다. 주제 없이 긴 낱말로만 맞춘 질문은 모두 1이다.
+    """
+
+    if not asked:
+        return 1
+    count = len(title.tokens)
+    mine, theirs, event = [0] * count, [False] * count, [False] * count
+    for index in range(count):
+        ours, others = [], []
+        for word, group in _GROUP_WORDS:
+            end = _at(title, index, word)
+            if not end:
+                continue
+            if group in asked:
+                ours.append(word.lstrip("^="))
+                mine[index] = max(mine[index], end)
+            elif group < 0:
+                event[index] = True
+            else:
+                others.append(word.lstrip("^="))
+        if ours and others:
+            # 한 낱말에 두 주제가 겹쳤다. 다른 주제의 말이 물은 말 속에 든 것이면("근로장학생"의 "장학") 물은
+            # 주제의 낱말이고, 아니면(장학금을 물었는데 "근로장학생") 다른 주제의 낱말이다.
+            if all(any(other in own for own in ours) for other in others):
+                others = []
+            else:
+                mine[index] = 0
+        theirs[index] = bool(others)
+
+    said = {
+        word[:size] for word in question.words for size in range(len(word), max(1, len(word) - _MAX_ENDING - 1), -1)
+    }
+
+    def act_follows(after: int) -> bool:
+        """`after`번째 낱말부터 보아, 다른 말이 끼기 전에 「하는 일」이 오거나 제목이 끝나는지."""
+
+        for at in range(after, count):
+            token = title.tokens[at]
+            if theirs[at]:
+                return False
+            # 숫자로 시작하는 낱말("2차"), "및", 질문에 있는 낱말은 건너뛴다.
+            if token[0].isdigit() or token == "및" or token in said:
+                continue
+            # "장학생 대상 기업탐방"의 "대상"은 하는 일이 아니다. 앞 낱말이 주제가 아니라 볼 사람이라는 뜻이다.
+            return event[at] or (token != "대상" and _is_act(token))
+        return True
+
+    if any(mine[index] and act_follows(mine[index]) for index in range(count)):
+        return 2
+    return 0 if any(theirs) else 1
+
+
 def _topic_hits(needles: Sequence[str], titles: Sequence[_Title]) -> frozenset[int]:
     """주제 하나가 맞는 제목의 번호. 제 말이 맞는 제목이 없을 때만 넓은 말(`~`)로 찾는다."""
 
@@ -425,8 +570,16 @@ def related_notices(
 ) -> list[CampusNotice]:
     """질문과 제목이 맞는 공지를 `limit`건까지 돌려준다. 맞는 것이 없으면 빈 목록이다.
 
-    맞은 것(주제와 긴 낱말)이 가장 많은 공지만 남긴다. 그 안에서는 질문이 말한 대상(신입생 등)이 제목에
-    있는 공지, 질문의 주제 낱말이 제목에 그대로 있는 공지, 질문과 같은 낱말이 제목에 더 많은 공지, 새 공지 순이다.
+    맞은 것(주제와 긴 낱말)이 가장 많은 공지만 남긴다. 그 안의 순서는 이렇다.
+
+    1. 다른 일을 다루는 공지(`_focus`가 0)는 뒤로 간다.
+    2. 질문이 말한 대상(신입생 등)이 제목에 있는 공지.
+    3. 주제 낱말 바로 뒤에 신청·선발·모집 같은 말이 오는 공지(`_focus`가 2).
+    4. 질문의 주제 낱말이 제목에 그대로 있는 공지.
+    5. 질문과 같은 낱말이 제목에 더 많은 공지.
+    6. 새 공지.
+
+    질문이 물은 것이 둘 이상인데 공지마다 맞은 것이 다르면, 한쪽이 칸을 다 차지하지 않게 번갈아 놓는다.
     """
 
     read = _read(question)
@@ -450,15 +603,23 @@ def related_notices(
     if not best[0]:
         return []
 
+    asked = frozenset(_GROUP_OF[key] for key in read.topics)
+
     def order(index: int) -> tuple:
         title = titles[index]
+        focus = _focus(read, title, asked)
         audiences = sum(
             1 for key in read.audiences if any(_has(title, needle) for needle in AUDIENCES[key])
         )
-        # 주제 낱말이 제목에 그대로 있는 공지가 넓은 말로만 맞은 공지를 앞선다
-        # ("장학금"을 물으면 "…장학금 시행"이 "근로장학생 모집"보다 먼저다). 외국어 질문은 이것으로만 가린다.
+        # 주제 낱말이 제목에 그대로 있는 공지가 다른 말로 맞은 공지를 앞선다("기숙사"를 물으면 "기숙사"라고 쓴 제목).
         named = sum(1 for key in read.topics if key in title.joined)
-        return audiences, named, _shared_words(read, title), found[index].posted_on, -index
+        return focus > 0, audiences, focus, named, _shared_words(read, title), found[index].posted_on, -index
 
     kept = sorted((index for index, count in enumerate(matched) if count == best), key=order, reverse=True)
-    return [found[index] for index in kept[:limit]]
+    # 맞은 것이 같은 공지끼리 줄을 세우고("마일리지 장학금"이면 마일리지 공지의 줄과 장학금 공지의 줄),
+    # 줄마다 하나씩 번갈아 꺼낸다. 줄이 하나면 위의 순서 그대로다.
+    lanes: dict[tuple[bool, ...], list[int]] = {}
+    for index in kept:
+        lanes.setdefault(tuple(index in group for group in (*by_topic, *by_word)), []).append(index)
+    turns = (index for turn in zip_longest(*lanes.values()) for index in turn if index is not None)
+    return [found[index] for index in islice(turns, limit)]
