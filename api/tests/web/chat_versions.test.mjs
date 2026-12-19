@@ -1411,3 +1411,144 @@ test("고친 질문의 공지를 기다리는 동안 멈추면 버전을 더하�
   assert.equal(replyText(p, 1), legacy[3].text);
   assert.equal(p.run("activeConversation.pending"), false);
 });
+
+// --- 보류한 답이 관련 공지를 가리킨다(저장소 소유자 요청, 2026-12-20). 서버 보류 문구도 지어낸 것이다.
+const pointerText = {
+  ko: "해당 내용은 보유한 규정 문서에서 확인할 수 없습니다. 아래 관련 공지를 먼저 확인해 보시고, 더 필요한 내용은 담당 부서에 문의해 주세요.",
+  en: "This information could not be found in the available regulations. Please check the related notices below first, and contact the responsible office if you need more.",
+  zh: "现有规章文件中未找到相关内容。请先查看下方的相关公告，如需了解更多，请咨询负责部门。",
+};
+const serverHeld = "가상 보류 문구입니다. 가상 부서에 문의해 주세요.";
+// meta는 답함이라고 하고 done이 보류로 뒤집는 흐름이다. text가 null이면 서버가 글을 보내지 않은 보류다.
+async function heldStream(request, text = serverHeld, flags = { answered: false }) {
+  const out = stream(request);
+  out.emit("meta", { answered: true, citations: [fictionalCitation], session_id: "fictional-session" });
+  await setImmediate();
+  return { async end() { if (text !== null) out.emit("answer", { text, replace: true }); out.done(flags); await setImmediate(); } };
+}
+const answerText = (p, index) => find(p, ".reply", index).children[0].textContent;
+
+test("보류한 답에 관련 공지가 있으면 보류 문구 대신 아래 공지를 가리키는 글을 보이고, 기록에는 서버 글을 둔다", async () => {
+  const p = noticePage();
+  const answering = await heldStream(submitQuestion(p, "가상 그건요?"));
+  p.noticeRequests[0].resolve(noticeList(fictionalNotice(11)));
+  await setImmediate();
+  await answering.end();
+  // 보류 모양은 그대로이고 근거 상자는 붙지 않는다. 가리키는 글 바로 아래가 공지 칸이다.
+  assert.deepEqual(replyParts(p, 2), ["fallback", "related-notices"]);
+  assert.equal(answerText(p, 2), pointerText.ko);
+  const saved = savedMessages(p).at(-1);
+  assert.deepEqual([saved.text, saved.answered, saved.notices], [serverHeld, false, [storedNotice(11)]]);
+
+  const restored = noticePage(p.values);
+  assert.deepEqual([find(restored, ".reply", 2).className, replyText(restored, 2)], ["reply fallback", pointerText.ko]);
+  assert.deepEqual(noticeTitles(restored, 2), ["가상 휴학 신청 안내"]);
+  // 관련 공지 묶음을 받지 못한 화면은 공지 칸을 그리지 못한다. 그때는 서버가 준 글을 그대로 보인다.
+  const bare = page(p.values);
+  assert.deepEqual([noticeBlocks(bare, 2).length, replyText(bare, 2)], [0, serverHeld]);
+});
+
+test("보류한 답보다 공지가 늦게 오면 서버 글을 먼저 보이고, 공지를 받는 대로 가리키는 글로 바꾼다", async () => {
+  const p = noticePage();
+  const answering = await heldStream(submitQuestion(p, "가상 그건요?"));
+  await answering.end();
+  assert.deepEqual([replyParts(p, 2), answerText(p, 2)], [["fallback"], serverHeld]);
+  assert.equal(p.run("activeConversation.pending"), false, "공지를 기다리느라 답을 붙잡지 않는다");
+  p.noticeRequests[0].resolve(noticeList(fictionalNotice(11)));
+  await setImmediate();
+  assert.deepEqual([replyParts(p, 2), answerText(p, 2)], [["fallback", "related-notices"], pointerText.ko]);
+  assert.deepEqual([savedMessages(p).at(-1).text, savedMessages(p).at(-1).notices], [serverHeld, [storedNotice(11)]]);
+});
+
+test("보류한 답에 맞는 공지가 없거나 공지 요청이 실패하면 서버가 준 보류 문구가 그대로 남는다", async () => {
+  const outcomes = [
+    ["맞는 공지 없음", lookup => lookup.resolve(noticeList())],
+    ["연결 실패", lookup => lookup.reject(new Error("가상 연결 실패"))],
+    ["서버 오류", lookup => lookup.resolve({ ok: false, json: async () => ({}) })],
+    ["쓸 수 없는 항목뿐", lookup => lookup.resolve(noticeList({ ...fictionalNotice(11), url: "https://example.invalid/notice" }))],
+  ];
+  for (const [name, respond] of outcomes) {
+    for (const early of [true, false]) {
+      const p = noticePage();
+      const answering = await heldStream(submitQuestion(p, "가상 그건요?"));
+      if (early) { respond(p.noticeRequests[0]); await setImmediate(); }
+      await answering.end();
+      if (!early) { respond(p.noticeRequests[0]); await setImmediate(); }
+      assert.deepEqual([replyParts(p, 2), answerText(p, 2)], [["fallback"], serverHeld], name);
+      assert.equal(replyText(noticePage(p.values), 2), serverHeld, name);
+    }
+  }
+  // 학번처럼 보이는 숫자가 든 질문은 공지를 찾지 않으므로 보류 문구도 바뀌지 않는다.
+  const numbered = noticePage();
+  const held = await heldStream(submitQuestion(numbered, "가상 20990002 기숙사 질문"));
+  await held.end();
+  assert.equal(numbered.noticeRequests.length, 0);
+  assert.equal(numbered.transcript.querySelectorAll(".fallback").at(-1).textContent, serverHeld);
+});
+
+test("규정으로 답했거나 안내한 답은 관련 공지가 있어도 글을 바꾸지 않는다", async () => {
+  for (const early of [true, false]) {
+    const answered = noticePage();
+    const answering = await answerStream(submitQuestion(answered, "가상 그건요?"), "가상 이어진 답");
+    if (early) { answered.noticeRequests[0].resolve(noticeList(fictionalNotice(11))); await setImmediate(); }
+    await answering.end();
+    if (!early) { answered.noticeRequests[0].resolve(noticeList(fictionalNotice(11))); await setImmediate(); }
+    assert.deepEqual([replyParts(answered, 2), answerText(answered, 2)], [["P", "related-notices"], "가상 이어진 답"]);
+    assert.equal(replyText(noticePage(answered.values), 2), "가상 이어진 답");
+
+    const guided = noticePage();
+    const guiding = await heldStream(submitQuestion(guided, "가상 그건요?"), "가상 안내 답", { answered: false, guided: true });
+    if (early) { guided.noticeRequests[0].resolve(noticeList(fictionalNotice(11))); await setImmediate(); }
+    await guiding.end();
+    if (!early) { guided.noticeRequests[0].resolve(noticeList(fictionalNotice(11))); await setImmediate(); }
+    assert.deepEqual([replyParts(guided, 2), answerText(guided, 2)], [["P", "related-notices"], "가상 안내 답"]);
+    const restored = noticePage(guided.values);
+    assert.deepEqual([find(restored, ".reply", 2).className, replyText(restored, 2)], ["reply", "가상 안내 답"]);
+  }
+});
+
+test("서버가 글을 보내지 않은 보류와 영어·중국어 화면에서도 공지가 있으면 그 화면 언어로 공지를 가리킨다", async () => {
+  const fixed = { ko: "이 질문은 규정에서 근거를 찾지 못했어요.", en: "No basis for this question was found in the regulations.", zh: "在规定中未找到此问题的依据。" };
+  for (const lang of ["ko", "en", "zh"]) {
+    const p = noticePage();
+    p.run(`applyLang(${JSON.stringify(lang)})`);
+    const answering = await heldStream(submitQuestion(p, "가상 그건요?"), null);
+    p.noticeRequests[0].resolve(noticeList(fictionalNotice(11)));
+    await setImmediate();
+    await answering.end();
+    assert.equal(answerText(p, 2), pointerText[lang], lang);
+    assert.equal(savedMessages(p).at(-1).text, fixed[lang], lang);
+
+    const alone = noticePage();
+    alone.run(`applyLang(${JSON.stringify(lang)})`);
+    const without = await heldStream(submitQuestion(alone, "가상 그건요?"), null);
+    alone.noticeRequests[0].resolve(noticeList());
+    await setImmediate();
+    await without.end();
+    assert.equal(answerText(alone, 2), fixed[lang], lang);
+  }
+});
+
+test("고쳐 물은 질문의 답이 보류이고 공지가 있으면 그 버전에서만 공지를 가리키는 글을 보인다", async () => {
+  const p = noticePage();
+  edit(p, "가상 고친 기숙사 질문", 1);
+  await finish(p.requests.at(-1), serverHeld, { answered: false });
+  p.noticeRequests[0].resolve(noticeList(fictionalNotice(11)));
+  await setImmediate();
+  assert.deepEqual([find(p, ".reply", 1).className, replyText(p, 1)], ["reply fallback", pointerText.ko]);
+  assert.deepEqual(noticeTitles(p, 1), ["가상 휴학 신청 안내"]);
+  const arrows = turn(p, 1).querySelectorAll("button").filter(button => /버전/.test(button.getAttribute("aria-label") ?? ""));
+  arrows[0].click();
+  assert.deepEqual([replyText(p, 1), noticeTitles(p, 1)], [legacy[3].text, []]);
+  arrows[1].click();
+  assert.equal(replyText(p, 1), pointerText.ko);
+  assert.deepEqual(savedMessages(p)[2].versions.map(version => version.answer.text), [legacy[3].text, serverHeld]);
+
+  // 고친 질문에 맞는 공지가 없으면 서버 글이 그대로 보인다.
+  const plain = noticePage();
+  edit(plain, "가상 고친 기숙사 질문", 1);
+  await finish(plain.requests.at(-1), serverHeld, { answered: false });
+  plain.noticeRequests[0].resolve(noticeList());
+  await setImmediate();
+  assert.deepEqual([find(plain, ".reply", 1).className, replyText(plain, 1)], ["reply fallback", serverHeld]);
+});
