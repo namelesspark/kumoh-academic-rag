@@ -225,13 +225,13 @@ test("화면은 글자를 먼저 넣고 그 위에 서식을 입힌다. 서식 �
   // 묶음을 받지 못한 화면에서는 부르지 않고(?.) 글자만 남는다.
   assert.deepEqual(chat.match(/RichText\S*\((?:[^()]|\([^()]*\))*\)/g), [
     'RichText?.paint(snippet, "regulation", citation.snippet)', 'RichText?.paint(body, "answer", answer)',
-    'RichText?.paint(body, "answer", message.text)', 'RichText?.paint(answerNode, "answer", answerRaw, true)',
-    'RichText?.paint(answerNode, "answer", text)', 'RichText?.paint(answerNode, "answer", partial)',
+    'RichText?.paint(body, "answer", shown)', 'RichText?.paint(answerNode, "answer", answerRaw, true)',
+    'RichText?.paint(answerNode, "answer", shown)', 'RichText?.paint(answerNode, "answer", partial)',
   ]);
   assert.equal(chat.match(/globalThis\.RichText\?\.paint\(/g).length, 6);
-  assert.match(chat, /if \(message\.role === "answer"\) globalThis\.RichText\?\.paint\(body, "answer", message\.text\);/);
-  for (const line of ["answerNode.textContent = answerRaw;", "answerNode.textContent = text;", "answerNode.textContent = partial;",
-    'element("blockquote", null, citation.snippet)', 'element("p", null, answer)', 'element("p", className, message.text)']) assert.ok(chat.includes(line), line);
+  assert.match(chat, /if \(message\.role === "answer"\) globalThis\.RichText\?\.paint\(body, "answer", shown\);/);
+  for (const line of ["answerNode.textContent = answerRaw;", "answerNode.textContent = shown;", "answerNode.textContent = partial;",
+    'element("blockquote", null, citation.snippet)', 'element("p", null, answer)', 'element("p", className, shown)']) assert.ok(chat.includes(line), line);
   // 받는 중인 글은 화면 요소가 아니라 따로 모아 둔 원문에 이어 붙인다. 화면 요소의 글자에는 서식 기호가 없기 때문이다.
   assert.match(chat, /answerRaw = data\.replace \? data\.text : answerRaw \+ data\.text;/);
   assert.doesNotMatch(chat, /answerNode\??\.textContent\.trim\(\)/);

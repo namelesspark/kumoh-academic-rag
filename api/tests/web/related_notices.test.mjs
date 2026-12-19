@@ -227,3 +227,30 @@ test("공지 칸은 근거 상자와 같은 오목한 면이되 왼쪽 띠가 �
   assert.match(rule(".related-notices ul"), /list-style: none;/);
   assert.match(rule(".related-notices .notice-facts"), /color: var\(--muted\);/);
 });
+
+test("보류한 답이 공지를 가리키는 글은 세 언어 모두 서버 보류 문구의 첫 문장으로 시작하고, 공지 칸을 그 칸의 이름으로 부른다", () => {
+  const stub = readFileSync(new URL("../../app/services/chat_stub.py", import.meta.url), "utf8");
+  const context = { window: {} };
+  runInNewContext(chat.slice(0, chat.indexOf("function trimConversations(")) + "\nglobalThis.words = uiText;", context);
+  const source = chat.match(/\nconst HELD_WITH_NOTICES = "([^"\n]+)";\n/)[1];
+  const refusal = {
+    ko: stub.match(/\nUNANSWERABLE_TEXT = \(\n    "([^"\n]+)"\n\)/)[1],
+    en: stub.match(/\n        "en": "([^"\n]+)",\n/)[1],
+    zh: stub.match(/\n        "zh": "([^"\n]+)",\n/)[1],
+  };
+  const shown = { ko: source, en: context.words.en[source], zh: context.words.zh[source] };
+  const heading = { ko: "관련 공지", en: context.words.en["관련 공지"], zh: context.words.zh["관련 공지"] };
+  for (const lang of ["ko", "en", "zh"]) {
+    const first = refusal[lang].slice(0, refusal[lang].search(/[.。]/) + 1);
+    assert.ok(first.length > 10 && first.length < refusal[lang].length, lang);
+    assert.equal(typeof shown[lang], "string", lang);
+    assert.ok(shown[lang].startsWith(first), `${lang}: 첫 문장`);
+    assert.notEqual(shown[lang], refusal[lang], lang);
+    assert.ok(shown[lang].toLowerCase().includes(heading[lang].toLowerCase()), `${lang}: 칸 이름`);
+    assert.equal(/[\n*_#`|<>]/.test(shown[lang]), false, `${lang}: 서식 기호 없음`);
+  }
+  // 사전에는 언어마다 한 줄씩만 있고, 화면이 이 글을 고르는 곳은 heldText 하나다.
+  assert.equal(chat.split(`"${source}": "`).length - 1, 2);
+  assert.equal(chat.split("t(HELD_WITH_NOTICES)").length - 1, 1);
+  assert.match(chat, /\nfunction heldText\(text, notices\) \{\n  return notices\?\.length \? t\(HELD_WITH_NOTICES\) : text;\n\}\n/);
+});

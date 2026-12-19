@@ -257,6 +257,7 @@ const uiText = {
     " ({context}, 새 탭에서 열림)": " ({context}, opens in a new tab)",
     "원문(한국어)": "Original (Korean)",
     "관련 공지": "Related notices",
+    "해당 내용은 보유한 규정 문서에서 확인할 수 없습니다. 아래 관련 공지를 먼저 확인해 보시고, 더 필요한 내용은 담당 부서에 문의해 주세요.": "This information could not be found in the available regulations. Please check the related notices below first, and contact the responsible office if you need more.",
     "학사안내": "Academic notices",
     "행사안내": "Events",
     "일반소식": "General news",
@@ -580,6 +581,7 @@ const uiText = {
     " ({context}, 새 탭에서 열림)": "（{context}，在新标签页打开）",
     "원문(한국어)": "原文（韩语）",
     "관련 공지": "相关公告",
+    "해당 내용은 보유한 규정 문서에서 확인할 수 없습니다. 아래 관련 공지를 먼저 확인해 보시고, 더 필요한 내용은 담당 부서에 문의해 주세요.": "现有规章文件中未找到相关内容。请先查看下方的相关公告，如需了解更多，请咨询负责部门。",
     "학사안내": "学士公告",
     "행사안내": "活动公告",
     "일반소식": "一般消息",
@@ -3623,16 +3625,25 @@ async function requestChatAnswer(body, onEvent, stop = null, versionRequest = fa
 function understoodLine(question) {
   return element("small", "understood", t("이렇게 이해했어요: {question}", { question }));
 }
+// 규정에서 근거를 찾지 못해 보류한 답인데 질문과 맞는 공지가 있으면, 담당 부서에 물으라는 보류 문구 대신 아래 공지를 먼저 보라는
+// 글을 보인다(저장소 소유자 요청, 2026-12-20). 첫 문장은 서버의 보류 문구(chat_stub.py의 refusal_text)와 같다.
+// 기록에는 서버가 준 글을 그대로 두므로, 공지가 없는 화면에서는 그 글이 그대로 보인다.
+const HELD_WITH_NOTICES = "해당 내용은 보유한 규정 문서에서 확인할 수 없습니다. 아래 관련 공지를 먼저 확인해 보시고, 더 필요한 내용은 담당 부서에 문의해 주세요.";
+function heldText(text, notices) {
+  return notices?.length ? t(HELD_WITH_NOTICES) : text;
+}
 function appendStoredMessage(node, message) {
-  const held = message.answered === false && message.guided !== true;
+  const held = message.role === "answer" && message.answered === false && message.guided !== true;
+  const notices = message.role === "answer" ? globalThis.RelatedNotices?.clean(message.notices) ?? [] : [];
   if (message.role === "answer" && message.understood) node.append(understoodLine(message.understood));
   const className = message.role === "question" ? "question" : held ? "reply fallback" : "reply";
+  // 보류한 답에 공지가 붙어 있으면 공지를 가리키는 글로 그린다(heldText).
+  const shown = held ? heldText(message.text, notices) : message.text;
   // 서식은 답변에만 입힌다. 학생이 쓴 질문은 글자 그대로 보인다.
-  const body = element("p", className, message.text);
-  if (message.role === "answer") globalThis.RichText?.paint(body, "answer", message.text);
+  const body = element("p", className, shown);
+  if (message.role === "answer") globalThis.RichText?.paint(body, "answer", shown);
   node.append(body);
   if (message.role === "answer") node.append(element("small", "reply-author", t("아이오")));
-  const notices = message.role === "answer" ? globalThis.RelatedNotices?.clean(message.notices) ?? [] : [];
   if (notices.length) node.append(noticeBlock(notices));
   for (const source of message.sources || []) {
     const link = sourceLink(source.url, source.title, source.title);
@@ -3931,7 +3942,7 @@ async function ask(question, reply, record = activeConversation, revise = null, 
     if (record) record.sessionId = result.session_id;
     else sessionId = result.session_id;
     // 안내 답은 근거 없이 받은 글 그대로 일반 말풍선에 그린다. 보류는 서버가 고른 언어로 쓴 보류 문구를 그대로 그리고,
-    // 서버 글이 없거나 비었을 때만 화면의 고정 보류 문구를 쓴다.
+    // 서버 글이 없거나 비었을 때만 화면의 고정 보류 문구를 쓴다. 보류한 답에 관련 공지가 있을 때만 공지를 가리키는 글로 바꿔 그린다(heldText).
     const spoken = typeof result.answer === "string" && result.answer.trim() !== "";
     const guided = result.answered !== true && result.guided === true && spoken;
     const text = result.answered || guided || spoken ? result.answer : t("이 질문은 규정에서 근거를 찾지 못했어요.");
@@ -3957,9 +3968,15 @@ async function ask(question, reply, record = activeConversation, revise = null, 
       return;
     }
     if (!answerNode) { answerNode = element("p"); reply.append(answerNode); }
-    answerNode.className = result.answered || guided ? "" : "fallback";
-    answerNode.textContent = text;
-    globalThis.RichText?.paint(answerNode, "answer", text);
+    const held = !(result.answered || guided);
+    answerNode.className = held ? "fallback" : "";
+    // 기록(message.text)에는 서버 글을 두고, 화면에만 바꿔 그린다. 공지가 답보다 늦게 오면 그때 다시 그린다.
+    const write = notices => {
+      const shown = held ? heldText(text, notices) : text;
+      answerNode.textContent = shown;
+      globalThis.RichText?.paint(answerNode, "answer", shown);
+    };
+    write(foundNotices);
     if (result.answered && result.notice) reply.append(element("small", "ai-notice", result.notice));
     // 공지를 이미 받았으면 답 글과 근거 상자 사이에 바로 그린다. 아직이면 답을 먼저 보이고, 받는 대로 그 자리에 끼운다.
     if (foundNotices?.length) { message.notices = foundNotices; reply.append(noticeBlock(foundNotices)); }
@@ -3968,6 +3985,7 @@ async function ask(question, reply, record = activeConversation, revise = null, 
       if (!notices.length || lookup !== noticeLookup || account !== historyAccount) return;
       if (record && !(conversations.includes(record) && record.messages.includes(message))) return;
       message.notices = notices;
+      if (held) write(notices);
       placeNotices(reply, notices);
       if (record) persistConversations();
       if (!record || (requestedChatView && activeConversation === record)) scrollToLatest();
