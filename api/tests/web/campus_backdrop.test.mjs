@@ -58,6 +58,8 @@ test("셰이더 핵심의 물결·합성 수식과 uniform을 유지한다", () 
 // theme을 주면 문서에 data-theme 값이 있고(light·dark), 주지 않으면 테마를 정하기 전의 문서다(네 장을 모두 돈다).
 async function backdrop({ unavailable = false, reduced = false, brokenPhoto = false, brokenShader = false, delayedPhoto = null, failures = {}, storedMotion = null, storageFailure = false, renderer = null, pixelRatio = 3, initiallyHidden = false, legacyMedia = false, theme = null } = {}) {
   let themeValue = theme;
+  // 스크립트가 <html>에 남긴 표시(data-theme 말고).
+  const marks = new Map();
   const themeWatchers = [];
   const listeners = new Map(), pending = new Map(), uniforms = new Map(), requests = [], parameters = [];
   const windowListeners = new Map();
@@ -104,7 +106,7 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   const caption = { hidden: true };
   const progress = { children: [], replaceChildren(...children) { this.children = children; } };
   const document = { hidden: initiallyHidden,
-    ...(theme === null ? {} : { documentElement: { getAttribute: name => name === "data-theme" ? themeValue : null } }),
+    ...(theme === null ? {} : { documentElement: { getAttribute: name => name === "data-theme" ? themeValue : (marks.get(name) ?? null), setAttribute: (name, value) => { marks.set(name, String(value)); } } }),
     querySelector: selector => ({ "#campus-canvas": canvas, "#campus-name": label, "#campus-caption": caption, "#campus-progress": progress, "#campus-motion-toggle": toggle })[selector] ?? null,
     createElement: () => ({ setAttribute(name, value) { this[name] = value; } }),
     addEventListener: (name, fn) => listeners.set(name, fn),
@@ -142,7 +144,7 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   const source = script.slice(start, script.indexOf("void initializeCampusBackdrop();", start));
   await runInNewContext(`${source}\ninitializeCampusBackdrop()`, context);
   await setImmediate();
-  return { canvas, caption, uniforms, requests, parameters, pending, document, label, toggle, storage,
+  return { canvas, caption, uniforms, requests, parameters, pending, document, label, toggle, storage, marks,
     window: context.window,
     clickToggle() { toggleListeners.get("click")?.(); },
     themeWatchers,
@@ -845,4 +847,13 @@ test("그래픽 가속 없이 CPU로 그리는 브라우저에서는 첫 장면�
   const chosen = await backdrop({ renderer: "Fictional SwiftShader Device", storedMotion: "playing" });
   assert.equal(chosen.toggle["aria-pressed"], "false");
   assert.equal(chosen.pending.size, 1);
+  // CPU로 그린다는 표시는 재생 여부와 상관없이 <html>에 남는다. 그래픽 장치로 그리면 남기지 않는다. <html>을 읽을 수 없어도 멈추지 않는다(위의 경우들).
+  const marked = await backdrop({ renderer: "Fictional SwiftShader Device", storedMotion: "playing", theme: "light" });
+  assert.equal(marked.marks.get("data-render"), "software");
+  const paused = await backdrop({ renderer: "fictional llvmpipe (LLVM 99)", theme: "dark" });
+  assert.equal(paused.marks.get("data-render"), "software");
+  assert.equal(paused.toggle["aria-pressed"], "true");
+  const plain = await backdrop({ renderer: "ANGLE (Fictional GPU Direct3D11)", theme: "light" });
+  assert.equal(plain.marks.has("data-render"), false);
+  assert.equal((await backdrop({ theme: "light" })).marks.has("data-render"), false);
 });

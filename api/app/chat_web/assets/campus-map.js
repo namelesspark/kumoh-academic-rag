@@ -1189,6 +1189,8 @@ void main() {
     gl = createContext();
     if (!gl) throw new Error("webgl");
     frugal = softwareRenderer(gl);
+    // 움직임 줄이기에서는 배경이 그리기 장치를 열지 않아 표시를 남기지 못한다. 지도가 열렸으면 여기서도 남긴다(chat.js의 배경과 같은 표시).
+    if (frugal) doc.documentElement?.setAttribute?.("data-render", "software");
     if (!resize()) throw new Error("size");
     setupGl();
     paint(themeNow());

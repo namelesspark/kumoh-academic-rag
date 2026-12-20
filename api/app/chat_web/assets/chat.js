@@ -6103,7 +6103,10 @@ async function initializeCampusBackdrop() {
   try {
     gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false });
     if (!gl || !gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision) return;
-    if (!paused && mayStop && softwareRenderer()) { paused = true; guarding = false; renderToggle(); }
+    // 화면을 CPU로 그린다는 표시를 <html>에 남긴다. 스타일이 이 표시를 보고 CPU로는 비싼 효과(면 뒤를 흐리는 것 따위)를 끌 수 있다.
+    const software = softwareRenderer();
+    if (software) document.documentElement?.setAttribute?.("data-render", "software");
+    if (!paused && mayStop && software) { paused = true; guarding = false; renderToggle(); }
     const vertex = "attribute vec2 p; varying vec2 v; void main(){v=(p+1.0)*0.5;gl_Position=vec4(p,0.0,1.0);}";
     const fragment = `precision highp float;
       varying vec2 v; uniform sampler2D a,b; uniform float mixv,t,aspect,imgAspect,panA,panB,zoomA,zoomB,still;

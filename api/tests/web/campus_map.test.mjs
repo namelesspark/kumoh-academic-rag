@@ -1339,6 +1339,7 @@ test("그래픽 가속 없이 CPU로 그리는 브라우저에서는 화소를 �
     assert.equal(soft.root.getAttribute("data-mode"), "map", "지도는 그대로 그린다");
     assert.deepEqual([soft.node("canvas").width, soft.node("canvas").height], [800, 400], renderer);
     assert.equal(soft.frames.length, 0, "첫 장을 그린 뒤 더 그리지 않는다");
+    assert.equal(soft.html.getAttribute("data-render"), "software", "CPU로 그린다는 표시를 <html>에 남긴다");
     assert.ok(soft.bubble("학생회관"));
     // 손을 대면 그때만 그린다.
     soft.node("zoom-in").click();
@@ -1349,6 +1350,7 @@ test("그래픽 가속 없이 CPU로 그리는 브라우저에서는 화소를 �
     const hard = await mapPage({ renderer, pixelRatio: 2 });
     assert.deepEqual([hard.node("canvas").width, hard.node("canvas").height], [1600, 800]);
     assert.equal(hard.frames.length, 1, "처음 도는 움직임이 이어진다");
+    assert.equal(hard.html.getAttribute("data-render"), null);
   }
 });
 
