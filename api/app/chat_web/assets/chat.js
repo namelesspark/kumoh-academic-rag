@@ -164,7 +164,7 @@ const uiText = {
     "지도 축소": "Zoom out of the map",
     "지도 처음 보기": "Reset the map view",
     "건물·길 윤곽": "Building and road outlines",
-    "(ODbL) · 표고 SRTM 30 m (opentopodata) · 건물 높이와 지붕 모양은 가정값": "(ODbL) · Elevation: SRTM 30 m (opentopodata) · Building heights and roof shapes are assumptions",
+    "(ODbL) · 표고·등고선 SRTM 30 m (opentopodata) · 건물 높이·지붕·창은 가정값": "(ODbL) · Elevation and contours: SRTM 30 m (opentopodata) · Building heights, roofs and windows are assumptions",
     "안내 {count}곳": "{count} listed",
     "{building}, 장소 안내 {count}곳": "{building}, places listed: {count}",
     "위치": "Location",
@@ -488,7 +488,7 @@ const uiText = {
     "지도 축소": "缩小地图",
     "지도 처음 보기": "恢复地图初始视角",
     "건물·길 윤곽": "建筑与道路轮廓",
-    "(ODbL) · 표고 SRTM 30 m (opentopodata) · 건물 높이와 지붕 모양은 가정값": "(ODbL) · 高程 SRTM 30 m (opentopodata) · 建筑高度和屋顶形状为假设值",
+    "(ODbL) · 표고·등고선 SRTM 30 m (opentopodata) · 건물 높이·지붕·창은 가정값": "(ODbL) · 高程与等高线 SRTM 30 m (opentopodata) · 建筑高度、屋顶和窗户为假设值",
     "안내 {count}곳": "{count} 处",
     "{building}, 장소 안내 {count}곳": "{building}，地点指南 {count} 处",
     "위치": "位置",
@@ -6063,8 +6063,24 @@ async function initializeCampusBackdrop() {
   let progressSteps = [];
   const toggle = document.querySelector("#campus-motion-toggle");
   const motionKey = "kumoh-campus-motion:v1";
-  let paused = false;
-  try { paused = window.localStorage?.getItem(motionKey) === "paused"; } catch {}
+  let stored = null;
+  try { stored = window.localStorage?.getItem(motionKey) ?? null; } catch {}
+  let paused = stored === "paused";
+  // 느린 기기 보호(2026-12-20). 배경은 꾸밈이라서 기기를 느리게 하면서까지 움직이지 않는다.
+  // ① 그래픽 가속 없이 CPU로 그리는 브라우저(원격·가상 PC, 가속을 끈 브라우저)에서는 정지한 채로 시작한다.
+  //    잰 값: 가속 없는 4코어에서 이 배경만으로 초당 11~14장에 CPU 3.5코어, 2코어에서 초당 8장에 두 코어를 다 쓴다. 정지하면 거의 쓰지 않는다.
+  // ② 그 밖의 기기에서도 움직이기 시작한 뒤 장 사이 간격을 SLOW_WINDOW장씩 SLOW_CHECKS번 재서, 평균이 SLOW_FRAME(ms)을 넘으면
+  //    화소 비율을 한 단계씩(QUALITY_STEPS) 줄이고, 더 줄일 단계가 없으면 정지한다. 탭이 가려졌다 돌아온 긴 간격(GAP_LIMIT 이상)은 세지 않는다.
+  // 스스로 정지한 것은 저장하지 않아 다음 방문에 다시 판단한다. 사용자가 버튼을 누른 적이 있으면(저장된 재생, 이번 화면의 누름) 스스로 정지하지 않는다.
+  const SLOW_FRAME = 40, SLOW_WINDOW = 45, SLOW_CHECKS = 6, GAP_LIMIT = 250, QUALITY_STEPS = [1.5, 1, 0.6];
+  let quality = 0, slowSum = 0, slowCount = 0, checksLeft = SLOW_CHECKS, guarding = true, mayStop = stored !== "playing";
+  const softwareRenderer = () => {
+    try {
+      const info = gl.getExtension?.("WEBGL_debug_renderer_info");
+      const name = String((info && gl.getParameter?.(info.UNMASKED_RENDERER_WEBGL)) || gl.getParameter?.(gl.RENDERER) || "");
+      return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch { return false; }
+  };
   const renderToggle = () => {
     toggle?.setAttribute("aria-pressed", String(paused));
     toggle?.setAttribute("aria-label", t("배경 움직임 일시정지"));
@@ -6087,6 +6103,7 @@ async function initializeCampusBackdrop() {
   try {
     gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false });
     if (!gl || !gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision) return;
+    if (!paused && mayStop && softwareRenderer()) { paused = true; guarding = false; renderToggle(); }
     const vertex = "attribute vec2 p; varying vec2 v; void main(){v=(p+1.0)*0.5;gl_Position=vec4(p,0.0,1.0);}";
     const fragment = `precision highp float;
       varying vec2 v; uniform sampler2D a,b; uniform float mixv,t,aspect,imgAspect,panA,panB,zoomA,zoomB,still;
@@ -6218,10 +6235,27 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
       frame=null;
       if (document.hidden) { previous=null; return; }
       if (reducedMotion()) { fail(); return; }
+      const gap = !paused && previous !== null ? timestamp - previous : null;
+      if (guarding && gap !== null && gap > 0 && gap < GAP_LIMIT) {
+        slowSum += gap; slowCount++;
+        if (slowCount >= SLOW_WINDOW) {
+          const mean = slowSum / slowCount;
+          slowSum = 0; slowCount = 0;
+          if (--checksLeft <= 0) guarding = false;
+          if (mean > SLOW_FRAME) {
+            // 지금 실제로 쓰는 화소 비율보다 낮은 단계가 남아 있으면 그리로 내리고 다시 잰다. 없으면 정지한다.
+            const used = Math.min(window.devicePixelRatio || 1, QUALITY_STEPS[quality]);
+            let next = quality + 1;
+            while (next < QUALITY_STEPS.length && QUALITY_STEPS[next] >= used) next++;
+            if (next < QUALITY_STEPS.length) { quality = next; guarding = true; checksLeft = Math.max(checksLeft, 2); }
+            else { guarding = false; if (mayStop) { paused = true; renderToggle(); } }
+          }
+        }
+      }
       if (!paused && previous !== null) elapsed+=(timestamp-previous)/1000;
       previous=paused ? null : timestamp;
       while (automatic<3 && elapsed >= [0.3,0.9,1.5][automatic]) { drop([0.25,0.67,0.44][automatic],[0.65,0.42,0.25][automatic]); automatic++; }
-      const ratio=Math.min(window.devicePixelRatio||1,1.5);
+      const ratio=Math.min(window.devicePixelRatio||1,QUALITY_STEPS[quality]);
       const width=Math.max(1,Math.round(window.innerWidth*ratio)), height=Math.max(1,Math.round(window.innerHeight*ratio));
       if (canvas.width!==width || canvas.height!==height) { canvas.width=width; canvas.height=height; gl.viewport(0,0,width,height); }
       if (currentPhoto === null) currentPhoto = readyIndices()[0] ?? null;
@@ -6281,6 +6315,8 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
     };
     toggle?.addEventListener("click", () => {
       paused = !paused;
+      // 사용자가 직접 골랐으니 이 화면에서는 더 재지 않고, 스스로 정지하지도 않는다.
+      guarding = false; mayStop = false;
       try { window.localStorage?.setItem(motionKey, paused ? "paused" : "playing"); } catch {}
       if (frame !== null) window.cancelAnimationFrame(frame);
       frame = null;

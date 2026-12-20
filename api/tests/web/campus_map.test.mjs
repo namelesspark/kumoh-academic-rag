@@ -48,7 +48,10 @@ const fictionalNotices = (extra = {}) => ({
 });
 
 // 가짜 화면. campus-map.js가 쓰는 만큼만 흉내 낸다.
-function page({ webgl = true, reduced = false, lang = "ko", theme = "light", routes = {}, size = [800, 400], observers = true } = {}) {
+// renderer는 그리기 장치 이름(지어낸 이름)이다. 주지 않으면 이름을 알려 주지 않는 브라우저다. ink를 주면 2D 캔버스에 그린 것을 거기에 적는다
+// ([몇째 캔버스, 한 일, 값…]. 값을 넣은 것은 한 일이 "="이다).
+function page({ webgl = true, reduced = false, lang = "ko", theme = "light", routes = {}, size = [800, 400], observers = true, renderer = null, pixelRatio = 1, ink = null } = {}) {
+  let sheets = 0;
   const frames = [], fetched = [], gl = { draws: 0, uploads: 0 };
   const state = { reduced, size, hidden: false, cancelled: 0, scrolled: 0, focusOptions: [] };
   class Element {
@@ -82,9 +85,12 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
       return { left: 0, top: 0, width: 0, height: 0 };
     }
     getContext(kind) {
-      if (kind === "2d") return new Proxy({}, { get: (target, name) => (name in target ? target[name] : () => {}), set: (target, name, value) => { target[name] = value; return true; } });
+      if (kind === "2d") {
+        const sheetNo = sheets++;
+        return new Proxy({}, { get: (target, name) => (name in target ? target[name] : (...values) => { ink?.push([sheetNo, name, ...values]); }), set: (target, name, value) => { target[name] = value; ink?.push([sheetNo, "=", name, value]); return true; } });
+      }
       if (this.id !== "campus-map-canvas" || !webgl) return null;
-      const answers = { getShaderParameter: () => true, getProgramParameter: () => true, getParameter: () => 4096, getExtension: () => null, getAttribLocation: () => 0, getUniformLocation: () => ({}),
+      const answers = { getShaderParameter: () => true, getProgramParameter: () => true, getParameter: key => (key === "fictional-renderer-key" ? renderer : 4096), getExtension: name => (renderer && name === "WEBGL_debug_renderer_info" ? { UNMASKED_RENDERER_WEBGL: "fictional-renderer-key" } : null), getAttribLocation: () => 0, getUniformLocation: () => ({}),
         createShader: () => ({}), createProgram: () => ({}), createBuffer: () => ({}), createTexture: () => ({}), drawArrays: () => { gl.draws++; }, bufferData: () => { gl.uploads++; } };
       return new Proxy({}, { get: (target, name) => (typeof name === "string" && /^[A-Z][A-Z0-9_]*$/.test(name) ? 1 : answers[name] ?? (() => {})) });
     }
@@ -112,7 +118,7 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
   const observer = kind => class { constructor(callback, options) { this.callback = callback; this.options = options; watchers[kind].push(this); } observe(target, options) { this.target = target; this.options ??= options; } };
   const media = new Map();
   const window = {
-    devicePixelRatio: 1, listeners: new Map(),
+    devicePixelRatio: pixelRatio, listeners: new Map(),
     matchMedia: query => media.get(query) ?? media.set(query, { get matches() { return /reduced-motion/.test(query) && state.reduced; }, listeners: [], addEventListener(type, listener) { this.listeners.push(listener); } }).get(query),
     requestAnimationFrame: callback => { frames.push(callback); return frames.length; },
     cancelAnimationFrame: () => { state.cancelled++; frames.length = 0; },
@@ -194,7 +200,8 @@ test("지도 묶음은 첫 화면의 기능 카드 바로 아래에 숨긴 채 �
 test("지도 자료 출처(OpenStreetMap, SRTM)는 지도 묶음 안에 늘 보이는 글로 있다", () => {
   const credit = section.match(/<p class="campus-map-credit" id="campus-map-credit">[\s\S]*?<\/p>/)?.[0] ?? "";
   assert.match(credit, /<a href="https:\/\/www\.openstreetmap\.org\/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors<span class="sr-only"> \(새 창\)<\/span><\/a>/);
-  assert.match(credit, /\(ODbL\) · 표고 SRTM 30 m \(opentopodata\) · 건물 높이와 지붕 모양은 가정값/);
+  // 등고선은 표고(SRTM)로 긋고, 창은 가정한 건물 높이로 그린다(저장소 소유자 요청, 2026-12-20: 3D 지도를 조금 더 고도화한다).
+  assert.match(credit, /\(ODbL\) · 표고·등고선 SRTM 30 m \(opentopodata\) · 건물 높이·지붕·창은 가정값/);
   assert.doesNotMatch(credit, /hidden|sr-only">[^<]*OpenStreetMap/);
   // 지도 자료 파일이 밝힌 출처와 같은 곳을 가리킨다.
   assert.match(mapData.attribution, /© OpenStreetMap contributors \(ODbL\)/);
@@ -1259,3 +1266,167 @@ test("공지 지도의 모양: 공지 수는 강조색, 장소만 있는 건물�
   // 줄기는 건물 위의 점에서 말풍선 쪽으로 돌려 긋는 선이다. 방향은 --map-a 변수로 받는다.
   has(".campus-map-bubble-stem { width: var(--map-w, 0); height: var(--map-h, 0); margin-top: -1px; transform-origin: 0 50%; transform: rotate(var(--map-a, 0rad)); }");
 });
+
+// ----- 3D 지도 고도화 (저장소 소유자 요청, 2026-12-20: "과부하될만한 3D 모델이 아니라면, 조금 더 고도화 해보자") -----
+// 가짜 화면이라 그림 자체는 보지 못한다. 여기서는 그림이 따르는 약속(무엇으로 긋는가, 어느 쪽으로 드리우는가, 무엇을 누를 수 있는가)을 확인한다.
+// 그림은 브라우저에서 따로 본다(web/docs/UI_NOTES.md 「3D 지도 고도화」).
+
+test("말풍선이 있는 건물은 지도에서 건물을 직접 눌러도 같은 안내가 열리고, 끌거나 손가락을 올리기만 해서는 열리지 않는다", async () => {
+  const app = await mapPage({ reduced: true });
+  const canvas = app.node("canvas"), sheet = app.node("sheet");
+  const over = (x, y, pointerType = "mouse") => { canvas.fire("pointermove", { pointerId: 1, pointerType, clientX: x, clientY: y }); return canvas.classList.contains("on-building"); };
+  // 지도 위를 훑어 누를 수 있다는 표시(.on-building)가 붙는 자리를 모은다. 가짜 장소가 붙은 학생회관과 도서관 위다.
+  const spots = [];
+  for (let y = 10; y < 400; y += 5) for (let x = 10; x < 800; x += 5) if (over(x, y)) spots.push([x, y]);
+  assert.ok(spots.length >= 4, `누를 수 있는 자리 ${spots.length}곳`);
+  // 말풍선이 없는 건물 위에서는 붙지 않는다. 장소가 도서관에만 있는 지도에서는 누를 수 있는 자리가 줄고, 그 자리는 모두 도서관이다.
+  const one = await mapPage({ reduced: true, routes: { places: { pins: [fictionalPins().pins[1]], unpinned: [] } } });
+  const only = [];
+  for (let y = 10; y < 400; y += 5) for (let x = 10; x < 800; x += 5) {
+    one.node("canvas").fire("pointermove", { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y });
+    if (one.node("canvas").classList.contains("on-building")) only.push(`${x},${y}`);
+  }
+  assert.ok(only.length >= 2 && only.length < spots.length, `도서관만: ${only.length}곳, 둘 다: ${spots.length}곳`);
+  const both = new Set(spots.map(([x, y]) => `${x},${y}`));
+  assert.ok(only.every(spot => both.has(spot)), "도서관 위의 자리는 두 지도에서 같다");
+  assert.equal(over(2, 2), false, "건물 밖에서는 붙지 않는다");
+  const [x, y] = spots[Math.floor(spots.length / 2)];
+  // 손가락(터치)은 올려 두는 일이 없으므로 표시를 붙이지 않는다.
+  assert.equal(over(2, 2, "touch"), false);
+  canvas.fire("pointermove", { pointerId: 2, pointerType: "touch", clientX: x, clientY: y });
+  assert.equal(canvas.classList.contains("on-building"), false);
+  assert.equal(over(x, y), true);
+  canvas.fire("pointerleave");
+  assert.equal(canvas.classList.contains("on-building"), false, "지도 밖으로 나가면 표시를 뗀다");
+
+  // 끌면(누른 자리에서 5px 넘게 움직이면) 지도를 돌린 것이지 건물을 누른 것이 아니다.
+  canvas.fire("pointerdown", { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y });
+  canvas.fire("pointermove", { pointerId: 1, pointerType: "mouse", buttons: 1, clientX: x + 40, clientY: y });
+  canvas.fire("pointerup", { pointerId: 1, pointerType: "mouse", clientX: x + 40, clientY: y });
+  assert.equal(sheet.hidden, true);
+  canvas.fire("keydown", { key: "0" });
+  app.frame();
+
+  // 제자리에서 눌렀다 떼면 그 건물의 말풍선을 누른 것과 같다.
+  const again = [];
+  for (let yy = 10; yy < 400; yy += 5) for (let xx = 10; xx < 800; xx += 5) if (over(xx, yy)) again.push([xx, yy]);
+  const [px, py] = again[Math.floor(again.length / 2)];
+  canvas.fire("pointerdown", { pointerId: 1, pointerType: "mouse", clientX: px, clientY: py });
+  canvas.fire("pointermove", { pointerId: 1, pointerType: "mouse", buttons: 1, clientX: px + 2, clientY: py + 1 });
+  canvas.fire("pointerup", { pointerId: 1, pointerType: "mouse", clientX: px + 2, clientY: py + 1 });
+  assert.equal(sheet.hidden, false);
+  const opened = app.node("sheet-title").textContent;
+  assert.ok(["학생회관", "도서관"].includes(opened), opened);
+  assert.equal(app.bubble(opened).getAttribute("aria-expanded"), "true");
+  assert.equal(app.bubbles().filter(button => button.getAttribute("aria-expanded") === "true").length, 1);
+  // 손가락으로 톡 눌러도 같다. 열린 건물을 다시 누르면 닫힌다.
+  app.frame();
+  const open = [];
+  for (let yy = 10; yy < 400; yy += 5) for (let xx = 10; xx < 800; xx += 5) if (over(xx, yy)) open.push([xx, yy]);
+  let closed = false;
+  for (const [tx, ty] of open) {
+    canvas.fire("pointerdown", { pointerId: 3, pointerType: "touch", clientX: tx, clientY: ty });
+    canvas.fire("pointerup", { pointerId: 3, pointerType: "touch", clientX: tx, clientY: ty });
+    if (sheet.hidden) { closed = true; break; }
+    if (app.node("sheet-title").textContent !== opened) { app.bubble(opened).click(); app.frame(); }
+  }
+  assert.equal(closed, true, "열린 건물을 다시 누르면 닫힌다");
+});
+
+test("그래픽 가속 없이 CPU로 그리는 브라우저에서는 화소를 줄이고 처음 도는 움직임을 하지 않는다", async () => {
+  for (const renderer of ["Fictional SwiftShader Device", "ANGLE (Fictional, Microsoft Basic Render Driver)", "fictional llvmpipe (LLVM 99)"]) {
+    const soft = await mapPage({ renderer, pixelRatio: 2 });
+    assert.equal(soft.root.getAttribute("data-mode"), "map", "지도는 그대로 그린다");
+    assert.deepEqual([soft.node("canvas").width, soft.node("canvas").height], [800, 400], renderer);
+    assert.equal(soft.frames.length, 0, "첫 장을 그린 뒤 더 그리지 않는다");
+    assert.ok(soft.bubble("학생회관"));
+    // 손을 대면 그때만 그린다.
+    soft.node("zoom-in").click();
+    assert.equal(soft.frame(), 1);
+    assert.equal(soft.frames.length, 0);
+  }
+  for (const renderer of ["ANGLE (Fictional GPU Direct3D11)", null]) {
+    const hard = await mapPage({ renderer, pixelRatio: 2 });
+    assert.deepEqual([hard.node("canvas").width, hard.node("canvas").height], [1600, 800]);
+    assert.equal(hard.frames.length, 1, "처음 도는 움직임이 이어진다");
+  }
+});
+
+test("땅 그림의 등고선은 실제 표고 5 m마다 긋고, 건물 그림자는 벽을 밝히는 해의 반대쪽으로 높이만큼 드리운다", async () => {
+  const ink = [];
+  await mapPage({ ink, reduced: true });
+  const ground = ink.filter(([sheet]) => sheet === 0), layer = ink.filter(([sheet]) => sheet === 1);
+  assert.equal(new Set(ink.map(([sheet]) => sheet)).size, 2, "땅 그림 한 장과 그림자를 모으는 한 장");
+  // 등고선: 반투명 색으로 두 번 긋는다(가는 줄, 굵은 줄). 길과 경계는 불투명 색이다.
+  const strokes = ground.filter(([, did, name]) => did === "=" && name === "strokeStyle").map(([, , , value]) => value);
+  const contour = strokes.filter(value => /^rgba\(/.test(value));
+  assert.equal(contour.length, 2);
+  assert.notEqual(contour[0], contour[1]);
+  const first = ground.findIndex(([, did, name, value]) => did === "=" && name === "strokeStyle" && value === contour[0]);
+  const road = ground.findIndex(([, did, name]) => did === "=" && name === "lineCap");
+  assert.ok(first > 0 && first < road, "등고선을 먼저 긋고 길과 건물을 그 위에 그린다");
+  // 가는 줄과 굵은 줄의 선분 수. 표고 범위를 5 m로 나눈 줄 수에 견주어 충분히 많고, 굵은 줄(25 m)은 가는 줄보다 적다.
+  const segments = from => { let count = 0; for (let i = from - 1; i >= 0 && ground[i][1] !== "beginPath"; i--) if (ground[i][1] === "lineTo") count++; return count; };
+  const second = ground.findIndex(([, did, name, value]) => did === "=" && name === "strokeStyle" && value === contour[1]);
+  const thin = segments(first), bold = segments(second);
+  const levels = Math.floor(Math.max(...mapData.elev.z) / 5) - Math.ceil(Math.min(...mapData.elev.z) / 5);
+  assert.ok(levels >= 10, `표고 범위에 드는 등고선 ${levels}줄`);
+  assert.ok(thin > levels * 100, `가는 줄 선분 ${thin}개`);
+  assert.ok(bold > 100 && bold < thin, `굵은 줄 선분 ${bold}개`);
+  // 선분은 모두 땅 그림 안에 있다.
+  const size = ground.find(([, did, name]) => did === "fillRect")?.[4] ?? ground.find(([, did]) => did === "fillRect")[5];
+  for (let i = first - 1; i >= 0 && ground[i][1] !== "beginPath"; i--) {
+    if (ground[i][1] !== "lineTo" && ground[i][1] !== "moveTo") continue;
+    assert.ok(ground[i][2] >= -0.01 && ground[i][2] <= size + 0.01 && ground[i][3] >= -0.01 && ground[i][3] <= size + 0.01);
+  }
+
+  // 그림자: 따로 둔 장에 한 색으로 모았다가 땅 그림에 한 번 옅게 얹는다(겹친 곳이 더 어두워지지 않는다).
+  const laid = ground.filter(([, did]) => did === "drawImage");
+  assert.equal(laid.length, 1);
+  const alpha = ground.filter(([, did, name]) => did === "=" && name === "globalAlpha").map(([, , , value]) => value);
+  assert.equal(alpha.length, 2);
+  assert.ok(alpha[0] > 0.1 && alpha[0] < 0.6 && alpha[1] === 1);
+  assert.equal(layer.filter(([, did, name]) => did === "=" && name === "fillStyle").length, 1, "그림자는 한 색이다");
+  // 첫 건물의 그림자 끝(지붕 윤곽을 땅에 옮긴 것)은 건물 자리에서 해의 반대쪽으로 건물 높이에 비례해 떨어져 있다.
+  // 벽을 밝히는 해의 방향은 campus-map.js의 LIGHT 하나다(X = 동쪽, Y = 위, Z = -북쪽).
+  const light = script.match(/const LIGHT = \(\(\) => \{ const v = \[(-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\]/).slice(1).map(Number);
+  const building = mapData.buildings[0], scale = size / (mapData.elev.dx * (mapData.elev.nx - 1));
+  const tip = [];
+  for (const [, did, x, y] of layer) { if (did === "fill") break; if (did === "moveTo" || did === "lineTo") tip.push([x, y]); }
+  assert.equal(tip.length, building.ring.length);
+  const X = x => (x - mapData.elev.x0) / (mapData.elev.dx * (mapData.elev.nx - 1)) * size;
+  const Y = y => (1 - (y - mapData.elev.y0) / (mapData.elev.dy * (mapData.elev.ny - 1))) * size;
+  const east = (tip[0][0] - X(building.ring[0][0])) / scale, north = -(tip[0][1] - Y(building.ring[0][1])) / (size / (mapData.elev.dy * (mapData.elev.ny - 1)));
+  assert.ok(Math.abs(east - (-light[0] / light[1]) * building.h) < 0.01, `동쪽으로 ${east} m`);
+  assert.ok(Math.abs(north - (light[2] / light[1]) * building.h) < 0.01, `북쪽으로 ${north} m`);
+  assert.ok(east > 0 && north > 0, "해가 남서쪽 하늘에 있으므로 그림자는 북동쪽 땅에 진다");
+  // 건물 자리 둘레에는 옅은 그늘을 번지게 하고, 다 그린 뒤에는 번짐을 끈다.
+  const blur = ground.filter(([, did, name]) => did === "=" && name === "shadowBlur").map(([, , , value]) => value);
+  assert.equal(blur.length, 2);
+  assert.ok(blur[0] > 0 && blur[1] === 0);
+});
+
+test("창은 벽에만, 가까이 봤을 때만 그리고 라이트 테마에서는 불을 켜지 않는다", () => {
+  // 꼭짓점 한 개는 12칸(위치 3, 법선 3, 색 3, 건물 번호 1, 벽 좌표 2)이고 그릴 때의 간격도 그 크기다.
+  assert.match(script, /solid\.push\(p\[0\], p\[1\], p\[2\], n\[0\], n\[1\], n\[2\], col\[0\], col\[1\], col\[2\], id, w\[0\], w\[1\]\)/);
+  assert.match(script, /\[SP\.a\.a_uv, buf, 2, 48, 40\]/);
+  assert.equal([...script.matchAll(/, 48, \d+\]/g)].length, 5);
+  assert.match(script, /scene\.solid\.length \/ 12\b/);
+  assert.match(script, /scene\.lines\.length \/ 12\b/);
+  assert.doesNotMatch(script, /\.length \/ 10\b|, 40, \d+\]/);
+  // 벽이 아닌 면(지붕, 땅 옆면, 선)은 벽 좌표의 가로 값이 -1이고, 셰이더는 0 이상인 면만 손본다.
+  assert.match(script, /NO_WALL = \[-1, 0\]/);
+  assert.match(script, /if \(v_uv\.x >= 0\.0\) \{/);
+  assert.match(script, /if \(u_win > 0\.0 && v_uv\.y > 0\.0\) \{/);
+  // 창 한 칸이 화면에서 몇 화소인지로 켠다. 멀리서는 0이다.
+  assert.match(script, /gl\.uniform1f\(SP\.u\.u_win, clamp\(\(bayPx - WINDOWS_FROM\) \/ \(WINDOWS_FULL - WINDOWS_FROM\), 0, 1\)\)/);
+  // 불 켠 창은 다크 테마에만 있다.
+  const themes = script.slice(script.indexOf("const THEMES = {"), script.indexOf("const rgb = hex"));
+  const light = themes.slice(themes.indexOf("light: {"), themes.indexOf("dark: {")), dark = themes.slice(themes.indexOf("dark: {"));
+  assert.match(light, /\blamp: null\b/);
+  assert.match(dark, /\blamp: "#[0-9A-F]{6}"/);
+  assert.match(script, /THEMES\[theme\]\.lamp \? \[\.\.\.rgb\(THEMES\[theme\]\.lamp\), LAMP_SHARE\] : \[0, 0, 0, 0\]/);
+  // 기와지붕 건물(청운대)의 벽에는 창을 내지 않는다.
+  assert.match(script, /giwa \? null : \[\[0, v0\], \[bays, v0\], \[bays, floors\], \[0, floors\]\]/);
+});
+
