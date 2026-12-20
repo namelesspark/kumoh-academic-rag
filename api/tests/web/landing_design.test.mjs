@@ -463,7 +463,8 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
   }
   assert.equal(declared(".band-button", ["box-shadow"]), "none");
   // 흐림은 유리 판(.layout::before) 한 곳에만 건다(저장소 소유자 요청, 2026-12-20). 카드·말풍선·버튼은 흐림에 기대지 않는다.
-  assert.deepEqual([...new Set(rules.filter(rule => rule.declarations.some(([name]) => name.endsWith("backdrop-filter"))).flatMap(rule => rule.selectors))], [".layout::before"]);
+  // 둘째 선택자는 CPU로 그리는 브라우저에서 같은 유리 판의 흐림을 끄는 규칙이다.
+  assert.deepEqual([...new Set(rules.filter(rule => rule.declarations.some(([name]) => name.endsWith("backdrop-filter"))).flatMap(rule => rule.selectors))], [".layout::before", 'html[data-render="software"] .layout::before']);
 });
 
 test("조작 영역은 44px 이상이다", () => {
@@ -743,7 +744,9 @@ test("음양각 면은 흐림 없는 불투명 한 색이고 큰 판만 뒤 배�
   }
   // 흐림은 유리 판(.layout::before)에만 건다. 판 자체(.layout)에 걸면 안쪽 고정 서랍과 가림막의 위치 기준이 판으로 바뀐다.
   const blurred = rules.filter(rule => rule.declarations.some(([name]) => name.endsWith("backdrop-filter")));
-  assert.deepEqual([...new Set(blurred.flatMap(rule => rule.selectors))], [".layout::before"]);
+  assert.deepEqual([...new Set(blurred.flatMap(rule => rule.selectors))], [".layout::before", 'html[data-render="software"] .layout::before']);
+  // 흐림을 켜는 선언은 유리 판의 기본 규칙 하나뿐이다. 나머지는 모두 끄는 선언이다.
+  assert.deepEqual(blurred.filter(rule => rule.declarations.some(([name, value]) => name === "backdrop-filter" && value !== "none")).map(rule => [rule.selectors.join(), rule.context.length]), [[".layout::before", 0]]);
   for (const name of ["backdrop-filter", "-webkit-backdrop-filter"]) assert.equal(declared(".layout::before", [name]), "var(--glass-blur)", name);
   assert.equal(variables.get("--glass-blur"), "blur(14px) saturate(1.25)");
   assert.equal(declared(".layout::before", ["background"]), "var(--glass-plate)");
@@ -759,6 +762,12 @@ test("음양각 면은 흐림 없는 불투명 한 색이고 큰 판만 뒤 배�
   const calm = rules.filter(rule => rule.context.some(header => header.includes("prefers-reduced-transparency: reduce")));
   assert.deepEqual(calm.map(rule => [rule.selectors, Object.fromEntries(rule.declarations)]),
     [[[".layout::before"], { background: "var(--glass-plate-solid)", "-webkit-backdrop-filter": "none", "backdrop-filter": "none" }]]);
+  // 그래픽 가속 없이 CPU로 그리는 브라우저(<html data-render="software">)에서도 같은 값으로 바꾼다. 흐림이 CPU로는 비싸다(잰 값은 UI_NOTES).
+  const software = rules.filter(rule => rule.selectors.some(selector => selector.includes('[data-render="software"]')));
+  assert.deepEqual(software.map(rule => [rule.selectors, rule.context, Object.fromEntries(rule.declarations)]),
+    [[['html[data-render="software"] .layout::before'], [], { background: "var(--glass-plate-solid)", "-webkit-backdrop-filter": "none", "backdrop-filter": "none" }]]);
+  // 이 표시를 쓰는 규칙은 유리 판 하나뿐이다. 글자 뒤 면은 표시와 상관없이 같다.
+  assert.equal([...styles.matchAll(/data-render/g)].length, 2, "주석 한 번, 규칙 한 번");
   assert.deepEqual(colors("var(--relief-surface)", lightEnv), [[237, 241, 246, 1]]);
   for (const look of [darkEnv, systemDarkEnv]) assert.deepEqual(colors("var(--relief-surface)", look), [[19, 35, 58, 1]]);
   for (const selector of ["#conversation-sidebar", ".reply", ".card", ".feature-panel"]) {

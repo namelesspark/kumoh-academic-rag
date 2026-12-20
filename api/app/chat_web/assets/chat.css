@@ -1102,6 +1102,10 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 @media (prefers-reduced-transparency: reduce) {
   .layout::before { background: var(--glass-plate-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+/* 그래픽 가속 없이 CPU로 그리는 브라우저에서도 흐림을 끈다. 표시(<html data-render="software">)는 움직이는 배경과 지도 스크립트가
+   그리기 장치 이름을 보고 붙인다. 잰 값(가속 없는 4코어, 1920×1080): 흐림이 있으면 스크롤 초당 21장·지도 돌리기 17장,
+   흐림을 끄면 33장·32장이다. 표시가 없는 브라우저에서는 이 규칙이 아무 일도 하지 않는다. */
+html[data-render="software"] .layout::before { background: var(--glass-plate-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .primary, .primary:not(:disabled):hover { background: linear-gradient(135deg,var(--control-start),var(--control-end)); border-color: var(--control-edge); }
 /* 학번 칸의 초점도 공통 2px 실선 고리를 쓴다. 테두리와 바탕은 고리를 돕는 보조 표시다. */
 #login-form input:focus { border-color: var(--focus-ink); background: var(--surface); }

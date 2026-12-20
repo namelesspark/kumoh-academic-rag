@@ -118,7 +118,8 @@ class NeumorphicSurfaceDocTest(unittest.TestCase):
         self.assertNotIn("대체 블록은 없다", self.chapter)
         blurred = {selector for selectors, declarations in css_rules() for selector in selectors
                    if any(name.endswith("backdrop-filter") for name in declarations)}
-        self.assertEqual(blurred, {".layout::before"})
+        # 둘째 선택자는 CPU로 그리는 브라우저에서 같은 유리 판의 흐림을 끄는 규칙이다.
+        self.assertEqual(blurred, {".layout::before", 'html[data-render="software"] .layout::before'})
         self.assertEqual(self.css.count("@supports not"), 1)
         fallback = self.css.split("@supports not", 1)[1].split("{", 1)[1].split("}", 1)[0]
         self.assertEqual(" ".join(fallback.split()), ".layout::before { background: var(--glass-plate-solid);")
