@@ -4,7 +4,7 @@
 - 표의 면 색과 그림자 값은 chat.css 세 이름표 블록(라이트, 직접 고른 다크, 시스템 다크)의 선언 값과 글자 그대로 같다.
 - 규칙 절이 이름을 적은 선택자는 실제로 그 그림자 변수를 쓴다.
 - 글자 입력칸과 입력 줄, 답변 모드 버튼은 문서에 적은 선을 그대로 선언한다.
-- 문서가 없다고 적은 유리 면 변수와 배경 흐림은 chat.css에 없다.
+- 문서가 없다고 적은 유리 면 변수는 chat.css에 없다. 배경 흐림은 문서가 적은 한 곳(큰 판 뒤의 유리 판)에만 있다.
 
 대비 계산과 그림자를 쓰는 선택자 전체 목록은 `api/tests/web/landing_design.test.mjs`가 본다.
 값은 브라우저가 계산한 값이 아니라 선언 값이다. 표준 라이브러리만 쓴다.
@@ -103,18 +103,29 @@ class NeumorphicSurfaceDocTest(unittest.TestCase):
                 self.assertIn(border, declared(selector, "border"))
         # 그 밖의 버튼과 카드는 투명한 선 자리만 남긴다.
         self.assertIn("`1px solid transparent`", self.chapter)
-        for selector in (".card", ".feature-panel", ".lang-pill", ".attach-button"):
+        for selector in (".card", ".feature-panel", ".attach-button"):
             self.assertEqual(declared(selector, "border")[-1], "1px solid transparent", selector)
 
-    def test_glass_variables_and_blur_are_gone(self):
+    def test_glass_variables_are_gone_and_blur_is_only_on_the_glass_plate(self):
         intro = self.chapter.split("\n### ", 1)[0]
         removed = re.findall(r"`(--(?:main|glass|panel)-[\w-]+)`", intro)
         self.assertEqual(len(removed), 10, removed)
         for name in removed:
             self.assertNotIn(name, self.css, name)
-        self.assertIn("`backdrop-filter`와 `@supports not` 대체 블록은 없다.", self.chapter)
-        self.assertNotIn("backdrop-filter", self.css)
-        self.assertNotIn("@supports not", self.css)
+        # 저장소 소유자 요청(2026-12-20): 큰 판만 뒤 배경이 비치는 유리 판으로 되돌렸다. 흐림과 그 대체 블록은 유리 판(.layout::before)에만 있다.
+        self.assertIn("`backdrop-filter`는 큰 판 뒤의 유리 판(`.layout::before`)에만 쓰고, `@supports not` 대체 블록도 그 유리 판 하나만 바꾼다"
+                      "(2026-12-20, 아래 「머리글 버튼과 유리 판」).", self.chapter)
+        self.assertNotIn("대체 블록은 없다", self.chapter)
+        blurred = {selector for selectors, declarations in css_rules() for selector in selectors
+                   if any(name.endswith("backdrop-filter") for name in declarations)}
+        self.assertEqual(blurred, {".layout::before"})
+        self.assertEqual(self.css.count("@supports not"), 1)
+        fallback = self.css.split("@supports not", 1)[1].split("{", 1)[1].split("}", 1)[0]
+        self.assertEqual(" ".join(fallback.split()), ".layout::before { background: var(--glass-plate-solid);")
+        self.assertEqual(declared(".layout::before", "background"), ["var(--glass-plate)", "var(--glass-plate-solid)", "var(--glass-plate-solid)"])
+        for name in ("--glass-plate", "--glass-plate-solid", "--glass-blur"):
+            self.assertIn(f"`{name}`", read(UI_NOTES))
+            self.assertIn(name + ":", self.css)
         # 띠와 띠 안 버튼이 쓰는 두 값은 남아 있다. 문서도 그 이름으로 적는다.
         for name, quoted in (("--glass-pill", "`--glass-pill`"), ("--glass-edge", "`inset 0 1px 0 var(--glass-edge)`")):
             self.assertIn(quoted, self.chapter)

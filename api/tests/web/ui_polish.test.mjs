@@ -227,18 +227,23 @@ test("「수정」 버튼은 질문 말풍선 옆에 있고, 답 아래 조작 �
 });
 
 test("그림만 있는 버튼은 마우스나 키보드 초점이 가면 이름을 보인다", () => {
-  const start = styles.indexOf("  :where(.attach-button, .theme-pill, #campus-motion-toggle)[aria-label] { position: relative; }");
+  const start = styles.indexOf("  :where(.attach-button, #campus-motion-toggle, .band-button)[aria-label] { position: relative; }");
   assert.ok(start > 0);
   const section = styles.slice(styles.lastIndexOf("@media", start), styles.indexOf("\n}\n", start) + 3);
   assert.match(section, /^@media \(hover: hover\) and \(pointer: fine\) \{\n/);
   // 이름은 화면 낭독기가 읽는 aria-label 그대로다. 평소에는 감춰 두고, 마우스를 올리거나 키보드 초점이 갈 때만 보인다. 메뉴를 펼친 버튼에는 띄우지 않는다.
-  assert.match(section, /\n  :where\(\.attach-button, \.theme-pill, #campus-motion-toggle\)\[aria-label\]::after \{\n    content: attr\(aria-label\);\n    display: none;\n    position: absolute;/);
-  assert.match(section, /\n  :where\(\.attach-button, \.theme-pill, #campus-motion-toggle\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n/);
+  assert.match(section, /\n  :where\(\.attach-button, #campus-motion-toggle, \.band-button\)\[aria-label\]::after \{\n    content: attr\(aria-label\);\n    display: none;\n    position: absolute;/);
+  assert.match(section, /\n  :where\(\.attach-button, \.theme-pill, #campus-motion-toggle, #conversation-toggle\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n/);
+  // 머리글 버튼(저장소 소유자 요청, 2026-12-20)은 이름을 감춘 폭에서만 이름표를 띄운다. 이름이 보이는 폭에서는 같은 글이 두 번 보이지 않는다.
+  assert.match(section, /\n  @media \(max-width: 1279px\) \{\n    :where\(#reset, #home-button, #guide-button, #lang-button\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n  \}\n/);
+  assert.match(section, /\n  @media \(max-width: 680px\) \{\n    :where\(#demo-login, #demo-logout\)\[aria-label\]:is\(:hover, :focus-visible\)::after \{ display: block; \}\n  \}\n/);
+  // 머리글 버튼의 이름표는 버튼 아래에 뜬다. 위는 화면 밖이다.
+  assert.match(styles, /\n  \.band-button\[aria-label\]::after \{ top: calc\(100% \+ 8px\); right: 0; bottom: auto; left: auto; \}\n  #conversation-toggle\[aria-label\]::after, #home-button\[aria-label\]::after \{ right: auto; left: 0; \}\n/);
   assert.match(section, /background: var\(--navy\);\n    color: var\(--white\);/);
   assert.match(section, /pointer-events: none;/);
   assert.doesNotMatch(section, /transition|animation/);
   // 이름표가 읽을 이름이 버튼에 있다.
-  for (const id of ["photo-attach", "handwriting-button", "theme-button", "campus-motion-toggle"]) {
+  for (const id of ["photo-attach", "handwriting-button", "theme-button", "campus-motion-toggle", "conversation-toggle", "home-button", "reset", "guide-button", "lang-button", "demo-login", "demo-logout"]) {
     assert.match(html, new RegExp(`<button [^>]*id="${id}"[^>]* aria-label="[^"]+"`), id);
   }
 });

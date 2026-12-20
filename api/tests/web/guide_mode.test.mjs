@@ -16,8 +16,9 @@ const box = (left, top, width, height) => ({ left, top, width, height, right: le
 // + 버튼처럼 뺐고, 손잡이가 있는 화면은 「지금 화면에 보이지 않는 요소의 단계는 건너뛴다」에서 따로 본다.
 const homeBoxes = {
   ".composer-row": box(300, 200, 700, 62), "#photo-attach": box(352, 209, 44, 44), "#handwriting-button": box(404, 209, 44, 44),
-  "#ai-mode-button": box(820, 209, 110, 44), "#feature-cards": box(100, 330, 1000, 200), "#main-display-settings": box(300, 270, 300, 44),
-  ".masthead-actions": box(1040, 16, 200, 48), "#main-site-footer": box(0, 600, 1280, 200),
+  "#ai-mode-button": box(820, 209, 110, 44), "#feature-cards": box(100, 330, 1000, 200),
+  // 화면 설정 묶음(언어·테마)은 2026-12-20부터 머리글 버튼 묶음 안에 있다(저장소 소유자 요청).
+  "#main-display-settings": box(1050, 18, 100, 44), ".masthead-actions": box(1040, 16, 200, 48), "#main-site-footer": box(0, 600, 1280, 200),
 };
 const homeTitles = ["질문 입력", "사진으로 묻기", "손글씨로 입력", "답변 모드", "기능 바로가기", "화면 설정", "새 대화·사용법·로그인", "교내 주요 사이트"];
 const edgeBox = box(0, 344, 14, 112);
@@ -77,23 +78,26 @@ function page({ boxes = homeBoxes, width = 1280, height = 800, card = [360, 200]
 }
 const walk = app => { const seen = []; app.button.click(); while (!app.tour.hidden) { seen.push(app.title()); app.next(); } return seen; };
 
-test("가이드 버튼은 메인 머리글의 새 대화와 계정 사이에 있고 사용법 안내를 여는 버튼이다", () => {
-  // 저장소 소유자 결정(2026-12-10): 사용법 버튼은 입력 줄 아래의 화면 설정 묶음이 아니라 머리글에 둔다. 화면 설정에는 언어와 테마만 남는다.
+test("가이드 버튼은 메인 머리글의 새 대화와 화면 설정 사이에 있고 사용법 안내를 여는 버튼이다", () => {
+  // 저장소 소유자 결정(2026-12-10): 사용법 버튼은 머리글에 둔다. 화면 설정 묶음에는 언어와 테마만 있다.
+  // 저장소 소유자 요청(2026-12-20): 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다. 순서는 새 대화, 사용법, 언어, 테마, 계정이다.
   const group = html.match(/<div id="main-display-settings"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
   assert.deepEqual([...group.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["lang-button", "theme-button"]);
   const actions = html.match(/<div class="masthead-actions">([\s\S]*?)<div class="demo-account">/)?.[1];
   assert.ok(actions, "머리글 버튼 줄은 계정 묶음으로 끝난다");
-  assert.deepEqual([...actions.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["reset", "guide-button"]);
+  assert.deepEqual([...actions.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["reset", "guide-button", "lang-button", "theme-button"]);
+  assert.match(actions, /<\/button>\s*(?:<!--[\s\S]*?-->\s*)?<div id="main-display-settings" role="group" aria-label="화면 설정">/);
+  assert.doesNotMatch(html.match(/<form\b[^>]*id="composer"[\s\S]*?<\/form>/)?.[0] ?? "main-display-settings", /main-display-settings"|lang-button|theme-button/);
   const button = html.match(/<button\b[^>]*id="guide-button"[\s\S]*?<\/button>/)?.[0];
   assert.ok(button);
-  assert.match(button, /class="lang-pill guide-pill"/);
+  assert.match(button, /class="lang-pill guide-pill band-button"/);
   assert.match(button, /aria-haspopup="dialog"/);
   assert.match(button, /aria-expanded="false"/);
   assert.match(button, /aria-controls="guide-tour"/);
   assert.match(button, /aria-label="사용법 안내"/);
-  // 켜고 끄는 버튼이 아니다. 물음표 그림 하나와 「사용법」 글자가 함께 보인다.
+  // 켜고 끄는 버튼이 아니다. 직접 그린 학사모 그림 하나와 「사용법」 글자가 함께 보인다.
   assert.doesNotMatch(button, /aria-pressed/);
-  assert.match(button, /^<button\b[^>]*>\s*<svg\b[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*>(?:(?!<svg\b)[\s\S])*<\/svg><span class="guide-pill-label">사용법<\/span><\/button>$/);
+  assert.match(button, /^<button\b[^>]*>\s*<svg class="band-icon"[^>]*aria-hidden="true"[^>]*>(?:(?!<svg\b)[\s\S])*<\/svg><span class="guide-pill-label">사용법<\/span><\/button>$/);
   // 로그인 화면에는 가이드 버튼이 없다. 안내가 가리키는 요소가 메인 화면에만 있어서다.
   assert.equal([...html.matchAll(/id="[^"]*guide-button"/g)].length, 1);
 });

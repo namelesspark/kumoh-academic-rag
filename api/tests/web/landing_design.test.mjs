@@ -103,15 +103,17 @@ function declared(selector, names, fallback, env = {}) {
   return value;
 }
 
-test("소개 배지에는 장식 점이 없고 테마 버튼은 화면 폭과 관계없이 44px 원형이다", () => {
+test("소개 배지에는 장식 점이 없고 테마 버튼은 화면 폭과 관계없이 44px 둥근 네모다", () => {
   assert.ok(!rules.some(rule => rule.selectors.includes(".intro-badge::before")));
+  // 저장소 소유자 요청(2026-12-20): 머리글 버튼의 둥근 정도를 줄였다. 테마 버튼도 원(50%)이 아니라 다른 머리글 버튼과 같은 14px 모서리다.
   for (const width of [320, 390, 680, 1440]) {
     for (const size of ["width", "height"]) {
-      assert.equal(declared(".theme-pill", [size], undefined, { width }), "44px");
+      assert.equal(declared(".band-button.theme-pill", [size], undefined, { width }), "44px");
     }
-    assert.equal(declared(".theme-pill", ["border-radius"], undefined, { width }), "50%");
-    assert.equal(declared(".theme-pill", ["padding"], undefined, { width }), "0");
+    assert.equal(declared(".band-button", ["border-radius"], undefined, { width }), "14px");
+    assert.equal(declared(".band-button.theme-pill", ["padding"], undefined, { width }), "0");
   }
+  assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes("theme-pill")) && rule.declarations.some(([name]) => name === "border-radius")));
 });
 
 test("390px에서 채팅 상태가 남아도 로그인 머리글과 푸터를 숨기거나 스크롤을 막지 않는다", () => {
@@ -136,9 +138,11 @@ test("CSS 읽기 함수는 @supports not과 화면 너비 조건을 기본 값�
   assert.equal(applies(sample[2].context, desktop), false);
   assert.equal(applies(sample[2].context, { ...desktop, supports: false }), true);
   assert.equal(applies(sample[3].context, desktop), false);
-  // 실제 파일에는 흐림 대체 블록(@supports not)이 없다. 음양각 면(#264)은 불투명이라 흐림 지원 여부로 값이 갈리지 않는다.
-  // 좁은 화면 값은 예전처럼 기본 값을 덮지 않는다.
-  assert.doesNotMatch(styles, /@supports not/);
+  // 실제 파일의 흐림 대체 블록(@supports not)은 유리 판(.layout::before) 하나만 바꾼다(저장소 소유자 요청, 2026-12-20).
+  // 말풍선·카드 같은 음양각 면(#264)은 불투명이라 흐림 지원 여부로 값이 갈리지 않는다. 좁은 화면 값은 예전처럼 기본 값을 덮지 않는다.
+  assert.deepEqual(rules.filter(rule => rule.context.some(header => header.startsWith("@supports not"))).flatMap(rule => rule.selectors), [".layout::before"]);
+  assert.equal(declared(".layout::before", ["background"]), "var(--glass-plate)");
+  assert.equal(declared(".layout::before", ["background"], undefined, { supports: false }), "var(--glass-plate-solid)");
   assert.equal(declared(".reply", ["background"]), "var(--relief-surface)");
   assert.equal(declared(".reply", ["background"], undefined, { supports: false }), "var(--relief-surface)");
   assert.equal(find(".mode-pill-label", ["display"]), undefined);
@@ -180,23 +184,26 @@ test("대비 계산과 반투명 합성이 알려진 값과 맞는다", () => {
   assert.deepEqual(blend([255, 255, 255, .5], [0, 0, 0]), [127.5, 127.5, 127.5]);
 });
 
-// 글자 뒤 면 → 그 면이 놓인 면. 사진은 맨 아래에 깐다. 음양각 면(#264)은 불투명이라 사진 가정이 결과를 바꾸지 않지만,
-// 면이 다시 비치게 바뀌면 바로 드러나도록 합성 계산은 그대로 둔다. 입력 안내 줄(.composer-meta)은 큰 판 없이 사진 바로 위로 계산한다.
+// 글자 뒤 면 → 그 면이 놓인 면. 사진은 맨 아래에 깐다. 큰 판은 사진이 비치는 유리 판(.layout::before, 저장소 소유자 요청 2026-12-20)이고,
+// 그 위의 카드·말풍선 같은 음양각 면(#264)은 불투명이라 사진 가정이 글자 대비를 바꾸지 않는다. 채팅 화면의 대화 영역은 투명이고 같은 유리 판 위에 놓인다.
+// 입력 안내 줄(.composer-meta)은 큰 판 없이 사진 바로 위로 계산한다.
 const chatSurface = 'body[data-view="chat"] .chat';
 const parents = {
+  [chatSurface]: ".layout::before",
   ".login-safety::before":".login-safety",
   ".composer-row":".composer", ".composer textarea":".composer-row", ".mode-pill":".composer-row",
-  ".status:not(:empty)":".layout",
+  ".status:not(:empty)":".layout::before",
   ".conversation-item":"#conversation-sidebar", '.conversation-item[aria-current="true"]':"#conversation-sidebar",
   "#conversation-sidebar > button":"#conversation-sidebar", "#conversation-sidebar button:hover":"#conversation-sidebar",
   "#conversation-sidebar .conversation-item button:hover":".conversation-item",
   ".conversation-note":"#conversation-sidebar", ".campus-site-links--compact":"#conversation-sidebar",
   ".choice-menu-item:hover":".choice-menu", '.choice-menu-item[aria-checked="true"]':".choice-menu",
   ".composer textarea:hover":".composer-row", ".attach-button":".composer-row", ".attach-button:hover":".composer-row",
-  ".card.soon":".layout", ".fallback":".reply", ".poster-result.unconfirmed":".reply", ".graduation thead th":".graduation table", ".graduation .item th":".graduation table", ".graduation .item td":".graduation table", "[data-panel-content] > .panel-action":".feature-panel", "[data-panel-content] > .panel-action:hover":".feature-panel",
+  ".card.soon":".layout::before", ".fallback":".reply", ".poster-result.unconfirmed":".reply", ".graduation thead th":".graduation table", ".graduation .item th":".graduation table", ".graduation .item td":".graduation table", "[data-panel-content] > .panel-action":".feature-panel", "[data-panel-content] > .panel-action:hover":".feature-panel",
   "#login-form input":".login-card", "#login-form input:focus":".login-card", "#demo-student-list button":".login-card", "#demo-student-list button:hover":".login-card", ".login-safety":".login-card", ".login-submit":".login-card",
-  ".card":".layout", "button.card:hover:not([data-restored])":".layout", ".feature-panel":".layout", ".chat":".layout", ".composer":".layout", "textarea":".composer", ".primary":".composer", ".primary:not(:disabled):hover":".composer", ".reply":".layout", ".question":".layout",
-  ".reset":".masthead", ".reset:not(:disabled):hover":".masthead", ".login":".masthead", ".panel-close":".feature-panel", ".panel-close:hover":".feature-panel", ".cta":".feature-panel", ".cta:hover":".feature-panel", ".check":".reply", ".check:not(:disabled):hover":".reply", ".evidence":".reply", ".graduation table":".reply", ".error":".reply", ".badge.met":".reply", ".badge.short":".reply", ".badge.needs-check":".reply", ".reading":".reply", ".reading textarea":".reading", ".biskit .program":".reply", ".poster-result":".reply",
+  ".card":".layout::before", "button.card:hover:not([data-restored])":".layout::before", ".feature-panel":".layout::before", ".chat":".layout::before", ".composer":".layout::before", "textarea":".composer", ".primary":".composer", ".primary:not(:disabled):hover":".composer", ".reply":".layout::before", ".question":".layout::before",
+  ".band-button":".masthead", ".band-button:not(:disabled):hover":".masthead", ".band-button.login":".masthead", ".band-button.login:not(:disabled):hover":".masthead",
+  '.band-button[aria-expanded="true"]':".masthead", ".panel-close":".feature-panel", ".panel-close:hover":".feature-panel", ".cta":".feature-panel", ".cta:hover":".feature-panel", ".check":".reply", ".check:not(:disabled):hover":".reply", ".evidence":".reply", ".graduation table":".reply", ".error":".reply", ".badge.met":".reply", ".badge.short":".reply", ".badge.needs-check":".reply", ".reading":".reply", ".reading textarea":".reading", ".biskit .program":".reply", ".poster-result":".reply",
   // 손글씨 필기 패드(#134)는 불투명 면이라 사진 위에 바로 놓아도 결과가 같다.
   ".handwriting-well":".handwriting-pad", ".handwriting-actions button":".handwriting-pad", ".handwriting-actions .handwriting-insert":".handwriting-pad",
 };
@@ -287,7 +294,8 @@ test("두 다크 블록은 같은 선언을 같은 순서로 적고, color-schem
 
 test("라이트·다크와 밝고 어두운 사진 양쪽에서 글자 대비가 4.5 이상이다", () => {
   checkText([
-    [":root",":root"],[".masthead",".masthead"],[".reset",".reset"],[".reset:not(:disabled):hover",".reset:not(:disabled):hover"],[".login",".login"],
+    [":root",":root"],[".masthead",".masthead"],[".band-button",".band-button"],[".band-button:not(:disabled):hover",".band-button:not(:disabled):hover"],[".band-button.login",".band-button.login"],
+    [".band-button.login:not(:disabled):hover",".band-button.login:not(:disabled):hover"],['.band-button[aria-expanded="true"]','.band-button[aria-expanded="true"]'],
     [".login-card",".login-card"],[".login-help",".login-card"],["#login-form label",".login-card"],["#login-form input","#login-form input"],["#login-form input::placeholder","#login-form input"],["#login-form input::placeholder","#login-form input:focus"],["#login-error",".login-card"],[".browse-main",".login-card"],
     [".login-safety",".login-safety"],["#demo-student-list strong","#demo-student-list button"],["#demo-student-list button","#demo-student-list button"],["#demo-student-list strong","#demo-student-list button:hover"],["#demo-student-list button","#demo-student-list button:hover"],
     [".card-title",".card"],[".card-text",".card"],[".card-title","button.card:hover:not([data-restored])"],[".card-text","button.card:hover:not([data-restored])"],[".panel-title",".feature-panel"],[".panel-text",".feature-panel"],[".panel-close",".panel-close"],[".panel-close:hover",".panel-close:hover"],[".status",".status:not(:empty)"],
@@ -311,13 +319,13 @@ test("라이트·다크와 밝고 어두운 사진 양쪽에서 글자 대비가
 });
 
 test("테두리와 초점 고리는 네 테마에서 바탕과 3 이상이고, 초점은 어디서나 2px 실선 고리 하나다", () => {
-  // 선으로 경계를 그리는 면이다. 음양각 버튼·카드(.card, .feature-panel, .panel-close, .lang-pill 등)는 평소 선이 투명이라
+  // 선으로 경계를 그리는 면이다. 음양각 버튼·카드(.card, .feature-panel, .panel-close 등)는 평소 선이 투명이라
   // 아래 relief 목록에서 따로 본다. 그 버튼들이 hover·열림 때 채우는 선은 이 목록에서 3:1을 계산한다.
-  const selectors=[".login-card","button.card:hover:not([data-restored])","#demo-student-list button:hover","#login-form input","#login-form input:focus",".reset",".login",".panel-close:hover",".login-submit",".primary",".primary:not(:disabled):hover",".login-safety",".attach-button:hover","textarea",".composer textarea",".composer textarea:hover",".composer-row",".mode-pill",'.mode-pill[aria-expanded="true"]',".choice-menu",'.choice-menu-item[aria-checked="true"]',".quicklink-nav",".pet-says","#campus-motion-toggle",
-    ".quicklink-card","#home-button","#conversation-toggle",".lang-pill:hover",'.lang-pill[aria-expanded="true"]',".handwriting-pad",".handwriting-well","[data-panel-content] > .panel-action:hover"];
+  const selectors=[".login-card","button.card:hover:not([data-restored])","#demo-student-list button:hover","#login-form input","#login-form input:focus",".band-button",".band-button:not(:disabled):hover",".panel-close:hover",".login-submit",".primary",".primary:not(:disabled):hover",".login-safety",".attach-button:hover","textarea",".composer textarea",".composer textarea:hover",".composer-row",".mode-pill",'.mode-pill[aria-expanded="true"]',".choice-menu",'.choice-menu-item[aria-checked="true"]',".quicklink-nav",".pet-says","#campus-motion-toggle",
+    ".quicklink-card",".handwriting-pad",".handwriting-well","[data-panel-content] > .panel-action:hover"];
   const edgeParents = { ...parents, '.mode-pill[aria-expanded="true"]': ".composer-row", '.choice-menu-item[aria-checked="true"]': ".choice-menu", ".quicklink-nav": ".site-footer",
-    ".quicklink-card": ".site-footer", "#home-button": ".masthead", "#conversation-toggle": ".masthead", ".lang-pill": ".layout", ".lang-pill:hover": ".layout" };
-  const surfaceOf = selector => selector === '.mode-pill[aria-expanded="true"]' ? ".mode-pill" : selector === '.lang-pill[aria-expanded="true"]' ? ".lang-pill" : selector;
+    ".quicklink-card": ".site-footer" };
+  const surfaceOf = selector => selector === '.mode-pill[aria-expanded="true"]' ? ".mode-pill" : selector;
   const failures=[];
   for (const look of themes) {
     for(const photo of [[4,20,38],[255,255,255]]) for(const selector of selectors) for(const back of fills(surfaceOf(selector),photo,edgeParents,look)) {
@@ -340,10 +348,11 @@ test("테두리와 초점 고리는 네 테마에서 바탕과 3 이상이고, �
         if (ratio < 3) failures.push(`${themeName(look)} ${ring} ${ratio.toFixed(2)}`);
       }
     }
-    // 그 밖의 초점 고리는 라이트 남색, 다크 흰색이다. 음양각 면은 흐림 지원 여부와 상관없이 같은 불투명 면이라 두 환경의 결과가 같다.
+    // 그 밖의 초점 고리는 라이트 남색, 다크 흰색이다. 음양각 면은 불투명이라 결과가 같다. 카드 바깥 2px에 그리는 고리는 유리 판(.layout::before) 위에 놓이므로,
+    // 유리 판과 그 위의 대화 영역은 어두운 사진·흰 사진, 흐림 지원·미지원을 모두 계산한다.
     const focus=colors(declared(":focus-visible",["outline"],undefined,look),look)[0];
     for (const env of [look, { ...look, supports: false }]) for(const photo of [[4,20,38],[255,255,255]]) {
-      for(const surface of [".login-card",".choice-menu",".layout",".card",".reply",".question",chatSurface,"#conversation-sidebar",".conversation-item",'.conversation-item[aria-current="true"]',".composer-row",".mode-pill",".lang-pill",".handwriting-pad"]) for(const back of fills(surface,photo,parents,env)) {
+      for(const surface of [".login-card",".choice-menu",".layout::before",".card",".reply",".question",chatSurface,"#conversation-sidebar",".conversation-item",'.conversation-item[aria-current="true"]',".composer-row",".mode-pill",".handwriting-pad"]) for(const back of fills(surface,photo,parents,env)) {
         const ratio=contrast(blend(focus,back),back);
         if(ratio<3) failures.push(`${themeName(env)}${env.supports ? "" : " no-blur"} focus on ${surface} ${ratio.toFixed(2)}`);
       }
@@ -354,7 +363,7 @@ test("테두리와 초점 고리는 네 테마에서 바탕과 3 이상이고, �
   // hover·열림은 선 색(--focus-ink, 위 목록에서 3:1 계산)과 채움으로, 누름은 오목 그림자로 알린다.
   // 글자 입력칸은 이 목록에 없다. 그림자만으로는 경계가 되지 않아 선언한 선을 그대로 둔다.
   for (const [selector, shadow] of [[".card", "var(--emboss)"], [".feature-panel", "var(--emboss)"], ["#demo-student-list button", "var(--emboss-low)"],
-    [".attach-button", "var(--emboss-low)"], [".lang-pill", "var(--emboss-low)"], [".handwriting-actions button", "var(--emboss-low)"],
+    [".attach-button", "var(--emboss-low)"], [".handwriting-actions button", "var(--emboss-low)"],
     [".confirm-actions button", "var(--emboss-low)"], ["[data-panel-content] > .panel-action", "var(--emboss-low)"]]) {
     assert.equal(declared(selector, ["border"]), "1px solid transparent", selector);
     assert.equal(declared(selector, ["background"]), "var(--relief-surface)", selector);
@@ -365,7 +374,7 @@ test("테두리와 초점 고리는 네 테마에서 바탕과 3 이상이고, �
     assert.equal(declared(selector, ["background"]), "var(--relief-surface)", selector);
     assert.equal(declared(selector, ["box-shadow"]), "var(--emboss-low)", selector);
   }
-  for (const selector of ["button.card:hover:not([data-restored])", "#demo-student-list button:hover", ".attach-button:hover", ".lang-pill:hover", '.lang-pill[aria-expanded="true"]',
+  for (const selector of ["button.card:hover:not([data-restored])", "#demo-student-list button:hover", ".attach-button:hover",
     ".handwriting-actions button:not(:disabled):hover", ".confirm-actions .confirm-cancel:hover", "[data-panel-content] > .panel-action:hover", ".panel-close:hover", ".check:not(:disabled):hover"]) {
     assert.equal(declared(selector, ["border-color"]), "var(--focus-ink)", selector);
   }
@@ -419,15 +428,15 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
   // 낮은 볼록: 누르는 버튼과 입력 줄.
   assert.deepEqual(users("emboss-low"), [".login-submit", ".primary", ".cta", "#demo-student-list button", ".check", ".panel-close", ".composer-row", ".attach-button",
     "[data-panel-content] > .panel-action", "#conversation-sidebar > button", ".conversation-item", "#conversation-toast button", ".confirm-actions button",
-    ".mode-pill", '.mode-pill[data-mode="deep"]', ".lang-pill", ".handwriting-actions button"].sort());
+    ".mode-pill", '.mode-pill[data-mode="deep"]', ".handwriting-actions button"].sort());
   // 오목: 글자 입력칸, 내 질문과 답 안의 상자, 고른 항목과 열린 메뉴 버튼, 누르는 동안의 버튼.
   assert.deepEqual(users("deboss"), ["textarea", "#login-form input", ".composer textarea", ".handwriting-well",
     ".question", ".evidence", ".related-notices", ".biskit .program", ".poster-result", ".reading", ".fallback",
     '.conversation-item[aria-current="true"]', '.conversation-item:has(.conversation-open[aria-current="true"])', '.choice-menu-item[aria-checked="true"]',
-    '.mode-pill[aria-expanded="true"]', '.mode-pill[data-mode="deep"][aria-expanded="true"]', '.lang-pill[aria-expanded="true"]',
+    '.mode-pill[aria-expanded="true"]', '.mode-pill[data-mode="deep"][aria-expanded="true"]',
     "button.card:active", ".panel-close:active", ".check:not(:disabled):active", "[data-panel-content] > .panel-action:active", ".attach-button:active",
     "#demo-student-list button:active", "#conversation-sidebar > button:active", "#conversation-toast button:active", ".confirm-actions .confirm-cancel:active",
-    ".handwriting-actions button:not(:disabled):active", "#main-display-settings .lang-pill:active"].sort());
+    ".handwriting-actions button:not(:disabled):active"].sort());
   // 판: 사진이나 학교 색 띠 위에 선 면. 밝은 그림자를 사진 위에 흘리지 않고 판 안쪽 모서리 빛으로 대신한다.
   assert.deepEqual(users("plate"), [".login-card", "#login-pet-line", ".demo-account > #demo-notice", ".quicklink-card", 'body[data-view="home"] .composer-row',
     chatSurface, "#conversation-sidebar", 'body[data-conversation-drawer="open"] #conversation-sidebar', "#conversation-toast", 'body[data-view="chat"] .pet-dock',
@@ -436,8 +445,9 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
   assert.match(script, /setAttribute\("data-view", next \? "chat" : "home"\)/);
   assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes("body:not([data-view])"))));
   // 음양각 그림자를 쓰는 면은 불투명 단색이다. 뒤 사진이 비치면 밝은 쪽 그림자가 얼룩으로 보인다.
-  for (const look of themes) for (const selector of [".layout", ".card", ".feature-panel", ".reply", ".question", ".login-card", "#conversation-sidebar", chatSurface,
-    ".composer-row", ".composer textarea", ".mode-pill", ".lang-pill", ".quicklink-card"]) {
+  // 큰 판(.layout)과 채팅 화면의 대화 영역은 이 목록에 없다. 둘은 투명이고 그 뒤에 유리 판(.layout::before)이 깔린다. 대화 영역은 판 그림자(--plate)만 쓴다.
+  for (const look of themes) for (const selector of [".card", ".feature-panel", ".reply", ".question", ".login-card", "#conversation-sidebar",
+    ".composer-row", ".composer textarea", ".mode-pill", ".quicklink-card"]) {
     for (const color of colors(declared(selector, ["background", "background-color"], undefined, look), look)) assert.equal(color[3], 1, `${themeName(look)} ${selector}`);
   }
   // 글자 입력칸은 그림자만으로 경계를 삼지 않는다. 선언한 선(3:1, 위 테두리 검사)을 그대로 두고 오목 그림자를 더한다.
@@ -447,31 +457,39 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
   assert.equal(declared(".handwriting-well", ["border"]), "1px solid var(--control-line)");
   assert.equal(declared(".mode-pill", ["border"]), "1.5px solid var(--edge-strong)");
   // 학교 색 띠(머리글·바닥)와 띠 안의 버튼은 음양각 면이 아니다. 띠는 색으로, 버튼은 남색 면과 흰 선으로 구분한다.
-  for (const selector of [".masthead", ".site-footer", ".reset", ".login", "#home-button", "#conversation-toggle", ".quicklink-nav", ".login-lang .lang-pill"]) {
+  for (const selector of [".masthead", ".site-footer", ".band-button", ".band-button.login", '.band-button[aria-expanded="true"]', ".quicklink-nav"]) {
     assert.doesNotMatch(find(selector, ["box-shadow"]) ?? "", /emboss|deboss|plate/, selector);
     assert.doesNotMatch(find(selector, ["background", "background-color"]) ?? "", /relief-surface/, selector);
   }
-  assert.equal(declared(".login-lang .lang-pill", ["box-shadow"]), "none");
-  // 흐림에 기대는 면이 없다.
-  assert.ok(!rules.some(rule => rule.declarations.some(([name]) => name.endsWith("backdrop-filter"))));
+  assert.equal(declared(".band-button", ["box-shadow"]), "none");
+  // 흐림은 유리 판(.layout::before) 한 곳에만 건다(저장소 소유자 요청, 2026-12-20). 카드·말풍선·버튼은 흐림에 기대지 않는다.
+  assert.deepEqual([...new Set(rules.filter(rule => rule.declarations.some(([name]) => name.endsWith("backdrop-filter"))).flatMap(rule => rule.selectors))], [".layout::before"]);
 });
 
 test("조작 영역은 44px 이상이다", () => {
   for (const [selector, names] of [[".quicklink-nav", ["width", "height"]], ["#conversation-sidebar .conversation-more", ["width", "min-height"]],
-    [".mode-pill", ["min-width", "min-height"]], [".attach-button", ["width", "min-height"]], [".lang-pill", ["min-width", "min-height"]]]) {
+    [".mode-pill", ["min-width", "min-height"]], [".attach-button", ["width", "min-height"]], [".band-button", ["min-width", "min-height"]]]) {
     for (const width of [1280, 480, 390]) for (const name of names) {
       assert.ok(Number.parseFloat(declared(selector, [name], undefined, { width })) >= 44, `${selector} ${name} ${width}px`);
     }
   }
-  for (const selector of ["#demo-logout", 'body[data-view="chat"] #home-button']) {
-    assert.ok(Number.parseFloat(declared(selector, ["min-height"], undefined, { width: 390 })) >= 44, selector);
+  // 두 머리글의 버튼 열 개는 모두 .band-button이라 폭과 상관없이 가로·세로 44px 이상이다. 이름을 감추는 폭에서는 가로가 정확히 44px다.
+  const bandButtons = [...html.matchAll(/<header class="masthead">[\s\S]*?<\/header>/g)].flatMap(([band]) => [...band.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag));
+  assert.deepEqual(bandButtons.map(tag => /\bid="([^"]+)"/.exec(tag)?.[1]),
+    ["login-lang-button", "login-theme-button", "conversation-toggle", "home-button", "reset", "guide-button", "lang-button", "theme-button", "demo-login", "demo-logout"]);
+  for (const tag of bandButtons) assert.match(tag, /\bclass="[^"]*\bband-button\b/, tag);
+  for (const id of ["reset", "home-button", "guide-button", "lang-button"]) {
+    assert.equal(find(`#${id}`, ["width"], { width: 1280 }), undefined, id);
+    for (const width of [1279, 680, 390]) assert.equal(declared(`#${id}`, ["width"], undefined, { width }), "44px", `${id} ${width}px`);
   }
-  // 390px 채팅 머리글의 대화 목록·홈 버튼은 가로도 44px, 생각 요약 토글은 한 줄이어도 44px 높이다.
-  for (const selector of ['body[data-view="chat"] #home-button', 'body[data-view="chat"] #conversation-toggle']) {
-    assert.ok(Number.parseFloat(declared(selector, ["min-width"], undefined, { width: 390 })) >= 44, selector);
+  for (const id of ["demo-login", "demo-logout"]) {
+    assert.equal(find(`#${id}`, ["width"], { width: 681 }), undefined, id);
+    for (const width of [680, 390]) assert.equal(declared(`#${id}`, ["width"], undefined, { width }), "44px", `${id} ${width}px`);
   }
-  for (const selector of ["#conversation-toggle", "#home-button"]) assert.equal(declared(selector, ["min-width"]), "44px", selector);
-  // 390px 채팅 머리글: 대화 목록(44)·홈(44)·언어·테마 알약 두 개가 한 줄이다. 로고(약 140px)를 두면 자리가 모자라
+  // 680px 이하의 메인 머리글에서는 새 대화 버튼을 숨긴다. 대화 목록 서랍 안의 새 대화를 쓴다.
+  assert.equal(declared('body[data-screen="main"] #reset', ["display"], undefined, { width: 680 }), "none");
+  assert.equal(find('body[data-screen="main"] #reset', ["display"], { width: 681 }), undefined);
+  // 390px 채팅 머리글: 대화 목록(44)·홈(44)·사용법·언어·테마·계정 버튼이 한 줄이다. 로고(약 140px)를 두면 자리가 모자라
   // 채팅 화면에서만 480px 이하에서 로고 그림을 감춘다. 첫 화면과 넓은 화면에서는 그대로 보인다.
   // 481px처럼 480px를 조금 넘는 화면에서도 영어 버튼 이름이면 로고와 버튼이 머리글을 넘는다. 그래서 기준은 680px다.
   for (const width of [390, 481, 680]) {
@@ -483,10 +501,8 @@ test("조작 영역은 44px 이상이다", () => {
   assert.equal(find('body[data-screen="main"][data-view="chat"] .brand-logo', ["display"], { width: 681 }), undefined);
   assert.equal(find('body[data-screen="main"][data-view="chat"] .brand-name', ["clip-path"], { width: 681 }), undefined);
   assert.equal(find(".brand-logo", ["display"], { width: 390 }), "inline-block");
-  // 480px 이하 메인 머리글은 언어 이름을 남기고 지구본을 숨긴다.
   // 오른쪽 묶음은 내용 폭을 지키고 로고가 줄어 390px 첫 화면에서도 겹치지 않는다.
   for (const width of [320, 390, 480]) {
-    assert.equal(declared('.masthead-actions > .lang-pill:not([id$="theme-button"]) .lang-pill-globe', ["display"], undefined, { width }), "none");
     assert.equal(declared(".brand", ["flex"], undefined, { width }), "0 1 auto");
     assert.equal(declared(".brand", ["min-width"], undefined, { width }), "0");
     assert.equal(declared(".masthead-actions", ["flex"], undefined, { width }), "0 1 auto");
@@ -513,23 +529,12 @@ test("조작 영역은 44px 이상이다", () => {
   // 로고 받침 변수는 없다(사용자 결정, 2026-12-07: 로고 뒤에 짙은 상자를 깔지 않는다).
   for (const name of ["--logo-plate", "--logo-pad", "--logo-pad-x"]) assert.equal(variables.has(name), false, name);
   assert.equal(declared(".brand", ["flex"], undefined, { width: 481 }), "none");
-  // 언어·테마·도움말 알약은 음양각 면(불투명) 위의 낮은 볼록 버튼이다(#264). 뒤 바탕과 상관없이 면이 정해진다.
-  // 평소에는 투명한 선 자리를 hover·열림 때 --focus-ink로 채운다. 그 선은 면과 3:1, 글자·아이콘은 4.5:1을 넘는다.
-  assert.equal(declared(".lang-pill", ["background"]), "var(--relief-surface)");
-  assert.equal(declared(".lang-pill", ["border"]), "1px solid transparent");
-  assert.equal(declared(".lang-pill", ["box-shadow"]), "var(--emboss-low)");
-  assert.equal(declared('.lang-pill[aria-expanded="true"]', ["box-shadow"]), "var(--deboss)");
-  for (const look of themes) {
-    const fill = colors("var(--relief-surface)", look)[0];
-    assert.equal(fill[3], 1, themeName(look));
-    for (const state of [".lang-pill:hover", '.lang-pill[aria-expanded="true"]']) {
-      assert.ok(contrast(colors(declared(state, ["border-color"]), look)[0].slice(0, 3), fill.slice(0, 3)) >= 3, `${themeName(look)} ${state}`);
-    }
-    assert.ok(contrast(colors(declared(".lang-pill", ["color"]), look)[0].slice(0, 3), fill.slice(0, 3)) >= 4.5, themeName(look));
+  // 언어·테마·사용법 버튼은 머리글 띠 위의 버튼(.band-button)이다(저장소 소유자 요청, 2026-12-20). 예전의 음양각 알약 규칙은 남기지 않는다.
+  for (const name of [".lang-pill", ".lang-pill:hover", '.lang-pill[aria-expanded="true"]', ".guide-pill", ".login-lang .lang-pill"]) {
+    assert.ok(!rules.some(rule => rule.selectors.includes(name)), name);
   }
-  // 로그인 화면 사진 위 알약은 남색 면을 그대로 쓰고 볼록 그림자를 쓰지 않는다.
-  assert.equal(declared(".login-lang .lang-pill", ["background"]), "var(--glass-pill)");
-  assert.equal(declared(".login-lang .lang-pill", ["box-shadow"]), "none");
+  assert.equal(declared(".band-button", ["background"]), "var(--glass-pill)");
+  assert.equal(declared(".band-button", ["border"]), "1px solid var(--band-edge)");
   // 대화 목록 아래 학교 링크는 BISKIT처럼 짧은 이름이어도 가로 44px다.
   for (const width of [1280, 390]) assert.equal(declared(".campus-site-link", ["min-width"], undefined, { width }), "44px");
   // 재시도 버튼은 두 글자(重试)여도 가로 44px다.
@@ -570,17 +575,20 @@ test("상태 표시와 열린 상태 테두리는 밝은 면에서도 3:1을 넘
   assert.ok(open > deep, "열린 깊이 모드 규칙이 고리 규칙 뒤에 와야 덮이지 않는다");
 });
 
-test("로그인 화면 언어·테마 묶음은 hover 바탕이 없고 안의 알약이 흰 글자를 쓴다", () => {
+test("로그인 화면 언어·테마 묶음은 hover 바탕이 없고 안의 버튼은 띠 위 버튼 모양에 흰 글자를 쓴다", () => {
   assert.equal(find(".login-lang:hover", ["background"]), undefined);
   assert.equal(find(".login-lang", ["background", "background-color"]), undefined);
-  assert.equal(declared(".login-lang .lang-pill", ["color"]), "var(--white)");
-  assert.equal(declared(".login-lang .lang-pill", ["background"]), "var(--glass-pill)");
-  assert.equal(declared(".login-lang .lang-pill:hover", ["background"]), "var(--navy)");
-  // 사진 위 두 버튼의 초점은 테마색 고리가 아니라 흰 고리와 남색 띠다. 띠가 고리 뒤 바탕을 고정해 어느 사진·테마에서도 3:1을 넘는다.
-  const focus = ".login-lang .lang-pill:focus-visible";
-  assert.equal(declared(focus, ["outline"]), "2px solid var(--white)");
-  assert.equal(declared(focus, ["outline-offset"]), "2px");
-  assert.equal(declared(focus, ["box-shadow"]), "0 0 0 6px var(--navy)");
+  const group = html.match(/<div class="login-lang"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
+  assert.deepEqual([...group.matchAll(/<button\b[^>]*\bclass="([^"]+)"[^>]*\bid="([^"]+)"/g)].map(match => [match[2], /\bband-button\b/.test(match[1])]),
+    [["login-lang-button", true], ["login-theme-button", true]]);
+  assert.equal(declared(".band-button", ["color"]), "var(--white)");
+  assert.equal(declared(".band-button", ["background"]), "var(--glass-pill)");
+  assert.equal(declared(".band-button:not(:disabled):hover", ["background"]), "var(--navy)");
+  // 로그인 머리글도 불투명 학교 색 띠라 두 버튼의 초점은 띠 공통 규칙의 흰 고리다. 버튼이 사진 위에 놓이던 때의 규칙은 남기지 않는다.
+  assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes(".login-lang .lang-pill"))));
+  assert.equal(declared(".masthead :focus-visible", ["outline"]), "2px solid var(--white)");
+  assert.equal(declared(".masthead :focus-visible", ["outline-offset"]), "2px");
+  // 대화 영역과 테크모처럼 사진 위에 놓이는 초점은 흰 고리와 남색 띠다. 띠가 고리 뒤 바탕을 고정해 어느 사진·테마에서도 3:1을 넘는다.
   for (const look of themes) {
     assert.ok(contrast(colors("var(--white)", look)[0].slice(0, 3), colors("var(--navy)", look)[0].slice(0, 3)) >= 3, themeName(look));
     // 근거: 라이트 남색 고리를 어두운 사진·위쪽 막 위에 바로 두면 3:1에 못 미친다.
@@ -598,7 +606,7 @@ test("로그인 화면 언어·테마 묶음은 hover 바탕이 없고 안의 �
   const restoredParents = { ...chatParents, ".turn > .source-link": chatSurface, ".turn > .reply-author": chatSurface };
   checkText([[".source-link", ".turn > .source-link"], [".turn > .reply-author", ".turn > .reply-author"]], restoredParents);
   checkText([[".source-link", ".turn > .source-link"], [".turn > .reply-author", ".turn > .reply-author"]],
-    { ...parents, ".turn > .source-link": ".layout", ".turn > .reply-author": ".layout" });
+    { ...parents, ".turn > .source-link": ".layout::before", ".turn > .reply-author": ".layout::before" });
   // 테크모도 옮기면 판 없이 사진 위에 놓이므로 같은 흰 고리와 남색 띠를 쓴다.
   assert.equal(declared(".pet:focus-visible", ["outline"]), "2px solid var(--white)");
   assert.equal(declared(".pet:focus-visible", ["box-shadow"]), "0 0 0 6px var(--navy)");
@@ -615,8 +623,7 @@ test("로그인 화면 언어·테마 묶음은 hover 바탕이 없고 안의 �
     const top = blend(colors("var(--overlay-top)", look)[0], [255, 255, 255]);
     if (!isDark(look)) assert.ok(contrast(colors("var(--yellow)", look)[0].slice(0, 3), top) < 3);
   }
-  // 사진 위 설정 버튼 경계: 어두운 사진에서는 흰 테두리가, 흰 사진에서는 남색 면이 바깥과 3:1을 넘는다.
-  assert.equal(declared(".login-lang .lang-pill", ["border-color"]), "var(--white)");
+  // 사진 위 남색 받침(--glass-pill)은 흰 사진에서도 면이 바깥과 3:1을 넘는다. 언어·테마 버튼은 이제 사진이 아니라 머리글 띠 위에 있다.
   for (const look of themes) {
     const pillOnWhite = blend(colors("var(--glass-pill)", look)[0], [255, 255, 255]);
     assert.ok(contrast([255, 255, 255], pillOnWhite) >= 3, `${themeName(look)} 흰 사진 위 알약 면`);
@@ -726,37 +733,65 @@ test("말풍선 글자는 라이트·다크 크림 모두에서, 일시정지 �
   }
 });
 
-test("음양각 면은 흐림 없는 불투명 한 색이다: 큰 판·목록·대화 영역·말풍선·카드가 --relief-surface를 쓴다", () => {
-  // 음양각 면(사용자 결정, 2026-12-05)으로 바꾸며 반투명 유리 변수와 흐림을 모두 걷었다.
+test("음양각 면은 흐림 없는 불투명 한 색이고 큰 판만 뒤 배경이 비치는 유리 판이다: 목록·말풍선·카드가 --relief-surface를 쓴다", () => {
+  // 음양각 면(사용자 결정, 2026-12-05)으로 바꾸며 반투명 유리 변수와 흐림을 걷었다. 그 뒤 큰 판 하나만 유리 판으로 되돌렸다
+  // (저장소 소유자 요청, 2026-12-20: 큰 판이 불투명이면 움직이는 뒷배경을 만든 뜻이 없다). 예전 유리 변수 이름은 다시 쓰지 않는다.
   for (const name of ["--main-surface", "--main-bubble", "--main-bubble-hover", "--main-bubble-active", "--main-backing", "--main-inset",
     "--glass-card", "--glass-panel", "--glass-feature", "--glass-dense", "--glass-composer", "--card-end", "--panel-end", "--panel-surface"]) {
     for (const map of [variables, darkAttrVariables, darkSystemVariables]) assert.equal(map.has(name), false, name);
     assert.doesNotMatch(styles.replace(/\/\*[\s\S]*?\*\//g, ""), new RegExp(`var\\(${name}\\)`), name);
   }
-  assert.ok(!rules.some(rule => rule.declarations.some(([name]) => name.endsWith("backdrop-filter"))));
-  assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes(".layout::before"))));
+  // 흐림은 유리 판(.layout::before)에만 건다. 판 자체(.layout)에 걸면 안쪽 고정 서랍과 가림막의 위치 기준이 판으로 바뀐다.
+  const blurred = rules.filter(rule => rule.declarations.some(([name]) => name.endsWith("backdrop-filter")));
+  assert.deepEqual([...new Set(blurred.flatMap(rule => rule.selectors))], [".layout::before"]);
+  for (const name of ["backdrop-filter", "-webkit-backdrop-filter"]) assert.equal(declared(".layout::before", [name]), "var(--glass-blur)", name);
+  assert.equal(variables.get("--glass-blur"), "blur(14px) saturate(1.25)");
+  assert.equal(declared(".layout::before", ["background"]), "var(--glass-plate)");
+  assert.equal(declared(".layout::before", ["pointer-events"]), "none");
+  assert.equal(declared(".layout::before", ["z-index"]), "-1");
+  // 유리 판 색은 음양각 면과 같은 색을 옅게 깐 것이다. 흐림을 쓸 수 없는 브라우저와 투명도 줄이기를 켠 기기에서는 흐림 없이 거의 불투명한 같은 색이다.
+  assert.deepEqual(colors("var(--glass-plate)", lightEnv), [[237, 241, 246, .56]]);
+  assert.deepEqual(colors("var(--glass-plate-solid)", lightEnv), [[237, 241, 246, .94]]);
+  for (const look of [darkEnv, systemDarkEnv]) {
+    assert.deepEqual(colors("var(--glass-plate)", look), [[19, 35, 58, .58]]);
+    assert.deepEqual(colors("var(--glass-plate-solid)", look), [[19, 35, 58, .94]]);
+  }
+  const calm = rules.filter(rule => rule.context.some(header => header.includes("prefers-reduced-transparency: reduce")));
+  assert.deepEqual(calm.map(rule => [rule.selectors, Object.fromEntries(rule.declarations)]),
+    [[[".layout::before"], { background: "var(--glass-plate-solid)", "-webkit-backdrop-filter": "none", "backdrop-filter": "none" }]]);
   assert.deepEqual(colors("var(--relief-surface)", lightEnv), [[237, 241, 246, 1]]);
   for (const look of [darkEnv, systemDarkEnv]) assert.deepEqual(colors("var(--relief-surface)", look), [[19, 35, 58, 1]]);
-  for (const selector of [".layout", "#conversation-sidebar", chatSurface, ".reply", ".card", ".feature-panel"]) {
+  for (const selector of ["#conversation-sidebar", ".reply", ".card", ".feature-panel"]) {
     assert.equal(declared(selector, ["background"]), "var(--relief-surface)", selector);
   }
   // 내 질문은 한 단계 다른 색(--tint)의 오목 면이라 답변 말풍선(볼록)과 색·그림자 둘 다로 나뉜다.
   assert.equal(declared(".question", ["background"]), "var(--tint)");
-  // 큰 판은 위쪽 가장자리부터 불투명이다. 56px 투명 띠가 없어 판 위 버튼의 밝은 그림자가 사진과 섞이지 않는다.
-  assert.doesNotMatch(declared(".layout", ["background"]), /gradient|transparent/);
+  // 큰 판(.layout)은 투명이고 유리 판이 그 뒤(z-index -1)에 깔린다. 유리 판은 위쪽 모서리만 둥글다.
+  assert.equal(declared(".layout", ["background"]), "transparent");
   assert.equal(declared(".layout", ["position"]), "relative");
+  assert.equal(declared(".layout::before", ["position"]), "absolute");
+  assert.equal(declared(".layout::before", ["border-radius"]), "28px 28px 0 0");
 });
 
 test("큰 면은 한 지점에 한 장만 깔린다: 첫 화면은 판, 채팅 화면은 목록과 대화 영역", () => {
-  // 큰 면은 사진 위에 직접 놓이는 음양각 판이다. 그 안의 카드·버튼은 같은 색이라 겹쳐도 한 장으로 보이고 그림자만 높낮이를 만든다.
-  for (const selector of [".layout", "#conversation-sidebar", chatSurface]) assert.equal(declared(selector, ["background"]), "var(--relief-surface)", selector);
+  // 큰 면은 사진 위에 직접 놓인다. 첫 화면의 판과 채팅 화면의 대화 영역 뒤는 유리 판(.layout::before) 한 장이고, 대화 목록은 불투명 음양각 판이다.
+  assert.equal(declared("#conversation-sidebar", ["background"]), "var(--relief-surface)");
+  assert.equal(declared(".layout", ["background"]), "transparent");
   // 첫 화면: 대화 영역은 투명이고 목록은 숨긴 채 시작한다.
   assert.equal(declared(".chat", ["background"]), "transparent");
   assert.match(html, /<aside class="conversation-sidebar" id="conversation-sidebar"[^>]*\bhidden>/);
-  // 채팅 화면: 판을 비워 목록과 대화 영역 사이로 사진이 보인다.
+  // 채팅 화면: 판은 첫 화면과 같이 투명이라(기본 규칙) 목록과 대화 영역 사이로 사진이 보인다.
   for (const width of [1280, 960, 390]) {
-    assert.equal(declared('body[data-view="chat"] .layout', ["background"], undefined, { width }), "transparent");
+    assert.equal(declared('body[data-view="chat"] .layout', ["background"], ".layout", { width }), "transparent");
   }
+  // 채팅 화면의 유리 판은 대화 영역과 같은 칸에 같은 폭·같은 모서리로 줄어 대화 영역 뒤에만 깔린다. 대화 영역은 투명이고 판 그림자만 건다.
+  const chatGlass = 'body[data-view="chat"] .layout::before';
+  assert.equal(declared(chatSurface, ["background"]), "transparent");
+  for (const selector of [chatGlass, chatSurface]) assert.equal(declared(selector, ["grid-area"]), "1 / 1", selector);
+  for (const [name, value] of [["position", "static"], ["justify-self", "center"], ["width", "min(760px, 100%)"], ["height", "100%"], ["box-shadow", "none"]]) {
+    assert.equal(declared(chatGlass, [name]), value, name);
+  }
+  assert.equal(declared(chatGlass, ["border-radius"]), declared(chatSurface, ["border-radius"]));
   // 사진 위에 선 두 판은 판 그림자(--plate)와 넓은 그림자를 쓴다. 좁은 화면의 닫힌 서랍은 화면 밖에서 그림자를 흘리지 않는다.
   const lifted = "var(--plate), 0 18px 40px var(--shadow-panel)";
   for (const selector of ["#conversation-sidebar", chatSurface]) assert.equal(declared(selector, ["box-shadow"]), lifted, selector);
@@ -798,21 +833,27 @@ test("흰 사진 가정에서 채팅 화면·대화 목록·답변 모드 메뉴
   }
 });
 
-test("흐림 지원과 상관없이 같은 불투명 면을 쓴다: 대체 블록이 없고 사진 색이 글자 대비를 바꾸지 않는다", () => {
-  // 음양각 면은 불투명이라 backdrop-filter 대체 블록(@supports not)이 필요 없다. 지원 여부(old)로 달라지는 선언이 없다.
-  assert.doesNotMatch(styles, /@supports not/);
+test("흐림을 쓸 수 없어도 글자 뒤 면은 같은 불투명 면이다: 대체 블록은 유리 판만 바꾸고 사진 색이 글자 대비를 바꾸지 않는다", () => {
+  // 흐림 대체 블록(@supports not)은 유리 판을 거의 불투명한 면으로 바꾸는 선언 하나뿐이다. 글자 뒤 면은 지원 여부(old)로 달라지지 않는다.
+  assert.deepEqual(rules.filter(rule => rule.context.some(header => header.startsWith("@supports not"))).map(rule => [rule.selectors.join(), rule.declarations]),
+    [[".layout::before", [["background", "var(--glass-plate-solid)"]]]]);
   const old = { supports: false };
-  for (const selector of [".layout", "#conversation-sidebar", chatSurface, ".reply", ".card", ".feature-panel", ".composer-meta"]) {
+  assert.equal(declared(".layout::before", ["background"], undefined, old), "var(--glass-plate-solid)");
+  for (const selector of ["#conversation-sidebar", ".reply", ".card", ".feature-panel", ".composer-meta"]) {
     assert.equal(declared(selector, ["background"], undefined, old), "var(--relief-surface)", selector);
     assert.equal(declared(selector, ["background"], undefined, old), declared(selector, ["background"]), selector);
   }
   assert.equal(declared(".question", ["background"], undefined, old), "var(--tint)");
-  // 채팅 화면 판은 두 환경 모두 비운다. 목록과 대화 영역이 각자 불투명 판이다.
-  assert.equal(declared('body[data-view="chat"] .layout', ["background"], undefined, old), "transparent");
+  // 채팅 화면 판은 두 환경 모두 비운다. 목록은 불투명 판이고 대화 영역 뒤에는 유리 판이 깔린다.
+  assert.equal(declared('body[data-view="chat"] .layout', ["background"], ".layout", old), "transparent");
   assert.equal(declared("button.card:hover:not([data-restored])", ["background"], undefined, old), "var(--tint)");
   // 어두운 사진과 흰 사진에서 합성 결과가 같다(사진이 비치지 않는다).
   for (const look of themes) for (const selector of [".reply", ".card", ".question", ".status:not(:empty)", ".conversation-item", ".composer-meta", ".quicklink-card"]) {
     assert.deepEqual(fills(selector, [4, 20, 38], parents, look), fills(selector, [255, 255, 255], parents, look), `${themeName(look)} ${selector}`);
+  }
+  // 유리 판만 사진에 따라 달라진다. 그래서 판 위에는 글자를 바로 올리지 않는다. 글자는 모두 위의 불투명 면 위에 있다.
+  for (const look of themes) for (const env of [look, { ...look, ...old }]) {
+    assert.notDeepEqual(fills(".layout::before", [4, 20, 38], parents, env), fills(".layout::before", [255, 255, 255], parents, env), themeName(look));
   }
   checkText([[".reply", ".reply"], [".card-text", ".card"], [".status", ".status:not(:empty)"], [".composer .composer-hint", ".composer-meta"],
     [".evidence .source-link", ".evidence"], [".graduation .shortfall", ".graduation table"], ["#conversation-sidebar button", ".conversation-item"],
@@ -869,14 +910,50 @@ test("로그인 카드는 음양각 면의 판이고, 머리글과 바닥은 불
       assert.ok(contrast(blend(colors("var(--intro-ink)", look)[0], band), band.slice(0, 3)) >= 4.5, themeName(look));
     }
   }
-  // 띠 안의 버튼은 남색 반투명 면·흰 테두리·흰 글자이고, 올리면 불투명 남색이다.
-  for (const selector of [".reset", ".login", "#home-button", "#conversation-toggle", ".quicklink-nav"]) {
+  // 띠 안의 버튼(.band-button)은 남색 반투명 면·옅은 흰 선·흰 글자이고, 올리면 불투명 남색에 흰 선이다(저장소 소유자 요청, 2026-12-20).
+  // 모서리는 14px 둥근 네모다. 바닥 띠의 좌우 넘김 버튼(.quicklink-nav)은 예전 그대로 원이다.
+  for (const selector of [".band-button", ".quicklink-nav"]) {
     assert.equal(declared(selector, ["background"]), "var(--glass-pill)", selector);
     assert.equal(declared(selector, ["color"]), "var(--white)", selector);
-    assert.match(declared(selector, ["border", "border-color"]), /var\(--white\)$/, selector);
   }
-  for (const selector of [".reset:not(:disabled):hover", ".login:not(:disabled):hover", "#home-button:hover", "#conversation-toggle:hover", ".quicklink-nav:hover"]) {
+  assert.equal(declared(".band-button", ["border"]), "1px solid var(--band-edge)");
+  assert.equal(declared(".band-button", ["border-radius"]), "14px");
+  assert.match(declared(".quicklink-nav", ["border", "border-color"]), /var\(--white\)$/);
+  for (const selector of [".band-button:not(:disabled):hover", ".quicklink-nav:hover"]) {
     assert.equal(declared(selector, ["background"]), "var(--navy)", selector);
+  }
+  assert.equal(declared(".band-button:not(:disabled):hover", ["border-color"]), "var(--white)");
+  // 로그인은 학교 노랑 면에 남색 글자, 메뉴·안내가 열린 버튼은 흰 면에 남색 글자다. 두 면은 선이 아니라 면 색으로 띠의 두 끝 색과 3:1 이상 구분된다.
+  for (const [selector, face] of [[".band-button.login", "var(--yellow)"], ['.band-button[aria-expanded="true"]', "var(--white)"]]) {
+    assert.equal(declared(selector, ["background"]), face, selector);
+    assert.equal(declared(selector, ["color"]), "var(--navy)", selector);
+    for (const look of themes) for (const band of colors("linear-gradient(90deg, var(--navy), var(--blue))", look)) {
+      assert.ok(contrast(colors(face, look)[0].slice(0, 3), band.slice(0, 3)) >= 3, `${themeName(look)} ${selector}`);
+    }
+  }
+  // 아이콘은 문서에 직접 그린 선 그림이다. 글자색 선(currentColor)에 학교 노랑 한 점을 두고, 노랑·흰 면 위에서는 그 점을 학교 파랑으로 바꾼다.
+  assert.equal(declared(".band-icon", ["stroke"]), "currentColor");
+  assert.equal(declared(".band-icon", ["fill"]), "none");
+  assert.equal(declared(".band-icon .a", ["stroke"]), "var(--yellow)");
+  assert.equal(declared(".band-icon .f", ["fill"]), "var(--yellow)");
+  for (const face of [".band-button.login", '.band-button[aria-expanded="true"]']) {
+    assert.equal(declared(`${face} .band-icon .a`, ["stroke"]), "var(--blue)", face);
+    assert.equal(declared(`${face} .band-icon .f`, ["fill"]), "var(--blue)", face);
+  }
+  for (const look of themes) {
+    // 노랑 점은 남색 반투명 면(띠의 두 끝 색 위)과 3:1 이상, 파랑 점은 노랑·흰 면과 3:1 이상이다.
+    for (const band of colors("linear-gradient(90deg, var(--navy), var(--blue))", look)) {
+      const face = blend(colors("var(--glass-pill)", look)[0], band.slice(0, 3));
+      assert.ok(contrast(colors("var(--yellow)", look)[0].slice(0, 3), face) >= 3, themeName(look));
+    }
+    for (const face of ["var(--yellow)", "var(--white)"]) {
+      assert.ok(contrast(colors("var(--blue)", look)[0].slice(0, 3), colors(face, look)[0].slice(0, 3)) >= 3, `${themeName(look)} ${face}`);
+    }
+  }
+  // 열 개 버튼 모두 아이콘 하나를 가진다. 아이콘은 장식이라 화면 낭독기에는 숨기고 초점도 받지 않는다.
+  for (const tag of [...html.matchAll(/<button\b[^>]*\bband-button\b[^>]*>([\s\S]*?)<\/button>/g)].map(match => match[1])) {
+    assert.equal([...tag.matchAll(/<svg\b[^>]*\bband-icon\b[^>]*aria-hidden="true" focusable="false">/g)].length, 1, tag.slice(0, 80));
+    assert.doesNotMatch(tag, /<img\b|\burl\(|href=/);
   }
 });
 
@@ -889,12 +966,17 @@ test("답변 모드 버튼과 메뉴: 480px 이하 아이콘만, 메뉴 너비·
     assert.equal(declared(".choice-menu", ["width"], undefined, { width }), "min(320px, calc(100vw - 32px))");
   }
   assert.equal(find(".mode-pill-label", ["display"], { width: 481 }), undefined);
-  // 언어 알약은 좁은 화면에서도 현재 언어 이름을 숨기지 않는다(#116).
-  for (const width of [480, 390, 360, 320]) {
-    for (const selector of [".lang-pill-label", ".masthead-actions > .lang-pill .lang-pill-label"]) {
+  // 언어 버튼은 머리글로 옮기며(저장소 소유자 요청, 2026-12-20) 이름을 1280px부터 보인다. 그보다 좁은 메인 머리글에서는 지구본만 남기고
+  // 이름은 aria-label과 이름표가 알린다. 버튼이 둘뿐인 로그인 머리글은 폭과 상관없이 현재 언어 이름을 보인다(#116).
+  for (const width of [1279, 480, 390, 360, 320]) {
+    for (const part of ["lang-pill-label", "lang-pill-chevron"]) {
+      assert.equal(declared(`#lang-button > .${part}`, ["display"], undefined, { width }), "none", `${part} ${width}px`);
+    }
+    for (const selector of [".lang-pill-label", "#login-lang-button > .lang-pill-label", ".login-lang .lang-pill-label"]) {
       assert.notEqual(find(selector, ["display"], { width }), "none", `${selector} ${width}px`);
     }
   }
+  assert.equal(find("#lang-button > .lang-pill-label", ["display"], { width: 1280 }), undefined);
   // 아이콘은 data-mode에 맞는 것 하나만 보인다.
   assert.equal(declared('.mode-pill:not([data-mode="deep"]) .mode-icon[data-icon="deep"]', ["display"]), "none");
   assert.equal(declared('.mode-pill[data-mode="deep"] .mode-icon[data-icon="fast"]', ["display"]), "none");
@@ -993,7 +1075,7 @@ test("깊이 모드: 고정 테두리는 상태만으로 그리고, 효과는 �
   assert.equal(find(".thinking.is-waiting > summary", ["color"], { supports: false }), undefined);
 });
 
-test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊이 모드 장식·가이드 모드의 뒤집은 버튼이며 글자 대비를 확인한다", () => {
+test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊이 모드 장식·머리글의 노랑 로그인 버튼과 뒤집은 버튼이며 글자 대비를 확인한다", () => {
   const backgrounds = new Map();
   for (const rule of rules) {
     // 글자 모양으로 오려 칠하는 배경(background-clip: text)은 면이 아니라 글자색이다.
@@ -1009,11 +1091,12 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
       colors(value, look).some(color => color[3] >= .8 && luminance(color.slice(0, 3)) > .5)
     ).map(([selector]) => selector).sort();
     assert.deepEqual(lightSurfaces, [
+      // 머리글 띠 위의 로그인 버튼은 두 테마 모두 학교 노랑 면이고, 메뉴·안내가 열린 버튼은 흰 면에 남색 글자로 뒤집힌다(두 테마 같은 색).
+      ".band-button.login", ".band-button.login:not(:disabled):hover", '.band-button[aria-expanded="true"]', '.band-button[aria-expanded="true"]:not(:disabled):hover',
       ".composer-row.is-deep::before",
       // 안내 카드의 「다음」은 글자색 면이라 다크에서 밝다. 글자는 바탕색(--surface)이다.
-      // 안내가 열린 동안의 사용법 버튼은 머리글 띠 위에서 흰 면에 남색 글자로 뒤집힌다(두 테마 같은 색).
       ".guide-actions .guide-next",
-      ".login-safety::before", '.masthead-actions > .guide-pill[aria-expanded="true"]', '.masthead-actions > .guide-pill[aria-expanded="true"]:hover', '.mode-pill[data-mode="deep"]', ".pet-dock .pet-says::before", ".pet-says", '[data-campus-step][data-current="true"]',
+      ".login-safety::before", '.mode-pill[data-mode="deep"]', ".pet-dock .pet-says::before", ".pet-says", '[data-campus-step][data-current="true"]',
     ], themeName(look));
   }
   checkText([
@@ -1028,36 +1111,34 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
   assert.equal(declared(".mode-pill.is-flowing::before", ["pointer-events"]), "none");
 });
 
-test("가이드 버튼은 머리글 띠 위에서 물음표와 글자를 함께 보이는 알약이고 안내가 열린 동안은 흰 면에 남색 글자다", () => {
-  // 저장소 소유자 결정(2026-12-10): 사용법 버튼은 머리글에 둔다. 띠 위의 새 대화 버튼과 같은 남색 반투명 면·흰 테두리·흰 글자를 쓴다.
-  const pill = ".masthead-actions > .guide-pill", label = `${pill} .guide-pill-label`;
-  for (const width of [681, 1440]) {
-    assert.equal(declared(".guide-pill", ["padding"], pill, { width }), "0 14px 0 10px");
-    assert.equal(find(pill, ["width"], { width }), undefined, "넓은 머리글에서는 폭을 정하지 않는다");
-    assert.equal(find(label, ["display"], { width }), undefined);
+test("가이드 버튼은 머리글 띠 위에서 학사모 아이콘과 글자를 함께 보이는 버튼이고 안내가 열린 동안은 흰 면에 남색 글자다", () => {
+  // 저장소 소유자 결정(2026-12-10): 사용법 버튼은 머리글에 둔다. 2026-12-20부터 머리글의 다른 버튼과 같은 모양(.band-button)을 쓴다.
+  const tag = html.match(/<button\b[^>]*id="guide-button"[^>]*>/)?.[0] ?? "";
+  assert.match(tag, /class="[^"]*\bband-button\b/);
+  assert.match(tag, /aria-label="사용법 안내"/);
+  // 1280px부터는 아이콘과 이름을 함께 보인다. 폭을 정하지 않고 안쪽 여백으로 선다.
+  for (const width of [1280, 1440]) {
+    assert.equal(declared(".band-button", ["padding"], undefined, { width }), "0 14px 0 11px");
+    assert.equal(find("#guide-button", ["width"], { width }), undefined, "넓은 머리글에서는 폭을 정하지 않는다");
+    assert.equal(find("#guide-button > .guide-pill-label", ["display"], { width }), undefined);
   }
-  // 680px 이하의 머리글에서는 물음표만 남긴 44px 버튼이다. 이름은 aria-label이 읽어 준다.
-  for (const width of [320, 390, 680]) {
-    assert.equal(declared(pill, ["width"], undefined, { width }), "44px");
-    assert.equal(declared(pill, ["padding"], undefined, { width }), "0");
-    assert.equal(declared(label, ["display"], undefined, { width }), "none");
+  // 1279px 이하의 머리글에서는 아이콘만 남긴 44px 버튼이다. 이름은 aria-label이 읽어 주고 마우스를 올리면 이름표가 뜬다.
+  for (const width of [320, 390, 680, 1279]) {
+    assert.equal(declared("#guide-button", ["width"], undefined, { width }), "44px");
+    assert.equal(declared("#guide-button", ["padding"], undefined, { width }), "0");
+    assert.equal(declared("#guide-button > .guide-pill-label", ["display"], undefined, { width }), "none");
   }
-  assert.match(html, /id="guide-button"[^>]*aria-label="사용법 안내"/);
-  // 알약 공통 규칙의 44px 높이와 둥근 끝을 그대로 쓴다.
+  // 버튼 공통 규칙의 44px 최소 높이와 14px 모서리를 그대로 쓴다.
   for (const name of ["height", "border-radius"]) {
-    assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes(".guide-pill")) && rule.declarations.some(([key]) => key === name)), name);
+    assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes("guide-pill") || selector.includes("#guide-button")) && rule.declarations.some(([key]) => key === name)), name);
   }
-  assert.equal(declared(".lang-pill", ["min-height"]), "44px");
-  // 닫힌 모습은 새 대화 버튼과 같은 색이다. 그림자는 없다(띠 위에는 음양각을 쓰지 않는다).
-  for (const [name, value] of [["background", "var(--glass-pill)"], ["color", "var(--white)"], ["border-color", "var(--white)"]]) {
-    assert.equal(declared(pill, [name]), value, name);
-    assert.equal(declared(".reset", [name]), value, `.reset ${name}`);
-  }
-  assert.equal(declared(pill, ["box-shadow"]), "none");
-  assert.equal(declared(`${pill}:hover`, ["background"]), "var(--navy)");
-  const pressed = `${pill}[aria-expanded="true"]`;
+  assert.equal(declared(".band-button", ["min-height"]), "44px");
+  // 닫힌 모습은 새 대화 버튼과 같은 규칙이다. 그림자는 없다(띠 위에는 음양각을 쓰지 않는다).
+  assert.match(html, /<button\b[^>]*class="[^"]*\bband-button\b[^"]*"[^>]*id="reset"/);
+  assert.equal(declared(".band-button", ["box-shadow"]), "none");
+  const pressed = '.band-button[aria-expanded="true"]';
   // 올려도 열린 모습 그대로다. 올림 면(남색)이 덮으면 남색 글자가 묻힌다.
-  for (const selector of [pressed, `${pressed}:hover`]) {
+  for (const selector of [pressed, `${pressed}:not(:disabled):hover`]) {
     assert.equal(declared(selector, ["background"]), "var(--white)");
     assert.equal(declared(selector, ["color"]), "var(--navy)");
     assert.equal(declared(selector, ["border-color"]), "var(--white)");
@@ -1066,7 +1147,7 @@ test("가이드 버튼은 머리글 띠 위에서 물음표와 글자를 함께 
     const fill = colors("var(--white)", look)[0], mark = colors("var(--navy)", look)[0];
     assert.equal(fill[3], 1, themeName(look));
     assert.equal(mark[3], 1, themeName(look));
-    // 물음표와 면은 4.5:1 이상이다. 닫힌 버튼의 면이 남색이라 같은 값이 연 면과 닫힌 면의 구별(3:1)도 보장한다.
+    // 아이콘·글자와 면은 4.5:1 이상이다. 닫힌 버튼의 면이 남색이라 같은 값이 연 면과 닫힌 면의 구별(3:1)도 보장한다.
     assert.ok(contrast(mark.slice(0, 3), fill.slice(0, 3)) >= 4.5, themeName(look));
   }
   // 안내문과 안내 줄에는 display를 hidden보다 앞세우는 규칙이 없다. 안내문은 hidden 속성으로 숨는다.

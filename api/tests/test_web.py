@@ -248,12 +248,12 @@ class TestChatWeb(unittest.TestCase):
         self.assertNotIn("handwriting-canvas", by_id)
         # 상자 아래 묶음: 첨부 제거, 알림, 안내문 한 문단.
         self.assertEqual(ids("composer-meta"), ["photo-clear", "photo-note", "photo-hint"])
-        # 화면 설정은 사진 안내 묶음 아래에 따로 둔다.
+        # 화면 설정(언어·테마)은 메인 머리글로 옮겼다(저장소 소유자 요청, 2026-12-20). 폼에는 입력 줄과 사진 안내 묶음만 남는다.
         self.assertEqual(
             [(tag, attributes.get("class") or attributes.get("id")) for owner, tag, attributes in composer.found if owner == "composer"],
-            [("label", "sr-only"), ("div", "composer-row"), ("input", "photo-file"),
-             ("div", "composer-meta"), ("div", "main-display-settings")],
+            [("label", "sr-only"), ("div", "composer-row"), ("input", "photo-file"), ("div", "composer-meta")],
         )
+        self.assertNotIn("main-display-settings", by_id)
 
         _, tag, attach = by_id["photo-attach"]
         self.assertEqual((tag, attach.get("type"), attach.get("class")), ("button", "button", "attach-button"))
@@ -331,13 +331,27 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(toggle["children"][0]["attrs"].get("aria-hidden"), "true")
         self.assertEqual(toggle["text"].strip(), "")
 
+        # 머리글 버튼(저장소 소유자 요청, 2026-12-20)은 직접 그린 선 아이콘 하나와 이름 글자(.band-label)를 담는다.
+        # 좁은 화면에서는 스타일이 이름 글자를 감추므로 같은 이름을 aria-label에도 적는다.
+        def icon_and_label(button, name):
+            self.assertIn("band-button", button["attrs"].get("class", "").split())
+            self.assertEqual(button["attrs"].get("aria-label"), name)
+            icon, label = button["children"]
+            self.assertEqual((icon["tag"], icon["attrs"].get("class"), icon["attrs"].get("aria-hidden"), icon["attrs"].get("focusable")),
+                             ("svg", "band-icon", "true", "false"))
+            self.assertEqual((label["tag"], label["attrs"].get("class"), label["text"].strip()), ("span", "band-label", name))
+            self.assertEqual(button["text"].strip(), "")
+
+        self.assertEqual(toggle["attrs"].get("class", "").split(), ["conversation-toggle", "band-button"])
         home = by_id(page, "home-button")
-        self.assertEqual(home["text"].strip(), "홈")
+        icon_and_label(home, "홈")
         self.assertIn("hidden", home["attrs"])
-        # 기존 「새 대화」 버튼은 자리와 이름을 지킨다. 두 화면에서 같은 자리에 있고, 좁은 채팅 화면에서만 스타일이 숨긴다.
+        # 기존 「새 대화」 버튼은 자리와 이름을 지킨다. 두 화면에서 같은 자리에 있고, 좁은 화면에서만 스타일이 숨긴다.
         reset = by_id(page, "reset")
-        self.assertEqual(reset["text"].strip(), "새 대화")
+        icon_and_label(reset, "새 대화")
         self.assertNotIn("hidden", reset["attrs"])
+        icon_and_label(by_id(page, "demo-login"), "로그인")
+        icon_and_label(by_id(page, "demo-logout"), "로그아웃")
 
     def test_conversation_sidebar_and_backdrop_lead_the_layout(self):
         page = parse_page(read_index())
@@ -829,17 +843,21 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(child_ids(settings), ["login-lang-button", "login-theme-button"])
         self.assertIs(settings["children"][0], login)
         main_settings = by_id(page, "main-display-settings")
-        self.assertIs(next_sibling(by_class(page, "composer-meta")), main_settings)
+        self.assertEqual((main_settings["attrs"].get("role"), main_settings["attrs"].get("aria-label")), ("group", "화면 설정"))
         self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button"])
-        # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 물음표 SVG와 「사용법」 글자가 있다.
-        # 2026-12-10부터 메인 머리글에 있다. 머리글 버튼은 새 대화, 사용법, 계정 순서다.
+        # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 직접 그린 학사모 SVG와 「사용법」 글자가 있다.
+        # 2026-12-10부터 메인 머리글에 있다. 2026-12-20부터 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다(저장소 소유자 요청).
+        # 머리글 버튼은 새 대화, 사용법, 화면 설정, 계정 순서다.
         guide = by_id(page, "guide-button")
         actions = by_class(page, "masthead-actions")
         self.assertEqual([child["attrs"].get("id") or child["attrs"].get("class") for child in actions["children"]],
-                         ["reset", "guide-button", "demo-account"])
+                         ["reset", "guide-button", "main-display-settings", "demo-account"])
+        self.assertIs(main_settings["parent"], actions)
+        self.assertIs(next_sibling(guide), main_settings)
+        self.assertIsNone(next_sibling(by_class(page, "composer-meta")))
         self.assertIs(guide["parent"], actions)
         self.assertEqual((guide["tag"], guide["attrs"].get("type")), ("button", "button"))
-        self.assertEqual(guide["attrs"].get("class", "").split(), ["lang-pill", "guide-pill"])
+        self.assertEqual(guide["attrs"].get("class", "").split(), ["lang-pill", "guide-pill", "band-button"])
         self.assertEqual(guide["attrs"].get("aria-haspopup"), "dialog")
         self.assertEqual(guide["attrs"].get("aria-expanded"), "false")
         self.assertEqual(guide["attrs"].get("aria-controls"), "guide-tour")
@@ -864,7 +882,7 @@ class TestChatWeb(unittest.TestCase):
             with self.subTest(button=button["attrs"]["id"]):
                 attrs = button["attrs"]
                 self.assertEqual((button["tag"], attrs.get("type")), ("button", "button"))
-                self.assertIn("lang-pill", attrs.get("class", "").split())
+                self.assertEqual(attrs.get("class", "").split(), ["lang-pill", "band-button"])
                 self.assertEqual(attrs.get("aria-haspopup"), "menu")
                 self.assertEqual(attrs.get("aria-expanded"), "false")
                 self.assertEqual(attrs.get("aria-label"), "언어 / Language: 한국어")
@@ -872,7 +890,7 @@ class TestChatWeb(unittest.TestCase):
                 self.assertNotIn("data-action", attrs)
                 globe, label, chevron = button["children"]
                 self.assertEqual((globe["tag"], globe["attrs"].get("class"), globe["attrs"].get("aria-hidden")),
-                                 ("svg", "lang-pill-globe", "true"))
+                                 ("svg", "lang-pill-globe band-icon", "true"))
                 self.assertEqual((label["tag"], label["attrs"].get("class"), label["text"]),
                                  ("span", "lang-pill-label", "한국어"))
                 self.assertEqual((chevron["tag"], chevron["attrs"].get("class"), chevron["attrs"].get("aria-hidden")),
