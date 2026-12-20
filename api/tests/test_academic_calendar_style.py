@@ -17,6 +17,7 @@ import unittest
 from pathlib import Path
 
 from test_chat_versions_style import (
+    LENGTH_TOKENS,
     block_after, compound_matches, contrast, element, luminance, over, rgba, split_top, strip_comments, tokens,
 )
 
@@ -931,6 +932,10 @@ class AcademicCalendarStyleTest(unittest.TestCase):
         self.assertEqual(local, {"--acal-line"}, "절 안에서 정하는 변수는 선 색 하나뿐이다")
         for token in names - local:
             with self.subTest(token=token):
+                if token in LENGTH_TOKENS:
+                    # 모서리 값은 색이 아니라 길이다. 테마 블록이 다시 정하지 않으므로 세 테마의 값이 같다.
+                    self.assertEqual({self.themes[theme][token] for theme in ("light", "dark", "system-dark")}, {"2px"})
+                    continue
                 self.assertEqual(self.color("dark", f"var({token})"), self.color("system-dark", f"var({token})"))
 
 

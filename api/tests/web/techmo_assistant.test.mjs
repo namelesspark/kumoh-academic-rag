@@ -241,7 +241,7 @@ test("360·680px 상단은 한 줄과 44px 버튼을 유지하고 계정 이름 
   }
 });
 
-test("큰 판은 선 없이 뒤 배경이 비치는 유리 판이고 위쪽 모서리만 둥글다", () => {
+test("큰 판은 선 없이 뒤 배경이 비치는 유리 판이고 오른쪽 위 귀만 사선으로 잘렸다", () => {
   // 저장소 소유자 요청(2026-12-20): 큰 판이 불투명이면 움직이는 뒷배경이 가려진다. 판(.layout)은 투명이고 그 뒤에 유리 판(.layout::before)이 깔린다.
   const layout = declarationsAtWidth(".layout", 1280);
   assert.equal(layout.border, "0");
@@ -251,7 +251,9 @@ test("큰 판은 선 없이 뒤 배경이 비치는 유리 판이고 위쪽 모�
   const glass = declarationsAtWidth(".layout::before", 1280);
   assert.equal(glass.background, "var(--glass-plate)");
   assert.equal(glass["backdrop-filter"], "var(--glass-blur)");
-  assert.equal(glass["border-radius"], "28px 28px 0 0");
+  // 저장소 소유자 요청(2026-12-21): 둥근 모서리 대신 오른쪽 위 귀를 사선으로 자른다.
+  assert.equal(glass["border-radius"], undefined);
+  assert.equal(glass["clip-path"], "polygon(0 0, calc(100% - var(--cut-plate)) 0, 100% var(--cut-plate), 100% 100%, 0 100%)");
   assert.equal(glass["pointer-events"], "none");
   assert.equal(declarationsAtWidth('body[data-view="chat"] .layout', 1280).border, "0");
 });

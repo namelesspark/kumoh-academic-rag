@@ -25,7 +25,7 @@ TOKENS = ("--relief-surface", "--emboss", "--emboss-low", "--deboss", "--plate")
 # 규칙 절이 이름을 적은 선택자와 그 선택자가 쓰는 그림자 변수.
 SHADOWS = {
     ".card": "--emboss", ".feature-panel": "--emboss", ".reply": "--emboss",
-    ".composer-row": "--emboss-low", ".conversation-item": "--emboss-low",
+    ".attach-button": "--emboss-low", ".conversation-item": "--emboss-low",
     ".question": "--deboss", ".evidence": "--deboss",
     ".login-card": "--plate", "#conversation-sidebar": "--plate", ".quicklink-card": "--plate",
 }
@@ -94,6 +94,27 @@ class NeumorphicSurfaceDocTest(unittest.TestCase):
                 shadows = declared(selector, "box-shadow")
                 self.assertTrue(any(f"var({token})" in value for value in shadows), shadows)
                 self.assertIn("var(--relief-surface)" if selector != ".question" else "var(--tint)", declared(selector, "background"))
+
+    def test_cut_surfaces_split_the_shadow_between_the_face_and_a_shadow_layer(self):
+        # 저장소 소유자 요청(2026-12-21): 입력 줄과 채팅 화면 대화 영역의 귀를 사선으로 잘랐다. 네모난 box-shadow는 잘린 귀를 따라가지 못해
+        # 바깥 그림자를 같은 모양의 그림자 층(filter: drop-shadow)이 그린다. 수치는 표의 box-shadow 값과 같다.
+        for name in (".composer::before", "--emboss-low-cast", "--plate-bevel", "--plate-cast"):
+            self.assertIn(f"`{name}`", self.chapter)
+        self.assertEqual(declared(".composer-row", "box-shadow"), [])
+        self.assertEqual(declared(".composer::before", "filter"), ["var(--emboss-low-cast)"])
+        self.assertEqual(declared('body[data-view="home"] .composer-row', "box-shadow"), ["var(--plate-bevel)"])
+        self.assertIn("var(--plate-bevel)", declared('body[data-view="chat"] .chat', "box-shadow"))
+        self.assertEqual(declared('body[data-view="chat"] .layout::after', "filter"), ["var(--plate-cast) drop-shadow(0 18px 40px var(--shadow-panel))"])
+
+        def cast(value):
+            return re.findall(r"drop-shadow\(([^()]*\([^()]*\)[^()]*)\)", value)
+
+        blocks = theme_blocks()
+        self.assertEqual(len(blocks), 3)
+        for selector, block in blocks.items():
+            with self.subTest(block=selector):
+                self.assertEqual(", ".join([block["--plate-bevel"], *cast(block["--plate-cast"])]), block["--plate"])
+                self.assertEqual(", ".join(cast(block["--emboss-low-cast"])), block["--emboss-low"])
 
     def test_text_fields_keep_their_declared_border(self):
         for selector, border in BORDERS.items():

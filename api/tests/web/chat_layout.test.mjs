@@ -78,9 +78,9 @@ test("서랍은 닫힌 동안 손잡이만 보이고, 열리면 가린 자리가
   // 저장소 소유자 결정(2026-12-10): 왼쪽 끝에 마우스를 올리면 모양이 바뀌며 미끄러져 나오는 창으로 대화 기록에 바로 들어간다.
   const sidebar = body("#conversation-sidebar");
   assert.match(sidebar, /transform: translateX\(calc\(var\(--drawer-handle-width\) - 100%\)\);/);
-  assert.match(sidebar, /clip-path: inset\(calc\(50% - var\(--drawer-handle-height\) \/ 2\) 0 calc\(50% - var\(--drawer-handle-height\) \/ 2\) calc\(100% - var\(--drawer-handle-width\)\) round 0 12px 12px 0\);/);
+  assert.match(sidebar, /clip-path: inset\(calc\(50% - var\(--drawer-handle-height\) \/ 2\) 0 calc\(50% - var\(--drawer-handle-height\) \/ 2\) calc\(100% - var\(--drawer-handle-width\)\) round 0 var\(--corner\) var\(--corner\) 0\);/);
   assert.match(sidebar, /transition: transform \.36s cubic-bezier\(\.2, \.8, \.2, 1\), clip-path \.36s cubic-bezier\(\.2, \.8, \.2, 1\);/);
-  assert.match(body('body[data-conversation-drawer="open"] #conversation-sidebar'), /transform: translateX\(0\); clip-path: inset\(-60px -60px -60px 0 round 0 16px 16px 0\);/);
+  assert.match(body('body[data-conversation-drawer="open"] #conversation-sidebar'), /transform: translateX\(0\); clip-path: inset\(-60px -60px -60px 0 round 0 var\(--corner\) var\(--corner\) 0\);/);
   assert.match(css, /body:not\(\[data-conversation-drawer="open"\]\) #conversation-sidebar > \* \{ opacity: 0; \}/);
   assert.match(css, /\n\.layout \{ --drawer-handle-width: 14px; --drawer-handle-height: 112px; \}/);
   assert.match(css, /@media \(pointer: coarse\) \{\s*\.layout \{ --drawer-handle-width: 24px; --drawer-handle-height: 132px; \}\s*\}/);

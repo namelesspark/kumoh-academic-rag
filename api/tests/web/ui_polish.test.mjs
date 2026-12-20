@@ -192,7 +192,7 @@ test("안쪽 스크롤 막대는 화살표 없는 얇은 막대이고, 표준 �
   const section = styles.slice(start, styles.indexOf(".md-block {", start));
   assert.ok(start > 0 && section.length > 300);
   assert.match(section, /^@media \(hover: hover\) and \(pointer: fine\) \{\n  body ::-webkit-scrollbar \{ width: 10px; height: 10px; \}\n  body ::-webkit-scrollbar-button \{ display: none; \}\n/);
-  assert.match(section, /\n  body ::-webkit-scrollbar-thumb \{ border: 3px solid transparent; border-radius: 5px; background: var\(--line\); background-clip: content-box; \}\n/);
+  assert.match(section, /\n  body ::-webkit-scrollbar-thumb \{ border: 3px solid transparent; border-radius: var\(--corner\); background: var\(--line\); background-clip: content-box; \}\n/);
   assert.match(section, /\n@supports \(-moz-appearance: none\) \{\n  body \* \{ scrollbar-width: thin; scrollbar-color: var\(--line\) transparent; \}\n\}\n/);
   // 표준 속성으로 막대 모양을 정한 곳이 따로 있으면 Chromium이 그 요소에서 화살표 막대를 다시 그린다. 막대를 아예 감추는 none만 다른 곳에 있다.
   const mapStyles = read("../../app/chat_web/assets/campus-map.css"), ringStyles = read("../../app/chat_web/assets/quick-actions.css");

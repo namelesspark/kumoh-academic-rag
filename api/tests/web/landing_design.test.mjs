@@ -426,7 +426,7 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
   // 볼록: 카드·기능 패널·답변 말풍선.
   assert.deepEqual(users("emboss"), [".card", ".feature-panel", ".reply"].sort());
   // 낮은 볼록: 누르는 버튼과 입력 줄.
-  assert.deepEqual(users("emboss-low"), [".login-submit", ".primary", ".cta", "#demo-student-list button", ".check", ".panel-close", ".composer-row", ".attach-button",
+  assert.deepEqual(users("emboss-low"), [".login-submit", ".primary", ".cta", "#demo-student-list button", ".check", ".panel-close", ".attach-button",
     "[data-panel-content] > .panel-action", "#conversation-sidebar > button", ".conversation-item", "#conversation-toast button", ".confirm-actions button",
     ".mode-pill", '.mode-pill[data-mode="deep"]', ".handwriting-actions button"].sort());
   // 오목: 글자 입력칸, 내 질문과 답 안의 상자, 고른 항목과 열린 메뉴 버튼, 누르는 동안의 버튼.
@@ -438,9 +438,24 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
     "#demo-student-list button:active", "#conversation-sidebar > button:active", "#conversation-toast button:active", ".confirm-actions .confirm-cancel:active",
     ".handwriting-actions button:not(:disabled):active"].sort());
   // 판: 사진이나 학교 색 띠 위에 선 면. 밝은 그림자를 사진 위에 흘리지 않고 판 안쪽 모서리 빛으로 대신한다.
-  assert.deepEqual(users("plate"), [".login-card", "#login-pet-line", ".demo-account > #demo-notice", ".quicklink-card", 'body[data-view="home"] .composer-row',
-    chatSurface, "#conversation-sidebar", 'body[data-conversation-drawer="open"] #conversation-sidebar', "#conversation-toast", 'body[data-view="chat"] .pet-dock',
+  assert.deepEqual(users("plate"), [".login-card", "#login-pet-line", ".demo-account > #demo-notice", ".quicklink-card", "#conversation-sidebar", 'body[data-conversation-drawer="open"] #conversation-sidebar', "#conversation-toast", 'body[data-view="chat"] .pet-dock',
     ".conversation-menu", ".confirm-box", ".choice-menu", ".handwriting-pad"].sort());
+  // 귀를 사선으로 자른 면(입력 줄, 채팅 화면의 대화 영역)은 네모난 box-shadow가 잘린 귀를 따라가지 못한다(저장소 소유자 요청, 2026-12-21).
+  // 그래서 면에는 안쪽 모서리 빛(--plate-bevel)만 남기고, 바깥 그림자는 같은 모양의 그림자 층이 filter: drop-shadow로 그린다.
+  assert.deepEqual(users("plate-bevel"), ['body[data-view="home"] .composer-row', chatSurface].sort());
+  assert.equal(find(".composer-row", ["box-shadow"]), undefined);
+  assert.equal(declared(".composer::before", ["filter"]), "var(--emboss-low-cast)");
+  assert.equal(declared('body[data-view="home"] .composer::before', ["filter"]), "var(--plate-cast) drop-shadow(0 8px 24px var(--shadow-panel))");
+  assert.equal(declared('body[data-view="chat"] .layout::after', ["filter"]), "var(--plate-cast) drop-shadow(0 18px 40px var(--shadow-panel))");
+  // 그림자 층의 수치는 box-shadow 이름표와 같다. 안쪽 빛과 바깥 그림자를 이으면 --plate이고, 낮은 볼록의 두 그림자는 --emboss-low와 같다.
+  const cast = value => [...value.matchAll(/drop-shadow\(([^()]*\([^()]*\)[^()]*)\)/g)].map(match => match[1]);
+  for (const map of [variables, darkAttrVariables, darkSystemVariables]) {
+    assert.equal([map.get("--plate-bevel"), ...cast(map.get("--plate-cast"))].join(", "), map.get("--plate"));
+    assert.equal(cast(map.get("--emboss-low-cast")).join(", "), map.get("--emboss-low"));
+  }
+  // filter를 쓰는 곳은 이 그림자 층들뿐이다. 글자가 있는 면에 걸면 글자 가장자리 처리가 달라진다.
+  assert.deepEqual([...new Set(rules.filter(rule => rule.declarations.some(([name, value]) => name === "filter" && value.includes("-cast)"))).flatMap(rule => rule.selectors))].sort(),
+    [".composer::before", 'body[data-view="home"] .composer::before', 'body[data-view="chat"] .layout::after'].sort());
   // 첫 화면 입력 줄 규칙은 실제로 걸리는 선택자다. chat.js가 시작할 때 body에 data-view="home"을 적으므로 body:not([data-view])는 걸리지 않는다.
   assert.match(script, /setAttribute\("data-view", next \? "chat" : "home"\)/);
   assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes("body:not([data-view])"))));
@@ -775,11 +790,12 @@ test("음양각 면은 흐림 없는 불투명 한 색이고 큰 판만 뒤 배�
   }
   // 내 질문은 한 단계 다른 색(--tint)의 오목 면이라 답변 말풍선(볼록)과 색·그림자 둘 다로 나뉜다.
   assert.equal(declared(".question", ["background"]), "var(--tint)");
-  // 큰 판(.layout)은 투명이고 유리 판이 그 뒤(z-index -1)에 깔린다. 유리 판은 위쪽 모서리만 둥글다.
+  // 큰 판(.layout)은 투명이고 유리 판이 그 뒤(z-index -1)에 깔린다. 유리 판은 둥근 모서리 없이 오른쪽 위 귀만 사선으로 잘렸다(저장소 소유자 요청, 2026-12-21).
   assert.equal(declared(".layout", ["background"]), "transparent");
   assert.equal(declared(".layout", ["position"]), "relative");
   assert.equal(declared(".layout::before", ["position"]), "absolute");
-  assert.equal(declared(".layout::before", ["border-radius"]), "28px 28px 0 0");
+  assert.equal(find(".layout::before", ["border-radius"]), undefined);
+  assert.equal(declared(".layout::before", ["clip-path"]), "polygon(0 0, calc(100% - var(--cut-plate)) 0, 100% var(--cut-plate), 100% 100%, 0 100%)");
 });
 
 test("큰 면은 한 지점에 한 장만 깔린다: 첫 화면은 판, 채팅 화면은 목록과 대화 영역", () => {
@@ -800,10 +816,24 @@ test("큰 면은 한 지점에 한 장만 깔린다: 첫 화면은 판, 채팅 �
   for (const [name, value] of [["position", "static"], ["justify-self", "center"], ["width", "min(760px, 100%)"], ["height", "100%"], ["box-shadow", "none"]]) {
     assert.equal(declared(chatGlass, [name]), value, name);
   }
-  assert.equal(declared(chatGlass, ["border-radius"]), declared(chatSurface, ["border-radius"]));
-  // 사진 위에 선 두 판은 판 그림자(--plate)와 넓은 그림자를 쓴다. 좁은 화면의 닫힌 서랍은 화면 밖에서 그림자를 흘리지 않는다.
+  // 채팅 화면의 유리 판·대화 영역·그림자 층은 같은 칸에 같은 폭으로 놓이고 오른쪽 위 귀가 같은 크기로 잘린다.
+  const chatShade = 'body[data-view="chat"] .layout::after';
+  const panelCut = "0 0, calc(100% - var(--cut-panel)) 0, 100% var(--cut-panel), 100% 100%, 0 100%";
+  for (const selector of [chatGlass, chatSurface]) assert.equal(declared(selector, ["clip-path"]), `polygon(${panelCut})`, selector);
+  for (const [name, value] of [["content", '""'], ["grid-area", "1 / 1"], ["z-index", "-1"], ["justify-self", "center"], ["width", "min(760px, 100%)"], ["height", "100%"], ["pointer-events", "none"]]) {
+    assert.equal(declared(chatShade, [name]), value, name);
+  }
+  // 그림자 층은 판 모양을 그린 뒤 그림자를 만들고, 판이 놓인 자리를 도려내 바깥 그림자만 남긴다(유리 판 뒤에 불투명 면이 비치면 안 된다).
+  assert.ok(declared(chatShade, ["clip-path"]).startsWith("polygon(evenodd, -120px -120px,"));
+  assert.ok(declared(chatShade, ["clip-path"]).endsWith(`${panelCut}, 0 0)`));
+  // 층은 채팅 화면에만 있다. 첫 화면의 큰 판은 그림자를 쓰지 않는다.
+  assert.deepEqual(rules.filter(rule => rule.selectors.some(selector => selector.includes(".layout::after"))).flatMap(rule => rule.selectors), [chatShade]);
+  // 사진 위에 선 두 판은 판 그림자(--plate)와 넓은 그림자를 쓴다. 귀가 잘린 대화 영역은 그 값을 안쪽 빛(면)과 바깥 그림자(그림자 층)로 나눠 쓴다.
+  // 좁은 화면의 닫힌 서랍은 화면 밖에서 그림자를 흘리지 않는다.
   const lifted = "var(--plate), 0 18px 40px var(--shadow-panel)";
-  for (const selector of ["#conversation-sidebar", chatSurface]) assert.equal(declared(selector, ["box-shadow"]), lifted, selector);
+  assert.equal(declared("#conversation-sidebar", ["box-shadow"]), lifted);
+  assert.equal(declared(chatSurface, ["box-shadow"]), "var(--plate-bevel)");
+  assert.equal(declared(chatShade, ["filter"]), "var(--plate-cast) drop-shadow(0 18px 40px var(--shadow-panel))");
   for (const width of [960, 390]) {
     assert.equal(declared("#conversation-sidebar", ["box-shadow"], undefined, { width }), "none");
     assert.equal(declared('body[data-conversation-drawer="open"] #conversation-sidebar', ["box-shadow"], undefined, { width }), lifted);
@@ -967,7 +997,7 @@ test("로그인 카드는 음양각 면의 판이고, 머리글과 바닥은 불
 });
 
 test("답변 모드 버튼과 메뉴: 480px 이하 아이콘만, 메뉴 너비·좌표 변수·겹침 순서·체크 표시", () => {
-  assert.equal(declared(".mode-pill", ["border-radius"]), "999px");
+  assert.equal(declared(".mode-pill", ["border-radius"]), "var(--corner)");
   assert.equal(declared(".mode-pill", ["min-height"]), "44px");
   assert.equal(find(".mode-pill-label", ["display"]), undefined);
   for (const width of [480, 390, 320]) {
@@ -2276,7 +2306,7 @@ test("퀵링크 캐러셀의 마크업과 CSS: 빈 카드 줄·숨은 버튼·sc
   assert.equal(declared(".quicklink-track", ["scroll-snap-type"]), "x mandatory");
   assert.equal(declared(".quicklink-track", ["overflow-x"]), "auto");
   assert.equal(declared(".quicklink-item", ["scroll-snap-align"]), "start");
-  assert.equal(declared(".quicklink-nav", ["border-radius"]), "50%");
+  assert.equal(declared(".quicklink-nav", ["border-radius"]), "var(--corner)");
   assert.equal(declared(".site-footer", ["background"]), "var(--foot-band)");
   // 양 끝 흐림은 바닥 띠 색에서 시작한다. 두 바닥이 같은 띠라 로그인 바닥용 규칙은 따로 없다.
   for (const [edge, angle] of [["before", 90], ["after", 270]]) {
