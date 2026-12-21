@@ -1,16 +1,18 @@
-"""배포 준비 때 테크모 동작 시트, 공식 로고와 밝은 로고, 캠퍼스 사진, 제목 글자 그림을 검증해 준비한다."""
+"""배포 준비 때 테크모 동작 시트, 공식 로고와 밝은 로고, 교내 사이트 로고, 캠퍼스 사진, 제목 글자 그림을 검증해 준비한다."""
 
 import colorsys
 from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 from tempfile import NamedTemporaryFile
 from time import monotonic
 from typing import NamedTuple
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
@@ -70,6 +72,54 @@ STORED_SOURCES = {
     LOGO_URL: ART_DIR / LOGO_NAME,
     **{photo.url: ART_DIR / photo.name for photo in CAMPUS_PHOTOS},
 }
+
+
+class SiteLogo(NamedTuple):
+    """교내 사이트 로고 한 장의 저장 이름, 밝은 판 이름, 출처 주소, 바이트 수, 내용 지문(SHA-256)과 형식별 값.
+
+    PNG는 `dimensions`에 가로·세로 화소를 적는다. SVG는 `dimensions`를 비우고, 밝은 판에서 흰색으로 바꿀
+    글자색을 `dark_fills`에 적는다.
+    """
+
+    name: str
+    light_name: str
+    url: str
+    size: int
+    sha256: str
+    dimensions: tuple | None = None
+    dark_fills: tuple = ()
+
+
+# 바닥 띠 「교내 주요 사이트」 카드에 올리는 사이트 로고(저장소 소유자 요청, 2026-12-21: 로고 위주로 한눈에 알아보게).
+# 2026-12-22에 각 사이트에서 받은 파일을 저장소의 `art/`에 그대로 보관한다. 주소는 출처로 적어 둔 것이고,
+# 스크립트는 이 주소에 요청하지 않는다(`download`가 거부한다). 화면이 카드에 놓는 순서와 같다.
+# 학습관리시스템(LMS)은 제 로고가 없어(로그인 쪽에 Canvas 제품 로고와 학교 심벌뿐이다) 넣지 않는다.
+SITE_LOGOS = (
+    SiteLogo("site-onekit.png", "site-onekit-light.png",
+             "https://onekit.kumoh.ac.kr/eXPortal/kit/images/logo_onekit.png",
+             2912, "dc8b65cbc59fbb2f855dae95d25f4446d59affe0a1d31b0e8928e4c89f983d44", (160, 40)),
+    SiteLogo("site-biskit.png", "site-biskit-light.png",
+             "https://biskit.kumoh.ac.kr/common/1user/common/css/images/com_/logo_sub.png",
+             5355, "8730456b85d8bb5588dad57b4f15e41f81cd84c5749e956d0757108a2b0987f7", (268, 60)),
+    SiteLogo("site-library.svg", "site-library-light.svg",
+             "https://library.kumoh.ac.kr/assets/images/kit/common/logo.svg",
+             6862, "18380a97eb00c266945171a7b37b6226ba62159a5974016f3ea3caf0a6fdbac0",
+             dark_fills=("#4D4D4D", "#231815")),
+)
+# 사이트 로고의 밝은 판(다크 테마의 어두운 카드용) 규칙. 색 성분 가운데 가장 큰 값과 가장 작은 값의 차이가
+# SITE_LIGHT_MAX_CHROMA 이하이고(무채색) 가장 큰 값이 SITE_LIGHT_MAX_VALUE 이하인(어두운) 픽셀, 곧 검정에 가까운
+# 글자만 흰색으로 바꾼다. 알파는 건드리지 않는다. 두 로고의 글자는 차이 13 이하·밝기 35 이하이고, 색이 있는 표식은
+# 차이 146 이상이라 두 경계 모두 넉넉히 떨어져 있다. BISKIT의 회색 구분선(128)은 글자가 아니라 그대로 둔다.
+SITE_LIGHT_MAX_CHROMA = 48
+SITE_LIGHT_MAX_VALUE = 96
+SITE_LIGHT_FILL = "#FFFFFF"
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+# 사이트 로고 SVG에 허용하는 요소. 묶음·도형·그라데이션·스타일뿐이다. 스크립트, 바깥 문서나 그림을 담는 요소,
+# 움직임 요소는 이 목록에 없어 거부된다.
+SVG_ALLOWED_ELEMENTS = frozenset({
+    "svg", "g", "defs", "title", "desc", "style", "path", "rect", "circle", "ellipse", "line", "polyline",
+    "polygon", "linearGradient", "radialGradient", "stop",
+})
 # 사진은 로고보다 크고 학교 서버가 느릴 때가 있어 한도를 따로 넉넉히 둔다.
 # 4초·10초였을 때 실제 배포 준비에서 한 장이 시간 초과로 빠졌다.
 PHOTO_REQUEST_TIMEOUT = 15  # 요청 하나가 응답 없이 기다리는 시간
@@ -276,6 +326,22 @@ def light_logo_png(data):
     명도는 HSV의 V(가장 큰 색 성분)다.
     흰 바탕은 투명이 되고, 검정 글자는 흰 글자, 회색 글자는 밝은 회색처럼 보인다.
     """
+    return repainted_png(data, signature_light_pixel)
+
+
+def signature_light_pixel(red, green, blue, alpha):
+    """공식 로고의 픽셀 하나를 밝은 로고의 픽셀로 바꾼다. 규칙은 `light_logo_png`에 적었다."""
+    if blue - red > LIGHT_KEEP_BLUE_OVER_RED:
+        return red, green, blue, alpha
+    _, _, value = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
+    return (*LIGHT_WHITE, round(alpha * min(1, (1 - value) * LIGHT_ALPHA_GAIN)))
+
+
+def repainted_png(data, repaint):
+    """PNG를 RGBA로 열어 픽셀마다 `repaint(빨강, 초록, 파랑, 알파)`가 돌려준 네 값으로 바꾼 PNG를 돌려준다.
+
+    공식 로고와 사이트 로고의 밝은 판이 함께 쓴다. 픽셀을 어떻게 바꿀지는 `repaint`가 정한다.
+    """
     try:
         with Image.open(BytesIO(data)) as source:
             if source.format != "PNG":
@@ -286,16 +352,140 @@ def light_logo_png(data):
     raw = image.tobytes()
     result = bytearray(len(raw))
     for at in range(0, len(raw), 4):
-        red, green, blue, alpha = raw[at:at + 4]
-        _, _, value = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
-        if blue - red > LIGHT_KEEP_BLUE_OVER_RED:
-            result[at:at + 4] = raw[at:at + 4]
-        else:
-            result[at:at + 4] = bytes((*LIGHT_WHITE,
-                                       round(alpha * min(1, (1 - value) * LIGHT_ALPHA_GAIN))))
+        result[at:at + 4] = bytes(repaint(*raw[at:at + 4]))
     output = BytesIO()
     Image.frombytes("RGBA", image.size, bytes(result)).save(output, format="PNG")
     return output.getvalue()
+
+
+def read_site_logo(logo):
+    """저장소에 보관한 사이트 로고 한 장을 읽는다."""
+    return (ART_DIR / logo.name).read_bytes()
+
+
+def site_logo_png(data, logo):
+    """보관한 사이트 로고 PNG가 확인해 둔 그림과 한 바이트도 다르지 않을 때만 읽은 바이트를 그대로 돌려준다.
+
+    바이트 수 → 지문 → PNG 형식 → 색 모드(RGBA) → 크기 → 전체 디코딩 순서로 본다. 다시 저장하지 않는다.
+    """
+    if len(data) != logo.size:
+        raise AssetError("사이트 로고 바이트 수 불일치")
+    if sha256(data).hexdigest() != logo.sha256:
+        raise AssetError("사이트 로고 지문 불일치")
+    try:
+        with Image.open(BytesIO(data)) as image:
+            valid = image.format == "PNG" and image.mode == "RGBA" and image.size == logo.dimensions
+            if valid:
+                image.load()
+    except (UnidentifiedImageError, OSError, SyntaxError):
+        valid = False
+    if not valid:
+        raise AssetError("사이트 로고 형식 또는 크기 불일치")
+    return data
+
+
+def site_light_pixel(red, green, blue, alpha):
+    """사이트 로고의 픽셀 하나를 밝은 판의 픽셀로 바꾼다. 검정에 가까운 무채색만 흰색이 되고 알파는 그대로다."""
+    strongest, weakest = max(red, green, blue), min(red, green, blue)
+    if strongest - weakest <= SITE_LIGHT_MAX_CHROMA and strongest <= SITE_LIGHT_MAX_VALUE:
+        return (*LIGHT_WHITE, alpha)
+    return red, green, blue, alpha
+
+
+def site_logo_light_png(data):
+    """검사를 마친 사이트 로고 PNG를 어두운 카드용 밝은 판으로 바꿔 돌려준다.
+
+    어두운 글자만 흰색이 된다. 색이 있는 표식과 회색, 모든 픽셀의 알파는 원본 그대로다(`site_light_pixel`).
+    """
+    return repainted_png(data, site_light_pixel)
+
+
+def check_logo_svg(data):
+    """SVG에 스크립트·이벤트 속성·바깥 참조가 없는지 본다. 어긋나면 고정 사유로 멈춘다.
+
+    - 문서 형식 선언(DOCTYPE)·엔티티 선언과, 맨 앞 XML 선언 말고 다른 처리 명령(`<?…?>`)이 없어야 한다.
+    - 뿌리는 SVG 이름공간의 `svg`이고, 요소는 모두 `SVG_ALLOWED_ELEMENTS`에 있어야 한다(`script`는 없다).
+    - 이름이 `on`으로 시작하는 속성이 없어야 한다.
+    - `href`·`src` 속성(`xlink:href` 포함)과 `url(…)`은 같은 문서 안을 가리키는 `#…`만 쓴다.
+    - 속성 값과 요소 안의 글(스타일 포함)에 `@import`, `javascript:`, 역슬래시(글자를 숨겨 적는 이스케이프)가 없어야 한다.
+    """
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise AssetError("사이트 로고 SVG를 읽을 수 없음") from None
+    upper = text.upper()
+    declared = text.lstrip("\ufeff").startswith("<?xml ")
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper or text.count("<?") != (1 if declared else 0):
+        raise AssetError("사이트 로고 SVG에 허용하지 않은 선언이 있음")
+    try:
+        root = ElementTree.fromstring(data)
+    except ElementTree.ParseError:
+        raise AssetError("사이트 로고 SVG를 읽을 수 없음") from None
+    if root.tag != f"{{{SVG_NAMESPACE}}}svg":
+        raise AssetError("사이트 로고 SVG를 읽을 수 없음")
+
+    def check_text(value):
+        lowered = (value or "").lower()
+        targets = re.findall(r"url\(\s*[\"']?\s*([^)]*)", lowered)
+        if (any(not target.startswith("#") for target in targets) or "@import" in lowered
+                or "javascript:" in lowered or "\\" in lowered):
+            raise AssetError("사이트 로고 SVG에 바깥 참조가 있음")
+
+    for node in root.iter():
+        namespace, _, local = node.tag[1:].partition("}") if node.tag.startswith("{") else ("", "", node.tag)
+        if namespace != SVG_NAMESPACE or local not in SVG_ALLOWED_ELEMENTS:
+            raise AssetError("사이트 로고 SVG에 허용하지 않은 요소가 있음")
+        for name, value in node.attrib.items():
+            attribute = name.rpartition("}")[2].lower()
+            if attribute.startswith("on"):
+                raise AssetError("사이트 로고 SVG에 이벤트 속성이 있음")
+            if attribute in ("href", "src") and not value.strip().startswith("#"):
+                raise AssetError("사이트 로고 SVG에 바깥 참조가 있음")
+            check_text(value)
+        check_text(node.text)
+        check_text(node.tail)
+
+
+def site_logo_svg(data, logo):
+    """보관한 사이트 로고 SVG가 확인해 둔 파일과 같고 안전할 때만 그 바이트를 돌려준다.
+
+    줄 끝을 LF로 맞춘 뒤 바이트 수 → 지문 → 내용 검사(`check_logo_svg`) 순서로 본다. 저장소 설정에 따라
+    체크아웃한 글 파일의 줄 끝이 CRLF로 바뀔 수 있어서다. 돌려주는 바이트는 받은 원본과 같은 LF 파일이다.
+    """
+    data = data.replace(b"\r\n", b"\n")
+    if len(data) != logo.size:
+        raise AssetError("사이트 로고 바이트 수 불일치")
+    if sha256(data).hexdigest() != logo.sha256:
+        raise AssetError("사이트 로고 지문 불일치")
+    check_logo_svg(data)
+    return data
+
+
+def site_logo_light_svg(data, dark_fills):
+    """검사를 마친 사이트 로고 SVG에서 어두운 글자색만 흰색으로 바꾼 밝은 판을 돌려준다.
+
+    색마다 `fill:<색>;` 선언이 정확히 한 번 있고 그 색이 다른 곳에 없어야 한다. 그 색 글자만 `#FFFFFF`로
+    바뀌고 나머지 바이트는 원본 그대로다. 색이 있는 표식(파랑 세모와 그라데이션 공)은 건드리지 않는다.
+    """
+    text = data.decode("utf-8")
+    for color in dark_fills:
+        declaration = f"fill:{color};"
+        if text.count(declaration) != 1 or text.count(color) != 1:
+            raise AssetError("사이트 로고 SVG의 글자색 선언을 찾지 못함")
+        text = text.replace(declaration, f"fill:{SITE_LIGHT_FILL};")
+    result = text.encode("utf-8")
+    check_logo_svg(result)
+    return result
+
+
+def site_logo(data, logo):
+    """보관한 사이트 로고를 형식에 맞게 검사해 그 바이트를 돌려준다."""
+    return site_logo_svg(data, logo) if logo.dimensions is None else site_logo_png(data, logo)
+
+
+def site_logo_light(data, logo):
+    """검사를 마친 사이트 로고로 어두운 카드용 밝은 판을 만든다."""
+    return site_logo_light_svg(data, logo.dark_fills) if logo.dimensions is None else site_logo_light_png(data)
 
 
 def load_techmo_layout(text=None):
@@ -463,7 +653,7 @@ def atomic_write(destination, data):
 
 
 def main(*, downloader=stored_or_download, writer=atomic_write, report=print,
-         sprite_reader=read_techmo_sprite):
+         sprite_reader=read_techmo_sprite, site_logo_reader=read_site_logo):
     def prepare(name, produce):
         """그림 하나를 만들어 쓰고 한 줄로 보고한다. 실패하면 쓰지 않아 기존 파일이 남는다."""
         try:
@@ -477,6 +667,24 @@ def main(*, downloader=stored_or_download, writer=atomic_write, report=print,
     # 동작 시트는 저장소에 있어 내려받지 않는다. 내려받기보다 먼저 준비하므로
     # 학교 서버가 전부 막혀도 시트는 준비된다.
     prepare(TECHMO_SPRITE_NAME, lambda: techmo_sprite_png(sprite_reader(), TECHMO_SPRITE_HASH))
+
+    # 교내 사이트 로고도 저장소에 있어 내려받지 않고, 내려받기보다 먼저 준비한다. 로고마다 한 번 읽어 검사한 바이트로
+    # 원본과 밝은 판을 함께 만든다. 원본이 검사를 통과하지 못하면 밝은 판도 같은 사유로 만들지 않는다.
+    for logo in SITE_LOGOS:
+        checked = []
+
+        def verified(logo=logo, checked=checked):
+            if not checked:
+                try:
+                    checked.append(site_logo(site_logo_reader(logo), logo))
+                except Exception as error:
+                    checked.append(error)
+            if isinstance(checked[0], Exception):
+                raise checked[0]
+            return checked[0]
+
+        prepare(logo.name, verified)
+        prepare(logo.light_name, lambda logo=logo, verified=verified: site_logo_light(verified(), logo))
 
     sources = {}
 

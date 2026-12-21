@@ -2,6 +2,7 @@
 
 저장소에 보관한 테크모 동작 시트는 한 테스트가 읽기만 해서 지문과 크기를 본다.
 저장소에 보관한 공식 로고와 캠퍼스 사진도 TestStoredSources가 읽기만 한다.
+저장소에 보관한 교내 사이트 로고 세 장도 읽기만 한다(TestSiteLogoSources, TestSiteLogoLight, TestSiteLogoPreparation).
 """
 
 from hashlib import sha256
@@ -13,6 +14,7 @@ import sys
 import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from zipfile import BadZipFile, ZipFile
 
 from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
@@ -55,13 +57,18 @@ def sheet_bytes(size=(1536, 960), mode="RGBA"):
 SHEET = sheet_bytes()
 
 
-def run_prepare(*, sheet=SHEET, **arguments):
+def run_prepare(*, sheet=SHEET, site_logos=(), **arguments):
     """준비 스크립트를 가상 시트로 돌린다. 저장소 그림 대신 `sheet`와 그 지문을 쓴다.
 
     읽기 함수를 따로 넘기면 그 함수를 쓴다. 지문은 그대로 `sheet`의 것이다.
+    교내 사이트 로고는 `site_logos`로 넘긴 것만 준비한다. 넘기지 않으면 한 장도 준비하지 않는다.
+    사이트 로고의 준비는 TestSiteLogoPreparation이 맡는다.
     """
     arguments.setdefault("sprite_reader", lambda: sheet)
-    with patch.object(assets, "TECHMO_SPRITE_HASH", sha256(sheet).hexdigest()):
+    with (
+        patch.object(assets, "TECHMO_SPRITE_HASH", sha256(sheet).hexdigest()),
+        patch.object(assets, "SITE_LOGOS", site_logos),
+    ):
         return assets.main(**arguments)
 
 
@@ -461,18 +468,21 @@ class TestCampusPhotos(unittest.TestCase):
         self.assertEqual(sum("준비 실패" in line for line in logs), 1)
 
     def test_unverified_real_constants_never_reach_the_writer(self):
-        # 진짜 지문에는 가상 그림이 맞을 수 없다. 동작 시트, 로고 두 줄, 사진 네 줄, 제목 그림 두 줄이
+        # 진짜 지문에는 가상 그림이 맞을 수 없다. 동작 시트, 사이트 로고 여섯 줄, 로고 두 줄, 사진 네 줄, 제목 그림 여섯 줄이
         # 모두 실패하고 종료 코드는 0이다. 지문을 바꿔 끼우지 않고 스크립트를 그대로 부른다.
         writer, logs = Mock(), []
         self.assertEqual(assets.main(downloader=lambda url: self.sources[0], writer=writer,
-                                     report=logs.append, sprite_reader=lambda: SHEET), 0)
+                                     report=logs.append, sprite_reader=lambda: SHEET,
+                                     site_logo_reader=lambda logo: self.sources[0]), 0)
         writer.assert_not_called()
         self.assertEqual([line.split(":")[0] for line in logs],
-                         [SPRITE_NAME, "kumoh-signature.png", LIGHT_LOGO_NAME, *PHOTO_NAMES,
+                         [SPRITE_NAME, *SITE_LOGO_NAMES, "kumoh-signature.png", LIGHT_LOGO_NAME, *PHOTO_NAMES,
                           *[title.name for title in assets.TITLE_IMAGES]])
         # 원본 지문을 통과하지 못하면 밝은 로고도 같은 사유로 만들지 않는다.
-        self.assertEqual(logs[1:3], ["kumoh-signature.png: 준비 실패 (BadZipFile)",
+        self.assertEqual(logs[7:9], ["kumoh-signature.png: 준비 실패 (BadZipFile)",
                                      f"{LIGHT_LOGO_NAME}: 준비 실패 (BadZipFile)"])
+        # 사이트 로고도 원본과 밝은 판이 같은 사유로 함께 빠진다.
+        self.assertEqual(logs[1:7], [f"{name}: 준비 실패 (사이트 로고 바이트 수 불일치)" for name in SITE_LOGO_NAMES])
         self.assertTrue(all("준비 실패" in line for line in logs))
         self.assertEqual(logs[0], f"{SPRITE_NAME}: 준비 실패 (테크모 시트 지문 불일치)")
 
@@ -898,6 +908,7 @@ class TestStoredSources(unittest.TestCase):
 
     def test_default_preparation_needs_no_network_for_the_logo_and_photos(self):
         # 넘기는 것 없이 돌리면 보관한 원본을 읽는다. 내려받기가 모두 막혀도 로고와 사진은 준비된다.
+        # 교내 사이트 로고 여섯 파일도 함께 준비된다(자세한 값은 TestSiteLogoPreparation이 본다).
         written, logs = {}, []
         with patch.object(assets, "download", side_effect=OSError("fictional offline")) as download:
             self.assertEqual(assets.main(writer=lambda path, data: written.__setitem__(path.name, data),
@@ -905,6 +916,8 @@ class TestStoredSources(unittest.TestCase):
         self.assertEqual(sha256(written["kumoh-signature.png"]).hexdigest(), assets.LOGO_HASH)
         with Image.open(BytesIO(written[LIGHT_LOGO_NAME])) as image:
             self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGBA", (782, 113)))
+        self.assertEqual(set(written), {SPRITE_NAME, *SITE_LOGO_NAMES, "kumoh-signature.png", LIGHT_LOGO_NAME,
+                                        *PHOTO_NAMES})
         self.assertEqual(len(REAL_PHOTOS), 4)
         for photo in REAL_PHOTOS:
             with self.subTest(name=photo.name):
@@ -1443,6 +1456,586 @@ class TestLightLogo(unittest.TestCase):
         self.assertEqual(written, {SPRITE_NAME: SHEET, LIGHT_LOGO_NAME: b"previous light"})
         self.assertEqual(logs[-1], f"{LIGHT_LOGO_NAME}: 준비 실패 (로고 지문 불일치)")
         downloader.assert_called_once_with(assets.LOGO_URL)
+
+
+# ── 교내 사이트 로고(저장소 소유자 요청 2026-12-21) ─────────────────────────────────────
+# 2026-12-22에 받은 표. (원본 이름, 밝은 판 이름, 출처 주소, 바이트, SHA-256, PNG 크기, SVG 글자색) 순서다.
+SITE_LOGO_TABLE = (
+    ("site-onekit.png", "site-onekit-light.png",
+     "https://onekit.kumoh.ac.kr/eXPortal/kit/images/logo_onekit.png",
+     2912, "dc8b65cbc59fbb2f855dae95d25f4446d59affe0a1d31b0e8928e4c89f983d44", (160, 40), ()),
+    ("site-biskit.png", "site-biskit-light.png",
+     "https://biskit.kumoh.ac.kr/common/1user/common/css/images/com_/logo_sub.png",
+     5355, "8730456b85d8bb5588dad57b4f15e41f81cd84c5749e956d0757108a2b0987f7", (268, 60), ()),
+    ("site-library.svg", "site-library-light.svg",
+     "https://library.kumoh.ac.kr/assets/images/kit/common/logo.svg",
+     6862, "18380a97eb00c266945171a7b37b6226ba62159a5974016f3ea3caf0a6fdbac0", None,
+     ("#4D4D4D", "#231815")),
+)
+SITE_LOGO_NAMES = tuple(name for row in SITE_LOGO_TABLE for name in row[:2])
+REAL_SITE_LOGOS = assets.SITE_LOGOS
+# 실제 로고와 관계없는 가상 SVG. 어두운 글자색 둘(.a, .b), 색이 있는 표식(.c), 같은 문서 안을 가리키는 그라데이션(.d)을 담았다.
+FAKE_SVG = (
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
+    ' viewBox="0 0 40 10" style="enable-background:new 0 0 40 10;" xml:space="preserve">\n'
+    '<style type="text/css">\n\t.a{fill:#101010;}\n\t.b{fill:#202020;}\n\t.c{fill:#0060A0;}\n\t.d{fill:url(#fade);}\n</style>\n'
+    '<radialGradient id="fade"><stop offset="0" style="stop-color:#DDEEFF"/>'
+    '<stop offset="1" style="stop-color:#0060A0"/></radialGradient>\n'
+    '<g><path class="a" d="M0,0h4v4H0z"/><rect class="b" x="5" width="4" height="4"/></g>\n'
+    '<polygon class="c" points="10,0 14,0 14,4"/><path class="d" d="M20,0h4v4h-4z"/>\n'
+    '</svg>\n'
+).encode("utf-8")
+FAKE_SVG_FILLS = ("#101010", "#202020")
+
+
+def fictional_site_logo(data, name="site-fictional.png", dimensions=None, dark_fills=()):
+    """가상 그림의 바이트 수와 지문을 적은 사이트 로고 항목. 지문은 통과하므로 그 뒤의 검사까지 간다."""
+    light_name = name.replace(".", "-light.")
+    return assets.SiteLogo(name, light_name, "https://example.invalid/fictional", len(data),
+                           sha256(data).hexdigest(), dimensions, dark_fills)
+
+
+def rgba_pixels(png):
+    """PNG를 RGBA 픽셀 목록으로 푼다."""
+    with Image.open(BytesIO(png)) as image:
+        raw = image.convert("RGBA").tobytes()
+    return [tuple(raw[at:at + 4]) for at in range(0, len(raw), 4)]
+
+
+class TestSiteLogoSources(unittest.TestCase):
+    """저장소의 `art/`에 보관한 사이트 로고 세 장. 실제 파일은 읽기만 하고 쓰지 않는다."""
+
+    def test_constants_match_the_agreed_table(self):
+        self.assertEqual(
+            [(logo.name, logo.light_name, logo.url, logo.size, logo.sha256, logo.dimensions, logo.dark_fills)
+             for logo in REAL_SITE_LOGOS],
+            list(SITE_LOGO_TABLE))
+        # 원본과 밝은 판 여섯 이름은 서로 다르고, 다른 그림의 이름과도 겹치지 않는다.
+        others = {assets.LOGO_NAME, assets.LIGHT_LOGO_NAME, assets.TECHMO_SPRITE_NAME,
+                  *(photo.name for photo in REAL_PHOTOS), *(title.name for title in assets.TITLE_IMAGES)}
+        self.assertEqual(len(set(SITE_LOGO_NAMES)), 6)
+        self.assertFalse(set(SITE_LOGO_NAMES) & others)
+        for logo in REAL_SITE_LOGOS:
+            with self.subTest(name=logo.name):
+                self.assertTrue(logo.url.startswith("https://"))
+                self.assertTrue(urlsplit(logo.url).hostname.endswith(".kumoh.ac.kr"))
+                # PNG는 크기를, SVG는 바꿀 글자색을 적는다. 둘을 함께 적거나 둘 다 비우지 않는다.
+                self.assertEqual(logo.name.endswith(".svg"), logo.dimensions is None)
+                self.assertEqual(bool(logo.dark_fills), logo.dimensions is None)
+                self.assertEqual(logo.light_name, logo.name.replace(".", "-light."))
+        self.assertEqual((assets.SITE_LIGHT_MAX_CHROMA, assets.SITE_LIGHT_MAX_VALUE, assets.SITE_LIGHT_FILL),
+                         (48, 96, "#FFFFFF"))
+
+    def test_repository_logos_match_the_pinned_fingerprints(self):
+        art = (web_main.CHAT_WEB_DIR / "art").resolve()
+        for logo in REAL_SITE_LOGOS:
+            with self.subTest(name=logo.name):
+                stored = art / logo.name
+                data = stored.read_bytes()
+                self.assertEqual(assets.read_site_logo(logo), data)
+                # 지문·형식·크기(또는 내용) 검사를 모두 지나 받은 원본 그대로 나온다. PNG는 읽은 객체 그대로다.
+                checked = assets.site_logo(data, logo)
+                self.assertEqual((len(checked), sha256(checked).hexdigest()), (logo.size, logo.sha256))
+                if logo.dimensions is None:
+                    # SVG는 체크아웃 설정에 따라 줄 끝만 다를 수 있다. 검사한 결과는 늘 LF 원본이다.
+                    self.assertEqual(checked, data.replace(b"\r\n", b"\n"))
+                    self.assertTrue(checked.startswith(b'<?xml version="1.0" encoding="utf-8"?>'))
+                else:
+                    self.assertIs(checked, data)
+                    with Image.open(BytesIO(data)) as image:
+                        self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGBA", logo.dimensions))
+
+    def test_site_logos_are_never_downloaded(self):
+        # 사이트 로고는 저장소에만 있다. 받는 주소 목록에도, 보관한 원본의 주소 목록에도 없고 `download`가 거부한다.
+        opener = Mock()
+        for logo in REAL_SITE_LOGOS:
+            with self.subTest(name=logo.name):
+                self.assertNotIn(logo.url, assets.STORED_SOURCES)
+                with self.assertRaises(assets.AssetError) as caught:
+                    assets.download(logo.url, opener=opener)
+                self.assertEqual(str(caught.exception), "허용하지 않은 원본")
+        opener.assert_not_called()
+
+    def test_tampered_logo_is_rejected_before_it_is_opened(self):
+        # 한 바이트를 바꾸거나 덧붙이거나 잘라 낸 파일. 바이트 수와 지문에서 걸려 그림으로 열거나 SVG로 읽지 않는다.
+        originals = {logo.name: assets.site_logo(assets.read_site_logo(logo), logo) for logo in REAL_SITE_LOGOS}
+        with (
+            patch.object(assets.Image, "open", side_effect=AssertionError("열면 안 됨")),
+            patch.object(assets, "check_logo_svg", side_effect=AssertionError("읽으면 안 됨")),
+        ):
+            for logo in REAL_SITE_LOGOS:
+                data = originals[logo.name]
+                middle = len(data) // 2
+                flipped = data[:middle] + bytes([data[middle] ^ 1]) + data[middle + 1:]
+                cases = (("flipped", flipped, "사이트 로고 지문 불일치"),
+                         ("appended", data + b"\x00", "사이트 로고 바이트 수 불일치"),
+                         ("truncated", data[:-1], "사이트 로고 바이트 수 불일치"),
+                         ("empty", b"", "사이트 로고 바이트 수 불일치"),
+                         ("other file", SHEET, "사이트 로고 바이트 수 불일치"))
+                for label, tampered, reason in cases:
+                    with self.subTest(name=logo.name, label=label), self.assertRaises(assets.AssetError) as caught:
+                        assets.site_logo(tampered, logo)
+                    self.assertEqual(str(caught.exception), reason)
+
+    def test_png_format_mode_and_size_are_checked_when_the_hash_matches(self):
+        good = fake_logo_bytes([(17, 17, 17, 255)] * 6)
+        self.assertIs(assets.site_logo_png(good, fictional_site_logo(good, dimensions=(6, 1))), good)
+        palette = BytesIO()
+        Image.new("RGB", (6, 1), "white").convert("P").save(palette, format="PNG")
+        cases = (
+            ("jpeg", image_bytes((6, 1), "JPEG")),
+            # RGB나 팔레트 그림을 RGBA로 바꿔 통과시키지 않는다.
+            ("rgb", image_bytes((6, 1))),
+            ("palette", palette.getvalue()),
+            ("wide", fake_logo_bytes([(17, 17, 17, 255)] * 7)),
+            ("not an image", b"fictional broken image"),
+            ("truncated", good[: len(good) // 2]),
+            ("svg", FAKE_SVG),
+        )
+        for label, data in cases:
+            with self.subTest(label=label), self.assertRaises(assets.AssetError) as caught:
+                assets.site_logo_png(data, fictional_site_logo(data, dimensions=(6, 1)))
+            self.assertEqual(str(caught.exception), "사이트 로고 형식 또는 크기 불일치")
+
+    def test_svg_checkout_with_crlf_line_endings_is_read_as_the_same_file(self):
+        # 저장소 설정에 따라 체크아웃한 글 파일의 줄 끝이 CRLF로 바뀐다. LF로 맞춘 뒤 지문을 보고 LF 파일을 돌려준다.
+        logo = fictional_site_logo(FAKE_SVG, "site-fictional.svg", dark_fills=FAKE_SVG_FILLS)
+        crlf = FAKE_SVG.replace(b"\n", b"\r\n")
+        self.assertNotEqual(crlf, FAKE_SVG)
+        self.assertEqual(assets.site_logo_svg(crlf, logo), FAKE_SVG)
+        self.assertEqual(assets.site_logo_svg(FAKE_SVG, logo), FAKE_SVG)
+        library = REAL_SITE_LOGOS[2]
+        original = assets.site_logo(assets.read_site_logo(library), library)
+        self.assertNotIn(b"\r", original)
+        self.assertEqual(assets.site_logo(original.replace(b"\n", b"\r\n"), library), original)
+
+
+class TestSiteLogoSvgCheck(unittest.TestCase):
+    """SVG 내용 검사. 가상 SVG를 한 곳씩 바꿔 넣어 본다."""
+
+    def reason(self, data):
+        with self.assertRaises(assets.AssetError) as caught:
+            assets.check_logo_svg(data)
+        # 지문이 맞아도 내용 검사에서 같은 사유로 걸린다. 지문은 줄 끝을 LF로 맞춘 바이트로 본다.
+        pinned = fictional_site_logo(data.replace(b"\r\n", b"\n"), "site-fictional.svg")
+        with self.assertRaises(assets.AssetError) as again:
+            assets.site_logo_svg(data, pinned)
+        self.assertEqual(str(again.exception), str(caught.exception))
+        return str(caught.exception)
+
+    def edited(self, old, new):
+        text = FAKE_SVG.decode("utf-8")
+        self.assertEqual(text.count(old), 1, old)
+        return text.replace(old, new).encode("utf-8")
+
+    def test_plain_shapes_gradients_and_fragment_references_pass(self):
+        self.assertIsNone(assets.check_logo_svg(FAKE_SVG))
+        # 같은 문서 안을 가리키는 참조(`#…`)는 속성이든 스타일이든 허용한다.
+        for data in (self.edited('<path class="d"', '<path xlink:href="#fade" class="d"'),
+                     self.edited('<path class="d"', '<path href=" #fade" class="d"'),
+                     self.edited("fill:url(#fade)", 'fill:url( "#fade" )'),
+                     self.edited('<path class="d"', '<path style="fill:url(#fade)" class="d"'),
+                     # XML 선언은 없어도 된다.
+                     FAKE_SVG.split(b"\n", 1)[1]):
+            with self.subTest(data=data[60:110]):
+                self.assertIsNone(assets.check_logo_svg(data))
+        # 저장소의 도서관 로고도 이 검사를 지난다.
+        library = REAL_SITE_LOGOS[2]
+        self.assertIsNone(assets.check_logo_svg(assets.site_logo(assets.read_site_logo(library), library)))
+
+    def test_script_and_other_unlisted_elements_are_rejected(self):
+        for label, element in (
+            ("script", "<script>alert(1)</script>"),
+            ("script type", '<script type="text/ecmascript"><![CDATA[alert(1)]]></script>'),
+            ("empty script", "<script/>"),
+            ("upper case", "<SCRIPT>alert(1)</SCRIPT>"),
+            ("foreign object", "<foreignObject><p>x</p></foreignObject>"),
+            ("image", '<image href="#fade"/>'),
+            ("use", '<use href="#fade"/>'),
+            ("link", '<a href="#fade"><path d="M0,0"/></a>'),
+            ("animation", '<animate attributeName="x" to="1"/>'),
+            ("set", '<set attributeName="fill" to="red"/>'),
+            ("text", "<text>fictional</text>"),
+            ("other namespace", '<h:iframe xmlns:h="http://www.w3.org/1999/xhtml"/>'),
+            ("html script", '<h:script xmlns:h="http://www.w3.org/1999/xhtml">alert(1)</h:script>'),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(self.reason(self.edited("</svg>", element + "</svg>")),
+                                 "사이트 로고 SVG에 허용하지 않은 요소가 있음")
+        # 깊이 든 요소도 본다.
+        self.assertEqual(self.reason(self.edited('<rect class="b"', '<g><script/></g><rect class="b"')),
+                         "사이트 로고 SVG에 허용하지 않은 요소가 있음")
+
+    def test_event_attributes_are_rejected(self):
+        for label, old, new in (
+            ("root onload", ' viewBox="0 0 40 10"', ' viewBox="0 0 40 10" onload="alert(1)"'),
+            ("shape onclick", '<polygon class="c"', '<polygon onclick="alert(1)" class="c"'),
+            ("upper case", '<polygon class="c"', '<polygon ONMOUSEOVER="alert(1)" class="c"'),
+            ("spaced", '<polygon class="c"', '<polygon onerror = "alert(1)" class="c"'),
+            ("empty value", '<rect class="b"', '<rect onbegin="" class="b"'),
+            ("gradient", '<radialGradient id="fade">', '<radialGradient id="fade" onfocusin="x()">'),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(self.reason(self.edited(old, new)), "사이트 로고 SVG에 이벤트 속성이 있음")
+
+    def test_external_references_are_rejected(self):
+        for label, old, new in (
+            ("href", '<path class="d"', '<path href="https://example.invalid/a.svg#x" class="d"'),
+            ("xlink href", '<path class="d"', '<path xlink:href="//example.invalid/a.svg" class="d"'),
+            ("relative href", '<path class="d"', '<path href="other.svg#x" class="d"'),
+            ("data href", '<path class="d"', '<path href="data:image/svg+xml,%3Csvg/%3E" class="d"'),
+            ("script href", '<path class="d"', '<path href=" javascript:alert(1)" class="d"'),
+            ("empty href", '<path class="d"', '<path href="" class="d"'),
+            ("src", '<path class="d"', '<path src="https://example.invalid/a.png" class="d"'),
+            ("gradient href", '<radialGradient id="fade">', '<radialGradient id="fade" xlink:href="a.svg#g">'),
+            ("style url", "fill:url(#fade)", "fill:url(https://example.invalid/a.svg#fade)"),
+            ("quoted url", "fill:url(#fade)", 'fill:url( "data:image/png;base64,AAAA" )'),
+            ("upper case url", "fill:url(#fade)", "fill:URL(a.svg#fade)"),
+            ("import", ".a{fill:#101010;}", "@import url(#fade);.a{fill:#101010;}"),
+            ("import text", ".a{fill:#101010;}", '@import "https://example.invalid/a.css";.a{fill:#101010;}'),
+            ("escaped url", "fill:url(#fade)", "fill:u\\72l(a.svg)"),
+            ("style attribute", '<path class="d"', '<path style="fill:url(a.svg#x)" class="d"'),
+            ("fill attribute", '<path class="d"', '<path fill="url(//example.invalid/a.svg#x)" class="d"'),
+            ("stop style", 'style="stop-color:#DDEEFF"', 'style="stop-color:#DDEEFF;background:url(a.png)"'),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(self.reason(self.edited(old, new)), "사이트 로고 SVG에 바깥 참조가 있음")
+
+    def test_declarations_and_unreadable_files_are_rejected(self):
+        for label, data in (
+            ("doctype", self.edited("<svg version",
+                                    '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x.dtd">\n<svg version')),
+            ("entity", self.edited("<svg version", '<!DOCTYPE svg [<!ENTITY x "y">]>\n<svg version')),
+            ("lower doctype", self.edited("<svg version", "<!doctype svg>\n<svg version")),
+            ("stylesheet instruction", self.edited("<svg version", '<?xml-stylesheet href="a.css"?>\n<svg version')),
+            ("instruction inside", self.edited("<g>", "<?fictional x?><g>")),
+            ("instruction without declaration", b'<?xml-stylesheet href="a.css"?>' + FAKE_SVG.split(b"\n", 1)[1]),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(self.reason(data), "사이트 로고 SVG에 허용하지 않은 선언이 있음")
+        for label, data in (
+            ("empty", b""),
+            ("truncated", FAKE_SVG[: len(FAKE_SVG) // 2]),
+            ("not utf-8", FAKE_SVG.replace(b"fade", b"fa\xffde")),
+            ("png", fake_logo_bytes([(0, 0, 0, 255)])),
+            ("no namespace", self.edited(' xmlns="http://www.w3.org/2000/svg"', "")),
+            ("html root", b'<html xmlns="http://www.w3.org/1999/xhtml"><body/></html>'),
+            ("unclosed", self.edited("</g>", "")),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(self.reason(data), "사이트 로고 SVG를 읽을 수 없음")
+
+
+class TestSiteLogoLight(unittest.TestCase):
+    """어두운 카드용 밝은 판. 어두운 글자만 흰색이 되고 색이 있는 표식과 알파는 그대로인지 본다."""
+
+    def convert(self, *pixels):
+        image_format, mode, size, raw = pixels_of(assets.site_logo_light_png(fake_logo_bytes(pixels)))
+        self.assertEqual((image_format, mode, size), ("PNG", "RGBA", (len(pixels), 1)))
+        return [tuple(raw[at:at + 4]) for at in range(0, len(raw), 4)]
+
+    def test_dark_lettering_turns_white_and_everything_else_is_kept(self):
+        pixels = (
+            (17, 17, 17, 255),  # Onekit의 검정 글자를 본뜬 값
+            (35, 24, 22, 255),  # BISKIT의 갈색 기운 검정을 본뜬 값(성분 차이 13)
+            (17, 17, 17, 90),  # 글자 가장자리의 반투명 점
+            (0, 0, 0, 0),  # 완전 투명
+            (13, 136, 191, 255),  # 하늘색 표식
+            (144, 216, 33, 255),  # 연두색 표식
+            (0, 169, 255, 128),  # 표식 가장자리의 반투명 점
+            (128, 128, 128, 128),  # 회색 구분선: 글자가 아니다
+            (255, 255, 255, 255),  # 흰색
+        )
+        result = self.convert(*pixels)
+        self.assertEqual(result[:4], [(255, 255, 255, 255), (255, 255, 255, 255), (255, 255, 255, 90),
+                                      (255, 255, 255, 0)])
+        self.assertEqual(result[4:], list(pixels[4:]))
+        # 알파는 어느 픽셀도 바뀌지 않는다.
+        self.assertEqual([pixel[3] for pixel in result], [pixel[3] for pixel in pixels])
+
+    def test_only_colourless_and_dark_pixels_count_as_lettering(self):
+        # 성분 차이 48까지는 무채색, 가장 큰 성분 96까지는 어두운 것으로 본다. 둘 다 맞아야 글자다.
+        at_limit, over_chroma, over_value, dark_blue, bright_gray = self.convert(
+            (96, 48, 48, 255), (96, 47, 48, 255), (97, 97, 97, 255), (0, 40, 90, 255), (200, 200, 200, 255))
+        self.assertEqual(at_limit, (255, 255, 255, 255))
+        self.assertEqual(over_chroma, (96, 47, 48, 255))
+        self.assertEqual(over_value, (97, 97, 97, 255))
+        self.assertEqual(dark_blue, (0, 40, 90, 255))
+        self.assertEqual(bright_gray, (200, 200, 200, 255))
+
+    def test_unreadable_or_non_png_input_is_rejected_with_a_fixed_reason(self):
+        for label, data in (("broken", b"fictional broken image"), ("jpeg", image_bytes((4, 4), "JPEG")),
+                            ("svg", FAKE_SVG), ("truncated", SHEET[: len(SHEET) // 2])):
+            with self.subTest(label=label), self.assertRaises(assets.AssetError) as caught:
+                assets.site_logo_light_png(data)
+            self.assertEqual(str(caught.exception), "밝은 로고를 만들 수 없음")
+
+    def test_school_signature_rule_is_not_shared_with_the_site_logos(self):
+        # 공식 로고의 규칙(파랑만 남기고 밝을수록 투명하게)을 사이트 로고에 쓰면 연두색 표식이 지워지고 알파가 바뀐다.
+        green, gray = (144, 216, 33, 255), (128, 128, 128, 255)
+        self.assertEqual(self.convert(green, gray), [green, gray])
+        _, _, _, raw = pixels_of(assets.light_logo_png(fake_logo_bytes([green, gray])))
+        self.assertEqual([tuple(raw[at:at + 4]) for at in (0, 4)], [(255, 255, 255, 45), (255, 255, 255, 146)])
+
+    def test_repository_png_logos_change_only_their_dark_lettering(self):
+        # 저장소의 실제 로고 두 장을 읽기만 한다. (글자 픽셀 수, 색이 있는 픽셀 수, 회색 픽셀 수)는 보이는 픽셀만 센 값이다.
+        expected = {"site-onekit.png": (1191, 1691, 0), "site-biskit.png": (3394, 476, 15)}
+        for logo in REAL_SITE_LOGOS[:2]:
+            with self.subTest(name=logo.name):
+                original = assets.site_logo(assets.read_site_logo(logo), logo)
+                light = assets.site_logo_light(original, logo)
+                with Image.open(BytesIO(light)) as image:
+                    self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGBA", logo.dimensions))
+                before, after = rgba_pixels(original), rgba_pixels(light)
+                self.assertEqual(len(before), len(after))
+                # 알파 채널은 한 픽셀도 다르지 않다.
+                self.assertEqual([pixel[3] for pixel in after], [pixel[3] for pixel in before])
+                lettering = coloured = gray = 0
+                for old, new in zip(before, after):
+                    strongest, weakest = max(old[:3]), min(old[:3])
+                    if strongest - weakest <= 48 and strongest <= 96:
+                        # 검정에 가까운 무채색(글자와 그 가장자리)만 흰색이 된다.
+                        self.assertEqual(new[:3], (255, 255, 255))
+                        lettering += old[3] > 0
+                    else:
+                        # 색이 있는 표식과 회색 구분선은 색까지 그대로다.
+                        self.assertEqual(new, old)
+                        if old[3] > 0:
+                            coloured += strongest - weakest > 48
+                            gray += strongest - weakest <= 48
+                self.assertEqual((lettering, coloured, gray), expected[logo.name])
+                # 경계에 걸친 픽셀이 없다. 보이는 픽셀은 글자(차이 13·밝기 35 이하), 회색 구분선(128), 색이 있는 표식(차이 146 이상)뿐이다.
+                for pixel in before:
+                    if pixel[3] == 0:
+                        continue
+                    strongest, chroma = max(pixel[:3]), max(pixel[:3]) - min(pixel[:3])
+                    self.assertTrue(chroma >= 146 or (chroma <= 13 and (strongest <= 35 or strongest == 128)), pixel)
+
+    def test_light_svg_changes_only_the_named_text_fills(self):
+        light = assets.site_logo_light_svg(FAKE_SVG, FAKE_SVG_FILLS)
+        self.assertEqual(light, FAKE_SVG.replace(b"fill:#101010;", b"fill:#FFFFFF;")
+                         .replace(b"fill:#202020;", b"fill:#FFFFFF;"))
+        self.assertEqual(len(light), len(FAKE_SVG))
+        # 색이 있는 표식과 그라데이션은 그대로이고, 밝은 판도 내용 검사를 지난다.
+        for kept in (b".c{fill:#0060A0;}", b".d{fill:url(#fade);}", b"stop-color:#DDEEFF", b"stop-color:#0060A0"):
+            self.assertIn(kept, light)
+        self.assertIsNone(assets.check_logo_svg(light))
+        # 색을 적지 않으면 아무것도 바꾸지 않는다.
+        self.assertEqual(assets.site_logo_light_svg(FAKE_SVG, ()), FAKE_SVG)
+
+    def test_light_svg_stops_when_a_text_fill_is_missing_or_used_elsewhere(self):
+        text = FAKE_SVG.decode("utf-8")
+        for label, data, fills in (
+            ("missing", FAKE_SVG, ("#101010", "#303030")),
+            ("declared twice", text.replace(".c{fill:#0060A0;}", ".c{fill:#101010;}").encode(), FAKE_SVG_FILLS),
+            ("used as an attribute", text.replace('<polygon class="c"', '<polygon fill="#202020"').encode(),
+             FAKE_SVG_FILLS),
+            ("other colour", text.replace("fill:#101010;", "fill:#10101a;").encode(), FAKE_SVG_FILLS),
+        ):
+            with self.subTest(label=label), self.assertRaises(assets.AssetError) as caught:
+                assets.site_logo_light_svg(data, fills)
+            self.assertEqual(str(caught.exception), "사이트 로고 SVG의 글자색 선언을 찾지 못함")
+
+    def test_repository_library_logo_changes_only_its_two_text_fills(self):
+        logo = REAL_SITE_LOGOS[2]
+        original = assets.site_logo(assets.read_site_logo(logo), logo)
+        light = assets.site_logo_light(original, logo)
+        before, after = original.decode("utf-8").split("\n"), light.decode("utf-8").split("\n")
+        self.assertEqual(len(before), len(after))
+        changed = [(old, new) for old, new in zip(before, after) if old != new]
+        self.assertEqual(changed, [("\t.st0{fill:#4D4D4D;}", "\t.st0{fill:#FFFFFF;}"),
+                                   ("\t.st1{fill:#231815;}", "\t.st1{fill:#FFFFFF;}")])
+        # 파랑 세모와 그라데이션 공은 그대로다. 글자색은 밝은 판에 남지 않는다.
+        for kept in ("\t.st2{fill:#005D94;}", "\t.st3{fill:url(#SVGID_1_);}"):
+            self.assertIn(kept, after)
+        self.assertEqual(light.count(b"stop-color"), 3)
+        for color in logo.dark_fills:
+            self.assertNotIn(color.encode(), light)
+        self.assertIsNone(assets.check_logo_svg(light))
+
+
+class TestSiteLogoPreparation(unittest.TestCase):
+    """준비 스크립트가 사이트 로고 여섯 파일을 저장소 원본으로 만드는지 본다. 가상 로고는 메모리에만 있다."""
+
+    @classmethod
+    def setUpClass(cls):
+        png = fake_logo_bytes([(17, 17, 17, 255), (13, 136, 191, 255), (0, 0, 0, 0)])
+        cls.sources = {"site-one.png": png, "site-two.svg": FAKE_SVG}
+        cls.logos = (fictional_site_logo(png, "site-one.png", dimensions=(3, 1)),
+                     fictional_site_logo(FAKE_SVG, "site-two.svg", dark_fills=FAKE_SVG_FILLS))
+        cls.names = ["site-one.png", "site-one-light.png", "site-two.svg", "site-two-light.svg"]
+
+    def setUp(self):
+        for name in ("CAMPUS_PHOTOS", "TITLE_IMAGES"):
+            patcher = patch.object(assets, name, ())
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_main(self, reader, written, logs, events=None, logos=None):
+        def writer(path, data):
+            self.assertEqual(path.parent, assets.ASSET_DIR)
+            if events is not None:
+                events.append(path.name)
+            written[path.name] = data
+
+        def downloader(url):
+            if events is not None:
+                events.append("download")
+            raise TimeoutError("fictional timeout")
+
+        return run_prepare(site_logos=self.logos if logos is None else logos, site_logo_reader=reader,
+                           downloader=downloader, writer=writer, report=logs.append)
+
+    def test_originals_are_copied_and_light_variants_are_made_before_any_download(self):
+        written, logs, events = {}, [], []
+        reader = Mock(side_effect=lambda logo: self.sources[logo.name])
+        self.assertEqual(self.run_main(reader, written, logs, events), 0)
+        # 동작 시트 다음, 내려받기보다 먼저 준비한다. 학교 서버가 모두 막혀도 로고는 준비된다.
+        self.assertEqual(events, [SPRITE_NAME, *self.names, "download"])
+        self.assertEqual(logs[:5], [f"{name}: 준비 완료" for name in (SPRITE_NAME, *self.names)])
+        # 원본은 읽은 바이트 그대로이고, 밝은 판은 검사를 마친 원본으로 만든다.
+        self.assertIs(written["site-one.png"], self.sources["site-one.png"])
+        self.assertEqual(written["site-two.svg"], FAKE_SVG)
+        self.assertEqual(rgba_pixels(written["site-one-light.png"]),
+                         [(255, 255, 255, 255), (13, 136, 191, 255), (255, 255, 255, 0)])
+        self.assertEqual(written["site-two-light.svg"], assets.site_logo_light_svg(FAKE_SVG, FAKE_SVG_FILLS))
+        # 로고마다 한 번만 읽는다. 밝은 판을 만들 때 다시 읽지 않는다.
+        self.assertEqual([call.args[0].name for call in reader.call_args_list], ["site-one.png", "site-two.svg"])
+
+    def test_tampered_or_unreadable_logo_keeps_both_previous_files_and_the_rest_continue(self):
+        tampered = self.sources["site-one.png"] + b"\x00"
+        unsafe = FAKE_SVG.replace(b"</svg>", b"<script>alert(1)</script></svg>")
+        cases = (
+            ("tampered png", {"site-one.png": tampered}, "사이트 로고 바이트 수 불일치", self.logos),
+            ("missing png", {"site-one.png": FileNotFoundError("fictional/private/path")}, "FileNotFoundError",
+             self.logos),
+            ("unsafe svg", {"site-two.svg": unsafe}, "사이트 로고 SVG에 허용하지 않은 요소가 있음",
+             (self.logos[0], fictional_site_logo(unsafe, "site-two.svg", dark_fills=FAKE_SVG_FILLS))),
+            ("unreadable svg", {"site-two.svg": PermissionError("fictional")}, "PermissionError", self.logos),
+        )
+        for label, replaced, reason, logos in cases:
+            with self.subTest(label=label):
+                (failed,) = replaced
+                sources = {**self.sources, **replaced}
+
+                def read(logo):
+                    if isinstance(sources[logo.name], Exception):
+                        raise sources[logo.name]
+                    return sources[logo.name]
+
+                reader = Mock(side_effect=read)
+                written = {name: b"previous" for name in self.names}
+                logs = []
+                self.assertEqual(self.run_main(reader, written, logs, logos=logos), 0)
+                failed_names = [failed, failed.replace(".", "-light.")]
+                # 원본이 검사를 통과하지 못하면 밝은 판도 같은 사유로 만들지 않아, 두 파일 모두 이전 것이 남는다.
+                for name in self.names:
+                    self.assertEqual(written[name] == b"previous", name in failed_names, name)
+                self.assertEqual([line for line in logs if "준비 실패" in line and line.startswith("site-")],
+                                 [f"{name}: 준비 실패 ({reason})" for name in failed_names])
+                self.assertEqual(sum("준비 완료" in line and line.startswith("site-") for line in logs), 2)
+                # 실패한 로고도 한 번만 읽고, 사유에 경로나 예외 글을 옮기지 않는다.
+                self.assertEqual(reader.call_count, 2)
+                self.assertNotIn("fictional", "".join(logs))
+
+    def test_light_variant_failure_keeps_the_verified_original(self):
+        # 밝은 판만 만들지 못하면(글자색 선언이 없는 SVG) 원본은 준비되고 밝은 판만 빠진다.
+        logos = (self.logos[0], fictional_site_logo(FAKE_SVG, "site-two.svg", dark_fills=("#ABCDEF",)))
+        written, logs = {}, []
+        self.run_main(lambda logo: self.sources[logo.name], written, logs, logos=logos)
+        self.assertEqual(sorted(name for name in written if name.startswith("site-")),
+                         ["site-one-light.png", "site-one.png", "site-two.svg"])
+        self.assertIn("site-two-light.svg: 준비 실패 (사이트 로고 SVG의 글자색 선언을 찾지 못함)", logs)
+
+    def test_write_failure_of_one_file_does_not_stop_the_rest(self):
+        written, logs = {}, []
+
+        def writer(path, data):
+            if path.name == "site-one.png":
+                raise OSError("fictional write failure")
+            written[path.name] = data
+
+        run_prepare(site_logos=self.logos, site_logo_reader=lambda logo: self.sources[logo.name],
+                    downloader=Mock(side_effect=OSError("fictional offline")), writer=writer, report=logs.append)
+        self.assertEqual(sorted(name for name in written if name.startswith("site-")),
+                         ["site-one-light.png", "site-two-light.svg", "site-two.svg"])
+        self.assertIn("site-one.png: 준비 실패 (OSError)", logs)
+
+    def test_default_run_prepares_the_six_repository_files_without_the_network(self):
+        # 읽기 함수를 넘기지 않으면 저장소의 실제 로고를 읽는다. 내려받기가 모두 막혀도 여섯 파일이 준비된다.
+        written, logs = {}, []
+        with patch.object(assets, "download", side_effect=OSError("fictional offline")) as download:
+            self.assertEqual(run_prepare(site_logos=REAL_SITE_LOGOS, report=logs.append,
+                                         writer=lambda path, data: written.__setitem__(path.name, data)), 0)
+        self.assertEqual([name for name in written if name.startswith("site-")], list(SITE_LOGO_NAMES))
+        for logo in REAL_SITE_LOGOS:
+            with self.subTest(name=logo.name):
+                self.assertEqual(sha256(written[logo.name]).hexdigest(), logo.sha256)
+                self.assertNotEqual(written[logo.light_name], written[logo.name])
+                self.assertIn(f"{logo.name}: 준비 완료", logs)
+                self.assertIn(f"{logo.light_name}: 준비 완료", logs)
+        # 받으려 한 주소에 사이트 로고의 주소는 없다.
+        self.assertFalse({call.args[0] for call in download.call_args_list} & {logo.url for logo in REAL_SITE_LOGOS})
+
+    def test_site_logo_names_are_served_with_their_media_types_and_the_originals_folder_is_not(self):
+        for logo in REAL_SITE_LOGOS:
+            media_type = "image/svg+xml" if logo.dimensions is None else "image/png"
+            for name in (logo.name, logo.light_name):
+                with self.subTest(name=name):
+                    self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES.get(name), media_type)
+        # 화면(chat.js)이 요청하는 사이트 로고 주소는 준비 스크립트가 만드는 여섯 이름과 같다.
+        script = (web_main.CHAT_WEB_DIR / "assets" / "chat.js").read_text(encoding="utf-8")
+        self.assertEqual(sorted(name for name in asset_names(script) if name.startswith("site-")),
+                         sorted(SITE_LOGO_NAMES))
+        # 원본 폴더는 어떤 모양의 주소로도 닿지 않는다. 디스크를 보지도 않는다.
+        with (
+            patch.object(Path, "is_file", side_effect=AssertionError("읽으면 안 됨")),
+            patch.object(web_main, "FileResponse", side_effect=AssertionError("내주면 안 됨")),
+        ):
+            for name in ("art/site-library.svg", "../art/site-library.svg", "..\\art\\site-onekit.png",
+                         "%2e%2e/art/site-biskit.png", "site-library.SVG", "site-lms.png", "site-library.svg.bak"):
+                with self.subTest(name=name):
+                    response = call_app(web_main.app, "GET", f"/chat-assets/{name}", allow_wait=True)
+                    self.assertEqual(response.status, 404)
+
+    def test_screen_never_draws_a_png_logo_larger_than_its_source(self):
+        # 카드의 로고 높이(chat.css)는 PNG 원본의 높이 이하다. 원본보다 크게 늘려 그리면 흐려진다.
+        styles = (web_main.CHAT_WEB_DIR / "assets" / "chat.css").read_text(encoding="utf-8")
+
+        def drawn_heights(selector):
+            return [int(value) for value in
+                    re.findall(re.escape(selector) + r" \{[^}]*?\bheight: (\d+)px;", styles)]
+
+        # 보통 26px(480px 이하 22px)이고, 크게 그리는 그림 자리(data-size="tall")는 36px(480px 이하 30px)다.
+        usual = drawn_heights(".quicklink-logo > img")
+        tall = drawn_heights('.quicklink-logo[data-size="tall"] > img')
+        self.assertEqual((usual, tall), ([26, 22], [36, 30]))
+        # 화면의 목록(chat.js)에서 로고마다 밝은 판 이름, 원본 크기, 크게 그리라는 표시를 읽는다.
+        script = (web_main.CHAT_WEB_DIR / "assets" / "chat.js").read_text(encoding="utf-8")
+        listed = {name: (light, int(width), int(height), bool(mark)) for name, light, width, height, mark in re.findall(
+            r'logo: \{ original: "/chat-assets/([\w.-]+)", reversed: "/chat-assets/([\w.-]+)", '
+            r'width: (\d+), height: (\d+)(, tall: true)? \}', script)}
+        self.assertEqual(list(listed), [assets.LOGO_NAME, *(logo.name for logo in REAL_SITE_LOGOS)])
+        self.assertEqual(script.count("logo: {"), len(listed))
+        # 크게 그리는 것은 BISKIT 로고 하나다. 그림에 표어와 시스템 이름이 함께 들어 있어 같은 높이로는 이름 글자가 작다.
+        self.assertEqual([name for name, (_, _, _, mark) in listed.items() if mark], ["site-biskit.png"])
+        # 목록에 적은 밝은 판 이름과 원본 크기가 실제 그림과 같다.
+        self.assertEqual(listed[assets.LOGO_NAME], (assets.LIGHT_LOGO_NAME, 782, 113, False))
+        for logo in REAL_SITE_LOGOS:
+            with self.subTest(name=logo.name):
+                self.assertEqual(listed[logo.name][0], logo.light_name)
+                if logo.dimensions:
+                    self.assertEqual(listed[logo.name][1:3], logo.dimensions)
+        # 로고마다 화면이 그리는 가장 큰 높이가 원본 높이를 넘지 않는다. SVG(도서관)는 크기와 상관없이 또렷하다.
+        checked = {}
+        for name, (_, _, height, mark) in listed.items():
+            if name.endswith(".png"):
+                checked[name] = (max(tall if mark else usual), height)
+                self.assertLessEqual(*checked[name], name)
+        # (화면이 그리는 가장 큰 높이, 원본 높이). 큰 높이 36px도 BISKIT 원본 60px 안이다.
+        self.assertEqual(checked, {"kumoh-signature.png": (26, 113), "site-onekit.png": (26, 40),
+                                   "site-biskit.png": (36, 60)})
 
 
 class TestBrandAssetRoutes(unittest.TestCase):

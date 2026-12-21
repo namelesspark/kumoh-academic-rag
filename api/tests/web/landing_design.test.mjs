@@ -2104,14 +2104,15 @@ test("두 제목 그림은 영어 주소만 data 속성으로 갖고 중국어 �
   assert.doesNotMatch(html + script, /lettering-zh/);
 });
 
-// 운영자가 2026-11-17 학교 누리집에서 확인한 순서와 주소다. chat.js의 목록과 따로 적어 서로 견준다.
+// 운영자가 2026-11-17 학교 누리집에서 확인한 주소다. chat.js의 목록과 따로 적어 서로 견준다.
 // 카드에는 아이콘과 이름만 적는다. 이름 아래의 설명 글은 뺐다(저장소 소유자 요청 2026-12-21).
+// 순서는 제 로고가 있는 사이트 넷이 앞이다(같은 요청: 로고가 위주가 되어 한눈에 들어오게). 그 뒤는 예전 순서 그대로다.
 const campusQuickLinks = [
   ["학교 홈페이지", "https://www.kumoh.ac.kr/ko/index.do"],
   ["포털(Onekit)", "https://onekit.kumoh.ac.kr/"],
   ["BISKIT", "https://biskit.kumoh.ac.kr/"],
-  ["학습관리시스템(LMS)", "https://lms.kumoh.ac.kr/"],
   ["도서관", "https://library.kumoh.ac.kr/"],
+  ["학습관리시스템(LMS)", "https://lms.kumoh.ac.kr/"],
   ["생활관(기숙사)", "https://dorm.kumoh.ac.kr/"],
   ["학사일정", "https://www.kumoh.ac.kr/ko/schedule.do"],
   ["식당 메뉴", "https://www.kumoh.ac.kr/ko/restaurant02.do"],
@@ -2215,6 +2216,14 @@ function carouselPage({ clientWidth = 600, scrollWidth = 2800, reduced = false, 
       const node = new CarouselNode(tag);
       if (className) node.className = className;
       if (text !== undefined) node.textContent = text;
+      // 그림은 주소(src)를 처음 적는 순간 받기 시작한다. 그때 이미 듣고 있던 신호를 적어 둔다.
+      if (tag === "img") {
+        const set = node.setAttribute.bind(node);
+        node.setAttribute = (name, value) => {
+          if (name === "src") node.listenersAtSrc ??= [...node.listeners.keys()].sort();
+          set(name, value);
+        };
+      }
       return node;
     },
     ResizeObserver: observer ? class { constructor(callback) { this.callback = callback; observers.push(this); } observe(node) { this.node = node; } } : undefined,
@@ -2399,8 +2408,8 @@ test("퀵링크 캐러셀: 언어를 바꾸면 이름·표시·(새 창)을 사�
   assert.equal(cardPart(cards[12], "quicklink-badge"), "External service");
   page.switchTo("zh");
   cards = cardsOf(page.roots[0]);
-  assert.equal(cardPart(cards[4], "quicklink-name"), "图书馆");
-  assert.equal(cards[4].text, "图书馆 （新窗口）");
+  assert.equal(cardPart(cards[3], "quicklink-name"), "图书馆");
+  assert.equal(cards[3].text, "图书馆 （新窗口）");
   assert.equal(cardPart(cards[12], "quicklink-badge"), "外部服务");
   assert.equal(cardPart(cards[12], "sr-only"), " （新窗口）");
   page.switchTo("ko");
@@ -2420,6 +2429,319 @@ test("퀵링크 캐러셀: 언어를 바꾸면 이름·표시·(새 창)을 사�
     assert.equal(Object.hasOwn(en, gone) || Object.hasOwn(zh, gone), false, gone);
     assert.equal(script.includes(`"${gone}"`), false, gone);
   }
+});
+
+// ── 로고 카드(저장소 소유자 요청 2026-12-21: 로고가 위주가 되어 한눈에 들어오게) ───────────────
+// 제 로고가 있는 네 사이트. (이름, 원래 로고 주소, 밝은 판 주소, 원본 폭, 원본 높이) 순서이고 카드 순서와 같다.
+// chat.js의 목록과 따로 적어 서로 견준다. 그림 파일은 읽지 않고, 받았다·받지 못했다는 가짜 신호로만 흉내 낸다.
+const logoSites = [
+  ["학교 홈페이지", "/chat-assets/kumoh-signature.png", "/chat-assets/kumoh-signature-light.png", 782, 113],
+  ["포털(Onekit)", "/chat-assets/site-onekit.png", "/chat-assets/site-onekit-light.png", 160, 40],
+  ["BISKIT", "/chat-assets/site-biskit.png", "/chat-assets/site-biskit-light.png", 268, 60],
+  ["도서관", "/chat-assets/site-library.svg", "/chat-assets/site-library-light.svg", 298, 40],
+];
+// 다른 로고보다 크게 그리는 사이트(2026-12-22, 브라우저에서 본 뒤 정함). BISKIT 그림에는 표어와 시스템 이름이 함께 들어 있어
+// 같은 높이로 그리면 이름 글자가 작다. 목록에는 logo.tall로, 그림 자리에는 data-size="tall"로 적는다.
+const tallLogoSites = ["BISKIT"];
+const tallMarks = logoSites.map(([name]) => tallLogoSites.includes(name) ? "tall" : null);
+const logoSlot = card => card.children.find(child => child.className === "quicklink-logo") ?? null;
+const logoImages = carousel => cardsOf(carousel).flatMap(card => logoSlot(card)?.children ?? []);
+const cardParts = card => card.children.map(child => child.tag === "svg" ? child.getAttribute("class") : child.className);
+// 카드가 지금 보이는 모양. 로고 카드면 "logo", 아이콘과 이름 카드면 "name"이다. 두 모양이 섞인 카드는 실패다.
+function cardLook(card) {
+  const slot = logoSlot(card);
+  const text = card.children.find(child => child.classes().includes("quicklink-text"));
+  if (card.getAttribute("data-logo") === null) {
+    assert.equal(text.className, "quicklink-text");
+    if (slot) assert.equal(slot.hidden, true);
+    return "name";
+  }
+  assert.equal(card.getAttribute("data-logo"), "shown");
+  assert.equal(slot.hidden, false);
+  assert.equal(text.className, "quicklink-text sr-only");
+  return "logo";
+}
+const looksOf = carousel => cardsOf(carousel).map(cardLook);
+const allNameCards = Array(13).fill("name");
+const fourLogoCards = [...Array(4).fill("logo"), ...Array(9).fill("name")];
+
+test("퀵링크 로고 카드: 제 로고가 있는 네 사이트가 맨 앞에 순서대로 오고, 나머지는 LMS부터 예전 순서 그대로다", () => {
+  const links = JSON.parse(runInNewContext(langCode + "\nJSON.stringify(quickLinks)", {}));
+  assert.deepEqual(links.map(link => [link.name, link.href]), campusQuickLinks);
+  assert.deepEqual(links.slice(0, 4).map(({ name, logo }) => [name, logo.original, logo.reversed, logo.width, logo.height]), logoSites);
+  // 로고 항목에는 그림 두 장과 원본 크기를 적는다. 크게 그리라는 표시(tall: true)는 BISKIT 한 곳에만 있고, 다른 항목에는 그 열쇠가 없다.
+  assert.deepEqual(tallMarks, [null, null, "tall", null]);
+  assert.deepEqual(links.slice(0, 4).map(link => Object.keys(link.logo)),
+    tallMarks.map(mark => ["original", "reversed", "width", "height", ...(mark ? ["tall"] : [])]));
+  assert.deepEqual(links.filter(link => link.logo && "tall" in link.logo).map(link => [link.name, link.logo.tall]), [["BISKIT", true]]);
+  // 나머지 아홉 장에는 로고가 없다. 학습관리시스템(LMS)은 제 로고가 없어 그 가운데 맨 앞이다.
+  assert.deepEqual(links.slice(4).map(link => "logo" in link), Array(9).fill(false));
+  assert.equal(links[4].name, "학습관리시스템(LMS)");
+  // 로고 카드를 앞으로 옮기기 전의 순서(2026-11-17). 옮긴 것은 도서관 한 장이고, 로고가 없는 카드끼리의 앞뒤는 그대로다.
+  const before = ["학교 홈페이지", "포털(Onekit)", "BISKIT", "학습관리시스템(LMS)", "도서관", "생활관(기숙사)", "학사일정", "식당 메뉴", "웹메일",
+    "학생상담센터", "국제교류·어학교육", "교내 전화번호", "에브리타임"];
+  const withLogo = logoSites.map(([name]) => name);
+  const names = links.map(link => link.name);
+  assert.deepEqual(names.filter(name => !withLogo.includes(name)), before.filter(name => !withLogo.includes(name)));
+  assert.deepEqual([...names].sort(), [...before].sort());
+  // 화면이 요청하는 사이트 로고 주소는 목록의 여섯 개뿐이고 스크립트에 한 번씩만 적혀 있다. 학교 로고 두 장은 로그인 카드와 같은 파일이다.
+  assert.deepEqual((script.match(/\/chat-assets\/site-[\w.-]*\w/g) ?? []).sort(),
+    logoSites.slice(1).flatMap(([, original, reversed]) => [original, reversed]).sort());
+  assert.deepEqual(logoSites[0].slice(1, 3), ["/chat-assets/kumoh-signature.png", "/chat-assets/kumoh-signature-light.png"]);
+});
+
+test("퀵링크 로고 카드: 그림을 받기 전에는 열세 장 모두 아이콘과 이름 카드이고, 로고 자리는 숨긴 그림 두 장을 담는다", () => {
+  const page = carouselPage();
+  for (const carousel of page.roots) {
+    assert.deepEqual(looksOf(carousel), allNameCards);
+    for (const [index, card] of cardsOf(carousel).entries()) {
+      assert.equal(card.className, "quicklink-card");
+      if (index >= 4) {
+        // 로고가 없는 카드는 예전 구조 그대로다. 그림 자리도 그림도 없다.
+        assert.deepEqual(cardParts(card), ["quicklink-icon", "quicklink-text", "sr-only", "external-link-icon"]);
+        assert.equal(card.all("quicklink-logo").length, 0);
+        continue;
+      }
+      // 그림 자리는 이름 글자와 「(새 창)」 사이에 숨긴 채 놓인다. 읽는 순서는 「이름 (새 창)」 그대로다.
+      assert.deepEqual(cardParts(card), ["quicklink-icon", "quicklink-text", "quicklink-logo", "sr-only", "external-link-icon"]);
+      const slot = logoSlot(card);
+      const [name, original, reversed, width, height] = logoSites[index];
+      assert.equal(slot.tag, "span");
+      assert.equal(slot.hidden, true);
+      assert.equal(cardPart(card, "quicklink-name"), name);
+      // 크게 그리라는 표시(data-size="tall")는 BISKIT의 그림 자리에만 있다. 그림 자리에 다른 속성은 없다.
+      assert.deepEqual([...slot.attributes], tallLogoSites.includes(name) ? [["data-size", "tall"]] : [], name);
+      assert.equal(card.getAttribute("data-size"), null);
+      // 테마별 두 장이다. 그림은 이름을 대신하지 않아 대체 글이 비어 있고, 원본 크기 말고 다른 속성은 없다.
+      assert.deepEqual(slot.children.map(image => [image.tag, image.className, image.getAttribute("src"), image.getAttribute("alt"),
+        image.getAttribute("width"), image.getAttribute("height")]),
+      [["img", "logo-original", original, "", String(width), String(height)], ["img", "logo-reversed", reversed, "", String(width), String(height)]]);
+      for (const image of slot.children) {
+        assert.deepEqual([...image.attributes.keys()].sort(), ["alt", "height", "src", "width"]);
+        // 신호를 놓치지 않게 load·error를 듣기 시작한 뒤에 주소를 적는다.
+        assert.deepEqual(image.listenersAtSrc, ["error", "load"]);
+      }
+    }
+  }
+  // 두 바닥은 그림 요소도 따로다(줄마다 여덟 장).
+  const [login, main] = page.roots.map(logoImages);
+  assert.deepEqual([login.length, main.length], [8, 8]);
+  assert.ok(login.every(image => !main.includes(image)));
+  // 표시는 그림 자리를 만들 때 한 번 적는다. 스크립트에서 data-size를 적는 곳은 그 한 줄뿐이다.
+  assert.match(scriptBetween("function quickLinkLogo(", "function showQuickLinkLogo("), /\n  if \(link\.logo\.tall\) slot\.setAttribute\("data-size", "tall"\);\n/);
+  assert.equal(script.split('setAttribute("data-size"').length - 1, 1);
+});
+
+test("퀵링크 로고 카드: 한 줄의 그림 여덟 장이 모두 끝난 뒤에 네 카드를 한 번에 로고 카드로 바꾸고 버튼 상태를 다시 잰다", () => {
+  const page = carouselPage();
+  const [login, main] = page.roots;
+  const images = logoImages(login);
+  const names = cardsOf(login).map(card => card.text);
+  assert.deepEqual(names.slice(0, 5), ["학교 홈페이지 (새 창)", "포털(Onekit) (새 창)", "BISKIT (새 창)", "도서관 (새 창)", "학습관리시스템(LMS) (새 창)"]);
+  assert.deepEqual([login.prev.hidden, login.next.hidden], [false, false]);
+  // 카드 폭이 바뀌면 넘치는 폭도 바뀐다. 바꾸는 그때에만 다시 재는지 보려고, 넘침이 없는 값으로 미리 바꿔 둔다.
+  login.track.scrollWidth = 600;
+  for (const image of images.slice(0, 7)) {
+    image.fire("load");
+    // 일곱 장을 받아도 아무 카드도 바뀌지 않는다. 카드마다 따로 바꾸면 옆 카드가 그때마다 밀린다.
+    assert.deepEqual(looksOf(login), allNameCards);
+    assert.deepEqual([login.prev.hidden, login.next.hidden], [false, false]);
+  }
+  images[7].fire("load");
+  assert.deepEqual(looksOf(login), fourLogoCards);
+  assert.deepEqual([login.prev.hidden, login.next.hidden], [true, true]);
+  // 읽기 이름은 바뀌지 않는다. 이름 글자는 화면에서만 감춘 채(.sr-only) 남고, 그림의 대체 글은 비어 있다.
+  assert.deepEqual(cardsOf(login).map(card => card.text), names);
+  for (const card of cardsOf(login).slice(0, 4)) {
+    // 카드의 클래스와 링크 속성은 그대로다. 아이콘 요소도 남아 있고, 감추는 일은 CSS가 data-logo를 보고 한다.
+    assert.equal(card.className, "quicklink-card");
+    assert.deepEqual([card.getAttribute("target"), card.getAttribute("rel")], ["_blank", "noopener noreferrer"]);
+    assert.deepEqual(cardParts(card), ["quicklink-icon", "quicklink-text sr-only", "quicklink-logo", "sr-only", "external-link-icon"]);
+    assert.deepEqual(logoSlot(card).children.map(image => image.getAttribute("alt")), ["", ""]);
+  }
+  // 다른 바닥의 줄은 제 그림이 끝날 때까지 그대로다.
+  assert.deepEqual(looksOf(main), allNameCards);
+  // 이미 끝난 그림에서 신호가 또 와도 다시 바꾸거나 다시 재지 않는다.
+  login.track.scrollWidth = 2800;
+  images[0].fire("load");
+  images[3].fire("error");
+  assert.deepEqual(looksOf(login), fourLogoCards);
+  assert.deepEqual([login.prev.hidden, login.next.hidden], [true, true]);
+});
+
+test("퀵링크 로고 카드: 두 장 가운데 한 장이라도 받지 못한 사이트는 아이콘과 이름 카드로 남고, 그림이 모두 없으면 예전 화면 그대로다", () => {
+  // BISKIT의 원래 로고(4)나 밝은 판(5) 한 장만 받지 못한 경우. 한 장만 받은 채 로고 카드가 되면 다른 테마에서 카드가 빈다.
+  for (const failedAt of [4, 5]) {
+    const page = carouselPage();
+    const [login] = page.roots;
+    const images = logoImages(login);
+    images[failedAt].fire("error");
+    for (const [index, image] of images.entries()) if (index !== failedAt && index !== 7) image.fire("load");
+    // 실패가 먼저 와도 마지막 그림이 끝나기 전에는 아무 카드도 바꾸지 않는다.
+    assert.deepEqual(looksOf(login), allNameCards);
+    images[7].fire("load");
+    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(9).fill("name")]);
+    // 남은 카드는 그림을 받기 전과 같다: 숨긴 그림 자리, 아이콘, 보이는 이름.
+    const biskit = cardsOf(login)[2];
+    assert.deepEqual(cardParts(biskit), ["quicklink-icon", "quicklink-text", "quicklink-logo", "sr-only", "external-link-icon"]);
+    assert.equal(biskit.text, "BISKIT (새 창)");
+    // 받지 못한 그림에 늦게 load가 와도 결과를 뒤집지 않는다.
+    images[failedAt].fire("load");
+    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(9).fill("name")]);
+  }
+  // 그림을 준비하지 않은 체크아웃처럼 모두 없으면(404) 두 바닥의 열세 장이 모두 아이콘과 이름 카드다.
+  const none = carouselPage();
+  const untouched = carouselPage();
+  for (const [index, carousel] of none.roots.entries()) {
+    for (const image of logoImages(carousel)) image.fire("error");
+    assert.deepEqual(looksOf(carousel), allNameCards);
+    // 그림을 받기 전의 카드와 구조·글자·속성이 같다.
+    const before = cardsOf(untouched.roots[index]);
+    for (const [at, card] of cardsOf(carousel).entries()) {
+      assert.deepEqual(cardParts(card), cardParts(before[at]));
+      assert.equal(card.text, before[at].text);
+      assert.deepEqual([...card.attributes], [...before[at].attributes]);
+    }
+  }
+  // 응답이 멈춰 끝나지 않는 그림이 한 장이라도 있으면, 기다리는 동안 모두 아이콘과 이름 카드다.
+  const stalled = carouselPage();
+  for (const image of logoImages(stalled.roots[1]).slice(1)) image.fire("load");
+  assert.deepEqual(looksOf(stalled.roots[1]), allNameCards);
+});
+
+test("퀵링크 로고 카드: 언어를 바꿔 다시 그려도 같은 그림을 옮겨 달아 곧바로 로고 카드이고, 읽기 이름은 그 언어의 이름과 (새 창)이다", () => {
+  const page = carouselPage();
+  const [login, main] = page.roots;
+  const images = logoImages(main);
+  for (const image of images) image.fire("load");
+  assert.deepEqual(looksOf(main), fourLogoCards);
+  const spoken = carousel => cardsOf(carousel).slice(0, 5).map(card => card.text);
+  assert.deepEqual(spoken(main), ["학교 홈페이지 (새 창)", "포털(Onekit) (새 창)", "BISKIT (새 창)", "도서관 (새 창)", "학습관리시스템(LMS) (새 창)"]);
+  for (const [lang, expected] of [
+    ["en", ["University website (new window)", "Portal (Onekit) (new window)", "BISKIT (new window)", "Library (new window)", "LMS (new window)"]],
+    ["zh", ["学校主页 （新窗口）", "门户（Onekit） （新窗口）", "BISKIT （新窗口）", "图书馆 （新窗口）", "学习管理系统（LMS） （新窗口）"]],
+    ["ko", ["학교 홈페이지 (새 창)", "포털(Onekit) (새 창)", "BISKIT (새 창)", "도서관 (새 창)", "학습관리시스템(LMS) (새 창)"]],
+  ]) {
+    const previous = cardsOf(main);
+    page.switchTo(lang);
+    // 카드는 새로 만들지만, 다시 그린 그 자리에서 이미 로고 카드다. 아이콘과 이름 카드를 거치지 않는다.
+    assert.ok(cardsOf(main).every((card, index) => card !== previous[index]), lang);
+    assert.deepEqual(looksOf(main), fourLogoCards, lang);
+    assert.deepEqual(spoken(main), expected, lang);
+    // 이름 글자는 그 언어로 바뀌어 화면에서만 감춘 글로 남는다.
+    assert.deepEqual(cardsOf(main).slice(0, 4).map(card => `${cardPart(card, "quicklink-name")}${card.all("sr-only").at(-1).text}`), expected.slice(0, 4), lang);
+    // 그림 요소는 처음 만든 것 그대로라 다시 받지 않는다.
+    const now = logoImages(main);
+    assert.equal(now.length, 8);
+    assert.ok(now.every((image, index) => image === images[index]), lang);
+    // 크게 그리라는 표시도 그림 자리와 함께 옮겨 와 BISKIT 카드에만 남는다.
+    assert.deepEqual(cardsOf(main).slice(0, 4).map(card => logoSlot(card).getAttribute("data-size")), tallMarks, lang);
+    // 아직 그림이 끝나지 않은 로그인 바닥은 어느 언어에서도 아이콘과 이름 카드다.
+    assert.deepEqual(looksOf(login), allNameCards, lang);
+  }
+  // 그림을 받는 도중에 언어를 바꿨으면, 다 받았을 때 지금 화면에 있는 카드가 로고 카드가 된다.
+  const waiting = logoImages(login);
+  for (const image of waiting.slice(0, 5)) image.fire("load");
+  page.switchTo("en");
+  assert.deepEqual(looksOf(login), allNameCards);
+  for (const image of waiting.slice(5)) image.fire("load");
+  assert.deepEqual(looksOf(login), fourLogoCards);
+  assert.deepEqual(spoken(login).slice(0, 2), ["University website (new window)", "Portal (Onekit) (new window)"]);
+});
+
+test("퀵링크 로고 카드의 CSS: 로고는 높이 26px(BISKIT 36px)에 폭은 비율대로, 테마에 맞는 한 장만 보이고, 받침이 없으며 카드 높이는 다른 카드와 같다", () => {
+  // 높이만 정하고 폭은 그림 비율을 따른다. 480px 이하에서는 카드가 줄어드는 만큼 22px로 줄인다.
+  // 크게 그리는 그림 자리(data-size="tall", BISKIT)는 36px이고 480px 이하에서 30px이다. 이 규칙은 높이만 다시 정한다.
+  const usual = ".quicklink-logo > img", tall = '.quicklink-logo[data-size="tall"] > img';
+  assert.equal(declared(usual, ["width"]), "auto");
+  assert.equal(find(tall, ["width"]), undefined);
+  const drawn = [[1440, 26, 36], [961, 26, 36], [481, 26, 36], [480, 22, 30], [320, 22, 30]];
+  for (const [width, height, tallHeight] of drawn) {
+    assert.equal(declared(usual, ["height"], undefined, { width }), `${height}px`, String(width));
+    assert.equal(declared(tall, ["height"], undefined, { width }), `${tallHeight}px`, String(width));
+  }
+  assert.deepEqual(rules.filter(rule => rule.selectors.includes(tall)).map(rule => [rule.context.join(" "), ...rule.declarations.flat()]),
+    [["", "height", "36px"], ["@media (max-width: 480px)", "height", "30px"]]);
+  // 늘려 그리지 않는다. 로고마다 화면에 그리는 높이가 PNG 원본의 높이를 넘지 않는다(SVG는 크기와 상관없이 또렷하다).
+  // 큰 높이를 쓰는 것은 원본이 60px인 BISKIT뿐이다. 원본이 40px인 Onekit은 보통 높이를 쓴다.
+  const pngSites = logoSites.filter(([, original]) => original.endsWith(".png"));
+  assert.deepEqual(pngSites.map(([name, , , , height]) => [name, height, tallLogoSites.includes(name)]),
+    [["학교 홈페이지", 113, false], ["포털(Onekit)", 40, false], ["BISKIT", 60, true]]);
+  for (const [name, , , , natural] of pngSites) for (const [width, height, tallHeight] of drawn) {
+    assert.ok((tallLogoSites.includes(name) ? tallHeight : height) <= natural, `${name} ${width}`);
+  }
+  // 두 장 가운데 한 장만 보인다. 로그인 카드의 로고와 같은 테마 변수를 쓴다: 라이트는 원래 로고, 다크는 밝은 판.
+  assert.equal(declared(".quicklink-logo > .logo-original", ["display"]), "var(--logo-original)");
+  assert.equal(declared(".quicklink-logo > .logo-reversed", ["display"]), "var(--logo-reversed)");
+  const footParents = { ...parents, ".quicklink-card": ".site-footer", ".quicklink-card:hover": ".site-footer" };
+  // 원래 로고의 어두운 글자색: 학교 로고의 검정·회색, Onekit, BISKIT 두 가지, 도서관 두 가지(#231815, #4D4D4D).
+  const darkInks = [[0, 0, 0], [89, 86, 86], [17, 17, 17], [35, 24, 22], [34, 34, 34], [35, 24, 21], [77, 77, 77]];
+  for (const look of themes) {
+    const dark = isDark(look);
+    assert.equal(resolve("var(--logo-original)", look), dark ? "none" : "block", themeName(look));
+    assert.equal(resolve("var(--logo-reversed)", look), dark ? "block" : "none", themeName(look));
+    // 보이는 로고의 글자색이 카드 면(평소와 올렸을 때)과 4.5:1을 넘는다. 밝은 판의 글자는 흰색이고,
+    // 학교 로고의 회색 글자만 흰색 75%(밝은 로고 규칙의 알파)다.
+    for (const face of [".quicklink-card", ".quicklink-card:hover"]) for (const photo of [[4, 20, 38], [255, 255, 255]]) {
+      for (const back of fills(face, photo, footParents, look)) {
+        const inks = dark ? [[255, 255, 255], blend([255, 255, 255, .75], back)] : darkInks;
+        for (const ink of inks) assert.ok(contrast(ink, back) >= 4.5, `${themeName(look)} ${face} ${ink}`);
+      }
+    }
+  }
+  // 로고 카드는 폭만 로고에 맞춘다. 높이·여백·면·테두리는 따로 정하지 않아 다른 카드와 같고, 줄에서 함께 늘어난다.
+  assert.deepEqual(rules.filter(rule => rule.selectors.includes(".quicklink-card[data-logo]")).flatMap(rule => rule.declarations),
+    [["grid-template-columns", "minmax(0, 1fr) auto"], ["width", "auto"], ["min-width", "120px"]]);
+  assert.equal(declared(".quicklink-card", ["height"]), "100%");
+  assert.equal(declared(".quicklink-card", ["min-height"]), "56px");
+  // 카드 높이를 숫자로 본다. 카드가 내용 때문에 필요한 높이는 내용 높이 + 안쪽 여백 위아래(12px씩) + 테두리 위아래(1px씩)다.
+  const px = value => Number(/^([\d.]+)px$/.exec(value)[1]);
+  const rem = value => Number(/^([\d.]*\.?\d+)rem$/.exec(value)[1]) * 16;
+  const cardPadding = px(declared(".quicklink-card", ["padding"]));
+  const cardBorder = px(declared(".quicklink-card", ["border"]).split(" ")[0]);
+  const minHeight = px(declared(".quicklink-card", ["min-height"]));
+  const needs = content => content + 2 * cardPadding + 2 * cardBorder;
+  assert.deepEqual([cardPadding, cardBorder, minHeight], [12, 1, 56]);
+  // 26px 로고(52px)와 좁은 화면의 22px 로고(48px)는 최소 높이 안에 들어가 카드가 최소 높이 그대로다. 좁은 화면의 30px 로고는 56px로 꼭 맞는다.
+  assert.deepEqual([needs(26), needs(22), needs(30)], [52, 48, 56]);
+  assert.ok(needs(26) <= minHeight && needs(22) <= minHeight && needs(30) <= minHeight);
+  // 36px 로고의 BISKIT 카드는 혼자서는 62px가 필요해 최소 높이보다 6px 높다.
+  assert.equal(needs(36), 62);
+  assert.equal(needs(36) - minHeight, 6);
+  // 그래도 줄의 카드 높이는 모두 같다. 카드 줄은 줄바꿈 없는 flex 한 줄이고 세로 맞춤을 따로 정하지 않아(기본값 stretch),
+  // 칸(li)이 가장 높은 카드에 맞춰 늘어나고 카드는 그 칸을 채운다(height: 100%).
+  assert.equal(declared(".quicklink-track", ["display"]), "flex");
+  assert.equal(find(".quicklink-track", ["align-items", "flex-wrap", "flex-flow"]), undefined);
+  assert.equal(find(".quicklink-item", ["align-self", "height", "max-height"]), undefined);
+  for (const selector of [".quicklink-card[data-logo]", ".quicklink-logo", tall]) {
+    assert.equal(find(selector, ["align-self", "min-height", "max-height", "padding", "margin"]), undefined, selector);
+  }
+  // 줄에서 가장 높은 카드는 이름 아래에 「외부 서비스」 표시가 붙는 에브리타임 카드다. 표시의 글자 줄 높이를 가장 작게(글자 크기와 같게) 잡아도
+  // 65px를 넘는다(기본 글자 크기 16px 기준): 이름 한 줄 + 글 묶음 간격 + 표시의 위 여백·안쪽 여백·테두리·글자.
+  // 그래서 36px 로고는 줄을 더 높이지 않고, BISKIT 카드는 다른 카드와 함께 그 높이로 늘어난다.
+  const nameLine = rem(declared(".quicklink-name", ["font-size"])) * Number(declared(".quicklink-name", ["line-height"]));
+  const badge = px(declared(".quicklink-badge", ["margin-top"])) + 2 * px(declared(".quicklink-badge", ["padding"]).split(" ")[0])
+    + 2 * px(declared(".quicklink-badge", ["border"]).split(" ")[0]) + rem(declared(".quicklink-badge", ["font-size"]));
+  const badgeCard = needs(nameLine + px(declared(".quicklink-text", ["gap"])) + badge);
+  assert.ok(Math.abs(badgeCard - 65.456) < 1e-6, String(badgeCard));
+  assert.ok(badgeCard > needs(36));
+  // 보통 카드의 폭은 그대로다(200px, 480px 이하 168px). 로고 카드는 어느 폭에서도 로고에 맞춘다.
+  assert.equal(declared(".quicklink-card", ["width"]), "200px");
+  assert.equal(declared(".quicklink-card", ["width"], undefined, { width: 480 }), "168px");
+  // 로고 카드에서는 아이콘을 감춘다. 이름 글자는 chat.js가 .sr-only로 바꿔 감춘다.
+  assert.equal(declared(".quicklink-card[data-logo] > .quicklink-icon", ["display"]), "none");
+  assert.match(scriptBetween("function showQuickLinkLogo(", "function quickLinkCard("), /logo\.text\.className = "quicklink-text sr-only";/);
+  // 그림 자리와 그림에는 크기와 보임 말고 아무것도 주지 않는다: 받침·여백·둥근 모서리·그림자·필터·움직임이 없다.
+  const logoRules = rules.filter(rule => rule.selectors.some(selector => selector.includes("quicklink-logo")));
+  assert.deepEqual(logoRules.map(rule => rule.selectors.join(", ")),
+    [usual, tall, ".quicklink-logo > .logo-original", ".quicklink-logo > .logo-reversed", usual, tall]);
+  for (const rule of logoRules) for (const [name] of rule.declarations) assert.ok(["width", "height", "display"].includes(name), name);
+  // data-size를 보는 규칙은 큰 높이 둘뿐이다. 카드가 아니라 그림 자리에 걸려, 그림을 받지 못해 숨은 자리에서는 아무 일도 하지 않는다.
+  assert.deepEqual(rules.filter(rule => rule.selectors.some(selector => selector.includes("data-size"))).map(rule => rule.selectors.join(", ")), [tall, tall]);
+  // data-logo를 보는 규칙은 위의 둘뿐이다. 숨긴 그림 자리는 [hidden] 규칙이 감춘다.
+  assert.deepEqual(rules.filter(rule => rule.selectors.some(selector => selector.includes("[data-logo]"))).map(rule => rule.selectors.join(", ")),
+    [".quicklink-card[data-logo]", ".quicklink-card[data-logo] > .quicklink-icon"]);
+  assert.equal(declared("[hidden]", ["display"]), "none !important");
 });
 
 test("퀵링크 캐러셀: ‹ ›는 보이는 폭만큼 부드럽게 넘기고 끝에서는 그쪽 버튼을 aria-disabled로 둔다", () => {

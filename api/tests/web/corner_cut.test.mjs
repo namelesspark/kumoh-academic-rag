@@ -141,6 +141,17 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
   for (const value of rounds) assert.equal(value, "0 var(--corner) var(--corner) 0");
   // 화면 전환 동안의 카드 조각도 같은 값으로 잘린다.
   assert.equal(top("::view-transition-image-pair(feature-morph)", "border-radius"), "var(--corner)");
+  // 바닥 띠의 로고 카드(2026-12-22)는 다른 사이트 카드와 같은 --corner 그대로다. 로고 카드 규칙과 로고 그림 규칙은
+  // 모서리 값을 다시 정하지 않고, 그림을 둥글게 자르지도 않는다. 크게 그리는 그림 자리(data-size="tall", BISKIT)의 규칙도
+  // 높이만 다시 정한다(보통 폭에서 36px, 480px 이하에서 30px).
+  assert.equal(top(".quicklink-card", "border-radius"), "var(--corner)");
+  const tallLogo = '.quicklink-logo[data-size="tall"] > img';
+  const logoRules = rules.chat.filter(rule => /\.quicklink-logo\b|\[data-logo\]/.test(rule.selector));
+  assert.deepEqual(logoRules.map(rule => rule.selector).sort(), [".quicklink-card[data-logo]", ".quicklink-card[data-logo] > .quicklink-icon",
+    ".quicklink-logo > .logo-original", ".quicklink-logo > .logo-reversed", ".quicklink-logo > img", ".quicklink-logo > img", tallLogo, tallLogo]);
+  assert.deepEqual(logoRules.flatMap(rule => rule.declarations).filter(([name]) => /radius|clip-path|mask/.test(name)), []);
+  assert.deepEqual(logoRules.filter(rule => rule.selector === tallLogo).map(rule => rule.declarations), [[["height", "36px"]], [["height", "30px"]]]);
+  assert.equal(within(tallLogo, "height", "(max-width: 480px)"), "30px");
 });
 
 test("머리글 밖 버튼의 이름표는 각지고, 머리글 버튼의 이름표는 8px 그대로다", () => {
