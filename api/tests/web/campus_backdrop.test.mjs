@@ -56,8 +56,10 @@ test("셰이더 핵심의 물결·합성 수식과 uniform을 유지한다", () 
 });
 
 // theme을 주면 문서에 data-theme 값이 있고(light·dark), 주지 않으면 테마를 정하기 전의 문서다(네 장을 모두 돈다).
-async function backdrop({ unavailable = false, reduced = false, brokenPhoto = false, brokenShader = false, delayedPhoto = null, failures = {}, storedMotion = null, storageFailure = false, initiallyHidden = false, legacyMedia = false, theme = null } = {}) {
+async function backdrop({ unavailable = false, reduced = false, brokenPhoto = false, brokenShader = false, delayedPhoto = null, failures = {}, storedMotion = null, storageFailure = false, renderer = null, pixelRatio = 3, initiallyHidden = false, legacyMedia = false, theme = null } = {}) {
   let themeValue = theme;
+  // 스크립트가 <html>에 남긴 표시(data-theme 말고).
+  const marks = new Map();
   const themeWatchers = [];
   const listeners = new Map(), pending = new Map(), uniforms = new Map(), requests = [], parameters = [];
   const windowListeners = new Map();
@@ -86,6 +88,9 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
     addEventListener(name, fn) { toggleListeners.set(name, fn); } };
   const gl = new Proxy({
     getShaderPrecisionFormat: () => ({ precision: 23 }),
+    // 그리기 장치 이름. renderer를 주지 않으면 이름을 알려 주지 않는 브라우저다.
+    getExtension: name => (renderer && name === "WEBGL_debug_renderer_info" ? { UNMASKED_RENDERER_WEBGL: "fictional-renderer-key" } : null),
+    getParameter: key => (key === "fictional-renderer-key" ? renderer : null),
     getShaderParameter: () => !brokenShader,
     getProgramParameter: () => true,
     getUniformLocation: (_program, name) => name,
@@ -101,7 +106,7 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   const caption = { hidden: true };
   const progress = { children: [], replaceChildren(...children) { this.children = children; } };
   const document = { hidden: initiallyHidden,
-    ...(theme === null ? {} : { documentElement: { getAttribute: name => name === "data-theme" ? themeValue : null } }),
+    ...(theme === null ? {} : { documentElement: { getAttribute: name => name === "data-theme" ? themeValue : (marks.get(name) ?? null), setAttribute: (name, value) => { marks.set(name, String(value)); } } }),
     querySelector: selector => ({ "#campus-canvas": canvas, "#campus-name": label, "#campus-caption": caption, "#campus-progress": progress, "#campus-motion-toggle": toggle })[selector] ?? null,
     createElement: () => ({ setAttribute(name, value) { this[name] = value; } }),
     addEventListener: (name, fn) => listeners.set(name, fn),
@@ -113,7 +118,7 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   const context = { document, MutationObserver, reducedMotion: () => reduced, localStorage,
     motionPreference: () => media,
     t: text => text, onLangChange() {}, performance: { now: () => now },
-    window: { innerWidth: 1280, innerHeight: 800, devicePixelRatio: 3,
+    window: { innerWidth: 1280, innerHeight: 800, devicePixelRatio: pixelRatio,
       localStorage, performance: { now: () => now },
       matchMedia: query => query === "(prefers-reduced-motion: reduce)"
         ? media
@@ -139,7 +144,7 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   const source = script.slice(start, script.indexOf("void initializeCampusBackdrop();", start));
   await runInNewContext(`${source}\ninitializeCampusBackdrop()`, context);
   await setImmediate();
-  return { canvas, caption, uniforms, requests, parameters, pending, document, label, toggle, storage,
+  return { canvas, caption, uniforms, requests, parameters, pending, document, label, toggle, storage, marks,
     window: context.window,
     clickToggle() { toggleListeners.get("click")?.(); },
     themeWatchers,
@@ -747,3 +752,108 @@ test("테마를 정하기 전의 문서에서는 네 장을 모두 돌고 테마
   assert.deepEqual(stepNames(page), ["0", "1", "2", "3"]);
 });
 
+// 느린 기기 보호(저장소 소유자 요청, 2026-12-20: 컴퓨터 사양에 따라 나쁜 영향이 없게 한다).
+// 장 사이 간격은 가짜 시계로 준다. 실제 기기 이름은 쓰지 않고, 그리기 장치 이름은 지어낸 것이다.
+const run = (page, from, gap, frames) => { let time = from; for (let i = 0; i < frames; i++) { time += gap; page.tick(time); } return time; };
+
+test("장 사이가 계속 느리면 화소를 한 단계씩 줄이고, 더 줄일 수 없으면 저장하지 않고 스스로 정지한다", async () => {
+  const page = await backdrop();
+  page.tick(0);
+  assert.equal(page.canvas.width, 1920, "처음에는 화소 비율 1.5");
+  let time = run(page, 0, 50, 45);
+  page.tick(time += 50);
+  assert.equal(page.canvas.width, 1280, "느린 45장 뒤에는 화소 비율 1");
+  assert.equal(page.toggle["aria-pressed"], "false");
+  time = run(page, time, 50, 45);
+  page.tick(time += 50);
+  assert.equal(page.canvas.width, 768, "그래도 느리면 화소 비율 0.6");
+  assert.equal(page.toggle["aria-pressed"], "false");
+  const before = page.draws();
+  time = run(page, time, 50, 60);
+  assert.equal(page.toggle["aria-pressed"], "true", "더 줄일 단계가 없으면 정지한다");
+  assert.equal(page.pending.size, 0, "정지한 뒤에는 그리기를 예약하지 않는다");
+  assert.ok(page.draws() - before < 60);
+  assert.equal(page.storage.get("kumoh-campus-motion:v1"), null, "스스로 정지한 것은 저장하지 않는다");
+  assert.equal(page.canvas.hidden, false, "정지한 장면은 그대로 보인다");
+  assert.equal(page.caption.hidden, false);
+  // 사용자가 다시 재생하면 그 뒤로는 느려도 스스로 정지하지 않는다.
+  page.clickToggle();
+  assert.equal(page.toggle["aria-pressed"], "false");
+  assert.equal(page.storage.get("kumoh-campus-motion:v1"), "playing");
+  run(page, time + 1000, 50, 300);
+  assert.equal(page.toggle["aria-pressed"], "false");
+  assert.equal(page.pending.size, 1);
+});
+
+test("화소 비율이 1인 화면에서는 줄일 단계가 하나뿐이고, 빠른 기기와 가려졌다 돌아온 긴 간격은 건드리지 않는다", async () => {
+  const slow = await backdrop({ pixelRatio: 1 });
+  slow.tick(0);
+  assert.equal(slow.canvas.width, 1280);
+  let time = run(slow, 0, 60, 46);
+  assert.equal(slow.canvas.width, 768, "1에서 바로 0.6으로 내린다");
+  run(slow, time, 60, 60);
+  assert.equal(slow.toggle["aria-pressed"], "true");
+
+  const fast = await backdrop();
+  fast.tick(0);
+  run(fast, 0, 16, 600);
+  assert.equal(fast.canvas.width, 1920);
+  assert.equal(fast.toggle["aria-pressed"], "false");
+  assert.equal(fast.pending.size, 1);
+  // 처음 몇 초만 잰다. 그 뒤에 느려져도(다른 프로그램이 잠깐 바쁜 때) 화질을 내리지 않는다.
+  run(fast, 600 * 16, 60, 200);
+  assert.equal(fast.canvas.width, 1920);
+  assert.equal(fast.toggle["aria-pressed"], "false");
+
+  // 탭이 가려졌다 돌아온 것 같은 긴 간격은 느린 것으로 세지 않는다.
+  const away = await backdrop();
+  away.tick(0);
+  run(away, 0, 300, 200);
+  assert.equal(away.canvas.width, 1920);
+  assert.equal(away.toggle["aria-pressed"], "false");
+});
+
+test("저장된 재생이 있으면 느려도 화소만 줄이고 정지하지 않는다", async () => {
+  const page = await backdrop({ storedMotion: "playing" });
+  page.tick(0);
+  run(page, 0, 50, 400);
+  assert.equal(page.canvas.width, 768);
+  assert.equal(page.toggle["aria-pressed"], "false");
+  assert.equal(page.pending.size, 1);
+});
+
+test("그래픽 가속 없이 CPU로 그리는 브라우저에서는 첫 장면만 그린 채 정지해서 시작하고, 재생은 사용자가 고른다", async () => {
+  for (const renderer of ["Fictional SwiftShader Device", "ANGLE (Fictional, Microsoft Basic Render Driver)", "fictional llvmpipe (LLVM 99)"]) {
+    const page = await backdrop({ renderer });
+    assert.equal(page.toggle["aria-pressed"], "true", renderer);
+    assert.equal(page.canvas.hidden, false, "첫 장면은 보인다");
+    assert.equal(page.caption.hidden, false);
+    assert.equal(page.draws(), 1);
+    assert.equal(page.pending.size, 0, "그리기를 예약하지 않는다");
+    assert.equal(page.storage.get("kumoh-campus-motion:v1"), null, "저장하지 않는다");
+    page.clickToggle();
+    assert.equal(page.toggle["aria-pressed"], "false");
+    assert.equal(page.pending.size, 1);
+    run(page, 0, 50, 300);
+    assert.equal(page.toggle["aria-pressed"], "false", "사용자가 재생을 골랐으면 느려도 스스로 정지하지 않는다");
+  }
+  // 그래픽 장치로 그리는 브라우저와, 이름을 알려 주지 않는 브라우저에서는 전과 같이 움직인다.
+  for (const renderer of ["ANGLE (Fictional GPU Direct3D11)", null]) {
+    const page = await backdrop({ renderer });
+    assert.equal(page.toggle["aria-pressed"], "false");
+    assert.equal(page.pending.size, 1);
+  }
+  // 전에 재생을 골라 저장해 둔 사용자는 CPU로 그리는 브라우저에서도 움직이는 채로 시작한다.
+  const chosen = await backdrop({ renderer: "Fictional SwiftShader Device", storedMotion: "playing" });
+  assert.equal(chosen.toggle["aria-pressed"], "false");
+  assert.equal(chosen.pending.size, 1);
+  // CPU로 그린다는 표시는 재생 여부와 상관없이 <html>에 남는다. 그래픽 장치로 그리면 남기지 않는다. <html>을 읽을 수 없어도 멈추지 않는다(위의 경우들).
+  const marked = await backdrop({ renderer: "Fictional SwiftShader Device", storedMotion: "playing", theme: "light" });
+  assert.equal(marked.marks.get("data-render"), "software");
+  const paused = await backdrop({ renderer: "fictional llvmpipe (LLVM 99)", theme: "dark" });
+  assert.equal(paused.marks.get("data-render"), "software");
+  assert.equal(paused.toggle["aria-pressed"], "true");
+  const plain = await backdrop({ renderer: "ANGLE (Fictional GPU Direct3D11)", theme: "light" });
+  assert.equal(plain.marks.has("data-render"), false);
+  assert.equal((await backdrop({ theme: "light" })).marks.has("data-render"), false);
+});

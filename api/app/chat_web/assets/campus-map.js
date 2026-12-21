@@ -1,8 +1,8 @@
 // 캠퍼스 지도. 첫 화면의 기능 카드 아래에 금오공대 양호동 캠퍼스를 3D로 그리고, 캠퍼스 안내에 있는 장소를
 // 그 장소가 있는 건물 위 말풍선으로 보여 준다. chat.js 다음에 불리며, 외부 라이브러리 없이 WebGL 1로 그린다.
 //
-// 무엇이 실제 자료인가. 건물·길·녹지 윤곽은 OpenStreetMap, 땅 높이는 SRTM 30 m다. 건물 높이와 지붕 모양은
-// 공개 자료에 없어 가정한 값이다(청운대만 기와지붕으로 그린다). 말풍선의 장소와 출처는 서버(/api/v1/campus-map)가
+// 무엇이 실제 자료인가. 건물·길·녹지 윤곽은 OpenStreetMap, 땅 높이와 등고선은 SRTM 30 m다. 건물 높이와 지붕 모양,
+// 벽의 창은 공개 자료에 없어 가정한 값이다(청운대만 기와지붕으로 그린다. 창은 가정한 높이를 한 층 3.6 m로 나눠 그린다). 말풍선의 장소와 출처는 서버(/api/v1/campus-map)가
 // 캠퍼스 안내 목록에서 건물 이름이 글자까지 맞는 것만 골라 준 것이다. 이 파일은 장소를 만들거나 짐작하지 않고,
 // 건물 이름도 번역하지 않는다.
 //
@@ -16,6 +16,8 @@
 // 지도가 화면 밖에 있거나 탭이 가려지면 멈춘다. WebGL을 쓸 수 없으면 같은 장소를 글 목록으로 보여 준다.
 // 방향키·더하기·빼기·0 키는 지도에 초점이 있을 때만 받고, 휠 확대는 지도에 초점이 있거나 Ctrl을 누른 때만 한다.
 // 그 밖의 휠과 세로로 미는 손가락은 페이지 스크롤로 남긴다. 처음 한 번 도는 움직임은 동작 줄이기 설정에서 하지 않는다.
+// 말풍선이 있는 건물은 지도에서 건물을 직접 눌러도 같은 안내가 열린다. 마우스를 올리면 그 건물이 옅게 강조된다.
+// 그래픽 가속 없이 CPU로 그리는 브라우저(원격·가상 PC, 가속을 끈 브라우저)에서는 화소를 줄이고 처음 도는 움직임을 하지 않는다.
 (() => {
   "use strict";
   const doc = document;
@@ -262,35 +264,57 @@ precision mediump float;
 uniform sampler2D u_tex; varying vec2 v_uv; varying float v_lit;
 void main() { gl_FragColor = vec4(texture2D(u_tex, v_uv).rgb * v_lit, 1.0); }`;
   const SOLID_VS = `
-attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec3 a_col; attribute float a_id;
+attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec3 a_col; attribute float a_id; attribute vec2 a_uv;
 uniform mat4 u_mvp; uniform vec3 u_light; uniform float u_ambient; uniform float u_norm;
-uniform float u_flat; uniform float u_sel; uniform vec3 u_selCol;
-varying vec3 v_col;
+uniform float u_flat; uniform float u_sel; uniform float u_hover; uniform vec3 u_selCol;
+varying vec3 v_col; varying vec2 v_uv; varying float v_lit; varying float v_id;
 void main() {
   float lit = mix(min((u_ambient + (1.0 - u_ambient) * max(dot(a_nrm, u_light), 0.0)) * u_norm, 1.1), 1.0, u_flat);
   vec3 c = a_col;
   if (abs(a_id - u_sel) < 0.5) c = mix(c, u_selCol, 0.5);
-  v_col = c * lit;
+  else if (abs(a_id - u_hover) < 0.5) c = mix(c, u_selCol, 0.24);
+  v_col = c * lit; v_uv = a_uv; v_lit = lit; v_id = a_id;
   gl_Position = u_mvp * vec4(a_pos, 1.0);
 }`;
+  // 벽(v_uv.x >= 0)만 손본다. 땅에 닿는 쪽을 조금 어둡게 하고, 가까이 봤을 때(u_win > 0) 층마다 창을 낸다.
+  // 다크 테마에서는 창 가운데 일부(u_lamp.a)에 불을 켠다. 어느 창인지는 칸 번호와 건물 번호로 정해져 장마다 바뀌지 않는다.
   const SOLID_FS = `
 precision mediump float;
-varying vec3 v_col;
-void main() { gl_FragColor = vec4(v_col, 1.0); }`;
+uniform vec3 u_glass; uniform vec4 u_lamp; uniform float u_win;
+varying vec3 v_col; varying vec2 v_uv; varying float v_lit; varying float v_id;
+void main() {
+  vec3 c = v_col;
+  if (v_uv.x >= 0.0) {
+    c *= mix(0.8, 1.0, clamp(v_uv.y / 2.5, 0.0, 1.0));
+    if (u_win > 0.0 && v_uv.y > 0.0) {
+      vec2 cell = fract(v_uv), at = floor(v_uv);
+      float pane = step(0.2, cell.x) * step(cell.x, 0.8) * step(0.3, cell.y) * step(cell.y, 0.78);
+      float pick = fract(sin(at.x * 1.7 + at.y * 5.3 + v_id * 2.9) * 43.7585);
+      c = mix(c, mix(u_glass * v_lit, u_lamp.rgb, step(1.0 - u_lamp.a, pick)), pane * u_win);
+    }
+  }
+  gl_FragColor = vec4(c, 1.0);
+}`;
 
   // ----- 지도 자료 → 그릴 도형. 좌표: X = 동쪽, Y = 위, Z = -북쪽 (단위 m) -----
   const EXAGGERATION = 1.5; // 땅 높낮이 세로 과장
+  // 창: 한 층의 높이와 창 한 칸의 폭(m). 층수는 가정한 건물 높이를 FLOOR로 나눈 것이다. 창 한 칸이 화면에서 WINDOWS_FROM 화소보다
+  // 작으면 그리지 않고 WINDOWS_FULL 화소부터 다 그린다. LAMP_SHARE는 다크 테마에서 불 켠 창의 비율이다.
+  const FLOOR = 3.6, BAY = 3.2, WINDOWS_FROM = 2.2, WINDOWS_FULL = 4.8, LAMP_SHARE = 0.3;
+  // 등고선: 실제 높이(세로 과장 전)로 긋는 간격(m), 굵게 긋는 간격(m), 표고 격자를 다시 뽑는 칸 수.
+  const CONTOUR_STEP = 5, CONTOUR_BOLD = 25, CONTOUR_GRID = 128;
   // 캔버스 안의 색은 CSS 변수를 읽을 수 없어 여기에 둔다. 라이트는 밝은 청회색 땅과 학교 파랑, 다크는 화면과 같은 남색 바탕이다.
+  // cast는 건물 그림자, halo는 건물 둘레에 번지는 그늘의 짙기다. glass는 창, lamp는 불 켠 창의 색이다(라이트는 불을 켜지 않는다).
   const THEMES = {
     light: {
       clear: "#E9EFF7", outside: "#D3DBE8", campus: "#F6F9FD", edge: "#BFCBDC", park: "#D3EBDB", pitch: "#BCE2CA", water: "#BFE0F0",
-      road: "#C6D0DF", path: "#D9E0EB", shadow: "60,80,115", shade: 0.045, foot: "#C9D4E3", skirt: "#C5D0DF", line: "#8FA3BF", sel: "#005B96",
+      road: "#C6D0DF", path: "#D9E0EB", shadow: "60,80,115", cast: 0.3, halo: 0.3, contour: "rgba(84,108,150,.15)", contourBold: "rgba(84,108,150,.3)", glass: "#8CA6C9", lamp: null, foot: "#C9D4E3", skirt: "#C5D0DF", line: "#8FA3BF", sel: "#005B96",
       study: { roof: "#EAF2FC", wall: "#B4C9E6" }, dorm: { roof: "#FDEFDC", wall: "#EBC596" }, etc: { roof: "#E3F4EA", wall: "#ADD8BD" },
       giwa: { a: "#4A5568", b: "#3B4555", wall: "#EFE3CF", ridge: "#D5DBE5" },
     },
     dark: {
       clear: "#0F1D31", outside: "#0B1626", campus: "#1B2D47", edge: "#3D5878", park: "#1E4A40", pitch: "#286150", water: "#1B4D6E",
-      road: "#3C5372", path: "#2B3F5B", shadow: "0,0,0", shade: 0.1, foot: "#101E32", skirt: "#081120", line: "#0A1424", sel: "#FFD100",
+      road: "#3C5372", path: "#2B3F5B", shadow: "0,0,0", cast: 0.42, halo: 0.5, contour: "rgba(150,186,232,.09)", contourBold: "rgba(150,186,232,.19)", glass: "#1C2D45", lamp: "#FFD98A", foot: "#101E32", skirt: "#081120", line: "#0A1424", sel: "#FFD100",
       study: { roof: "#86AEDD", wall: "#4F78A8" }, dorm: { roof: "#D6A970", wall: "#9D7746" }, etc: { roof: "#72BA97", wall: "#478466" },
       giwa: { a: "#465166", b: "#364052", wall: "#DCCDB2", ridge: "#B4BCC9" },
     },
@@ -350,11 +374,12 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     let q = 0;
     for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i, b = a + 1, c = a + N, d = c + 1; tIdx.set([a, b, d, a, d, c], q); q += 6; }
 
-    // 건물·옆면: 꼭짓점마다 위치3 + 법선3 + 색3 + 건물번호1
-    const solid = [], lines = [];
-    const tri = (a, b, c, n, col, id) => { for (const p of [a, b, c]) solid.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], id); };
-    const quad = (a, b, c, d, n, col, id) => { tri(a, b, c, n, col, id); tri(a, c, d, n, col, id); };
-    const seg = (a, b, col) => { for (const p of [a, b]) lines.push(p[0], p[1], p[2], 0, 1, 0, col[0], col[1], col[2], -1); };
+    // 건물·옆면: 꼭짓점마다 위치3 + 법선3 + 색3 + 건물번호1 + 벽 좌표2.
+    // 벽 좌표는 (가로로 몇째 창 칸, 땅에서 몇째 층)이다. 벽이 아닌 면(지붕, 땅 옆면, 선)은 가로 값을 -1로 둔다.
+    const solid = [], lines = [], NO_WALL = [-1, 0];
+    const tri = (a, b, c, n, col, id, uv) => { [a, b, c].forEach((p, i) => { const w = uv ? uv[i] : NO_WALL; solid.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], id, w[0], w[1]); }); };
+    const quad = (a, b, c, d, n, col, id, uv) => { tri(a, b, c, n, col, id, uv && [uv[0], uv[1], uv[2]]); tri(a, c, d, n, col, id, uv && [uv[0], uv[2], uv[3]]); };
+    const seg = (a, b, col) => { for (const p of [a, b]) lines.push(p[0], p[1], p[2], 0, 1, 0, col[0], col[1], col[2], -1, -1, 0); };
     const faceNormal = (a, b, c) => {
       const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
       let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
@@ -371,16 +396,19 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
       }
     }
 
-    const anchors = [], lineCol = rgb(T.line);
+    const anchors = [], prisms = [], lineCol = rgb(T.line);
     data.buildings.forEach((b, id) => {
       const hs = b.ring.map(([x, y]) => heightAt(x, y)), base = Math.min(...hs) - 1.5, top = Math.max(...hs) + b.h;
+      // 층은 건물 둘레에서 가장 높은 땅(top - b.h)부터 센다. 비탈 아래로 내려간 벽은 0층 아래라서 창이 없다.
+      const floors = Math.max(1, Math.round(b.h / FLOOR)), v0 = (base - (top - b.h)) / b.h * floors;
       const giwa = b.roof === "giwa" && b.ring.length >= 4;
       const pal = giwa ? { roof: T.giwa.a, wall: T.giwa.wall } : T[b.kind] ?? T.study;
       const wallCol = rgb(pal.wall), roofCol = rgb(pal.roof);
       const P = ([x, y], h) => [x, h, -y];
       for (let i = 0; i < b.ring.length; i++) {
         const p = b.ring[i], r = b.ring[(i + 1) % b.ring.length], dx = r[0] - p[0], dy = r[1] - p[1], l = Math.hypot(dx, dy) || 1;
-        quad(P(p, base), P(r, base), P(r, top), P(p, top), [dy / l, 0, dx / l], wallCol, id);
+        const bays = Math.max(1, Math.round(l / BAY));
+        quad(P(p, base), P(r, base), P(r, top), P(p, top), [dy / l, 0, dx / l], wallCol, id, giwa ? null : [[0, v0], [bays, v0], [bays, floors], [0, floors]]);
         if (!giwa) seg(P(p, top + 0.08), P(r, top + 0.08), lineCol);
       }
       const c = centroid(b.ring);
@@ -419,38 +447,86 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
         labelY = y1;
       }
       if (filled(b.name)) anchors.push({ id, name: b.name, small: Boolean(b.small), pos: [c[0], labelY + 3, -c[1]] });
+      prisms.push({ id, ring: b.ring, base, top: labelY });
     });
 
     const xs = data.boundary.map(p => p[0]), ys = data.boundary.map(p => p[1]);
     return {
       terrain: { pos: tPos, nrm: tNrm, uv: tUv, idx: tIdx },
-      solid: new Float32Array(solid), lines: new Float32Array(lines), anchors, heightAt,
+      solid: new Float32Array(solid), lines: new Float32Array(lines), anchors, prisms, heightAt,
       extent: { x0: e.x0, y0: e.y0, w: W, h: H },
       centre: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2],
     };
   }
 
-  // 땅에 입힐 그림(캠퍼스 면, 잔디, 길, 건물 그림자)을 2D 캔버스에 그린다. 북쪽이 위.
+  // 땅에 입힐 그림(캠퍼스 면, 잔디, 등고선, 길, 건물 그림자)을 2D 캔버스에 그린다. 북쪽이 위.
   function drawGround(ctx, size, data, themeName) {
     const T = THEMES[themeName], e = data.elev, W = e.dx * (e.nx - 1), H = e.dy * (e.ny - 1);
     const X = x => (x - e.x0) / W * size, Y = y => (1 - (y - e.y0) / H) * size, k = size / W;
-    const path = (ring, close = true) => { ctx.beginPath(); ring.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); if (close) ctx.closePath(); };
+    const trace = (target, ring, close = true) => { target.beginPath(); ring.forEach(([x, y], i) => (i ? target.lineTo(X(x), Y(y)) : target.moveTo(X(x), Y(y)))); if (close) target.closePath(); };
+    const path = (ring, close) => trace(ctx, ring, close);
     ctx.fillStyle = T.outside; ctx.fillRect(0, 0, size, size);
     path(data.boundary); ctx.fillStyle = T.campus; ctx.fill();
     ctx.save(); path(data.boundary); ctx.clip();
     for (const g of data.greens) { path(g.ring); ctx.fillStyle = g.t === "pitch" ? T.pitch : T.park; ctx.fill(); }
     for (const w of data.water) { path(w.ring); ctx.fillStyle = T.water; ctx.fill(); }
+    ctx.restore();
+    // 등고선은 캠퍼스 밖의 산자락에도 긋는다. 길과 건물은 그 위에 그려서 선이 길과 건물을 가로지르지 않는다.
+    drawContours(ctx, size, data, T);
+    ctx.save(); path(data.boundary); ctx.clip();
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     for (const major of [false, true]) for (const r of data.roads) {
       if (Boolean(r.major) !== major || !Array.isArray(r.pts) || r.pts.length < 2) continue;
       path(r.pts, false); ctx.strokeStyle = major ? T.road : T.path; ctx.lineWidth = Math.max(1.4, r.w * k); ctx.stroke();
     }
-    for (const b of data.buildings) {
-      for (let s = 1; s <= 5; s++) { const d = b.h * 0.14 * s; path(b.ring.map(([x, y]) => [x + d, y - d * 0.55])); ctx.fillStyle = `rgba(${T.shadow},${T.shade})`; ctx.fill(); }
+    // 그림자는 해가 있는 쪽(LIGHT)의 반대편 땅에 건물 높이만큼 드리운다. 벽이 밝은 쪽과 그림자가 지는 쪽이 서로 맞는다.
+    // 지붕 윤곽을 땅으로 옮긴 것과 벽이 쓸고 간 자리를 따로 둔 캔버스에 한 색으로 칠한 뒤 한 번에 옅게 얹는다.
+    // 그래야 그림자끼리 겹친 곳이 더 어두워지지 않는다. 땅의 기울기는 따지지 않는다.
+    const layer = doc.createElement("canvas");
+    layer.width = layer.height = size;
+    const shade = typeof layer.getContext === "function" ? layer.getContext("2d") : null;
+    if (shade) {
+      const east = -LIGHT[0] / LIGHT[1], north = LIGHT[2] / LIGHT[1];
+      shade.fillStyle = `rgb(${T.shadow})`;
+      for (const b of data.buildings) {
+        const far = b.ring.map(([x, y]) => [x + east * b.h, y + north * b.h]);
+        trace(shade, far); shade.fill();
+        b.ring.forEach((p, i) => { const n = (i + 1) % b.ring.length; trace(shade, [p, b.ring[n], far[n], far[i]]); shade.fill(); });
+      }
+      ctx.globalAlpha = T.cast;
+      // 가장자리를 조금 흐린다. 흐림을 모르는 브라우저에서는 또렷한 그림자로 남는다.
+      if ("filter" in ctx) ctx.filter = `blur(${(1.6 * k).toFixed(1)}px)`;
+      ctx.drawImage(layer, 0, 0);
+      if ("filter" in ctx) ctx.filter = "none";
+      ctx.globalAlpha = 1;
     }
+    // 건물 자리. 둘레에 옅은 그늘을 번지게 해서 건물이 땅에 닿아 보이게 한다.
+    ctx.shadowColor = `rgba(${T.shadow},${T.halo})`; ctx.shadowBlur = 7 * k;
     for (const b of data.buildings) { path(b.ring); ctx.fillStyle = T.foot; ctx.fill(); }
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
     ctx.restore();
     path(data.boundary); ctx.strokeStyle = T.edge; ctx.lineWidth = 3; ctx.stroke();
+  }
+  // 등고선. 표고 격자(SRTM 30 m)를 잘게 다시 뽑고, 칸마다 선이 지나는 두 점을 이어 긋는다.
+  // 높이는 세로 과장을 하기 전의 실제 값이다. CONTOUR_STEP마다 한 줄, CONTOUR_BOLD마다 굵은 줄이다.
+  function drawContours(ctx, size, data, T) {
+    const e = data.elev, G = CONTOUR_GRID, { rawAt } = makeHeight(data), z = new Float32Array((G + 1) * (G + 1)), cell = size / G;
+    for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) z[j * (G + 1) + i] = rawAt(e.x0 + e.dx * (e.nx - 1) * i / G, e.y0 + e.dy * (e.ny - 1) * j / G);
+    for (const bold of [false, true]) {
+      ctx.beginPath();
+      for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+        const a = z[j * (G + 1) + i], b = z[j * (G + 1) + i + 1], c = z[(j + 1) * (G + 1) + i + 1], d = z[(j + 1) * (G + 1) + i];
+        const low = Math.min(a, b, c, d), high = Math.max(a, b, c, d);
+        for (let level = Math.ceil(low / CONTOUR_STEP) * CONTOUR_STEP; level < high; level += CONTOUR_STEP) {
+          if ((level % CONTOUR_BOLD === 0) !== bold) continue;
+          const pts = [];
+          const cross = (z0, z1, x0, y0, x1, y1) => { if ((z0 < level) !== (z1 < level)) { const s = (level - z0) / (z1 - z0); pts.push((x0 + (x1 - x0) * s) * cell, size - (y0 + (y1 - y0) * s) * cell); } };
+          cross(a, b, i, j, i + 1, j); cross(b, c, i + 1, j, i + 1, j + 1); cross(c, d, i + 1, j + 1, i, j + 1); cross(d, a, i, j + 1, i, j);
+          for (let n = 0; n + 3 < pts.length; n += 4) { ctx.moveTo(pts[n], pts[n + 1]); ctx.lineTo(pts[n + 2], pts[n + 3]); }
+        }
+      }
+      ctx.strokeStyle = bold ? T.contourBold : T.contour; ctx.lineWidth = (bold ? 1.5 : 1) * Math.max(1, size / 1024); ctx.stroke();
+    }
   }
 
   // ----- 상태 -----
@@ -460,6 +536,8 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   let onScreen = false, frame = null, dirty = false, lastTime = null, cssW = 1, cssH = 1, mvp = null;
   let home = null, touched = false, intro = null, tween = null, selected = -1, openLabel = null, labelsStale = true;
   let statusNow = null, obstacles = [], frameSeconds = 0, labelsMoving = false;
+  // hover: 마우스가 올라가 있는 건물(말풍선이 있는 건물만). press: 누르고 아직 떼지 않은 자리. frugal: 그래픽 가속 없이 CPU로 그리는 중.
+  let hover = -1, press = null, frugal = false;
   // 학교 공지. newsState: idle(아직 안 받음) → loading → ready(news에 받은 것이 있다) | failed(받지 못했거나 모양이 다름)
   let news = null, newsState = "idle", labelsFrom = null, unpinnedBox = null;
   const camera = { az: 0.5, pol: 0.82, dist: 1500, target: [0, 0, 0] };
@@ -499,6 +577,15 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     const options = { antialias: true, alpha: false };
     try { return canvas.getContext("webgl", options) || canvas.getContext("experimental-webgl", options) || null; } catch { return null; }
   }
+  // 그래픽 가속 없이 CPU로 그리는 브라우저인지 그리기 장치 이름으로 가린다(원격·가상 PC, 가속을 끈 브라우저, 드라이버가 막힌 PC).
+  // 이름을 알려 주지 않는 브라우저에서는 아니라고 본다.
+  function softwareRenderer(context) {
+    try {
+      const info = context.getExtension("WEBGL_debug_renderer_info");
+      const name = String((info && context.getParameter(info.UNMASKED_RENDERER_WEBGL)) || context.getParameter(context.RENDERER) || "");
+      return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch { return false; }
+  }
   function setupGl() {
     const terrain = createProgram(gl, TERRAIN_VS, TERRAIN_FS), solid = createProgram(gl, SOLID_VS, SOLID_FS);
     const locate = (program, attributes, uniforms) => ({
@@ -513,7 +600,7 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     glParts = {
       terrain, solid, ground, ctx, size,
       TP: locate(terrain, ["a_pos", "a_nrm", "a_uv"], ["u_mvp", "u_light", "u_ambient", "u_norm", "u_tex"]),
-      SP: locate(solid, ["a_pos", "a_nrm", "a_col", "a_id"], ["u_mvp", "u_light", "u_ambient", "u_norm", "u_flat", "u_sel", "u_selCol"]),
+      SP: locate(solid, ["a_pos", "a_nrm", "a_col", "a_id", "a_uv"], ["u_mvp", "u_light", "u_ambient", "u_norm", "u_flat", "u_sel", "u_hover", "u_selCol", "u_glass", "u_lamp", "u_win"]),
       buffer: { tPos: gl.createBuffer(), tNrm: gl.createBuffer(), tUv: gl.createBuffer(), tIdx: gl.createBuffer(), solid: gl.createBuffer(), lines: gl.createBuffer() },
       texture: gl.createTexture(), anisotropy: gl.getExtension("EXT_texture_filter_anisotropic"),
     };
@@ -573,7 +660,7 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   function resize() {
     const rect = canvas.getBoundingClientRect();
     if (!(rect.width > 0 && rect.height > 0)) return false; // 채팅 화면으로 바뀌어 문서에서 빠졌거나 숨은 동안
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, frugal ? 1 : 2);
     cssW = rect.width; cssH = rect.height;
     const w = Math.round(cssW * ratio), h = Math.round(cssH * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -586,7 +673,7 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
 
   // ----- 한 장 그리기 -----
   function bind(spec) {
-    for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+    for (let i = 0; i < 5; i++) gl.disableVertexAttribArray(i);
     for (const [location, buf, size, stride, offset] of spec) {
       if (location < 0) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
@@ -610,15 +697,21 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     gl.useProgram(solid);
     gl.uniformMatrix4fv(SP.u.u_mvp, false, mvp); gl.uniform3fv(SP.u.u_light, LIGHT); gl.uniform1f(SP.u.u_ambient, AMBIENT); gl.uniform1f(SP.u.u_norm, NORM);
     gl.uniform1f(SP.u.u_sel, selected < 0 ? -99 : selected); gl.uniform3fv(SP.u.u_selCol, rgb(THEMES[theme].sel));
-    const layout = buf => [[SP.a.a_pos, buf, 3, 40, 0], [SP.a.a_nrm, buf, 3, 40, 12], [SP.a.a_col, buf, 3, 40, 24], [SP.a.a_id, buf, 1, 40, 36]];
+    gl.uniform1f(SP.u.u_hover, hover < 0 || hover === selected ? -99 : hover);
+    // 창 한 칸이 화면에서 몇 화소인지에 따라 창을 켠다. 멀리서는 어른거리기만 하므로 그리지 않고, 가까이 갈수록 또렷해진다.
+    const bayPx = BAY * canvas.height / (2 * camera.dist * Math.tan(FOV / 2));
+    gl.uniform1f(SP.u.u_win, clamp((bayPx - WINDOWS_FROM) / (WINDOWS_FULL - WINDOWS_FROM), 0, 1));
+    gl.uniform3fv(SP.u.u_glass, rgb(THEMES[theme].glass));
+    gl.uniform4fv(SP.u.u_lamp, THEMES[theme].lamp ? [...rgb(THEMES[theme].lamp), LAMP_SHARE] : [0, 0, 0, 0]);
+    const layout = buf => [[SP.a.a_pos, buf, 3, 48, 0], [SP.a.a_nrm, buf, 3, 48, 12], [SP.a.a_col, buf, 3, 48, 24], [SP.a.a_id, buf, 1, 48, 36], [SP.a.a_uv, buf, 2, 48, 40]];
     bind(layout(buffer.solid));
     gl.uniform1f(SP.u.u_flat, 0);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, scene.solid.length / 10);
+    gl.drawArrays(gl.TRIANGLES, 0, scene.solid.length / 12);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     bind(layout(buffer.lines));
     gl.uniform1f(SP.u.u_flat, 1);
-    gl.drawArrays(gl.LINES, 0, scene.lines.length / 10);
+    gl.drawArrays(gl.LINES, 0, scene.lines.length / 12);
 
     layoutLabels();
   }
@@ -997,15 +1090,54 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   const pointers = new Map();
   const spread = () => { const [a, b] = [...pointers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   const ready = () => mode === "map" && scene && home;
+  // 화면의 한 점(지도 자리 기준 px)에 보이는 건물의 번호. 지붕과 벽을 마지막으로 그린 장의 화면 자리로 옮겨, 점이 그 안에 드는지 본다.
+  // 여럿이 겹치면 가장 앞의 건물이다. 없으면 -1.
+  function buildingAt(px, py) {
+    if (!scene || !mvp) return -1;
+    const seen = (x, h, z) => { const c = toClip(mvp, x, h, z); return c[3] > 0 ? [(c[0] / c[3] * 0.5 + 0.5) * cssW, (1 - (c[1] / c[3] * 0.5 + 0.5)) * cssH, c[3]] : null; };
+    const inside = shape => {
+      let hit = false;
+      for (let i = 0, j = shape.length - 1; i < shape.length; j = i++) {
+        const a = shape[i], b = shape[j];
+        if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit;
+      }
+      return hit;
+    };
+    let found = -1, nearest = Infinity;
+    for (const prism of scene.prisms) {
+      const roof = prism.ring.map(([x, y]) => seen(x, prism.top, -y)), foot = prism.ring.map(([x, y]) => seen(x, prism.base, -y));
+      if (roof.includes(null) || foot.includes(null)) continue;
+      let hit = inside(roof);
+      for (let i = 0; !hit && i < roof.length; i++) { const n = (i + 1) % roof.length; hit = inside([foot[i], foot[n], roof[n], roof[i]]); }
+      const depth = roof.reduce((sum, point) => sum + point[2], 0) / roof.length;
+      if (hit && depth < nearest) { nearest = depth; found = prism.id; }
+    }
+    return found;
+  }
+  // 건물을 직접 누르기. 말풍선이 있는 건물만 받는다. 마우스·펜을 올리면 그 건물을 옅게 강조하고 손 모양 커서를 보인다(.on-building, campus-map.css).
+  // 누른 자리에서 거의 움직이지 않고 뗐을 때만 누른 것으로 치고(끌기와 구별한다), 말풍선을 누른 것과 똑같이 안내를 열거나 닫는다.
+  const TAP_SLOP = 5;
+  const bubbleAt = event => {
+    const box = canvas.getBoundingClientRect(), id = buildingAt(event.clientX - box.left, event.clientY - box.top);
+    return id < 0 ? null : labels.find(label => label.kind === "bubble" && label.anchor.id === id) ?? null;
+  };
+  const point = id => {
+    if (id === hover) return;
+    hover = id; canvas.classList.toggle("on-building", id >= 0);
+    invalidate();
+  };
   canvas.addEventListener("pointerdown", event => {
     if (!ready()) return;
     try { canvas.setPointerCapture?.(event.pointerId); } catch { /* 잡지 못해도 끌기는 캔버스 안에서 이어진다. */ }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    press = pointers.size === 1 ? { id: event.pointerId, x: event.clientX, y: event.clientY, label: bubbleAt(event) } : null;
     stopIntro(); tween = null;
   });
   canvas.addEventListener("pointermove", event => {
     const p = pointers.get(event.pointerId);
-    if (!p || !ready()) return;
+    if (!ready()) return;
+    if (!p) { if (pointers.size === 0 && event.pointerType !== "touch") point(bubbleAt(event)?.anchor.id ?? -1); return; }
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > TAP_SLOP) { press = null; point(-1); }
     if (pointers.size === 1) {
       const dx = event.clientX - p.x, dy = event.clientY - p.y;
       if (event.shiftKey || event.buttons === 2) pan(dx, dy);
@@ -1022,7 +1154,14 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     }
     invalidate();
   });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(type, event => pointers.delete(event.pointerId));
+  canvas.addEventListener("pointerup", event => {
+    const label = press && press.id === event.pointerId ? press.label : null;
+    press = null;
+    if (!label || !ready() || !labels.includes(label)) return;
+    if (openLabel === label) closeSheet(false); else openSheet(label);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(type, event => { pointers.delete(event.pointerId); if (type !== "pointerup") press = null; });
+  canvas.addEventListener("pointerleave", () => { if (pointers.size === 0) point(-1); });
   canvas.addEventListener("contextmenu", event => event.preventDefault());
   // 휠은 지도에 초점이 있거나 Ctrl(맥은 Command)을 누른 때만 확대로 쓴다. 그 밖에는 손대지 않아 페이지가 스크롤된다.
   canvas.addEventListener("wheel", event => {
@@ -1049,6 +1188,9 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
   function startMap() {
     gl = createContext();
     if (!gl) throw new Error("webgl");
+    frugal = softwareRenderer(gl);
+    // 움직임 줄이기에서는 배경이 그리기 장치를 열지 않아 표시를 남기지 못한다. 지도가 열렸으면 여기서도 남긴다(chat.js의 배경과 같은 표시).
+    if (frugal) doc.documentElement?.setAttribute?.("data-render", "software");
     if (!resize()) throw new Error("size");
     setupGl();
     paint(themeNow());
@@ -1057,8 +1199,8 @@ void main() { gl_FragColor = vec4(v_col, 1.0); }`;
     setMode("map");
     // 지도를 그리기 전에 적어 둔 글 목록(지도와 장소를 둘 다 받지 못했을 때의 공지 목록)은 치운다.
     listBox.replaceChildren(); listBox.hidden = true;
-    // 처음 한 번, 살짝 돌면서 자리를 잡는다. 동작 줄이기에서는 바로 제자리에 놓는다.
-    if (reduced()) { intro = null; goHome(); } else { intro = { t: 0 }; introPose(0); }
+    // 처음 한 번, 살짝 돌면서 자리를 잡는다. 동작 줄이기에서와, CPU로 그리는 브라우저에서는 바로 제자리에 놓는다.
+    if (reduced() || frugal) { intro = null; goHome(); } else { intro = { t: 0 }; introPose(0); }
     invalidate();
   }
   async function loadJson(url) {
