@@ -243,15 +243,14 @@ class TestChatWeb(unittest.TestCase):
 
         by_id = {attributes["id"]: (owner, tag, attributes) for owner, tag, attributes in composer.found if "id" in attributes}
 
-        # 밝은 상자 한 줄: 클립 버튼, 손글씨 펜 버튼(#134), 입력창, 답변 모드, 보내기.
-        self.assertEqual(ids("composer-row"), ["photo-attach", "handwriting-button", "question", "ai-mode-button", "send"])
-        _, tag, pen = by_id["handwriting-button"]
-        self.assertEqual((tag, pen.get("type"), pen.get("aria-label")), ("button", "button", "손글씨로 입력"))
-        self.assertEqual(pen.get("aria-controls"), "handwriting-pad")
-        self.assertNotIn("data-action", pen)
-        # 필기 패드는 질문 폼 밖의 대화 상자다.
-        self.assertNotIn("handwriting-pad", by_id)
-        self.assertNotIn("handwriting-canvas", by_id)
+        # 밝은 상자 한 줄: 클립 버튼, 입력창, 답변 모드, 보내기. 펜 버튼과 필기 패드는 2026-12-22에 없앴다.
+        # 태블릿 펜 글씨는 기기가 질문 칸(진짜 textarea)에서 바로 글자로 바꾼다.
+        self.assertEqual(ids("composer-row"), ["photo-attach", "question", "ai-mode-button", "send"])
+        _, tag, question = by_id["question"]
+        self.assertEqual(tag, "textarea")
+        self.assertEqual(question, {"id": "question", "rows": "1", "enterkeyhint": "send", "placeholder": "질문하기"})
+        page_ids = {node["attrs"].get("id") for node in parse_page(read_index()).elements}
+        self.assertEqual(sorted(name for name in page_ids if name and name.startswith("handwriting")), [])
         # 상자 아래 묶음: 첨부 제거, 알림, 안내문 한 문단.
         self.assertEqual(ids("composer-meta"), ["photo-clear", "photo-note", "photo-hint"])
         # 화면 설정(언어·테마)은 메인 머리글로 옮겼다(저장소 소유자 요청, 2026-12-20). 폼에는 입력 줄과 사진 안내 묶음만 남는다.
@@ -1410,17 +1409,15 @@ class TestChatWeb(unittest.TestCase):
                       "© OpenStreetMap contributors", credit)
         self.assertIn("SRTM 30 m", credit)
 
-    def test_handwriting_canvas_listens_to_every_stroke_ending_signal(self):
-        # 이슈 #194: 필기 캔버스는 획을 끝내는 신호 세 가지(떼기·잡기 해제·취소)를 모두 들어야 한다.
-        # 취소(pointercancel)를 빠뜨리면 읽기 실패 안내가 획이 모두 끝난 뒤에도 남았다.
-        # canvas.addEventListener가 든 줄에서 첫 인수 문자열과, 같은 줄의 for (const 이름 of [...]) 목록 이름을 모은다.
-        script = (CHAT_WEB_DIR / "assets" / "chat.js").read_text(encoding="utf-8")
-        listened = set()
-        for line in script.splitlines():
-            if not re.search(r"\bcanvas\.addEventListener\(", line):
-                continue
-            listened.update(re.findall(r"""\bcanvas\.addEventListener\(\s*["'](\w+)["']""", line))
-            for names in re.findall(r"for\s*\(\s*const\s+\w+\s+of\s+\[([^\]]*)\]\s*\)", line):
-                listened.update(re.findall(r"""["'](\w+)["']""", names))
-        missing = [name for name in ("pointerup", "lostpointercapture", "pointercancel") if name not in listened]
-        self.assertEqual(missing, [], f"필기 캔버스가 듣지 않는 획 끝내기 신호: {', '.join(missing)}")
+    def test_web_page_no_longer_calls_the_handwriting_endpoint_but_the_server_keeps_it(self):
+        # 저장소 소유자 지적(2026-12-22): 원한 것은 따로 여는 필기 패드가 아니라 질문 칸에 펜으로 바로 쓰는 입력이었다.
+        # 웹 화면의 펜 버튼·필기 패드(#134~#194)를 없앴으므로, 화면 파일 어디에도 그 주소와 패드 이름이 없다.
+        # 서버 주소 POST /api/v1/handwriting은 다른 클라이언트가 쓸 수 있게 그대로 둔다(test_handwriting.py가 계약을 본다).
+        for name in ("index.html", "assets/chat.js", "assets/chat.css", "assets/quick-actions.js", "assets/quick-actions.css"):
+            with self.subTest(file=name):
+                served = (CHAT_WEB_DIR / name).read_text(encoding="utf-8")
+                self.assertNotIn("/api/v1/handwriting", served)
+                self.assertNotIn("handwriting", served)
+                self.assertNotIn("손글씨", served)
+        routes = {(route.path, method) for route in app.routes for method in getattr(route, "methods", None) or ()}
+        self.assertIn(("/api/v1/handwriting", "POST"), routes)

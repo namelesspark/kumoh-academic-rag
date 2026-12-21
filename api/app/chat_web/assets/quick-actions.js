@@ -1,11 +1,12 @@
 // + 메뉴(#137의 빠른 실행 링을 2026-12-21에 메뉴로 다시 만들었다). 입력 줄 맨 앞의 + 버튼을 누르면
-// 사진 첨부·손글씨 입력과 자주 쓰는 학사 기능 세 가지가 아이콘과 이름이 함께 적힌 메뉴로 열린다.
+// 사진 첨부와 자주 쓰는 학사 기능 세 가지가 아이콘과 이름이 함께 적힌 메뉴로 열린다.
 // chat.js 다음에 불리며, 새 기능을 만들지 않고 이미 있는 버튼을 대신 누른다. 사진은 #photo-attach,
-// 손글씨는 #handwriting-button, 학사 기능은 첫 화면의 [data-feature] 카드다. 시연 계정 확인은 카드가 맡는다.
+// 학사 기능은 첫 화면의 [data-feature] 카드다. 시연 계정 확인은 카드가 맡는다.
 //
-// 이 메뉴가 켜진 입력 줄에서는 클립·펜 버튼을 줄에서 감춘다(quick-actions.css). 두 버튼은 문서에 그대로 남아
+// 이 메뉴가 켜진 입력 줄에서는 클립 버튼을 줄에서 감춘다(quick-actions.css). 클립 버튼은 문서에 그대로 남아
 // 메뉴가 대신 누른다. 메뉴는 body 바로 아래의 화면 고정 층이고, + 버튼 위에 자리가 있으면 위로, 없으면 아래로 연다.
-// 질문 칸(textarea)에는 아무것도 덮거나 붙이지 않는다. iPad 손글씨 입력(Scribble)이 그 칸에서 그대로 동작한다.
+// 질문 칸(textarea)에는 아무것도 덮거나 붙이지 않는다. 태블릿 펜 글씨(iPad Scribble, 안드로이드·갤럭시의 펜 입력)가
+// 그 칸에서 그대로 글자가 된다. 메뉴를 닫으면 hidden으로 숨어 질문 칸 위에 아무것도 남지 않는다.
 (() => {
   "use strict";
   const doc = document;
@@ -14,16 +15,15 @@
 
   // 문구 사전. chat.js의 사전과 따로 두고, <html lang>이 바뀌면 이 표로 다시 쓴다. 학사 기능의 이름은 첫 화면 카드와 같다.
   const text = {
-    ko: { toggle: "첨부·바로가기", photo: "사진 첨부", handwriting: "손글씨 입력", graduation: "졸업 체크", biskit: "비교과 추천", calendar: "학사 일정" },
-    en: { toggle: "Attach and shortcuts", photo: "Attach photo", handwriting: "Handwriting input", graduation: "Graduation check", biskit: "Extracurricular picks", calendar: "Academic calendar" },
-    zh: { toggle: "附件与快捷方式", photo: "附加照片", handwriting: "手写输入", graduation: "毕业检查", biskit: "非学科活动推荐", calendar: "学年日程" },
+    ko: { toggle: "첨부·바로가기", photo: "사진 첨부", graduation: "졸업 체크", biskit: "비교과 추천", calendar: "학사 일정" },
+    en: { toggle: "Attach and shortcuts", photo: "Attach photo", graduation: "Graduation check", biskit: "Extracurricular picks", calendar: "Academic calendar" },
+    zh: { toggle: "附件与快捷方式", photo: "附加照片", graduation: "毕业检查", biskit: "非学科活动推荐", calendar: "学年日程" },
   };
   const svgNs = "http://www.w3.org/2000/svg";
-  // 아이콘은 24칸 선 그림이다. 졸업 체크·비교과 추천·손글씨는 화면의 카드·펜 버튼과 같은 그림을 쓴다.
-  // 앞의 둘은 입력 줄의 버튼을, 뒤의 셋은 첫 화면의 카드를 대신 누른다. group이 바뀌는 자리에 구분선을 긋는다.
+  // 아이콘은 24칸 선 그림이다. 졸업 체크·비교과 추천은 화면의 카드와 같은 그림을 쓴다.
+  // 첫 항목은 입력 줄의 클립 버튼을, 뒤의 셋은 첫 화면의 카드를 대신 누른다. group이 바뀌는 자리에 구분선을 긋는다.
   const actions = [
     { id: "photo", group: "attach", selector: "#photo-attach", paths: ["M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"], circles: [[12, 13, 3.2]] },
-    { id: "handwriting", group: "attach", selector: "#handwriting-button", paths: ["M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16Z", "m13.5 6.5 4 4"] },
     { id: "graduation", group: "feature", feature: "graduation", paths: ["M5.2 16.5a8 8 0 1 1 13.6 0", "m8.6 12.4 2.5 2.5 4.5-5", "M4 19.5h16"] },
     { id: "biskit", group: "feature", feature: "biskit", paths: ["M7.5 6.5H11l3 4.2M7.5 17.5H11l3-4.2", "M11 6.5v11"], circles: [[5.5, 6.5, 2], [5.5, 17.5, 2], [18, 12, 2.6]] },
     { id: "calendar", group: "feature", feature: "calendar", paths: ["M5 6.5h14v13H5Z", "M5 10.5h14", "M9 4v4.5M15 4v4.5"] },
@@ -58,7 +58,7 @@
     return node;
   };
 
-  // + 버튼. 사진·펜 버튼과 같은 .attach-button이라 44px 조작 영역과 3:1 경계를 그대로 받는다.
+  // + 버튼. 클립 버튼과 같은 .attach-button이라 44px 조작 영역과 3:1 경계를 그대로 받는다.
   const toggle = make("button", "attach-button quick-toggle");
   toggle.type = "button";
   toggle.setAttribute("aria-haspopup", "menu");
@@ -210,10 +210,10 @@
     if (!open || entry.item.disabled || entry.item.hidden) return;
     const node = target(entry.action);
     // 메뉴가 사라져도 초점이 갈 곳이 있게 먼저 + 버튼에 둔다. 사진 창을 닫으면 초점은 + 버튼에 남고,
-    // 필기 칸과 패널은 열리면서 초점을 가져간다.
+    // 패널은 열리면서 초점을 가져간다.
     closeMenu(true);
     if (!usable(node)) return;
-    // 입력 줄의 버튼(사진·손글씨)은 홈과 채팅 화면에 똑같이 있으므로 그 자리에서 바로 누른다.
+    // 입력 줄의 클립 버튼은 홈과 채팅 화면에 똑같이 있으므로 그 자리에서 바로 누른다.
     if (!entry.action.feature) { node.click(); return; }
     afterHome(node, () => node.click());
   }
@@ -244,7 +244,7 @@
     const keys = { ArrowDown: 1, ArrowUp: -1, Home: "first", End: "last" };
     if (Object.hasOwn(keys, event.key)) { event.preventDefault(); step(current, keys[event.key]); return; }
     if (event.key === "Escape") {
-      // 메뉴만 닫는다. 문서의 Esc 처리기(필기 패드·서랍·다른 메뉴)까지 올라가지 않게 막는다.
+      // 메뉴만 닫는다. 문서의 Esc 처리기(서랍·다른 메뉴)까지 올라가지 않게 막는다.
       event.preventDefault(); event.stopPropagation(); closeMenu(true);
     // Tab은 막지 않는다. 초점을 + 버튼에 먼저 돌려 두면 브라우저가 거기서 다음(Shift면 앞) 칸으로 옮긴다.
     // 메뉴는 body 끝에 있어 그대로 두면 초점이 문서 끝으로 건너뛴다.

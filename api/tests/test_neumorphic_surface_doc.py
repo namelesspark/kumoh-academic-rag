@@ -33,7 +33,6 @@ SHADOWS = {
 BORDERS = {
     "textarea": "1px solid var(--edge)",
     "#login-form input": "1.5px solid var(--input-edge)",
-    ".handwriting-well": "1px solid var(--control-line)",
     ".composer-row": "1.5px solid var(--composer-edge)",
     ".mode-pill": "1.5px solid var(--edge-strong)",
 }
@@ -122,6 +121,9 @@ class NeumorphicSurfaceDocTest(unittest.TestCase):
                 self.assertIn(f"`{selector}`", self.chapter)
                 self.assertIn(f"`{border}`", self.chapter)
                 self.assertIn(border, declared(selector, "border"))
+        # 필기 칸(.handwriting-well)은 2026-12-22에 필기 패드와 함께 없앴다. 문서의 선 목록과 chat.css 어디에도 남지 않는다.
+        self.assertNotIn(".handwriting-well", self.chapter)
+        self.assertNotIn("handwriting", self.css)
         # 그 밖의 버튼과 카드는 투명한 선 자리만 남긴다.
         self.assertIn("`1px solid transparent`", self.chapter)
         for selector in (".card", ".feature-panel", ".attach-button"):

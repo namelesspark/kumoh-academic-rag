@@ -4,6 +4,7 @@
 표준 라이브러리만 쓰고 `web/docs/UI_NOTES.md`와 `quick-actions.js` 두 파일만 읽는다.
 절 경계는 줄 맨 앞 `## ` 제목만 본다. HTML 주석과 코드 블록 안 글은 규칙이 아니므로 걷어 내고 읽는다.
 숫자가 든 규칙 줄은 낱말만 찾지 않고 줄 전체로 비교한다. 숫자는 코드 상수에서 채운다.
+2026-12-22에 손글씨 항목을 펜 버튼·필기 패드와 함께 뺐다. 메뉴는 네 항목이고, 규칙 줄에 손글씨나 펜 버튼이 되살아나면 실패한다.
 """
 
 import re
@@ -27,9 +28,10 @@ NUMBER_RULES = {
 PLAIN_RULES = {
     "### 항목": (
         "- 대상 버튼이 없거나 숨어 있으면 항목을 숨기고, 잠겨 있으면 항목도 잠근다. 구분선은 앞뒤 묶음에 보이는 항목이 모두 있을 때만 보인다.",
-        "- 이 메뉴가 켜진 입력 줄에서는 클립·펜 버튼을 줄에 두지 않는다. 스크립트가 돌지 않은 화면에서는 두 버튼이 줄에 그대로 보인다.",
+        "- 이 메뉴가 켜진 입력 줄에서는 클립 버튼을 줄에 두지 않는다. 스크립트가 돌지 않은 화면에서는 클립 버튼이 줄에 그대로 보인다.",
     ),
     "### 자리": (
+        "- 닫힌 메뉴는 `hidden`이라 질문 칸 위에 아무것도 남기지 않는다. 열린 동안 질문 칸을 누르면(펜 포함) 메뉴만 닫히고 누름은 질문 칸에 그대로 간다.",
         "- + 버튼의 왼쪽·위쪽 좌표가 열었을 때보다 1px 넘게 움직이면 닫고, 제자리면 자리만 다시 잡는다.",
     ),
     "### 닫기와 초점": (
@@ -144,6 +146,10 @@ def problems(doc, script):
     order = ORDER_RULE.format(names=", ".join(menu_names(script)))
     if subsection(section, "### 항목").count(order) != 1:
         found.append("### 항목: 순서 줄이 스크립트의 순서와 다르다")
+    # 손글씨 항목은 2026-12-22에 펜 버튼·필기 패드와 함께 뺐다. 절 안 규칙 줄(첫 문단의 내력 설명은 빼고)에 다시 적히면 안 된다.
+    rules = [line for line in section if line.startswith(("- ", "  "))]
+    if any("손글씨" in line or "handwriting" in line or "펜 버튼" in line for line in rules):
+        found.append("규칙 줄에 없앤 손글씨 항목이나 펜 버튼이 남아 있다")
     return found
 
 
@@ -156,8 +162,11 @@ class QuickMenuDocTest(unittest.TestCase):
     def test_section_matches_script(self):
         self.assertEqual(problems(self.doc, self.script), [])
 
-    def test_script_has_five_items_in_two_groups(self):
-        self.assertEqual(menu_names(self.script), ["사진 첨부", "손글씨 입력", "구분선", "졸업 체크", "비교과 추천", "학사 일정"])
+    def test_script_has_four_items_in_two_groups(self):
+        # 2026-12-22에 손글씨 항목을 뺐다. 첨부 묶음은 사진 첨부 하나이고, 구분선 뒤에 학사 기능 셋이 온다.
+        self.assertEqual(menu_names(self.script), ["사진 첨부", "구분선", "졸업 체크", "비교과 추천", "학사 일정"])
+        self.assertNotIn("handwriting", self.script)
+        self.assertNotIn("손글씨", self.script)
         self.assertEqual(constants(self.script), {"edge": 8, "gap": 8, "waitMs": 1500})
 
     def test_changed_number_fails(self):
@@ -172,9 +181,23 @@ class QuickMenuDocTest(unittest.TestCase):
                 self.assertTrue(problems(self.doc, self.script.replace(old, new)))
 
     def test_changed_order_fails(self):
-        swapped = self.doc.replace("사진 첨부, 손글씨 입력, 구분선, 졸업 체크", "손글씨 입력, 사진 첨부, 구분선, 졸업 체크", 1)
+        swapped = self.doc.replace("사진 첨부, 구분선, 졸업 체크, 비교과 추천", "사진 첨부, 구분선, 비교과 추천, 졸업 체크", 1)
         self.assertNotEqual(swapped, self.doc)
         self.assertTrue(problems(swapped, self.script))
+        # 없앤 손글씨 항목을 순서 줄에 되살려도 실패한다.
+        revived = self.doc.replace("사진 첨부, 구분선, 졸업 체크", "사진 첨부, 손글씨 입력, 구분선, 졸업 체크", 1)
+        self.assertNotEqual(revived, self.doc)
+        self.assertTrue(problems(revived, self.script))
+
+    def test_revived_pen_button_rule_fails(self):
+        # 펜 버튼을 대신 누른다는 옛 규칙 줄을 되살리면 실패한다.
+        rule = PLAIN_RULES["### 항목"][1]
+        self.assertEqual(self.doc.count(rule), 1)
+        revived = self.doc.replace(rule, rule.replace("클립 버튼을", "클립·펜 버튼을", 1), 1)
+        self.assertNotEqual(revived, self.doc)
+        self.assertTrue(problems(revived, self.script))
+        added = self.doc.replace(rule, rule + "\n- 손글씨 입력은 펜 버튼(`#handwriting-button`)을 대신 누른다.", 1)
+        self.assertTrue(problems(added, self.script))
 
     def test_removed_moved_or_hidden_rule_fails(self):
         rule = PLAIN_RULES["### 닫기와 초점"][0]
