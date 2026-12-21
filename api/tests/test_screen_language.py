@@ -3,13 +3,14 @@
 화면이 영어나 중국어일 때 졸업 체크, 시연 학생 이름, 캠퍼스 지도·장소 안내, 공지 지도의 부서, 학사 일정 대상에
 한국어가 남지 않아야 한다(2026-12-22 요청). 서버 주소마다 `?lang=ko|en|zh`를 받는다.
 
-여기서는 다섯 가지를 본다.
+여기서는 여섯 가지를 본다.
 
 - 주소마다 en·zh 응답에 한글이 없다. 학교가 쓴 글(공지 제목·분류·글쓴이, BISKIT 프로그램 제목·대상)만 예외다.
 - lang을 빼거나 ko로 주면 응답이 바이트까지 같다. 한국어 글자 자체는 기존 테스트들이 지킨다.
 - 언어가 달라도 id·숫자·상태·주소·날짜는 같고, 한국어 글이 있던 자리에서만 글이 바뀐다.
 - 세 값 밖의 lang(대문자, 지역 붙은 값, 빈 값 등)은 400과 고정 문구다.
 - 건물 이름 표는 지도 자료 파일 하나뿐이고, 과목 이름 표는 교육과정 과목 표와 맞는다.
+- 출처 문서(api/docs/OFFICIAL_SOURCES.md)의 이름 목록이 두 표와 글자까지 같고, 학교 이름과 팀이 옮긴 이름을 나눠 적는다.
 
 공지 지도는 가짜 게시판으로 돌린다. 공지 제목은 모두 지어낸 「가상」 제목이다.
 
@@ -325,6 +326,46 @@ class ServerWordTablesTest(unittest.TestCase):
                 self.assertIn(event.audience, CALENDAR_WORDS)
                 for source in event.sources:
                     self.assertIn(source.title, CALENDAR_WORDS)
+
+
+SOURCES_DOC = TESTS_DIR.parent / "docs" / "OFFICIAL_SOURCES.md"
+NAME_LINE = re.compile(r"^- (?P<ko>.+) — (?P<en>.+) · (?P<zh>.+)$")
+
+
+class NameSourceDocTest(unittest.TestCase):
+    """출처 문서의 「화면 언어의 이름」이 건물 이름 표와 과목 이름 표와 맞는다. 어느 이름이 학교 것인지 문서가 밝힌다."""
+
+    @classmethod
+    def setUpClass(cls):
+        text = SOURCES_DOC.read_text(encoding="utf-8")
+        start = text.index("### 캠퍼스 건물 이름의 영어·중국어")
+        cls.buildings = text[start:text.index("### 과목 이름의 영어·중국어")]
+        cls.courses = text[text.index("### 과목 이름의 영어·중국어"):text.index("## 쓸 때 주의할 점")]
+        cls.official, _, cls.team = cls.buildings.partition("아래는 영문 캠퍼스 맵에 없는 건물이다.")
+
+    @staticmethod
+    def name_lines(text):
+        return [NAME_LINE.match(line).groups() for line in text.splitlines() if line.startswith("- ")]
+
+    def test_the_building_list_is_the_names_file_letter_for_letter(self):
+        listed = self.name_lines(self.official) + self.name_lines(self.team)
+        self.assertEqual(listed, [(ko, en, zh) for ko, (en, zh) in BUILDING_NAMES.items()])
+
+    def test_the_list_says_which_english_names_are_the_schools(self):
+        # 학교 영어 이름은 영문 누리집 캠퍼스 맵의 17개이고, 나머지 영어와 중국어 전부는 팀이 옮겼다.
+        self.assertEqual(len(self.name_lines(self.official)), 17)
+        self.assertIn("영문 누리집 캠퍼스 맵", self.official)
+        self.assertIn("중국어는 팀이 옮겼다.", self.official)
+        self.assertIn("영어와 중국어 모두 팀이 옮겼다.", self.team)
+        self.assertIn("중국어 이름은 모두 팀이 옮겼다.", self.team)
+
+    def test_the_course_list_names_every_team_english_course(self):
+        self.assertIn("418~431쪽", self.courses)
+        for code in TEAM_ENGLISH_NAMES:
+            ko, en, _zh = COURSE_NAMES[code]
+            with self.subTest(code=code):
+                self.assertIn(f"{ko}({code}) {en}", self.courses)
+        self.assertIn("중국어 과목 이름은 모두 팀이 옮겼다.", self.courses)
 
 
 if __name__ == "__main__":
