@@ -203,7 +203,7 @@ const parents = {
   "#login-form input":".login-card", "#login-form input:focus":".login-card", "#demo-student-list button":".login-card", "#demo-student-list button:hover":".login-card", ".login-safety":".login-card", ".login-submit":".login-card",
   ".card":".layout::before", "button.card:hover:not([data-restored])":".layout::before", ".feature-panel":".layout::before", ".chat":".layout::before", ".composer":".layout::before", "textarea":".composer", ".primary":".composer", ".primary:not(:disabled):hover":".composer", ".reply":".layout::before", ".question":".layout::before",
   ".band-button":".masthead", ".band-button:not(:disabled):hover":".masthead", ".band-button.login":".masthead", ".band-button.login:not(:disabled):hover":".masthead",
-  '.band-button[aria-expanded="true"]':".masthead", ".panel-close":".feature-panel", ".panel-close:hover":".feature-panel", ".cta":".feature-panel", ".cta:hover":".feature-panel", ".check":".reply", ".check:not(:disabled):hover":".reply", ".evidence":".reply", ".graduation table":".reply", ".error":".reply", ".badge.met":".reply", ".badge.short":".reply", ".badge.needs-check":".reply", ".reading":".reply", ".reading textarea":".reading", ".biskit .program":".reply", ".poster-result":".reply",
+  '.band-button[aria-expanded="true"]':".masthead", ".panel-close":".feature-panel", ".panel-close:hover":".feature-panel", ".check":".reply", ".check:not(:disabled):hover":".reply", ".evidence":".reply", ".graduation table":".reply", ".error":".reply", ".badge.met":".reply", ".badge.short":".reply", ".badge.needs-check":".reply", ".reading":".reply", ".reading textarea":".reading", ".biskit .program":".reply", ".poster-result":".reply",
   // 손글씨 필기 패드(#134)는 불투명 면이라 사진 위에 바로 놓아도 결과가 같다.
   ".handwriting-well":".handwriting-pad", ".handwriting-actions button":".handwriting-pad", ".handwriting-actions .handwriting-insert":".handwriting-pad",
 };
@@ -298,7 +298,7 @@ test("라이트·다크와 밝고 어두운 사진 양쪽에서 글자 대비가
     [".band-button.login:not(:disabled):hover",".band-button.login:not(:disabled):hover"],['.band-button[aria-expanded="true"]','.band-button[aria-expanded="true"]'],
     [".login-card",".login-card"],[".login-help",".login-card"],["#login-form label",".login-card"],["#login-form input","#login-form input"],["#login-form input::placeholder","#login-form input"],["#login-form input::placeholder","#login-form input:focus"],["#login-error",".login-card"],[".browse-main",".login-card"],
     [".login-safety",".login-safety"],["#demo-student-list strong","#demo-student-list button"],["#demo-student-list button","#demo-student-list button"],["#demo-student-list strong","#demo-student-list button:hover"],["#demo-student-list button","#demo-student-list button:hover"],
-    [".card-title",".card"],[".card-text",".card"],[".card-title","button.card:hover:not([data-restored])"],[".card-text","button.card:hover:not([data-restored])"],[".panel-title",".feature-panel"],[".panel-text",".feature-panel"],[".panel-close",".panel-close"],[".panel-close:hover",".panel-close:hover"],[".status",".status:not(:empty)"],
+    [".card-title",".card"],[".card-title","button.card:hover:not([data-restored])"],[".panel-title",".feature-panel"],[".panel-close",".panel-close"],[".panel-close:hover",".panel-close:hover"],[".status",".status:not(:empty)"],
     [".reply",".reply"],[".evidence h3",".evidence"],[".evidence .date",".evidence"],[".evidence .source-link",".evidence"],[".graduation caption",".graduation table"],[".graduation .source",".graduation table"],[".graduation .shortfall",".graduation table"],
     [".badge.met",".badge.met"],[".badge.short",".badge.short"],[".badge.needs-check",".badge.needs-check"],[".error",".error"],[".retry",".error"],
     [".reading textarea",".reading textarea"],[".reading textarea::placeholder",".reading textarea"],[".source-link",".reply"],[".source-link",".biskit .program"],[".source-link",".feature-panel"],[".source-link",".poster-result"],
@@ -311,6 +311,9 @@ test("라이트·다크와 밝고 어두운 사진 양쪽에서 글자 대비가
     [".handwriting-pad",".handwriting-pad"],[".handwriting-title",".handwriting-pad"],[".handwriting-status",".handwriting-pad"],[".handwriting-status.is-error",".handwriting-pad"],
     [".handwriting-actions button",".handwriting-actions button"],[".handwriting-actions .handwriting-insert",".handwriting-actions .handwriting-insert"],
   ]);
+  // 카드와 패널의 설명 글(.card-text·.panel-text)은 화면에서 뺐다(저장소 소유자 요청 2026-12-21). 그 글을 담던 요소도, 글자색을 주던 규칙도 남아 있지 않다.
+  assert.equal(rules.some(rule => rule.selectors.some(selector => /\.(?:card|panel)-text\b/.test(selector))), false);
+  assert.doesNotMatch(html + script, /\b(?:card|panel)-text\b/);
   for (const id of ["login-site-footer", "main-site-footer"]) {
     const footer = new RegExp(`<footer class="site-footer" id="${id}">[\\s\\S]*?</footer>`).exec(html)?.[0] ?? "";
     assert.ok(footer, id);
@@ -426,7 +429,7 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
   // 볼록: 카드·기능 패널·답변 말풍선.
   assert.deepEqual(users("emboss"), [".card", ".feature-panel", ".reply"].sort());
   // 낮은 볼록: 누르는 버튼과 입력 줄.
-  assert.deepEqual(users("emboss-low"), [".login-submit", ".primary", ".cta", "#demo-student-list button", ".check", ".panel-close", ".attach-button",
+  assert.deepEqual(users("emboss-low"), [".login-submit", ".primary", "#demo-student-list button", ".check", ".panel-close", ".attach-button",
     "[data-panel-content] > .panel-action", "#conversation-sidebar > button", ".conversation-item", "#conversation-toast button", ".confirm-actions button",
     ".mode-pill", '.mode-pill[data-mode="deep"]', ".handwriting-actions button"].sort());
   // 오목: 글자 입력칸, 내 질문과 답 안의 상자, 고른 항목과 열린 메뉴 버튼, 누르는 동안의 버튼.
@@ -618,11 +621,14 @@ test("로그인 화면 언어·테마 묶음은 hover 바탕이 없고 안의 �
   assert.equal(declared(".transcript:focus-visible", ["outline-offset"]), "-4px");
   assert.equal(declared(".transcript:focus-visible", ["box-shadow"]), "inset 0 0 0 6px var(--navy)");
   assert.ok(Math.abs(Number.parseFloat(declared(".transcript:focus-visible", ["outline-offset"]))) <= 6 - 2);
-  // 저장 대화를 다시 열면 출처 링크와 작성자 이름이 말풍선 밖(.turn 바로 아래)에 붙는다. 그 자리에도 말풍선 보강 면을 깐다.
-  const restoredParents = { ...chatParents, ".turn > .source-link": chatSurface, ".turn > .reply-author": chatSurface };
-  checkText([[".source-link", ".turn > .source-link"], [".turn > .reply-author", ".turn > .reply-author"]], restoredParents);
-  checkText([[".source-link", ".turn > .source-link"], [".turn > .reply-author", ".turn > .reply-author"]],
-    { ...parents, ".turn > .source-link": ".layout::before", ".turn > .reply-author": ".layout::before" });
+  // 저장 대화를 다시 열면 출처 링크가 말풍선 밖(.turn 바로 아래)에 붙는다. 그 자리에도 말풍선 보강 면을 깐다.
+  const restoredParents = { ...chatParents, ".turn > .source-link": chatSurface };
+  checkText([[".source-link", ".turn > .source-link"]], restoredParents);
+  checkText([[".source-link", ".turn > .source-link"]], { ...parents, ".turn > .source-link": ".layout::before" });
+  // 답한 쪽의 이름(.reply-author)은 화면에 적지 않고 읽기 도구만 읽는 글(.sr-only)로 만든다. 보이지 않으므로 면과 글자색을 주던 규칙은 없다.
+  assert.equal(rules.some(rule => rule.selectors.some(selector => selector.includes("reply-author"))), false);
+  assert.deepEqual(script.match(/element\("small", "reply-author[^"]*"/g), Array(2).fill('element("small", "reply-author sr-only"'));
+  for (const [name, value] of [["position", "absolute"], ["width", "1px"], ["height", "1px"], ["overflow", "hidden"]]) assert.equal(declared(".sr-only", [name]), value, name);
   // 테크모도 옮기면 판 없이 사진 위에 놓이므로 같은 흰 고리와 남색 띠를 쓴다.
   assert.equal(declared(".pet:focus-visible", ["outline"]), "2px solid var(--white)");
   assert.equal(declared(".pet:focus-visible", ["box-shadow"]), "0 0 0 6px var(--navy)");
@@ -665,13 +671,14 @@ test("글이 많은 영역과 예시 질문은 밝고 어두운 사진에서 4.5
     [".biskit .program", ".biskit .program"], [".biskit .mileage", ".biskit .program"],
     [".biskit .hint", ".biskit .program"],
     [".badge.met", ".biskit .program"], [".badge.short", ".biskit .program"], [".badge.needs-check", ".biskit .program"],
-    [".feature-panel", ".feature-panel"], [".panel-text", ".feature-panel"], [".source-link", ".feature-panel"],
+    [".feature-panel", ".feature-panel"], [".source-link", ".feature-panel"],
     ["[data-panel-content] > .panel-action", "[data-panel-content] > .panel-action"],
     ["[data-panel-content] > .panel-action:hover", "[data-panel-content] > .panel-action:hover"],
     [".reading", ".reading"], [".reading .field span", ".reading"], [".reading .source", ".reading"],
     [".reading .reading-note", ".reading"], [".check", ".check"],
     [".poster-result", ".poster-result.unconfirmed"], [".poster-result .hint", ".poster-result.unconfirmed"],
-    [".card-title", ".card.soon"], [".card-text", ".card.soon"],
+    // 카드와 패널에는 설명 글이 없다. 카드는 이름(.card-title)만, 패널은 제목과 내용만 잰다.
+    [".card-title", ".card.soon"],
     ["textarea", "textarea"], ["textarea::placeholder", "textarea"],
     [".composer textarea", ".composer textarea:hover"], [".composer textarea::placeholder", ".composer textarea:hover"],
     [".composer .composer-hint", ".composer-meta"], [".composer .photo-note", ".composer-meta"],
@@ -894,7 +901,7 @@ test("흐림을 쓸 수 없어도 글자 뒤 면은 같은 불투명 면이다: 
   for (const look of themes) for (const env of [look, { ...look, ...old }]) {
     assert.notDeepEqual(fills(".layout::before", [4, 20, 38], parents, env), fills(".layout::before", [255, 255, 255], parents, env), themeName(look));
   }
-  checkText([[".reply", ".reply"], [".card-text", ".card"], [".status", ".status:not(:empty)"], [".composer .composer-hint", ".composer-meta"],
+  checkText([[".reply", ".reply"], [".card-title", ".card"], [".status", ".status:not(:empty)"], [".composer .composer-hint", ".composer-meta"],
     [".evidence .source-link", ".evidence"], [".graduation .shortfall", ".graduation table"], ["#conversation-sidebar button", ".conversation-item"],
     [".site-footer p", ".site-footer"]], parents, old);
   checkText([[".reply", ".reply"], [".status", ".status:not(:empty)"]], chatParents, old);
@@ -1280,7 +1287,10 @@ test("기능 배지는 42px의 금오 구슬 꼴이고 선 아이콘은 23px이�
   assert.equal(declared(".feature-badge",["border-radius"]),"6px 50% 50% 50%");
   assert.equal(declared(".feature-badge svg",["width"]),"23px"); assert.equal(declared(".feature-badge svg",["stroke-width"]),"1.7");
   assert.equal(declared(".feature-badge .a",["stroke"]),"var(--yellow)"); assert.equal(declared(".feature-badge .f",["fill"]),"var(--yellow)");
-  assert.equal([...html.matchAll(/class="feature-badge"/g)].length,12);
+  // 배지는 카드 여섯 장과, 내용을 보여 주는 두 패널(학사 일정·캠퍼스 안내)의 제목에 하나씩 있다.
+  assert.equal([...html.matchAll(/class="feature-badge"/g)].length,8);
+  assert.equal([...html.matchAll(/<button type="button" class="card"[^>]*>\s*<span class="card-heading"><span class="feature-badge"/g)].length,6);
+  assert.deepEqual([...html.matchAll(/<h4 class="panel-title" id="panel-(\w+)-title"[^>]*><span class="feature-badge"/g)].map(m=>m[1]),["calendar","campus"]);
 });
 
 const landing = /<div id="empty"[\s\S]*?(?=<noscript>)/.exec(html)?.[0] ?? "";
@@ -1289,6 +1299,9 @@ test("기능 카드 여섯 개·패널·질문과 보안 문서 약속을 유지
   assert.deepEqual([...landing.matchAll(/<span class="card-title">([^<]+)<\/span>/g)].map(m=>m[1]),["졸업 체크","비교과 추천","사진으로 묻기","규정 질문","학사 일정","캠퍼스 안내"]);
   const cards=[...landing.matchAll(/<button type="button" class="card"[^>]*>[\s\S]*?<\/button>/g)]; assert.equal(cards.length,6);
   for(const [card]of cards) assert.doesNotMatch(card,/data-action/);
+  // 카드에는 아이콘과 이름만 있다. 설명 글(.card-text)은 두지 않는다(저장소 소유자 요청 2026-12-21).
+  for(const [card]of cards) assert.match(card,/^<button type="button" class="card"[^>]*>\s*<span class="card-heading"><span class="feature-badge" aria-hidden="true"><svg[\s\S]*?<\/svg><\/span><span class="card-title">[^<]+<\/span><\/span>\s*<\/button>$/);
+  assert.doesNotMatch(landing,/card-text|panel-text/);
   assert.equal(html.split('/chat-assets/chat.css').length,2); assert.equal(html.split('/chat-assets/chat.js').length,2);
   assert.doesNotMatch(html,/\sstyle=|<style\b|<script(?![^>]*src=)/);
 });
@@ -1365,6 +1378,14 @@ class FakeElement {
     this.attributes.set(name, String(value));
   }
 
+  removeAttribute(name) {
+    this.attributes.delete(name);
+  }
+
+  hasAttribute(name) {
+    return this.attributes.has(name);
+  }
+
   querySelectorAll(selector) {
     // 그림 자리가 자기 안의 그림을 모두 찾을 때 쓴다. 로그인 카드의 로고 자리에는 두 장이 있다.
     if (selector === "img") return descendants(this).filter(node => node.tagName === "img");
@@ -1402,11 +1423,15 @@ const waiting = () => ({ complete: false, naturalWidth: 0 });
 const drawn = width => ({ complete: true, naturalWidth: width });
 const broken = () => ({ complete: true, naturalWidth: 0 });
 
-// 실제 index.html에 적힌 소개 버튼과 패널 안 시작 버튼을 그대로 가짜 요소로 옮긴다. [이름, 동작] 순서쌍이다.
-// 카드는 data-action이 없어 여기에 들지 않는다. 카드가 패널을 여닫는 동작은 feature_panels.test.mjs가 본다.
-const controlsInPage = [...landing.matchAll(
-  /<button type="button" class="[^"]*" data-action="([^"]+)">\s*(?:<span class="card-title">)?([^<]+)/g,
-)].map(match => [match[2].trim(), match[1]]);
+// 실제 index.html에 적힌 기능 카드 여섯 장을 그대로 가짜 요소로 옮긴다. [이름, data-feature] 순서쌍이다.
+// 졸업 체크·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 기능을 부른다(chat.js의 runFeature). 기능을 부르던 패널 안 시작 버튼(data-action)은 없다.
+// 학사 일정·캠퍼스 안내 카드가 패널을 여닫는 동작은 feature_panels.test.mjs가 본다.
+const cardTags = [...landing.matchAll(
+  /<button type="button" class="card" data-feature="([^"]+)"([^>]*)>[\s\S]*?<span class="card-title">([^<]+)<\/span>/g,
+)];
+const cardsInPage = cardTags.map(match => [match[3].trim(), match[1]]);
+// 카드마다 index.html에 적힌 나머지 속성(패널을 여는 두 카드의 aria-controls·aria-expanded). 가짜 카드에 그대로 옮긴다.
+const cardAttributes = new Map(cardTags.map(match => [match[1], [...match[2].matchAll(/ ([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value])]));
 
 const chatPath = "/api/v1/chat";
 const graduationPath = "/api/v1/graduation-demo?student_id=demo-d02";
@@ -1444,13 +1469,14 @@ function loadLanding({ logo = waiting(), techmo = waiting(), fetch, lettering = 
   // lang을 주면 그 언어를 저장해 둔 브라우저처럼 시작한다.
   const window = { matchMedia: () => ({ matches: false }) };
   if (lang) window.localStorage = { getItem: key => key === "kumoh-chat-lang:v1" ? lang : null, setItem() {}, removeItem() {} };
-  const controls = controlsInPage.map(([label, action]) => {
-    const control = new FakeElement("button");
-    control.textContent = label;
-    control.dataset.action = action;
-    return control;
+  const cards = cardsInPage.map(([label, feature]) => {
+    const card = new FakeElement("button");
+    card.textContent = label;
+    card.dataset.feature = feature;
+    for (const [name, value] of cardAttributes.get(feature)) card.setAttribute(name, value);
+    return card;
   });
-  const lists = { "[data-brand-slot]": slots, "[data-action]": controls };
+  const lists = { "[data-brand-slot]": slots, "[data-feature]": cards };
 
   runInNewContext(script, {
     document: {
@@ -1490,8 +1516,14 @@ function loadLanding({ logo = waiting(), techmo = waiting(), fetch, lettering = 
     requests,
     logo: slots[0],
     techmo: slots[1],
-    controls,
-    control: label => controls.find(control => control.textContent === label),
+    cards,
+    card: label => cards.find(card => card.textContent === label),
+    // 요청 중 잠금. 가짜 요소의 fire는 잠긴 버튼도 누르므로, 잠금은 이 값으로 따로 본다.
+    locked: () => cards.map(card => Boolean(card.disabled)),
+    // 카드마다 지금 적힌 펼침 표시(aria-expanded). 적혀 있지 않으면 null이다.
+    expanded: () => cards.map(card => card.attributes.get("aria-expanded") ?? null),
+    // 화면 요소를 선택자로 꺼낸다. chat.js가 이미 찾은 요소만 들어 있다.
+    get: selector => elements.get(selector),
     transcript: elements.get("#transcript"),
     empty: elements.get("#empty"),
     reset: elements.get("#reset"),
@@ -1605,51 +1637,94 @@ test("그림이 실패한 뒤에도 질문을 보낼 수 있고, 새 대화가 �
   assert.equal(shown.input.value, "");
 });
 
-test("첫 화면의 소개 버튼과 패널 안 시작 버튼은 화면에 이미 있는 기능으로만 이어진다", () => {
-  assert.deepEqual(controlsInPage, [
-    ["졸업 체크 시작", "graduation"],
-    ["졸업 체크와 추천 보기", "graduation"],
-    ["사진 선택", "photo"],
-    ["질문 입력하기", "ask"],
+test("첫 화면의 카드 여섯 장 가운데 넷은 화면에 이미 있는 기능을 바로 부르고, 기능을 부르는 다른 버튼은 없다", () => {
+  assert.deepEqual(cardsInPage, [
+    ["졸업 체크", "graduation"],
+    ["비교과 추천", "biskit"],
+    ["사진으로 묻기", "photo"],
+    ["규정 질문", "ask"],
+    ["학사 일정", "calendar"],
+    ["캠퍼스 안내", "campus"],
   ]);
-  // 기능을 부르는 버튼은 패널 안의 네 개뿐이다. 놓친 data-action이 없는지 개수도 맞춰 본다.
-  assert.equal(html.split("data-action=").length - 1, controlsInPage.length);
+  // 바로 부르는 카드와 그 기능의 짝이다. 비교과 추천은 졸업 체크와 같은 요청이고, 학사 일정·캠퍼스 안내는 여기에 없어 패널을 연다.
+  assert.match(script, /const cardActions = \{ graduation: "graduation", biskit: "graduation", photo: "photo", ask: "ask" \};/);
+  assert.match(script, /card\.addEventListener\("click", \(\) => runFeature\(card\)\);/);
+  // 패널 안의 시작 버튼(data-action)과 그 버튼을 모으던 코드는 없앴다. 예전 버튼 글도 화면과 사전에 남아 있지 않다.
+  assert.equal(html.split("data-action=").length - 1, 0);
+  assert.doesNotMatch(script, /\[data-action\]|landingControls|dataset\??\.action/);
+  for (const label of ["졸업 체크 시작", "졸업 체크와 추천 보기", "사진 선택", "질문 입력하기"]) assert.equal((html + script).includes(label), false, label);
+  // 바로 부르는 네 카드는 패널이 없어 aria-controls·aria-expanded를 적지 않는다. 패널을 여는 두 카드만 적는다.
+  const tags = Object.fromEntries([...landing.matchAll(/<button type="button" class="card" data-feature="([^"]+)"([^>]*)>/g)].map(match => [match[1], match[2]]));
+  for (const feature of ["graduation", "biskit", "photo", "ask"]) assert.equal(tags[feature], "", feature);
+  for (const feature of ["calendar", "campus"]) assert.equal(tags[feature], ` aria-controls="panel-${feature}" aria-expanded="false"`, feature);
   // 「테크모에게 묻기」 글자 버튼은 없앴다(#64).
   assert.equal(landing.includes("테크모에게 묻기"), false);
   // 펫 이름은 서버 쪽 테스트에서 확인한다.
   assert.equal(styles.includes("secondary"), false);
 });
 
-for (const label of ["졸업 체크 시작", "졸업 체크와 추천 보기"]) {
-  test(`${label}를 연달아 눌러도 졸업 체크 요청은 하나만 나가고, 끝난 뒤에는 다시 부를 수 있다`, async () => {
+for (const label of ["졸업 체크", "비교과 추천"]) {
+  test(`「${label}」 카드를 연달아 눌러도 졸업 체크 요청은 하나만 나가고, 끝난 뒤에는 다시 부를 수 있다`, async () => {
     const shown = loadLanding();
     await shown.selectStudent();
-    shown.control(label).fire("click");
-    shown.control(label).fire("click");
+    shown.card(label).fire("click");
+    // 요청 중에는 바로 기능을 부르는 네 카드를 잠근다. 패널을 여는 두 카드는 잠그지 않는다.
+    assert.deepEqual(shown.locked(), [true, true, true, true, false, false]);
+    shown.card(label).fire("click");
     assert.equal(shown.transcript.children.includes(shown.empty), false);
     await setImmediate();
     assert.deepEqual(shown.requests, [graduationPath]);
+    assert.deepEqual(shown.locked(), Array(6).fill(false));
 
     shown.reset.fire("click");
     assert.deepEqual(shown.transcript.children, [shown.empty]);
-    shown.control(label).fire("click");
+    shown.card(label).fire("click");
     await setImmediate();
     assert.deepEqual(shown.requests, [graduationPath, graduationPath]);
   });
 }
 
-test("「사진 선택」은 기존 사진 선택을 열고, 「질문 입력하기」는 입력창으로 초점을 옮긴다", () => {
+test("로그인하기 전의 「졸업 체크」·「비교과 추천」 카드는 요청을 보내지 않고 로그인 화면의 학번 칸으로 보낸다", async () => {
+  for (const label of ["졸업 체크", "비교과 추천"]) {
+    const shown = loadLanding();
+    shown.card(label).fire("click");
+    await setImmediate();
+    assert.deepEqual(shown.requests, [], label);
+    assert.deepEqual(shown.transcript.children, [shown.empty], label);
+    assert.equal(shown.get("#login-error").textContent, "이 기능은 로그인한 뒤 쓸 수 있어요", label);
+    assert.equal(shown.get("#student-number").focused, 1, label);
+    // 기능을 부르지 않았으므로 입력창으로 초점을 옮기지도, 카드를 잠그지도 않는다.
+    assert.equal(shown.input.focused, 0, label);
+    assert.deepEqual(shown.locked(), Array(6).fill(false), label);
+  }
+});
+
+test("「사진으로 묻기」 카드는 기존 사진 선택을 열고, 「규정 질문」 카드는 입력창으로 초점을 옮긴다", () => {
   const shown = loadLanding();
-  shown.control("사진 선택").fire("click");
+  assert.deepEqual(shown.expanded(), [null, null, null, null, "false", "false"]);
+  shown.card("사진으로 묻기").fire("click");
   assert.equal(shown.file.clicked, 1);
   assert.equal(shown.input.focused, 0);
+  // 숨긴 파일 입력은 초점을 받지 못한다. 클립 버튼이 줄에 보이면 초점은 클립 버튼에 둔다.
+  assert.equal(shown.get("#photo-attach").focused, 1);
 
-  shown.control("질문 입력하기").fire("click");
+  shown.card("규정 질문").fire("click");
   assert.equal(shown.input.focused, 1);
 
-  // 요청은 나가지 않고 첫 화면도 그대로다.
+  // 요청은 나가지 않고 첫 화면도 그대로다. 두 카드는 패널을 열지 않아 카드 목록이 그대로 보인다.
   assert.deepEqual(shown.requests, []);
   assert.deepEqual(shown.transcript.children, [shown.empty]);
+  assert.equal(shown.get("#feature-cards").hidden, false);
+  assert.deepEqual(shown.locked(), Array(6).fill(false));
+  // 펼침 표시는 패널을 가진 두 카드에만 남는다. 바로 기능을 부르는 카드에 적으면 읽기 도구가 펼쳐지지 않는 버튼을 「접힘」이라고 읽는다.
+  assert.deepEqual(shown.expanded(), [null, null, null, null, "false", "false"]);
+
+  // + 메뉴(quick-actions.js)가 켜진 줄에서는 클립 버튼이 줄에서 숨어 초점을 받지 못한다. 그때는 초점을 + 버튼에 둔다.
+  const hidden = loadLanding();
+  hidden.get("#photo-attach").getClientRects = () => [];
+  hidden.card("사진으로 묻기").fire("click");
+  assert.equal(hidden.file.clicked, 1);
+  assert.deepEqual([hidden.get("#photo-attach").focused, hidden.get(".quick-toggle").focused], [0, 1]);
 });
 
 test("대화 요청 중에도 홈 기능의 입력 초점과 사진 선택은 사용할 수 있다", async () => {
@@ -1668,10 +1743,13 @@ test("대화 요청 중에도 홈 기능의 입력 초점과 사진 선택은 �
 
   shown.input.value = "가상 질문";
   shown.composer.fire("submit");
-  for (const control of shown.controls) control.fire("click");
+  // 글 답을 기다리는 동안에는 카드를 잠그지 않는다(잠금은 졸업 체크·사진 요청처럼 화면 전체를 잠그는 요청에만 건다).
+  assert.deepEqual(shown.locked(), Array(6).fill(false));
+  for (const card of shown.cards) card.fire("click");
   assert.deepEqual(requests, ["/api/v1/chat/stream"]);
   assert.equal(shown.file.clicked, 1);
-  assert.equal(shown.input.focused, 3);
+  // 로그인하지 않았으므로 졸업 체크·비교과 추천 카드는 입력창이 아니라 로그인 화면으로 보낸다. 입력창 초점은 「규정 질문」 카드의 한 번이다.
+  assert.equal(shown.input.focused, 1);
 
   release();
   await setImmediate();
@@ -1935,21 +2013,25 @@ test("두 제목 그림은 영어 주소만 data 속성으로 갖고 중국어 �
 });
 
 // 운영자가 2026-11-17 학교 누리집에서 확인한 순서와 주소다. chat.js의 목록과 따로 적어 서로 견준다.
+// 카드에는 아이콘과 이름만 적는다. 이름 아래의 설명 글은 뺐다(저장소 소유자 요청 2026-12-21).
 const campusQuickLinks = [
-  ["학교 홈페이지", "공지와 학교 소식", "https://www.kumoh.ac.kr/ko/index.do"],
-  ["포털(Onekit)", "수강신청·성적·학적", "https://onekit.kumoh.ac.kr/"],
-  ["BISKIT", "비교과·마일리지", "https://biskit.kumoh.ac.kr/"],
-  ["학습관리시스템(LMS)", "강의 자료와 과제", "https://lms.kumoh.ac.kr/"],
-  ["도서관", "자료 검색·열람실", "https://library.kumoh.ac.kr/"],
-  ["생활관(기숙사)", "입사 신청과 생활 안내", "https://dorm.kumoh.ac.kr/"],
-  ["학사일정", "학기 주요 날짜", "https://www.kumoh.ac.kr/ko/schedule.do"],
-  ["식당 메뉴", "오늘의 학식", "https://www.kumoh.ac.kr/ko/restaurant02.do"],
-  ["웹메일", "학교 메일", "https://mail.kumoh.ac.kr/"],
-  ["학생상담센터", "심리·진로 상담", "https://consult.kumoh.ac.kr/"],
-  ["국제교류·어학교육", "교환학생·한국어 과정", "https://iplec.kumoh.ac.kr/"],
-  ["교내 전화번호", "부서 연락처", "https://www.kumoh.ac.kr/ko/campusTel.do"],
-  ["에브리타임", "학생 커뮤니티·시간표", "https://everytime.kr/"],
+  ["학교 홈페이지", "https://www.kumoh.ac.kr/ko/index.do"],
+  ["포털(Onekit)", "https://onekit.kumoh.ac.kr/"],
+  ["BISKIT", "https://biskit.kumoh.ac.kr/"],
+  ["학습관리시스템(LMS)", "https://lms.kumoh.ac.kr/"],
+  ["도서관", "https://library.kumoh.ac.kr/"],
+  ["생활관(기숙사)", "https://dorm.kumoh.ac.kr/"],
+  ["학사일정", "https://www.kumoh.ac.kr/ko/schedule.do"],
+  ["식당 메뉴", "https://www.kumoh.ac.kr/ko/restaurant02.do"],
+  ["웹메일", "https://mail.kumoh.ac.kr/"],
+  ["학생상담센터", "https://consult.kumoh.ac.kr/"],
+  ["국제교류·어학교육", "https://iplec.kumoh.ac.kr/"],
+  ["교내 전화번호", "https://www.kumoh.ac.kr/ko/campusTel.do"],
+  ["에브리타임", "https://everytime.kr/"],
 ];
+// 예전에 카드마다 적던 설명 글. 카드에도, 목록에도, 사전에도 남아 있지 않은지 본다.
+const removedQuickLinkDescriptions = ["공지와 학교 소식", "수강신청·성적·학적", "비교과·마일리지", "강의 자료와 과제", "자료 검색·열람실", "입사 신청과 생활 안내",
+  "학기 주요 날짜", "오늘의 학식", "학교 메일", "심리·진로 상담", "교환학생·한국어 과정", "부서 연락처", "학생 커뮤니티·시간표"];
 
 class CarouselNode {
   constructor(tag) {
@@ -2184,7 +2266,12 @@ test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 13장을 순
     const cards = cardsOf(carousel);
     assert.equal(carousel.track.children.length, 13);
     assert.ok(carousel.track.children.every(item => item.tag === "li" && item.className === "quicklink-item"));
-    assert.deepEqual(cards.map(card => [cardPart(card, "quicklink-name"), cardPart(card, "quicklink-desc"), card.getAttribute("href")]), campusQuickLinks);
+    assert.deepEqual(cards.map(card => [cardPart(card, "quicklink-name"), card.getAttribute("href")]), campusQuickLinks);
+    // 글 묶음에는 이름만 있다(에브리타임만 외부 서비스 표시가 더 붙는다). 설명 글(.quicklink-desc)은 만들지 않는다.
+    assert.deepEqual(cards.map(card => card.all("quicklink-text")[0].children.map(child => child.className)),
+      [...Array(12).fill(["quicklink-name"]), ["quicklink-name", "quicklink-badge"]]);
+    assert.equal(carousel.root.all("quicklink-desc").length, 0);
+    for (const gone of removedQuickLinkDescriptions) assert.equal(carousel.root.text.includes(gone), false, gone);
     for (const card of cards) {
       assert.equal(card.tag, "a");
       assert.equal(card.className, "quicklink-card");
@@ -2210,26 +2297,36 @@ test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 13장을 순
   assert.notEqual(page.roots[0].track.children[0], page.roots[1].track.children[0]);
 });
 
-test("퀵링크 캐러셀: 언어를 바꾸면 이름·설명·표시·(새 창)을 사전으로 다시 그리고, 한국어로 돌아온다", () => {
+test("퀵링크 캐러셀: 언어를 바꾸면 이름·표시·(새 창)을 사전으로 다시 그리고, 한국어로 돌아온다", () => {
   const page = carouselPage();
   page.switchTo("en");
   let cards = cardsOf(page.roots[1]);
-  assert.deepEqual([cardPart(cards[0], "quicklink-name"), cardPart(cards[0], "quicklink-desc"), cardPart(cards[0], "sr-only")],
-    ["University website", "Notices and news", " (new window)"]);
+  assert.deepEqual([cardPart(cards[0], "quicklink-name"), cardPart(cards[0], "sr-only")], ["University website", " (new window)"]);
+  assert.equal(cards[0].text, "University website (new window)");
   assert.equal(cardPart(cards[2], "quicklink-name"), "BISKIT");
   assert.equal(cardPart(cards[12], "quicklink-badge"), "External service");
   page.switchTo("zh");
   cards = cardsOf(page.roots[0]);
-  assert.deepEqual([cardPart(cards[4], "quicklink-name"), cardPart(cards[4], "quicklink-desc")], ["图书馆", "资料检索·阅览室"]);
+  assert.equal(cardPart(cards[4], "quicklink-name"), "图书馆");
+  assert.equal(cards[4].text, "图书馆 （新窗口）");
   assert.equal(cardPart(cards[12], "quicklink-badge"), "外部服务");
   assert.equal(cardPart(cards[12], "sr-only"), " （新窗口）");
   page.switchTo("ko");
   assert.deepEqual(cardsOf(page.roots[0]).map(card => cardPart(card, "quicklink-name")), campusQuickLinks.map(([name]) => name));
-  // 모든 이름·설명·버튼 이름·표시는 영어·중국어 사전에 있다. BISKIT은 고유 이름이라 그대로 쓴다.
+  // 모든 이름·버튼 이름·표시는 영어·중국어 사전에 있다. BISKIT은 고유 이름이라 그대로 쓴다.
   const { en, zh } = runInNewContext(langCode + "\nuiText", {});
-  for (const key of [...campusQuickLinks.flatMap(([name, description]) => [name, description]), "외부 서비스", "이전 사이트 보기", "다음 사이트 보기"]) {
+  for (const key of [...campusQuickLinks.map(([name]) => name), "외부 서비스", "이전 사이트 보기", "다음 사이트 보기"]) {
     if (key === "BISKIT") continue;
     assert.ok(Object.hasOwn(en, key) && Object.hasOwn(zh, key), key);
+  }
+  // 뺀 설명 글은 목록(quickLinks)에도 두 사전에도 남기지 않는다.
+  const list = scriptBetween("const quickLinks = [", "];");
+  assert.equal(list.split("{ name:").length - 1, campusQuickLinks.length);
+  assert.doesNotMatch(list, /description/);
+  assert.doesNotMatch(scriptBetween("function quickLinkCard(", "function setupQuickLinks("), /quicklink-desc|description/);
+  for (const gone of removedQuickLinkDescriptions) {
+    assert.equal(Object.hasOwn(en, gone) || Object.hasOwn(zh, gone), false, gone);
+    assert.equal(script.includes(`"${gone}"`), false, gone);
   }
 });
 
@@ -2334,9 +2431,13 @@ test("퀵링크 캐러셀의 마크업과 CSS: 빈 카드 줄·숨은 버튼·sc
   // 카드에는 transition을 걸지 않는다. 움직임은 scrollBy 넘김 하나이고 움직임 줄이기 설정은 chat.js가 따른다.
   assert.equal(find(".quicklink-card", ["transition", "transform"]), undefined);
   assert.equal(find(".quicklink-card:hover", ["transition", "transform"]), undefined);
+  // 카드에는 아이콘과 이름만 있어 한 줄 높이(56px)로 낮추고, 아이콘·이름·새 창 표시를 세로 가운데에 맞춘다. 설명 글의 규칙은 없다.
+  assert.equal(declared(".quicklink-card", ["align-items"]), "center");
+  assert.equal(declared(".quicklink-card", ["min-height"]), "56px");
+  assert.equal(rules.some(rule => rule.selectors.some(selector => selector.includes("quicklink-desc"))), false);
   // 카드 글자는 두 바닥이 함께 쓰는 띠 위에서 4.5 이상이다.
   checkText([
-    [".quicklink-name", ".quicklink-card"], [".quicklink-desc", ".quicklink-card"], [".quicklink-badge", ".quicklink-card"],
-    [".quicklink-name", ".quicklink-card:hover"], [".quicklink-desc", ".quicklink-card:hover"],
+    [".quicklink-name", ".quicklink-card"], [".quicklink-badge", ".quicklink-card"],
+    [".quicklink-name", ".quicklink-card:hover"],
   ], { ...parents, ".quicklink-card": ".site-footer", ".quicklink-card:hover": ".site-footer" });
 });

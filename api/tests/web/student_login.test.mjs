@@ -119,10 +119,11 @@ function loadPage({ startViewTransition, motionRegistration = "addEventListener"
     if (!elements.has(selector)) elements.set(selector, create(selector));
     return elements.get(selector);
   };
-  const buttons = ["graduation", "graduation", "graduation"].map(action => {
-    const button = create("button");
-    button.dataset = { action };
-    return button;
+  // 첫 화면의 기능 카드. 졸업 체크·비교과 추천 카드는 누르면 패널 없이 바로 졸업 체크를 부르고, 로그인하지 않았으면 로그인으로 안내한다.
+  const cards = ["graduation", "biskit", "photo", "ask"].map(feature => {
+    const card = create("button");
+    card.dataset = { feature };
+    return card;
   });
   const accounts = students.map(student => {
     const button = create("button");
@@ -146,7 +147,7 @@ function loadPage({ startViewTransition, motionRegistration = "addEventListener"
         documentCapture.set(name, capture === true || capture.capture === true);
       },
       querySelector: get,
-      querySelectorAll: selector => selector === "[data-action]" ? buttons : selector === "[data-demo-account]" ? accounts : [],
+      querySelectorAll: selector => selector === "[data-feature]" ? cards : selector === "[data-demo-account]" ? accounts : [],
       createElement: create,
       createTextNode: value => value,
     },
@@ -166,7 +167,7 @@ function loadPage({ startViewTransition, motionRegistration = "addEventListener"
   }, { filename: "chat.js" });
   get("#transcript").append(get("#empty"));
   return {
-    get, buttons, accounts, requests, storage, timers, focusHistory,
+    get, cards, accounts, requests, storage, timers, focusHistory,
     setReducedMotion(matches) {
       motion.matches = matches;
       for (const listener of motionListeners) listener({ matches });
@@ -222,7 +223,7 @@ test("로그아웃하면 이전 계정의 일반 질문을 화면에서 치운�
   ask(page);
   await flush();
   const questionTurn = page.get("#transcript").children[0];
-  click(page.buttons[0]);
+  click(page.cards[0]);
   await flush();
   click(page.get("#demo-logout"));
   assert.equal(page.get("#transcript").children.includes(questionTurn), false);
@@ -279,16 +280,50 @@ test("세 시연 학번 밖의 값은 서버로 보내지 않고 같은 불일�
 });
 
 test("둘러보기는 저장하지 않고 메인으로 가며 개인 기능은 로그인을 안내한다", async () => {
+  // 졸업 체크·비교과 추천 카드는 이수 내역이 있어야 한다. 누르면 요청 없이 로그인 화면으로 간다.
+  for (const card of [0, 1]) {
+    const page = loadPage();
+    click(page.get("#browse-main"));
+    assert.equal(page.get("#login-screen").hidden, true);
+    assert.equal(page.get("#main-screen").hidden, false);
+    assert.equal(page.get("#demo-login").hidden, false);
+    assert.equal(page.storage.size, 0);
+    click(page.cards[card]);
+    await flush();
+    assert.equal(page.get("#login-screen").hidden, false);
+    assert.equal(page.get("#main-screen").hidden, true);
+    assert.equal(text(page.get("#login-error")), "이 기능은 로그인한 뒤 쓸 수 있어요");
+    assert.equal(page.focused, page.get("#student-number"));
+    assert.equal(page.requests.length, 0);
+    assert.equal(page.storage.size, 0);
+  }
+  // 규정 질문 카드는 로그인 없이 쓴다. 첫 화면에 머물고 초점이 질문 칸으로 간다.
   const page = loadPage();
   click(page.get("#browse-main"));
+  click(page.cards[3]);
+  await flush();
   assert.equal(page.get("#login-screen").hidden, true);
   assert.equal(page.get("#main-screen").hidden, false);
-  assert.equal(page.get("#demo-login").hidden, false);
-  assert.equal(page.storage.size, 0);
-  click(page.buttons[0]);
-  await flush();
-  assert.equal(page.get("#login-screen").hidden, false);
+  assert.equal(text(page.get("#login-error")), "");
+  assert.equal(page.focused, page.get("#question"));
   assert.equal(page.requests.length, 0);
+});
+
+test("로그인 안내를 받은 카드로 로그인한 뒤 다시 누르면 그 학생의 졸업 체크를 보여 준다", async () => {
+  for (const card of [0, 1]) {
+    const page = loadPage({ result: () => ok(graduation("demo-d04")) });
+    click(page.get("#browse-main"));
+    click(page.cards[card]);
+    assert.equal(page.tables().length, 0);
+    await select(page, 2);
+    assert.equal(text(page.get("#login-error")), "");
+    assert.equal(page.get("#main-screen").hidden, false);
+    click(page.cards[card]);
+    await flush();
+    assert.equal(page.requests.at(-1).path, "/api/v1/graduation-demo?student_id=demo-d04");
+    assert.equal(page.requests.filter(request => request.path.startsWith("/api/v1/graduation-demo")).length, 1);
+    assert.equal(page.tables().length, 1);
+  }
 });
 
 test("둘러보기에서 질문한 뒤 머리글 로그인을 누르면 채팅 상태를 두고 로그인 화면을 연다", async () => {
@@ -314,7 +349,8 @@ test("세 학생은 제출 뒤 ID 하나만 저장하고 로그아웃하면 개�
     await select(page, index);
     assert.deepEqual([...page.storage], [[storageKey, student.id]]);
     assert.equal(page.get("#demo-identity").hidden, false);
-    click(page.buttons[0]);
+    // 졸업 체크 카드와 비교과 추천 카드는 같은 결과를 부른다. 학생마다 번갈아 누른다.
+    click(page.cards[index % 2]);
     await flush();
     assert.equal(page.tables().length, 1);
     assert.equal(page.requests.at(-1).path, `/api/v1/graduation-demo?student_id=${student.id}`);
@@ -393,7 +429,7 @@ test("목록 조회가 일시 실패하면 ID를 남기고 탭 저장소가 막�
   assert.match(text(failed.get("#login-error")), /로그인 정보를 불러오지 못했어요/);
   const page = loadPage({ storageFails: true });
   await select(page);
-  click(page.buttons[0]);
+  click(page.cards[0]);
   await flush();
   assert.equal(page.tables().length, 1);
   click(page.get("#demo-logout"));
@@ -404,7 +440,7 @@ test("로그아웃 뒤 늦은 졸업 결과와 예전 재시도는 이전 학생
   let finish;
   const page = loadPage({ result: () => new Promise(resolve => { finish = resolve; }) });
   await select(page);
-  click(page.buttons[0]);
+  click(page.cards[0]);
   click(page.get("#demo-logout"));
   await select(page, 1);
   finish(ok(graduation()));
@@ -413,7 +449,7 @@ test("로그아웃 뒤 늦은 졸업 결과와 예전 재시도는 이전 학생
   assert.equal(text(page.get("#demo-label")), "가상 학생 D03");
   const failed = loadPage({ result: () => { throw new Error("가상 실패"); } });
   await select(failed);
-  click(failed.buttons[0]);
+  click(failed.cards[0]);
   await flush();
   const retry = failed.retries()[0];
   click(failed.get("#demo-logout"));

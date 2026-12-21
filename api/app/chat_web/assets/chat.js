@@ -23,15 +23,15 @@ const uiText = {
     "질문 입력": "Ask a question",
     "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요.": "Ask about an academic rule in a sentence. Answers come with the articles they rely on. Do not enter personal details such as a student ID or name.",
     "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요.": "Fast answers right away in 1–3 seconds. Think deeply shows its reasoning and answers carefully in 10–30 seconds.",
-    "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요.": "Six features you will use most. Press a card and it opens in place.",
+    "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요.": "Six features you will use most. Press a card to open it.",
     "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "Reopen earlier conversations. Your history is stored only in this browser.",
     "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "Move the mouse to the left edge of the screen, or press this handle, to open your past conversations. Your history is stored only in this browser.",
     "언어와 라이트·다크 테마를 바꿔요.": "Change the language and the light or dark theme.",
     "새 대화·사용법·로그인": "New chat, guide and login",
     "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. You can open this guide again any time with the How to use button. Log in to check graduation requirements against your course record. Never enter a real student ID or password.",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
-    "빠른 실행": "Quick actions",
-    "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요.": "Press + to open photo questions, handwriting, the academic calendar, the graduation check and BISKIT right away.",
+    "첨부·바로가기": "Attach and shortcuts",
+    "+ 버튼을 누르면 사진 첨부, 손글씨 입력, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "Press + to attach a photo, write by hand, or open the graduation check, extracurricular picks and the academic calendar.",
     "사용법": "How to use",
     "사용법 안내": "How-to guide",
     "그만 보기": "Skip",
@@ -67,29 +67,16 @@ const uiText = {
     "이전 사이트 보기": "Previous sites",
     "다음 사이트 보기": "Next sites",
     "외부 서비스": "External service",
-    "공지와 학교 소식": "Notices and news",
-    "수강신청·성적·학적": "Registration, grades, records",
-    "비교과·마일리지": "Extracurriculars and mileage",
     "학습관리시스템(LMS)": "LMS",
-    "강의 자료와 과제": "Course materials and assignments",
     "도서관": "Library",
-    "자료 검색·열람실": "Catalog search and reading rooms",
     "생활관(기숙사)": "Dormitory",
-    "입사 신청과 생활 안내": "Move-in applications and dorm life",
     "학사일정": "Academic calendar",
-    "학기 주요 날짜": "Key semester dates",
     "식당 메뉴": "Cafeteria menu",
-    "오늘의 학식": "Today's campus meals",
     "웹메일": "Webmail",
-    "학교 메일": "University email",
     "학생상담센터": "Counseling",
-    "심리·진로 상담": "Personal and career counseling",
     "국제교류·어학교육": "International",
-    "교환학생·한국어 과정": "Exchange programs and Korean courses",
     "교내 전화번호": "Campus phone directory",
-    "부서 연락처": "Department contacts",
     "에브리타임": "Everytime",
-    "학생 커뮤니티·시간표": "Forum and timetable",
     "대화 목록": "Conversations",
     "홈": "Home",
     "로그아웃": "Log out",
@@ -102,7 +89,7 @@ const uiText = {
     "학사 규정에 질문하기": "Ask about academic regulations",
     "질문": "Question",
     "사진 첨부": "Attach photo",
-    "아이오에게 물어보세요 · 사진만 보내도 돼요": "Ask AIO · or just send a photo",
+    "질문하기": "Ask a question",
     "보내기": "Send",
     "답변 멈추기": "Stop answer",
     "첨부 제거": "Remove attachment",
@@ -153,7 +140,6 @@ const uiText = {
     "{date} {weekday} · 일정 1건": "{date} {weekday} · 1 event",
     "출처": "Source",
     " · 확인일 ": " · Checked on ",
-    "공식 페이지에서 다시 확인해 주세요.": "Please check the official page for updates.",
     "캠퍼스 안내": "Campus guide",
     "캠퍼스 지도": "Campus map",
     "금오공대 캠퍼스 3D 지도": "3D map of the Kumoh Tech campus",
@@ -188,7 +174,7 @@ const uiText = {
     "학교 공지": "School notice",
     "상단 고정": "Kept at top",
     "부서 위치": "Office location",
-    "학교 공지 {total}건 가운데 {pinned}건을 올린 부서의 건물에 표시했어요": "{pinned} of {total} school notices are shown on the building of the office that posted them",
+    "학교 공지 {total}건 중 {pinned}건 표시": "{pinned} of {total} school notices shown",
     "학교 공지 {total}건은 올린 부서의 건물을 확인하지 못해 지도에 표시하지 않았어요": "None of the {total} school notices are on the map because the posting offices' buildings could not be confirmed",
     "{time} 기준": "as of {time} (KST)",
     "학교 홈페이지에 연결하지 못해 앞서 받아 둔 목록을 보여 드려요.": "The school website could not be reached, so this is the list received earlier.",
@@ -196,25 +182,6 @@ const uiText = {
     "학교 공지를 불러오지 못했어요.": "Could not load the school notices.",
     "지금 지도에 표시할 학교 공지가 없어요.": "There are no school notices to show right now.",
     "학교 공지 게시판": "School notice board",
-    "이수 내역으로 남은 졸업 조건을 계산해요.": "Calculates the remaining graduation requirements from the course record.",
-    "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요.": "Programs that can fill missing points appear below the graduation check.",
-    "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요.": "Pick a photo of a poster or notice and AIO reads the text to find answers.",
-    "궁금한 점을 적으면 근거 조문과 함께 답해요.": "Write your question and get an answer with the supporting articles.",
-    "확인한 수강신청 일정을 날짜순으로 보여 줘요.": "Shows confirmed course registration dates in order.",
-    "장소를 고르면 용도와 위치를 볼 수 있어요.": "Pick a place to see what it is for and where it is.",
-    "이수 내역으로 남은 졸업 조건을 계산해요. 항목마다 충족·부족·확인 필요를 표로 보여 주고, 적용한 근거를 함께 적어요.":
-      "Calculates the remaining graduation requirements from the course record. Each item is shown as met, short, or needs checking, with the basis applied.",
-    "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요. 접수 상태와 정원은 공식 페이지에서 다시 확인해 주세요.":
-      "Programs that can fill missing points appear below the graduation check. Please recheck application status and capacity on the official page.",
-    "글자가 보이는 사진 한 장을 고르면 글자를 읽어 답을 찾아요. JPEG·PNG, 5MB 이하만 받아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 사진을 고른 뒤 「보내기」를 눌러 주세요.":
-      "Pick one photo with readable text and AIO reads it to find answers. Only JPEG or PNG up to 5 MB. Do not upload photos showing faces or personal information. After choosing a photo, press “Send”.",
-    "궁금한 점을 적으면 근거 조문과 함께 답해요. 근거를 찾지 못하면 지어내지 않고, 찾지 못했다고 알려요.":
-      "Write your question and get an answer with the supporting articles. If no basis is found, AIO says so instead of making things up.",
-    "종료일이 지나지 않은 수강신청 일정을 날짜순으로 보여 줘요.": "Shows upcoming course registration dates in order.",
-    "졸업 체크 시작": "Start graduation check",
-    "졸업 체크와 추천 보기": "See graduation check and picks",
-    "사진 선택": "Choose photo",
-    "질문 입력하기": "Type a question",
     "아이오와 새 대화": "Start a new chat with AIO",
     "알림 닫기": "Close notification",
     "언어 / Language: {name}": "Language: {name}",
@@ -347,15 +314,15 @@ const uiText = {
     "질문 입력": "输入问题",
     "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요.": "用一句话询问学务规定。回答会附上依据条文。请勿输入学号、姓名等个人信息。",
     "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요.": "“快速”在 1~3 秒内直接回答；“深度思考”会展示思考过程，用 10~30 秒仔细作答。",
-    "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요.": "这里有六项常用功能。点击卡片，功能就在原处展开。",
+    "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요.": "这里有六项常用功能。点击卡片即可打开。",
     "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "重新打开以往的对话。对话记录只保存在这个浏览器里。",
     "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "把鼠标移到屏幕左侧边缘，或点击这个把手，就能打开以往的对话列表。对话记录只保存在这个浏览器里。",
     "언어와 라이트·다크 테마를 바꿔요.": "在这里切换语言和浅色、深色主题。",
     "새 대화·사용법·로그인": "新对话、使用方法与登录",
     "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。随时可以用“使用方法”按钮再看这份指南。登录后可按修读记录检查毕业条件。请勿输入真实的学号和密码。",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
-    "빠른 실행": "快捷操作",
-    "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요.": "点击 + 按钮，可直接打开拍照提问、手写输入、学事日程、毕业检查和 BISKIT。",
+    "첨부·바로가기": "附件与快捷方式",
+    "+ 버튼을 누르면 사진 첨부, 손글씨 입력, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "点击 + 按钮，可附加照片、手写输入，或直接打开毕业检查、非学科活动推荐和学年日程。",
     "사용법": "使用方法",
     "사용법 안내": "使用指南",
     "그만 보기": "跳过",
@@ -391,29 +358,16 @@ const uiText = {
     "이전 사이트 보기": "上一组网站",
     "다음 사이트 보기": "下一组网站",
     "외부 서비스": "外部服务",
-    "공지와 학교 소식": "公告与学校新闻",
-    "수강신청·성적·학적": "选课·成绩·学籍",
-    "비교과·마일리지": "非学科活动·积分",
     "학습관리시스템(LMS)": "学习管理系统（LMS）",
-    "강의 자료와 과제": "课程资料与作业",
     "도서관": "图书馆",
-    "자료 검색·열람실": "资料检索·阅览室",
     "생활관(기숙사)": "宿舍",
-    "입사 신청과 생활 안내": "入住申请与生活指南",
     "학사일정": "学年日程",
-    "학기 주요 날짜": "学期重要日期",
     "식당 메뉴": "食堂菜单",
-    "오늘의 학식": "今日学校餐",
     "웹메일": "网页邮箱",
-    "학교 메일": "学校邮箱",
     "학생상담센터": "学生咨询中心",
-    "심리·진로 상담": "心理·职业咨询",
     "국제교류·어학교육": "国际交流·语言教育",
-    "교환학생·한국어 과정": "交换生·韩语课程",
     "교내 전화번호": "校内电话号码",
-    "부서 연락처": "部门联系方式",
     "에브리타임": "Everytime",
-    "학생 커뮤니티·시간표": "学生社区·课表",
     "대화 목록": "对话列表",
     "홈": "首页",
     "로그아웃": "退出登录",
@@ -426,7 +380,7 @@ const uiText = {
     "학사 규정에 질문하기": "咨询学业规定",
     "질문": "问题",
     "사진 첨부": "附加照片",
-    "아이오에게 물어보세요 · 사진만 보내도 돼요": "问问 AIO · 只发照片也可以",
+    "질문하기": "提问",
     "보내기": "发送",
     "답변 멈추기": "停止回答",
     "첨부 제거": "移除附件",
@@ -477,7 +431,6 @@ const uiText = {
     "{date} {weekday} · 일정 1건": "{date} {weekday} · 1项日程",
     "출처": "来源",
     " · 확인일 ": " · 核查日期 ",
-    "공식 페이지에서 다시 확인해 주세요.": "请在官方网站确认最新信息。",
     "캠퍼스 안내": "校园指南",
     "캠퍼스 지도": "校园地图",
     "금오공대 캠퍼스 3D 지도": "金乌工大校园 3D 地图",
@@ -512,7 +465,7 @@ const uiText = {
     "학교 공지": "学校公告",
     "상단 고정": "置顶",
     "부서 위치": "部门位置",
-    "학교 공지 {total}건 가운데 {pinned}건을 올린 부서의 건물에 표시했어요": "{total} 条学校公告中，有 {pinned} 条标在发布部门所在的建筑上",
+    "학교 공지 {total}건 중 {pinned}건 표시": "{total} 条学校公告中显示 {pinned} 条",
     "학교 공지 {total}건은 올린 부서의 건물을 확인하지 못해 지도에 표시하지 않았어요": "{total} 条学校公告因未能确认发布部门所在的建筑，没有标在地图上",
     "{time} 기준": "截至 {time}（韩国时间）",
     "학교 홈페이지에 연결하지 못해 앞서 받아 둔 목록을 보여 드려요.": "无法连接学校主页，显示的是此前获取的列表。",
@@ -520,25 +473,6 @@ const uiText = {
     "학교 공지를 불러오지 못했어요.": "无法加载学校公告。",
     "지금 지도에 표시할 학교 공지가 없어요.": "目前没有可显示的学校公告。",
     "학교 공지 게시판": "学校公告栏",
-    "이수 내역으로 남은 졸업 조건을 계산해요.": "根据修读记录计算剩余毕业条件。",
-    "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요.": "毕业检查结果下方会列出可补足积分的项目。",
-    "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요.": "选择海报或通知的照片，即可读取文字并查找答案。",
-    "궁금한 점을 적으면 근거 조문과 함께 답해요.": "写下疑问，即可获得附上依据条款的回答。",
-    "확인한 수강신청 일정을 날짜순으로 보여 줘요.": "按日期顺序显示已确认的选课日程。",
-    "장소를 고르면 용도와 위치를 볼 수 있어요.": "选择地点即可查看用途和位置。",
-    "이수 내역으로 남은 졸업 조건을 계산해요. 항목마다 충족·부족·확인 필요를 표로 보여 주고, 적용한 근거를 함께 적어요.":
-      "根据修读记录计算剩余毕业条件。每一项以表格显示满足·不足·需确认，并注明所依据的标准。",
-    "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요. 접수 상태와 정원은 공식 페이지에서 다시 확인해 주세요.":
-      "毕业检查结果下方会列出可补足积分的项目。报名状态和名额请在官方页面再次确认。",
-    "글자가 보이는 사진 한 장을 고르면 글자를 읽어 답을 찾아요. JPEG·PNG, 5MB 이하만 받아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 사진을 고른 뒤 「보내기」를 눌러 주세요.":
-      "选择一张文字清晰的照片，即可读取文字并查找答案。仅接受 5MB 以内的 JPEG·PNG。请勿上传含有人脸或个人信息的照片。选好照片后请点击「发送」。",
-    "궁금한 점을 적으면 근거 조문과 함께 답해요. 근거를 찾지 못하면 지어내지 않고, 찾지 못했다고 알려요.":
-      "写下疑问，即可获得附上依据条款的回答。找不到依据时不会编造，而是如实告知。",
-    "종료일이 지나지 않은 수강신청 일정을 날짜순으로 보여 줘요.": "按日期顺序显示尚未结束的选课日程。",
-    "졸업 체크 시작": "开始毕业检查",
-    "졸업 체크와 추천 보기": "查看毕业检查和推荐",
-    "사진 선택": "选择照片",
-    "질문 입력하기": "输入问题",
     "아이오와 새 대화": "与 AIO 开始新对话",
     "알림 닫기": "关闭通知",
     "언어 / Language: {name}": "语言 / Language：{name}",
@@ -681,19 +615,19 @@ function onLangChange(listener) {
 // 주소는 운영자가 2026-11-17 학교 누리집에서 확인했다. 이름과 설명은 한국어 원문이 사전 열쇠다.
 // external은 학교 공식 사이트가 아니라는 표시다. 사이드바의 작은 링크 세 개는 index.html에 그대로 있다.
 const quickLinks = [
-  { name: "학교 홈페이지", description: "공지와 학교 소식", href: "https://www.kumoh.ac.kr/ko/index.do", icon: "home" },
-  { name: "포털(Onekit)", description: "수강신청·성적·학적", href: "https://onekit.kumoh.ac.kr/", icon: "portal" },
-  { name: "BISKIT", description: "비교과·마일리지", href: "https://biskit.kumoh.ac.kr/", icon: "badge" },
-  { name: "학습관리시스템(LMS)", description: "강의 자료와 과제", href: "https://lms.kumoh.ac.kr/", icon: "lms" },
-  { name: "도서관", description: "자료 검색·열람실", href: "https://library.kumoh.ac.kr/", icon: "library" },
-  { name: "생활관(기숙사)", description: "입사 신청과 생활 안내", href: "https://dorm.kumoh.ac.kr/", icon: "dorm" },
-  { name: "학사일정", description: "학기 주요 날짜", href: "https://www.kumoh.ac.kr/ko/schedule.do", icon: "calendar" },
-  { name: "식당 메뉴", description: "오늘의 학식", href: "https://www.kumoh.ac.kr/ko/restaurant02.do", icon: "meal" },
-  { name: "웹메일", description: "학교 메일", href: "https://mail.kumoh.ac.kr/", icon: "mail" },
-  { name: "학생상담센터", description: "심리·진로 상담", href: "https://consult.kumoh.ac.kr/", icon: "counsel" },
-  { name: "국제교류·어학교육", description: "교환학생·한국어 과정", href: "https://iplec.kumoh.ac.kr/", icon: "globe" },
-  { name: "교내 전화번호", description: "부서 연락처", href: "https://www.kumoh.ac.kr/ko/campusTel.do", icon: "phone" },
-  { name: "에브리타임", description: "학생 커뮤니티·시간표", href: "https://everytime.kr/", icon: "community", external: true },
+  { name: "학교 홈페이지", href: "https://www.kumoh.ac.kr/ko/index.do", icon: "home" },
+  { name: "포털(Onekit)", href: "https://onekit.kumoh.ac.kr/", icon: "portal" },
+  { name: "BISKIT", href: "https://biskit.kumoh.ac.kr/", icon: "badge" },
+  { name: "학습관리시스템(LMS)", href: "https://lms.kumoh.ac.kr/", icon: "lms" },
+  { name: "도서관", href: "https://library.kumoh.ac.kr/", icon: "library" },
+  { name: "생활관(기숙사)", href: "https://dorm.kumoh.ac.kr/", icon: "dorm" },
+  { name: "학사일정", href: "https://www.kumoh.ac.kr/ko/schedule.do", icon: "calendar" },
+  { name: "식당 메뉴", href: "https://www.kumoh.ac.kr/ko/restaurant02.do", icon: "meal" },
+  { name: "웹메일", href: "https://mail.kumoh.ac.kr/", icon: "mail" },
+  { name: "학생상담센터", href: "https://consult.kumoh.ac.kr/", icon: "counsel" },
+  { name: "국제교류·어학교육", href: "https://iplec.kumoh.ac.kr/", icon: "globe" },
+  { name: "교내 전화번호", href: "https://www.kumoh.ac.kr/ko/campusTel.do", icon: "phone" },
+  { name: "에브리타임", href: "https://everytime.kr/", icon: "community", external: true },
 ];
 // 카드 아이콘. 24칸 위에 선으로만 그린다(채움 없음). 그림 파일을 받지 않는다.
 const quickLinkIcons = {
@@ -866,7 +800,6 @@ const assistantLine = document.querySelector("#pet-line");
 const assistantDots = document.querySelector("#pet-dots");
 const pet = document.querySelector("#pet");
 // 첫 화면의 버튼과 카드. 요청 중에는 함께 잠근다. 펫은 여기에 들지 않아 요청 중에도 눌린다.
-const landingControls = [...(document.querySelectorAll?.("[data-action]") ?? [])];
 const featureCards = [...(document.querySelectorAll?.("[data-feature]") ?? [])];
 const featurePanels = [...(document.querySelectorAll?.("[data-panel]") ?? [])];
 const featureList = document.querySelector("#feature-cards");
@@ -2019,6 +1952,22 @@ function reducedMotion() {
   else if (typeof media?.addListener === "function") media.addListener(changed);
 }
 
+// 졸업 체크·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 그 기능을 부른다. 카드와 패널의 설명 글을 뺀 뒤로
+// 이 카드들의 패널에는 시작 버튼 하나만 남아, 한 번 더 누르게 할 까닭이 없다(저장소 소유자 요청 2026-12-21).
+// 비교과 추천은 졸업 체크와 같은 요청이다(추천 프로그램은 졸업 체크 결과 아래에 나온다).
+// 학사 일정·캠퍼스 안내는 내용이 있어 카드 목록 자리에 패널을 펼친다.
+const cardActions = { graduation: "graduation", biskit: "graduation", photo: "photo", ask: "ask" };
+function runFeature(card) {
+  const feature = card?.dataset.feature;
+  if (!Object.hasOwn(cardActions, feature)) { changeFeature(card); return; }
+  if (!selectedStudent && ["graduation", "biskit"].includes(feature)) { openStudents("이 기능은 로그인한 뒤 쓸 수 있어요"); return; }
+  if (busy) return;
+  changeFeature(null, { animate: false, focus: false });
+  const action = cardActions[feature];
+  if (action === "graduation") input.focus();
+  landingActions[action]();
+}
+
 // 이전 전환의 늦은 콜백이 새 조작을 되돌리지 않게 순서를 확인한다.
 function changeFeature(card, { animate = true, focus = true } = {}) {
   const previous = openedCard;
@@ -2039,7 +1988,9 @@ function changeFeature(card, { animate = true, focus = true } = {}) {
     applied = true;
     if (featureList) featureList.hidden = Boolean(card);
     for (const node of featurePanels) node.hidden = node !== panel;
-    for (const node of featureCards) node.setAttribute("aria-expanded", String(node === card));
+    // 펼침 표시는 패널을 가진 카드(aria-controls가 있는 학사 일정·캠퍼스 안내)에만 적는다.
+    // 바로 기능을 부르는 카드에 적으면 읽기 도구가 펼쳐지지 않는 버튼을 「접힘」이라고 읽는다.
+    for (const node of featureCards) if (node.hasAttribute?.("aria-controls")) node.setAttribute("aria-expanded", String(node === card));
     if (!card) previous?.setAttribute("data-restored", "");
     if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);
     if (focus) {
@@ -2073,7 +2024,7 @@ for (const card of featureCards) {
   for (const type of ["pointerleave", "pointerdown", "keydown"]) {
     card.addEventListener(type, () => card.removeAttribute("data-restored"));
   }
-  card.addEventListener("click", () => changeFeature(card));
+  card.addEventListener("click", () => runFeature(card));
 }
 for (const panel of featurePanels) {
   panel.querySelector("[data-panel-close]")?.addEventListener("click", () => changeFeature(null));
@@ -2217,7 +2168,8 @@ function setBusy(pending, message = "서버에 질문을 보내는 중…") {
   busy = pending;
   say(statusLine, pending ? message : "");
   reset.disabled = pending;
-  for (const control of landingControls) control.disabled = pending;
+  // 바로 기능을 부르는 카드는 요청 중에 잠근다. + 메뉴(quick-actions.js)도 이 잠금을 보고 같은 항목을 잠근다.
+  for (const card of featureCards) if (Object.hasOwn(cardActions, card.dataset.feature)) card.disabled = pending;
   photoFile.disabled = pending;
   photoAttach.disabled = pending;
   for (const retry of transcript.querySelectorAll(".retry")) retry.disabled = pending;
@@ -3256,15 +3208,15 @@ function setupTheme() {
 // 물음표가 아니라 이런 따라가기 안내다). 사진·개인정보 안내문(#photo-hint)은 화면에 늘 숨어 있고 같은 글이 사진 단계에 나온다.
 // 단계마다 가리킬 요소를 차례로 찾아 지금 화면에 보이는 첫 요소를 쓴다. 보이는 요소가 없는 단계는 건너뛴다.
 // 그래서 첫 화면과 채팅 화면, 넓은 화면과 좁은 화면에서 단계 수가 다르다. 본 적이 있는지는 저장하지 않는다.
-// + 버튼(.quick-toggle)은 quick-actions.js가 만든다. 그 스크립트가 돌지 않은 화면에서는 빠른 실행 단계도 건너뛴다.
+// + 버튼(.quick-toggle)은 quick-actions.js가 만든다. 그 스크립트가 돌지 않은 화면에서는 + 메뉴 단계도 건너뛴다.
 const guideSteps = [
   { target: [".composer-row"], title: "질문 입력", text: "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
-  { target: [".quick-toggle"], title: "빠른 실행", text: "+ 버튼을 누르면 사진 질문, 손글씨 입력, 학사 일정, 졸업 체크, BISKIT을 바로 열 수 있어요." },
-  // 좁은 화면에서는 클립 버튼이 빠른 실행 링 안으로 들어가 줄에서 숨는다. 그때는 + 버튼을 가리킨다. 펜 버튼 단계는 건너뛴다.
+  { target: [".quick-toggle"], title: "첨부·바로가기", text: "+ 버튼을 누르면 사진 첨부, 손글씨 입력, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요." },
+  // 클립·펜 버튼은 + 메뉴 안에 있어 줄에서 숨는다(quick-actions.css). 그때는 + 버튼을 가리킨다.
   { target: ["#photo-attach", ".quick-toggle"], title: "사진으로 묻기", text: "글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
-  { target: ["#handwriting-button"], title: "손글씨로 입력", text: "펜이나 손가락으로 쓰고 넣기를 누르면 읽은 글자가 입력창 커서 자리에 들어가요. 바로 보내지는 않아요." },
+  { target: ["#handwriting-button", ".quick-toggle"], title: "손글씨로 입력", text: "펜이나 손가락으로 쓰고 넣기를 누르면 읽은 글자가 입력창 커서 자리에 들어가요. 바로 보내지는 않아요." },
   { target: ["#ai-mode-button"], title: "답변 모드", text: "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요." },
-  { target: ["#feature-cards"], title: "기능 바로가기", text: "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 자리에 기능이 펼쳐져요." },
+  { target: ["#feature-cards"], title: "기능 바로가기", text: "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요." },
   // 지난 대화는 넓은 화면에서는 왼쪽 끝의 손잡이를, 좁은 화면의 채팅 화면에서는 머리글의 대화 목록 버튼을 가리킨다. 둘 중 보이는 하나만 나온다.
   { target: ["#conversation-edge"], title: "지난 대화", text: "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
@@ -3406,8 +3358,8 @@ const staticSources = new WeakMap();
 const staticSkip = [".turn", "#conversation-list", "[data-panel-content]", ".title-fallback", ".main-title-fallback",
   "#ai-mode-button", ".lang-pill", ".choice-menu", ".conversation-menu", ".confirm-scrim", "#campus-caption",
   "#demo-label", "#conversation-toast-open", "#conversation-announce", ".quicklink-track", "#handwriting-status",
-  // 빠른 실행 링(#137)은 quick-actions.js가 자기 사전으로 <html lang>을 따라 다시 쓴다.
-  ".quick-ring", ".quick-toggle",
+  // + 메뉴(#137)는 quick-actions.js가 자기 사전으로 <html lang>을 따라 다시 쓴다.
+  ".quick-menu", ".quick-toggle",
   // 캠퍼스 지도의 제목·말풍선·건물 안내·알림 줄·공지 줄은 campus-map.js가 쓴다. 건물·장소 이름과 학교 공지 글은 번역하지 않는다.
   "[data-map-live]"].join(", ");
 function langChoice(value) {
@@ -3643,7 +3595,7 @@ function appendStoredMessage(node, message) {
   const body = element("p", className, shown);
   if (message.role === "answer") globalThis.RichText?.paint(body, "answer", shown);
   node.append(body);
-  if (message.role === "answer") node.append(element("small", "reply-author", t("아이오")));
+  if (message.role === "answer") node.append(element("small", "reply-author sr-only", t("아이오")));
   if (notices.length) node.append(noticeBlock(notices));
   for (const source of message.sources || []) {
     const link = sourceLink(source.url, source.title, source.title);
@@ -4158,7 +4110,8 @@ composer.addEventListener("submit", event => {
   if (!file) reply.chatTurn = { turn, question: questionMessage };
   const asked = element("div", "turn-question");
   asked.append(prompt);
-  turn.append(asked, reply, element("small", "reply-author", t("아이오")));
+  // 답한 쪽의 이름은 화면에 적지 않는다(글자 딱지만 덩그러니 남아 보였다). 읽기 도구는 그대로 읽는다.
+  turn.append(asked, reply, element("small", "reply-author sr-only", t("아이오")));
   record.turns.push(turn);
   if (chatView && requestedChatView) {
     empty.remove();
@@ -4222,24 +4175,19 @@ reset.addEventListener("click", () => {
   input.focus();
 });
 
-// 첫 화면의 버튼과 카드. 새 요청을 만들지 않고 이미 있는 기능만 부른다.
+// 첫 화면의 카드가 부르는 기능(runFeature). 새 요청을 만들지 않고 이미 있는 기능만 부른다.
 // 졸업 체크는 checkGraduation이 요청 중 잠금을 직접 확인하므로 연달아 눌러도 요청은 하나만 나간다.
 const landingActions = {
   graduation: () => void checkGraduation(),
-  // 숨긴 파일 입력은 초점을 받지 못하므로 초점은 클립 버튼에 둔다. 파일 창은 여기서 한 번만 연다.
-  photo: () => { photoAttach.focus(); photoFile.click(); },
+  // 숨긴 파일 입력은 초점을 받지 못하므로 초점은 클립 버튼에 둔다. + 메뉴(quick-actions.js)가 켜진 줄에서는 클립 버튼이
+  // 줄에서 숨어 초점을 받지 못하므로 + 버튼에 둔다. 파일 창은 여기서 한 번만 연다.
+  photo: () => {
+    const shown = typeof photoAttach.getClientRects !== "function" || photoAttach.getClientRects().length > 0;
+    (shown ? photoAttach : document.querySelector?.(".quick-toggle") ?? photoAttach).focus();
+    photoFile.click();
+  },
   ask: () => input.focus(),
 };
-for (const control of landingControls) {
-  const action = control.dataset?.action;
-  if (typeof action !== "string" || !Object.hasOwn(landingActions, action)) continue;
-  control.addEventListener("click", () => {
-    if (busy) return;
-    changeFeature(null, { animate: false, focus: false });
-    if (action === "graduation") input.focus();
-    landingActions[action]();
-  });
-}
 
 // 보내기↔정지 모핑(#137). 보내기 버튼 안에 SVG 경로 하나를 두고, 위 화살표와 정지(■) 모양 사이를 오간다.
 // 두 모양은 명령 순서(M, L 여섯 번, Z)와 점 개수(7)가 같아 점마다 좌표를 섞으면 된다. iOS Safari는 CSS d 속성
@@ -4768,8 +4716,8 @@ function setupHandwriting() {
     pad.hidden = true;
     button.setAttribute("aria-expanded", "false");
     show(""); controls();
-    // 좁은 화면에서 빠른 실행 링(quick-actions.js)을 켜면 펜 버튼이 링 안으로 들어가 줄에서 숨는다(#137).
-    // 그때는 패드를 연 링의 + 버튼으로 초점을 돌린다. 그 밖에는 늘 펜 버튼이다.
+    // + 메뉴(quick-actions.js)가 켜진 줄에서는 펜 버튼이 메뉴 안에만 있고 줄에서 숨는다(#137).
+    // 그때는 패드를 연 + 버튼으로 초점을 돌린다. 그 밖에는 늘 펜 버튼이다.
     if (restore) {
       const shown = typeof button.getClientRects !== "function" || button.getClientRects().length > 0;
       (shown ? button : document.querySelector(".quick-toggle") ?? button).focus();
@@ -5560,7 +5508,8 @@ function quickLinkCard(link) {
   anchor.setAttribute("target", "_blank");
   anchor.setAttribute("rel", "noopener noreferrer");
   const text = element("span", "quicklink-text");
-  text.append(element("span", "quicklink-name", t(link.name)), element("span", "quicklink-desc", t(link.description)));
+  // 카드에는 이름만 적는다. 설명 글은 두지 않는다(저장소 소유자 요청 2026-12-21).
+  text.append(element("span", "quicklink-name", t(link.name)));
   if (link.external) text.append(element("span", "quicklink-badge", t("외부 서비스")));
   anchor.append(...[
     quickLinkSvg("quicklink-icon", "0 0 24 24", quickLinkIcons[link.icon] ?? []),
@@ -5694,7 +5643,6 @@ function panelSources(sources, onLink) {
     if (checked) line.append(document.createTextNode(t(" · 확인일 ")), calendarTime(source.checked_on));
     box.append(line);
   }
-  box.append(element("p", "hint", t("공식 페이지에서 다시 확인해 주세요.")));
   return box;
 }
 

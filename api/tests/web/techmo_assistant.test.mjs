@@ -63,9 +63,12 @@ test("예전 안내 상자가 없고, 채팅 영역 제목은 숨김 제목으�
   assert.equal(script.includes("graduation-check"), false);
 
   assert.match(html, /<section class="chat" aria-labelledby="chat-heading">\s*<h2 id="chat-heading" class="sr-only">학사 규정에 질문하기<\/h2>/);
-  // 같은 버튼이 두 번 나오지 않는다. 졸업 체크로 가는 길은 소개 영역과 카드에만 남는다.
+  // 같은 버튼이 두 번 나오지 않는다. 졸업 체크로 가는 길은 첫 화면의 카드 하나다. 카드를 누르면 바로 졸업 체크를 부른다.
   assert.equal(html.includes("내 졸업 체크 보기"), false);
-  assert.match(landing, /<button type="button" class="cta" data-action="graduation">졸업 체크 시작<\/button>/);
+  assert.match(landing, /<button type="button" class="card" data-feature="graduation">\s*<span class="card-heading"><span class="feature-badge" aria-hidden="true">[\s\S]*?<\/svg><\/span>\s*<span class="card-title">졸업 체크<\/span><\/span>\s*<\/button>/);
+  assert.equal(landing.split('data-feature="graduation"').length, 2);
+  // 패널 안에 있던 시작 버튼(「졸업 체크 시작」)과 그 패널은 없앴다.
+  assert.doesNotMatch(landing, /class="cta"|data-action=|졸업 체크 시작|panel-graduation/);
 });
 
 test("왼쪽 칸의 비서와 「테크모에게 묻기」 글자 버튼이 없고, 「규정 질문」 카드는 남는다", () => {
@@ -77,12 +80,14 @@ test("왼쪽 칸의 비서와 「테크모에게 묻기」 글자 버튼이 없�
 
 
   assert.equal(landing.includes("테크모에게 묻기"), false);
-  // 카드는 패널을 여는 버튼이 됐다(#67). 기능은 패널 안의 시작 버튼이 부른다.
+  // 카드는 누르면 바로 입력창으로 초점을 옮긴다(저장소 소유자 요청 2026-12-21). 패널이 없어 aria-controls·aria-expanded를 적지 않는다.
   assert.match(
     landing,
-    /<button type="button" class="card" data-feature="ask" aria-controls="panel-ask" aria-expanded="false">\s*<span class="card-heading"><span class="feature-badge" aria-hidden="true">[\s\S]*?<\/svg><\/span>\s*<span class="card-title">규정 질문<\/span>/,
+    /<button type="button" class="card" data-feature="ask">\s*<span class="card-heading"><span class="feature-badge" aria-hidden="true">[\s\S]*?<\/svg><\/span>\s*<span class="card-title">규정 질문<\/span><\/span>\s*<\/button>/,
   );
-  assert.match(landing, /<button type="button" class="cta" data-action="ask">질문 입력하기<\/button>/);
+  // 패널 안에 있던 시작 버튼(「질문 입력하기」)과 그 패널은 없앴다.
+  assert.doesNotMatch(landing, /data-action=|질문 입력하기|panel-ask/);
+  assert.match(script, /const cardActions = \{ graduation: "graduation", biskit: "graduation", photo: "photo", ask: "ask" \};/);
 });
 
 test("펫 줄은 입력창 바로 앞, 첫 화면(#empty) 밖에 있고 평소 상태로 시작한다", () => {
@@ -480,6 +485,7 @@ class FakeElement {
     if (name.startsWith("data-")) this.dataset[name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = String(value);
   }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
+  removeAttribute(name) { this.attributes.delete(name); }
 
   querySelectorAll(selector) {
     if (!selector.startsWith(".")) return [];
@@ -568,9 +574,10 @@ function loadAssistant({ routes = {}, timers = true, sprite = null, motion = { m
     removeItem(key) { if (storageFails) throw new Error("fictional storage failure"); storedValues.delete(key); },
   };
 
+  // 첫 화면의 졸업 체크 카드. 누르면 바로 졸업 체크를 부른다(예전에는 패널 안의 [data-action] 시작 버튼이 불렀다).
   const graduation = new FakeElement("button");
-  graduation.dataset = { action: "graduation" };
-  // 펫 버튼은 data-action이 없어 [data-action] 목록에 들지 않는다. 그림 자리 목록에는 든다.
+  graduation.dataset = { feature: "graduation" };
+  // 펫 버튼은 data-feature가 없어 카드 목록([data-feature])에 들지 않는다. 그림 자리 목록에는 든다.
   const pet = new FakeElement("button");
   elements.set("#pet", pet);
   const dock = new FakeElement("div");
@@ -592,7 +599,7 @@ function loadAssistant({ routes = {}, timers = true, sprite = null, motion = { m
     pet.image.attributes.set("src", spriteUrl);
     pet.append(pet.image);
   }
-  const lists = { "[data-action]": [graduation], "[data-brand-slot]": sprite ? [pet] : [] };
+  const lists = { "[data-feature]": [graduation], "[data-brand-slot]": sprite ? [pet] : [] };
 
   const context = {
     document: {
@@ -829,7 +836,7 @@ test("답변 표시에서 새 대화로 가면 자세는 안내 그대로이고 
   assert.equal(answer[0], idle[0]);
 });
 
-test("졸업 체크: 남은 버튼으로 불러도 같은 규칙을 따르고, 요청 중에는 버튼이 잠겨 요청이 하나만 나간다", async () => {
+test("졸업 체크: 카드로 불러도 같은 규칙을 따르고, 요청 중에는 카드가 잠겨 요청이 하나만 나간다", async () => {
   const result = deferred();
   const page = loadAssistant({ routes: { [graduationPath]: [result.promise, refused(500)] } });
   await page.selectStudent();

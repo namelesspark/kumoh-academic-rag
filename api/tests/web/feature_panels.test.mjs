@@ -1,12 +1,21 @@
-// 서버·브라우저 없이 가상 화면과 가상 응답으로 패널 동작을 확인한다.
+// 서버·브라우저 없이 가상 화면과 가상 응답으로 첫 화면의 기능 카드와 패널 동작을 확인한다.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-const script = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
+const read = path => readFileSync(new URL(`../../app/chat_web/${path}`, import.meta.url), "utf8");
+const script = read("assets/chat.js");
+const html = read("index.html");
+const styles = read("assets/chat.css");
+// 카드 여섯 개의 순서는 index.html과 같다. 앞의 네 카드는 누르면 바로 그 기능을 부르고(패널이 없다),
+// 뒤의 두 카드(학사 일정·캠퍼스 안내)만 카드 목록 자리에 패널을 연다.
 const features = ["graduation", "biskit", "photo", "ask", "calendar", "campus"];
+const [GRADUATION, BISKIT, PHOTO, ASK, CALENDAR, CAMPUS] = features.keys();
+const actionCards = [GRADUATION, BISKIT, PHOTO, ASK];
+const panelCards = [CALENDAR, CAMPUS];
+const graduationPath = "/api/v1/graduation-demo?student_id=demo-d02";
 
 function deferred() {
   let resolve;
@@ -42,6 +51,9 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
     addEventListener(type, listener) { this.listeners.set(type, listener); }
     setAttribute(key, value) { this.attributes.set(key, String(value)); }
     removeAttribute(key) { this.attributes.delete(key); }
+    // chat.js는 펼침 표시를 패널을 가진 카드(aria-controls가 있는 카드)에만 적으므로 속성이 있는지 묻는다.
+    hasAttribute(key) { return this.attributes.has(key); }
+    getAttribute(key) { return this.attributes.has(key) ? this.attributes.get(key) : null; }
     querySelector(selector) { return this.parts.get(selector) ?? null; }
     querySelectorAll() { return []; }
     append(...nodes) { this.children.push(...nodes); }
@@ -53,14 +65,16 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
   }
   const elements = new Map();
   const cards = [];
-  const panels = [];
-  const actions = [];
+  // 패널은 학사 일정·캠퍼스 안내 카드에만 있다. 카드 번호로 찾는다.
+  const panels = new Map();
   if (!legacy) {
-    for (const feature of features) {
+    for (const [index, feature] of features.entries()) {
       const card = new Element();
       card.className = "card";
       card.type = "button";
       card.dataset.feature = feature;
+      cards.push(card);
+      if (!panelCards.includes(index)) continue;
       card.setAttribute("aria-controls", `panel-${feature}`);
       card.setAttribute("aria-expanded", "false");
       const panel = new Element();
@@ -73,14 +87,7 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
       panel.parts.get("[data-panel-title]").tabIndex = -1;
       panel.parts.set("[data-panel-close]", new Element());
       panel.parts.set("[data-panel-content]", new Element());
-      if (!["calendar", "campus"].includes(feature)) {
-        const start = new Element();
-        start.dataset.action = feature === "biskit" ? "graduation" : feature;
-        panel.parts.set("[data-action]", start);
-        actions.push(start);
-      }
-      cards.push(card);
-      panels.push(panel);
+      panels.set(index, panel);
     }
   }
   const document = {
@@ -96,7 +103,7 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
       return elements.get(selector);
     },
     querySelectorAll(selector) {
-      return ({ "[data-feature]": cards, "[data-panel]": panels, "[data-action]": actions })[selector] ?? [];
+      return ({ "[data-feature]": cards, "[data-panel]": [...panels.values()] })[selector] ?? [];
     },
     createElement: tag => { const node = new Element(); node.tagName = tag.toUpperCase(); return node; },
     createTextNode: value => value,
@@ -151,43 +158,185 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
       await setImmediate();
       get("#student-number").value = "20990002"; get("#student-password").value = "demo-d02-pass"; get("#login-form").listeners.get("submit")({ preventDefault() {} }); await setImmediate();
     },
-    cards, panels, actions, requests, response, responses, get, timers, body: document.body,
+    cards, requests, response, responses, get, timers, body: document.body,
     evaluate: code => runInNewContext(code, context),
-    content: index => panels[index].querySelector("[data-panel-content]"),
+    panel: index => panels.get(index),
+    content: index => panels.get(index).querySelector("[data-panel-content]"),
     finish: (body, index = requests.length - 1) => responses[index].resolve({ ok: true, json: async () => body }),
     tick: () => { const pending = [...timers.values()]; timers.clear(); pending.forEach(callback => callback()); },
     focus: () => focused,
     focusCalls,
     reduce: value => { calm = value; for (const listener of motionChanges) listener({ matches: value }); },
-    close: index => panels[index].querySelector("[data-panel-close]").click(),
-    start: index => panels[index].querySelector("[data-action]").click(),
+    close: index => panels.get(index).querySelector("[data-panel-close]").click(),
   };
 }
 
+// index가 null이면 카드 목록이 보이고 두 패널이 모두 닫힌 상태다. 숫자면 그 카드의 패널만 열린 상태다.
 function assertState(page, index) {
   assert.equal(page.get("#feature-cards").hidden, index !== null);
-  page.panels.forEach((panel, current) => assert.equal(panel.hidden, current !== index));
-  page.cards.forEach((card, current) => {
-    assert.equal(card.attributes.get("aria-expanded"), String(current === index));
-  });
+  for (const current of panelCards) {
+    assert.equal(page.panel(current).hidden, current !== index);
+    assert.equal(page.cards[current].attributes.get("aria-expanded"), String(current === index));
+  }
 }
 
-test("둘러보기의 졸업 체크·비교과 카드는 로그인으로 안내하고 공용 카드는 그대로 연다", () => {
-  for (const index of [0, 1]) {
-    const page = loadPage();
-    page.evaluate("selectedStudent = null");
+// 카드 여섯 개의 잠금 상태. 요청 중에는 바로 기능을 부르는 네 카드만 잠긴다.
+const locked = page => page.cards.map(card => card.disabled);
+const lockedActions = features.map((_, index) => actionCards.includes(index));
+const unlocked = features.map(() => false);
+
+// 패널을 연 뒤 그 패널의 조회를 빈 응답으로 끝낸다. 조회가 끝나야 요청 중 잠금이 풀려 다른 기능을 부를 수 있다.
+async function settlePanel(page, index) {
+  page.finish(index === CALENDAR ? { events: [] } : { places: [] });
+  await setImmediate();
+  assert.equal(page.evaluate("busy"), false);
+}
+
+test("index.html의 카드에는 아이콘과 이름만 있고, 시작 버튼만 있던 네 패널과 설명 글은 남아 있지 않다", () => {
+  // 주석은 빼고 요소만 본다.
+  const markup = html.replace(/<!--[\s\S]*?-->/g, "");
+  const removed = ["data-action", "card-text", "panel-text", ...actionCards.map(index => `panel-${features[index]}`)];
+  for (const gone of removed) assert.equal(markup.includes(gone), false, gone);
+
+  const cards = [...markup.matchAll(/<button type="button" class="card" data-feature="([a-z]+)"([^>]*)>([\s\S]*?)<\/button>/g)];
+  assert.deepEqual(cards.map(([, feature]) => feature), features);
+  for (const [index, [, feature, attributes, body]] of cards.entries()) {
+    // 카드 안에는 아이콘과 이름을 담은 제목 줄 하나만 있다.
+    assert.match(body.trim(), /^<span class="card-heading"><span class="feature-badge" aria-hidden="true"><svg\b[\s\S]*?<\/svg><\/span><span class="card-title">[^<]+<\/span><\/span>$/, feature);
+    // 패널을 여는 두 카드만 패널을 가리킨다. 바로 기능을 부르는 카드는 펼침 상태를 알리지 않는다.
+    assert.equal(attributes, panelCards.includes(index) ? ` aria-controls="panel-${feature}" aria-expanded="false"` : "", feature);
+  }
+
+  const panels = [...markup.matchAll(/<section class="feature-panel" id="panel-([a-z]+)" data-panel="([a-z]+)" aria-labelledby="panel-([a-z]+)-title" hidden>([\s\S]*?)<\/section>/g)];
+  assert.deepEqual(panels.map(([, ...names]) => names.slice(0, 3)), panelCards.map(index => Array(3).fill(features[index])));
+  assert.equal(markup.split("data-panel=").length - 1, panelCards.length);
+  for (const [, feature, , , body] of panels) {
+    // 패널에는 머리(제목·닫기)와 chat.js가 채우는 내용 칸만 있다. 설명 문단은 없다.
+    assert.doesNotMatch(body, /<p\b/, feature);
+    assert.match(body.trim(), /^<div class="panel-head">\s*<h4 class="panel-title" id="panel-[a-z]+-title" data-panel-title tabindex="-1">[\s\S]*?<\/h4>\s*<button type="button" class="panel-close" data-panel-close>닫기<\/button>\s*<\/div>\s*<div data-panel-content aria-live="polite"><\/div>$/, feature);
+  }
+
+  // 스타일과 스크립트에도 설명 글 규칙과 시작 버튼 찾기가 남아 있지 않다.
+  assert.doesNotMatch(styles, /\.card-text|\.panel-text/);
+  assert.doesNotMatch(script, /\[data-action\]|card-text|panel-text/);
+  for (const gone of ["졸업 체크 시작", "졸업 체크와 추천 보기", "질문 입력하기"]) {
+    assert.equal(script.includes(gone), false, gone);
+  }
+});
+
+// 로그인 화면의 「둘러보기」로 들어온 첫 화면. 학생이 정해지지 않았다.
+function browse(options) {
+  const page = loadPage(options);
+  page.get("#browse-main").click();
+  assert.equal(page.evaluate("selectedStudent"), null);
+  assert.equal(page.get("#main-screen").hidden, false);
+  return page;
+}
+const loginGuide = "이 기능은 로그인한 뒤 쓸 수 있어요";
+
+test("둘러보기의 졸업 체크·비교과 카드는 로그인으로 안내하고 나머지 카드는 그대로 동작한다", () => {
+  for (const index of [GRADUATION, BISKIT]) {
+    const page = browse();
     page.cards[index].click();
     assert.equal(page.get("#login-screen").hidden, false);
     assert.equal(page.get("#main-screen").hidden, true);
     assert.equal(page.requests.length, 0);
-    assert.match(page.get("#login-error").textContent, /로그인/);
+    assert.equal(page.get("#login-error").textContent, loginGuide);
+    assert.equal(page.focus(), page.get("#student-number"));
+    assertState(page, null);
+    assert.deepEqual(locked(page), unlocked);
   }
-  for (const index of [2, 3, 4, 5]) {
-    const page = loadPage();
-    page.evaluate("selectedStudent = null");
+  const photo = browse();
+  photo.cards[PHOTO].click();
+  assert.equal(photo.get("#photo-file").clicks, 1);
+  assert.equal(photo.focus(), photo.get("#photo-attach"));
+  const ask = browse();
+  ask.cards[ASK].click();
+  assert.equal(ask.focus(), ask.get("#question"));
+  for (const page of [photo, ask]) {
+    assert.equal(page.get("#main-screen").hidden, false);
+    assert.equal(page.get("#login-error").textContent, "");
+    assert.equal(page.requests.length, 0);
+  }
+  for (const index of panelCards) {
+    const page = browse();
     page.cards[index].click();
-    assert.equal(page.panels[index].hidden, false);
+    assertState(page, index);
+    assert.equal(page.get("#main-screen").hidden, false);
+    assert.equal(page.get("#login-error").textContent, "");
+    assert.equal(page.requests.length, 1);
   }
+});
+
+test("둘러보기에서 로그인 안내를 받은 뒤 로그인하면 같은 카드가 졸업 체크 요청을 보낸다", async () => {
+  for (const index of [GRADUATION, BISKIT]) {
+    const page = browse();
+    page.cards[index].click();
+    assert.equal(page.get("#main-screen").hidden, true);
+    assert.equal(page.requests.length, 0);
+    await page.selectStudent();
+    // 로그인 축하가 끝나면 첫 화면으로 돌아온다.
+    page.tick();
+    assert.equal(page.get("#main-screen").hidden, false);
+    assert.equal(page.get("#login-error").textContent, "");
+    page.cards[index].click();
+    assert.equal(page.get("#main-screen").hidden, false);
+    assert.deepEqual(page.requests.map(([url]) => url), [graduationPath]);
+  }
+});
+
+test("둘러보기에서는 다른 요청 중에도 졸업 체크·비교과 카드가 요청 없이 로그인으로 안내한다", () => {
+  for (const index of [GRADUATION, BISKIT]) {
+    const page = browse();
+    page.cards[CALENDAR].click();
+    assert.equal(page.evaluate("busy"), true);
+    page.cards[index].click();
+    assert.equal(page.get("#main-screen").hidden, true);
+    assert.equal(page.get("#login-error").textContent, loginGuide);
+    assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/academic-calendar/2027/1"]);
+  }
+});
+
+test("네 기능 카드는 패널과 화면 전환 없이 그 기능을 한 번씩 바로 부른다", async () => {
+  for (const index of [GRADUATION, BISKIT]) {
+    const queue = transitions();
+    const page = loadPage({ transition: queue.start });
+    page.cards[index].click();
+    assertState(page, null);
+    assert.equal(queue.pending.length, 0);
+    // 결과는 대화 영역에 나온다. 초점은 입력창으로 간다.
+    assert.equal(page.focus(), page.get("#question"));
+    assert.deepEqual(page.requests.map(([url]) => url), [graduationPath]);
+    assert.equal(page.get("#photo-file").clicks, 0);
+    assert.equal(page.get("#status").textContent, "졸업 체크 결과를 불러오는 중…");
+    page.response.resolve({ ok: false });
+    await setImmediate();
+    assert.equal(page.requests.length, 1);
+    assert.equal(page.get("#status").textContent, "");
+  }
+
+  const queue = transitions();
+  const photo = loadPage({ transition: queue.start });
+  photo.cards[PHOTO].click();
+  assertState(photo, null);
+  // 숨긴 파일 입력은 초점을 받지 못한다. 초점은 입력창 왼쪽의 클립 버튼에 둔다.
+  assert.equal(photo.focus(), photo.get("#photo-attach"));
+  // 파일 창은 한 번만 연다. 클립 버튼을 대신 눌러 여는 방식이 아니라 파일 입력을 바로 부른다.
+  assert.equal(photo.get("#photo-file").clicks, 1);
+  assert.equal(photo.get("#photo-attach").clicks, 0);
+
+  const ask = loadPage({ transition: queue.start });
+  ask.cards[ASK].click();
+  assertState(ask, null);
+  assert.equal(ask.focus(), ask.get("#question"));
+  assert.equal(ask.get("#photo-file").clicks, 0);
+
+  for (const page of [photo, ask]) {
+    assert.equal(page.requests.length, 0);
+    assert.equal(page.evaluate("busy"), false);
+    assert.equal(actionCards.some(index => page.cards[index].disabled), false);
+  }
+  assert.equal(queue.pending.length, 0);
 });
 
 function transitions() {
@@ -222,30 +371,31 @@ test("기존 화면에는 카드·패널·전환 API가 없어도 실행된다",
   assert.equal(page.focus(), page.get("#question"));
 });
 
-test("미지원 환경에서 여섯 카드의 열기·닫기와 초점 복귀가 바로 동작한다", () => {
-  const page = loadPage();
-  page.cards.forEach((card, index) => {
+test("미지원 환경에서 학사 일정·캠퍼스 안내 카드의 열기·닫기와 초점 복귀가 바로 동작한다", () => {
+  for (const index of panelCards) {
+    const page = loadPage();
+    const card = page.cards[index];
     card.click();
     assertState(page, index);
-    assert.equal(page.focus(), page.panels[index].querySelector("[data-panel-title]"));
+    assert.equal(page.focus(), page.panel(index).querySelector("[data-panel-title]"));
     page.close(index);
     assertState(page, null);
     assert.equal(page.focus(), card);
-  });
+  }
 });
 
 test("함수가 아닌 전환 속성은 호출하지 않는다", () => {
   const page = loadPage({ transition: {} });
-  page.cards[0].click();
-  assertState(page, 0);
+  page.cards[4].click();
+  assertState(page, 4);
 });
 
 test("닫은 카드의 떠오름 억제는 다음 포인터와 키보드 조작에서 해제한다", () => {
   const page = loadPage();
-  const card = page.cards[0];
+  const card = page.cards[4];
   for (const type of ["pointerleave", "pointerdown", "keydown"]) {
     card.click();
-    page.close(0);
+    page.close(4);
     assert.equal(card.attributes.has("data-restored"), true);
     card.listeners.get(type)({});
     assert.equal(card.attributes.has("data-restored"), false);
@@ -255,56 +405,59 @@ test("닫은 카드의 떠오름 억제는 다음 포인터와 키보드 조작�
 test("지원 환경에서 열고 닫는 동안 원래 카드에만 모핑 표시를 두고 완료하면 지운다", async () => {
   const queue = transitions();
   const page = loadPage({ transition: queue.start });
-  page.cards[0].click();
-  assert.equal(page.cards[0].attributes.has("data-morph"), true);
+  const others = () => page.cards.filter(card => card !== page.cards[4]).some(card => card.attributes.has("data-morph"));
+  page.cards[4].click();
+  assert.equal(page.cards[4].attributes.has("data-morph"), true);
+  assert.equal(others(), false);
   queue.pending[0].apply();
-  assertState(page, 0);
+  assertState(page, 4);
   queue.pending[0].finish();
   await setImmediate();
-  assert.equal(page.cards[0].attributes.has("data-morph"), false);
-  page.close(0);
-  assert.equal(page.cards[0].attributes.has("data-morph"), true);
+  assert.equal(page.cards[4].attributes.has("data-morph"), false);
+  page.close(4);
+  assert.equal(page.cards[4].attributes.has("data-morph"), true);
+  assert.equal(others(), false);
   queue.pending[1].apply();
   assertState(page, null);
-  assert.equal(page.focus(), page.cards[0]);
+  assert.equal(page.focus(), page.cards[4]);
   queue.pending[1].finish();
   await setImmediate();
-  assert.equal(page.cards[0].attributes.has("data-morph"), false);
+  assert.equal(page.cards[4].attributes.has("data-morph"), false);
 });
 
 test("전환 시작이 예외를 던져도 같은 상태 변경과 초점 이동을 한다", () => {
   const page = loadPage({ transition() { throw new Error("virtual unsupported transition"); } });
-  page.cards[2].click();
-  assertState(page, 2);
-  page.close(2);
+  page.cards[5].click();
+  assertState(page, 5);
+  page.close(5);
   assertState(page, null);
-  assert.equal(page.focus(), page.cards[2]);
-  assert.equal(page.cards[2].attributes.has("data-morph"), false);
+  assert.equal(page.focus(), page.cards[5]);
+  assert.equal(page.cards[5].attributes.has("data-morph"), false);
 });
 
 test("비동기 전환 실패에서도 패널을 열고 표시를 정리한다", async () => {
   const queue = transitions();
   const page = loadPage({ transition: queue.start });
-  page.cards[1].click();
+  page.cards[5].click();
   queue.pending[0].fail();
   await setImmediate();
-  assertState(page, 1);
-  assert.equal(page.focus(), page.panels[1].querySelector("[data-panel-title]"));
-  assert.equal(page.cards[1].attributes.has("data-morph"), false);
+  assertState(page, 5);
+  assert.equal(page.focus(), page.panel(5).querySelector("[data-panel-title]"));
+  assert.equal(page.cards[5].attributes.has("data-morph"), false);
 });
 
 test("사용 중 움직임 줄이기를 바꾸면 다음 열기와 닫기에서 바로 반영한다", async () => {
   const queue = transitions();
   const page = loadPage({ transition: queue.start, reduced: true });
-  page.cards[0].click();
-  assertState(page, 0);
-  page.close(0);
+  page.cards[4].click();
+  assertState(page, 4);
+  page.close(4);
   assert.equal(queue.pending.length, 0);
   page.reduce(false);
-  page.cards[0].click();
+  page.cards[4].click();
   queue.pending[0].apply();
   page.reduce(true);
-  page.close(0);
+  page.close(4);
   assertState(page, null);
   assert.equal(queue.pending.length, 1);
   queue.pending[0].finish();
@@ -315,22 +468,24 @@ test("사용 중 움직임 줄이기를 바꾸면 다음 열기와 닫기에서 
 test("연속 조작 뒤 이전 콜백과 완료가 도착해도 마지막 패널과 초점을 유지한다", async () => {
   const queue = transitions();
   const page = loadPage({ transition: queue.start });
-  page.cards[0].click();
-  page.cards[3].click();
+  page.cards[4].click();
+  page.cards[5].click();
   assert.equal(queue.pending[0].skipped, true);
   queue.pending[1].apply();
   queue.pending[0].apply();
   queue.pending[0].finish();
   await setImmediate();
-  assertState(page, 3);
-  assert.equal(page.cards[3].attributes.has("data-morph"), true);
-  page.close(3);
+  assertState(page, 5);
+  assert.equal(page.cards[5].attributes.has("data-morph"), true);
+  // 건너뛴 학사 일정은 조회하지 않는다. 마지막에 연 캠퍼스 안내만 조회한다.
+  assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/campus-guide"]);
+  page.close(5);
   queue.pending[2].apply();
   queue.pending[1].finish();
   queue.pending[2].finish();
   await setImmediate();
   assertState(page, null);
-  assert.equal(page.focus(), page.cards[3]);
+  assert.equal(page.focus(), page.cards[5]);
 });
 
 for (const legacyMotion of [false, true]) {
@@ -339,8 +494,8 @@ for (const legacyMotion of [false, true]) {
     test(`${listener}로 패널을 여닫는 중 동작 줄이기를 켜면 늦은 ${reject ? "거부" : "완료"}에도 화면과 초점을 한 번만 적용한다`, async () => {
       const queue = transitions();
       const page = loadPage({ transition: queue.start, legacyMotion });
-      const [card] = page.cards;
-      const title = page.panels[0].querySelector("[data-panel-title]");
+      const card = page.cards[5];
+      const title = page.panel(5).querySelector("[data-panel-title]");
       const initialFocus = page.focusCalls.slice();
       const assertApplied = (index, target, focusCalls) => {
         assertState(page, index);
@@ -372,16 +527,18 @@ for (const legacyMotion of [false, true]) {
       assertState(page, null);
 
       const openedFocus = [...initialFocus, title];
-      opening.onSkip = () => assertApplied(0, title, openedFocus);
+      opening.onSkip = () => assertApplied(5, title, openedFocus);
       page.reduce(true);
       assert.equal(opening.skipCount, 1);
-      assertApplied(0, title, openedFocus);
+      assertApplied(5, title, openedFocus);
+      // 건너뛰며 연 패널도 조회는 한 번만 한다.
+      assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/campus-guide"]);
 
       page.reduce(false);
-      page.close(0);
+      page.close(5);
       const closing = queue.pending[1];
       await settleLate(opening);
-      assertState(page, 0);
+      assertState(page, 5);
       assert.equal(page.focus(), title);
       assert.deepEqual(page.focusCalls, openedFocus);
       assert.equal(card.attributes.has("data-morph"), true);
@@ -402,6 +559,7 @@ for (const legacyMotion of [false, true]) {
       assert.equal(opening.skipCount, 1);
       assert.equal(closing.skipCount, 1);
       assert.equal(queue.pending.length, 2);
+      assert.equal(page.requests.length, 1);
       assert.equal(page.timers.size, 0);
     });
   }
@@ -442,42 +600,69 @@ for (const legacyMotion of [false, true]) {
 test("열기 콜백 전에 닫아도 원래 카드로 초점을 돌리고 늦은 열기를 무시한다", async () => {
   const queue = transitions();
   const page = loadPage({ transition: queue.start });
-  page.cards[2].click();
-  page.close(2);
+  page.cards[5].click();
+  page.close(5);
   queue.pending[1].apply();
   queue.pending[0].apply();
   queue.pending[1].finish();
   queue.pending[0].finish();
   await setImmediate();
   assertState(page, null);
-  assert.equal(page.focus(), page.cards[2]);
+  assert.equal(page.focus(), page.cards[5]);
+  // 열리지 않은 패널은 조회하지 않는다.
+  assert.equal(page.requests.length, 0);
 });
 
-test("전환 중 시작해도 사진 선택은 바로 실행하고 늦은 전환은 초점을 빼앗지 않는다", async () => {
+test("패널을 여는 전환 중에 기능 카드를 눌러도 기능은 바로 실행하고 늦은 전환은 패널과 초점을 되돌리지 않는다", async () => {
+  // 화면이 바뀌기 전(전환 콜백 전)에 누른 경우. 패널은 열린 적이 없어 조회도 하지 않는다.
+  for (const [index, target] of [[PHOTO, "#photo-attach"], [ASK, "#question"]]) {
+    const queue = transitions();
+    const page = loadPage({ transition: queue.start });
+    page.cards[CALENDAR].click();
+    page.cards[index].click();
+    assert.equal(queue.pending[0].skipped, true);
+    assert.equal(page.get("#photo-file").clicks, index === PHOTO ? 1 : 0);
+    queue.pending[0].apply();
+    queue.pending[0].finish();
+    await setImmediate();
+    assertState(page, null);
+    assert.equal(page.focus(), page.get(target));
+    assert.equal(page.cards[CALENDAR].attributes.has("data-morph"), false);
+    assert.equal(page.body.dataset.featureDirection, undefined);
+    assert.equal(queue.pending.length, 1);
+    assert.equal(page.requests.length, 0);
+  }
+
+  // 화면은 바뀌었고 전환이 아직 끝나지 않은 경우. 패널 조회가 끝난 뒤라 요청 중 잠금은 풀려 있다.
   const queue = transitions();
   const page = loadPage({ transition: queue.start });
-  page.cards[2].click();
+  page.cards[CALENDAR].click();
   queue.pending[0].apply();
-  page.start(2);
+  await settlePanel(page, CALENDAR);
+  assertState(page, CALENDAR);
+  page.cards[PHOTO].click();
   assert.equal(page.get("#photo-file").clicks, 1);
+  assertState(page, null);
   queue.pending[0].finish();
   await setImmediate();
   assertState(page, null);
   // 숨긴 파일 입력은 초점을 받지 못한다. 초점은 입력창 왼쪽의 클립 버튼에 남는다.
   assert.equal(page.focus(), page.get("#photo-attach"));
+  assert.equal(queue.pending.length, 1);
+  assert.equal(page.requests.length, 1);
 });
 
 test("닫기를 연달아 누르거나 Escape를 반복해도 닫기 전환과 원 카드 초점을 유지한다", async () => {
   for (const escape of [false, true]) {
     const queue = transitions();
     const page = loadPage({ transition: queue.start });
-    page.cards[1].click();
+    page.cards[5].click();
     queue.pending[0].apply();
     queue.pending[0].finish();
     await setImmediate();
     const close = () => {
-      if (escape) page.panels[1].listeners.get("keydown")({ key: "Escape", preventDefault() {} });
-      else page.close(1);
+      if (escape) page.panel(5).listeners.get("keydown")({ key: "Escape", preventDefault() {} });
+      else page.close(5);
     };
     close();
     close();
@@ -486,7 +671,7 @@ test("닫기를 연달아 누르거나 Escape를 반복해도 닫기 전환과 �
     queue.pending[1].finish();
     await setImmediate();
     assertState(page, null);
-    assert.equal(page.focus(), page.cards[1]);
+    assert.equal(page.focus(), page.cards[5]);
   }
 });
 
@@ -494,9 +679,9 @@ test("패널 안 Escape만 닫으며 다른 키와 숨은 패널의 Escape는 �
   const page = loadPage();
   page.cards[4].click();
   let prevented = 0;
-  const key = (index, value) => page.panels[index].listeners.get("keydown")({ key: value, preventDefault() { prevented++; } });
+  const key = (index, value) => page.panel(index).listeners.get("keydown")({ key: value, preventDefault() { prevented++; } });
   key(4, "Enter");
-  key(0, "Escape");
+  key(5, "Escape");
   assertState(page, 4);
   key(4, "Escape");
   assertState(page, null);
@@ -504,20 +689,34 @@ test("패널 안 Escape만 닫으며 다른 키와 숨은 패널의 Escape는 �
   assert.equal(page.focus(), page.cards[4]);
 });
 
-test("질문과 사진 시작은 패널을 닫고 실행 대상으로 초점을 옮기며 사진 선택을 즉시 호출한다", () => {
-  const page = loadPage();
-  page.cards[3].click();
-  page.start(3);
-  assertState(page, null);
-  assert.equal(page.focus(), page.get("#question"));
-  page.cards[2].click();
-  page.start(2);
-  assertState(page, null);
-  assert.equal(page.focus(), page.get("#photo-attach"));
-  // 파일 창은 한 번만 연다. 클립 버튼을 대신 눌러 여는 방식이 아니라 파일 입력을 바로 부른다.
-  assert.equal(page.get("#photo-file").clicks, 1);
-  assert.equal(page.get("#photo-attach").clicks, 0);
-  assert.equal(page.requests.length, 0);
+test("열린 패널은 기능 카드를 누르면 전환 없이 닫히고 초점은 그 기능이 정한 곳으로 간다", async () => {
+  // 패널이 열려 카드 목록이 숨은 동안에는 + 메뉴(quick-actions.js)가 같은 카드를 대신 누른다.
+  for (const opened of panelCards) {
+    for (const [index, target] of [[GRADUATION, "#question"], [BISKIT, "#question"], [PHOTO, "#photo-attach"], [ASK, "#question"]]) {
+      const queue = transitions();
+      const page = loadPage({ transition: queue.start });
+      page.cards[opened].click();
+      queue.pending[0].apply();
+      queue.pending[0].finish();
+      await settlePanel(page, opened);
+      assertState(page, opened);
+      assert.equal(page.focus(), page.panel(opened).querySelector("[data-panel-title]"));
+
+      page.cards[index].click();
+      assertState(page, null);
+      // 닫을 때는 전환을 새로 시작하지 않고, 닫힌 카드로 초점을 돌리지도 않는다.
+      assert.equal(queue.pending.length, 1);
+      assert.equal(page.focus(), page.get(target));
+      assert.equal(page.focusCalls.includes(page.cards[opened]), false);
+      assert.equal(page.cards[opened].attributes.has("data-morph"), false);
+      assert.equal(page.body.dataset.featureDirection, undefined);
+      // 기능은 한 번만 부른다. 닫힌 패널의 조회 뒤에 졸업 체크 요청 하나만 더 나간다.
+      const graduation = [GRADUATION, BISKIT].includes(index);
+      assert.deepEqual(page.requests.slice(1).map(([url]) => url), graduation ? [graduationPath] : []);
+      assert.equal(page.get("#photo-file").clicks, index === PHOTO ? 1 : 0);
+      assert.equal(page.get("#photo-attach").clicks, 0);
+    }
+  }
 });
 
 const petLine = page => page.get("#pet-line").textContent;
@@ -553,36 +752,113 @@ test("클립 버튼은 파일 창을 한 번 열고, 요청 중에는 파일 입
   assert.equal(file.clicks, 2);
 });
 
-test("졸업 체크와 추천 시작은 같은 요청을 한 번 보내고 요청 중 모든 시작 버튼을 잠근다", async () => {
-  for (const index of [0, 1]) {
+test("졸업 체크·비교과 추천 카드는 같은 요청을 한 번 보내고, 요청 중에는 네 기능 카드를 잠갔다가 끝나면 푼다", async () => {
+  for (const index of [GRADUATION, BISKIT]) {
     const page = loadPage();
     await page.selectStudent();
+    assert.deepEqual(locked(page), unlocked);
     page.cards[index].click();
-    page.start(index);
     assertState(page, null);
     assert.equal(page.focus(), page.get("#question"));
-    assert.equal(page.requests.length, 1);
-    assert.equal(page.requests[0][0], "/api/v1/graduation-demo?student_id=demo-d02");
-    assert.equal(page.actions.every(action => action.disabled), true);
-    page.start(index);
-    page.start(2);
+    assert.deepEqual(page.requests.map(([url]) => url), [graduationPath]);
+    // 패널을 여는 두 카드는 잠그지 않는다. 요청 중에 열면 패널 안에서 다시 시도를 안내한다.
+    assert.deepEqual(locked(page), lockedActions);
+
+    // 가짜 버튼은 잠겨도 눌린다. 잠금 표시와 별개로 동작도 막혀 있어야 한다.
+    const focusCalls = page.focusCalls.length;
+    for (const action of actionCards) page.cards[action].click();
     assert.equal(page.requests.length, 1);
     assert.equal(page.get("#photo-file").clicks, 0);
+    assert.equal(page.focusCalls.length, focusCalls);
+    assertState(page, null);
+
     page.response.resolve({ ok: false });
     await setImmediate();
-    assert.equal(page.actions.every(action => !action.disabled), true);
+    assert.deepEqual(locked(page), unlocked);
+    // 풀린 뒤에는 다시 눌린다.
+    page.cards[PHOTO].click();
+    assert.equal(page.get("#photo-file").clicks, 1);
+    page.cards[index].click();
+    assert.deepEqual(page.requests.map(([url]) => url), [graduationPath, graduationPath]);
+    assert.deepEqual(locked(page), lockedActions);
   }
 });
 
-test("패널을 연 채 질문을 보낸 뒤 새 대화로 돌아오면 카드 목록을 복원한다", async () => {
+test("패널이 안내를 불러오는 동안에도 네 기능 카드를 잠그고, 눌러도 패널을 닫거나 기능을 부르지 않는다", async () => {
+  for (const index of panelCards) {
+    const page = loadPage();
+    page.cards[index].click();
+    assert.equal(page.evaluate("busy"), true);
+    assert.deepEqual(locked(page), lockedActions);
+
+    const focused = page.focus();
+    for (const action of actionCards) page.cards[action].click();
+    assertState(page, index);
+    assert.equal(page.focus(), focused);
+    assert.equal(page.requests.length, 1);
+    assert.equal(page.get("#photo-file").clicks, 0);
+
+    await settlePanel(page, index);
+    assert.deepEqual(locked(page), unlocked);
+    page.cards[ASK].click();
+    assertState(page, null);
+    assert.equal(page.focus(), page.get("#question"));
+  }
+});
+
+test("패널 조회가 실패하거나 패널을 닫은 뒤 늦게 끝나도 기능 카드의 잠금은 풀린다", async () => {
+  for (const index of panelCards) {
+    const failed = loadPage();
+    failed.cards[index].click();
+    assert.deepEqual(locked(failed), lockedActions);
+    failed.response.reject(new Error("fictional network failure"));
+    await setImmediate();
+    assert.deepEqual(locked(failed), unlocked);
+
+    const closed = loadPage();
+    closed.cards[index].click();
+    closed.close(index);
+    // 패널은 닫혔지만 보낸 조회는 아직 끝나지 않았다.
+    assertState(closed, null);
+    assert.deepEqual(locked(closed), lockedActions);
+    closed.cards[PHOTO].click();
+    assert.equal(closed.get("#photo-file").clicks, 0);
+    await settlePanel(closed, index);
+    assert.deepEqual(locked(closed), unlocked);
+    closed.cards[PHOTO].click();
+    assert.equal(closed.get("#photo-file").clicks, 1);
+  }
+});
+
+test("질문에 답하는 동안에는 그 대화만 잠겨 기능 카드는 잠기지 않는다", async () => {
   const page = loadPage();
-  page.cards[3].click();
-  page.get("#question").value = "가상 규정 질문";
-  page.get("#composer").listeners.get("submit")({ preventDefault() {} });
+  submitQuestion(page);
+  assert.equal(page.evaluate("activeConversation.pending"), true);
+  assert.equal(page.evaluate("busy"), false);
+  assert.deepEqual(locked(page), unlocked);
+  // 졸업 체크는 첫 화면의 기능이다. 채팅 화면에서 답을 기다리는 동안 잠기지 않은 카드가 눌려도 졸업 체크 요청은 나가지 않는다.
+  page.cards[GRADUATION].click();
+  page.cards[BISKIT].click();
   assert.equal(page.requests.length, 1);
   page.response.resolve({ ok: false });
   await setImmediate();
   page.responses[1].resolve({ ok: false });
+  await setImmediate();
+  assert.deepEqual(page.requests.map(([url]) => url).filter(url => url === graduationPath), []);
+  assert.deepEqual(locked(page), unlocked);
+});
+
+test("패널을 연 채 질문을 보낸 뒤 새 대화로 돌아오면 카드 목록을 복원한다", async () => {
+  const page = loadPage();
+  page.cards[4].click();
+  // 패널의 조회가 끝나야 질문을 보낼 수 있다.
+  await settlePanel(page, 4);
+  page.get("#question").value = "가상 규정 질문";
+  page.get("#composer").listeners.get("submit")({ preventDefault() {} });
+  assert.equal(page.requests.length, 2);
+  page.responses[1].resolve({ ok: false });
+  await setImmediate();
+  page.responses[2].resolve({ ok: false });
   await setImmediate();
   page.get("#reset").click();
   assertState(page, null);
@@ -725,11 +1001,12 @@ test("연결 실패와 본문 해석 실패는 패널 안에서 다시 시도할
 test("다른 요청 중 연 패널은 새 요청과 펫 변경 없이 다시 시도를 보여 준다", async () => {
   const page = loadPage();
   await page.selectStudent();
+  // 졸업 체크 카드는 패널 없이 바로 요청을 보낸다.
   page.cards[0].click();
-  page.start(0);
-  assert.equal(page.requests[0][0], "/api/v1/graduation-demo?student_id=demo-d02");
+  assert.equal(page.requests[0][0], graduationPath);
   assert.equal(page.evaluate("busy"), true);
   page.cards[4].click();
+  assertState(page, 4);
   assert.equal(page.requests.length, 1);
   assert.equal(petState(page), "searching");
   assert.ok(retryButton(page));
@@ -749,7 +1026,8 @@ test("닫거나 다른 패널로 옮긴 뒤 도착한 응답은 내용을 무시
     const page = loadPage();
     page.cards[4].click();
     if (close) page.close(4);
-    else page.cards[3].click();
+    else page.cards[5].click();
+    assertState(page, close ? null : 5);
     const before = text(page.content(4));
     page.finish({ events: [calendarEvent("가상 늦은 일정", "2027-02-11")] });
     await setImmediate();
@@ -757,10 +1035,15 @@ test("닫거나 다른 패널로 옮긴 뒤 도착한 응답은 내용을 무시
     assert.equal(petState(page), "idle");
     assert.equal(page.get("#pet-dots").hidden, true);
     assert.equal(page.evaluate("busy"), false);
+    if (close) continue;
+    // 옮겨 간 캠퍼스 안내는 앞선 조회가 끝나기 전에 열려 새 요청 없이 다시 시도를 보여 준다. 끝난 뒤에 누르면 조회한다.
+    assert.equal(page.requests.length, 1);
+    descendants(page.content(5)).find(node => node.textContent === "다시 시도").click();
+    assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/academic-calendar/2027/1", "/api/v1/campus-guide"]);
   }
 });
 
-test("일정·장소의 축하 중 닫거나 다른 패널로 옮겨도 답변 표시로 넘어간다", async () => {
+test("일정·장소의 축하 중 닫거나 기능 카드를 눌러도 답변 표시로 넘어간다", async () => {
   for (const index of [4, 5]) {
     for (const close of [true, false]) {
       const page = loadPage();
@@ -769,7 +1052,8 @@ test("일정·장소의 축하 중 닫거나 다른 패널로 옮겨도 답변 �
       await setImmediate();
       assert.equal(petState(page), "found");
       if (close) page.close(index);
-      else page.cards[3].click();
+      else page.cards[ASK].click();
+      assertState(page, null);
       page.tick();
       assert.equal(petState(page), "answer");
       assert.equal(page.get("#pet-dots").hidden, true);
@@ -852,17 +1136,22 @@ test("출처는 안전한 주소와 날짜 확인일을 함께 갖출 때만 링
   assert.equal(descendants(content).filter(node => node.attributes.has("href")).length, 1);
   assert.match(text(content), /가상 위험 주소/);
   assert.match(text(content), /가상 확인일 없음/);
-  assert.match(text(content), /공식 페이지에서 다시 확인/);
+  // 출처 칸에는 출처 줄만 있다. 출처 아래에 붙던 안내 글은 없다.
+  const boxes = descendants(content).filter(node => node.className === "sources");
+  assert.equal(boxes.length, 1);
+  assert.deepEqual(boxes[0].children.map(line => text(line).match(/가상 [^(·]+/)?.[0].trim()), ["가상 안내 출처", "가상 위험 주소", "가상 확인일 없음"]);
+  assert.doesNotMatch(text(content), /다시 확인/);
 });
 
 test("전환 콜백 전에 새 대화를 눌러도 늦은 전환이 패널을 다시 열지 않는다", async () => {
   const queue = transitions();
   const page = loadPage({ transition: queue.start });
-  page.cards[0].click();
+  page.cards[4].click();
   page.get("#reset").click();
   queue.pending[0].apply();
   queue.pending[0].finish();
   await setImmediate();
   assertState(page, null);
   assert.equal(page.focus(), page.get("#question"));
+  assert.equal(page.requests.length, 0);
 });

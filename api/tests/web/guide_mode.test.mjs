@@ -11,7 +11,7 @@ const styles = readFileSync(new URL("../../app/chat_web/assets/chat.css", import
 
 const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 // 넓은 첫 화면(1280×800)에서 보이는 요소의 자리. 머리글의 대화 목록 버튼(#conversation-toggle)은 좁은 채팅 화면에만 있다.
-// 빠른 실행의 + 버튼(.quick-toggle)은 다른 스크립트가 만들므로 기본 화면에서는 뺐다. + 버튼이 있는 화면은 따로 본다.
+// + 메뉴의 + 버튼(.quick-toggle)은 다른 스크립트(quick-actions.js)가 만들므로 기본 화면에서는 뺐다. + 버튼이 있는 화면은 따로 본다.
 // 지난 대화 서랍의 손잡이(#conversation-edge)는 넓은 화면의 첫 화면과 채팅 화면 모두에 있다. 단계 번호를 세는 기본 화면에서는
 // + 버튼처럼 뺐고, 손잡이가 있는 화면은 「지금 화면에 보이지 않는 요소의 단계는 건너뛴다」에서 따로 본다.
 const homeBoxes = {
@@ -224,25 +224,43 @@ test("지금 화면에 보이지 않는 요소의 단계는 건너뛴다", () =>
   assert.deepEqual(none.siblings.map(node => node.inert), [false, false, true]);
 });
 
-test("+ 버튼이 있으면 빠른 실행 단계가 생기고 좁은 화면의 사진 단계는 + 버튼을 가리킨다", () => {
-  // 넓은 화면: + 버튼과 클립·펜 버튼이 모두 줄에 있다.
-  const wide = page({ boxes: { ...homeBoxes, ".quick-toggle": box(308, 209, 44, 44) } });
-  assert.deepEqual(walk(wide), [homeTitles[0], "빠른 실행", ...homeTitles.slice(1)]);
+test("+ 버튼이 있으면 첨부·바로가기 단계가 생기고, 줄에서 숨은 클립·펜 버튼의 단계는 + 버튼을 가리킨다", () => {
+  // + 메뉴가 켜진 줄에서는 화면 폭과 상관없이 클립·펜 버튼이 줄에서 숨는다(quick-actions.css). 두 버튼의 단계는 건너뛰지 않고 + 버튼을 가리키며 그대로 나온다.
+  const quickStyles = readFileSync(new URL("../../app/chat_web/assets/quick-actions.css", import.meta.url), "utf8").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(quickStyles, /\n\.composer-row\[data-quick-actions\] > #photo-attach, \.composer-row\[data-quick-actions\] > #handwriting-button \{ display: none; \}\n/);
+  assert.doesNotMatch(quickStyles, /@media[^{]*(?:max|min)-width/);
+  const { "#photo-attach": clip, "#handwriting-button": pen, ...rest } = homeBoxes;
+  const wide = page({ boxes: { ...rest, ".quick-toggle": box(308, 209, 44, 44) } });
+  assert.deepEqual(walk(wide), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1)]);
   wide.button.click();
   wide.next();
-  assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["2 / 9", "빠른 실행", "300px"]);
-  assert.match(wide.text(), /^\+ 버튼을 누르면 사진 질문, 손글씨 입력/);
+  assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["2 / 9", "첨부·바로가기", "300px"]);
+  // 설명은 + 메뉴에 실제로 있는 다섯 가지를 그 순서대로 적는다. 예전 이름(빠른 실행)과 예전 항목(사진 질문, BISKIT)은 쓰지 않는다.
+  assert.equal(wide.text(), "+ 버튼을 누르면 사진 첨부, 손글씨 입력, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.");
+  assert.equal(wide.steps.some(step => /빠른 실행|사진 질문|BISKIT을/.test(step.title + step.text)), false);
   wide.next();
-  assert.deepEqual([wide.title(), wide.vars()["--guide-spot-left"]], ["사진으로 묻기", "344px"], "클립 버튼이 보이면 클립 버튼을 가리킨다");
-  // 좁은 화면: 클립·펜 버튼이 링 안으로 들어가 줄에서 숨는다. 사진·개인정보 안내는 + 버튼을 가리키며 그대로 나온다.
-  const { "#photo-attach": clip, "#handwriting-button": pen, ...rest } = homeBoxes;
+  assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["3 / 9", "사진으로 묻기", "300px"], "클립 버튼이 숨어 있으면 + 버튼을 가리킨다");
+  assert.match(wide.text(), /개인정보가 찍힌 사진은 올리지 마세요/);
+  wide.next();
+  assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["4 / 9", "손글씨로 입력", "300px"], "펜 버튼이 숨어 있으면 + 버튼을 가리킨다");
+  assert.match(wide.text(), /^펜이나 손가락으로 쓰고 넣기를 누르면/);
+  // 좁은 화면도 같다. 손글씨 단계를 건너뛰지 않는다.
   const narrow = page({ boxes: { ...rest, ".quick-toggle": box(20, 209, 44, 44) }, width: 390, height: 844, card: [366, 240] });
-  assert.deepEqual(walk(narrow), ["질문 입력", "빠른 실행", "사진으로 묻기", "답변 모드", "기능 바로가기", "화면 설정", "새 대화·사용법·로그인", "교내 주요 사이트"]);
+  assert.deepEqual(walk(narrow), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1)]);
   narrow.button.click();
   narrow.next();
   narrow.next();
-  assert.deepEqual([narrow.step(), narrow.title(), narrow.vars()["--guide-spot-left"]], ["3 / 8", "사진으로 묻기", "12px"]);
+  assert.deepEqual([narrow.step(), narrow.title(), narrow.vars()["--guide-spot-left"]], ["3 / 9", "사진으로 묻기", "12px"]);
   assert.match(narrow.text(), /개인정보가 찍힌 사진은 올리지 마세요/);
+  narrow.next();
+  assert.deepEqual([narrow.step(), narrow.title(), narrow.vars()["--guide-spot-left"]], ["4 / 9", "손글씨로 입력", "12px"]);
+  // + 메뉴 스크립트가 돌지 않아 + 버튼이 없는 줄에서는 클립·펜 버튼이 그대로 보인다. 그때는 두 단계가 그 버튼을 가리킨다(후보의 첫째).
+  const plain = page();
+  plain.button.click();
+  plain.next();
+  assert.deepEqual([plain.step(), plain.title(), plain.vars()["--guide-spot-left"]], ["2 / 8", "사진으로 묻기", "344px"]);
+  plain.next();
+  assert.deepEqual([plain.step(), plain.title(), plain.vars()["--guide-spot-left"]], ["3 / 8", "손글씨로 입력", "396px"]);
 });
 
 test("카드는 자리 아래가 모자라면 위에 놓고 화면 밖으로 나가지 않는다", () => {
@@ -363,7 +381,13 @@ test("버튼 이름과 열려 있는 단계의 글은 언어를 따라 바뀐다
 
 test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전에 모두 있다", () => {
   const app = page();
-  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "빠른 실행", ...homeTitles.slice(1, 5), "지난 대화", "지난 대화", ...homeTitles.slice(5)]);
+  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1, 5), "지난 대화", "지난 대화", ...homeTitles.slice(5)]);
+  // + 버튼 단계는 + 버튼만 가리키고, 사진·손글씨 단계는 클립·펜 버튼이 줄에서 숨으면 + 버튼으로 물러난다.
+  const targets = title => [...app.steps.find(step => step.title === title).target];
+  assert.deepEqual(["첨부·바로가기", "사진으로 묻기", "손글씨로 입력"].map(targets), [[".quick-toggle"], ["#photo-attach", ".quick-toggle"], ["#handwriting-button", ".quick-toggle"]]);
+  // 기능 카드 단계: 카드를 누르면 그 기능이 열린다고만 적는다(네 카드는 바로 기능을 부르고, 두 카드만 그 자리에 패널을 편다).
+  assert.equal(app.steps.find(step => step.title === "기능 바로가기").text, "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요.");
+  assert.doesNotMatch(script, /그 자리에 기능이 펼쳐져요|"빠른 실행"/);
   // 지난 대화 단계는 둘이다. 넓은 화면의 손잡이와 좁은 채팅 화면의 대화 목록 버튼을 따로 가리키고, 한 화면에는 둘 중 하나만 보인다.
   assert.deepEqual([...app.steps].filter(step => step.title === "지난 대화").map(step => [...step.target]), [["#conversation-edge"], ["#conversation-toggle"]]);
   for (const step of app.steps) assert.ok(Array.isArray(step.target) && step.target.length > 0, step.title);

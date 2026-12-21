@@ -81,6 +81,10 @@ class FakeElement {
     this.attributes.set(name, String(value));
   }
 
+  removeAttribute(name) {
+    this.attributes.delete(name);
+  }
+
   querySelectorAll(selector) {
     if (!selector.startsWith(".")) return [];
     const name = selector.slice(1);
@@ -115,9 +119,13 @@ function text(node) {
 
 function loadChat(fetch, language = "ko") {
   const elements = new Map();
-  // 예전 안내 상자의 버튼은 없어졌다(#61). 첫 화면에 남은 「내 졸업 체크 보기」 버튼으로 같은 동작을 확인한다.
-  const button = new FakeElement("button");
-  button.dataset = { action: "graduation" };
+  // 첫 화면의 졸업 체크 카드와 비교과 추천 카드. 시작 버튼만 있던 패널은 없어졌고, 카드를 누르면 바로 졸업 체크를 부른다.
+  // 두 카드는 같은 요청을 보낸다(추천 프로그램은 졸업 체크 결과 아래에 나온다).
+  const [card, biskit] = ["graduation", "biskit"].map(feature => {
+    const node = new FakeElement("button");
+    node.dataset = { feature };
+    return node;
+  });
   runInNewContext(script, {
     document: {
       addEventListener() {},
@@ -128,7 +136,7 @@ function loadChat(fetch, language = "ko") {
         }
         return elements.get(selector);
       },
-      querySelectorAll: selector => (selector === "[data-action]" ? [button] : []),
+      querySelectorAll: selector => (selector === "[data-feature]" ? [card, biskit] : []),
       createElement: tag => new FakeElement(tag),
       createTextNode: value => value,
     },
@@ -151,7 +159,8 @@ function loadChat(fetch, language = "ko") {
     studentList: elements.get("#demo-student-list"), loginForm: elements.get("#login-form"), studentNumber: elements.get("#student-number"), studentPassword: elements.get("#student-password"),
     transcript: elements.get("#transcript"),
     empty: elements.get("#empty"),
-    button,
+    card,
+    biskit,
     reset: elements.get("#reset"),
     composer: elements.get("#composer"),
     input: elements.get("#question"),
@@ -173,9 +182,10 @@ async function selectStudent(page) {
   page.selected = true;
 }
 
-async function pressCheck(page) {
+// 졸업 체크 카드를 누른다. 비교과 추천 카드로 같은 흐름을 볼 때는 그 카드를 넘긴다.
+async function pressCheck(page, card = page.card) {
   await selectStudent(page);
-  click(page.button);
+  click(card);
   await setImmediate();
 }
 
@@ -314,7 +324,7 @@ const threeItems = {
   ],
 };
 
-test("버튼 한 번에 요청 한 번을 보내고, 이슈의 예시 응답을 상위 행과 세부 행으로 그린다", async () => {
+test("졸업 체크 카드를 한 번 누르면 요청 한 번을 보내고, 이슈의 예시 응답을 상위 행과 세부 행으로 그린다", async () => {
   const requests = [];
   const page = loadChat(serving(issueExample, requests));
   await pressCheck(page);
@@ -351,7 +361,7 @@ test("버튼 한 번에 요청 한 번을 보내고, 이슈의 예시 응답을 
   assert.equal(link.target, "_blank");
   assert.equal(link.rel, "noopener noreferrer");
   assert.equal(text(link), "공식 근거 보기 (전공 근거, 새 탭에서 열림)");
-  assert.equal(page.button.disabled, false);
+  assert.equal(page.card.disabled, false);
   assert.equal(page.status.textContent, "");
 });
 
@@ -470,7 +480,7 @@ test("서버가 오류 응답을 주면 표 대신 오류 문구를 보여 주�
   await pressCheck(page);
 
   assertErrorInsteadOfTable(page);
-  assert.equal(page.button.disabled, false);
+  assert.equal(page.card.disabled, false);
 
   ok = true;
   const [retry] = page.transcript.querySelectorAll(".retry");
@@ -489,7 +499,7 @@ test("서버에 연결하지 못하면 표 대신 오류 문구를 보여 준다
   await pressCheck(page);
 
   assertErrorInsteadOfTable(page);
-  assert.equal(page.button.disabled, false);
+  assert.equal(page.card.disabled, false);
 });
 
 for (const [label, payload] of [
@@ -513,36 +523,48 @@ test("질문 요청의 잠금은 졸업 체크의 별도 잠금과 분리한다"
   await selectStudent(page);
   page.input.value = "가상 질문";
   page.composer.listeners.get("submit")({ preventDefault() {} });
-  assert.notEqual(page.button.disabled, true);
+  assert.notEqual(page.card.disabled, true);
+  assert.notEqual(page.biskit.disabled, true);
   await setImmediate();
   answer({ ok: true, json: async () => ({ session_id: "fictional-session", answered: false }) });
   await setImmediate();
+  assert.notEqual(page.card.disabled, true);
+  assert.notEqual(page.biskit.disabled, true);
 });
 
-test("결과를 기다리는 동안 다시 눌러도 요청은 한 번이고, 질문도 보내지 않는다", async () => {
-  const requests = [];
-  let respond;
-  const page = loadChat(path => {
-    requests.push(path);
-    return new Promise(resolve => { respond = resolve; });
+for (const [label, pick] of [["졸업 체크 카드", page => page.card], ["비교과 추천 카드", page => page.biskit]]) {
+  test(`${label}로 부른 결과를 기다리는 동안 두 카드가 잠기고, 다시 눌러도 요청은 한 번이며 질문도 보내지 않는다`, async () => {
+    const requests = [];
+    let respond;
+    const page = loadChat(path => {
+      requests.push(path);
+      return new Promise(resolve => { respond = resolve; });
+    });
+
+    await selectStudent(page);
+    click(pick(page));
+    assert.equal(page.card.disabled, true);
+    assert.equal(page.biskit.disabled, true);
+    assert.equal(page.reset.disabled, true);
+    assert.equal(page.status.textContent, "졸업 체크 결과를 불러오는 중…");
+    // 가짜 카드는 잠겨도 눌린다. 잠금 표시와 별개로 동작도 막혀 있어야 한다.
+    click(page.card);
+    click(page.biskit);
+    page.input.value = "가상 질문";
+    page.composer.listeners.get("submit")({ preventDefault() {} });
+    click(page.reset);
+    await setImmediate();
+    assert.deepEqual(requests, ["/api/v1/graduation-demo?student_id=demo-d02"]);
+
+    respond({ ok: true, json: async () => threeItems });
+    await setImmediate();
+    assert.equal(readRows(page).length, 9);
+    assert.equal(page.card.disabled, false);
+    assert.equal(page.biskit.disabled, false);
+    assert.equal(page.reset.disabled, false);
+    assert.equal(page.status.textContent, "");
   });
-
-  await selectStudent(page);
-  click(page.button);
-  assert.equal(page.button.disabled, true);
-  assert.equal(page.reset.disabled, true);
-  assert.equal(page.status.textContent, "졸업 체크 결과를 불러오는 중…");
-  click(page.button);
-  page.input.value = "가상 질문";
-  page.composer.listeners.get("submit")({ preventDefault() {} });
-  click(page.reset);
-  await setImmediate();
-  assert.deepEqual(requests, ["/api/v1/graduation-demo?student_id=demo-d02"]);
-
-  respond({ ok: true, json: async () => threeItems });
-  await setImmediate();
-  assert.equal(readRows(page).length, 9);
-});
+}
 
 test("다시 누르면 이전 결과 표를 새 표로 바꾼다", async () => {
   const requests = [];
@@ -640,7 +662,42 @@ function assertTableWithoutBiskit(page) {
   ]);
 }
 
-test("버튼 한 번에 요청 한 번으로 D02의 졸업 표와 추천 카드가 함께 나온다", async () => {
+test("비교과 추천 카드도 졸업 체크 카드와 같은 요청 한 번으로 같은 졸업 표와 추천 카드를 보여 준다", async () => {
+  const shownBy = async pick => {
+    const requests = [];
+    const page = loadChat(serving(d02(recommending(d02Programs)), requests));
+    await pressCheck(page, pick(page));
+    assert.deepEqual(requests, [["/api/v1/graduation-demo?student_id=demo-d02", "GET"]]);
+    const biskit = readBiskit(page);
+    return {
+      rows: readRows(page).map(row => [row.kind, row.label, row.status, row.amount, row.note]),
+      heading: biskit.heading,
+      programs: biskit.cards.map(card => [card.title, card.when]),
+      turns: page.transcript.querySelectorAll(".turn").length,
+      question: text(page.transcript.querySelectorAll(".question")[0]),
+    };
+  };
+  const viaBiskit = await shownBy(page => page.biskit);
+  assert.deepEqual(viaBiskit, await shownBy(page => page.card));
+  assert.equal(viaBiskit.rows.length, 3);
+  assert.equal(viaBiskit.heading, "내 BISKIT 480/500점 · 20점 부족");
+  assert.equal(viaBiskit.programs.length, 3);
+  assert.equal(viaBiskit.turns, 1);
+});
+
+test("두 카드를 번갈아 눌러도 결과는 하나만 남고 요청은 누른 만큼만 나간다", async () => {
+  const requests = [];
+  const page = loadChat(serving(d02(recommending(d02Programs)), requests));
+  await pressCheck(page);
+  await pressCheck(page, page.biskit);
+
+  assert.equal(requests.length, 2);
+  assert.equal(page.transcript.children.length, 1);
+  assert.equal(readBiskit(page).cards.length, 3);
+  assert.equal(readRows(page).length, 3);
+});
+
+test("졸업 체크 카드를 한 번 누르면 요청 한 번으로 D02의 졸업 표와 추천 카드가 함께 나온다", async () => {
   const requests = [];
   const page = loadChat(serving(d02(recommending(d02Programs)), requests));
   await pressCheck(page);

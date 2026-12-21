@@ -1248,7 +1248,10 @@ test("저장된 글 대화를 다시 열어 이어 물으면 같은 대화에 �
   p.run('switchHistoryAccount("browse"); var restored = conversations[0]; openConversation(restored)');
   assert.equal(p.run('Object.hasOwn(restored, "photo")'), false);
   const transcript = p.get("#transcript");
-  assert.equal(transcript.children[0].children.find(node => node.className === "reply-author")?.textContent, "아이오");
+  // 답한 쪽의 이름은 화면에 적지 않는다. 읽기 도구만 읽는 글(.sr-only)로 차례마다 하나씩 남는다.
+  const authors = turn => turn.children.filter(node => String(node.className ?? "").split(" ").includes("reply-author"))
+    .map(node => [node.className, node.textContent]);
+  assert.deepEqual(authors(transcript.children[0]), [["reply-author sr-only", "아이오"]]);
   p.get("#question").value = "가상 후속 질문";
   p.get("#composer").listeners.get("submit")({ preventDefault() {} });
   assert.equal(p.run("conversations.length"), 1);
@@ -1259,7 +1262,9 @@ test("저장된 글 대화를 다시 열어 이어 물으면 같은 대화에 �
   await setImmediate();
   assert.equal(p.run("restored.messages.length"), 4);
   assert.equal(p.run("restored.messages.at(-1).text"), "가상 답변");
-  assert.equal(transcript.children[1].children.find(node => node.className === "reply-author")?.textContent, "아이오");
+  assert.deepEqual(authors(transcript.children[1]), [["reply-author sr-only", "아이오"]]);
+  // 저장한 대화를 다시 그릴 때와 새로 답할 때, 두 곳 모두 숨긴 글로 만든다.
+  assert.deepEqual(script.match(/element\("small", "reply-author[^"]*"/g), Array(2).fill('element("small", "reply-author sr-only"'));
 });
 
 test("글·사진 대화 종류를 바꾸면 새 대화의 말풍선만 그린다", async () => {

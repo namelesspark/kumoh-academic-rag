@@ -11,15 +11,20 @@ const html = read("../../app/chat_web/index.html");
 const styles = read("../../app/chat_web/assets/chat.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const notes = read("../../../web/docs/UI_NOTES.md");
 
-// 카드별 패널 표. [식별자, 카드 이름, 준비 중 여부, 시작 버튼 문구, 시작 버튼이 부르는 동작] 순서다.
+// 카드 표. [식별자, 카드 이름, 준비 중 여부, 패널 여부] 순서다.
+// 졸업 체크·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 기능을 불러 패널이 없다(저장소 소유자 요청 2026-12-21).
+// 패널은 내용을 보여 주는 학사 일정·캠퍼스 안내 카드에만 있다.
 const features = [
-  ["graduation", "졸업 체크", false, "졸업 체크 시작", "graduation"],
-  ["biskit", "비교과 추천", false, "졸업 체크와 추천 보기", "graduation"],
-  ["photo", "사진으로 묻기", false, "사진 선택", "photo"],
-  ["ask", "규정 질문", false, "질문 입력하기", "ask"],
-  ["calendar", "학사 일정", false, null, null],
-  ["campus", "캠퍼스 안내", false, null, null],
+  ["graduation", "졸업 체크", false, false],
+  ["biskit", "비교과 추천", false, false],
+  ["photo", "사진으로 묻기", false, false],
+  ["ask", "규정 질문", false, false],
+  ["calendar", "학사 일정", false, true],
+  ["campus", "캠퍼스 안내", false, true],
 ];
+const paneled = features.filter(([, , , panel]) => panel);
+// 예전에 패널 안에 있던 시작 버튼의 글. 화면에 남아 있지 않은지 본다.
+const removedStarts = ["졸업 체크 시작", "졸업 체크와 추천 보기", "사진 선택", "질문 입력하기"];
 
 // --- index.html 읽기 -------------------------------------------------------------------------
 
@@ -28,16 +33,19 @@ const cards = [...landing.matchAll(/<button type="button" class="card[^>]*>[\s\S
 // 패널 안에는 다른 section이 없어, 여는 태그부터 첫 닫는 태그까지가 패널 하나다.
 const panels = [...landing.matchAll(/<section class="feature-panel"[^>]*>[\s\S]*?<\/section>/g)].map(match => match[0]);
 
-test("카드 여섯 개는 모두 패널을 가리키는 버튼이고, 기능을 바로 부르는 표시(data-action)가 없다", () => {
+test("카드 여섯 개는 아이콘과 이름만 든 버튼이고, 패널이 있는 두 카드만 패널을 가리킨다", () => {
   assert.equal(cards.length, features.length);
-  features.forEach(([id, title, soon], index) => {
+  features.forEach(([id, title, soon, panel], index) => {
+    // 패널이 있는 카드만 aria-controls·aria-expanded를 적는다. 바로 기능을 부르는 카드는 펼칠 것이 없어 두 속성을 적지 않는다.
     const opening = `<button type="button" class="card${soon ? " soon" : ""}" data-feature="${id}"`
-      + ` aria-controls="panel-${id}" aria-expanded="false">`;
+      + (panel ? ` aria-controls="panel-${id}" aria-expanded="false">` : ">");
     assert.ok(cards[index].startsWith(opening), id);
     const content = cards[index].slice(opening.length).trimStart();
     assert.match(content, /^<span class="card-heading"><span class="feature-badge" aria-hidden="true">/, id);
     assert.ok(content.includes(`<span class="card-title">${title}</span>`), id);
-    assert.match(cards[index], /<span class="card-text">[^<]+<\/span>/, id);
+    // 카드에는 설명 글(.card-text)을 두지 않는다. 이름 뒤에는 닫는 태그뿐이다.
+    assert.equal(cards[index].includes("card-text"), false, id);
+    assert.match(cards[index], /<span class="card-title">[^<]+<\/span><\/span>\s*<\/button>$/, id);
     assert.equal(cards[index].includes("data-action"), false, id);
     // 서버 자료가 연결된 카드에는 준비 중 표시가 없다.
     assert.equal(cards[index].includes('<span class="soon-label">준비 중</span>'), soon, id);
@@ -48,11 +56,17 @@ test("카드 여섯 개는 모두 패널을 가리키는 버튼이고, 기능을
   const list = /<ul class="cards" id="feature-cards">[\s\S]*?<\/ul>/.exec(landing)?.[0] ?? "";
   assert.equal(list.split("data-feature=").length - 1, features.length);
   assert.equal(html.split("data-feature=").length - 1, features.length);
+  // 기능을 부르는 표시(data-action)를 가진 요소는 문서 어디에도 없다. 카드가 직접 기능을 부른다(chat.js의 runFeature).
+  assert.equal(html.split("data-action=").length - 1, 0);
+  assert.match(read("../../app/chat_web/assets/chat.js"), /card\.addEventListener\("click", \(\) => runFeature\(card\)\);/);
 });
 
-test("패널 여섯 개는 숨긴 채 시작하고 제목·닫기·시작 버튼이 표와 같다", () => {
-  assert.equal(panels.length, features.length);
-  features.forEach(([id, title, soon, label, action], index) => {
+test("패널은 내용을 보여 주는 두 카드에만 있고, 숨긴 채 시작하며 제목·닫기·내용 자리만 든다", () => {
+  assert.equal(panels.length, paneled.length);
+  // 바로 기능을 부르는 네 카드의 패널과 그 안의 시작 버튼은 없앴다.
+  for (const [id, , , panel] of features) assert.equal(html.includes(`id="panel-${id}"`), panel, id);
+  for (const label of removedStarts) assert.equal(html.includes(label), false, label);
+  paneled.forEach(([id, title, soon], index) => {
     const panel = panels[index];
     const opening = `<section class="feature-panel" id="panel-${id}" data-panel="${id}"`
       + ` aria-labelledby="panel-${id}-title" hidden>`;
@@ -66,16 +80,15 @@ test("패널 여섯 개는 숨긴 채 시작하고 제목·닫기·시작 버튼
     assert.equal(panel.split("data-panel-title").length, 2, id);
     assert.equal(panel.split('<button type="button" class="panel-close" data-panel-close>닫기</button>').length, 2, id);
     assert.equal(panel.split("data-panel-close").length, 2, id);
-    assert.match(panel, /<p class="panel-text">[^<]+<\/p>/, id);
+    // 패널에는 설명 글(.panel-text)을 두지 않는다. 머리줄(제목·닫기) 바로 뒤에 내용 자리가 온다.
+    assert.equal(panel.includes("panel-text"), false, id);
+    assert.match(panel.slice(opening.length), /^\s*<div class="panel-head">[\s\S]*?<\/div>\s*<div data-panel-content aria-live="polite"><\/div>\s*<\/section>$/, id);
 
-    const starts = [...panel.matchAll(/<button type="button" class="cta" data-action="([a-z]+)">([^<]+)<\/button>/g)]
-      .map(match => [match[2], match[1]]);
-    assert.deepEqual(starts, label ? [[label, action]] : [], id);
-    assert.equal(panel.split("data-action=").length - 1, starts.length, id);
+    assert.equal(panel.split("data-action=").length - 1, 0, id);
+    assert.equal(panel.includes('class="cta"'), false, id);
     assert.equal(panel.includes('<span class="soon-label">준비 중</span>'), soon, id);
-    // 조회 패널은 열 때 자료를 불러오므로 별도 시작 버튼이 없다.
-    assert.equal(panel.split("<button").length - 1, label ? 2 : 1, id);
-    if (!label) assert.match(panel, /<div data-panel-content aria-live="polite"><\/div>/, id);
+    // 조회 패널은 열 때 자료를 불러오므로 시작 버튼이 없다. 버튼은 닫기 하나다.
+    assert.equal(panel.split("<button").length - 1, 1, id);
   });
 });
 
@@ -197,9 +210,10 @@ test("패널은 자리를 차지하는 상자라 펫·말풍선·입력창 위�
   // 맨 끝의 .page-scroll은 브라우저 기본 막대 대신 띄우는 얇은 스크롤 표시다(저장소 소유자 결정, 2026-12-10).
   assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-sidebar", ".conversation-edge", ".conversation-edge::before", "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".guide-tour", ".guide-spot", ".guide-card", ".handwriting-pad", ".screen-loader", ".page-scroll"]);
 
-  // 닫기와 시작 버튼은 손가락으로 누를 만한 높이다.
+  // 닫기 버튼과 다른 누르는 버튼은 손가락으로 누를 만한 높이다. 패널의 시작 버튼(.cta)과 그 줄(.panel-actions)은 없앴고 규칙도 남지 않았다.
   assert.equal(value(first(".panel-close"), "min-height"), "44px");
-  assert.equal(value(first(".reset, .primary, .check, .cta, .login"), "min-height"), "44px");
+  assert.equal(value(first(".reset, .primary, .check, .login"), "min-height"), "44px");
+  assert.doesNotMatch(styles, /\.cta\b|\.panel-actions\b/);
 });
 
 test("초점을 받은 버튼과 패널 제목이 좁은 화면의 펫 줄 밑에 숨지 않게 아래쪽 여유를 둔다", () => {
@@ -240,7 +254,7 @@ test("도형은 모서리 둥글기만 12초 주기로 바꿔 구슬 꼴과 네�
   assert.equal(rules.filter(([, body]) => body.includes("shape-morph")).length, 1);
 });
 
-test("390px 묶음은 그림을 120px 이하로 줄여 제목 옆에 놓고 카드의 간격·패딩·글자 높이를 줄인다", () => {
+test("390px 묶음은 그림을 120px 이하로 줄여 제목 옆에 놓고 카드의 간격·패딩을 줄인다", () => {
   const narrow = selector => first(selector, narrowRules);
 
   // 그림: 기본 240px 자리에서 120px 이하 고정 폭으로. 소개 글 묶음의 상자를 없애 제목과 같은 줄에 선다.
@@ -262,14 +276,19 @@ test("390px 묶음은 그림을 120px 이하로 줄여 제목 옆에 놓고 카�
   assert.ok(pixels(value(narrow(".card"), "padding")) < pixels(value(first(".card"), "padding")));
   assert.ok(pixels(value(narrow(".card"), "gap")) < pixels(value(first(".card"), "gap")));
   assert.equal(value(narrow(".card"), "min-height"), "0");
+  // 카드에는 아이콘과 이름만 있어 높이를 내용에 맡긴다. 어느 폭에서도 최소 높이를 주지 않고, 내용은 세로 가운데에 둔다.
+  assert.deepEqual([...new Set(rules.filter(([selector]) => selector === ".card").map(([, body]) => value(body, "min-height") ?? "없음"))].sort(), ["0", "없음"]);
+  assert.equal(value(first(".card"), "min-height"), undefined);
+  assert.equal(value(first(".card"), "justify-content"), "center");
   assert.ok(pixels(value(narrow(".feature-panel"), "padding")) < 18);
   // 카드는 390px에서 두 줄, 더 좁으면 한 줄이다. 칸의 최소 폭이 화면 폭을 넘지 않는다.
   assert.equal(value(narrow(".cards"), "grid-template-columns"), "repeat(auto-fit, minmax(min(150px, 100%), 1fr))");
 
-  // 설명 글은 자르지 않는다. 글자 크기와 줄 높이만 조금 줄이고, 읽을 수 있는 크기를 지킨다.
+  // 소개 글은 자르지 않는다. 글자 크기만 조금 줄이고, 읽을 수 있는 크기를 지킨다.
   const size = selector => Number.parseFloat(`0${value(narrow(selector), "font-size")?.replace("rem", "")}`);
-  assert.ok(size(".card-text") >= 0.8 && size(".card-text") < 0.86);
   assert.ok(size(".hero-copy p") >= 0.9 && size(".hero-copy p") < 1);
+  // 카드와 패널의 설명 글은 화면에서 뺐다. 그 글의 규칙(.card-text·.panel-text)은 어느 폭에도 없다.
+  assert.deepEqual(rules.map(([selector]) => selector).filter(selector => /\.(?:card|panel)-text\b/.test(selector)), []);
   // 상단의 긴 학생 이름만 말줄임하고 설명 글은 끝까지 보여 준다.
   for (const [selector, body] of rules) {
     if (["#demo-label", ".conversation-title"].includes(selector)) continue;
@@ -338,10 +357,7 @@ test("설계 문서가 펫·말풍선·패널·모핑을 지금 화면대로 설
   for (const name of ["data-feature", "data-panel", "data-panel-title", "data-panel-close", "data-morph", "feature-morph", "login-rise", "login-float", "data-restored"]) {
     assert.ok(notes.includes(name), name);
   }
-  for (const [, title, soon, label] of features) {
-    assert.ok(notes.includes(title), title);
-    if (label) assert.ok(notes.includes(`\`${label}\``), label);
-  }
+  for (const [, title] of features) assert.ok(notes.includes(title), title);
   // 없앤 왼쪽 비서와 자세 그림 세 장에 대한 설명은 남지 않는다.
   for (const gone of ["## 테크모 비서", "자세 그림 세 장", "예시 질문 아래(채팅 왼쪽)", "160×184px"]) {
     assert.equal(notes.includes(gone), false, gone);

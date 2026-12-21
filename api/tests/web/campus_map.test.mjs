@@ -356,7 +356,11 @@ test("말풍선을 누르면 지도 아래에 그 건물의 장소와 출처가 
     assert.equal(links[0].getAttribute("rel"), "noopener noreferrer");
     assert.match(card.all("sources")[0].textContent, / \(출처, 새 탭에서 열림\) · 확인일 2026년 11월 12일$/);
   }
-  assert.match(app.node("sheet-body").textContent, /공식 페이지에서 다시 확인해 주세요\.$/);
+  // 건물 안내는 장소 카드에서 끝난다. 끝에 「공식 페이지에서 다시 확인해 주세요.」 줄을 덧붙이지 않는다(저장소 소유자 요청 2026-12-21).
+  assert.deepEqual(app.node("sheet-body").children.map(child => child.className), ["campus-map-place", "campus-map-place"]);
+  assert.doesNotMatch(app.node("sheet-body").textContent, /다시 확인해 주세요/);
+  assert.doesNotMatch(script, /recheckLine|공식 페이지에서 다시 확인해 주세요/);
+  for (const lang of ["en", "zh"]) assert.equal(Object.hasOwn(tables[lang], "공식 페이지에서 다시 확인해 주세요."), false, lang);
   // 다른 말풍선을 누르면 내용이 바뀐다.
   app.bubble("도서관").click();
   assert.equal(title.textContent, "도서관");
@@ -846,7 +850,7 @@ test("말풍선을 열면 「공지」 묶음이 먼저 오고 그 뒤에 「장
   app.bubble("학생회관").click();
   const body = app.node("sheet-body");
   assert.equal(app.node("sheet-title").textContent, "학생회관");
-  assert.deepEqual(shape(body), ["section.campus-map-part", "h5.campus-map-part-name", "article.campus-map-place", "article.campus-map-place", "p.hint"]);
+  assert.deepEqual(shape(body), ["section.campus-map-part", "h5.campus-map-part-name", "article.campus-map-place", "article.campus-map-place"]);
   const part = body.children[0];
   assert.deepEqual(shape(part), ["h5.campus-map-part-name", "p.hint", "div.campus-map-offices"]);
   assert.equal(part.children[0].textContent, "공지");
@@ -886,16 +890,18 @@ test("말풍선을 열면 「공지」 묶음이 먼저 오고 그 뒤에 「장
   assert.deepEqual(offices[1].all("source-link").map(link => [link.getAttribute("href"), opensNewTab(link)]), [[school("fictional_office_0.do"), true], [school("fictional_office_1.do"), true]]);
   // 「장소 안내」 아래의 장소 이름은 한 단계 아래 제목이다.
   assert.deepEqual(body.all("campus-map-place-name").map(name => [name.tagName, name.textContent]), [["h6", "가상 회관"], ["h6", "가상 식당"]]);
-  assert.match(body.textContent, /공식 페이지에서 다시 확인해 주세요\.$/);
+  // 안내 끝에 다시 확인하라는 줄을 덧붙이지 않는다. 안내는 마지막 장소 카드의 출처에서 끝난다.
+  assert.doesNotMatch(body.textContent, /다시 확인해 주세요/);
+  assert.match(body.textContent, / \(출처, 새 탭에서 열림\) · 확인일 2026년 11월 12일$/);
 
   // 공지만 있는 건물: 「장소 안내」 제목이 없다.
   app.bubble("본관").click();
   assert.equal(app.node("sheet-title").textContent, "본관");
-  assert.deepEqual(shape(body), ["section.campus-map-part", "p.hint"]);
+  assert.deepEqual(shape(body), ["section.campus-map-part"]);
   assert.equal(body.all("campus-map-place-field")[0].textContent, "부서 위치 · 본관 303호");
   // 장소만 있는 건물은 전과 같다.
   app.bubble("도서관").click();
-  assert.deepEqual(shape(body), ["article.campus-map-place", "p.hint"]);
+  assert.deepEqual(shape(body), ["article.campus-map-place"]);
   assert.equal(body.all("campus-map-place-name")[0].tagName, "h5");
 
   // 부서의 방이 적혀 있지 않으면 건물 이름만 적는다. 출처가 안전하지 않으면 링크로 만들지 않는다(장소의 출처와 같은 규칙).
@@ -920,7 +926,9 @@ test("건물에 공지가 붙었을 때만 제목이 「공지 지도」가 되�
   const news = app.node("news");
   assert.equal(news.hidden, false);
   assert.deepEqual(shape(news), ["p.campus-map-news-line", "p.campus-map-news-row", "details.campus-map-unpinned"]);
-  assert.equal(news.children[0].textContent, "학교 공지 6건 가운데 4건을 올린 부서의 건물에 표시했어요 · 2099년 1월 1일 12:20 기준");
+  // 표시한 수는 짧게 적는다(「…건 중 …건 표시」). 예전의 긴 문장은 쓰지 않는다.
+  assert.equal(news.children[0].textContent, "학교 공지 6건 중 4건 표시 · 2099년 1월 1일 12:20 기준");
+  assert.doesNotMatch(script, /가운데 \{pinned\}건을 올린 부서의 건물에 표시했어요/);
   assert.equal(news.children[0].tags("time")[0].getAttribute("datetime"), "2099-01-01T03:20:00+00:00");
   assert.equal(news.children[0].tags("time")[0].textContent, "2099년 1월 1일 12:20");
   // 출처 줄: 서버가 준 공식 게시판 셋.
@@ -965,7 +973,7 @@ test("건물에 공지가 붙었을 때만 제목이 「공지 지도」가 되�
   // 모두 건물에 붙었으면 접힌 목록을 두지 않는다.
   const every = await noticePage({ routes: { notices: fictionalNotices({ unpinned: [] }) } });
   assert.deepEqual(shape(every.node("news")), ["p.campus-map-news-line", "p.campus-map-news-row"]);
-  assert.match(every.node("news").textContent, /^학교 공지 4건 가운데 4건을 올린 부서의 건물에 표시했어요 · /);
+  assert.match(every.node("news").textContent, /^학교 공지 4건 중 4건 표시 · /);
 
   // 받았지만 공지가 한 건도 없을 때는 "불러오지 못했어요"라고 하지 않는다.
   const empty = await noticePage({ routes: { notices: fictionalNotices({ pins: [], unpinned: [] }) } });
@@ -988,7 +996,7 @@ test("공지를 받지 못하면 지도와 장소는 전과 같고, 지도 아�
     assert.equal(app.node("notice").hidden, true, message);
     assertNoNotices(app, message);
     app.bubble("학생회관").click();
-    assert.deepEqual(shape(app.node("sheet-body")), ["article.campus-map-place", "article.campus-map-place", "p.hint"], message);
+    assert.deepEqual(shape(app.node("sheet-body")), ["article.campus-map-place", "article.campus-map-place"], message);
   }
   // 서버가 보여 줄 공지가 없다고 답하면(unavailable) 같은 한 줄 뒤에 서버가 준 공식 게시판 셋을 잇는다.
   const app = await mapPage({ reduced: true, routes: { notices: { status: "unavailable", fetched_at: null, boards: boards(), pins: [], unpinned: [] } } });
@@ -1071,11 +1079,13 @@ test("WebGL을 쓸 수 없으면 공지도 건물별 글 목록에 적고, 건�
   assert.deepEqual(groups[0].all("campus-map-office-name").map(name => [name.tagName, name.textContent]), [["h6", "가상 상담센터"], ["h6", "가상 복지팀"]]);
   assert.deepEqual(groups.map(group => group.all("campus-map-post-link").length), [3, 1, 0, 0]);
   assert.deepEqual(groups.map(group => group.all("campus-map-place-name").map(name => name.tagName)), [["h6", "h6"], [], ["h5"], ["h5"]]);
-  assert.match(list.textContent, /공식 페이지에서 다시 확인해 주세요\.$/);
+  // 글 목록은 건물 묶음만으로 이루어진다. 끝에 다시 확인하라는 줄을 덧붙이지 않는다.
+  assert.deepEqual(shape(list), Array(4).fill("section.campus-map-group"));
+  assert.doesNotMatch(list.textContent, /다시 확인해 주세요/);
   // 건물을 확인하지 못한 공지는 건물 묶음 어디에도 없고, 공지 줄의 접힌 목록에만 있다.
   assert.doesNotMatch(list.textContent, /채용설명회|통학버스/);
   const news = app.node("news");
-  assert.equal(news.children[0].textContent, "학교 공지 6건 가운데 4건을 올린 부서의 건물에 표시했어요 · 2099년 1월 1일 12:20 기준");
+  assert.equal(news.children[0].textContent, "학교 공지 6건 중 4건 표시 · 2099년 1월 1일 12:20 기준");
   assert.deepEqual(news.all("campus-map-unpinned")[0].all("campus-map-post-link").map(link => link.textContent), ["가상 채용설명회 (학교 공지, 새 탭에서 열림)", "가상 통학버스 안내 (학교 공지, 새 탭에서 열림)"]);
   assert.equal(app.frames.length, 0, "그리기를 예약하지 않는다");
 
@@ -1103,7 +1113,7 @@ test("지도에 없는 건물의 공지는 말풍선을 세우지 못하므로 �
   notices.pins.push(ghost());
   const app = await noticePage({ routes: { notices } });
   assert.deepEqual(names(app), ["학생회관", "본관", "도서관"]);
-  assert.match(app.node("news").children[0].textContent, /^학교 공지 7건 가운데 4건을 올린 부서의 건물에 표시했어요 · /);
+  assert.match(app.node("news").children[0].textContent, /^학교 공지 7건 중 4건 표시 · /);
   const details = app.node("news").all("campus-map-unpinned")[0];
   assert.equal(details.children[0].textContent, "건물을 확인하지 못한 공지 3건");
   assert.deepEqual(details.all("campus-map-post-link").map(link => link.textContent.replace(/ \(.*$/, "")), ["가상 유령 공지", "가상 채용설명회", "가상 통학버스 안내"]);
@@ -1127,7 +1137,7 @@ test("공지가 늦게 와도 지도와 장소는 기다리지 않고, 공지가
   const before = app.bubble("학생회관");
   before.click();
   app.frame();
-  assert.deepEqual(shape(app.node("sheet-body")), ["article.campus-map-place", "article.campus-map-place", "p.hint"]);
+  assert.deepEqual(shape(app.node("sheet-body")), ["article.campus-map-place", "article.campus-map-place"]);
   app.document.activeElement = before;
   assert.equal(app.frames.length, 0);
   release(fictionalNotices());
@@ -1198,7 +1208,7 @@ test("화면 언어를 바꾸면 공지 지도의 문구만 바뀌고 학교가 
   assert.equal(card.all("sources")[0].textContent, "가상 부서 안내 (Source, opens in a new tab) · Checked on December 8 2098");
   // 공지 줄
   const news = app.node("news");
-  assert.equal(news.children[0].textContent, "4 of 6 school notices are shown on the building of the office that posted them · as of January 1 2099 12:20 (KST)");
+  assert.equal(news.children[0].textContent, "4 of 6 school notices shown · as of January 1 2099 12:20 (KST)");
   assert.equal(news.children[1].children[0].textContent, "Source");
   assert.deepEqual(news.children[1].tags("a").map(board => [board.textContent, board.getAttribute("lang")]), boards().map(board => [`${board.title} (School notice board, opens in a new tab)`, "ko"]));
   const details = news.all("campus-map-unpinned")[0];
@@ -1210,7 +1220,7 @@ test("화면 언어를 바꾸면 공지 지도의 문구만 바뀌고 학교가 
   app.language("zh");
   assert.equal(app.node("title").textContent, "公告地图");
   assert.equal(app.bubble("학생회관").getAttribute("aria-label"), "학생회관，公告 3 条，地点指南 2 处");
-  assert.equal(app.node("news").children[0].textContent, "6 条学校公告中，有 4 条标在发布部门所在的建筑上 · 截至 2099年1月1日 12:20（韩国时间）");
+  assert.equal(app.node("news").children[0].textContent, "6 条学校公告中显示 4 条 · 截至 2099年1月1日 12:20（韩国时间）");
   app.html.setAttribute("lang", "ko");
   app.language("ko");
   assert.equal(app.node("title").textContent, "공지 지도");

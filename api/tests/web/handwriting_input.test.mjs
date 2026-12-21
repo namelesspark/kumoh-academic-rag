@@ -181,8 +181,9 @@ function loadPad({ language, pixelRatio = 2, blobSize = pngBytes.length, innerWi
     if (selector === "#question") return new FakeElement("textarea");
     return new FakeElement(selector);
   };
+  // 첫 화면의 졸업 체크 카드. 누르면 바로 기능을 부르는 카드라 chat.js가 요청 중에 잠근다(예전의 [data-action] 버튼 자리).
   const graduation = new FakeElement("button");
-  graduation.dataset = { action: "graduation" };
+  graduation.dataset = { feature: "graduation" };
   const get = selector => {
     if (!elements.has(selector)) elements.set(selector, make(selector));
     return elements.get(selector);
@@ -229,7 +230,7 @@ function loadPad({ language, pixelRatio = 2, blobSize = pngBytes.length, innerWi
         if (selector === "#ai-mode-button") return null;
         return get(selector);
       },
-      querySelectorAll: selector => (selector === "[data-action]" ? [graduation] : []),
+      querySelectorAll: selector => (selector === "[data-feature]" ? [graduation] : []),
       createElement: tag => (tag === "canvas" ? new FakeCanvas("canvas") : new FakeElement(tag)),
       createTextNode: value => value,
       get activeElement() { return state.focused; },
@@ -461,7 +462,8 @@ test("펜 버튼은 입력 줄의 사진 버튼 뒤에 있고, 패드는 질문 
 
 test("질문 칸은 진짜 textarea 그대로이고 덮개·포인터 처리기·touch-action이 없어 Scribble을 막지 않는다", () => {
   const textarea = /<textarea id="question"[^>]*>/.exec(html)?.[0] ?? "";
-  assert.equal(textarea, '<textarea id="question" rows="1" enterkeyhint="send" placeholder="아이오에게 물어보세요 · 사진만 보내도 돼요">');
+  // 안내 글은 「질문하기」뿐이다(저장소 소유자 요청 2026-12-21).
+  assert.equal(textarea, '<textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기">');
   // 질문 칸에 붙은 처리기는 입력과 Enter 처리뿐이다.
   const listeners = [...script.matchAll(/\binput\.addEventListener\("([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(listeners, ["input", "keydown"]);

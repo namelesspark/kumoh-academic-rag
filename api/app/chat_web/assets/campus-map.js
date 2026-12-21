@@ -127,7 +127,6 @@
     card.append(sourcesBox(place.sources));
     return card;
   }
-  const recheckLine = () => make("p", "hint", say("공식 페이지에서 다시 확인해 주세요."));
 
   // ----- 공지 -----
   // 공지 한 건: 제목이 학교 공지 글로 가는 링크이고, 그 아래에 게시판 · 분류 · 글쓴이 · 올린 날이 온다.
@@ -946,7 +945,7 @@ void main() {
     const { pin } = openLabel;
     sheetTitle.textContent = pin.building;
     if (koreanScreen()) sheetTitle.removeAttribute("lang"); else sheetTitle.setAttribute("lang", "ko");
-    sheetBody.replaceChildren(...spotParts(pin, "h5", "h6"), recheckLine());
+    sheetBody.replaceChildren(...spotParts(pin, "h5", "h6"));
   }
   // 넓은 화면에서는 건물 안내가 지도 왼쪽 위에 판으로 뜬다(campus-map.css). 그때 판이 지도를 가린 폭을 돌려준다. 지도 아래에 놓일 때는 0이다.
   function sheetCover() {
@@ -999,7 +998,7 @@ void main() {
       group.append(dataNode("h4", "campus-map-group-name", spot.building), ...spotParts(spot, "h5", "h6"));
       return group;
     });
-    listBox.replaceChildren(...groups, ...(groups.length ? [recheckLine()] : []));
+    listBox.replaceChildren(...groups);
     listBox.hidden = !groups.length;
   }
   function showList() {
@@ -1054,7 +1053,7 @@ void main() {
     const fetched = make("time", null, `${dateLabel(news.at.date)} ${news.at.clock}`);
     fetched.setAttribute("datetime", news.at.iso);
     line.append(make("span", null, view.pinned > 0
-      ? say("학교 공지 {total}건 가운데 {pinned}건을 올린 부서의 건물에 표시했어요", view)
+      ? say("학교 공지 {total}건 중 {pinned}건 표시", view)
       : say("학교 공지 {total}건은 올린 부서의 건물을 확인하지 못해 지도에 표시하지 않았어요", view)),
     make("span", null, ` · ${before ?? ""}`), fetched, make("span", null, after ?? ""));
     const parts = [line];
