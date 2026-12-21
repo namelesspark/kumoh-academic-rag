@@ -60,6 +60,12 @@ CHAT_WEB_MEDIA_TYPES = {
     "kumoh-signature.png": "image/png",
     # 남색 띠 위에 판 없이 올리는 밝은 로고. 같은 공식 로고로 배포 준비 때 만든다.
     "kumoh-signature-light.png": "image/png",
+    # 바닥 띠 「교내 주요 사이트」 카드의 사이트 로고(포털·BISKIT·도서관)와 어두운 카드용 밝은 판(`-light`).
+    # 저장소의 `art/` 원본을 배포 준비 때 검사해 복사하고 밝은 판을 만든다. 주소는 `chat.js`의 목록에 있다.
+    # 준비하지 않았으면 파일이 없어 404로 답하고, 화면은 그 카드를 아이콘과 이름으로 보인다.
+    "site-onekit.png": "image/png", "site-onekit-light.png": "image/png",
+    "site-biskit.png": "image/png", "site-biskit-light.png": "image/png",
+    "site-library.svg": "image/svg+xml", "site-library-light.svg": "image/svg+xml",
     # 테크모 동작 시트. 저장소의 `art/` 원본을 배포 준비 때 검사해 `assets/`에 복사한 것만 내준다.
     "techmo-sprite.png": "image/png",
     # 로그인 화면의 제목 글자 그림. 글꼴 파일은 이 목록에 넣지 않는다.

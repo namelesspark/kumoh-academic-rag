@@ -135,6 +135,12 @@ CAMPUS_SITES = (
     ("포털(Onekit)", "https://onekit.kumoh.ac.kr/"),
     ("BISKIT", "https://biskit.kumoh.ac.kr/"),
 )
+# 바닥 띠 카드의 사이트 로고(2026-12-22). 원본과 어두운 카드용 밝은 판이 한 쌍이다. 도서관 로고만 SVG다.
+SITE_LOGO_MEDIA_TYPES = {
+    "site-onekit.png": "image/png", "site-onekit-light.png": "image/png",
+    "site-biskit.png": "image/png", "site-biskit-light.png": "image/png",
+    "site-library.svg": "image/svg+xml", "site-library-light.svg": "image/svg+xml",
+}
 # 저장소 소유자 결정(2026-12-10): 시연을 설명하는 문구는 화면에 두지 않는다. 실제 서비스처럼 보여야 한다.
 RETIRED_DEMO_COPY = (
     "교내 대회 출품작 · 가상 학생 데이터로 동작하는 시연입니다", "가상 학생 데이터입니다",
@@ -1217,6 +1223,85 @@ class TestChatWeb(unittest.TestCase):
                     missing = call_app(app, "GET", address, allow_wait=True)
                 self.assertEqual(missing.status, 404)
                 self.assertEqual(missing.headers["cache-control"], "no-cache")
+
+    def test_site_logo_files_are_served_with_their_media_types_and_missing_files_are_404(self):
+        # 바닥 띠 카드의 사이트 로고 여섯 파일(원본과 어두운 카드용 밝은 판). 배포 준비 때 생기므로 없을 수 있다.
+        self.assertEqual({name: media_type for name, media_type in web_main.CHAT_WEB_MEDIA_TYPES.items()
+                          if name.startswith("site-")}, SITE_LOGO_MEDIA_TYPES)
+        # SVG로 내주는 것은 직접 그린 탭 그림과 도서관 로고 두 장뿐이다.
+        self.assertEqual(sorted(name for name, media_type in web_main.CHAT_WEB_MEDIA_TYPES.items()
+                                if media_type == "image/svg+xml"),
+                         ["favicon.svg", "site-library-light.svg", "site-library.svg"])
+        for name, media_type in SITE_LOGO_MEDIA_TYPES.items():
+            with self.subTest(name=name):
+                address = f"/chat-assets/{name}"
+                content = f"fictional {name}".encode()
+
+                def memory_response(path, *, media_type, headers):
+                    return web_main.Response(content, media_type=media_type, headers=headers)
+
+                with (
+                    patch.object(Path, "is_file", return_value=True),
+                    patch.object(web_main, "FileResponse", side_effect=memory_response) as file_response,
+                ):
+                    response = call_app(app, "GET", address, allow_wait=True)
+                # 다른 그림과 같은 폴더에서 같은 응답 헤더(다시 확인하라는 지시 하나)로 내준다.
+                file_response.assert_called_once_with(
+                    CHAT_WEB_DIR / "assets" / name,
+                    media_type=media_type,
+                    headers={"Cache-Control": "no-cache"},
+                )
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers["content-type"].split(";")[0], media_type)
+                self.assertEqual(response.headers["cache-control"], "no-cache")
+                self.assertEqual(response.body, content)
+                with patch.object(Path, "is_file", return_value=False):
+                    missing = call_app(app, "GET", address, allow_wait=True)
+                self.assertEqual(missing.status, 404)
+                self.assertEqual(missing.headers["cache-control"], "no-cache")
+        # 주소는 화면 문서가 아니라 chat.js의 목록에 있다. 그래서 문서의 그림 주소에 붙이는 지문 목록에는 넣지 않고,
+        # 처음 화면의 그림 목록(test_screen_requests_exactly_these_images_in_order)도 그대로다.
+        self.assertFalse(set(SITE_LOGO_MEDIA_TYPES) & set(web_main.FINGERPRINTED_IMAGES))
+        self.assertNotIn("/chat-assets/site-", read_index())
+        # 이름이 비슷한 다른 파일은 디스크를 보지 않고 404로 답한다.
+        with patch.object(Path, "is_file", side_effect=AssertionError("읽으면 안 됨")):
+            for name in ("site-lms.png", "site-library.png", "site-onekit.svg", "site-biskit-dark.png",
+                         "SITE-ONEKIT.PNG", "site-library-light.svg.png"):
+                with self.subTest(name=name):
+                    self.assertEqual(call_app(app, "GET", f"/chat-assets/{name}", allow_wait=True).status, 404)
+
+    def test_quick_link_cards_start_with_the_four_logo_sites_and_request_only_served_images(self):
+        # 카드 목록은 chat.js에 있다. 제 로고가 있는 네 사이트가 앞이고(저장소 소유자 요청 2026-12-21), 나머지는 LMS부터 예전 순서다.
+        script = (CHAT_WEB_DIR / "assets" / "chat.js").read_text(encoding="utf-8")
+        start = script.index("const quickLinks = [")
+        block = script[start:script.index("];", start)]
+        entries = re.findall(
+            r'\{ name: "([^"]+)", href: "(https://[^"]+)", icon: "[a-z]+"'
+            r'(?:,\s+logo: \{ original: "([^"]+)", reversed: "([^"]+)", width: \d+, height: \d+(, tall: true)? \})?'
+            r'(?:, external: true)? \}', block)
+        self.assertEqual(len(entries), block.count("{ name:"))
+        self.assertEqual([name for name, *_ in entries], [
+            "학교 홈페이지", "포털(Onekit)", "BISKIT", "도서관", "학습관리시스템(LMS)", "생활관(기숙사)", "학사일정",
+            "식당 메뉴", "웹메일", "학생상담센터", "국제교류·어학교육", "교내 전화번호", "에브리타임"])
+        # 사이드바의 작은 링크 세 개와 이름·주소·순서가 같은 앞의 세 장.
+        self.assertEqual(tuple((name, href) for name, href, *_ in entries[:3]), CAMPUS_SITES)
+        self.assertEqual([(name, original, light) for name, _, original, light, _ in entries if original], [
+            ("학교 홈페이지", ORIGINAL_LOGO, LIGHT_LOGO),
+            ("포털(Onekit)", "/chat-assets/site-onekit.png", "/chat-assets/site-onekit-light.png"),
+            ("BISKIT", "/chat-assets/site-biskit.png", "/chat-assets/site-biskit-light.png"),
+            ("도서관", "/chat-assets/site-library.svg", "/chat-assets/site-library-light.svg"),
+        ])
+        for name, _, original, light, _ in entries[:4]:
+            with self.subTest(name=name):
+                # 두 장은 같은 형식이고 서버의 허용 목록에 있다. 한쪽만 내주면 다른 테마에서 카드가 빈다.
+                served = [web_main.CHAT_WEB_MEDIA_TYPES.get(address.removeprefix("/chat-assets/"))
+                          for address in (original, light)]
+                self.assertIn(served, (["image/png"] * 2, ["image/svg+xml"] * 2))
+        # 로고가 없는 아홉 장은 그림을 요청하지 않는다.
+        self.assertEqual([original for _, _, original, _, _ in entries[4:]], [""] * 9)
+        # 다른 로고보다 크게 그리라는 표시(tall: true)는 BISKIT 한 장에만 있다. 표어와 시스템 이름이 함께 든 그림이다.
+        self.assertEqual([name for name, *_, tall in entries if tall], ["BISKIT"])
+        self.assertEqual(block.count("tall:"), 1)
 
     def test_rich_text_script_and_tab_icon_are_served_and_fingerprinted_once_each(self):
         # 답변 서식 묶음, 관련 공지 묶음, 탭 그림. 화면의 주소마다 그 파일 내용의 지문이 붙는다.

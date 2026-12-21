@@ -1,8 +1,8 @@
-# 공식 로고·테크모·캠퍼스 사진·제목 그림 준비
+# 공식 로고·교내 사이트 로고·테크모·캠퍼스 사진·제목 그림 준비
 
 첫 화면에 쓸 그림은 배포 준비 때 준비한다. 저장소 루트에서 `python -B api/scripts/prepare_brand_assets.py`를 실행한다. 서버와 테스트는 그림을 내려받지 않는다.
 
-저장소의 `api/app/chat_web/art/`에 보관한 그림은 테크모 동작 시트(`techmo-sprite.png`), 공식 로고(`kumoh-signature.png`), 캠퍼스 사진 네 장(`campus-aerial.jpg`, `campus-hill.jpg`, `campus-gate.jpg`, `campus-field.jpg`)이다. 스크립트는 이 원본을 검사해 `api/app/chat_web/assets/`에 복사하거나 바꿔 그린다. `assets/` 아래에 생긴 PNG와 JPG는 저장소에 넣지 않는다.
+저장소의 `api/app/chat_web/art/`에 보관한 그림은 테크모 동작 시트(`techmo-sprite.png`), 공식 로고(`kumoh-signature.png`), 교내 사이트 로고 세 장(`site-onekit.png`, `site-biskit.png`, `site-library.svg`), 캠퍼스 사진 네 장(`campus-aerial.jpg`, `campus-hill.jpg`, `campus-gate.jpg`, `campus-field.jpg`)이다. 스크립트는 이 원본을 검사해 `api/app/chat_web/assets/`에 복사하거나 바꿔 그린다. `assets/` 아래에 생긴 PNG와 JPG, 그리고 도서관 로고 SVG 두 장(`site-library.svg`, `site-library-light.svg`)은 저장소에 넣지 않는다. 같은 폴더의 `favicon.svg`는 직접 그린 파일이라 저장소에 있다.
 
 로고와 사진은 2026-12-05부터 보관한다(저장소 소유자 결정). 그전에는 배포 준비 때마다 학교 서버에서 받았다. 그런데 운영 서버의 `/chat-assets/`가 로고와 사진 주소에 404로 답해 화면에 로고와 배경 사진이 나오지 않았다. 배포 준비 때 받기가 실패한 것으로 보이며, 빌드 로그의 사유는 확인하지 못했다. 보관한 파일은 학교 공식 홈페이지에 공개된 원본과 한 바이트도 다르지 않다. 그림의 권리는 학교에 있고 출처는 아래 각 절에 적었다. 보관한 파일이 없는 그림만 아래 주소에서 받는다.
 
@@ -31,6 +31,40 @@
 - **지문** — 원본과 달리 결과 바이트의 지문은 고정하지 않는다. PNG 압축 결과가 Pillow 판마다 달라질 수 있어서다. 테스트는 원본 지문과 픽셀 규칙을 본다. 서버는 시작할 때 파일 내용으로 주소에 지문을 붙인다.
 - **그림이 없을 때** — 서버가 404로 답하고 화면은 「금오공대 학사 안내」 글자를 보여 준다.
 - **원래 로고** — `kumoh-signature.png`도 계속 만들고 내준다. 바탕이 투명하고 글자가 검정·회색이라 라이트 테마의 로그인 카드가 받침 판 없이 이 그림을 쓴다.
+
+## 교내 사이트 로고
+
+로그인·메인 화면 바닥 띠의 「교내 주요 사이트」 카드에는 그 사이트의 로고를 올린다(저장소 소유자 요청, 2026-12-21: 로고가 위주가 되어 한눈에 들어오게). 2026-12-22에 저장소 소유자의 허락을 받아 각 사이트가 공개한 로고 파일을 받았고, 받은 파일을 `api/app/chat_web/art/`에 그대로 보관한다.
+
+| 카드 | 보관한 원본 (`art/` 아래) | 출처 주소 | 형식 | 바이트 | 지문(SHA-256) |
+| --- | --- | --- | --- | ---: | --- |
+| 포털(Onekit) | `site-onekit.png` | https://onekit.kumoh.ac.kr/eXPortal/kit/images/logo_onekit.png | PNG, RGBA, 160×40 | 2912 | `dc8b65cbc59fbb2f855dae95d25f4446d59affe0a1d31b0e8928e4c89f983d44` |
+| BISKIT | `site-biskit.png` | https://biskit.kumoh.ac.kr/common/1user/common/css/images/com_/logo_sub.png | PNG, RGBA, 268×60 | 5355 | `8730456b85d8bb5588dad57b4f15e41f81cd84c5749e956d0757108a2b0987f7` |
+| 도서관 | `site-library.svg` | https://library.kumoh.ac.kr/assets/images/kit/common/logo.svg | SVG, 그림 좌표 298.3×40.4 | 6862 | `18380a97eb00c266945171a7b37b6226ba62159a5974016f3ea3caf0a6fdbac0` |
+
+세 로고의 권리는 학교에 있다. 라이트 테마에서는 받은 파일을 한 바이트도 바꾸지 않고 그대로 보인다. 다크 테마의 어두운 카드에서는 어두운 글자가 보이지 않아, 글자색만 흰색으로 바꾼 밝은 판을 쓴다. 공식 로고의 「밝은 로고」와 같은 방식이다.
+
+학교 홈페이지 카드는 위의 공식 로고(`kumoh-signature.png`, `kumoh-signature-light.png`)를 쓴다. 학습관리시스템(LMS)은 제 로고가 없다. 로그인 쪽에 있는 것은 Canvas 제품 로고와 학교 심벌이라 카드에 쓰지 않았고, LMS 카드는 아이콘과 이름 그대로다.
+
+| 준비 경로 (`api/app/chat_web/assets/` 아래) | 만드는 방법 | 응답 형식 |
+| --- | --- | --- |
+| `site-onekit.png`, `site-biskit.png` | 원본을 검사해 그대로 복사 | `image/png` |
+| `site-onekit-light.png`, `site-biskit-light.png` | 원본의 어두운 글자 픽셀만 흰색으로 바꿈 | `image/png` |
+| `site-library.svg` | 원본을 검사해 그대로 복사 | `image/svg+xml` |
+| `site-library-light.svg` | 원본의 글자색 선언 두 개만 흰색으로 바꿈 | `image/svg+xml` |
+
+- **내려받지 않음** — 원본이 저장소에 있다. 스크립트는 출처 주소에 요청하지 않고, 받기 함수도 이 주소를 거부한다. 테크모 동작 시트처럼 내려받기보다 먼저 준비하므로 학교 서버가 모두 막혀도 여섯 파일이 준비된다.
+- **PNG 검사** — 바이트 수, 지문, PNG 형식, 색 모드(RGBA), 크기, 전체 디코딩 순서로 본다. 다시 저장하지 않아 내려 주는 파일의 지문이 표의 값과 같다.
+- **SVG 검사** — 바이트 수와 지문을 본 뒤 내용을 본다. 문서 형식 선언과 처리 명령이 없어야 하고, 요소는 묶음·도형·그라데이션·스타일만 허용한다(`script`와 바깥 문서를 담는 요소는 허용 목록에 없다). 이름이 `on`으로 시작하는 속성이 없어야 한다. `href`·`src`와 `url(…)`은 같은 문서 안을 가리키는 `#…`만 쓴다. `@import`와 역슬래시도 거부한다.
+- **줄 끝** — SVG는 글 파일이라 저장소 설정에 따라 체크아웃할 때 줄 끝이 CRLF로 바뀔 수 있다. 스크립트는 줄 끝을 LF로 맞춘 뒤 지문을 보고, LF 파일을 내려 준다. 내려 주는 파일은 받은 원본과 같다.
+- **밝은 판(PNG)** — 픽셀마다 본다. 색 성분 가운데 가장 큰 값과 가장 작은 값의 차이가 48 이하이고 가장 큰 값이 96 이하면 흰색(255, 255, 255)으로 바꾼다. 검정에 가까운 글자와 그 가장자리가 여기에 든다. 알파는 어느 픽셀도 바꾸지 않는다. 색이 있는 표식(Onekit의 하늘색 글자, BISKIT의 연두·하늘색 잎)과 BISKIT의 회색 구분선은 그대로다. 두 로고에서 글자는 차이 13 이하·밝기 35 이하이고 색이 있는 픽셀은 차이 146 이상이라, 경계에 걸친 픽셀이 없다.
+- **공식 로고와 다른 규칙인 까닭** — 공식 로고의 규칙은 파란 픽셀만 남기고 나머지를 흰색으로 바꾸며 밝을수록 투명하게 한다. 사이트 로고에 그대로 쓰면 BISKIT의 연두색 잎이 거의 투명한 흰색이 되어 지워지고, 회색 구분선의 알파도 달라진다. 그래서 사이트 로고에는 어두운 무채색만 바꾸는 규칙을 따로 두었다. 픽셀을 훑어 PNG로 다시 쓰는 부분은 두 규칙이 함께 쓴다.
+- **밝은 판(SVG)** — 스타일의 글자색 선언 `fill:#4D4D4D;`와 `fill:#231815;`를 `fill:#FFFFFF;`로 바꾼다. 선언이 색마다 정확히 한 번 있고 그 색이 다른 곳에 없을 때만 만든다. 바뀌는 것은 색 글자 열두 자뿐이고, 파랑 세모(`#005D94`)와 그라데이션 공은 그대로다.
+- **지문** — 밝은 판 PNG의 지문은 고정하지 않는다. PNG 압축 결과가 Pillow 판마다 달라질 수 있어서다. 테스트는 원본 지문과 픽셀 규칙을 본다.
+- **실패 처리** — 원본이 없거나 검사를 통과하지 못하면 그 로고의 원본과 밝은 판을 모두 만들지 않고 기존 파일을 그대로 둔다. `site-onekit.png: 준비 실패 (사유)`처럼 한 줄씩 남기고 나머지 그림을 계속 준비한다. 종료 코드는 0이다.
+- **그림이 없을 때** — 서버가 404로 답한다. 화면은 두 장을 모두 받은 사이트만 로고 카드로 보이고, 나머지는 아이콘과 이름 카드로 보인다(`web/docs/UI_NOTES.md`의 「로고 카드」).
+- **화면이 그리는 크기** — 카드의 로고 높이는 26px(480px 이하 22px)다. BISKIT 로고만 36px(480px 이하 30px)로 그린다. 그림에 표어와 시스템 이름이 함께 들어 있어 같은 높이로는 이름 글자가 작기 때문이다. 어느 것도 PNG 원본의 높이(Onekit 40px, BISKIT 60px)를 넘지 않아 늘려 그리지 않는다.
+- **로고를 바꿀 때** — 새 파일을 눈으로 확인한 뒤 보관한 파일, 스크립트의 `SITE_LOGOS`(바이트 수·지문·크기·글자색), 위 표, `chat.js`의 `quickLinks`에 적은 원본 크기와 크게 그리라는 표시(`tall`)를 함께 고친다.
 
 ## 테크모 동작 시트
 
@@ -80,8 +114,11 @@
 | `kumoh-signature.png` | `/chat-assets/kumoh-signature.png` | `image/png` |
 | `kumoh-signature-light.png` | `/chat-assets/kumoh-signature-light.png` | `image/png` |
 | `techmo-sprite.png` | `/chat-assets/techmo-sprite.png` | `image/png` |
+| `site-onekit.png`, `site-onekit-light.png` | `/chat-assets/site-onekit.png`, `/chat-assets/site-onekit-light.png` | `image/png` |
+| `site-biskit.png`, `site-biskit-light.png` | `/chat-assets/site-biskit.png`, `/chat-assets/site-biskit-light.png` | `image/png` |
+| `site-library.svg`, `site-library-light.svg` | `/chat-assets/site-library.svg`, `/chat-assets/site-library-light.svg` | `image/svg+xml` |
 
-화면의 `chat.css`·`chat.js` 주소에 파일 내용을 요약한 SHA-256 지문을 `?v=`로 붙임. 서버는 시작할 때 화면과 두 파일을 읽고, 주소가 각각 정확히 한 번 있는지 확인함. 그림 가운데는 메인 화면 제목 `main-lettering.png`와 밝은 로고 `kumoh-signature-light.png`에만 같은 지문을 붙임. 그림은 배포 준비 때 생기므로 서버가 시작할 때 파일이 있으면 붙이고, 없거나 읽지 못하면 주소를 그대로 둔 채 시작함. 화면과 `/chat-assets/` 응답에는 쓸 때마다 다시 확인하라는 `Cache-Control: no-cache` 지시를 보냄. 기존 화면 보안 정책은 유지함.
+화면의 `chat.css`·`chat.js` 주소에 파일 내용을 요약한 SHA-256 지문을 `?v=`로 붙임. 서버는 시작할 때 화면과 두 파일을 읽고, 주소가 각각 정확히 한 번 있는지 확인함. 그림 가운데는 메인 화면 제목 `main-lettering.png`와 밝은 로고 `kumoh-signature-light.png`에만 같은 지문을 붙임. 그림은 배포 준비 때 생기므로 서버가 시작할 때 파일이 있으면 붙이고, 없거나 읽지 못하면 주소를 그대로 둔 채 시작함. 화면과 `/chat-assets/` 응답에는 쓸 때마다 다시 확인하라는 `Cache-Control: no-cache` 지시를 보냄. 기존 화면 보안 정책은 유지함. 사이트 로고의 주소는 화면 문서가 아니라 `chat.js`의 목록에 있어 지문을 붙이지 않는다. 응답 헤더는 다른 그림과 같다.
 
 검증한 결과를 임시 파일에 모두 쓴 뒤 최종 파일로 교체한다. 도장을 확인한 봉투만 우편함에 넣는 것과 같다. 한 그림이 실패해도 다른 그림을 계속 준비하며 종료 코드 0으로 끝낸다. 실패한 그림의 기존 파일은 보존하고, 파일이 없으면 서버가 404로 답한다. 로그에는 그림별 성공 여부와 실패 종류만 한 줄로 남긴다.
 
@@ -147,7 +184,7 @@
 
 ## 검증
 
-추가 의존성이나 외부 복사 코드 없이 기존 Pillow와 파이썬 표준 라이브러리(`colorsys` 포함)를 사용한다. 밝은 로고 검사는 몇 픽셀짜리 가짜 로고로 파란 픽셀 유지, 흰 바탕 투명, 검정 글자 흰색을 본다. 제목 글자 그리기 검사는 Pillow에 들어 있는 기본 글꼴과 영문 글귀로 한다. 동작 시트의 형식·색 모드·크기 검사는 메모리에서 만든 가상 그림으로 하고, 저장소의 실제 시트는 테스트 하나가 읽기만 해서 지문과 크기를 확인한다. 그 밖에는 가상 이미지와 가짜 응답만 사용한다. 검증 명령은 다음과 같음.
+추가 의존성이나 외부 복사 코드 없이 기존 Pillow와 파이썬 표준 라이브러리(`colorsys` 포함)를 사용한다. 밝은 로고 검사는 몇 픽셀짜리 가짜 로고로 파란 픽셀 유지, 흰 바탕 투명, 검정 글자 흰색을 본다. 사이트 로고 검사는 가짜 픽셀과 가짜 SVG로 규칙을 보고(어두운 글자만 흰색, 색이 있는 픽셀과 알파 유지, 스크립트·이벤트 속성·바깥 참조 거부, 한 바이트라도 바뀐 파일 거부), 저장소의 실제 로고 세 장은 읽기만 해서 지문과, 밝은 판에서 달라진 픽셀·글자가 글자색뿐인지를 확인한다. 제목 글자 그리기 검사는 Pillow에 들어 있는 기본 글꼴과 영문 글귀로 한다. 동작 시트의 형식·색 모드·크기 검사는 메모리에서 만든 가상 그림으로 하고, 저장소의 실제 시트는 테스트 하나가 읽기만 해서 지문과 크기를 확인한다. 그 밖에는 가상 이미지와 가짜 응답만 사용한다. 검증 명령은 다음과 같음.
 
 ```powershell
 node --test (Get-ChildItem api/tests/web -Filter *.test.mjs).FullName

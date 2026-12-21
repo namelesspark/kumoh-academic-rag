@@ -620,12 +620,22 @@ function onLangChange(listener) {
 // 교내 주요 사이트 퀵링크 캐러셀(quick-link carousel, #122). 로그인·메인 바닥이 이 목록 하나로 같은 카드를 그린다.
 // 주소는 운영자가 2026-11-17 학교 누리집에서 확인했다. 이름과 설명은 한국어 원문이 사전 열쇠다.
 // external은 학교 공식 사이트가 아니라는 표시다. 사이드바의 작은 링크 세 개는 index.html에 그대로 있다.
+// 제 로고가 있는 사이트 넷이 앞에 온다(저장소 소유자 요청 2026-12-21: 로고가 위주가 되어 한눈에 들어오게).
+// logo는 카드에 올릴 그림 두 장이다. original은 라이트의 밝은 카드에, reversed는 다크의 어두운 카드에 보인다.
+// width·height는 원본 크기(px)다. 도서관 로고는 SVG라 그림 좌표 크기(298.3×40.4)를 반올림해 적었다.
+// tall은 다른 로고보다 크게 그리라는 표시다. 표어와 시스템 이름이 함께 들어 있어 이름 글자가 작은 BISKIT 그림에만 적는다.
+// 그림은 배포 준비(api/scripts/prepare_brand_assets.py) 때 생겨 없을 수 있다. 없으면 그 카드는 아이콘과 이름을 보인다.
+// 학습관리시스템(LMS)은 제 로고가 없어 아이콘과 이름 그대로다.
 const quickLinks = [
-  { name: "학교 홈페이지", href: "https://www.kumoh.ac.kr/ko/index.do", icon: "home" },
-  { name: "포털(Onekit)", href: "https://onekit.kumoh.ac.kr/", icon: "portal" },
-  { name: "BISKIT", href: "https://biskit.kumoh.ac.kr/", icon: "badge" },
+  { name: "학교 홈페이지", href: "https://www.kumoh.ac.kr/ko/index.do", icon: "home",
+    logo: { original: "/chat-assets/kumoh-signature.png", reversed: "/chat-assets/kumoh-signature-light.png", width: 782, height: 113 } },
+  { name: "포털(Onekit)", href: "https://onekit.kumoh.ac.kr/", icon: "portal",
+    logo: { original: "/chat-assets/site-onekit.png", reversed: "/chat-assets/site-onekit-light.png", width: 160, height: 40 } },
+  { name: "BISKIT", href: "https://biskit.kumoh.ac.kr/", icon: "badge",
+    logo: { original: "/chat-assets/site-biskit.png", reversed: "/chat-assets/site-biskit-light.png", width: 268, height: 60, tall: true } },
+  { name: "도서관", href: "https://library.kumoh.ac.kr/", icon: "library",
+    logo: { original: "/chat-assets/site-library.svg", reversed: "/chat-assets/site-library-light.svg", width: 298, height: 40 } },
   { name: "학습관리시스템(LMS)", href: "https://lms.kumoh.ac.kr/", icon: "lms" },
-  { name: "도서관", href: "https://library.kumoh.ac.kr/", icon: "library" },
   { name: "생활관(기숙사)", href: "https://dorm.kumoh.ac.kr/", icon: "dorm" },
   { name: "학사일정", href: "https://www.kumoh.ac.kr/ko/schedule.do", icon: "calendar" },
   { name: "식당 메뉴", href: "https://www.kumoh.ac.kr/ko/restaurant02.do", icon: "meal" },
@@ -5640,7 +5650,7 @@ function letteringSwitcher(image) {
   return switcher;
 }
 
-// 퀵링크 카드 한 장. 읽기 이름은 「이름 설명 (외부 서비스) (새 창)」 순서이고 두 아이콘은 읽지 않는다.
+// 퀵링크 카드 한 장. 읽기 이름은 「이름 (외부 서비스) (새 창)」 순서이고 두 아이콘과 로고 그림은 읽지 않는다.
 const svgNamespace = "http://www.w3.org/2000/svg";
 function quickLinkSvg(className, viewBox, paths) {
   if (typeof document.createElementNS !== "function") return null;
@@ -5656,7 +5666,49 @@ function quickLinkSvg(className, viewBox, paths) {
   }
   return svg;
 }
-function quickLinkCard(link) {
+// 로고 카드의 그림 자리(.quicklink-logo) 하나. 로그인 카드의 로고 자리처럼 숨긴 채 시작하고 테마별 그림 두 장을 담는다.
+// 두 장 가운데 한 장만 보이는 일은 chat.css가 테마 변수(--logo-original, --logo-reversed)로 맡는다.
+// 그림은 이름을 대신하지 않는다(alt=""). 카드의 읽기 이름은 화면에서 감춘 이름 글자가 그대로 전한다.
+// 그림마다 load·error 가운데 먼저 온 신호 하나만 센다. 신호를 놓치지 않게 주소(src)는 듣기 시작한 뒤에 적는다.
+// 받았는지는 크기 값(naturalWidth)이 아니라 신호로 판단한다. 도서관 로고는 폭·높이 없이 그림 좌표만 있는 SVG라
+// 잘 받아도 그 값이 0인 브라우저가 있다.
+function quickLinkLogo(link, onSettled) {
+  const slot = element("span", "quicklink-logo");
+  slot.hidden = true;
+  // BISKIT 그림에는 표어와 시스템 이름이 함께 들어 있어 같은 높이로 그리면 이름 글자가 작다. 이런 그림은 조금 더 크게 그린다.
+  if (link.logo.tall) slot.setAttribute("data-size", "tall");
+  const logo = { slot, card: null, text: null, waiting: 0, failed: false, shown: false };
+  for (const [className, address] of [["logo-original", link.logo.original], ["logo-reversed", link.logo.reversed]]) {
+    const image = element("img", className);
+    let settled = false;
+    const settle = loaded => {
+      if (settled) return;
+      settled = true;
+      logo.waiting -= 1;
+      if (!loaded) logo.failed = true;
+      onSettled();
+    };
+    logo.waiting += 1;
+    image.addEventListener("load", () => settle(true));
+    image.addEventListener("error", () => settle(false));
+    for (const [name, value] of [["alt", ""], ["width", link.logo.width], ["height", link.logo.height], ["src", address]]) {
+      image.setAttribute(name, value);
+    }
+    slot.append(image);
+  }
+  return logo;
+}
+// 로고를 보이기로 한 카드를 로고 카드로 바꾼다. 그림 자리를 보이고, 이름 글자는 화면에서만 감춰(.sr-only) 읽기 이름을 그대로 둔다.
+// 아이콘을 감추고 카드 폭을 로고에 맞추는 일은 chat.css가 data-logo 속성을 보고 한다.
+function showQuickLinkLogo(logo) {
+  if (!logo.shown || !logo.card) return;
+  logo.slot.hidden = false;
+  logo.text.className = "quicklink-text sr-only";
+  logo.card.setAttribute("data-logo", "shown");
+}
+// logo는 이 카드 줄이 처음에 한 번 만들어 둔 그림 자리다(quickLinkLogo). 언어를 바꿔 카드를 다시 그려도 같은 자리를 옮겨 달아
+// 그림을 다시 받지 않고, 이미 로고 카드였으면 처음부터 로고 카드로 그린다.
+function quickLinkCard(link, logo) {
   const item = element("li", "quicklink-item");
   const anchor = element("a", "quicklink-card");
   anchor.setAttribute("href", link.href);
@@ -5669,9 +5721,14 @@ function quickLinkCard(link) {
   anchor.append(...[
     quickLinkSvg("quicklink-icon", "0 0 24 24", quickLinkIcons[link.icon] ?? []),
     text,
+    logo?.slot,
     element("span", "sr-only", ` ${t("(새 창)")}`),
     quickLinkSvg("external-link-icon", "0 0 16 16", ["M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4"]),
   ].filter(Boolean));
+  if (logo) {
+    Object.assign(logo, { card: anchor, text });
+    showQuickLinkLogo(logo);
+  }
   item.append(anchor);
   return item;
 }
@@ -5731,7 +5788,21 @@ function setupQuickLinks() {
     if (!track || !prev || !next) continue;
     const carousel = { root, track, prev, next, destination: null, scrollIdleTimer: undefined };
     quickLinkCarousels.push(carousel);
-    const render = () => track.replaceChildren(...quickLinks.map(quickLinkCard));
+    // 로고 카드는 이 줄의 로고 그림이 모두 끝난(받았거나 실패한) 뒤에 한 번에 바꾼다. 카드마다 따로 바꾸면 폭이 달라질 때마다
+    // 옆 카드가 밀린다. 두 장을 모두 받은 사이트만 로고 카드가 되고, 한 장이라도 받지 못한 사이트는 아이콘과 이름 그대로다.
+    // 끝나지 않은 그림이 있는 동안에는 모든 카드가 아이콘과 이름이다. 폭이 바뀌므로 버튼 상태를 다시 잰다.
+    const logos = new Map();
+    const showLogos = () => {
+      const all = [...logos.values()];
+      if (all.some(logo => logo.waiting > 0)) return;
+      for (const logo of all) {
+        logo.shown = !logo.failed;
+        showQuickLinkLogo(logo);
+      }
+      measureQuickLink(carousel);
+    };
+    for (const link of quickLinks) if (link.logo) logos.set(link, quickLinkLogo(link, showLogos));
+    const render = () => track.replaceChildren(...quickLinks.map(link => quickLinkCard(link, logos.get(link))));
     render();
     onLangChange(() => { render(); measureQuickLink(carousel); });
     prev.addEventListener("click", () => moveQuickLinks(carousel, -1));
