@@ -78,14 +78,18 @@ function page({ boxes = homeBoxes, width = 1280, height = 800, card = [360, 200]
 }
 const walk = app => { const seen = []; app.button.click(); while (!app.tour.hidden) { seen.push(app.title()); app.next(); } return seen; };
 
-test("가이드 버튼은 메인 머리글의 새 대화와 화면 설정 사이에 있고 사용법 안내를 여는 버튼이다", () => {
+test("가이드 버튼은 메인 머리글의 맨 오른쪽(계정 다음)에 있고 사용법 안내를 여는 버튼이다", () => {
   // 저장소 소유자 결정(2026-12-10): 사용법 버튼은 머리글에 둔다. 화면 설정 묶음에는 언어와 테마만 있다.
-  // 저장소 소유자 요청(2026-12-20): 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다. 순서는 새 대화, 사용법, 언어, 테마, 계정이다.
+  // 저장소 소유자 요청(2026-12-20): 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다.
+  // 저장소 소유자 요청(2026-12-22): 사용법은 머리글 맨 오른쪽이다. 순서는 새 대화, 언어, 테마, 계정, 사용법이다.
   const group = html.match(/<div id="main-display-settings"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
   assert.deepEqual([...group.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["lang-button", "theme-button"]);
-  const actions = html.match(/<div class="masthead-actions">([\s\S]*?)<div class="demo-account">/)?.[1];
-  assert.ok(actions, "머리글 버튼 줄은 계정 묶음으로 끝난다");
-  assert.deepEqual([...actions.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]), ["reset", "guide-button", "lang-button", "theme-button"]);
+  const actions = html.match(/<div class="masthead-actions">([\s\S]*?)<\/div>\s*<\/div>\s*<\/header>/)?.[1];
+  assert.ok(actions, "머리글 버튼 줄");
+  assert.deepEqual([...actions.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]),
+    ["reset", "lang-button", "theme-button", "demo-login", "demo-logout", "guide-button"]);
+  // 사용법 버튼은 계정 묶음이 끝난 바로 뒤, 버튼 줄의 마지막이다.
+  assert.match(actions, /<p id="demo-notice"[^>]*><\/p>\s*<\/div>\s*(?:<!--[\s\S]*?-->\s*)?<button\b[^>]*id="guide-button"[\s\S]*?<\/button>\s*$/);
   assert.match(actions, /<\/button>\s*(?:<!--[\s\S]*?-->\s*)?<div id="main-display-settings" role="group" aria-label="화면 설정">/);
   assert.doesNotMatch(html.match(/<form\b[^>]*id="composer"[\s\S]*?<\/form>/)?.[0] ?? "main-display-settings", /main-display-settings"|lang-button|theme-button/);
   const button = html.match(/<button\b[^>]*id="guide-button"[\s\S]*?<\/button>/)?.[0];

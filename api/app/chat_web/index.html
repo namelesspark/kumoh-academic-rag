@@ -123,14 +123,12 @@
         <span class="brand-name">금오공대 학사 안내</span>
       </h1>
       <button type="button" class="home-button band-button" id="home-button" aria-label="홈" hidden><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 11.2 12 4.8l8 6.4"/><path d="M6.3 9.8v9.2h11.4V9.8"/><path class="a" d="M10.3 19v-4.6h3.4V19"/></svg><span class="band-label">홈</span></button>
-      <!-- 왼쪽부터 새 대화, 사용법, 화면 설정(언어·테마), 계정이다(저장소 소유자 요청, 2026-12-20: 언어·테마도 머리글에 둔다).
+      <!-- 왼쪽부터 새 대화, 화면 설정(언어·테마), 계정, 사용법이다(저장소 소유자 요청, 2026-12-20: 언어·테마도 머리글에 둔다. 2026-12-22: 사용법은 맨 오른쪽).
            버튼은 첫 화면과 채팅 화면에서 같은 자리에 있다(화면이 바뀌어도 밀리지 않는다). 버튼마다 직접 그린 선 아이콘(.band-icon)이 이름 앞에 선다.
            폭이 모자라면 chat.css가 이름(.band-label 등)을 감추고 아이콘만 남긴다. 그때의 이름은 aria-label이 준다.
            새 대화는 입력과 열린 기능을 비운 첫 화면으로 되돌린다(채팅 화면에서 누르면 그 첫 화면으로 돌아간다). 960px 이하의 채팅 화면에서는 숨고 그때는 서랍 안의 새 대화를 쓴다. 680px 이하에서는 첫 화면에서도 숨는다. -->
       <div class="masthead-actions">
         <button type="button" class="reset band-button" id="reset" aria-label="새 대화"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M5.2 5.5h13.6a1.7 1.7 0 0 1 1.7 1.7v7.6a1.7 1.7 0 0 1-1.7 1.7h-6.6l-4 3.3v-3.3H5.2a1.7 1.7 0 0 1-1.7-1.7V7.2a1.7 1.7 0 0 1 1.7-1.7Z"/><path class="a" d="M12 8.2v5.6M9.2 11h5.6"/></svg><span class="band-label">새 대화</span></button>
-        <!-- 가이드 모드 버튼. 누르면 사용법 안내(#guide-tour)가 열린다. 화면이 어두워지고 설명하는 곳만 밝게 보인다. 열린 상태는 aria-expanded로 알린다. 아이콘은 학사모다. -->
-        <button type="button" class="lang-pill guide-pill band-button" id="guide-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="guide-tour" aria-label="사용법 안내"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 6.2 3.4 9.9l8.6 3.7 8.6-3.7Z"/><path d="M7.2 12v3.6c0 1.2 2.1 2.4 4.8 2.4s4.8-1.2 4.8-2.4V12"/><path class="a" d="M20.6 9.9v4.6"/><circle class="a f" cx="20.6" cy="16.2" r=".9"/></svg><span class="guide-pill-label">사용법</span></button>
         <!-- 화면 설정. 언어 버튼은 넓은 화면(1280px부터)에서 지금 언어 이름을 함께 보이고, 테마 버튼은 아이콘만 보인다. 둘 다 선택 메뉴를 연다. -->
         <div id="main-display-settings" role="group" aria-label="화면 설정">
           <button type="button" class="lang-pill band-button" id="lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path class="a" d="M12 3.6c2.3 2.4 3.4 5.2 3.4 8.4s-1.1 6-3.4 8.4c-2.3-2.4-3.4-5.2-3.4-8.4s1.1-6 3.4-8.4Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
@@ -144,6 +142,8 @@
           </div>
           <p id="demo-notice" role="status" aria-live="polite"></p>
         </div>
+        <!-- 가이드 모드 버튼. 머리글 맨 오른쪽에 둔다(저장소 소유자 요청, 2026-12-22). 누르면 사용법 안내(#guide-tour)가 열린다. 화면이 어두워지고 설명하는 곳만 밝게 보인다. 열린 상태는 aria-expanded로 알린다. 아이콘은 학사모다. -->
+        <button type="button" class="lang-pill guide-pill band-button" id="guide-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="guide-tour" aria-label="사용법 안내"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 6.2 3.4 9.9l8.6 3.7 8.6-3.7Z"/><path d="M7.2 12v3.6c0 1.2 2.1 2.4 4.8 2.4s4.8-1.2 4.8-2.4V12"/><path class="a" d="M20.6 9.9v4.6"/><circle class="a f" cx="20.6" cy="16.2" r=".9"/></svg><span class="guide-pill-label">사용법</span></button>
       </div>
     </div>
   </header>

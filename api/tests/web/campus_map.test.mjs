@@ -527,6 +527,32 @@ test("휠은 지도에 초점이 있거나 Ctrl을 누른 때만 확대로 쓰�
   assert.equal(canvas.fire("wheel", { deltaY: -120 }).defaultPrevented, false);
 });
 
+test("처음 보기는 저장소 소유자가 고른 각도이고, 돌리거나 확대한 뒤 처음 보기 버튼이나 0 키를 누르면 그 자리로 돌아간다", async () => {
+  // 저장소 소유자 요청(2026-12-22): 보내 준 화면의 각도(남쪽에서 비스듬히 내려다본 모습)를 처음 보기로 하고, 처음 보기 버튼은 그 자리로 되돌린다.
+  // 방향과 기울기는 고정 값이고, 거리는 캠퍼스 경계가 화면에 들어오는 거리의 0.74배다(그 화면과 같은 크기).
+  assert.match(script, /const HOME_AZ = 0\.37, HOME_POL = 1\.0, HOME_ZOOM = 0\.74;/);
+  assert.match(script, /home = \{ az: HOME_AZ, pol: HOME_POL, dist: hi \* HOME_ZOOM, target \};/);
+  const app = await mapPage({ reduced: true });
+  const canvas = app.node("canvas");
+  const settle = () => { let frames = 0; while (app.frame(0.1) && frames < 100) frames++; };
+  settle();
+  const home = () => [pointOf(app.bubble("학생회관")), pointOf(app.bubble("도서관"))];
+  const start = home();
+  const back = label => { const now = home(); assert.ok(apart(now[0], start[0]) < 0.2 && apart(now[1], start[1]) < 0.2, label); };
+  const turn = () => {
+    for (const key of ["ArrowLeft", "ArrowLeft", "ArrowUp", "+", "+"]) canvas.fire("keydown", { key });
+    settle();
+    assert.ok(apart(home()[0], start[0]) > 5, "돌리고 확대하면 말풍선 자리가 바뀐다");
+  };
+  turn(); app.node("reset").click(); settle(); back("처음 보기 버튼");
+  turn(); canvas.fire("keydown", { key: "0" }); settle(); back("0 키");
+  // 건물 안내가 열린 채 처음 보기를 누르면 안내도 닫는다.
+  app.bubble("학생회관").click(); settle();
+  turn(); app.node("reset").click(); settle();
+  assert.equal(app.node("sheet").hidden, true);
+  back("안내가 열려 있던 때");
+});
+
 test("방향키와 더하기·빼기·0 키는 지도에 초점이 있을 때만 받는다", async () => {
   const app = await mapPage();
   const canvas = app.node("canvas");

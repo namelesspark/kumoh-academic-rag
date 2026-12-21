@@ -853,13 +853,14 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button"])
         # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 직접 그린 학사모 SVG와 「사용법」 글자가 있다.
         # 2026-12-10부터 메인 머리글에 있다. 2026-12-20부터 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다(저장소 소유자 요청).
-        # 머리글 버튼은 새 대화, 사용법, 화면 설정, 계정 순서다.
+        # 2026-12-22부터 사용법은 머리글 맨 오른쪽이다(저장소 소유자 요청). 머리글 버튼은 새 대화, 화면 설정, 계정, 사용법 순서다.
         guide = by_id(page, "guide-button")
         actions = by_class(page, "masthead-actions")
         self.assertEqual([child["attrs"].get("id") or child["attrs"].get("class") for child in actions["children"]],
-                         ["reset", "guide-button", "main-display-settings", "demo-account"])
+                         ["reset", "main-display-settings", "demo-account", "guide-button"])
         self.assertIs(main_settings["parent"], actions)
-        self.assertIs(next_sibling(guide), main_settings)
+        self.assertIsNone(next_sibling(guide))
+        self.assertIs(next_sibling(by_class(page, "demo-account")), guide)
         self.assertIsNone(next_sibling(by_class(page, "composer-meta")))
         self.assertIs(guide["parent"], actions)
         self.assertEqual((guide["tag"], guide["attrs"].get("type")), ("button", "button"))

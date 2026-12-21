@@ -495,7 +495,7 @@ test("조작 영역은 44px 이상이다", () => {
   // 두 머리글의 버튼 열 개는 모두 .band-button이라 폭과 상관없이 가로·세로 44px 이상이다. 이름을 감추는 폭에서는 가로가 정확히 44px다.
   const bandButtons = [...html.matchAll(/<header class="masthead">[\s\S]*?<\/header>/g)].flatMap(([band]) => [...band.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag));
   assert.deepEqual(bandButtons.map(tag => /\bid="([^"]+)"/.exec(tag)?.[1]),
-    ["login-lang-button", "login-theme-button", "conversation-toggle", "home-button", "reset", "guide-button", "lang-button", "theme-button", "demo-login", "demo-logout"]);
+    ["login-lang-button", "login-theme-button", "conversation-toggle", "home-button", "reset", "lang-button", "theme-button", "demo-login", "demo-logout", "guide-button"]);
   for (const tag of bandButtons) assert.match(tag, /\bclass="[^"]*\bband-button\b/, tag);
   for (const id of ["reset", "home-button", "guide-button", "lang-button"]) {
     assert.equal(find(`#${id}`, ["width"], { width: 1280 }), undefined, id);
@@ -1033,16 +1033,16 @@ test("로그인 카드는 음양각 면의 판이고, 머리글과 바닥은 불
     assert.equal(declared(".masthead", ["border-bottom"], undefined, { width }), "3px solid var(--yellow)");
     assert.equal(find(".masthead", ["backdrop-filter", "-webkit-backdrop-filter"], { width }), undefined);
     // 두 바닥은 같은 띠다. 로그인 바닥만 따로 칠하지 않는다.
-    assert.equal(declared(".site-footer", ["background"], undefined, { width }), "var(--foot-band)");
+    // 바닥 띠는 머리글 띠와 같은 남색 → 파랑 기울기다(저장소 소유자 요청, 2026-12-22).
+    assert.equal(declared(".site-footer", ["background"], undefined, { width }), "linear-gradient(90deg, var(--navy), var(--blue))");
     assert.equal(declared(".site-footer", ["color"], undefined, { width }), "var(--white)");
     assert.equal(find("#login-site-footer", ["background", "background-color"], { width }), undefined);
   }
-  // 바닥 띠는 라이트 학교 파랑, 다크 학교 남색이다. 띠의 흰 글자와 안내 글(--intro-ink)은 두 색 모두와 4.5:1을 넘는다.
-  assert.equal(variables.get("--foot-band"), "var(--blue)");
-  for (const map of [darkAttrVariables, darkSystemVariables]) assert.equal(map.get("--foot-band"), "var(--navy)");
+  // 바닥 띠는 머리글과 같은 기울기라 한 색 변수(--foot-band)는 없다. 띠의 흰 글자와 안내 글(--intro-ink)은 기울기의 두 끝 색 모두와 4.5:1을 넘는다.
+  for (const map of [variables, darkAttrVariables, darkSystemVariables]) assert.equal(map.has("--foot-band"), false);
   assert.equal(declared(".site-footer p", ["color"]), "var(--intro-ink)");
   for (const look of themes) {
-    for (const band of [...colors("linear-gradient(90deg, var(--navy), var(--blue))", look), ...colors("var(--foot-band)", look)]) {
+    for (const band of colors("linear-gradient(90deg, var(--navy), var(--blue))", look)) {
       assert.equal(band[3], 1, themeName(look));
       assert.ok(contrast([255, 255, 255], band.slice(0, 3)) >= 4.5, themeName(look));
       assert.ok(contrast(blend(colors("var(--intro-ink)", look)[0], band), band.slice(0, 3)) >= 4.5, themeName(look));
@@ -2818,10 +2818,17 @@ test("퀵링크 캐러셀의 마크업과 CSS: 빈 카드 줄·숨은 버튼·sc
   assert.equal(declared(".quicklink-track", ["overflow-x"]), "auto");
   assert.equal(declared(".quicklink-item", ["scroll-snap-align"]), "start");
   assert.equal(declared(".quicklink-nav", ["border-radius"]), "var(--corner)");
-  assert.equal(declared(".site-footer", ["background"]), "var(--foot-band)");
-  // 양 끝 흐림은 바닥 띠 색에서 시작한다. 두 바닥이 같은 띠라 로그인 바닥용 규칙은 따로 없다.
-  for (const [edge, angle] of [["before", 90], ["after", 270]]) {
-    assert.equal(declared(`.quicklink-viewport::${edge}`, ["background"]), `linear-gradient(${angle}deg, var(--foot-band), transparent)`);
+  assert.equal(declared(".site-footer", ["background"]), "linear-gradient(90deg, var(--navy), var(--blue))");
+  // 양 끝 흐림은 띠 색을 덮지 않고 카드 줄을 양 끝에서 투명하게 가린다(mask). 띠가 기울기라 한 색으로 덮으면 이음매가 보인다.
+  // 두 바닥이 같은 띠라 로그인 바닥용 규칙은 따로 없고, 예전의 덮개(::before·::after)도 없다.
+  // 가림 그림은 투명도만 쓰므로 색 이름표가 아닌 black을 쓴다(색 이름표 블록 밖에 16진 색을 두지 않는다).
+  const fadeMask = "linear-gradient(90deg, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent)";
+  assert.equal(declared(".quicklink-viewport", ["mask-image"]), fadeMask);
+  assert.equal(declared(".quicklink-viewport", ["-webkit-mask-image"]), fadeMask);
+  assert.equal(declared(".quicklink-viewport", ["--fade-start"]), "32px");
+  assert.equal(declared(".quicklink-viewport", ["--fade-end"]), "32px");
+  for (const edge of ["before", "after"]) {
+    assert.equal(find(`.quicklink-viewport::${edge}`, ["background", "content"]), undefined);
     assert.equal(find(`#login-site-footer .quicklink-viewport::${edge}`, ["background"]), undefined);
   }
   // 카드는 띠 위에 선 음양각 판이다(#264). 불투명 면이라 띠 색이 비치지 않고, 3:1 선과 판 그림자를 함께 쓴다.
@@ -2838,10 +2845,9 @@ test("퀵링크 캐러셀의 마크업과 CSS: 빈 카드 줄·숨은 버튼·sc
   assert.equal(declared('.quicklink-nav[aria-disabled="true"] svg', ["opacity"]), ".4");
   assert.equal(declared('.quicklink-nav[aria-disabled="true"]', ["border-color"]), "var(--glass-edge)");
   assert.equal(declared(".quicklink-card:hover", ["background"]), "var(--tint)");
-  assert.equal(declared(".quicklink-viewport::before", ["pointer-events"], ".quicklink-viewport::after"), "none");
-  assert.equal(declared(".quicklink-viewport::after", ["pointer-events"], ".quicklink-viewport::before"), "none");
-  assert.equal(declared('.quicklink-carousel[data-at-start="true"] .quicklink-viewport::before', ["opacity"]), "0");
-  assert.equal(declared('.quicklink-carousel[data-at-end="true"] .quicklink-viewport::after', ["opacity"]), "0");
+  // 끝에 닿은 쪽은 흐림 폭이 0이다. 가림은 누름을 막지 않는다(덮개가 없어 pointer-events를 따로 둘 것이 없다).
+  assert.equal(declared('.quicklink-carousel[data-at-start="true"] .quicklink-viewport', ["--fade-start"]), "0px");
+  assert.equal(declared('.quicklink-carousel[data-at-end="true"] .quicklink-viewport', ["--fade-end"]), "0px");
   // 카드에는 transition을 걸지 않는다. 움직임은 scrollBy 넘김 하나이고 움직임 줄이기 설정은 chat.js가 따른다.
   assert.equal(find(".quicklink-card", ["transition", "transform"]), undefined);
   assert.equal(find(".quicklink-card:hover", ["transition", "transform"]), undefined);
