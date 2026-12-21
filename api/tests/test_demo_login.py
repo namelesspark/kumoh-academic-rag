@@ -1,6 +1,6 @@
 """서버를 띄우지 않고 시연 계정 로그인 주소가 약속 표(이슈 #79)대로 답하는지 확인한다.
 
-아래 계정 세 개는 화면이 채워 주는 공개 값이고 실제 학생과 관계가 없다.
+아래 계정 여섯 개는 화면이 채워 주는 공개 값이고 실제 학생과 관계가 없다.
 """
 
 import json
@@ -20,10 +20,22 @@ STUDENTS_ENDPOINT = "/api/v1/demo-students"
 LOGIN_FAILED = {"detail": "학번 또는 비밀번호가 맞지 않아요"}
 BAD_REQUEST = {"detail": "요청 형식이 올바르지 않습니다."}
 # 합의한 (학번, 비밀번호, 학생 id, 상황). 학번은 입학연도가 없는 2099로 시작해 실제 학생과 겹치지 않는다.
-ACCOUNTS = (
+FIRST_ACCOUNTS = (
     ("20990002", "demo-d02-pass", "demo-d02", "졸업 요건에 가까움"),
     ("20990003", "demo-d03-pass", "demo-d03", "학점이 많이 남음"),
     ("20990004", "demo-d04-pass", "demo-d04", "비교과 점수 부족"),
+)
+# 과목별 이수 내역이 있는 학생 셋(2026-12-22)의 (학번, 학생 id, 상황).
+# 비밀번호는 여기에 다시 적지 않고 계정 표에서 읽는다. 값의 꼴이 앞의 셋과 같은지는 아래에서 확인한다.
+COURSE_ACCOUNTS = (
+    ("20990005", "demo-d05", "2학년 · 계획대로"),
+    ("20990006", "demo-d06", "2학년 · 재수강 필요"),
+    ("20990007", "demo-d07", "2학년 · 필수 밀림"),
+)
+PASSWORDS = {student_number: password for student_number, password, _ in DEMO_ACCOUNTS}
+ACCOUNTS = FIRST_ACCOUNTS + tuple(
+    (student_number, PASSWORDS.get(student_number, ""), student_id, scenario)
+    for student_number, student_id, scenario in COURSE_ACCOUNTS
 )
 
 
@@ -50,7 +62,17 @@ class DemoLoginTest(unittest.TestCase):
 
     def test_fixed_messages_match_the_shared_constants(self):
         self.assertEqual(BAD_REQUEST["detail"], VALIDATION_ERROR_MESSAGE)
-        self.assertEqual(DEMO_ACCOUNTS, tuple(account[:3] for account in ACCOUNTS))
+        self.assertEqual(len(DEMO_ACCOUNTS), 6)
+        self.assertEqual(DEMO_ACCOUNTS[:3], tuple(account[:3] for account in FIRST_ACCOUNTS))
+        self.assertEqual(
+            [(student_number, student_id) for student_number, _, student_id in DEMO_ACCOUNTS[3:]],
+            [account[:2] for account in COURSE_ACCOUNTS],
+        )
+        # 새 계정의 비밀번호는 먼저 있던 계정과 꼴이 같다. 학생 id가 들어간 자리만 다르다.
+        first_password, first_id = FIRST_ACCOUNTS[0][1:3]
+        for _, password, student_id in DEMO_ACCOUNTS[3:]:
+            with self.subTest(student_id=student_id):
+                self.assertTrue(password == first_password.replace(first_id, student_id))
 
     def test_each_account_returns_the_same_student_as_the_list(self):
         listed = {student["id"]: student
@@ -75,7 +97,7 @@ class DemoLoginTest(unittest.TestCase):
         cases = (
             ("20990002", "wrong"),
             ("20990001", "demo-d02-pass"),
-            ("20990005", "demo-d02-pass"),
+            ("20990008", "demo-d02-pass"),
             # 예전 시연 학번과 학생 id는 학번이 아니다.
             ("DEMO-D02", "demo-d02-pass"),
             # 여덟 자리와 모양만 비슷한 값.
@@ -86,6 +108,7 @@ class DemoLoginTest(unittest.TestCase):
             # 다른 계정의 비밀번호.
             ("20990002", "demo-d03-pass"),
             ("20990003", "demo-d02-pass"),
+            ("20990005", "demo-d02-pass"),
             # 빈 값.
             ("", ""),
             ("20990002", ""),

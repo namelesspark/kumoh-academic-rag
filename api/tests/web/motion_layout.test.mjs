@@ -115,17 +115,21 @@ test("패널은 #empty 안, 카드 목록 바로 뒤의 글 흐름에 있고 화
 // --- chat.css 읽기 ---------------------------------------------------------------------------
 
 // "머리말 { ... }" 묶음의 안쪽 글자를 돌려준다. 중괄호 짝을 세어 @media와 @keyframes 안의 규칙까지 담는다.
-function block(header) {
-  const start = styles.indexOf(header);
-  assert.notEqual(start, -1, header);
-  const open = styles.indexOf("{", start);
-  let depth = 0;
-  for (let index = open; index < styles.length; index += 1) {
-    if (styles[index] === "{") depth += 1;
-    else if (styles[index] === "}") depth -= 1;
-    if (depth === 0) return styles.slice(open + 1, index).replace(/\s+/g, " ").trim();
+// 같은 머리말의 묶음이 여럿이면 holds 글자를 담은 첫 묶음을 고른다. holds가 없으면 파일에서 가장 먼저 나온 묶음이다.
+function block(header, holds) {
+  for (let start = styles.indexOf(header); start !== -1; start = styles.indexOf(header, start + header.length)) {
+    const open = styles.indexOf("{", start);
+    let depth = 0;
+    let inner = null;
+    for (let index = open; index < styles.length && inner === null; index += 1) {
+      if (styles[index] === "{") depth += 1;
+      else if (styles[index] === "}") depth -= 1;
+      if (depth === 0) inner = styles.slice(open + 1, index).replace(/\s+/g, " ").trim();
+    }
+    if (inner === null) throw new Error(`${header}: 닫는 중괄호가 없다`);
+    if (holds === undefined || inner.includes(holds)) return inner;
   }
-  throw new Error(`${header}: 닫는 중괄호가 없다`);
+  assert.fail(holds === undefined ? header : `${header}: ${holds}`);
 }
 
 // [선택자, 선언 글자] 목록. 글자 묶음을 주면 그 안의 규칙만 나눈다.
@@ -134,7 +138,8 @@ const split = text => [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, select
   body.replace(/\s+/g, " ").trim(),
 ]);
 const rules = split(styles);
-const narrowRules = split(block("@media (max-width: 680px)"));
+// 680px 이하 묶음은 여럿이다. 첫 화면의 그림·카드 배치를 줄이는 묶음을 고른다(과목별 진단의 묶음이 파일에서 더 앞에 있다).
+const narrowRules = split(block("@media (max-width: 680px)", ".hero-art {"));
 const calmRules = [...styles.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].flatMap(match => split(match[1]));
 // 선택자가 정확히 같은 첫 규칙의 선언. 화면 너비 조건 밖의 기본 규칙이 파일에서 먼저 온다.
 const first = (selector, list = rules) => list.find(([name]) => name === selector)?.[1] ?? "";

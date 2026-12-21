@@ -185,14 +185,17 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 화면에서 고를 수 있는 가상 학생 목록을 읽는다. 전체 주소는 `/api/v1/demo-students`이다. 요청 본문과 조회 조건은 받지 않는다.
 
-목록은 식당 앞 진열장의 음식 모형과 같다. 모형 세 개를 미리 만들어 두고 손님은 그중 하나를 가리키기만 한다. 실제 학생의 기록은 여기에 없다.
+목록은 식당 앞 진열장의 음식 모형과 같다. 모형 여섯 개를 미리 만들어 두고 손님은 그중 하나를 가리키기만 한다. 실제 학생의 기록은 여기에 없다.
 
 ```json
 {
   "students": [
     { "id": "demo-d02", "label": "가상 학생 D02", "scenario": "졸업 요건에 가까움", "is_fictional": true },
     { "id": "demo-d03", "label": "가상 학생 D03", "scenario": "학점이 많이 남음", "is_fictional": true },
-    { "id": "demo-d04", "label": "가상 학생 D04", "scenario": "비교과 점수 부족", "is_fictional": true }
+    { "id": "demo-d04", "label": "가상 학생 D04", "scenario": "비교과 점수 부족", "is_fictional": true },
+    { "id": "demo-d05", "label": "가상 학생 D05", "scenario": "2학년 · 계획대로", "is_fictional": true },
+    { "id": "demo-d06", "label": "가상 학생 D06", "scenario": "2학년 · 재수강 필요", "is_fictional": true },
+    { "id": "demo-d07", "label": "가상 학생 D07", "scenario": "2학년 · 필수 밀림", "is_fictional": true }
   ]
 }
 ```
@@ -205,7 +208,8 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `is_fictional` | 항상 `true` |
 
 - 배열 순서는 위 예시로 고정한다.
-- 세 명은 같은 졸업 기준을 쓰고 이수 내역만 다르다. `demo-d03`·`demo-d04`는 [졸업 체크 기준표](GRADUATION_RULES.md)의 회귀 검증 사례 D03·D04와 이름만 비슷한 다른 기록이다.
+- `demo-d05`·`demo-d06`·`demo-d07`은 과목별 이수 내역이 있는 2025학년도 입학 가상 학생이다(2026-12-22). 졸업 체크 응답에 과목별 진단(`courses`)이 함께 온다.
+- 앞의 세 명(`demo-d02`~`demo-d04`)은 같은 졸업 기준을 쓰고 이수 내역만 다르다. `demo-d03`·`demo-d04`는 [졸업 체크 기준표](GRADUATION_RULES.md)의 회귀 검증 사례 D03·D04와 이름만 비슷한 다른 기록이다.
 - 서버는 누가 어느 학생을 골랐는지 저장하지 않는다. 브라우저에 남기는 작은 기록(쿠키)도 내려보내지 않는다.
 - 이 주소는 읽기 전용이다. 데이터를 보내는 요청(POST)은 `405`다.
 
@@ -213,9 +217,9 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ## POST /demo-login
 
-학번과 비밀번호를 시연 계정 세 개와 견주고, 맞으면 가상 학생 한 명을 돌려준다. 전체 주소는 `/api/v1/demo-login`이다.
+학번과 비밀번호를 시연 계정 여섯 개와 견주고, 맞으면 가상 학생 한 명을 돌려준다. 전체 주소는 `/api/v1/demo-login`이다.
 
-전시장 입구의 방명록 책상과 같다. 미리 만들어 둔 이름표 세 장 중 하나와 글자가 똑같을 때만 그 이름표를 내준다. 누가 받아 갔는지는 적어 두지 않는다.
+전시장 입구의 방명록 책상과 같다. 미리 만들어 둔 이름표 여섯 장 중 하나와 글자가 똑같을 때만 그 이름표를 내준다. 누가 받아 갔는지는 적어 두지 않는다.
 
 - 학교 인증과 연결하지 않는다. 비밀번호는 화면이 채워 주는 공개 값이다.
 - 서버는 로그인 상태를 기억하는 값(세션·토큰·쿠키)을 만들지 않는다. 화면이 응답의 `student.id`를 받아 [졸업 체크 주소](#get-graduation-demo)의 `student_id`에 넣는다.
@@ -237,10 +241,13 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `20990002` | `demo-d02-pass` | `demo-d02` | 졸업 요건에 가까움 |
 | `20990003` | `demo-d03-pass` | `demo-d03` | 학점이 많이 남음 |
 | `20990004` | `demo-d04-pass` | `demo-d04` | 비교과 점수 부족 |
+| `20990005` | `demo-d05-pass` | `demo-d05` | 2학년 · 계획대로 |
+| `20990006` | `demo-d06-pass` | `demo-d06` | 2학년 · 재수강 필요 |
+| `20990007` | `demo-d07-pass` | `demo-d07` | 2학년 · 필수 밀림 |
 
 시연 학번은 실제 학번처럼 2로 시작하는 여덟 자리다. 실제 학생과 겹치지 않게 입학연도가 없는 2099를 쓴다.
 
-실제 학번이 서버로 나가지 않게 화면과 서버가 함께 막는다. 화면은 입력한 학번이 위 세 개 중 하나일 때만 요청을 보내고, 아니면 보내지 않은 채 `401`과 같은 문구를 보인다. 서버는 받은 학번과 비밀번호를 기록하거나 저장하지 않는다.
+실제 학번이 서버로 나가지 않게 화면과 서버가 함께 막는다. 화면은 입력한 학번이 위 여섯 개 중 하나일 때만 요청을 보내고, 아니면 보내지 않은 채 `401`과 같은 문구를 보인다. 서버는 받은 학번과 비밀번호를 기록하거나 저장하지 않는다.
 
 ### Response
 
@@ -269,7 +276,8 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ## GET /graduation-demo
 
-가상 학생의 컴퓨터공학전공 2023학년도 졸업 체크 결과를 읽는다. 요청 본문은 받지 않는다.
+가상 학생의 컴퓨터공학전공 졸업 체크 결과를 읽는다. 요청 본문은 받지 않는다. `demo-d02`~`demo-d04`는 2023학년도 입학 기준의 학점 합계 판정이고,
+`demo-d05`~`demo-d07`은 2025학년도 이후 입학 기준의 과목별 진단이다(아래 「과목별 진단」).
 전체 주소는 `/api/v1/graduation-demo?student_id=demo-d03`처럼 쓴다. [졸업 체크 기준표](GRADUATION_RULES.md)
 
 | `student_id` | 응답 |
@@ -283,8 +291,11 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `demo-d02` | 학점 다섯 항목 충족. 진로상담 1회와 마일리지 20점 부족 |
 | `demo-d03` | 총학점 46학점, 전공 30학점, 졸업논문·과제 부족. 마일리지는 충족이라 `biskit_recommendations`가 `null` |
 | `demo-d04` | 학점 다섯 항목 충족. 마일리지 120점 부족이고 추천의 `shortfall_points`도 120 |
+| `demo-d05` | 네 학기 70학점, 평점평균 3.74. 편성 학기가 지난 필수 과목을 모두 이수 |
+| `demo-d06` | 네 학기 64학점, 평점평균 2.40. 자료구조가 F로 남아 재수강 필요 1과목. 확률및통계는 재수강으로 F가 취소됨 |
+| `demo-d07` | 네 학기 67학점, 평점평균 3.74. 편성 학기가 지났는데 듣지 않은 필수 과목 5개 |
 
-기준이 확인되지 않은 전공필수 과목(`required_courses`)은 세 명 모두 `needs_check`다. 이 주소도 쿠키를 내려보내지 않는다.
+기준이 확인되지 않은 전공필수 과목(`required_courses`)은 `demo-d02`~`demo-d04` 세 명 모두 `needs_check`다. 이 주소도 쿠키를 내려보내지 않는다.
 
 - `profile`은 `id`, `label`, `department`, `admission_year`, `admission_type`, `track`, `is_fictional`을 담는다.
 - `items`는 `total_credits`(학점), `major_required`(전공필수), `extracurricular`(비교과) 순서다.
@@ -294,6 +305,38 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 - 상태는 `met`(충족), `short`(부족), `needs_check`(확인 필요) 중 하나다. 부족이면 `shortfall`을, 확인 필요면 `reason`을 채운다. 표시할 값이 없으면 `null`로 돌려준다.
 - 상위 행은 부족, 확인 필요, 충족 순으로 세부 상태를 반영한다. 상위 부족량은 부족한 세부 행의 수다.
 - 근거에는 `applied_rule`, `source_title`, `source_url`, `checked_on`이 있다. 적용 기준 문구는 항상 있고, 출처 정보는 확인한 값만 채운다.
+
+### 과목별 진단
+
+`demo-d05`~`demo-d07`의 응답은 `items`의 구성이 다르고 `courses`가 함께 온다. 나머지 학생의 `courses`는 `null`이다.
+기준은 「2026학년도 교육과정 운영기준 및 편성표」의 컴퓨터공학전공 장 가운데 2025학년도 이후 입학자에게 적용하는 부분이다([졸업 체크 기준표](GRADUATION_RULES.md)의 「과목별 진단 기준」).
+
+- `items`는 `total_credits`(학점), `course_requirements`(필수 과목), `major_paths`(전공 이수요건), `other`(그 밖의 요건) 순서다.
+- 학점의 `details`는 `credits_total`, `general_basic`, `general_foundation`, `general_elective`, `basic_major` 순서다.
+- 필수 과목의 `details`는 `general_basic_courses`, `general_foundation_courses`, `major_required_courses` 순서다. 부족하면 `shortfall`에 남은 과목 이름을 적는다.
+- 전공 이수요건의 `details`는 `total_major`, `system_software`, `application_software` 순서다. 셋 가운데 하나가 충족이고 기본전공(40학점과 필수 10과목)도 채웠을 때 상위 행이 충족이다. 심화전공은 학점과 선택필수 과목 수를 모두 채워야 충족이다.
+- 그 밖의 요건(`other`)의 `details`는 `thesis_extracurricular` 하나이고 늘 `needs_check`다. 졸업논문·비교과는 이 진단에 넣지 않았다. `biskit_recommendations`는 `null`이다.
+
+| `courses`의 필드 | 값 |
+|---|---|
+| `summary` | `standing`(마친 학기), `next_term`(다음 학기), `earned_credits`, `required_credits`, `gpa`(평점평균, 소수 둘째 자리 문자열. 기록이 없으면 `null`), `behind`(편성 학기가 지났는데 듣지 않은 필수 과목 수), `retake`(마지막 성적이 F인 필수 과목 수) |
+| `sections` | 필수 과목 묶음 셋(`general_basic`, `general_foundation`, `major_required`). 묶음마다 `label`, `done`, `total`, `courses`, `basis` |
+| `paths` | 전공 이수요건을 채우는 길 셋. `status`, `credits_earned`, `credits_required`, 심화전공이면 `choice_done`, `choice_required`와 선택필수 과목 `courses` |
+| `terms` | 학기별 이수 내역. 과목마다 `code`(교양선택은 `null`), `name`, `credits`, `grade`, `replaced`(재수강으로 취소된 성적) |
+
+과목 한 줄은 `code`, `name`, `credits`, `planned`(편성 학년·학기), `status`, `taken`, `grade`, `prerequisite`, `prerequisite_met`을 담는다.
+
+| `status` | 뜻 |
+|---|---|
+| `done` | 이수 |
+| `retake` | 마지막 성적이 F라 다시 들어야 함 |
+| `behind` | 편성 학기가 지났는데 듣지 않음 |
+| `upcoming` | 편성 학기가 아직 오지 않음 |
+| `open` | 골라 듣는 과목(심화전공 선택필수) 가운데 아직 이수하지 않음. 들었지만 F인 과목도 여기에 든다 |
+
+- 같은 과목을 여러 번 들었으면 가장 늦은 학기의 성적 하나만 인정한다. 마지막 성적이 F면 앞선 합격도 인정하지 않는다.
+- 평점평균은 인정한 성적만으로 계산한다(A+ 4.5부터 F 0까지).
+- `prerequisite`는 아직 이수하지 않은 과목에 선수과목이 있을 때만 채운다. 응답에 나오는 과목(필수와 선택필수)에만 적으므로, 심화전공의 선택 과목인 커널및시스템프로그래밍의 선수과목은 나오지 않는다. 선수과목보다 먼저 들은 과목을 따로 알리지도 않는다.
 
 ### 비교과 프로그램 추천
 

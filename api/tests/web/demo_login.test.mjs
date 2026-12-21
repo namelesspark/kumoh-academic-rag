@@ -5,12 +5,33 @@ import { test } from "node:test";
 const html = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
 const script = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
 
-test("시연 계정 세 개와 비밀번호 입력란, 둘러보기 진입을 제공한다", () => {
+// 시연 계정 여섯 개. [학번, 버튼의 설명 글] 순서다. 뒤의 셋은 과목별 이수 내역이 있는 가상 학생이다(2026-12-22).
+const demoAccounts = [
+  ["20990002", "졸업 요건에 가까움"],
+  ["20990003", "학점이 많이 남음"],
+  ["20990004", "비교과 점수 부족"],
+  ["20990005", "2학년 · 계획대로"],
+  ["20990006", "2학년 · 재수강 필요"],
+  ["20990007", "2학년 · 필수 밀림"],
+];
+
+test("시연 계정 여섯 개와 비밀번호 입력란, 둘러보기 진입을 제공한다", () => {
   assert.match(html, /id="login-form"/);
   assert.match(html, /type="password"/);
   assert.match(html, /id="browse-main"/);
   assert.match(html, /로그인 없이 둘러보기/);
-  for (const number of ["20990002", "20990003", "20990004"]) assert.match(html, new RegExp(`data-demo-account="${number}"`));
+  // 여섯 버튼은 목록 안에 학번 순서대로 있고, 모두 같은 꼴(학번 + 설명 글)이다. 문서의 다른 곳에는 시연 계정 버튼이 없다.
+  const list = /<div id="demo-student-list">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+  const buttons = [...list.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(match => match[0]);
+  assert.equal(buttons.length, demoAccounts.length);
+  demoAccounts.forEach(([number, label], index) => {
+    assert.equal(buttons[index], `<button type="button" data-demo-account="${number}"><strong>${number}</strong><span>${label}</span></button>`, number);
+  });
+  assert.equal(html.split("data-demo-account=").length - 1, demoAccounts.length);
+  // 스크립트의 학번 → 비밀번호 표도 같은 여섯 개다. 비밀번호는 가상 학생 ID에 -pass를 붙인 값이다.
+  const table = /const demoAccounts = \{([^}]*)\};/.exec(script)?.[1] ?? "";
+  assert.deepEqual([...table.matchAll(/"(\d+)": "([^"]+)"/g)].map(match => [match[1], match[2]]),
+    demoAccounts.map(([number]) => [number, `demo-d0${number.slice(-1)}-pass`]));
   const numberInput = /<input\b[^>]*id="student-number"[^>]*>/.exec(html)?.[0] ?? "";
   for (const attribute of ['inputmode="numeric"', 'maxlength="8"', 'placeholder="예: 20990002"']) assert.ok(numberInput.includes(attribute));
   for (const line of ["학번으로 들어와 보세요!", "좋아요, 로그인을 눌러 보세요", "쉿, 다시 한 번 확인해 볼까요?"]) {
@@ -26,8 +47,8 @@ test("문서 안 실행 코드와 스타일, 외부 라이브러리를 추가하
   ]);
   assert.match(html, /<script src="\/chat-assets\/chat.js" defer><\/script>/);
   assert.doesNotMatch(html, /\sstyle\s*=|<style\b|\son\w+\s*=/i);
-  // 스타일은 좌표 변수만 쓴다. 손글씨 패드(#134)의 입력 줄 위 자리도 --handwriting- 변수다.
-  assert.doesNotMatch(script, /document\.cookie|\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll)-)/);
+  // 스타일은 좌표 변수만 쓴다. 손글씨 패드(#134)의 입력 줄 위 자리도 --handwriting- 변수다. 과목별 진단의 진행 막대 길이는 --path-progress 변수다.
+  assert.doesNotMatch(script, /document\.cookie|\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll|path)-)/);
   assert.match(script, /setTimeout/);
   assert.equal([...script.matchAll(/prefers-reduced-motion/g)].length, 1);
 });

@@ -31,17 +31,21 @@ const dockMarkup = /<div class="pet-dock"[\s\S]*?<\/div>/.exec(html)?.[0] ?? "";
 const petMarkup = /<button[^>]*\bid="pet"[\s\S]*?<\/button>/.exec(dockMarkup)?.[0] ?? "";
 
 // "머리말 { ... }" 묶음의 안쪽 글자를 돌려준다. 중괄호 짝을 세어 @media와 @keyframes 안의 규칙까지 담는다.
-function block(header) {
-  const start = styles.indexOf(header);
-  assert.notEqual(start, -1, header);
-  const open = styles.indexOf("{", start);
-  let depth = 0;
-  for (let index = open; index < styles.length; index += 1) {
-    if (styles[index] === "{") depth += 1;
-    else if (styles[index] === "}") depth -= 1;
-    if (depth === 0) return styles.slice(open + 1, index).replace(/\s+/g, " ").trim();
+// 같은 머리말의 묶음이 여럿이면 holds 글자를 담은 첫 묶음을 고른다. holds가 없으면 파일에서 가장 먼저 나온 묶음이다.
+function block(header, holds) {
+  for (let start = styles.indexOf(header); start !== -1; start = styles.indexOf(header, start + header.length)) {
+    const open = styles.indexOf("{", start);
+    let depth = 0;
+    let inner = null;
+    for (let index = open; index < styles.length && inner === null; index += 1) {
+      if (styles[index] === "{") depth += 1;
+      else if (styles[index] === "}") depth -= 1;
+      if (depth === 0) inner = styles.slice(open + 1, index).replace(/\s+/g, " ").trim();
+    }
+    if (inner === null) throw new Error(`${header}: 닫는 중괄호가 없다`);
+    if (holds === undefined || inner.includes(holds)) return inner;
   }
-  throw new Error(`${header}: 닫는 중괄호가 없다`);
+  assert.fail(holds === undefined ? header : `${header}: ${holds}`);
 }
 
 // [선택자, 선언 글자] 목록. @media 안의 규칙도 같은 목록에 들어온다.
@@ -52,7 +56,8 @@ const rules = [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, bo
 // 선택자가 정확히 같은 규칙 가운데 파일에서 가장 먼저 나오는 것의 선언. 화면 너비 조건 밖의 기본 규칙이 먼저 온다.
 const first = selector => rules.find(([name]) => name === selector)?.[1] ?? "";
 const wide = block("@media (min-width: 961px)");
-const narrow = block("@media (max-width: 680px)");
+// 680px 이하 묶음은 여럿이다. 펫 크기를 줄이는 기본 배치 묶음을 고른다(과목별 진단의 묶음이 파일에서 더 앞에 있다).
+const narrow = block("@media (max-width: 680px)", ".pet { width:");
 const calm = block("@media (prefers-reduced-motion: reduce)");
 
 test("예전 안내 상자가 없고, 채팅 영역 제목은 숨김 제목으로 남는다", () => {
@@ -119,9 +124,9 @@ test("펫은 요청 중에 잠기지 않는 버튼이다", () => {
   // 떠 있기·튀기·그림 칸은 서로 다른 요소다.
   assert.ok(petMarkup.includes('<span class="pet-float"><span class="pet-hop"><span class="pet-frame"></span></span></span>'));
   // 화면 보안 정책이 막는 style 속성과 스크립트의 그림 주소 교체는 쓰지 않는다.
-  // 스크립트는 테크모·대화 메뉴·선택 메뉴(답변 모드) 좌표를 CSS 변수로만 넘긴다.
+  // 스크립트는 테크모·대화 메뉴·선택 메뉴(답변 모드) 좌표를 CSS 변수로만 넘긴다. 과목별 진단의 진행 막대 길이(--path-progress)도 CSS 변수다.
   assert.doesNotMatch(html, /\sstyle=/);
-  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll)-)/);
+  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll|path)-)/);
   // 예외는 하나다(#122). 언어별 제목 그림은 index.html의 data-lettering-* 주소로만, letteringSwitcher 안에서만 바꾼다.
   const swapStart = script.indexOf("function letteringSwitcher(");
   const swapEnd = script.indexOf("// 퀵링크 카드 한 장", swapStart);
