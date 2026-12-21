@@ -56,6 +56,9 @@ const uiText = {
     "졸업 요건에 가까움": "Close to graduating",
     "학점이 많이 남음": "Many credits left",
     "비교과 점수 부족": "Low activity points",
+    "2학년 · 계획대로": "Year 2 · on track",
+    "2학년 · 재수강 필요": "Year 2 · retake due",
+    "2학년 · 필수 밀림": "Year 2 · behind",
     "로그인 없이 둘러보기": "Browse without logging in",
     "화면을 준비하고 있어요…": "Getting things ready…",
     "첫 화면을 여는 중이에요…": "Opening the home screen…",
@@ -347,6 +350,9 @@ const uiText = {
     "졸업 요건에 가까움": "接近毕业要求",
     "학점이 많이 남음": "剩余学分较多",
     "비교과 점수 부족": "非学科积分不足",
+    "2학년 · 계획대로": "二年级 · 按计划",
+    "2학년 · 재수강 필요": "二年级 · 需重修",
+    "2학년 · 필수 밀림": "二年级 · 必修滞后",
     "로그인 없이 둘러보기": "不登录先看看",
     "화면을 준비하고 있어요…": "正在准备页面…",
     "첫 화면을 여는 중이에요…": "正在打开主页…",
@@ -768,7 +774,7 @@ function conversationTitle(record) {
   return Array.from(title).slice(0, 29).join("");
 }
 function conversationKey(account) {
-  return "kumoh-chat-history:v1:" + (/^demo-d0[234]$/.test(account) ? account : "browse");
+  return "kumoh-chat-history:v1:" + (/^demo-d0[2-7]$/.test(account) ? account : "browse");
 }
 function loadConversations(storage, account) {
   try { return trimConversations(JSON.parse(storage.getItem(conversationKey(account)) || "[]")); }
@@ -853,6 +859,14 @@ const graduationStatuses = {
   needs_check: { label: "확인 필요", className: "badge needs-check" },
 };
 const graduationColumns = ["항목", "상태", "현재 / 기준", "부족·확인할 점", "적용 근거"];
+// 과목별 진단의 과목 상태(2026-12-22). 서버가 준 status를 이름표로 바꾼다. 모르는 값은 「확인 필요」로 그린다.
+const courseStatuses = {
+  done: { label: "이수", className: "badge met" },
+  retake: { label: "재수강 필요", className: "badge short" },
+  behind: { label: "미이수", className: "badge short" },
+  upcoming: { label: "예정", className: "badge plain" },
+  open: { label: "선택 가능", className: "badge plain" },
+};
 
 // 테크모 펫의 상태표. 상태마다 [자세, 한 줄 말]을 정한다. 자세 이름은 chat.css의 data-pose 규칙과 짝이다.
 const assistantStates = {
@@ -1635,6 +1649,9 @@ const demoAccounts = {
   "20990002": "demo-d02-pass",
   "20990003": "demo-d03-pass",
   "20990004": "demo-d04-pass",
+  "20990005": "demo-d05-pass",
+  "20990006": "demo-d06-pass",
+  "20990007": "demo-d07-pass",
 };
 // 화면 전환 로딩 화면(2026-12-09). 문서 맨 앞의 층(#screen-loader) 하나를 첫 로딩과 로그인↔메인 전환이 함께 쓴다.
 // 상태는 hidden과 data-state로만 적는다. boot는 문서에 적힌 첫 상태(chat.css의 8초 안전장치가 걸려 있다),
@@ -1823,7 +1840,7 @@ function leaveStudent() {
   showScreen(false);
 }
 function validStudent(student) {
-  return student && /^demo-d0[234]$/.test(student.id) && typeof student.label === "string" &&
+  return student && /^demo-d0[2-7]$/.test(student.id) && typeof student.label === "string" &&
     typeof student.scenario === "string" && student.is_fictional === true;
 }
 async function loadStudents() {
@@ -2400,6 +2417,140 @@ function graduationResult(result) {
   ];
 }
 
+// 과목별 진단(2026-12-22). 과목별 이수 내역이 있는 가상 학생의 응답에만 courses가 온다. 계산은 서버가 끝냈고
+// 화면은 받은 순서대로 그리기만 한다. 꼴이 어긋나면 null을 돌려주고, 그때는 합계 표만 보인다.
+function courseItem(course) {
+  const known = typeof course?.status === "string" && Object.hasOwn(courseStatuses, course.status);
+  const status = known ? courseStatuses[course.status] : graduationStatuses.needs_check;
+  const item = element("li", "course");
+  item.dataset.status = known ? course.status : "needs_check";
+  const name = element("span", "course-name", shownText(course?.name) ?? "이름 없는 과목");
+  const code = shownText(course?.code);
+  if (code) name.append(" ", element("span", "course-code", code));
+  const credits = shownText(course?.credits);
+  const planned = shownText(course?.planned);
+  const meta = [credits && `${credits}학점`, planned && `${planned} 편성`].filter(Boolean).join(" · ");
+  item.append(element("span", status.className, status.label), name);
+  if (meta) item.append(element("span", "course-meta", meta));
+  const taken = [shownText(course?.taken), shownText(course?.grade)].filter(Boolean).join(" · ");
+  if (taken) item.append(element("span", "course-taken", taken));
+  const prerequisite = shownText(course?.prerequisite);
+  if (prerequisite) {
+    const met = course.prerequisite_met === true;
+    item.append(element("span", met ? "course-pre" : "course-pre unmet", `선수과목 ${prerequisite} ${met ? "이수" : "미이수"}`));
+  }
+  return item;
+}
+function courseList(courses) {
+  const list = element("ul", "course-list");
+  for (const course of Array.isArray(courses) ? courses : []) list.append(courseItem(course));
+  return list;
+}
+function courseHeading(tag, label, count) {
+  const heading = element(tag, null, label);
+  if (count) heading.append(" ", element("span", "count", count));
+  return heading;
+}
+function courseBasis(basis, label) {
+  return sourceLink(basis?.source_url, "공식 근거 보기", `${label} 근거`);
+}
+function courseDiagnosis(courses) {
+  const summary = courses?.summary;
+  if (!summary || typeof summary !== "object" || Array.isArray(summary) ||
+    ![courses.sections, courses.paths, courses.terms].every(Array.isArray)) return null;
+  const number = value => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  // 붉은 글자는 화면에 적는 그 숫자가 0보다 클 때만 쓴다. 숫자가 아니어서 「—」를 적을 때는 쓰지 않는다.
+  const behind = number(summary.behind), retake = number(summary.retake);
+
+  // 요약: 지금 자리와 숫자 넷.
+  const top = element("section", "course-summary");
+  top.setAttribute("aria-label", "과목별 진단 요약");
+  const standing = [shownText(summary.standing), shownText(summary.next_term) && `다음 학기 ${summary.next_term}`].filter(Boolean).join(" · ");
+  if (standing) top.append(element("p", "course-standing", standing));
+  const tiles = element("dl", "course-tiles");
+  const earned = number(summary.earned_credits), required = number(summary.required_credits);
+  for (const [label, value, warn] of [
+    ["이수 학점", earned === null ? null : `${earned}${required === null ? "" : ` / ${required}`}`, false],
+    ["평점평균", shownText(summary.gpa), false],
+    ["미이수 필수", behind === null ? null : `${behind}과목`, behind !== null && behind > 0],
+    ["재수강 필요", retake === null ? null : `${retake}과목`, retake !== null && retake > 0],
+  ]) {
+    const tile = element("div", warn ? "course-tile warn" : "course-tile");
+    tile.append(element("dt", null, label), element("dd", null, value ?? "—"));
+    tiles.append(tile);
+  }
+  top.append(tiles);
+
+  // 필수 과목: 묶음마다 과목을 하나씩 적는다.
+  const requiredBox = element("section", "course-required");
+  requiredBox.append(element("h3", null, "필수 과목"));
+  for (const section of courses.sections) {
+    const label = shownText(section?.label) ?? "이름 없는 묶음";
+    const group = element("div", "course-group");
+    const done = number(section?.done), total = number(section?.total);
+    group.append(courseHeading("h4", label, done === null || total === null ? null : `${done} / ${total}과목`), courseList(section?.courses));
+    const link = courseBasis(section?.basis, label);
+    if (link) group.append(link);
+    requiredBox.append(group);
+  }
+
+  // 전공 이수요건: 기본전공과 함께 길 가운데 하나를 채우면 된다.
+  const pathBox = element("section", "course-paths");
+  pathBox.append(courseHeading("h3", "전공 이수요건", "기본전공과 함께 하나를 충족"));
+  const pathList = element("div", "course-path-list");
+  for (const path of courses.paths) {
+    const label = shownText(path?.label) ?? "이름 없는 요건";
+    const card = element("article", "course-path");
+    const met = path?.status === "met";
+    card.dataset.status = met ? "met" : "short";
+    const head = element("h4", null, label);
+    head.append(" ", element("span", met ? "badge met" : "badge short", met ? "충족" : "부족"));
+    card.append(head);
+    const got = number(path?.credits_earned), need = number(path?.credits_required);
+    if (got !== null && need !== null && need > 0) {
+      card.append(element("p", "path-amount", `${got} / ${need}학점`));
+      const bar = element("span", "path-bar");
+      bar.setAttribute("aria-hidden", "true");
+      const fill = element("span");
+      fill.style?.setProperty?.("--path-progress", `${Math.round(Math.max(0, Math.min(1, got / need)) * 100)}%`);
+      bar.append(fill);
+      card.append(bar);
+    }
+    const choiceDone = number(path?.choice_done), choiceNeed = number(path?.choice_required);
+    if (choiceDone !== null && choiceNeed !== null) {
+      card.append(element("p", "path-choice", `선택필수 ${choiceDone} / ${choiceNeed}과목`));
+      card.append(courseList(path.courses));
+    }
+    const link = courseBasis(path?.basis, label);
+    if (link) card.append(link);
+    pathList.append(card);
+  }
+  pathBox.append(pathList);
+
+  // 학기별 이수 내역: 접어 둔다.
+  const termBox = element("details", "course-terms");
+  termBox.append(element("summary", null, "학기별 이수 내역"));
+  for (const term of courses.terms) {
+    const credits = number(term?.credits_earned);
+    termBox.append(courseHeading("h4", shownText(term?.label) ?? "학기", credits === null ? null : `${credits}학점`));
+    const list = element("ul", "course-list");
+    for (const course of Array.isArray(term?.courses) ? term.courses : []) {
+      const item = element("li", "course");
+      const name = element("span", "course-name", shownText(course?.name) ?? "이름 없는 과목");
+      const code = shownText(course?.code);
+      if (code) name.append(" ", element("span", "course-code", code));
+      const credit = shownText(course?.credits);
+      const meta = [credit && `${credit}학점`, shownText(course?.grade)].filter(Boolean).join(" · ");
+      item.append(name);
+      if (meta) item.append(element("span", "course-meta", meta));
+      if (course?.replaced === true) item.append(element("span", "course-pre", "재수강으로 취소"));
+      list.append(item);
+    }
+    termBox.append(list);
+  }
+  return { summary: top, required: requiredBox, paths: pathBox, terms: termBox };
+}
+
 // 날짜 글자(2026-11-26)를 읽기 쉬운 글자로만 바꾼다. 꼴이 다르면 받은 글자를 그대로 보여 준다.
 function dateNode(value, withYear) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -2562,7 +2713,11 @@ async function checkGraduation() {
     const result = await response.json();
     if (!current()) return;
     if (result?.profile?.id !== studentId) throw new Error("Student mismatch");
-    reply.append(...graduationResult(result));
+    // 과목별 이수 내역이 있는 학생은 요약·필수 과목·전공 이수요건을 먼저 보이고, 합계 표와 학기별 내역을 그 아래에 둔다.
+    const [table, notice] = graduationResult(result);
+    const courses = courseDiagnosis(result.courses);
+    if (courses) reply.append(courses.summary, courses.required, courses.paths, table, courses.terms, notice);
+    else reply.append(table, notice);
     const recommendations = biskitRecommendations(result.biskit_recommendations, result.items);
     if (recommendations) reply.append(recommendations);
     celebrate();

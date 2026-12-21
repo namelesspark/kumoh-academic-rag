@@ -686,6 +686,98 @@ test("글이 많은 영역과 예시 질문은 밝고 어두운 사진에서 4.5
   ]);
 });
 
+// 과목별 진단(2026-12-22)의 규칙들. 졸업 체크 답(.graduation) 안의 제목·과목 수와 .course-·.path- 로 시작하는 이름, 「예정·선택 가능」 이름표다.
+const courseRule = selector => /^\.course|^\.path-|^\.badge\.plain$|^\.graduation (?:h3|h4|\.count)$/.test(selector);
+
+test("과목별 진단의 글자는 네 테마에서 4.5 이상이고, 색을 정한 선택자는 빠짐없이 대비 목록에 있다", () => {
+  // 과목별 진단(2026-12-22)은 졸업 체크 답 안에 놓인다. 과목 줄(.course)과 요건 카드(.course-path)는 면을 칠하지 않아 답변 말풍선(.reply)이 바탕이고,
+  // 요약 칸(.course-tile)과 「예정·선택 가능」 이름표(.badge.plain)는 말풍선 위에 한 단계 다른 색(--tint)을 칠한다.
+  const surfaces = { ".course-tile": ".reply", ".badge.plain": ".reply" };
+  const pairs = [
+    [".graduation h3", ".reply"], [".graduation h4", ".reply"], [".graduation .count", ".reply"], [".course-standing", ".reply"],
+    [".course-tile dt", ".course-tile"], [".course-tile dd", ".course-tile"], [".course-tile.warn dd", ".course-tile"],
+    [".course-name", ".reply"], [".course-code", ".reply"], [".course-meta", ".reply"], [".course-taken", ".reply"],
+    [".course-pre", ".reply"], [".course-pre.unmet", ".reply"], [".badge.plain", ".badge.plain"],
+    [".path-amount", ".reply"], [".path-choice", ".reply"], [".course-terms summary", ".reply"],
+  ];
+  checkText(pairs, { ...parents, ...surfaces });
+  // 채팅 화면에서는 말풍선이 대화 영역 위에 놓인다.
+  checkText(pairs, { ...chatParents, ...surfaces });
+  // 과목 줄의 이수·재수강·미이수·확인 필요 이름표(.badge.met·.short·.needs-check)는 졸업 표와 같은 이름표이고, 근거 링크는 말풍선 위의 링크다.
+  // 둘 다 앞의 대비 검사 목록에 이미 있다. 과목 상태가 어느 이름표를 쓰는지는 graduation_demo.test.mjs가 본다.
+
+  // 과목별 진단의 규칙 가운데 글자색을 정한 선택자는 모두 위 목록에 있다. 새 글자색을 넣고 대비를 재지 않으면 여기서 걸린다.
+  const declaring = names => [...new Set(rules.filter(rule => rule.declarations.some(([name]) => names.includes(name))).flatMap(rule => rule.selectors).filter(courseRule))].sort();
+  assert.deepEqual(declaring(["color"]), pairs.map(([ink]) => ink).sort());
+  // 면을 칠하는 곳은 요약 칸, 이름표, 진행 막대의 자리와 채움 넷이다. 글자가 놓이는 두 면은 불투명이다.
+  assert.deepEqual(declaring(["background", "background-color"]), [".badge.plain", ".course-tile", ".path-bar", ".path-bar > span"]);
+  for (const look of themes) for (const selector of Object.keys(surfaces)) {
+    assert.equal(declared(selector, ["background"], undefined, look), "var(--tint)", selector);
+    assert.deepEqual(colors(declared(selector, ["background"], undefined, look), look).map(color => color[3]), [1], `${themeName(look)} ${selector}`);
+  }
+  // 색은 세 이름표 블록의 변수만 쓴다. 묶음 안에 색 값을 직접 적지 않는다.
+  for (const rule of rules.filter(rule => rule.selectors.some(courseRule))) for (const [name, value] of rule.declarations) {
+    if (["color", "background", "border"].includes(name)) assert.match(value, /^(?:1px solid )?var\(--[\w-]+\)$/, `${rule.selectors.join(",")} ${name}`);
+  }
+
+  // 진행 막대는 글자가 아닌 그림이다. 채움(--link-ink)은 막대 자리(--tint)와 말풍선 면 양쪽과 3:1을 넘는다. 학점은 막대 위에 글자로도 적는다.
+  assert.equal(declared(".path-bar", ["background"]), "var(--tint)");
+  assert.equal(declared(".path-bar > span", ["background"]), "var(--link-ink)");
+  // 길이는 chat.js가 넘기는 --path-progress다(값은 graduation_demo.test.mjs가 본다). 값을 받지 못하면 0%다.
+  assert.equal(declared(".path-bar > span", ["width"]), "var(--path-progress, 0%)");
+  assert.equal(script.split('"--path-progress"').length, 2);
+  for (const look of themes) {
+    const fill = colors("var(--link-ink)", look)[0].slice(0, 3);
+    for (const surface of ["var(--tint)", "var(--relief-surface)"]) {
+      assert.ok(contrast(fill, colors(surface, look)[0].slice(0, 3)) >= 3, `${themeName(look)} ${surface}`);
+    }
+  }
+});
+
+test("과목별 진단의 상자는 내용 구분선과 --corner를 쓰고, 낱말 가운데를 끊지 않으며, 680px 이하에서 칸과 카드를 다시 나눈다", () => {
+  // 칸·과목 줄·요건 카드의 선은 내용 구분선(--content-line)이고 모서리는 다른 상자와 같은 --corner다.
+  for (const selector of [".course-tile", ".course", ".course-path"]) {
+    assert.equal(declared(selector, ["border"]), "1px solid var(--content-line)", selector);
+    assert.equal(declared(selector, ["border-radius"]), "var(--corner)", selector);
+  }
+  // 답 안에 놓이는 네 묶음(요약·필수 과목·전공 이수요건·학기별 내역)은 낱말 가운데에서 줄을 바꾸지 않는다.
+  // 390px에서 「1학/기」처럼 끊긴 적이 있다. 화면 폭과 관계없이 같은 값이다.
+  for (const selector of [".course-summary", ".course-required", ".course-paths", ".course-terms"]) {
+    for (const width of [1280, 680, 390]) assert.equal(declared(selector, ["word-break"], undefined, { width }), "keep-all", `${selector} ${width}px`);
+  }
+  // 묶음 안의 다른 규칙이 그 값을 되돌리지 않는다.
+  for (const rule of rules.filter(rule => rule.selectors.some(courseRule))) for (const [name, value] of rule.declarations) {
+    if (name === "word-break") assert.equal(value, "keep-all", rule.selectors.join(","));
+  }
+  // 넓은 화면에서는 칸 넷과 요건 카드 셋이 한 줄이다. 680px 이하에서는 칸이 두 줄, 카드가 한 장씩 놓이고 이수 학기를 오른쪽 끝으로 밀지 않는다.
+  for (const [selector, name, wide, narrow] of [
+    [".course-tiles", "grid-template-columns", "repeat(4, minmax(0, 1fr))", "repeat(2, minmax(0, 1fr))"],
+    [".course-path-list", "grid-template-columns", "repeat(3, minmax(0, 1fr))", "minmax(0, 1fr)"],
+    [".course-taken", "margin-left", "auto", "0"],
+  ]) {
+    for (const width of [1280, 681]) assert.equal(declared(selector, [name], undefined, { width }), wide, `${selector} ${width}`);
+    for (const width of [680, 390]) assert.equal(declared(selector, [name], undefined, { width }), narrow, `${selector} ${width}`);
+  }
+});
+
+test("시연 계정 여섯 개는 세 칸 두 줄로 놓이고, 버튼은 줄어든 높이에서도 44px 누름 영역을 지킨다", () => {
+  // 과목별 이수 내역이 있는 가상 학생 셋이 늘어 버튼은 여섯 개다(2026-12-22). 한 줄에 셋씩이라 두 줄이 된다.
+  const list = /<div id="demo-student-list">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+  assert.equal(list.split("<button ").length - 1, 6);
+  for (const width of [1440, 1280, 680, 390]) {
+    assert.equal(declared("#demo-student-list", ["grid-template-columns"], undefined, { width }), "repeat(3,minmax(0,1fr))", `${width}px`);
+    // 두 줄이 되면서 버튼 높이를 줄였다. 손가락으로 누를 최소 높이(44px) 아래로는 줄이지 않는다.
+    assert.equal(declared("#demo-student-list button", ["min-height"], undefined, { width }), "44px", `${width}px`);
+    assert.equal(declared(".browse-main", ["min-height"], undefined, { width }), "44px", `${width}px`);
+  }
+  // 로그인 카드가 길어져 화면 스크롤이 생기지 않게 시연 계정 묶음의 위아래 여백과 둘러보기 버튼의 위 여백을 줄였다.
+  assert.equal(declared("#demo-students", ["margin-top"]), "4px");
+  assert.equal(declared("#demo-students", ["padding"]), "8px 0 0");
+  assert.equal(declared("#demo-student-list button", ["padding"]), "4px 5px");
+  assert.equal(declared("#demo-student-list button span", ["margin-top"]), "2px");
+  assert.equal(declared(".browse-main", ["margin"]), "4px auto -8px");
+});
+
 test("내용 구분선과 상태색은 지정 변수를 쓰고, 글 상자는 라이트에서 밝고 다크에서 어둡다", () => {
   for (const [name, value] of Object.entries({ "--content-line": "rgba(10,37,64,.16)", "--control-line": "#6E8098" })) assert.equal(variables.get(name), value);
   for (const [name, value] of Object.entries({ "--content-line": "rgba(140,220,255,.28)", "--control-line": "rgba(140,220,255,.78)" })) assert.equal(darkAttrVariables.get(name), value);

@@ -8,6 +8,10 @@ import { runInNewContext } from "node:vm";
 
 const script = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../../app/chat_web/assets/chat.css", import.meta.url), "utf8");
+const html = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
+// 로그인 화면의 시연 계정 버튼. 실제 index.html에 적힌 순서 그대로 [학번, 설명 글]을 읽는다.
+const demoButtons = [...html.matchAll(/<button type="button" data-demo-account="(\d+)"><strong>\d+<\/strong><span>([^<]*)<\/span><\/button>/g)]
+  .map(([, number, label]) => [number, label]);
 
 // 390px 화면에서 링크 안의 낭독용 글자가 표 밖으로 뻗어 페이지 폭이 621px로 늘어난 적이 있다(#41).
 // 배치 자체는 브라우저에서 확인하고, 여기서는 그 원인을 막는 선언이 빠지지 않았는지만 본다.
@@ -32,6 +36,13 @@ class FakeElement {
   className = "";
   value = "";
   parent = null;
+  dataset = {};
+  // 스크립트는 style로 CSS 변수만 넘긴다. 넘긴 값을 이름별로 적어 둔다.
+  style = {
+    values: new Map(),
+    setProperty(name, value) { this.values.set(name, String(value)); },
+    removeProperty(name) { this.values.delete(name); },
+  };
 
   constructor(tagName) {
     this.tagName = tagName;
@@ -117,7 +128,10 @@ function text(node) {
   return typeof node === "string" ? node : node.textContent + node.children.map(text).join("");
 }
 
-function loadChat(fetch, language = "ko") {
+const d02Student = { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true };
+
+// student는 로그인 요청에 서버가 돌려주는 가상 학생이다. login을 주면 로그인 요청의 응답을 그 함수가 대신 만든다.
+function loadChat(fetch, language = "ko", { student = d02Student, login } = {}) {
   const elements = new Map();
   // 첫 화면의 졸업 체크 카드와 비교과 추천 카드. 시작 버튼만 있던 패널은 없어졌고, 카드를 누르면 바로 졸업 체크를 부른다.
   // 두 카드는 같은 요청을 보낸다(추천 프로그램은 졸업 체크 결과 아래에 나온다).
@@ -126,7 +140,16 @@ function loadChat(fetch, language = "ko") {
     node.dataset = { feature };
     return node;
   });
-  runInNewContext(script, {
+  // 로그인 화면의 시연 계정 버튼. 문서에 적힌 학번마다 하나씩 만든다.
+  const accounts = demoButtons.map(([number]) => {
+    const node = new FakeElement("button");
+    node.dataset = { demoAccount: number };
+    return node;
+  });
+  // 대화 기록을 읽은 저장 열쇠와 로그인 요청의 본문을 적어 둔다.
+  const historyReads = [];
+  const logins = [];
+  const context = {
     document: {
       addEventListener() {},
       querySelector(selector) {
@@ -136,35 +159,53 @@ function loadChat(fetch, language = "ko") {
         }
         return elements.get(selector);
       },
-      querySelectorAll: selector => (selector === "[data-feature]" ? [card, biskit] : []),
+      querySelectorAll: selector => (selector === "[data-feature]" ? [card, biskit] : selector === "[data-demo-account]" ? accounts : []),
       createElement: tag => new FakeElement(tag),
       createTextNode: value => value,
     },
     window: {
       matchMedia: () => ({ matches: false }),
       navigator: { language },
-      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      localStorage: {
+        getItem(key) {
+          if (key.startsWith("kumoh-chat-history:")) historyReads.push(key);
+          return null;
+        },
+        setItem() {},
+        removeItem() {},
+      },
     },
     URL,
     AbortSignal: { timeout: () => undefined },
-    fetch: (path, options) => path === "/api/v1/demo-login" ? Promise.resolve({ ok: true, status: 200, json: async () => ({ student: { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true } }) }) : path === "/api/v1/demo-students"
-      ? Promise.resolve({ ok: true, json: async () => ({ students: [
-        { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true },
-      ] }) })
-      : fetch(path, options),
-  }, { filename: "chat.js" });
+    fetch: (path, options) => {
+      if (path === "/api/v1/demo-login") {
+        logins.push(JSON.parse(options.body));
+        return login ? login() : Promise.resolve({ ok: true, status: 200, json: async () => ({ student }) });
+      }
+      return path === "/api/v1/demo-students" ? Promise.resolve({ ok: true, json: async () => ({ students: [student] }) }) : fetch(path, options);
+    },
+  };
+  runInNewContext(script, context, { filename: "chat.js" });
 
   const page = {
+    student,
     login: elements.get("#demo-login"),
     studentList: elements.get("#demo-student-list"), loginForm: elements.get("#login-form"), studentNumber: elements.get("#student-number"), studentPassword: elements.get("#student-password"),
+    loginError: elements.get("#login-error"),
+    label: elements.get("#demo-label"),
     transcript: elements.get("#transcript"),
     empty: elements.get("#empty"),
     card,
     biskit,
+    accounts,
+    historyReads,
+    logins,
     reset: elements.get("#reset"),
     composer: elements.get("#composer"),
     input: elements.get("#question"),
     status: elements.get("#status"),
+    // chat.js가 만든 함수와 표를 같은 실행 환경에서 불러 본다.
+    run: code => runInNewContext(code, context),
   };
   page.transcript.append(page.empty);
   return page;
@@ -174,11 +215,16 @@ function click(node) {
   node.listeners.get("click")({});
 }
 
-async function selectStudent(page) {
-  if (page.selected) return;
+// 학번과 비밀번호는 시연 계정 규칙 그대로다: 학번은 2099000 + ID의 끝자리, 비밀번호는 ID + "-pass".
+async function submitLogin(page, number = `2099000${page.student.id.slice(-1)}`, password = `${page.student.id}-pass`) {
   click(page.login);
   await setImmediate();
-  page.studentNumber.value = "20990002"; page.studentPassword.value = "demo-d02-pass"; page.loginForm.listeners.get("submit")({ preventDefault() {} }); await setImmediate();
+  page.studentNumber.value = number; page.studentPassword.value = password; page.loginForm.listeners.get("submit")({ preventDefault() {} }); await setImmediate();
+}
+
+async function selectStudent(page) {
+  if (page.selected) return;
+  await submitLogin(page);
   page.selected = true;
 }
 
@@ -1090,4 +1136,915 @@ test("새 대화를 누르면 결과 표도 지워진다", async () => {
 
   await pressCheck(page);
   assert.equal(readRows(page).length, 9);
+});
+
+// ── 과목별 진단 (2026-12-22) ──────────────────────────────────────────────────────────────
+// 과목별 이수 내역이 있는 가상 학생(D05~D07)의 응답에만 courses가 온다. 과목·학기·학점·성적은 모두 가상 값이다.
+// 화면은 계산하지 않고 받은 값을 받은 순서대로 그린다. 색과 배치, 접어 둔 내역을 펴는 동작은 브라우저에서 따로 확인한다.
+
+const d05Student = { id: "demo-d05", label: "가상 학생 D05", scenario: "2학년 · 계획대로", is_fictional: true };
+const d05Profile = { ...issueExample.profile, id: "demo-d05", label: "가상 학생 D05" };
+const markup = "<img src=x onerror=alert(1)>";
+// 링크로 만들지 않는 주소들. 졸업 표의 근거 링크 검사와 같은 목록이다.
+const unsafeUrls = [
+  ["주소 없음", null],
+  ["빈 문자열", ""],
+  ["HTTP 주소", "http://example.invalid/rules"],
+  ["JavaScript 주소", "javascript:alert(1)"],
+  ["계정 정보가 든 주소", "https://user:pass@example.invalid/rules"],
+  ["공백이 든 주소", "https://example.invalid/rules "],
+  ["상대 경로", "/rules"],
+];
+
+// 교육과정표의 과목 한 줄.
+function course(code, name, status, fields = {}) {
+  return { code, name, credits: 3, planned: "1학년 1학기", status, taken: null, grade: null, prerequisite: null, prerequisite_met: null, ...fields };
+}
+
+// 학기별 내역의 수강 기록 한 줄.
+function attempt(code, name, grade, fields = {}) {
+  return { code, name, credits: 3, grade, replaced: false, ...fields };
+}
+
+const courseExample = {
+  summary: { standing: "2학년 2학기까지 이수", next_term: "3학년 1학기", earned_credits: 67, required_credits: 130, gpa: "3.42", behind: 1, retake: 2 },
+  sections: [
+    {
+      id: "major_required",
+      label: "가상 전공필수",
+      done: 1,
+      total: 5,
+      basis: fictionalBasis,
+      courses: [
+        course("FX101", "가상 프로그래밍 입문", "done", { taken: "2098학년도 1학기", grade: "B+" }),
+        course("FX102", "가상 자료구조", "retake", {
+          planned: "1학년 2학기", taken: "2098학년도 2학기", grade: "F", prerequisite: "가상 프로그래밍 입문", prerequisite_met: true,
+        }),
+        course("FX201", "가상 알고리즘", "behind", { planned: "2학년 1학기", prerequisite: "가상 자료구조", prerequisite_met: false }),
+        course("FX301", "가상 운영체제", "upcoming", { planned: "3학년 1학기" }),
+        course("FX401", "가상 종합설계", "open", { credits: 2, planned: "4학년 1학기" }),
+      ],
+    },
+    {
+      id: "basic_required",
+      label: "가상 기초필수",
+      done: 1,
+      total: 1,
+      basis: unconfirmedBasis,
+      courses: [course("FB101", "가상 기초수학", "done", { taken: "2098학년도 1학기", grade: "A0" })],
+    },
+  ],
+  paths: [
+    {
+      id: "advanced",
+      label: "가상 심화 과정",
+      status: "short",
+      credits_earned: 30,
+      credits_required: 75,
+      choice_done: 1,
+      choice_required: 3,
+      basis: fictionalBasis,
+      courses: [
+        course("FC301", "가상 선택 하나", "done", { planned: "3학년 1학기", taken: "2099학년도 1학기", grade: "A+" }),
+        course("FC302", "가상 선택 둘", "open", { planned: "3학년 2학기" }),
+      ],
+    },
+    {
+      id: "double", label: "가상 복수전공 과정", status: "met", credits_earned: 45, credits_required: 39,
+      choice_done: null, choice_required: null, courses: [], basis: unconfirmedBasis,
+    },
+    {
+      id: "minor", label: "가상 부전공 과정", status: "short", credits_earned: 7, credits_required: 21,
+      choice_done: null, choice_required: null, courses: [], basis: unconfirmedBasis,
+    },
+  ],
+  terms: [
+    {
+      label: "2098학년도 1학기",
+      credits_earned: 9,
+      courses: [
+        attempt("FX101", "가상 프로그래밍 입문", "B+"),
+        attempt("FB101", "가상 기초수학", "A0"),
+        attempt(null, "가상 교양 글쓰기", "P"),
+      ],
+    },
+    { label: "2098학년도 2학기", credits_earned: 0, courses: [attempt("FX102", "가상 자료구조", "F", { replaced: true })] },
+  ],
+};
+
+// 한 부분만 채운 진단. 나머지 목록은 비어 있다.
+function diagnosis(fields = {}) {
+  return { summary: courseExample.summary, sections: [], paths: [], terms: [], ...fields };
+}
+
+function sectionOf(courses, fields = {}) {
+  return diagnosis({ sections: [{ id: "fictional", label: "가상 묶음", done: 0, total: 1, courses, basis: unconfirmedBasis, ...fields }] });
+}
+
+function pathOf(fields = {}) {
+  return diagnosis({
+    paths: [{
+      id: "fictional", label: "가상 요건", status: "short", credits_earned: 30, credits_required: 75,
+      choice_done: null, choice_required: null, courses: [], basis: unconfirmedBasis, ...fields,
+    }],
+  });
+}
+
+function termOf(courses, fields = {}) {
+  return diagnosis({ terms: [{ label: "가상 학기", credits_earned: 3, courses, ...fields }] });
+}
+
+function diagnosed(courses, fields = {}) {
+  const payload = { profile: d05Profile, items: threeItems.items, ...fields };
+  if (courses !== undefined) payload.courses = courses;
+  return payload;
+}
+
+async function shownCourses(courses, fields) {
+  const page = loadChat(serving(diagnosed(courses, fields)), "ko", { student: d05Student });
+  await pressCheck(page);
+  return page;
+}
+
+const tagged = node => `${node.tagName}.${node.className}`;
+const courseOrder = ["section.course-summary", "section.course-required", "section.course-paths", "div.table-scroll", "details.course-terms", "p.notice"];
+
+// 답변 말풍선 바로 안에 놓인 조각을 놓인 순서대로 읽는다.
+function replyParts(page) {
+  const replies = page.transcript.querySelectorAll(".reply");
+  assert.equal(replies.length, 1, "expected exactly one reply");
+  return replies[0].children.map(tagged);
+}
+
+function assertNoError(page) {
+  assert.equal(page.transcript.querySelectorAll(".error").length, 0);
+}
+
+// 과목 한 줄. parts는 줄 안의 조각을 놓인 순서대로 적은 class 이름이다.
+function readCourse(item) {
+  assert.equal(item.tagName, "li");
+  const [name] = item.querySelectorAll(".course-name");
+  return {
+    status: item.dataset.status,
+    badge: item.querySelectorAll(".badge").map(badge => [badge.className, text(badge)]),
+    name: name.textContent,
+    code: item.querySelectorAll(".course-code").map(text),
+    meta: item.querySelectorAll(".course-meta").map(text),
+    taken: item.querySelectorAll(".course-taken").map(text),
+    pre: item.querySelectorAll(".course-pre").map(node => [node.className, text(node)]),
+    parts: item.children.map(child => child.className),
+  };
+}
+
+// 요약의 칸 넷. [class 이름, 이름, 값] 순서다.
+function readTiles(page) {
+  const lists = page.transcript.querySelectorAll(".course-tiles");
+  assert.equal(lists.length, 1);
+  assert.equal(lists[0].tagName, "dl");
+  return lists[0].children.map(tile => {
+    assert.deepEqual(tile.children.map(child => child.tagName), ["dt", "dd"]);
+    return [tile.className, ...tile.children.map(text)];
+  });
+}
+
+// 필수 과목의 묶음들.
+function readGroups(page) {
+  return page.transcript.querySelectorAll(".course-group").map(group => {
+    const [heading] = byTag(group, "h4");
+    const lists = group.querySelectorAll(".course-list");
+    assert.equal(lists.length, 1);
+    assert.equal(lists[0].tagName, "ul");
+    return {
+      label: heading.textContent,
+      count: heading.querySelectorAll(".count").map(text),
+      courses: lists[0].children.map(readCourse),
+      links: byTag(group, "a"),
+      parts: group.children.map(tagged),
+    };
+  });
+}
+
+// 전공 이수요건의 카드들. progress는 진행 막대 안쪽 조각이 받은 CSS 변수다.
+function readPaths(page) {
+  return page.transcript.querySelectorAll(".course-path").map(card => {
+    const [heading] = byTag(card, "h4");
+    const bars = card.querySelectorAll(".path-bar");
+    for (const bar of bars) {
+      assert.equal(bar.attributes.get("aria-hidden"), "true");
+      assert.equal(bar.children.length, 1);
+    }
+    return {
+      tag: card.tagName,
+      status: card.dataset.status,
+      label: heading.textContent,
+      badge: heading.querySelectorAll(".badge").map(badge => [badge.className, text(badge)]),
+      amount: card.querySelectorAll(".path-amount").map(text),
+      progress: bars.map(bar => [...bar.children[0].style.values]),
+      choice: card.querySelectorAll(".path-choice").map(text),
+      lists: card.querySelectorAll(".course-list").length,
+      courses: card.querySelectorAll(".course").map(readCourse),
+      links: byTag(card, "a"),
+      parts: card.children.map(tagged),
+    };
+  });
+}
+
+// 학기별 이수 내역. 제목(h4)과 목록(ul)이 학기마다 한 쌍이다.
+function readTerms(page) {
+  const boxes = page.transcript.querySelectorAll(".course-terms");
+  assert.equal(boxes.length, 1);
+  const [summary, ...rest] = boxes[0].children;
+  assert.equal(summary.tagName, "summary");
+  assert.equal(rest.length % 2, 0);
+  const terms = [];
+  for (let index = 0; index < rest.length; index += 2) {
+    const [heading, list] = rest.slice(index, index + 2);
+    assert.equal(heading.tagName, "h4");
+    assert.equal(tagged(list), "ul.course-list");
+    terms.push({
+      label: heading.textContent,
+      count: heading.querySelectorAll(".count").map(text),
+      courses: list.children.map(readCourse),
+    });
+  }
+  return terms;
+}
+
+test("과목별 진단이 오면 요약 → 필수 과목 → 전공 이수요건 → 합계 표 → 학기별 내역 → 안내 순서로 놓는다", async () => {
+  const requests = [];
+  const page = loadChat(serving(diagnosed(courseExample), requests), "ko", { student: d05Student });
+  await pressCheck(page);
+
+  assert.deepEqual(requests, [["/api/v1/graduation-demo?student_id=demo-d05", "GET"]]);
+  assertNoError(page);
+  assert.deepEqual(replyParts(page), courseOrder);
+  // 합계 표와 안내 문구는 과목별 진단이 없을 때와 같다.
+  assert.equal(readRows(page).length, 9);
+  assert.equal(text(page.transcript.querySelectorAll(".notice")[0]), "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.");
+
+  // 비교과 추천이 함께 오면 맨 아래에 붙는다.
+  const withBiskit = await shownCourses(courseExample, { items: d02Items, biskit_recommendations: recommending(d02Programs) });
+  assert.deepEqual(replyParts(withBiskit), [...courseOrder, "section.biskit"]);
+  assert.equal(readBiskit(withBiskit).cards.length, 3);
+});
+
+for (const [label, courses] of [
+  ["항목 없음", undefined],
+  ["null", null],
+  ["문자열", "가상 문자열"],
+  ["숫자", 7],
+  ["참", true],
+  ["빈 배열", []],
+  ["빈 객체", {}],
+  ["summary 없음", { ...courseExample, summary: undefined }],
+  ["summary가 null", { ...courseExample, summary: null }],
+  ["summary가 문자열", { ...courseExample, summary: "가상 문자열" }],
+  ["summary가 숫자", { ...courseExample, summary: 67 }],
+  ["summary가 빈 배열", { ...courseExample, summary: [] }],
+  ["summary가 값이 든 배열", { ...courseExample, summary: [courseExample.summary] }],
+  ["sections 없음", { ...courseExample, sections: undefined }],
+  ["sections가 null", { ...courseExample, sections: null }],
+  ["sections가 문자열", { ...courseExample, sections: "가상 문자열" }],
+  ["sections가 객체", { ...courseExample, sections: { 0: courseExample.sections[0], length: 1 } }],
+  ["paths 없음", { ...courseExample, paths: undefined }],
+  ["paths가 null", { ...courseExample, paths: null }],
+  ["paths가 숫자", { ...courseExample, paths: 3 }],
+  ["terms 없음", { ...courseExample, terms: undefined }],
+  ["terms가 null", { ...courseExample, terms: null }],
+  ["terms가 객체", { ...courseExample, terms: {} }],
+]) {
+  test(`courses가 ${label}이면 과목별 진단 없이 합계 표와 안내만 그린다`, async () => {
+    const page = await shownCourses(courses);
+
+    assertNoError(page);
+    assert.deepEqual(replyParts(page), ["div.table-scroll", "p.notice"]);
+    assert.equal(readRows(page).length, 9);
+    for (const gone of ["course-summary", "course-required", "course-paths", "course-terms", "course"]) {
+      assert.equal(page.transcript.querySelectorAll(`.${gone}`).length, 0, gone);
+    }
+  });
+}
+
+test("묶음·요건·학기·과목 하나의 꼴이 어긋나도 오류 없이 빈 자리 이름으로 그린다", async () => {
+  const page = await shownCourses({
+    summary: {},
+    sections: [null, 7, "가상 문자열", [], {}, { label: "  ", courses: "가상 문자열" }, { label: "가상 묶음", courses: [null, 7, "가상 문자열", [], {}] }],
+    paths: [null, 7, [], {}, { label: "가상 요건", choice_done: 0, choice_required: 1, courses: null }],
+    terms: [null, 7, {}, { courses: "가상 문자열" }, { label: "가상 학기", courses: [null, 7, {}] }],
+  });
+
+  assertNoError(page);
+  assert.deepEqual(replyParts(page), courseOrder);
+  assert.equal(page.transcript.querySelectorAll(".course-standing").length, 0);
+  assert.deepEqual(readTiles(page), [
+    ["course-tile", "이수 학점", "—"], ["course-tile", "평점평균", "—"], ["course-tile", "미이수 필수", "—"], ["course-tile", "재수강 필요", "—"],
+  ]);
+
+  const groups = readGroups(page);
+  assert.deepEqual(groups.map(group => [group.label, group.count, group.courses.length, group.links.length]), [
+    ...Array(6).fill(["이름 없는 묶음", [], 0, 0]),
+    ["가상 묶음", [], 5, 0],
+  ]);
+  for (const row of groups[6].courses) {
+    assert.deepEqual(row, {
+      status: "needs_check", badge: [["badge needs-check", "확인 필요"]], name: "이름 없는 과목",
+      code: [], meta: [], taken: [], pre: [], parts: ["badge needs-check", "course-name"],
+    });
+  }
+
+  const cards = readPaths(page);
+  assert.deepEqual(cards.map(card => [card.label, card.status, card.badge, card.amount, card.progress, card.choice, card.lists, card.links.length]), [
+    ...Array(4).fill(["이름 없는 요건", "short", [["badge short", "부족"]], [], [], [], 0, 0]),
+    ["가상 요건", "short", [["badge short", "부족"]], [], [], ["선택필수 0 / 1과목"], 1, 0],
+  ]);
+  assert.equal(cards[4].courses.length, 0);
+
+  const terms = readTerms(page);
+  assert.deepEqual(terms.map(term => [term.label, term.count, term.courses.length]), [
+    ["학기", [], 0], ["학기", [], 0], ["학기", [], 0], ["학기", [], 0], ["가상 학기", [], 3],
+  ]);
+  // 학기별 내역의 과목 줄은 이름만 남는다. 학점과 성적이 없어 그 자리를 만들지 않는다.
+  for (const row of terms[4].courses) assert.deepEqual([row.name, row.meta, row.parts], ["이름 없는 과목", [], ["course-name"]]);
+});
+
+test("과목 상태 다섯 가지는 정해진 이름표로, 모르는 값은 확인 필요로 표시한다", async () => {
+  const known = [
+    ["done", "badge met", "이수"],
+    ["retake", "badge short", "재수강 필요"],
+    ["behind", "badge short", "미이수"],
+    ["upcoming", "badge plain", "예정"],
+    ["open", "badge plain", "선택 가능"],
+  ];
+  const unknown = ["DONE", " done", "met", "short", "needs_check", "constructor", "toString", "__proto__", "", null, 7, true];
+  const rows = [...known.map(([status]) => status), ...unknown].map((status, index) => course(`FS${index}`, `가상 과목 ${index}`, status));
+  const { status: _dropped, ...missing } = course("FS99", "가상 과목 누락", null);
+  const [group] = readGroups(await shownCourses(sectionOf([...rows, missing])));
+
+  assert.equal(group.courses.length, known.length + unknown.length + 1);
+  assert.deepEqual(group.courses.slice(0, known.length).map(row => [row.status, ...row.badge[0]]), known);
+  for (const row of group.courses.slice(known.length)) {
+    assert.deepEqual([row.status, row.badge], ["needs_check", [["badge needs-check", "확인 필요"]]], row.name);
+  }
+  // 줄마다 이름표는 하나이고 줄의 맨 앞에 있다.
+  for (const row of group.courses) {
+    assert.equal(row.badge.length, 1, row.name);
+    assert.equal(row.parts[0], row.badge[0][0], row.name);
+  }
+});
+
+test("과목 줄은 이름표·이름과 과목 코드·학점과 편성 학기·이수 학기와 성적 순서로 적고, 없는 값의 자리는 만들지 않는다", async () => {
+  const [group] = readGroups(await shownCourses(sectionOf([
+    course("FX101", "가상 프로그래밍 입문", "done", { taken: "2098학년도 1학기", grade: "B+" }),
+    course("FX102", "가상 학점만", "upcoming", { planned: null }),
+    course("FX103", "가상 편성만", "upcoming", { credits: null, planned: "2학년 1학기" }),
+    course("FX104", "가상 둘 다 없음", "upcoming", { credits: null, planned: "  " }),
+    course("FX105", "가상 0학점", "upcoming", { credits: 0, planned: null }),
+    course("FX106", "가상 끝없는 학점", "upcoming", { credits: Infinity, planned: null }),
+    course("FX107", "가상 이수 학기만", "done", { taken: "2098학년도 2학기" }),
+    course("FX108", "가상 성적만", "done", { grade: "A0" }),
+    course(null, "가상 코드 없음", "open"),
+    course("  ", "가상 빈 코드", "open"),
+    course("FX111", null, "open"),
+    course("FX112", "  ", "open"),
+  ])));
+  const rows = group.courses;
+
+  assert.deepEqual(rows[0], {
+    status: "done", badge: [["badge met", "이수"]], name: "가상 프로그래밍 입문", code: ["FX101"],
+    meta: ["3학점 · 1학년 1학기 편성"], taken: ["2098학년도 1학기 · B+"], pre: [],
+    parts: ["badge met", "course-name", "course-meta", "course-taken"],
+  });
+  assert.deepEqual(rows.slice(1, 6).map(row => row.meta), [["3학점"], ["2학년 1학기 편성"], [], ["0학점"], []]);
+  assert.deepEqual(rows[3].parts, ["badge plain", "course-name"]);
+  assert.deepEqual(rows.slice(6, 8).map(row => row.taken), [["2098학년도 2학기"], ["A0"]]);
+  assert.deepEqual(rows.slice(8, 10).map(row => [row.name, row.code]), [["가상 코드 없음", []], ["가상 빈 코드", []]]);
+  assert.deepEqual(rows.slice(10).map(row => [row.name, row.code]), [["이름 없는 과목", ["FX111"]], ["이름 없는 과목", ["FX112"]]]);
+});
+
+test("선수과목은 이수와 미이수를 나눠 적고, 선수과목이 없는 과목에는 그 줄이 없다", async () => {
+  const pre = (prerequisite, met) => course("FX201", "가상 알고리즘", "behind", { prerequisite, prerequisite_met: met });
+  const [group] = readGroups(await shownCourses(sectionOf([
+    pre("가상 자료구조", true),
+    pre("가상 자료구조", false),
+    // 이수했다고 분명히 적힌 값(true)만 이수다. 값이 없거나 꼴이 다르면 미이수로 적는다.
+    pre("가상 자료구조", null),
+    pre("가상 자료구조", undefined),
+    pre("가상 자료구조", "true"),
+    pre("가상 자료구조", 1),
+    pre(null, true),
+    pre("", true),
+    pre("  ", false),
+    pre(undefined, undefined),
+  ])));
+
+  assert.deepEqual(group.courses.map(row => row.pre), [
+    [["course-pre", "선수과목 가상 자료구조 이수"]],
+    ...Array(5).fill([["course-pre unmet", "선수과목 가상 자료구조 미이수"]]),
+    [], [], [], [],
+  ]);
+  // 선수과목 줄은 과목 줄의 맨 끝에 놓인다.
+  assert.deepEqual(group.courses[0].parts, ["badge short", "course-name", "course-meta", "course-pre"]);
+  assert.deepEqual(group.courses[6].parts, ["badge short", "course-name", "course-meta"]);
+});
+
+test("요약은 지금 자리와 다음 학기를 한 줄로, 숫자 넷을 칸 넷으로 보여 준다", async () => {
+  const page = await shownCourses(courseExample);
+  const [box] = page.transcript.querySelectorAll(".course-summary");
+
+  assert.equal(box.attributes.get("aria-label"), "과목별 진단 요약");
+  assert.deepEqual(box.children.map(tagged), ["p.course-standing", "dl.course-tiles"]);
+  assert.equal(text(box.children[0]), "2학년 2학기까지 이수 · 다음 학기 3학년 1학기");
+  assert.deepEqual(readTiles(page), [
+    ["course-tile", "이수 학점", "67 / 130"],
+    ["course-tile", "평점평균", "3.42"],
+    ["course-tile warn", "미이수 필수", "1과목"],
+    ["course-tile warn", "재수강 필요", "2과목"],
+  ]);
+});
+
+test("지금 자리와 다음 학기는 있는 값만 적고, 둘 다 없으면 그 줄을 만들지 않는다", async () => {
+  for (const [standing, next, expected] of [
+    ["2학년 2학기까지 이수", null, ["2학년 2학기까지 이수"]],
+    [null, "3학년 1학기", ["다음 학기 3학년 1학기"]],
+    ["  ", "", []],
+    [undefined, undefined, []],
+  ]) {
+    const page = await shownCourses(diagnosis({ summary: { ...courseExample.summary, standing, next_term: next } }));
+    assert.deepEqual(page.transcript.querySelectorAll(".course-standing").map(text), expected);
+    assert.equal(readTiles(page).length, 4);
+  }
+});
+
+test("미이수·재수강 칸은 과목 수가 1 이상일 때만 강조하고, 학점과 평점 칸은 강조하지 않는다", async () => {
+  for (const [behind, retake, expected] of [
+    [0, 0, ["course-tile", "course-tile"]],
+    [3, 0, ["course-tile warn", "course-tile"]],
+    [0, 1, ["course-tile", "course-tile warn"]],
+    [2, 4, ["course-tile warn", "course-tile warn"]],
+  ]) {
+    const tiles = readTiles(await shownCourses(diagnosis({ summary: { ...courseExample.summary, earned_credits: 0, gpa: "0.00", behind, retake } })));
+    assert.deepEqual(tiles, [
+      ["course-tile", "이수 학점", "0 / 130"],
+      ["course-tile", "평점평균", "0.00"],
+      [expected[0], "미이수 필수", `${behind}과목`],
+      [expected[1], "재수강 필요", `${retake}과목`],
+    ]);
+  }
+});
+
+test("숫자가 아니어서 「—」를 적는 미이수·재수강 칸은 강조하지 않는다", async () => {
+  const tiles = async summary => readTiles(await shownCourses(diagnosis({ summary: { ...courseExample.summary, ...summary } }))).slice(2);
+  const plain = [["course-tile", "미이수 필수", "—"], ["course-tile", "재수강 필요", "—"]];
+
+  // 0보다 크다고 읽힐 수 있는 값("3", [5], 끝없는 수)도 숫자가 아니면 강조하지 않는다.
+  for (const broken of ["3", [5], Infinity, -Infinity, NaN, null, undefined, true, {}]) {
+    assert.deepEqual(await tiles({ behind: broken, retake: broken }), plain, String(broken));
+  }
+  // 두 칸은 따로 본다. 한쪽 값이 어긋나도 다른 쪽의 강조는 그대로다.
+  assert.deepEqual(await tiles({ behind: "3", retake: 2 }), [plain[0], ["course-tile warn", "재수강 필요", "2과목"]]);
+  assert.deepEqual(await tiles({ behind: 1, retake: [5] }), [["course-tile warn", "미이수 필수", "1과목"], plain[1]]);
+  // 0보다 작은 숫자도 강조하지 않는다.
+  assert.deepEqual((await tiles({ behind: -1, retake: -2 })).map(([kind]) => kind), ["course-tile", "course-tile"]);
+});
+
+test("요약의 숫자가 숫자가 아니거나 끝이 없으면 「—」로 적는다", async () => {
+  const values = async summary => readTiles(await shownCourses(diagnosis({ summary: { ...courseExample.summary, ...summary } }))).map(([, , value]) => value);
+
+  for (const broken of [NaN, Infinity, -Infinity, "67", "", null, undefined, true]) {
+    assert.deepEqual(await values({ earned_credits: broken, behind: broken, retake: broken }), ["—", "3.42", "—", "—"], String(broken));
+    // 기준 학점만 어긋나면 이수 학점만 적는다.
+    assert.deepEqual(await values({ required_credits: broken }), ["67", "3.42", "1과목", "2과목"], String(broken));
+  }
+  // 평점평균은 서버가 글자로 준다. 비었거나 끝이 없는 값은 「—」다.
+  for (const broken of [NaN, Infinity, "", "  ", null, undefined, true]) {
+    assert.deepEqual(await values({ gpa: broken }), ["67 / 130", "—", "1과목", "2과목"], String(broken));
+  }
+  assert.deepEqual(await values({ gpa: 3.5 }), ["67 / 130", "3.5", "1과목", "2과목"]);
+});
+
+test("필수 과목은 묶음마다 이름과 「이수 / 전체」 과목 수, 과목 줄을 받은 순서대로 적는다", async () => {
+  const page = await shownCourses(courseExample);
+  const [box] = page.transcript.querySelectorAll(".course-required");
+
+  assert.deepEqual(box.children.map(tagged), ["h3.", "div.course-group", "div.course-group"]);
+  assert.equal(text(box.children[0]), "필수 과목");
+  const groups = readGroups(page);
+  assert.deepEqual(groups.map(group => [group.label, group.count, group.parts]), [
+    ["가상 전공필수", ["1 / 5과목"], ["h4.", "ul.course-list", "a.source-link"]],
+    ["가상 기초필수", ["1 / 1과목"], ["h4.", "ul.course-list"]],
+  ]);
+  assert.deepEqual(groups[0].courses, [
+    {
+      status: "done", badge: [["badge met", "이수"]], name: "가상 프로그래밍 입문", code: ["FX101"],
+      meta: ["3학점 · 1학년 1학기 편성"], taken: ["2098학년도 1학기 · B+"], pre: [],
+      parts: ["badge met", "course-name", "course-meta", "course-taken"],
+    },
+    {
+      status: "retake", badge: [["badge short", "재수강 필요"]], name: "가상 자료구조", code: ["FX102"],
+      meta: ["3학점 · 1학년 2학기 편성"], taken: ["2098학년도 2학기 · F"], pre: [["course-pre", "선수과목 가상 프로그래밍 입문 이수"]],
+      parts: ["badge short", "course-name", "course-meta", "course-taken", "course-pre"],
+    },
+    {
+      status: "behind", badge: [["badge short", "미이수"]], name: "가상 알고리즘", code: ["FX201"],
+      meta: ["3학점 · 2학년 1학기 편성"], taken: [], pre: [["course-pre unmet", "선수과목 가상 자료구조 미이수"]],
+      parts: ["badge short", "course-name", "course-meta", "course-pre unmet"],
+    },
+    {
+      status: "upcoming", badge: [["badge plain", "예정"]], name: "가상 운영체제", code: ["FX301"],
+      meta: ["3학점 · 3학년 1학기 편성"], taken: [], pre: [], parts: ["badge plain", "course-name", "course-meta"],
+    },
+    {
+      status: "open", badge: [["badge plain", "선택 가능"]], name: "가상 종합설계", code: ["FX401"],
+      meta: ["2학점 · 4학년 1학기 편성"], taken: [], pre: [], parts: ["badge plain", "course-name", "course-meta"],
+    },
+  ]);
+  assert.deepEqual(groups[1].courses.map(row => [row.status, row.name, row.taken]), [["done", "가상 기초수학", ["2098학년도 1학기 · A0"]]]);
+
+  // 근거 링크는 안전한 주소가 온 묶음에만, 과목 목록 아래에 붙는다.
+  const [link] = groups[0].links;
+  assert.equal(link.attributes.get("href"), "https://example.invalid/rules#page=1");
+  assert.equal(link.target, "_blank");
+  assert.equal(link.rel, "noopener noreferrer");
+  assert.equal(text(link), "공식 근거 보기 (가상 전공필수 근거, 새 탭에서 열림)");
+  assert.equal(groups[1].links.length, 0);
+});
+
+test("묶음의 과목 수는 두 값이 모두 숫자일 때만 적는다", async () => {
+  for (const [done, total, expected] of [
+    [0, 3, ["0 / 3과목"]],
+    [2, 2, ["2 / 2과목"]],
+    [null, 3, []],
+    [2, undefined, []],
+    ["2", 3, []],
+    [2, NaN, []],
+    [Infinity, 3, []],
+  ]) {
+    const [group] = readGroups(await shownCourses(sectionOf([course("FX101", "가상 과목", "done")], { done, total })));
+    assert.deepEqual(group.count, expected, `${done} / ${total}`);
+    assert.equal(group.label, "가상 묶음");
+    assert.equal(group.courses.length, 1);
+  }
+});
+
+for (const [label, sourceUrl] of [...unsafeUrls, ["근거 없음", undefined]]) {
+  test(`과목별 진단의 근거가 ${label}이면 링크만 숨기고 묶음과 요건은 그대로 그린다`, async () => {
+    const basis = sourceUrl === undefined ? null : { ...fictionalBasis, source_url: sourceUrl };
+    const page = await shownCourses({
+      ...courseExample,
+      sections: courseExample.sections.map(section => ({ ...section, basis })),
+      paths: courseExample.paths.map(path => ({ ...path, basis })),
+    });
+
+    assertNoError(page);
+    // 남는 링크는 합계 표의 근거 링크 하나뿐이다.
+    for (const name of ["course-required", "course-paths"]) assert.equal(byTag(page.transcript.querySelectorAll(`.${name}`)[0], "a").length, 0, name);
+    assert.deepEqual(readGroups(page).map(group => [group.label, group.courses.length]), [["가상 전공필수", 5], ["가상 기초필수", 1]]);
+    assert.deepEqual(readPaths(page).map(card => [card.label, card.amount]), [
+      ["가상 심화 과정", ["30 / 75학점"]], ["가상 복수전공 과정", ["45 / 39학점"]], ["가상 부전공 과정", ["7 / 21학점"]],
+    ]);
+  });
+}
+
+test("전공 이수요건은 길마다 충족 여부와 학점, 진행 막대를 카드 하나로 보여 준다", async () => {
+  const page = await shownCourses(courseExample);
+  const [box] = page.transcript.querySelectorAll(".course-paths");
+
+  assert.deepEqual(box.children.map(tagged), ["h3.", "div.course-path-list"]);
+  const [heading] = box.children;
+  assert.equal(heading.textContent, "전공 이수요건");
+  assert.deepEqual(heading.querySelectorAll(".count").map(text), ["기본전공과 함께 하나를 충족"]);
+  assert.deepEqual(box.children[1].children.map(tagged), Array(3).fill("article.course-path"));
+
+  const [advanced, double, minor] = readPaths(page);
+  assert.deepEqual({ ...advanced, courses: advanced.courses.length, links: advanced.links.length }, {
+    tag: "article", status: "short", label: "가상 심화 과정", badge: [["badge short", "부족"]],
+    amount: ["30 / 75학점"], progress: [[["--path-progress", "40%"]]], choice: ["선택필수 1 / 3과목"], lists: 1, courses: 2, links: 1,
+    parts: ["h4.", "p.path-amount", "span.path-bar", "p.path-choice", "ul.course-list", "a.source-link"],
+  });
+  assert.deepEqual(advanced.courses.map(row => [row.status, row.badge[0][1], row.name, row.code, row.meta, row.taken]), [
+    ["done", "이수", "가상 선택 하나", ["FC301"], ["3학점 · 3학년 1학기 편성"], ["2099학년도 1학기 · A+"]],
+    ["open", "선택 가능", "가상 선택 둘", ["FC302"], ["3학점 · 3학년 2학기 편성"], []],
+  ]);
+  assert.equal(advanced.links[0].attributes.get("href"), "https://example.invalid/rules#page=1");
+  assert.equal(text(advanced.links[0]), "공식 근거 보기 (가상 심화 과정 근거, 새 탭에서 열림)");
+
+  // 선택필수가 없는 길은 학점과 막대만 있다. 기준을 넘긴 학점은 그대로 적고 막대는 100%에서 멈춘다.
+  assert.deepEqual({ ...double, courses: double.courses.length, links: double.links.length }, {
+    tag: "article", status: "met", label: "가상 복수전공 과정", badge: [["badge met", "충족"]],
+    amount: ["45 / 39학점"], progress: [[["--path-progress", "100%"]]], choice: [], lists: 0, courses: 0, links: 0,
+    parts: ["h4.", "p.path-amount", "span.path-bar"],
+  });
+  assert.deepEqual([minor.status, minor.badge, minor.amount, minor.progress], ["short", [["badge short", "부족"]], ["7 / 21학점"], [[["--path-progress", "33%"]]]]);
+});
+
+test("진행 막대의 길이는 이수 학점의 비율을 반올림한 값이고 100%를 넘지 않는다", async () => {
+  for (const [got, need, expected] of [
+    [0, 75, "0%"],
+    [30, 75, "40%"],
+    [7, 21, "33%"],
+    [14, 21, "67%"],
+    [74, 75, "99%"],
+    [75, 75, "100%"],
+    [90, 75, "100%"],
+    [1.5, 3, "50%"],
+  ]) {
+    const [card] = readPaths(await shownCourses(pathOf({ credits_earned: got, credits_required: need })));
+    assert.deepEqual(card.amount, [`${got} / ${need}학점`]);
+    assert.deepEqual(card.progress, [[["--path-progress", expected]]], `${got} / ${need}`);
+  }
+});
+
+test("이수 학점이 0보다 작아도 진행 막대의 길이는 0% 아래로 내려가지 않는다", async () => {
+  for (const got of [-0.4, -30, -75, -1000]) {
+    const page = await shownCourses(pathOf({ credits_earned: got, credits_required: 75 }));
+    const [card] = readPaths(page);
+    assertNoError(page);
+    assert.deepEqual(card.progress, [[["--path-progress", "0%"]]], String(got));
+  }
+});
+
+test("기준 학점이 0이거나 두 학점 가운데 하나라도 숫자가 아니면 학점과 진행 막대를 그리지 않는다", async () => {
+  for (const [got, need] of [
+    [30, 0], [30, -75], [30, null], [30, undefined], [30, "75"], [30, NaN], [30, Infinity],
+    [null, 75], [undefined, 75], ["30", 75], [NaN, 75], [Infinity, 75],
+  ]) {
+    const page = await shownCourses(pathOf({ credits_earned: got, credits_required: need, status: "met" }));
+    const [card] = readPaths(page);
+    assertNoError(page);
+    assert.deepEqual([card.amount, card.progress], [[], []], `${got} / ${need}`);
+    assert.equal(page.transcript.querySelectorAll(".path-bar").length, 0);
+    // 이름과 충족 여부는 남는다.
+    assert.deepEqual([card.label, card.status, card.badge, card.parts], ["가상 요건", "met", [["badge met", "충족"]], ["h4."]]);
+  }
+});
+
+test("길의 상태는 충족일 때만 충족이고, 모르는 값은 부족으로 표시한다", async () => {
+  const short = ["short", [["badge short", "부족"]]];
+  for (const [status, expected] of [
+    ["met", ["met", [["badge met", "충족"]]]],
+    ["short", short], ["MET", short], ["done", short], ["constructor", short], ["", short], [null, short], [undefined, short], [true, short],
+  ]) {
+    const [card] = readPaths(await shownCourses(pathOf({ status })));
+    assert.deepEqual([card.status, card.badge], expected, String(status));
+  }
+});
+
+test("선택필수 줄과 그 과목 목록은 두 숫자가 모두 올 때만 그린다", async () => {
+  const picks = [course("FC301", "가상 선택 하나", "done"), course("FC302", "가상 선택 둘", "open")];
+  for (const [done, required, expected] of [
+    [1, 3, ["선택필수 1 / 3과목"]],
+    [0, 2, ["선택필수 0 / 2과목"]],
+    [3, 3, ["선택필수 3 / 3과목"]],
+    [null, null, []],
+    [undefined, undefined, []],
+    [1, null, []],
+    [null, 3, []],
+    ["1", 3, []],
+    [1, NaN, []],
+    [Infinity, 3, []],
+  ]) {
+    const [card] = readPaths(await shownCourses(pathOf({ choice_done: done, choice_required: required, courses: picks })));
+    assert.deepEqual(card.choice, expected, `${done} / ${required}`);
+    // 숫자가 없으면 과목이 와 있어도 목록을 그리지 않는다.
+    assert.deepEqual([card.lists, card.courses.length], expected.length ? [1, 2] : [0, 0], `${done} / ${required}`);
+  }
+  // 숫자는 왔는데 과목 목록이 배열이 아니면 빈 목록을 그린다.
+  const [card] = readPaths(await shownCourses(pathOf({ choice_done: 0, choice_required: 2, courses: "가상 문자열" })));
+  assert.deepEqual([card.choice, card.lists, card.courses.length], [["선택필수 0 / 2과목"], 1, 0]);
+});
+
+test("학기별 이수 내역은 접어 둔 채로, 학기마다 이수 학점과 들은 과목을 적는다", async () => {
+  const page = await shownCourses(courseExample);
+  const [box] = page.transcript.querySelectorAll(".course-terms");
+
+  // 처음에는 접혀 있다. 펼침 표시(open)를 켜지 않는다.
+  assert.equal(box.tagName, "details");
+  assert.equal(box.open, undefined);
+  assert.equal(box.attributes.has("open"), false);
+  assert.deepEqual(box.children.map(child => child.tagName), ["summary", "h4", "ul", "h4", "ul"]);
+  assert.equal(text(box.children[0]), "학기별 이수 내역");
+
+  const terms = readTerms(page);
+  assert.deepEqual(terms.map(term => [term.label, term.count]), [["2098학년도 1학기", ["9학점"]], ["2098학년도 2학기", ["0학점"]]]);
+  const row = (name, code, meta, pre = []) => ({
+    status: undefined, badge: [], name, code, meta: [meta], taken: [], pre, parts: ["course-name", "course-meta", ...pre.map(([kind]) => kind)],
+  });
+  assert.deepEqual(terms[0].courses, [
+    row("가상 프로그래밍 입문", ["FX101"], "3학점 · B+"),
+    row("가상 기초수학", ["FB101"], "3학점 · A0"),
+    // 교육과정표에 없는 과목은 과목 코드가 없다.
+    row("가상 교양 글쓰기", [], "3학점 · P"),
+  ]);
+  // 재수강으로 취소된 성적에는 표시를 붙인다.
+  assert.deepEqual(terms[1].courses, [row("가상 자료구조", ["FX102"], "3학점 · F", [["course-pre", "재수강으로 취소"]])]);
+});
+
+test("학기의 이수 학점은 숫자일 때만 적고, 취소 표시는 취소라고 분명히 온 성적에만 붙인다", async () => {
+  for (const [credits, expected] of [[0, ["0학점"]], [18, ["18학점"]], [null, []], [undefined, []], ["18", []], [NaN, []], [Infinity, []]]) {
+    const [term] = readTerms(await shownCourses(termOf([attempt("FX101", "가상 과목", "B+")], { credits_earned: credits })));
+    assert.deepEqual([term.label, term.count], ["가상 학기", expected], String(credits));
+  }
+  const [term] = readTerms(await shownCourses(termOf([true, false, "true", 1, null, undefined].map((replaced, index) =>
+    attempt(`FX10${index}`, `가상 과목 ${index}`, "F", { replaced })))));
+  assert.deepEqual(term.courses.map(row => row.pre), [[["course-pre", "재수강으로 취소"]], [], [], [], [], []]);
+  // 학점이나 성적이 없으면 있는 값만 적는다.
+  const [bare] = readTerms(await shownCourses(termOf([
+    attempt("FX101", "가상 학점만", null),
+    attempt("FX102", "가상 성적만", "A0", { credits: null }),
+  ])));
+  assert.deepEqual(bare.courses.map(row => row.meta), [["3학점"], ["A0"]]);
+});
+
+test("학기별 내역의 과목 줄은 학점도 성적도 없으면 그 자리를 만들지 않는다", async () => {
+  const [term] = readTerms(await shownCourses(termOf([
+    attempt("FX101", "가상 둘 다 없음", null, { credits: null }),
+    attempt("FX102", "가상 빈 글자", "  ", { credits: undefined }),
+    // 취소 표시는 빈 자리 없이 이름 바로 뒤에 붙는다.
+    attempt("FX103", "가상 취소", "", { credits: NaN, replaced: true }),
+    attempt("FX104", "가상 학점만", null),
+    attempt("FX105", "가상 성적만", "B0", { credits: null }),
+  ])));
+
+  assert.deepEqual(term.courses.map(row => [row.name, row.meta, row.parts]), [
+    ["가상 둘 다 없음", [], ["course-name"]],
+    ["가상 빈 글자", [], ["course-name"]],
+    ["가상 취소", [], ["course-name", "course-pre"]],
+    ["가상 학점만", ["3학점"], ["course-name", "course-meta"]],
+    ["가상 성적만", ["B0"], ["course-name", "course-meta"]],
+  ]);
+});
+
+test("과목별 진단도 서버 값을 글자 그대로 넣고 HTML로 해석하지 않는다", async () => {
+  const page = await shownCourses({
+    summary: { standing: markup, next_term: markup, earned_credits: 67, required_credits: 130, gpa: markup, behind: 0, retake: 0 },
+    sections: [{
+      id: markup, label: markup, done: 1, total: 1, basis: fictionalBasis,
+      courses: [course(markup, markup, "done", { credits: markup, planned: markup, taken: markup, grade: markup, prerequisite: markup, prerequisite_met: false })],
+    }],
+    paths: [{
+      id: markup, label: markup, status: markup, credits_earned: 30, credits_required: 75, choice_done: 1, choice_required: 2, basis: fictionalBasis,
+      courses: [course(markup, markup, markup)],
+    }],
+    terms: [{ label: markup, credits_earned: 3, courses: [attempt(markup, markup, markup, { credits: markup, replaced: true })] }],
+  });
+
+  assertNoError(page);
+  assert.equal(byTag(page.transcript, "img").length, 0);
+  assert.deepEqual(page.transcript.querySelectorAll(".course-standing").map(text), [`${markup} · 다음 학기 ${markup}`]);
+  assert.equal(readTiles(page)[1][2], markup);
+
+  const [group] = readGroups(page);
+  assert.equal(group.label, markup);
+  assert.deepEqual(group.courses, [{
+    status: "done", badge: [["badge met", "이수"]], name: markup, code: [markup],
+    meta: [`${markup}학점 · ${markup} 편성`], taken: [`${markup} · ${markup}`], pre: [["course-pre unmet", `선수과목 ${markup} 미이수`]],
+    parts: ["badge met", "course-name", "course-meta", "course-taken", "course-pre unmet"],
+  }]);
+  assert.equal(text(group.links[0]), `공식 근거 보기 (${markup} 근거, 새 탭에서 열림)`);
+
+  const [card] = readPaths(page);
+  assert.deepEqual([card.label, card.status, card.badge], [markup, "short", [["badge short", "부족"]]]);
+  assert.deepEqual(card.courses.map(row => [row.status, row.name, row.code]), [["needs_check", markup, [markup]]]);
+
+  const [term] = readTerms(page);
+  assert.equal(term.label, markup);
+  assert.deepEqual(term.courses.map(row => [row.name, row.code, row.meta]), [[markup, [markup], [`${markup}학점 · ${markup}`]]]);
+});
+
+test("다시 누르면 과목별 진단도 하나만 남고, 새 대화를 누르면 함께 지워진다", async () => {
+  const page = await shownCourses(courseExample);
+  await pressCheck(page);
+  assert.equal(page.transcript.children.length, 1);
+  assert.deepEqual(replyParts(page), courseOrder);
+
+  click(page.reset);
+
+  for (const gone of ["course-summary", "course-required", "course-paths", "course-terms", "course"]) {
+    assert.equal(page.transcript.querySelectorAll(`.${gone}`).length, 0, gone);
+  }
+  assert.deepEqual(page.transcript.children, [page.empty]);
+});
+
+test("응답의 학생이 로그인한 학생과 다르면 과목별 진단도 표도 그리지 않고 오류 문구를 보여 준다", async () => {
+  for (const profile of [{ ...d05Profile, id: "demo-d06" }, { ...d05Profile, id: undefined }, null]) {
+    const page = await shownCourses(courseExample, { profile });
+
+    assertErrorInsteadOfTable(page);
+    for (const gone of ["course-summary", "course-required", "course-paths", "course-terms", "course"]) {
+      assert.equal(page.transcript.querySelectorAll(`.${gone}`).length, 0, gone);
+    }
+  }
+});
+
+// ── 시연 계정 여섯 개 (2026-12-22) ────────────────────────────────────────────────────────
+// 과목별 이수 내역이 있는 가상 학생 셋(D05~D07)이 늘어 시연 계정은 20990002~20990007의 여섯 개다.
+
+const demoLabels = {
+  "졸업 요건에 가까움": ["Close to graduating", "接近毕业要求"],
+  "학점이 많이 남음": ["Many credits left", "剩余学分较多"],
+  "비교과 점수 부족": ["Low activity points", "非学科积分不足"],
+  "2학년 · 계획대로": ["Year 2 · on track", "二年级 · 按计划"],
+  "2학년 · 재수강 필요": ["Year 2 · retake due", "二年级 · 需重修"],
+  "2학년 · 필수 밀림": ["Year 2 · behind", "二年级 · 必修滞后"],
+};
+const allowedIds = ["demo-d02", "demo-d03", "demo-d04", "demo-d05", "demo-d06", "demo-d07"];
+const refusedIds = ["demo-d01", "demo-d08", "demo-d00", "demo-d09", "demo-d10", "demo-d055", "demo-d5", "DEMO-D05", " demo-d05", "demo-d05 ", "demo-d05\n", "browse", "", null, undefined, 5];
+
+test("시연 계정 버튼 여섯 개는 저마다 자기 학번과 비밀번호를 채우고 요청은 보내지 않는다", () => {
+  const requests = [];
+  const page = loadChat(serving(threeItems, requests));
+
+  assert.deepEqual(demoButtons.map(([number]) => number), ["20990002", "20990003", "20990004", "20990005", "20990006", "20990007"]);
+  assert.equal(page.accounts.length, 6);
+  for (const [index, account] of page.accounts.entries()) {
+    const [number] = demoButtons[index];
+    click(account);
+    assert.equal(page.studentNumber.value, number);
+    assert.equal(page.studentPassword.value, `demo-d0${number.slice(-1)}-pass`);
+  }
+  assert.deepEqual(page.logins, []);
+  assert.deepEqual(requests, []);
+
+  // 표에 없는 학번이 적힌 버튼은 두 칸을 건드리지 않는다.
+  for (const number of ["20990001", "20990008"]) {
+    page.accounts[0].dataset.demoAccount = number;
+    click(page.accounts[0]);
+    assert.equal(page.studentNumber.value, "20990007", number);
+    assert.equal(page.studentPassword.value, "demo-d07-pass", number);
+  }
+});
+
+for (const id of ["demo-d05", "demo-d06", "demo-d07"]) {
+  test(`가상 학생 ${id}로 로그인하면 그 학생의 대화 기록과 졸업 체크를 부른다`, async () => {
+    const student = { id, label: `가상 학생 ${id.slice(-3).toUpperCase()}`, scenario: "가상 시나리오", is_fictional: true };
+    const requests = [];
+    const page = loadChat(serving(diagnosed(courseExample, { profile: { ...d05Profile, id } }), requests), "ko", { student });
+    const number = `2099000${id.slice(-1)}`;
+    await selectStudent(page);
+
+    assert.deepEqual(page.logins, [{ student_number: number, password: `${id}-pass` }]);
+    assert.equal(page.loginError.textContent, "");
+    assert.equal(page.label.textContent, student.label);
+    // 대화 기록은 둘러보기 기록이 아니라 그 학생의 저장 열쇠에서 읽는다.
+    assert.equal(page.historyReads.at(-1), `kumoh-chat-history:v1:${id}`);
+
+    click(page.card);
+    await setImmediate();
+    assert.deepEqual(requests, [[`/api/v1/graduation-demo?student_id=${id}`, "GET"]]);
+    assert.deepEqual(replyParts(page), courseOrder);
+  });
+}
+
+test("서버가 여섯 가상 학생 밖의 ID를 돌려주면 로그인하지 않는다", async () => {
+  for (const id of refusedIds) {
+    const requests = [];
+    const page = loadChat(serving(threeItems, requests), "ko", {
+      login: async () => ({ ok: true, status: 200, json: async () => ({ student: { ...d05Student, id } }) }),
+    });
+    await submitLogin(page, "20990005", "demo-d05-pass");
+
+    assert.equal(page.logins.length, 1, String(id));
+    assert.equal(page.loginError.textContent, "로그인하지 못했어요. 다시 시도해 주세요.", String(id));
+    assert.equal(page.label.textContent, "", String(id));
+    assert.equal(page.historyReads.some(key => key !== "kumoh-chat-history:v1:browse"), false, String(id));
+    // 로그인되지 않았으므로 졸업 체크 카드는 요청을 보내지 않는다.
+    click(page.card);
+    await setImmediate();
+    assert.deepEqual(requests, [], String(id));
+  }
+});
+
+test("학생 확인과 대화 기록 열쇠는 demo-d02부터 demo-d07까지만 받는다", () => {
+  const page = loadChat(serving(threeItems));
+  const valid = id => page.run(`validStudent(${JSON.stringify({ ...d05Student, id })})`);
+  const key = id => page.run(`conversationKey(${id === undefined ? "undefined" : JSON.stringify(id)})`);
+
+  for (const id of allowedIds) {
+    assert.equal(valid(id), true, id);
+    assert.equal(key(id), `kumoh-chat-history:v1:${id}`, id);
+  }
+  for (const id of refusedIds) {
+    assert.equal(Boolean(valid(id)), false, String(id));
+    // 받지 않는 값의 대화 기록은 둘러보기 기록과 같은 열쇠를 쓴다.
+    assert.equal(key(id), "kumoh-chat-history:v1:browse", String(id));
+  }
+  // ID가 맞아도 가상 학생 표시나 이름·시나리오가 빠지면 받지 않는다.
+  for (const fields of [{ is_fictional: false }, { is_fictional: "true" }, { label: null }, { scenario: 7 }]) {
+    assert.equal(Boolean(page.run(`validStudent(${JSON.stringify({ ...d05Student, ...fields })})`)), false, JSON.stringify(fields));
+  }
+});
+
+test("시연 계정 여섯 개의 설명 글은 영어·중국어 사전에 모두 있다", () => {
+  assert.deepEqual(demoButtons.map(([, label]) => label), Object.keys(demoLabels));
+  const korean = loadChat(serving(threeItems));
+  for (const [language, table, column] of [["en-US", "en", 0], ["zh-CN", "zh", 1]]) {
+    const page = loadChat(serving(threeItems), language);
+    for (const [label, translations] of Object.entries(demoLabels)) {
+      const source = JSON.stringify(label);
+      // 로그인 화면의 고정 글은 사전에 열쇠가 있을 때만 바뀐다.
+      assert.equal(page.run(`Object.hasOwn(uiText.${table}, ${source})`), true, `${table} ${label}`);
+      assert.equal(page.run(`t(${source})`), translations[column], `${table} ${label}`);
+      assert.equal(korean.run(`t(${source})`), label);
+    }
+  }
 });

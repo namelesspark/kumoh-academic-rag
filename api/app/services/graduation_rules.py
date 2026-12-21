@@ -16,6 +16,7 @@ from app.schemas.graduation_demo import (
     GraduationProfile,
 )
 from app.services.biskit_recommendations import KST, recommend_biskit
+from app.services.course_diagnosis import COURSE_HISTORIES, COURSE_SCENARIOS, diagnose
 
 
 GROUPS = (
@@ -322,11 +323,19 @@ async def get_demo_students() -> DemoStudentsResponse:
             scenario=DEMO_SCENARIOS[record.student_id], is_fictional=True,
         )
         for record in _demo_records()
+    ] + [
+        # 과목별 이수 내역이 있는 가상 학생(course_diagnosis.py).
+        DemoStudent(id=history.student_id, label=history.label, scenario=COURSE_SCENARIOS[history.student_id], is_fictional=True)
+        for history in COURSE_HISTORIES
     ])
 
 
 async def get_graduation_demo(student_id: str = DEFAULT_DEMO_STUDENT_ID) -> GraduationDemoResponse:
     """고른 가상 학생을 판정한다. 서버는 누가 무엇을 골랐는지 저장하지 않는다."""
+    history = next((history for history in COURSE_HISTORIES if history.student_id == student_id), None)
+    if history is not None:
+        # 과목별 이수 내역이 있는 학생은 교육과정표와 과목 단위로 견준다.
+        return diagnose(history)
     record = next((record for record in _demo_records() if record.student_id == student_id), None)
     if record is None:
         # 받은 값을 문구에 넣지 않는다. 다른 학생으로 바꿔 답하지도 않는다.

@@ -22,7 +22,13 @@ STUDENTS = [
     {"id": "demo-d02", "label": "가상 학생 D02", "scenario": "졸업 요건에 가까움", "is_fictional": True},
     {"id": "demo-d03", "label": "가상 학생 D03", "scenario": "학점이 많이 남음", "is_fictional": True},
     {"id": "demo-d04", "label": "가상 학생 D04", "scenario": "비교과 점수 부족", "is_fictional": True},
+    {"id": "demo-d05", "label": "가상 학생 D05", "scenario": "2학년 · 계획대로", "is_fictional": True},
+    {"id": "demo-d06", "label": "가상 학생 D06", "scenario": "2학년 · 재수강 필요", "is_fictional": True},
+    {"id": "demo-d07", "label": "가상 학생 D07", "scenario": "2학년 · 필수 밀림", "is_fictional": True},
 ]
+# 앞의 셋은 학점 합계만 견주고, 뒤의 셋은 과목별 이수 내역까지 견준다(test_course_diagnosis.py).
+COURSE_STUDENT_IDS = ("demo-d05", "demo-d06", "demo-d07")
+RESPONSE_FIELDS = {"profile", "items", "biskit_recommendations", "courses"}
 CREDIT_IDS = ("credits_total", "general_required", "general_elective", "msc", "major")
 EVALUATED_AT = datetime.fromisoformat("2026-11-13T09:00:00+09:00")
 DETAIL_IDS = {
@@ -84,11 +90,12 @@ class GraduationDemoTest(unittest.TestCase):
             clock.now.return_value = EVALUATED_AT
             return get(self.app, target)
 
-    def test_student_list_has_three_fictional_students_in_agreed_order(self):
+    def test_student_list_has_six_fictional_students_in_agreed_order(self):
         response = call_app(self.app, "GET", STUDENTS_ENDPOINT)
 
         self.assertEqual(response.status, 200)
         self.assertEqual(response.json(), {"students": STUDENTS})
+        self.assertEqual([student["id"] for student in STUDENTS], [f"demo-d0{number}" for number in range(2, 8)])
         for student in STUDENTS:
             # 사람 이름이나 학번처럼 보이지 않는 고정 표기만 쓴다.
             self.assertRegex(student["id"], r"^demo-d0[0-9]$")
@@ -100,12 +107,19 @@ class GraduationDemoTest(unittest.TestCase):
                 response = self.get_at_fixed_time(f"{ENDPOINT}?student_id={student['id']}")
                 self.assertEqual(response.status, 200)
                 body = response.json()
-                self.assertEqual(set(body), {"profile", "items", "biskit_recommendations"})
+                self.assertEqual(set(body), RESPONSE_FIELDS)
                 self.assertEqual(body["profile"]["id"], student["id"])
                 self.assertEqual(body["profile"]["label"], student["label"])
                 self.assertIs(body["profile"]["is_fictional"], True)
-                # 기준이 확인되지 않은 전공필수 과목은 누구에게도 충족으로 적지 않는다.
-                self.assertEqual(details_of(body)["required_courses"]["status"], "needs_check")
+                if student["id"] in COURSE_STUDENT_IDS:
+                    # 과목별 이수 내역이 있는 학생은 과목별 진단이 함께 온다. 전공필수는 셋 다 아직 남았다.
+                    self.assertEqual(set(body["courses"]), {"summary", "sections", "paths", "terms"})
+                    self.assertEqual(details_of(body)["major_required_courses"]["status"], "short")
+                    self.assertIsNone(body["biskit_recommendations"])
+                else:
+                    self.assertIsNone(body["courses"])
+                    # 기준이 확인되지 않은 전공필수 과목은 누구에게도 충족으로 적지 않는다.
+                    self.assertEqual(details_of(body)["required_courses"]["status"], "needs_check")
 
     def test_omitted_and_explicit_d02_give_the_same_result(self):
         omitted = self.get_at_fixed_time(ENDPOINT)
@@ -151,7 +165,8 @@ class GraduationDemoTest(unittest.TestCase):
 
     def test_responses_set_no_cookie(self):
         for target in (
-            STUDENTS_ENDPOINT, ENDPOINT, f"{ENDPOINT}?student_id=demo-d04", f"{ENDPOINT}?student_id=demo-x99",
+            STUDENTS_ENDPOINT, ENDPOINT, f"{ENDPOINT}?student_id=demo-d04", f"{ENDPOINT}?student_id=demo-d06",
+            f"{ENDPOINT}?student_id=demo-x99",
         ):
             with self.subTest(target=target):
                 self.assertNotIn("set-cookie", get(self.app, target).headers)
@@ -170,6 +185,7 @@ class GraduationDemoTest(unittest.TestCase):
                 for item_id, detail_ids in DETAIL_IDS.items()
             ],
             "biskit_recommendations": None,
+            "courses": None,
         }
 
         async def provide_fictional_demo():
@@ -180,7 +196,7 @@ class GraduationDemoTest(unittest.TestCase):
 
         self.assertEqual(response.status, 200)
         body = response.json()
-        self.assertEqual(set(body), {"profile", "items", "biskit_recommendations"})
+        self.assertEqual(set(body), RESPONSE_FIELDS)
         self.assertEqual(body["profile"], PROFILE)
         self.assertEqual([item["id"] for item in body["items"]], list(DETAIL_IDS))
         for item in body["items"]:

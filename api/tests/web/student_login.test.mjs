@@ -13,6 +13,10 @@ const students = [
   { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true },
   { id: "demo-d03", label: "가상 학생 D03", scenario: "학점이 많이 남음", is_fictional: true },
   { id: "demo-d04", label: "가상 학생 D04", scenario: "비교과 점수 부족", is_fictional: true },
+  // 과목별 이수 내역이 있는 가상 학생 셋(2026-12-22).
+  { id: "demo-d05", label: "가상 학생 D05", scenario: "2학년 · 계획대로", is_fictional: true },
+  { id: "demo-d06", label: "가상 학생 D06", scenario: "2학년 · 재수강 필요", is_fictional: true },
+  { id: "demo-d07", label: "가상 학생 D07", scenario: "2학년 · 필수 밀림", is_fictional: true },
 ];
 const storageKey = "demo-student-id";
 const ok = payload => ({ ok: true, status: 200, json: async () => payload });
@@ -125,9 +129,10 @@ function loadPage({ startViewTransition, motionRegistration = "addEventListener"
     card.dataset = { feature };
     return card;
   });
-  const accounts = students.map(student => {
+  // 시연 계정 버튼은 실제 index.html에 적힌 학번으로 만든다. 문서에 없는 학번의 버튼은 생기지 않는다.
+  const accounts = [...html.matchAll(/<button type="button" data-demo-account="(\d+)">/g)].map(([, number]) => {
     const button = create("button");
-    button.dataset.demoAccount = `2099000${student.id.slice(-1)}`;
+    button.dataset.demoAccount = number;
     return button;
   });
   for (const id of ["demo-students", "demo-identity"]) get(`#${id}`).hidden = true;
@@ -207,6 +212,9 @@ function ask(page) {
 
 test("시연 계정 버튼은 두 칸만 채우고 로그인 요청이나 저장을 하지 않는다", () => {
   const page = loadPage();
+  // 문서의 버튼 여섯 개가 가상 학생 여섯 명과 같은 순서로 하나씩 짝이다. 버튼마다 자기 학번과 자기 비밀번호를 채운다.
+  assert.equal(page.accounts.length, 6);
+  assert.equal(students.length, 6);
   for (const [index, account] of page.accounts.entries()) {
     click(account);
     assert.equal(page.get("#student-number").value, `2099000${students[index].id.slice(-1)}`);
@@ -265,8 +273,9 @@ test("허용된 시연 학번의 비밀번호를 그대로 보내고 불일치�
   assert.match(text(page.get("#login-pet-line")), /쉿, 다시 한 번 확인해 볼까요\?/);
 });
 
-test("세 시연 학번 밖의 값은 서버로 보내지 않고 같은 불일치 문구를 표시한다", async () => {
-  for (const number of ["", "20990001", "20990005", "20990099", "2099000", "209900020", " 20990002", "20990002 ", "DEMO-D02", "2099가002"]) {
+test("여섯 시연 학번 밖의 값은 서버로 보내지 않고 같은 불일치 문구를 표시한다", async () => {
+  // 허용 범위는 20990002부터 20990007까지다. 바로 앞(20990001)과 바로 뒤(20990008)는 보내지 않는다.
+  for (const number of ["", "20990001", "20990008", "20990000", "20990009", "20990099", "2099000", "209900020", "209900050", " 20990002", "20990002 ", " 20990005", "20990007 ", "DEMO-D02", "demo-d05", "2099가002"]) {
     const page = loadPage();
     page.get("#student-number").value = number;
     page.get("#student-password").value = "가상 비밀번호";
@@ -342,11 +351,14 @@ test("둘러보기에서 질문한 뒤 머리글 로그인을 누르면 채팅 �
   assert.equal(page.get("#main-screen").hidden, true);
 });
 
-test("세 학생은 제출 뒤 ID 하나만 저장하고 로그아웃하면 개인 결과를 지운다", async () => {
+test("여섯 학생은 제출 뒤 ID 하나만 저장하고 로그아웃하면 개인 결과를 지운다", async () => {
+  assert.equal(students.length, 6);
   for (let index = 0; index < students.length; index++) {
     const student = students[index];
     const page = loadPage({ result: () => ok(graduation(student.id)) });
     await select(page, index);
+    // 로그인 요청에는 그 학생의 학번과 비밀번호가 그대로 실린다.
+    assert.deepEqual(JSON.parse(page.requests[0].options.body), { student_number: `2099000${student.id.slice(-1)}`, password: `${student.id}-pass` });
     assert.deepEqual([...page.storage], [[storageKey, student.id]]);
     assert.equal(page.get("#demo-identity").hidden, false);
     // 졸업 체크 카드와 비교과 추천 카드는 같은 결과를 부른다. 학생마다 번갈아 누른다.
