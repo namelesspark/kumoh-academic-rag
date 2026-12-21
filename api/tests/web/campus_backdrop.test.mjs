@@ -85,6 +85,9 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
     removeItem(key) { if (storageFailure) throw new Error("fictional storage failure"); storage.delete(key); },
   };
   const toggleListeners = new Map();
+  // 화면 언어. words는 지금 언어의 사전이고, 비어 있으면 한국어 화면이다.
+  let words = {};
+  const langListeners = [];
   const toggle = { setAttribute(name, value) { this[name] = value; },
     addEventListener(name, fn) { toggleListeners.set(name, fn); } };
   const gl = new Proxy({
@@ -118,7 +121,7 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   }
   const context = { document, MutationObserver, reducedMotion: () => reduced, localStorage,
     motionPreference: () => media,
-    t: text => text, onLangChange() {}, performance: { now: () => now },
+    t: text => words[text] ?? text, onLangChange: listener => { langListeners.push(listener); }, performance: { now: () => now },
     window: { innerWidth: 1280, innerHeight: 800, devicePixelRatio: pixelRatio,
       localStorage, performance: { now: () => now },
       matchMedia: query => query === "(prefers-reduced-motion: reduce)"
@@ -148,6 +151,7 @@ async function backdrop({ unavailable = false, reduced = false, brokenPhoto = fa
   return { canvas, caption, uniforms, requests, parameters, pending, document, label, toggle, storage, marks,
     window: context.window,
     clickToggle() { toggleListeners.get("click")?.(); },
+    language(dictionary) { words = dictionary; for (const listener of langListeners) listener(); },
     themeWatchers,
     setTheme(value) { themeValue = value; for (const { callback } of themeWatchers) callback([]); },
     setReduced(value) {
@@ -197,6 +201,27 @@ test("사진은 24초 유지하고 6초 겹치며 절반을 넘으면 이름과 
   page.tick(30000);
   assert.equal(page.uniforms.get("mixv"), 0);
   assert.equal(page.label.textContent, "디지털관과 금오산 자락");
+});
+
+test("사진 이름 자막은 화면 언어를 따르고, 언어를 바꾸면 보이는 자막을 바로 바꾼다", async () => {
+  const english = { "양호동 캠퍼스": "Yangho-dong campus", "디지털관과 금오산 자락": "Digital Bldg. and the foot of Mt. Geumo" };
+  const page = await backdrop();
+  page.tick(0);
+  page.tick(24000);
+  assert.equal(page.label.textContent, "양호동 캠퍼스");
+  page.language(english);
+  assert.equal(page.label.textContent, "Yangho-dong campus");
+  page.tick(27001);
+  assert.equal(page.label.textContent, "Digital Bldg. and the foot of Mt. Geumo");
+  page.language({});
+  assert.equal(page.label.textContent, "디지털관과 금오산 자락");
+  // 네 사진 이름은 모두 영어·중국어 사전에 있다.
+  for (const table of ["en", "zh"]) {
+    const block = script.slice(script.indexOf(`  ${table}: {`), script.indexOf("  },", script.indexOf(`  ${table}: {`)));
+    for (const name of ["양호동 캠퍼스", "디지털관과 금오산 자락", "정문의 밤", "대운동장의 저녁"]) {
+      assert.match(block, new RegExp(`\n    "${name}": "[^"\uac00-\ud7a3]+",\n`), `${table} ${name}`);
+    }
+  }
 });
 
 test("여러 사진 주기의 교체 직전 panB와 교체 직후 panA는 1e-6 이내로 이어진다", async () => {
