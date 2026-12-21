@@ -115,7 +115,6 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
     ["chat", ".acal-dot", "50%"],
     ["map", ".campus-map-bubble-dot", "50%"],
     ["map", ".campus-map-bubble-point", "50%"],
-    ["quick", ".quick-item", "50%"],
   ];
   const square = value => value === "inherit" || value.split(" ").every(part => part === "0" || part === "var(--corner)");
   const round = [];
@@ -131,6 +130,10 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
   const sorted = list => list.map(item => item.join(" | ")).sort();
   assert.deepEqual(sorted(round), sorted(kept));
   assert.ok(squared > 90, String(squared));
+  // + 메뉴(quick-actions.css)에는 둥근 곳이 없다. 예전의 둥근 고리 항목(.quick-item)은 사라졌고, 메뉴와 그 항목은 --corner다.
+  assert.deepEqual(round.filter(([file]) => file === "quick"), []);
+  assert.equal(all.some(rule => /\.quick-(item|ring)\b/.test(rule.selector)), false);
+  for (const selector of [".quick-menu", ".quick-menu-item"]) assert.equal(top(selector, "border-radius", rules.quick), "var(--corner)", selector);
   // clip-path의 inset(... round ...)도 같은 값을 쓴다(대화 목록 서랍).
   const rounds = all.flatMap(rule => rule.declarations).filter(([name, value]) => name === "clip-path" && value.includes(" round "))
     .map(([, value]) => / round ([^)]+(?:\)[^)]*)*)\)$/.exec(value)[1]);

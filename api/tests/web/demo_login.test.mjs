@@ -19,7 +19,7 @@ test("시연 계정 세 개와 비밀번호 입력란, 둘러보기 진입을 �
 });
 
 test("문서 안 실행 코드와 스타일, 외부 라이브러리를 추가하지 않는다", () => {
-  // 스크립트는 답변 서식 묶음, 관련 공지 묶음, chat.js, 그 뒤의 빠른 실행 링(#137), 캠퍼스 지도 다섯 개다. 모두 같은 출처 파일이고 순서대로 실행된다(defer).
+  // 스크립트는 답변 서식 묶음, 관련 공지 묶음, chat.js, 그 뒤의 + 메뉴(#137), 캠퍼스 지도 다섯 개다. 모두 같은 출처 파일이고 순서대로 실행된다(defer).
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]), [
     '<script src="/chat-assets/rich-text.js" defer>', '<script src="/chat-assets/related-notices.js" defer>',
     '<script src="/chat-assets/chat.js" defer>', '<script src="/chat-assets/quick-actions.js" defer>', '<script src="/chat-assets/campus-map.js" defer>',
@@ -42,7 +42,7 @@ test("확정한 제목 그림과 도면 장식은 같은 글귀의 대체 제목
   assert.doesNotMatch(html, /feature-pills|가상 학생의 이수 내역으로 졸업 조건을 계산하고/);
 });
 
-test("여섯 기능 카드와 열린 패널의 배지에는 확정한 직접 그린 선 아이콘을 쓴다", () => {
+test("여섯 기능 카드와 두 패널의 배지에는 확정한 직접 그린 선 아이콘을 쓴다", () => {
   const glyphs = {
     graduation: '<path d="M5.2 16.5a8 8 0 1 1 13.6 0"/><path class="a" d="m8.6 12.4 2.5 2.5 4.5-5"/><path d="M4 19.5h16"/>',
     biskit: '<circle cx="5.5" cy="6.5" r="2"/><circle cx="5.5" cy="17.5" r="2"/><circle class="a f" cx="18" cy="12" r="2.6"/><path d="M7.5 6.5H11l3 4.2M7.5 17.5H11l3-4.2"/><path d="M11 6.5v11"/>',
@@ -52,11 +52,16 @@ test("여섯 기능 카드와 열린 패널의 배지에는 확정한 직접 그
     campus: '<path d="M4 9h16M4 15h16M9 4v16M15 4v16"/><circle class="a" cx="12" cy="12" r="3.2"/><circle class="a f" cx="12" cy="12" r="1"/>',
   };
   const badges = [...html.matchAll(/<span class="feature-badge" aria-hidden="true">\s*(<svg[^>]*>[\s\S]*?<\/svg>)\s*<\/span>/g)];
-  assert.equal(badges.length, 12);
+  // 패널은 내용을 보여 주는 두 카드(학사 일정·캠퍼스 안내)에만 있다. 나머지 네 카드는 누르면 바로 기능을 불러 패널이 없다.
+  const paneled = ["calendar", "campus"];
+  assert.equal(badges.length, Object.keys(glyphs).length + paneled.length);
+  assert.deepEqual([...html.matchAll(/<section[^>]*data-panel="([^"]+)"/g)].map(match => match[1]), paneled);
   for (const [feature, expected] of Object.entries(glyphs)) {
     const card = new RegExp(`<button[^>]*data-feature="${feature}"[^>]*>([\\s\\S]*?)<\\/button>`).exec(html)?.[1] ?? "";
     const panel = new RegExp(`<section[^>]*data-panel="${feature}"[^>]*>([\\s\\S]*?)<\\/h4>`).exec(html)?.[1] ?? "";
-    for (const region of [card, panel]) {
+    // 카드에는 배지와 이름만 있다. 설명 글(.card-text)은 두지 않는다.
+    assert.doesNotMatch(card, /card-text/, feature);
+    for (const region of paneled.includes(feature) ? [card, panel] : [card]) {
       const svg = /<svg\b([^>]*)>([\s\S]*?)<\/svg>/.exec(region);
       assert.ok(svg, feature);
       assert.match(svg[1], /viewBox="0 0 24 24"/);

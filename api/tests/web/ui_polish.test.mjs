@@ -26,6 +26,31 @@ test("시연을 설명하는 문구는 화면과 사전에 없고, 실제 비밀
   assert.equal([...html.matchAll(/class="intro-description"/g)].length, 1);
 });
 
+test("기능을 풀어 설명하던 글은 화면과 사전에 없다: 카드·패널·교내 사이트 카드에는 이름만 남고, 질문 칸의 안내는 「질문하기」다", () => {
+  // 저장소 소유자 요청(2026-12-21): 화면에 깔려 있던 설명 글을 걷어 낸다. 쓰는 법은 사용법 안내가 맡는다.
+  for (const gone of [
+    // 기능 카드와 패널의 설명
+    "이수 내역으로 남은 졸업 조건을 계산해요", "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요", "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요",
+    "궁금한 점을 적으면 근거 조문과 함께 답해요", "확인한 수강신청 일정을 날짜순으로 보여 줘요", "장소를 고르면 용도와 위치를 볼 수 있어요", "종료일이 지나지 않은 수강신청 일정을 날짜순으로 보여 줘요",
+    // 패널 안에 있던 시작 버튼
+    "졸업 체크 시작", "졸업 체크와 추천 보기", "사진 선택", "질문 입력하기",
+    // 질문 칸의 예전 안내 글, 캠퍼스 안내 끝에 덧붙이던 줄, 입력 줄 + 버튼의 예전 이름
+    "아이오에게 물어보세요", "사진만 보내도 돼요", "공식 페이지에서 다시 확인해 주세요", "빠른 실행",
+  ]) {
+    assert.equal(html.includes(gone), false, `index.html: ${gone}`);
+    assert.equal(script.includes(gone), false, `chat.js: ${gone}`);
+  }
+  // 그 글을 담던 요소와 꾸미던 규칙도 없다. 답한 쪽의 이름표(.reply-author)는 읽기 도구만 읽는 글이라 꾸미는 규칙이 없다.
+  assert.doesNotMatch(html, /class="(?:card-text|panel-text|quicklink-desc)"/);
+  assert.doesNotMatch(styles, /\.(?:card-text|panel-text|quicklink-desc|reply-author)\b/);
+  // 질문 칸의 안내 글은 한 낱말이고, 영어·중국어 사전에 한 줄씩 있다.
+  assert.match(html, /<textarea id="question"[^>]* placeholder="질문하기"><\/textarea>/);
+  assert.ok(script.includes('"질문하기": "Ask a question",') && script.includes('"질문하기": "提问",'));
+  // 기능 카드는 아이콘과 이름뿐이다.
+  const cards = [...html.matchAll(/<button type="button" class="card"[^>]*>([\s\S]*?)<\/button>/g)].map(match => match[1].replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").trim());
+  assert.deepEqual(cards, ["졸업 체크", "비교과 추천", "사진으로 묻기", "규정 질문", "학사 일정", "캠퍼스 안내"]);
+});
+
 test("제목 글씨는 그림 둘레의 여백만큼 왼쪽으로 당기고, 줄자는 글자 폭과 같다", () => {
   // 글씨 그림은 글자 둘레에 여백을 두고 자른다(prepare_brand_assets.py의 TITLE_MARGIN). chat.js가 같은 값으로 그 비율을 적는다.
   const margin = /^TITLE_MARGIN = (\d+)$/m.exec(assetScript)?.[1];
@@ -215,7 +240,10 @@ test("「수정」 버튼은 질문 말풍선 옆에 있고, 답 아래 조작 �
   assert.ok(start > 0 && setup.length > 1000);
   // 질문 말풍선은 차례를 만들 때부터 질문 줄에 들어가고, 버튼 줄은 그 줄 끝에 한 번 붙는다.
   assert.match(script, /\nfunction appendStoredTurn\(turn, question, answer\) \{\n  const asked = element\("div", "turn-question"\);\n  appendStoredMessage\(asked, question\);\n  turn\.append\(asked\);\n/);
-  assert.match(script, /\n  const asked = element\("div", "turn-question"\);\n  asked\.append\(prompt\);\n  turn\.append\(asked, reply, element\("small", "reply-author", t\("아이오"\)\)\);\n/);
+  // 답 아래의 이름표(「아이오」)는 화면에 보이지 않는 글(.sr-only)이다. 글자 딱지만 남아 보이지 않게 읽기 도구에만 남긴다.
+  assert.match(script, /\n  const asked = element\("div", "turn-question"\);\n  asked\.append\(prompt\);\n(?:  \/\/[^\n]*\n)?  turn\.append\(asked, reply, element\("small", "reply-author sr-only", t\("아이오"\)\)\);\n/);
+  assert.doesNotMatch(script, /element\("small", "reply-author"/);
+  assert.doesNotMatch(styles, /\.reply-author\b/);
   assert.match(setup, /const tools = element\("div", "turn-actions turn-question-actions"\);\n  tools\.append\(edit\);/);
   assert.match(setup, /\n  prompt\.append\(tools\);\n/);
   assert.doesNotMatch(setup, /panel\.append\(edit\)/);
@@ -257,12 +285,66 @@ test("좁은 화면의 채팅에서 배경 멈춤 버튼은 펫 줄 왼쪽에 �
   assert.ok(wide > 0 && wide < styles.indexOf(narrow));
 });
 
+test("좁은 화면의 첫 화면에서 가운데 놓인 제목은 양쪽을 비워, 머리글 아래 오른쪽 끝의 배경 멈춤 버튼 밑으로 들어가지 않는다", () => {
+  // 960px 이하에서는 멈춤 버튼만 머리글 아래, 화면 오른쪽 끝에서 12px 안쪽에 44px 폭으로 선다.
+  assert.match(styles, /\n@media \(max-width: 960px\) \{\n  \.campus-caption \{ top: calc\(var\(--chat-header-height\) \+ 12px\); right: 12px; bottom: auto; left: auto; \}\n/);
+  const button = Number(/\n#campus-motion-toggle \{[^}]*\bwidth: (\d+)px;/.exec(styles)?.[1]);
+  assert.equal(button, 44);
+  // 680px 이하의 묶음: 제목 칸은 화면 양쪽에서 --pet-reserve(12px)만큼 들어오고, 제목은 그 안에서 다시 52px씩 비운다.
+  assert.match(styles, /\n\.masthead-inner, \.main-welcome \{ width: min\(1080px, calc\(100% - 2 \* var\(--pet-reserve\)\)\); margin-inline: auto; \}\n/);
+  const narrow = /\n@media \(max-width: 680px\) \{\n  :root \{ --pet-reserve: (\d+)px; --chat-header-height: 72px; \}\n([\s\S]*?)\n\}\n/.exec(styles);
+  assert.ok(narrow, "680px 이하 묶음");
+  const reserve = Number(narrow[1]);
+  const pad = Number(/\n  \.main-welcome #main-title \{ padding-inline: (\d+)px; \}\n/.exec(`\n${narrow[2]}\n`)?.[1]);
+  assert.equal(pad, 52);
+  // 제목 글이 놓이는 칸의 오른쪽 끝(화면 끝에서 12 + 52px)은 버튼의 왼쪽 끝(화면 끝에서 12 + 44px)보다 8px 안쪽이다. 390px에서 제목 끝 글자가 버튼에 가려지던 것을 막는다.
+  assert.equal(reserve + pad - (12 + button), 8);
+  // 이 여백은 좁은 화면에만 준다. 넓은 화면의 제목 규칙에는 없다.
+  assert.equal(styles.split("#main-title { padding-inline:").length - 1, 1);
+  assert.match(styles, /\n\.main-welcome #main-title \{ margin: 0 0 12px; \}\n/);
+});
+
+test("화면 아래에 떠 있는 멈춤 버튼과 테크모는 바닥 띠의 넘김 버튼과 카드를 덮지 않는다", () => {
+  // 961px 이상에서는 화면 아래 왼쪽 끝에 배경 멈춤 버튼(왼쪽 28px, 폭 44px)이, 오른쪽 끝에 테크모(오른쪽 24px에서 --pet-reserve 안쪽까지)가 떠 있다.
+  // 바닥 띠의 카드 줄이 띠 폭을 다 쓰면 1280px에서 테크모가 「다음」 버튼을, 멈춤 버튼이 「이전」 버튼을 덮었다(2026-12-21에 재서 찾았다).
+  // 961px 이상 묶음은 둘이다. 테크모 자리(--pet-reserve)를 정하는 쪽을 본다.
+  const wide = /\n@media \(min-width: 961px\) \{\n  :root \{ --pet-reserve: (\d+)px; \}\n([\s\S]*?)\n\}\n/.exec(styles);
+  assert.ok(wide, "961px 이상 묶음");
+  const block = `\n${wide[2]}\n`;
+  const reserve = Number(wide[1]);
+  const dock = /\n  \.pet-dock \{ right: (\d+)px; width: (\d+)px; \}\n/.exec(block);
+  assert.equal(reserve, 152);
+  // 테크모는 화면 오른쪽 끝에서 --pet-reserve 안에 든다.
+  assert.equal(Number(dock[1]) + Number(dock[2]), reserve);
+  // 카드 줄은 띠 양쪽에서 --pet-reserve + 8px씩 줄인다. 상한(1072px)과 가운데 정렬은 그대로다.
+  assert.match(block, /\n  \.quicklink-carousel \{ width: calc\(100% - 2 \* \(var\(--pet-reserve\) \+ 8px\)\); \}\n/);
+  assert.match(styles, /\n\.quicklink-carousel \{ display: flex; align-items: center; gap: 8px; max-width: 1072px; margin: 8px auto 0; \}\n/);
+  // 띠의 안쪽 여백(24px)을 더하면 카드 줄은 화면 끝에서 24 + 152 + 8 = 184px 안쪽에서 시작한다.
+  // 멈춤 버튼의 오른쪽 끝(28 + 44 = 72px)과 테크모의 왼쪽 끝(152px)보다 안쪽이다.
+  const footPad = Number(/\n\.site-footer \{[^}]*\bpadding: 12px (\d+)px 30px;/.exec(styles)?.[1]);
+  const captionLeft = Number(/\n\.campus-caption \{ position: fixed; left: (\d+)px; bottom: \d+px;/.exec(styles)?.[1]);
+  const button = Number(/\n#campus-motion-toggle \{[^}]*\bwidth: (\d+)px;/.exec(styles)?.[1]);
+  assert.deepEqual([footPad, captionLeft, button], [24, 28, 44]);
+  assert.ok(footPad + reserve + 8 >= captionLeft + button + 8);
+  assert.ok(footPad + reserve + 8 >= reserve + 8);
+  // 1464px 이상에서 테크모가 커지면(--pet-reserve 192px) 같은 식이 더 줄인다. 규칙은 한 번만 적는다.
+  assert.match(styles, /\n@media \(min-width: 1464px\) \{\n  :root \{ --pet-reserve: 192px; \}\n  \.pet-dock \{ width: 168px; \}\n/);
+  assert.equal(styles.split(".quicklink-carousel { width:").length - 1, 1);
+  // 사진 이름표는 1600px 이상에서만 보인다. 그보다 좁으면 멈춤 버튼만 남는다. 이름표에 밀린 버튼이 본문과 바닥 띠의 왼쪽 끝을 덮었다.
+  assert.match(styles, /\n@media \(max-width: 1599px\) \{\n  \.campus-caption > :not\(#campus-motion-toggle\) \{ display: none; \}\n\}\n/);
+  // 이름표가 보이는 1600px에서 본문 옆 여백은 (1600 - 1080) / 2 = 260px다. 이름표(가장 긴 이름 약 150px)와 버튼을 놓아도 본문에 닿지 않는다.
+  assert.ok((1600 - 1080) / 2 >= captionLeft + 150 + 12 + button + 8);
+});
+
 test("영어 로그인 화면의 글은 한국어와 같은 줄 수에 들어가는 길이다", () => {
   // 실제 브라우저(1911×901, 링크 카드 글 폭 118px)에서 잰 문구다. 더 길어지면 영어 로그인 화면에만 화면 스크롤이 생긴다.
   for (const [korean, english] of [["시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.", "Demo only. Don't enter a real student ID or password."],
-    ["비교과 점수 부족", "Low activity points"], ["공지와 학교 소식", "Notices and news"], ["학습관리시스템(LMS)", "LMS"],
-    ["학기 주요 날짜", "Key semester dates"], ["학생상담센터", "Counseling"], ["국제교류·어학교육", "International"],
-    ["학생 커뮤니티·시간표", "Forum and timetable"]]) {
+    ["비교과 점수 부족", "Low activity points"], ["학습관리시스템(LMS)", "LMS"],
+    ["학생상담센터", "Counseling"], ["국제교류·어학교육", "International"]]) {
     assert.ok(script.includes(`"${korean}": "${english}",`), korean);
+  }
+  // 링크 카드의 설명 글은 뺐다(저장소 소유자 요청 2026-12-21). 카드에는 이름만 남아, 그 글의 영어 문구는 사전에 없다.
+  for (const gone of ["공지와 학교 소식", "학기 주요 날짜", "학생 커뮤니티·시간표", "Notices and news", "Key semester dates", "Forum and timetable"]) {
+    assert.equal(script.includes(`"${gone}"`), false, gone);
   }
 });

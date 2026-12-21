@@ -70,6 +70,10 @@ class FakeElement {
     this.attributes.set(name, String(value));
   }
 
+  removeAttribute(name) {
+    this.attributes.delete(name);
+  }
+
   querySelectorAll(selector) {
     if (!selector.startsWith(".")) return [];
     const name = selector.slice(1);
@@ -99,9 +103,9 @@ function text(node) {
 
 function loadChat(fetch) {
   const elements = new Map();
-  // 예전 안내 상자의 버튼은 없어졌다(#61). 첫 화면에 남은 「내 졸업 체크 보기」 버튼으로 잠금을 확인한다.
+  // 첫 화면의 졸업 체크 카드로 잠금을 확인한다. 카드는 누르면 패널 없이 바로 졸업 체크를 부른다.
   const graduation = new FakeElement("button");
-  graduation.dataset = { action: "graduation" };
+  graduation.dataset = { feature: "graduation" };
   runInNewContext(script, {
     document: {
       addEventListener() {},
@@ -110,7 +114,7 @@ function loadChat(fetch) {
         if (!elements.has(selector)) elements.set(selector, new FakeElement(selector));
         return elements.get(selector);
       },
-      querySelectorAll: selector => (selector === "[data-action]" ? [graduation] : []),
+      querySelectorAll: selector => (selector === "[data-feature]" ? [graduation] : []),
       createElement: tag => new FakeElement(tag),
       createTextNode: value => value,
     },
@@ -455,6 +459,7 @@ test("결과를 기다리는 동안 다시 제출해도 요청은 한 번이고,
   assert.equal(page.send.disabled, true);
   submit(page);
   submit(page);
+  // 졸업 체크 카드는 대화별 잠금에 묶이지 않아 눌린다. 로그인하지 않은 화면이라 로그인 안내만 하고 요청은 만들지 않는다.
   page.graduation.listeners.get("click")({});
   page.reset.listeners.get("click")({});
   await setImmediate();

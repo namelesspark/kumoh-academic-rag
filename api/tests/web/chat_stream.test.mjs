@@ -590,12 +590,12 @@ function langPage({ storage = memoryStorage(), language } = {}) {
     make("button", { id: "login-submit" }, "로그인"),
     headerButton,
     make("button", { id: "send" }, "보내기"),
-    make("textarea", { id: "brand-prompt", placeholder: "아이오에게 물어보세요 · 사진만 보내도 돼요" }),
+    make("textarea", { id: "brand-prompt", placeholder: "질문하기" }),
     make("button", { id: "brand-pet", "aria-label": "아이오와 새 대화" }, make("img", { id: "brand-pet-image", alt: "테크모" })),
     make("span", { class: "main-title-fallback" }, "물어봐요, ", make("em", {}, "아이오")),
     make("a", { class: "campus-site-link" }, "학교 홈페이지", make("span", { class: "sr-only" }, " (새 창)")),
     make("ul", { id: "conversation-list" }, make("li", {}, "새 대화")),
-    make("div", { class: "turn" }, make("p", { class: "fictional-message" }, "보내기"), make("small", { class: "reply-author" })),
+    make("div", { class: "turn" }, make("p", { class: "fictional-message" }, "보내기"), make("small", { class: "reply-author sr-only" })),
     make("p", { id: "pet-line" }),
     make("p", { id: "photo-note" }),
   );
@@ -683,24 +683,30 @@ test("세 언어 사전은 같은 열쇠를 갖고, 자리 이름을 지키며, 
 test("세 언어에서 화자는 아이오, 떠 있는 그림은 테크모로 표시한다", () => {
   const p = langPage();
   const aiPhrases = [
-    "아이오", "아이오에게 물어보세요 · 사진만 보내도 돼요", "아이오와 새 대화",
+    "아이오", "아이오와 새 대화",
     "아이오가 생각하는 중", "아이오가 {seconds}초 동안 생각함",
     "아이오의 답변 기다리는 중", "아이오의 읽지 않은 답변", "아이오의 읽지 않은 답변 있음",
     "‘{title}’ 대화에 아이오의 답변이 왔어요",
   ];
+  // 질문 칸의 안내 글은 「질문하기」뿐이다. 화자 이름도, 사진 안내도 적지 않는다(저장소 소유자 요청 2026-12-21).
+  const prompts = { en: "Ask a question", zh: "提问", ko: "질문하기" };
+  assert.match(html, /<textarea id="question"[^>]* placeholder="질문하기"><\/textarea>/);
   for (const [language, ai, character] of [["en", "AIO", "Techmo"], ["zh", "AIO", "Techmo"], ["ko", "아이오", "테크모"]]) {
     p.choose(p.headerButton, language);
     assert.equal(p.run('t("아이오")'), ai);
+    // 답한 쪽의 이름은 화면에 보이지 않는 글(.sr-only)이어도 언어를 따라 바뀐다.
+    assert.equal(p.get(".reply-author").className, "reply-author sr-only");
     assert.equal(p.get(".reply-author").textContent, ai);
     for (const phrase of aiPhrases) {
       const translated = p.run(`t(${JSON.stringify(phrase)}, {seconds: 4, title: "가상 대화"})`);
       assert.ok(translated.includes(ai) && !translated.includes(character), translated);
     }
-    assert.ok(p.get("#brand-prompt").getAttribute("placeholder").includes(ai));
+    assert.equal(p.get("#brand-prompt").getAttribute("placeholder"), prompts[language]);
     assert.ok(p.get("#brand-pet").getAttribute("aria-label").includes(ai));
     assert.equal(p.get("#brand-pet-image").getAttribute("alt"), character);
   }
   assert.doesNotMatch(html + script, /금오AI/);
+  assert.doesNotMatch(html + script, /아이오에게 물어보세요|사진만 보내도 돼요/);
 });
 
 test("index.html의 한국어 고정 문구와 aria-label·placeholder·alt는 모두 사전에 있다", () => {
