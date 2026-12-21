@@ -47,8 +47,8 @@ test("문서 안 실행 코드와 스타일, 외부 라이브러리를 추가하
   ]);
   assert.match(html, /<script src="\/chat-assets\/chat.js" defer><\/script>/);
   assert.doesNotMatch(html, /\sstyle\s*=|<style\b|\son\w+\s*=/i);
-  // 스타일은 좌표 변수만 쓴다. 손글씨 패드(#134)의 입력 줄 위 자리도 --handwriting- 변수다. 과목별 진단의 진행 막대 길이는 --path-progress 변수다.
-  assert.doesNotMatch(script, /document\.cookie|\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll|path)-)/);
+  // 스타일은 좌표 변수만 쓴다. 과목별 진단의 진행 막대 길이는 --path-progress 변수다. 손글씨 패드의 --handwriting- 변수는 2026-12-22에 패드와 함께 없앴다.
+  assert.doesNotMatch(script, /document\.cookie|\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|guide|lettering|page-scroll|path)-)/);
   assert.match(script, /setTimeout/);
   assert.equal([...script.matchAll(/prefers-reduced-motion/g)].length, 1);
 });

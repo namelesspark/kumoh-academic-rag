@@ -30,7 +30,7 @@ test("배경 사진 순서와 캔버스의 접근성·보안 약속을 지킨다
   assert.ok(themeReady >= 0 && themeReady < script.indexOf("void initializeCampusBackdrop();"));
   assert.doesNotMatch(html, /\sstyle=|<style\b|<script(?![^>]*\bsrc=)/);
   // 스크립트가 style로 넘기는 것은 이름이 정해진 CSS 변수뿐이다. 과목별 진단의 진행 막대 길이(--path-progress)도 그 가운데 하나다.
-  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll|path)-)|setInterval/);
+  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|guide|lettering|page-scroll|path)-)|setInterval/);
   assert.match(script, /setTimeout/);
 });
 

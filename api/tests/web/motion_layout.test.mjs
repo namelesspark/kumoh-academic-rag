@@ -210,10 +210,10 @@ test("패널은 자리를 차지하는 상자라 펫·말풍선·입력창 위�
     assert.doesNotMatch(body, /(?:^|; )(?:position|z-index|inset|top|bottom|transform): /, selector);
   }
   assert.match(first(".feature-panel"), /^display: grid;/);
-  // 고정 말풍선도 펫과 함께 화면 좌표로 배치한다. 손글씨 필기 패드(#134)는 입력 줄 위에 뜨는 대화 상자라 화면 좌표를 쓴다.
+  // 고정 말풍선도 펫과 함께 화면 좌표로 배치한다. 입력 줄 위에 뜨던 손글씨 필기 패드(#134)는 2026-12-22에 없앴다. 질문 칸 위에 뜨는 고정 층은 없다.
   // 지난 대화 서랍(#conversation-sidebar)과 손잡이(.conversation-edge, 마우스를 올리는 자리는 ::before)는 두 화면 모두에서 화면 왼쪽 끝에 붙는다.
   // 맨 끝의 .page-scroll은 브라우저 기본 막대 대신 띄우는 얇은 스크롤 표시다(저장소 소유자 결정, 2026-12-10).
-  assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-sidebar", ".conversation-edge", ".conversation-edge::before", "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".guide-tour", ".guide-spot", ".guide-card", ".handwriting-pad", ".screen-loader", ".page-scroll"]);
+  assert.deepEqual(rules.filter(([, body]) => body.includes("position: fixed")).map(([selector]) => selector), [".pet-dock", ".campus-backdrop", ".campus-caption", 'body[data-view="chat"] .layout', "#conversation-sidebar", ".conversation-edge", ".conversation-edge::before", "#conversation-toast", 'body[data-view="chat"] .pet-dock', "#conversation-backdrop", '.pet-dock[data-placed="true"], body[data-view="chat"] .pet-dock[data-placed="true"]', ".pet-dock .pet-says", ".conversation-menu", ".confirm-scrim", ".choice-menu", ".guide-tour", ".guide-spot", ".guide-card", ".screen-loader", ".page-scroll"]);
 
   // 닫기 버튼과 다른 누르는 버튼은 손가락으로 누를 만한 높이다. 패널의 시작 버튼(.cta)과 그 줄(.panel-actions)은 없앴고 규칙도 남지 않았다.
   assert.equal(value(first(".panel-close"), "min-height"), "44px");

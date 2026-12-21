@@ -271,7 +271,7 @@ test("그림만 있는 버튼은 마우스나 키보드 초점이 가면 이름�
   assert.match(section, /pointer-events: none;/);
   assert.doesNotMatch(section, /transition|animation/);
   // 이름표가 읽을 이름이 버튼에 있다.
-  for (const id of ["photo-attach", "handwriting-button", "theme-button", "campus-motion-toggle", "conversation-toggle", "home-button", "reset", "guide-button", "lang-button", "demo-login", "demo-logout"]) {
+  for (const id of ["photo-attach", "theme-button", "campus-motion-toggle", "conversation-toggle", "home-button", "reset", "guide-button", "lang-button", "demo-login", "demo-logout"]) {
     assert.match(html, new RegExp(`<button [^>]*id="${id}"[^>]* aria-label="[^"]+"`), id);
   }
 });
