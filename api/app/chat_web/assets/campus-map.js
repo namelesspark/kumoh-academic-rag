@@ -544,7 +544,12 @@ void main() {
 
   const LIGHT = (() => { const v = [-0.45, 0.8, 0.4], l = Math.hypot(...v); return v.map(x => x / l); })();
   const AMBIENT = 0.62, NORM = 1 / (AMBIENT + (1 - AMBIENT) * LIGHT[1]);
-  const FOV = 34 * Math.PI / 180, POL_MIN = 0.2, POL_MAX = 1.36, HOME_POL = 0.82;
+  const FOV = 34 * Math.PI / 180, POL_MIN = 0.2, POL_MAX = 1.36;
+  // 처음 보기의 방향과 기울기. 저장소 소유자가 고른 각도다(2026-12-22): 정문 쪽에서 캠퍼스를 비스듬히 내려다본다.
+  // 그 화면(지도 칸 1032×478)의 말풍선 아홉 개 자리에 맞춰 찾은 값이다(평균 오차 약 2px).
+  // 거리는 화면 크기마다 캠퍼스 경계가 다 들어오는 거리를 먼저 찾고 HOME_ZOOM만큼 당긴다. 고른 화면은 경계가 다 들어오는 거리의 0.74배였다
+  // (경계의 남쪽 끝 연못과 북쪽 산자락은 조금 잘리고, 건물은 크게 보인다).
+  const HOME_AZ = 0.37, HOME_POL = 1.0, HOME_ZOOM = 0.74;
   // 처음 한 번만 도는 움직임. 5초를 넘지 않게 해서 따로 멈춤 버튼이 없어도 된다.
   const INTRO_SECONDS = 3.6, INTRO_TURN = 0.55, INTRO_PULL = 0.14;
   // 말풍선 자리: 건물 위 점에서 띄우는 높이(px), 옆으로 미는 정도(말풍선 폭의 비율), 건물 옆에 둘 때의 거리, 핀 지름, 글자를 줄이는 지도 폭, 자리를 찾아보는 횟수의 한도.
@@ -629,23 +634,18 @@ void main() {
     const eye = [c[0] + cam.dist * sp * Math.sin(cam.az), c[1] + cam.dist * Math.cos(cam.pol), c[2] + cam.dist * sp * Math.cos(cam.az)];
     return multiply(perspective(FOV, cssW / cssH, Math.max(4, cam.dist * 0.03), cam.dist * 4 + 4000), lookAt(eye, c, [0, 1, 0]));
   }
-  // 캠퍼스 경계가 화면에 다 들어오는 가장 가까운 거리와, 그때 캠퍼스가 가장 크게 보이는 방향을 찾는다.
+  // 처음 보기(HOME_AZ·HOME_POL)에서 캠퍼스 경계가 화면에 다 들어오는 가장 가까운 거리를 찾아 HOME_ZOOM만큼 당긴다.
   // 위쪽은 건물 위 말풍선이 설 자리를 남긴다.
   function fitHome() {
     const target = [scene.centre[0], scene.heightAt(scene.centre[0], scene.centre[1]), -scene.centre[1]];
     const pts = mapData.boundary.map(([x, y]) => [x, scene.heightAt(x, y), -y]);
-    const fits = (az, dist) => {
-      const m = matrix({ az, pol: HOME_POL, dist, target });
+    const fits = dist => {
+      const m = matrix({ az: HOME_AZ, pol: HOME_POL, dist, target });
       return pts.every(p => { const c = toClip(m, ...p); return c[3] > 0 && Math.abs(c[0] / c[3]) < 0.94 && c[1] / c[3] < 0.72 && c[1] / c[3] > -0.9; });
     };
-    let best = null;
-    for (let step = 0; step < 24; step++) {
-      const az = step * Math.PI / 12;
-      let lo = 200, hi = 14000;
-      for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (fits(az, mid)) hi = mid; else lo = mid; }
-      if (!best || hi < best.dist - 1) best = { az, dist: hi };
-    }
-    home = { az: best.az, pol: HOME_POL, dist: best.dist, target };
+    let lo = 200, hi = 14000;
+    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    home = { az: HOME_AZ, pol: HOME_POL, dist: hi * HOME_ZOOM, target };
   }
   function goHome() { Object.assign(camera, { az: home.az, pol: home.pol, dist: home.dist, target: [...home.target] }); dirty = true; }
   // 카메라를 to(방향·기울기·거리·보는 점)까지 부드럽게 옮긴다. 방향은 가까운 쪽으로 돈다. 동작 줄이기에서는 바로 옮긴다.
@@ -1174,14 +1174,22 @@ void main() {
     const act = {
       ArrowLeft: () => { camera.az += 0.12; }, ArrowRight: () => { camera.az -= 0.12; },
       ArrowUp: () => { camera.pol = clamp(camera.pol - 0.07, POL_MIN, POL_MAX); }, ArrowDown: () => { camera.pol = clamp(camera.pol + 0.07, POL_MIN, POL_MAX); },
-      "+": () => zoom(0.8), "=": () => zoom(0.8), "-": () => zoom(1.25), 0: () => { tween = null; goHome(); },
+      "+": () => zoom(0.8), "=": () => zoom(0.8), "-": () => zoom(1.25), 0: backHome,
     }[event.key];
     if (!act) return;
     event.preventDefault(); stopIntro(); act(); invalidate();
   });
   zoomIn.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(0.75); } });
   zoomOut.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(1.33); } });
-  resetView.addEventListener("click", () => { if (ready()) { stopIntro(); tween = null; goHome(); invalidate(); } });
+  // 처음 보기 버튼과 0 키는 지도를 처음 자리로 부드럽게 되돌린다. 건물 안내가 열려 있으면 닫는다(닫으면 처음 보기로 돌아간다).
+  // 되돌린 뒤에는 손대지 않은 지도처럼 다룬다: 창 크기가 바뀌면 그 크기의 처음 보기로 다시 맞춘다.
+  function backHome() {
+    stopIntro();
+    if (openLabel) closeSheet(false); else glide(home, HOME_SECONDS);
+    touched = false;
+    invalidate();
+  }
+  resetView.addEventListener("click", () => { if (ready()) backHome(); });
 
   // ----- 시작 -----
   function startMap() {
