@@ -86,9 +86,10 @@ RULES = {
         "위험한 신청·BISKIT 주소는 링크를 숨긴다.",
         "추천 응답이 잘못돼도 졸업 표는 나온다.",
     ),
+    # 화면 언어 설정(#116, 2026-12-22)부터 화면에 있는 결과는 언어를 바꾸면 다시 받아 그린다. 예전에는 「그때 언어로 남는다」였다.
     "이미 그린 카드": (
         "졸업 체크 결과를 새로 그릴 때의 화면 언어를 따른다.",
-        "이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다.",
+        "화면에 있는 졸업 체크 결과는 언어를 바꾸면 그 언어로 다시 받아 카드까지 같은 자리에 다시 그린다(#116, 아래 「화면 언어 설정」).",
     ),
 }
 
@@ -293,7 +294,7 @@ class BiskitI18nDocTest(unittest.TestCase):
     def test_rules_moved_to_another_heading_fail(self):
         # 교차 검토 재현: 규칙을 줄 맨 앞 `####` 제목의 다른 절로 옮기면 그 규칙만 빠진 것으로 잡힌다.
         deadline = RULES["날짜 예시"][0]
-        last = "이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다.\n"
+        last = "화면에 있는 졸업 체크 결과는 언어를 바꾸면 그 언어로 다시 받아 카드까지 같은 자리에 다시 그린다(#116, 아래 「화면 언어 설정」).\n"
         moved_card = self.replaced(f"  - {deadline}\n", "", last, f"{last}\n#### 다른 규칙\n\n- {deadline}\n")
         self.assertEqual(card_problems(moved_card), [deadline])
         browser = "### 브라우저에서 따로 볼 것"
@@ -308,7 +309,8 @@ class BiskitI18nDocTest(unittest.TestCase):
                 "`2026-02-30`처럼 달력에 없거나 해석할 수 없는 날짜는", "해석할 수 없는 날짜는"
             ),
             "표의 영어 칸 바뀜": self.replaced("| BISKIT 열기 | Open BISKIT |", "| BISKIT 열기 | BISKIT 열기 |"),
-            "이미 그린 카드 문장 지움": self.replaced("이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다.", ""),
+            "이미 그린 카드 문장 지움": self.replaced("화면에 있는 졸업 체크 결과는 언어를 바꾸면 그 언어로 다시 받아 카드까지 같은 자리에 다시 그린다(#116, 아래 「화면 언어 설정」).", ""),
+            "이미 그린 카드를 옛 규칙으로 되돌림": self.replaced("화면에 있는 졸업 체크 결과는 언어를 바꾸면 그 언어로 다시 받아 카드까지 같은 자리에 다시 그린다(#116, 아래 「화면 언어 설정」).", "이미 그린 카드는 다른 말풍선처럼 그때 언어로 남는다."),
             "번역 범위 문장 지움": self.replaced(f"{RULES['번역 범위'][0]}\n", ""),
             "표 구분 줄 지움": self.replaced(TABLE_HEADER_LINES, "| 한국어 | English | 中文 |\n"),
             "구분 줄 아래 빈 줄": self.replaced(TABLE_HEADER_LINES, TABLE_HEADER_LINES + "\n"),

@@ -126,7 +126,11 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
       fetched.push(url);
       // 공지 주소는 따로 답한다. 정해 주지 않으면 서버에 그 주소가 없는 것(404)으로 답한다. 그래서 공지를 다루지 않는 검사는
       // 공지를 받지 못해도 지도와 장소가 전과 같다는 것을 함께 확인한다. 답을 Promise로 주면 그것이 풀릴 때까지 기다린다.
-      const answer = await (url === NOTICES ? routes.notices ?? 404 : (url.startsWith("/api/") ? routes.places : routes.map) ?? (url.startsWith("/api/") ? fictionalPins() : mapData));
+      // 영어·중국어 화면은 주소 끝에 ?lang=을 붙인다(#116). 장소·공지의 답을 함수로 주면 그 언어(ko · en · zh)로 불러 답을 얻는다.
+      const [path, query = ""] = url.split("?");
+      const lang = /(?:^|&)lang=(\w+)/.exec(query)?.[1] ?? "ko";
+      const pick = route => (typeof route === "function" ? route(lang) : route);
+      const answer = await (path === NOTICES ? pick(routes.notices) ?? 404 : (url.startsWith("/api/") ? pick(routes.places) : routes.map) ?? (url.startsWith("/api/") ? fictionalPins() : mapData));
       if (answer instanceof Error) throw answer;
       return typeof answer === "number" ? { ok: false, status: answer, json: async () => ({}) } : { ok: true, status: 200, json: async () => answer };
     },
@@ -672,47 +676,127 @@ test("받지 못한 쪽에 따라 지도만, 글 목록만, 또는 한 줄 알�
   assert.equal(failed.bubbles().length, 2);
 });
 
-test("화면 언어를 바꾸면 지도 문구만 바뀌고 건물·장소 이름은 한국어로 남는다", async () => {
-  const app = await mapPage();
+// 서버가 영어·중국어로 준 장소 글을 흉내 낸다(#116). 건물 이름은 서버처럼 지도 자료의 names에서 가져온다.
+const hangul = /[\uac00-\ud7a3]/;
+const nameIn = (ko, lang) => (lang === "ko" ? ko : mapData.names[ko][lang]);
+const placeIn = (id, name, location, extra = {}) => ({ ...place(id, name, location, extra), purpose: `${name} purpose`, sources: [source(`${name} guide`, id)] });
+const placesIn = lang => (lang === "ko" ? fictionalPins() : {
+  pins: [
+    { building: nameIn("학생회관", lang), places: [placeIn("hall", `Fictional hall ${lang}`, "Fictional spot 1"), placeIn("meal", `Fictional cafeteria ${lang}`, `${nameIn("학생회관", lang)} B1`, { hours: "Fictional hours" })] },
+    { building: nameIn("도서관", lang), places: [placeIn("copy", `Fictional copy room ${lang}`, `${nameIn("도서관", lang)} 1F`)] },
+    { building: "Fictional building not on the map", places: [placeIn("ghost", "Fictional ghost place", "Nowhere")] },
+  ],
+  unpinned: [placeIn("lost", "Fictional unplaced place", "No building")],
+});
+const placesAsked = app => app.fetched.filter(url => url.split("?")[0] === PLACES_URL);
+const PLACES_URL = "/api/v1/campus-map";
+
+test("건물 이름은 지도 자료의 names 한 곳에 있고, 지도에 이름이 있는 건물은 모두 영어·중국어 이름을 갖는다", () => {
+  const onMap = mapData.buildings.map(building => building.name).filter(name => typeof name === "string" && name.trim());
+  assert.ok(onMap.length > 20);
+  for (const name of onMap) {
+    assert.ok(Object.hasOwn(mapData.names, name), name);
+    assert.deepEqual(Object.keys(mapData.names[name]), ["en", "zh"], name);
+    for (const lang of ["en", "zh"]) assert.doesNotMatch(mapData.names[name][lang], hangul, `${name} ${lang}`);
+  }
+  // 지도에 없는 이름은 생활관(부서 위치에 쓰는 이름)뿐이다.
+  assert.deepEqual(Object.keys(mapData.names).filter(name => !onMap.includes(name)), ["생활관"]);
+  // 화면은 이 표를 지도 자료에서 읽는다. 건물 이름을 스크립트나 사전에 따로 적지 않는다.
+  assert.match(script, /data\?\.names/);
+  assert.doesNotMatch(script, /Student Union|学生会馆/);
+});
+
+test("화면 언어를 바꾸면 지도 문구와 건물 이름은 바로 바뀌고, 장소 글은 그 언어로 다시 받아 바꾼다", async () => {
+  const app = await mapPage({ routes: { places: placesIn } });
   app.bubble("학생회관").click();
   app.html.setAttribute("lang", "en");
   app.language("en");
   app.frame();
-  const bubble = app.bubble("학생회관");
-  // 사전에 같은 낱말이 있어도(「도서관」은 바닥 카드 이름으로 번역이 있다) 건물 이름은 사전을 거치지 않는다.
-  assert.equal(tables.en["도서관"], "Library");
-  assert.ok(app.bubble("도서관"), "말풍선의 건물 이름은 한국어 그대로");
-  assert.equal(bubble.getAttribute("aria-label"), "학생회관, places listed: 2");
+  // 건물 이름은 다시 받기 전에도 지도 자료의 이름표로 바로 바뀐다.
+  const bubble = app.bubble("Student Union");
+  assert.ok(bubble, "말풍선의 건물 이름은 지도 자료의 영어 이름");
+  assert.equal(mapData.names["학생회관"].en, "Student Union");
+  assert.equal(bubble.getAttribute("aria-label"), "Student Union, places listed: 2");
   assert.equal(bubble.all("campus-map-bubble-count")[0].textContent, "2 listed");
-  assert.equal(bubble.all("campus-map-bubble-name")[0].getAttribute("lang"), "ko");
+  assert.equal(bubble.all("campus-map-bubble-name")[0].getAttribute("lang"), null);
   assert.equal(bubble.getAttribute("aria-expanded"), "true", "열려 있던 장소 안내는 새 말풍선에 이어진다");
   assert.equal(app.node("sheet").hidden, false);
-  assert.equal(app.node("sheet-title").textContent, "학생회관");
-  assert.equal(app.node("sheet-title").getAttribute("lang"), "ko");
-  const card = app.node("sheet-body").all("campus-map-place")[1];
+  assert.equal(app.node("sheet-title").textContent, "Student Union");
+  assert.equal(app.node("sheet-title").getAttribute("lang"), null);
+  // 다시 받기 전에는 앞서 받은 한국어 장소 글이 lang="ko"를 달고 남는다.
+  let card = app.node("sheet-body").all("campus-map-place")[1];
   assert.match(card.textContent, /^가상 식당가상 식당 가상 설명Location · 학생회관 지하Hours · 가상 운영 시간/);
-  assert.match(card.all("sources")[0].textContent, / \(Source, opens in a new tab\) · Checked on November 12 2026$/);
   assert.equal(card.all("campus-map-place-name")[0].getAttribute("lang"), "ko");
+
+  await app.settle();
+  app.frame();
+  assert.deepEqual(placesAsked(app), [PLACES_URL, `${PLACES_URL}?lang=en`]);
+  card = app.node("sheet-body").all("campus-map-place")[1];
+  assert.match(card.textContent, /^Fictional cafeteria enFictional cafeteria en purposeLocation · Student Union B1Hours · Fictional hours/);
+  assert.match(card.all("sources")[0].textContent, /^Fictional cafeteria en guide \(Source, opens in a new tab\) · Checked on November 12 2026$/);
+  assert.equal(card.all("campus-map-place-name")[0].getAttribute("lang"), null);
+  assert.doesNotMatch(app.node("sheet").textContent, hangul);
+  // 말풍선과, 말풍선 없는 건물의 이름표, 낭독 이름에도 한글이 없다. 이름표도 같은 표에서 온다.
+  const nameLabels = app.node("labels").all("campus-map-name").map(label => label.textContent);
+  assert.ok(nameLabels.includes(mapData.names["본관"].en));
+  assert.doesNotMatch(app.node("labels").textContent, hangul);
+  assert.deepEqual(app.bubbles().map(button => button.getAttribute("aria-label")).filter(label => hangul.test(label)), []);
+  assert.equal(app.bubble("Student Union").getAttribute("aria-expanded"), "true");
   // Esc로 닫으면 새로 만든 말풍선으로 초점이 간다.
   app.root.fire("keydown", { key: "Escape" });
-  assert.equal(app.document.activeElement, bubble);
+  assert.equal(app.document.activeElement, app.bubble("Student Union"));
+
   app.html.setAttribute("lang", "zh-Hans");
   app.language("zh");
-  assert.equal(app.bubble("도서관").getAttribute("aria-label"), "도서관，地点指南 1 处");
+  assert.equal(app.bubble("图书馆").getAttribute("aria-label"), "图书馆，地点指南 1 处");
+  await app.settle();
+  app.bubble("学生会馆").click();
+  assert.equal(app.node("sheet-title").textContent, "学生会馆");
+  assert.match(app.node("sheet-body").textContent, /Fictional cafeteria zh/);
   app.html.setAttribute("lang", "ko");
   app.language("ko");
   assert.equal(app.bubble("도서관").getAttribute("aria-label"), "도서관, 장소 안내 1곳");
   assert.equal(app.bubble("도서관").all("campus-map-bubble-name")[0].getAttribute("lang"), null);
+  await app.settle();
+  assert.deepEqual(placesAsked(app), [PLACES_URL, `${PLACES_URL}?lang=en`, `${PLACES_URL}?lang=zh`, PLACES_URL]);
+  assert.match(app.node("sheet-body").textContent, /가상 식당/);
 
-  // 글 목록과 알림 줄도 언어를 따라간다.
-  const list = page({ webgl: false, lang: "en" });
+  // 글 목록과 알림 줄도 언어를 따라간다. 영어 화면에서 처음 받을 때부터 영어로 받는다.
+  const list = page({ webgl: false, lang: "en", routes: { places: placesIn } });
   list.html.setAttribute("lang", "en");
   await list.see();
+  assert.deepEqual(placesAsked(list), [`${PLACES_URL}?lang=en`]);
   assert.equal(list.node("status").textContent, "This device cannot draw the 3D map, so the places are shown as a list.");
+  assert.deepEqual(list.node("list").all("campus-map-group-name").map(name => [name.textContent, name.getAttribute("lang")]),
+    [["Student Union", null], ["Library", null], ["Fictional building not on the map", null]]);
+  assert.doesNotMatch(list.node("list").textContent, hangul);
   list.html.setAttribute("lang", "ko");
   list.language("ko");
   assert.equal(list.node("status").textContent, "이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요.");
+  assert.equal(list.node("list").all("campus-map-group-name")[0].textContent, "학생회관");
+  await list.settle();
   assert.match(list.node("list").textContent, /위치 · 학생회관 지하/);
+});
+
+test("다시 받는 사이 화면 언어를 또 바꾸면 늦게 온 장소 글은 버리고, 받지 못하면 앞의 글을 둔다", async () => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const app = await mapPage({ routes: { places: lang => (lang === "en" ? held.then(() => placesIn("en")) : lang === "zh" ? 503 : placesIn(lang)) } });
+  app.html.setAttribute("lang", "en");
+  app.language("en");
+  app.html.setAttribute("lang", "zh-Hans");
+  app.language("zh");
+  await app.settle();
+  // 중국어는 받지 못했다. 건물 이름은 중국어지만 장소 글은 앞서 받은 한국어 그대로이고 알림 줄에 오류를 띄우지 않는다.
+  assert.ok(app.bubble("学生会馆"));
+  app.bubble("学生会馆").click();
+  assert.match(app.node("sheet-body").textContent, /가상 식당/);
+  assert.equal(app.node("notice").hidden, true);
+  // 늦게 온 영어 응답은 화면이 중국어이므로 버린다.
+  release();
+  await app.settle();
+  assert.doesNotMatch(app.node("sheet-body").textContent, /Fictional/);
+  assert.deepEqual(placesAsked(app), [PLACES_URL, `${PLACES_URL}?lang=en`, `${PLACES_URL}?lang=zh`]);
 });
 
 test("색 테마가 바뀌면 지도를 그 테마 색으로 다시 그린다", async () => {
@@ -1206,51 +1290,97 @@ test("처음에 받지 못한 공지는 다시 시도 때 함께 다시 받고, 
   assert.equal(app.node("notice").hidden, true);
 });
 
-test("화면 언어를 바꾸면 공지 지도의 문구만 바뀌고 학교가 쓴 공지 글은 한국어로 남는다", async () => {
-  const app = await noticePage();
+// 서버가 영어·중국어로 준 공지 응답을 흉내 낸다(#116). 게시판·부서 이름과 부서 위치, 건물 이름은 화면 언어로 오고,
+// 공지 제목·분류·글쓴이는 학교가 쓴 한국어 그대로 온다.
+const noticeWords = {
+  en: { "가상 학사 게시판": "Fictional academic board", "가상 행사 게시판": "Fictional events board", "가상 일반 게시판": "Fictional general board",
+    "가상 상담센터": "Fictional counseling center", "가상 복지팀": "Fictional welfare team", "가상 학사팀": "Fictional academic team",
+    "가상 부서 안내": "Fictional office page", "가상 전화번호 안내": "Fictional phone list", "가상 기구표": "Fictional org chart",
+    "학생회관 202호": "Student Union, Room 202", "학생회관 101호": "Student Union, Room 101", "본관 303호": "Main Office, Room 303" },
+  zh: { "가상 학사 게시판": "虚拟学务公告板", "가상 행사 게시판": "虚拟活动公告板", "가상 일반 게시판": "虚拟一般消息板",
+    "가상 상담센터": "虚拟咨询中心", "가상 복지팀": "虚拟福利组", "가상 학사팀": "虚拟学务组",
+    "가상 부서 안내": "虚拟部门介绍", "가상 전화번호 안내": "虚拟电话目录", "가상 기구표": "虚拟组织图",
+    "학생회관 202호": "学生会馆 202室", "학생회관 101호": "学生会馆 101室", "본관 303호": "本馆 303室" },
+};
+const noticesIn = lang => {
+  const result = fictionalNotices();
+  if (lang === "ko") return result;
+  const word = text => noticeWords[lang][text] ?? text;
+  for (const board of result.boards) board.title = word(board.title);
+  for (const pin of result.pins) {
+    pin.building = nameIn(pin.building, lang);
+    for (const item of pin.notices) {
+      item.office = { ...item.office, label: word(item.office.label), room: word(item.office.room), sources: item.office.sources.map(entry => ({ ...entry, title: word(entry.title) })) };
+    }
+  }
+  return result;
+};
+const noticesAsked = app => app.fetched.filter(url => url.split("?")[0] === NOTICES);
+
+test("화면 언어를 바꾸면 공지 지도의 문구와 게시판·부서·건물 이름이 바뀌고, 학교가 쓴 공지 글은 한국어로 남는다", async () => {
+  const app = await noticePage({ routes: { notices: noticesIn, places: placesIn } });
   app.bubble("학생회관").click();
   // 접힌 목록을 펼쳐 둔 채 언어를 바꿔도 펼친 채로 남는다.
   app.node("news").all("campus-map-unpinned")[0].open = true;
   app.html.setAttribute("lang", "en");
   app.language("en");
   app.frame();
+  // 건물 이름과 화면 문구는 바로 바뀐다.
   assert.equal(app.node("title").textContent, "Notice map");
-  const bubble = app.bubble("학생회관");
-  assert.equal(bubble.getAttribute("aria-label"), "학생회관, notices: 3, places listed: 2");
+  assert.equal(app.bubble("Student Union").getAttribute("aria-label"), "Student Union, notices: 3, places listed: 2");
+  await app.settle();
+  app.frame();
+  assert.deepEqual(noticesAsked(app), [NOTICES, `${NOTICES}?lang=en`]);
+  const bubble = app.bubble("Student Union");
+  assert.equal(bubble.getAttribute("aria-label"), "Student Union, notices: 3, places listed: 2");
   assert.deepEqual(["news", "count"].map(part => bubble.all(`campus-map-bubble-${part}`)[0].textContent), ["Notices 3", "2 listed"]);
-  assert.equal(app.bubble("본관").getAttribute("aria-label"), "본관, notices: 1");
+  assert.equal(app.bubble("Main Office").getAttribute("aria-label"), "Main Office, notices: 1");
+  assert.equal(app.node("sheet-title").textContent, "Student Union");
   const body = app.node("sheet-body"), part = body.children[0];
   assert.equal(part.children[0].textContent, "Notices");
   assert.equal(part.children[1].textContent, tables.en["이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요."]);
   assert.match(part.children[1].textContent, /posted by offices located in this building/);
   assert.equal(body.children[1].textContent, "Place guide");
-  // 부서 이름, 공지 제목, 게시판·분류·글쓴이는 한국어 그대로이고 lang="ko"가 붙는다. 화면이 만든 글(고정 표시, 날짜)에는 붙지 않는다.
+  // 부서 이름·부서 위치·게시판 이름은 서버가 화면 언어로 준다. 공지 제목·분류·글쓴이는 한국어 그대로이고 lang="ko"가 붙는다.
+  // 화면이 만든 글(고정 표시, 날짜)과 번역된 글에는 붙지 않는다.
   const card = part.all("campus-map-office")[0], link = card.all("campus-map-post-link")[0], meta = card.all("campus-map-post-meta")[0];
-  assert.deepEqual([card.children[0].textContent, card.children[0].getAttribute("lang")], ["가상 상담센터", "ko"]);
+  assert.deepEqual([card.children[0].textContent, card.children[0].getAttribute("lang")], ["Fictional counseling center", null]);
   assert.deepEqual([link.textContent, link.getAttribute("lang")], ["가상 상담 특강 안내 (School notice, opens in a new tab)", "ko"]);
-  assert.equal(meta.textContent, "Kept at top가상 학사 게시판 · 가상 분류 · 가상 글쓴이 · January 1 2099");
-  assert.deepEqual(meta.children.map(child => child.getAttribute("lang")), [null, "ko", null, "ko", null, "ko", null, null]);
-  assert.equal(card.all("campus-map-place-field")[0].textContent, "Office location · 학생회관 202호");
-  assert.equal(card.all("sources")[0].textContent, "가상 부서 안내 (Source, opens in a new tab) · Checked on December 8 2098");
+  assert.equal(meta.textContent, "Kept at topFictional academic board · 가상 분류 · 가상 글쓴이 · January 1 2099");
+  assert.deepEqual(meta.children.map(child => child.getAttribute("lang")), [null, null, null, "ko", null, "ko", null, null]);
+  assert.equal(card.all("campus-map-place-field")[0].textContent, "Office location · Student Union, Room 202");
+  assert.equal(card.all("sources")[0].textContent, "Fictional office page (Source, opens in a new tab) · Checked on December 8 2098");
   // 공지 줄
   const news = app.node("news");
   assert.equal(news.children[0].textContent, "4 of 6 school notices shown · as of January 1 2099 12:20 (KST)");
   assert.equal(news.children[1].children[0].textContent, "Source");
-  assert.deepEqual(news.children[1].tags("a").map(board => [board.textContent, board.getAttribute("lang")]), boards().map(board => [`${board.title} (School notice board, opens in a new tab)`, "ko"]));
+  assert.deepEqual(news.children[1].tags("a").map(board => [board.textContent, board.getAttribute("lang")]),
+    ["Fictional academic board", "Fictional events board", "Fictional general board"].map(title => [`${title} (School notice board, opens in a new tab)`, null]));
   const details = news.all("campus-map-unpinned")[0];
   assert.equal(details.open, true);
   assert.equal(details.children[0].textContent, "Notices whose building could not be confirmed: 2");
-  assert.equal(details.all("campus-map-post-meta")[0].textContent, "가상 행사 게시판 · 가상 글쓴이 · December 30 2098");
+  assert.equal(details.all("campus-map-post-meta")[0].textContent, "Fictional events board · 가상 글쓴이 · December 30 2098");
+  // 한글로 남는 것은 학교가 쓴 공지 글(제목·분류·글쓴이)뿐이다.
+  const schoolText = new Set(fictionalNotices().pins.flatMap(pin => pin.notices).concat(fictionalNotices().unpinned)
+    .flatMap(item => [item.title, item.category, item.writer]).filter(Boolean));
+  const leftovers = [...drawn(app).matchAll(/[\uac00-\ud7a3][\uac00-\ud7a3 ]*/g)].map(match => match[0].trim())
+    .filter(word => ![...schoolText].some(text => text.includes(word)));
+  assert.deepEqual(leftovers, []);
 
   app.html.setAttribute("lang", "zh-Hans");
   app.language("zh");
   assert.equal(app.node("title").textContent, "公告地图");
-  assert.equal(app.bubble("학생회관").getAttribute("aria-label"), "학생회관，公告 3 条，地点指南 2 处");
+  assert.equal(app.bubble("学生会馆").getAttribute("aria-label"), "学生会馆，公告 3 条，地点指南 2 处");
   assert.equal(app.node("news").children[0].textContent, "6 条学校公告中显示 4 条 · 截至 2099年1月1日 12:20（韩国时间）");
+  await app.settle();
+  assert.equal(app.node("sheet-body").all("campus-map-office")[0].children[0].textContent, "虚拟咨询中心");
   app.html.setAttribute("lang", "ko");
   app.language("ko");
   assert.equal(app.node("title").textContent, "공지 지도");
+  await app.settle();
+  assert.deepEqual(noticesAsked(app), [NOTICES, `${NOTICES}?lang=en`, `${NOTICES}?lang=zh`, NOTICES]);
   assert.equal(app.node("sheet-body").all("campus-map-post-link")[0].getAttribute("lang"), null);
+  assert.equal(app.node("sheet-body").all("campus-map-office")[0].children[0].textContent, "가상 상담센터");
   assert.equal(app.node("news").all("campus-map-unpinned")[0].open, true);
 
   // 오래된 목록 안내와, 받지 못했을 때의 줄도 언어를 따라간다.

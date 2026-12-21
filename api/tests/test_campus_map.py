@@ -287,7 +287,8 @@ class CampusMapRealDataTest(unittest.TestCase):
             self.assertGreater(building["h"], 0)
             self.assertIn(building["kind"], {"study", "dorm", "etc"})
         # 지도 자료는 장소 안내나 공지 문구를 담지 않는다. 그것은 /api/v1/campus-map이 준다.
-        self.assertEqual(set(data), {"attribution", "origin", "elev", "boundary", "buildings", "roads", "greens", "water"})
+        # names는 건물 이름의 영어·중국어 표다(#116). 화면과 서버가 함께 쓰는 하나뿐인 표이고, 검사는 test_building_names.py에 있다.
+        self.assertEqual(set(data), {"attribution", "names", "origin", "elev", "boundary", "buildings", "roads", "greens", "water"})
         self.assertEqual({key for building in data["buildings"] for key in building},
                          {"id", "name", "kind", "small", "h", "roof", "ring"})
 

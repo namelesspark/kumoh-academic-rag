@@ -19,6 +19,10 @@ const uiText = {
     "테마: 시스템": "Theme: System",
     "화면 설정": "Display settings",
     "배경 움직임 일시정지": "Pause background motion",
+    "양호동 캠퍼스": "Yangho-dong campus",
+    "디지털관과 금오산 자락": "Digital Bldg. and the foot of Mt. Geumo",
+    "정문의 밤": "Main Gate at night",
+    "대운동장의 저녁": "Main sports field in the evening",
     "가이드 모드": "Guide mode",
     "질문 입력": "Ask a question",
     "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요. 펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요.": "Ask about an academic rule in a sentence. Answers come with the articles they rely on. Do not enter personal details such as a student ID or name. On a tablet that supports pen input, you can also write in the box with the pen and it turns into text.",
@@ -163,6 +167,8 @@ const uiText = {
     "비용": "Cost",
     "찾아가는 길": "How to get there",
     "적용 기간": "Valid period",
+    "보여 드릴 장소가 없어요.": "No places to show.",
+    "목록으로": "Back to list",
     "지도를 불러오는 중이에요…": "Loading the map…",
     "지도를 불러오지 못했어요.": "Could not load the map.",
     "장소 안내를 불러오지 못했어요.": "Could not load the place guide.",
@@ -251,6 +257,53 @@ const uiText = {
     "내 요청: ": "My request: ",
     "졸업 체크 결과를 불러오는 중…": "Loading the graduation check…",
     "졸업 체크 결과를 받지 못했어요.": "Could not get the graduation check.",
+    "충족": "Met",
+    "부족": "Short",
+    "확인 필요": "Needs check",
+    "항목": "Requirement",
+    "상태": "Status",
+    "현재 / 기준": "Current / required",
+    "부족·확인할 점": "Shortfall / to check",
+    "적용 근거": "Basis",
+    "적용 기준 확인 전": "Rule not yet confirmed",
+    "확인일 ": "Checked on ",
+    "공식 근거 보기": "View official basis",
+    "{label} 근거": "Basis for {label}",
+    "이름 없는 항목": "Unnamed item",
+    "확인이 필요해요.": "This needs checking.",
+    "{year}학년도 입학": "Admitted in {year}",
+    "졸업 체크 결과 표": "Graduation check table",
+    "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.":
+      "Calculated by the rules from fictional course records. This is not real student record information.",
+    "이수": "Completed",
+    "재수강 필요": "Retake needed",
+    "미이수": "Not taken",
+    "예정": "Planned",
+    "선택 가능": "Can choose",
+    "이름 없는 과목": "Unnamed course",
+    "1학점": "1 credit",
+    "{credits}학점": "{credits} credits",
+    "{planned} 편성": "Offered in {planned}",
+    "선수과목 {course} 이수": "Prerequisite {course} completed",
+    "선수과목 {course} 미이수": "Prerequisite {course} not taken",
+    "과목별 진단 요약": "Course-by-course summary",
+    "다음 학기 {term}": "Next semester: {term}",
+    "이수 학점": "Credits earned",
+    "평점평균": "GPA",
+    "미이수 필수": "Required courses not taken",
+    "1과목": "1 course",
+    "{count}과목": "{count} courses",
+    "필수 과목": "Required courses",
+    "이름 없는 묶음": "Unnamed group",
+    "{done} / {total}과목": "{done} / {total} courses",
+    "전공 이수요건": "Major requirements",
+    "기본전공과 함께 하나를 충족": "Meet one of these along with the core major",
+    "이름 없는 요건": "Unnamed requirement",
+    "{got} / {need}학점": "{got} / {need} credits",
+    "선택필수 {done} / {need}과목": "Required electives {done} / {need} courses",
+    "학기별 이수 내역": "Courses by semester",
+    "학기": "Semester",
+    "재수강으로 취소": "Replaced by a retake",
     "답변 모드": "Answer mode",
     "빠르게": "Fast",
     "깊이 생각": "Deep",
@@ -298,6 +351,10 @@ const uiText = {
     "테마: 시스템": "主题：跟随系统",
     "화면 설정": "显示设置",
     "배경 움직임 일시정지": "暂停背景动画",
+    "양호동 캠퍼스": "Yangho-dong 校区",
+    "디지털관과 금오산 자락": "数字馆与金乌山麓",
+    "정문의 밤": "夜晚的正门",
+    "대운동장의 저녁": "傍晚的大运动场",
     "가이드 모드": "指南模式",
     "질문 입력": "输入问题",
     "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요. 펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요.": "用一句话询问学务规定。回答会附上依据条文。请勿输入学号、姓名等个人信息。在支持手写笔输入的平板上，也可以直接用笔在输入框里书写，系统会把它转成文字。",
@@ -442,6 +499,8 @@ const uiText = {
     "비용": "费用",
     "찾아가는 길": "路线",
     "적용 기간": "适用期间",
+    "보여 드릴 장소가 없어요.": "没有可显示的地点。",
+    "목록으로": "返回列表",
     "지도를 불러오는 중이에요…": "正在加载地图…",
     "지도를 불러오지 못했어요.": "无法加载地图。",
     "장소 안내를 불러오지 못했어요.": "无法加载地点指南。",
@@ -507,7 +566,7 @@ const uiText = {
     "원문(한국어)": "原文（韩语）",
     "관련 공지": "相关公告",
     "해당 내용은 보유한 규정 문서에서 확인할 수 없습니다. 아래 관련 공지를 먼저 확인해 보시고, 더 필요한 내용은 담당 부서에 문의해 주세요.": "现有规章文件中未找到相关内容。请先查看下方的相关公告，如需了解更多，请咨询负责部门。",
-    "학사안내": "学士公告",
+    "학사안내": "学务公告",
     "행사안내": "活动公告",
     "일반소식": "一般消息",
     "아이오가 생각하는 중": "AIO 正在思考",
@@ -530,6 +589,52 @@ const uiText = {
     "내 요청: ": "我的请求：",
     "졸업 체크 결과를 불러오는 중…": "正在加载毕业检查结果…",
     "졸업 체크 결과를 받지 못했어요.": "未能获取毕业检查结果。",
+    "충족": "已满足",
+    "부족": "未满足",
+    "확인 필요": "需确认",
+    "항목": "项目",
+    "상태": "状态",
+    "현재 / 기준": "当前 / 标准",
+    "부족·확인할 점": "不足·需确认事项",
+    "적용 근거": "适用依据",
+    "적용 기준 확인 전": "适用标准待确认",
+    "확인일 ": "核查日期 ",
+    "공식 근거 보기": "查看官方依据",
+    "{label} 근거": "{label}的依据",
+    "이름 없는 항목": "未命名项目",
+    "확인이 필요해요.": "需要确认。",
+    "{year}학년도 입학": "{year}学年入学",
+    "졸업 체크 결과 표": "毕业检查结果表",
+    "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.": "这是按规则对虚拟修读记录计算的结果，并非真实学籍信息。",
+    "이수": "已修",
+    "재수강 필요": "需重修",
+    "미이수": "未修",
+    "예정": "计划中",
+    "선택 가능": "可选",
+    "이름 없는 과목": "未命名课程",
+    "1학점": "1学分",
+    "{credits}학점": "{credits}学分",
+    "{planned} 편성": "{planned}开设",
+    "선수과목 {course} 이수": "先修课程 {course} 已修",
+    "선수과목 {course} 미이수": "先修课程 {course} 未修",
+    "과목별 진단 요약": "按课程诊断摘要",
+    "다음 학기 {term}": "下学期：{term}",
+    "이수 학점": "已修学分",
+    "평점평균": "平均绩点",
+    "미이수 필수": "未修必修课",
+    "1과목": "1门课",
+    "{count}과목": "{count}门课",
+    "필수 과목": "必修课程",
+    "이름 없는 묶음": "未命名分组",
+    "{done} / {total}과목": "{done} / {total}门课",
+    "전공 이수요건": "专业修读要求",
+    "기본전공과 함께 하나를 충족": "与基本专业一起满足其中一项",
+    "이름 없는 요건": "未命名要求",
+    "{got} / {need}학점": "{got} / {need}学分",
+    "선택필수 {done} / {need}과목": "限选课 {done} / {need}门",
+    "학기별 이수 내역": "各学期修读记录",
+    "학기": "学期",
+    "재수강으로 취소": "因重修取消",
     "답변 모드": "回答模式",
     "빠르게": "快速",
     "깊이 생각": "深度",
@@ -585,6 +690,10 @@ function tr(message) {
 }
 function onLangChange(listener) {
   langListeners.push(listener);
+}
+// 서버 주소에 화면 언어를 붙인다(#116). 한국어는 붙이지 않아 주소가 전과 같다. 서버는 ko·en·zh 밖의 값을 400으로 거절한다.
+function withLang(path, lang = uiLang) {
+  return lang === "ko" ? path : `${path}${path.includes("?") ? "&" : "?"}lang=${lang}`;
 }
 
 // 교내 주요 사이트 퀵링크 캐러셀(quick-link carousel, #122). 로그인·메인 바닥이 이 목록 하나로 같은 카드를 그린다.
@@ -833,6 +942,7 @@ const posterStates = {
 };
 
 // 서버가 보낸 status 값은 이 표에 있는 것만 인정하고, 나머지는 확인 필요로 보여 준다.
+// 이름표와 열 이름은 한국어 원문이 사전 열쇠이고, 그릴 때 화면 언어로 바꾼다(#116).
 const graduationStatuses = {
   met: { label: "충족", className: "badge met" },
   short: { label: "부족", className: "badge short" },
@@ -887,6 +997,9 @@ let selectedStudent = null;
 let studentGeneration = 0;
 let studentTransition = null;
 let studentsRequest = null;
+// 머리글과 인사에 보이는 가상 학생 이름표와 그 글의 언어. 화면 언어를 바꾸면 그 언어로 다시 받는다(#116).
+let studentLabel = "";
+let studentLabelLang = "ko";
 const sidebar = document.querySelector("#conversation-sidebar");
 const conversationList = document.querySelector("#conversation-list");
 const drawerToggle = document.querySelector("#conversation-toggle");
@@ -1743,10 +1856,12 @@ function selectStudent(student, { restored = false } = {}) {
   selectedStudent = student;
   switchHistoryAccount(student.id);
   rememberStudent(student.id);
-  demoLabel.textContent = student.label;
+  studentLabel = student.label;
+  demoLabel.textContent = studentLabel;
   demoLogin.hidden = true;
   demoIdentity.hidden = false;
-  say(mainGreeting, ["안녕하세요, {label} 님", { label: student.label }]);
+  say(mainGreeting, () => t("안녕하세요, {label} 님", { label: studentLabel }));
+  if (studentLabelLang !== uiLang) void relabelStudent();
   if (restored) showScreen(true);
   else {
     const generation = studentGeneration;
@@ -1811,16 +1926,33 @@ function validStudent(student) {
   return student && /^demo-d0[2-7]$/.test(student.id) && typeof student.label === "string" &&
     typeof student.scenario === "string" && student.is_fictional === true;
 }
-async function loadStudents() {
-  if (!studentsRequest) studentsRequest = (async () => {
-    const response = await fetch("/api/v1/demo-students", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+async function loadStudents(lang = uiLang) {
+  if (studentsRequest?.lang !== lang) studentsRequest = { lang, students: (async () => {
+    const response = await fetch(withLang("/api/v1/demo-students", lang), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
     if (!response.ok) throw new Error("Students request failed");
     const result = await response.json();
     if (!Array.isArray(result?.students) || result.students.some(student => !validStudent(student))) throw new Error("Malformed students");
     return result.students;
-  })();
-  try { return await studentsRequest; } finally { studentsRequest = null; }
+  })() };
+  const request = studentsRequest;
+  try { return await request.students; } finally { if (studentsRequest === request) studentsRequest = null; }
 }
+// 로그인한 학생의 이름표를 지금 화면 언어로 다시 받아 머리글과 인사만 바꾼다. 학생과 대화 기록은 그대로다.
+// 받는 사이 언어를 또 바꾸거나 다른 학생으로 바뀌었으면 버리고, 받지 못하면 앞의 이름표를 둔다.
+async function relabelStudent() {
+  const student = selectedStudent, lang = uiLang;
+  if (!student || studentLabelLang === lang) return;
+  try {
+    const fresh = (await loadStudents(lang)).find(item => item.id === student.id);
+    if (!fresh || selectedStudent !== student || uiLang !== lang) return;
+    studentLabel = fresh.label;
+    studentLabelLang = lang;
+    demoLabel.textContent = studentLabel;
+    const greeting = spokenLines.get(mainGreeting);
+    if (greeting && mainGreeting.textContent === greeting.text) say(mainGreeting, greeting.message);
+  } catch { /* 앞의 이름표를 그대로 둔다. */ }
+}
+onLangChange(() => { void relabelStudent(); });
 function openStudents(message = "") {
   studentGeneration++;
   showAssistant("idle");
@@ -1855,8 +1987,9 @@ loginForm?.addEventListener("submit", async event => {
     return;
   }
   loginMessage("학번을 확인하고 있어요");
+  const lang = uiLang;
   try {
-    const response = await fetch("/api/v1/demo-login", {
+    const response = await fetch(withLang("/api/v1/demo-login", lang), {
       method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ student_number: studentNumber.value, password: studentPassword.value }),
       signal: AbortSignal.timeout(30_000),
@@ -1868,6 +2001,7 @@ loginForm?.addEventListener("submit", async event => {
       loginMessage("쉿, 다시 한 번 확인해 볼까요?", "quiet");
       return;
     }
+    studentLabelLang = lang;
     selectStudent(result.student);
   } catch {
     if (generation !== studentGeneration) return;
@@ -1887,11 +2021,15 @@ async function restoreStudent() {
   const id = storedStudentId();
   if (!id) return;
   const generation = studentGeneration;
+  const lang = uiLang;
   try {
-    const students = await loadStudents();
+    const students = await loadStudents(lang);
     if (generation !== studentGeneration) return;
     const student = students.find(item => item.id === id);
-    if (student) selectStudent(student, { restored: true });
+    if (student) {
+      studentLabelLang = lang;
+      selectStudent(student, { restored: true });
+    }
     else rememberStudent(null);
   } catch {
     if (generation === studentGeneration) {
@@ -2297,16 +2435,16 @@ function shownText(value) {
 
 function graduationBasis(basis, label) {
   const cell = element("td", "basis");
-  cell.append(element("p", null, shownText(basis?.applied_rule) ?? "적용 기준 확인 전"));
+  cell.append(element("p", null, shownText(basis?.applied_rule) ?? t("적용 기준 확인 전")));
   const title = shownText(basis?.source_title);
   if (title) cell.append(element("p", "source", title));
   const checkedOn = shownText(basis?.checked_on);
   if (checkedOn) {
-    const line = element("p", "source", "확인일 ");
+    const line = element("p", "source", t("확인일 "));
     line.append(element("time", null, checkedOn));
     cell.append(line);
   }
-  const link = sourceLink(basis?.source_url, "공식 근거 보기", `${label} 근거`);
+  const link = sourceLink(basis?.source_url, t("공식 근거 보기"), t("{label} 근거", { label }));
   if (link) cell.append(link);
   return cell;
 }
@@ -2317,12 +2455,12 @@ function graduationRow(entry, className) {
   }
   const known = typeof entry.status === "string" && Object.hasOwn(graduationStatuses, entry.status);
   const status = known ? entry.status : "needs_check";
-  const label = shownText(entry.label) ?? "이름 없는 항목";
+  const label = shownText(entry.label) ?? t("이름 없는 항목");
 
   const name = element("th", null, label);
   name.scope = "row";
   const state = element("td");
-  state.append(element("span", graduationStatuses[status].className, graduationStatuses[status].label));
+  state.append(element("span", graduationStatuses[status].className, t(graduationStatuses[status].label)));
 
   const current = shownText(entry.current);
   const required = shownText(entry.required);
@@ -2333,7 +2471,7 @@ function graduationRow(entry, className) {
   const reason = shownText(entry.reason);
   if (shortfall) note.append(element("p", "shortfall", shortfall));
   if (reason) note.append(element("p", null, reason));
-  else if (status === "needs_check") note.append(element("p", null, "확인이 필요해요."));
+  else if (status === "needs_check") note.append(element("p", null, t("확인이 필요해요.")));
 
   const row = element("tr", className);
   row.append(name, state, amount, note, graduationBasis(entry.basis, label));
@@ -2349,14 +2487,14 @@ function graduationResult(result) {
   const who = [
     shownText(profile.label),
     shownText(profile.department),
-    year && `${year}학년도 입학`,
+    year && t("{year}학년도 입학", { year }),
     shownText(profile.admission_type),
     shownText(profile.track),
   ].filter(Boolean);
 
   const head = element("tr");
   for (const column of graduationColumns) {
-    const cell = element("th", null, column);
+    const cell = element("th", null, t(column));
     cell.scope = "col";
     head.append(cell);
   }
@@ -2371,39 +2509,47 @@ function graduationResult(result) {
   }
 
   const table = element("table");
-  table.append(element("caption", null, who.join(" · ") || "졸업 체크"), thead, tbody);
+  table.append(element("caption", null, who.join(" · ") || t("졸업 체크")), thead, tbody);
   const scroller = element("div", "table-scroll");
   scroller.tabIndex = 0;
   scroller.setAttribute("role", "region");
-  scroller.setAttribute("aria-label", "졸업 체크 결과 표");
+  scroller.setAttribute("aria-label", t("졸업 체크 결과 표"));
   scroller.append(table);
   return [
     scroller,
-    element("p", "notice", "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요."),
+    element("p", "notice", t("가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.")),
   ];
 }
 
 // 과목별 진단(2026-12-22). 과목별 이수 내역이 있는 가상 학생의 응답에만 courses가 온다. 계산은 서버가 끝냈고
 // 화면은 받은 순서대로 그리기만 한다. 꼴이 어긋나면 null을 돌려주고, 그때는 합계 표만 보인다.
+// 학점·과목 수. 영어는 1일 때 단수를 쓴다(1 credit, 2 credits).
+function creditText(credits) {
+  return t(String(credits) === "1" ? "1학점" : "{credits}학점", { credits });
+}
+function courseCount(count) {
+  return t(String(count) === "1" ? "1과목" : "{count}과목", { count });
+}
 function courseItem(course) {
   const known = typeof course?.status === "string" && Object.hasOwn(courseStatuses, course.status);
   const status = known ? courseStatuses[course.status] : graduationStatuses.needs_check;
   const item = element("li", "course");
   item.dataset.status = known ? course.status : "needs_check";
-  const name = element("span", "course-name", shownText(course?.name) ?? "이름 없는 과목");
+  const name = element("span", "course-name", shownText(course?.name) ?? t("이름 없는 과목"));
   const code = shownText(course?.code);
   if (code) name.append(" ", element("span", "course-code", code));
   const credits = shownText(course?.credits);
   const planned = shownText(course?.planned);
-  const meta = [credits && `${credits}학점`, planned && `${planned} 편성`].filter(Boolean).join(" · ");
-  item.append(element("span", status.className, status.label), name);
+  const meta = [credits && creditText(credits), planned && t("{planned} 편성", { planned })].filter(Boolean).join(" · ");
+  item.append(element("span", status.className, t(status.label)), name);
   if (meta) item.append(element("span", "course-meta", meta));
   const taken = [shownText(course?.taken), shownText(course?.grade)].filter(Boolean).join(" · ");
   if (taken) item.append(element("span", "course-taken", taken));
   const prerequisite = shownText(course?.prerequisite);
   if (prerequisite) {
     const met = course.prerequisite_met === true;
-    item.append(element("span", met ? "course-pre" : "course-pre unmet", `선수과목 ${prerequisite} ${met ? "이수" : "미이수"}`));
+    item.append(element("span", met ? "course-pre" : "course-pre unmet",
+      t(met ? "선수과목 {course} 이수" : "선수과목 {course} 미이수", { course: prerequisite })));
   }
   return item;
 }
@@ -2418,7 +2564,7 @@ function courseHeading(tag, label, count) {
   return heading;
 }
 function courseBasis(basis, label) {
-  return sourceLink(basis?.source_url, "공식 근거 보기", `${label} 근거`);
+  return sourceLink(basis?.source_url, t("공식 근거 보기"), t("{label} 근거", { label }));
 }
 function courseDiagnosis(courses) {
   const summary = courses?.summary;
@@ -2430,31 +2576,31 @@ function courseDiagnosis(courses) {
 
   // 요약: 지금 자리와 숫자 넷.
   const top = element("section", "course-summary");
-  top.setAttribute("aria-label", "과목별 진단 요약");
-  const standing = [shownText(summary.standing), shownText(summary.next_term) && `다음 학기 ${summary.next_term}`].filter(Boolean).join(" · ");
+  top.setAttribute("aria-label", t("과목별 진단 요약"));
+  const standing = [shownText(summary.standing), shownText(summary.next_term) && t("다음 학기 {term}", { term: summary.next_term })].filter(Boolean).join(" · ");
   if (standing) top.append(element("p", "course-standing", standing));
   const tiles = element("dl", "course-tiles");
   const earned = number(summary.earned_credits), required = number(summary.required_credits);
   for (const [label, value, warn] of [
     ["이수 학점", earned === null ? null : `${earned}${required === null ? "" : ` / ${required}`}`, false],
     ["평점평균", shownText(summary.gpa), false],
-    ["미이수 필수", behind === null ? null : `${behind}과목`, behind !== null && behind > 0],
-    ["재수강 필요", retake === null ? null : `${retake}과목`, retake !== null && retake > 0],
+    ["미이수 필수", behind === null ? null : courseCount(behind), behind !== null && behind > 0],
+    ["재수강 필요", retake === null ? null : courseCount(retake), retake !== null && retake > 0],
   ]) {
     const tile = element("div", warn ? "course-tile warn" : "course-tile");
-    tile.append(element("dt", null, label), element("dd", null, value ?? "—"));
+    tile.append(element("dt", null, t(label)), element("dd", null, value ?? "—"));
     tiles.append(tile);
   }
   top.append(tiles);
 
   // 필수 과목: 묶음마다 과목을 하나씩 적는다.
   const requiredBox = element("section", "course-required");
-  requiredBox.append(element("h3", null, "필수 과목"));
+  requiredBox.append(element("h3", null, t("필수 과목")));
   for (const section of courses.sections) {
-    const label = shownText(section?.label) ?? "이름 없는 묶음";
+    const label = shownText(section?.label) ?? t("이름 없는 묶음");
     const group = element("div", "course-group");
     const done = number(section?.done), total = number(section?.total);
-    group.append(courseHeading("h4", label, done === null || total === null ? null : `${done} / ${total}과목`), courseList(section?.courses));
+    group.append(courseHeading("h4", label, done === null || total === null ? null : t("{done} / {total}과목", { done, total })), courseList(section?.courses));
     const link = courseBasis(section?.basis, label);
     if (link) group.append(link);
     requiredBox.append(group);
@@ -2462,19 +2608,19 @@ function courseDiagnosis(courses) {
 
   // 전공 이수요건: 기본전공과 함께 길 가운데 하나를 채우면 된다.
   const pathBox = element("section", "course-paths");
-  pathBox.append(courseHeading("h3", "전공 이수요건", "기본전공과 함께 하나를 충족"));
+  pathBox.append(courseHeading("h3", t("전공 이수요건"), t("기본전공과 함께 하나를 충족")));
   const pathList = element("div", "course-path-list");
   for (const path of courses.paths) {
-    const label = shownText(path?.label) ?? "이름 없는 요건";
+    const label = shownText(path?.label) ?? t("이름 없는 요건");
     const card = element("article", "course-path");
     const met = path?.status === "met";
     card.dataset.status = met ? "met" : "short";
     const head = element("h4", null, label);
-    head.append(" ", element("span", met ? "badge met" : "badge short", met ? "충족" : "부족"));
+    head.append(" ", element("span", met ? "badge met" : "badge short", t(met ? "충족" : "부족")));
     card.append(head);
     const got = number(path?.credits_earned), need = number(path?.credits_required);
     if (got !== null && need !== null && need > 0) {
-      card.append(element("p", "path-amount", `${got} / ${need}학점`));
+      card.append(element("p", "path-amount", t("{got} / {need}학점", { got, need })));
       const bar = element("span", "path-bar");
       bar.setAttribute("aria-hidden", "true");
       const fill = element("span");
@@ -2484,7 +2630,7 @@ function courseDiagnosis(courses) {
     }
     const choiceDone = number(path?.choice_done), choiceNeed = number(path?.choice_required);
     if (choiceDone !== null && choiceNeed !== null) {
-      card.append(element("p", "path-choice", `선택필수 ${choiceDone} / ${choiceNeed}과목`));
+      card.append(element("p", "path-choice", t("선택필수 {done} / {need}과목", { done: choiceDone, need: choiceNeed })));
       card.append(courseList(path.courses));
     }
     const link = courseBasis(path?.basis, label);
@@ -2495,21 +2641,21 @@ function courseDiagnosis(courses) {
 
   // 학기별 이수 내역: 접어 둔다.
   const termBox = element("details", "course-terms");
-  termBox.append(element("summary", null, "학기별 이수 내역"));
+  termBox.append(element("summary", null, t("학기별 이수 내역")));
   for (const term of courses.terms) {
     const credits = number(term?.credits_earned);
-    termBox.append(courseHeading("h4", shownText(term?.label) ?? "학기", credits === null ? null : `${credits}학점`));
+    termBox.append(courseHeading("h4", shownText(term?.label) ?? t("학기"), credits === null ? null : creditText(credits)));
     const list = element("ul", "course-list");
     for (const course of Array.isArray(term?.courses) ? term.courses : []) {
       const item = element("li", "course");
-      const name = element("span", "course-name", shownText(course?.name) ?? "이름 없는 과목");
+      const name = element("span", "course-name", shownText(course?.name) ?? t("이름 없는 과목"));
       const code = shownText(course?.code);
       if (code) name.append(" ", element("span", "course-code", code));
       const credit = shownText(course?.credits);
-      const meta = [credit && `${credit}학점`, shownText(course?.grade)].filter(Boolean).join(" · ");
+      const meta = [credit && creditText(credit), shownText(course?.grade)].filter(Boolean).join(" · ");
       item.append(name);
       if (meta) item.append(element("span", "course-meta", meta));
-      if (course?.replaced === true) item.append(element("span", "course-pre", "재수강으로 취소"));
+      if (course?.replaced === true) item.append(element("span", "course-pre", t("재수강으로 취소")));
       list.append(item);
     }
     termBox.append(list);
@@ -2611,7 +2757,11 @@ function biskitRecommendations(recommendation, items) {
     const section = element("section", "biskit");
     const details = Array.isArray(items) ? items.find(item => item?.id === "extracurricular")?.details : null;
     const row = Array.isArray(details) ? details.find(item => item?.id === "mileage") : null;
-    const points = value => typeof value === "string" && /^\d+점$/.test(value) && value.endsWith("점") ? Number(value.slice(0, -1)) : NaN;
+    // 서버는 점수를 화면 언어로 적는다(480점 · 480 pts · 480分). 숫자 뒤 단위가 그 셋 가운데 하나일 때만 읽는다(#116).
+    const points = value => {
+      const match = typeof value === "string" ? /^(\d+)(?:점| pts?|分)$/.exec(value) : null;
+      return match ? Number(match[1]) : NaN;
+    };
     const current = points(row?.current), required = points(row?.required);
     const verified = Number.isSafeInteger(current) && Number.isSafeInteger(required) && required - current === shortfall;
     section.append(element("h3", null, verified
@@ -2643,6 +2793,48 @@ function biskitRecommendations(recommendation, items) {
   }
 }
 
+// 졸업 체크 답변 안에 그릴 것. 과목별 이수 내역이 있는 학생은 요약·필수 과목·전공 이수요건을 먼저 보이고,
+// 합계 표와 학기별 내역을 그 아래에 둔다. BISKIT 추천은 맨 끝이다.
+function graduationParts(result) {
+  const [table, notice] = graduationResult(result);
+  const courses = courseDiagnosis(result.courses);
+  const parts = courses ? [courses.summary, courses.required, courses.paths, table, courses.terms, notice] : [table, notice];
+  const recommendations = biskitRecommendations(result.biskit_recommendations, result.items);
+  if (recommendations) parts.push(recommendations);
+  return parts;
+}
+function graduationPath(studentId, lang) {
+  return withLang(`/api/v1/graduation-demo?student_id=${encodeURIComponent(studentId)}`, lang);
+}
+// 졸업 체크 말풍선의 내 요청 줄. 화면 언어를 바꾸면 결과를 다시 받기 전에 이 줄부터 바꾼다.
+function graduationAsk(prompt) {
+  prompt.replaceChildren(element("span", "sr-only", t("내 요청: ")), document.createTextNode(t("졸업 체크")));
+}
+// 화면에 있는 졸업 체크 결과. 화면 언어를 바꾸면 같은 학생의 결과를 그 언어로 다시 받아 같은 자리에 다시 그린다(#116).
+// 기다리는 표시나 잠금 없이 받고, 받는 동안과 받지 못했을 때는 앞서 그린 결과를 그대로 둔다.
+// 받는 사이 언어를 또 바꾸거나, 결과를 지웠거나, 학생이 바뀌었으면 그 응답은 버린다.
+let graduationShown = null;
+async function relocalizeGraduation() {
+  const shown = graduationShown, lang = uiLang;
+  if (!shown || shown.turn !== graduationTurn) return;
+  graduationAsk(shown.prompt);
+  // lang이 null이면 결과를 아직 그리지 않았다(받는 중이거나 오류). 그때는 다시 받지 않는다.
+  if (shown.lang === null || shown.lang === lang || selectedStudent?.id !== shown.studentId) return;
+  try {
+    const response = await fetch(graduationPath(shown.studentId, lang), {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) return;
+    const result = await response.json();
+    if (graduationShown !== shown || uiLang !== lang || shown.turn !== graduationTurn ||
+      selectedStudent?.id !== shown.studentId || result?.profile?.id !== shown.studentId) return;
+    shown.reply.replaceChildren(...graduationParts(result));
+    shown.lang = lang;
+  } catch { /* 앞서 그린 결과를 그대로 둔다. */ }
+}
+onLangChange(() => { void relocalizeGraduation(); });
+
 async function checkGraduation() {
   if (chatView) return;
   if (!selectedStudent) {
@@ -2652,20 +2844,23 @@ async function checkGraduation() {
   if (busy) return;
   const studentId = selectedStudent.id;
   const generation = studentGeneration;
+  const lang = uiLang;
   const current = () => generation === studentGeneration && selectedStudent?.id === studentId;
   empty.remove();
   graduationTurn?.remove();
   const turn = element("div", "turn");
   const prompt = element("p", "question");
-  prompt.append(element("span", "sr-only", t("내 요청: ")), document.createTextNode(t("졸업 체크")));
+  graduationAsk(prompt);
   const reply = element("div", "reply graduation");
   turn.append(prompt, reply);
   transcript.append(turn);
   graduationTurn = turn;
+  // 결과를 받기 전이나 받지 못했어도 언어를 바꾸면 내 요청 줄은 바뀐다. 결과를 받으면 아래에서 결과까지 맡긴다.
+  graduationShown = { turn, prompt, reply, studentId, lang: null };
 
   setBusy(true, "졸업 체크 결과를 불러오는 중…");
   try {
-    const response = await fetch(`/api/v1/graduation-demo?student_id=${encodeURIComponent(studentId)}`, {
+    const response = await fetch(graduationPath(studentId, lang), {
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(30_000),
     });
@@ -2679,21 +2874,22 @@ async function checkGraduation() {
     const result = await response.json();
     if (!current()) return;
     if (result?.profile?.id !== studentId) throw new Error("Student mismatch");
-    // 과목별 이수 내역이 있는 학생은 요약·필수 과목·전공 이수요건을 먼저 보이고, 합계 표와 학기별 내역을 그 아래에 둔다.
-    const [table, notice] = graduationResult(result);
-    const courses = courseDiagnosis(result.courses);
-    if (courses) reply.append(courses.summary, courses.required, courses.paths, table, courses.terms, notice);
-    else reply.append(table, notice);
-    const recommendations = biskitRecommendations(result.biskit_recommendations, result.items);
-    if (recommendations) reply.append(recommendations);
+    reply.append(...graduationParts(result));
+    if (graduationShown?.turn === turn) graduationShown.lang = lang;
     celebrate();
+    // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
+    if (uiLang !== lang) void relocalizeGraduation();
   } catch {
     if (!current()) return;
-    const retry = element("button", "retry", t("다시 시도"));
+    // 오류 문구와 다시 시도 버튼은 say로 넣어, 화면 언어를 바꾸면 함께 바뀐다.
+    const retry = element("button", "retry");
+    say(retry, "다시 시도");
     retry.type = "button";
     retry.addEventListener("click", () => { if (current()) void checkGraduation(); });
     const error = element("div", "error");
-    error.append(element("p", null, t("졸업 체크 결과를 받지 못했어요.")), retry);
+    const failed = element("p");
+    say(failed, "졸업 체크 결과를 받지 못했어요.");
+    error.append(failed, retry);
     reply.replaceChildren(error);
     showAssistant("error");
   } finally {
@@ -3479,7 +3675,7 @@ const staticSkip = [".turn", "#conversation-list", "[data-panel-content]", ".tit
   "#demo-label", "#conversation-toast-open", "#conversation-announce", ".quicklink-track",
   // + 메뉴(#137)는 quick-actions.js가 자기 사전으로 <html lang>을 따라 다시 쓴다.
   ".quick-menu", ".quick-toggle",
-  // 캠퍼스 지도의 제목·말풍선·건물 안내·알림 줄·공지 줄은 campus-map.js가 쓴다. 건물·장소 이름과 학교 공지 글은 번역하지 않는다.
+  // 캠퍼스 지도의 제목·말풍선·건물 안내·알림 줄·공지 줄은 campus-map.js가 쓴다. 건물 이름은 지도 자료의 표로, 장소 글은 서버에서 그 언어로 받는다(#116).
   "[data-map-live]"].join(", ");
 function langChoice(value) {
   return langChoices.find(choice => choice.value === value) ?? langChoices[0];
@@ -4916,6 +5112,11 @@ const studentRestore = restoreStudent();
 const calendarScope = { year: 2027, semester: 1 };
 let translateCalendar;
 onLangChange(() => translateCalendar?.());
+// 같은 일정을 화면 언어로 다시 받았을 때 대상·출처 글만 바꿔 끼우는 함수(#116). 열린 달력이 정한다.
+let relabelCalendar;
+// 열린 학사 일정·캠퍼스 안내 패널은 화면 언어를 바꾸면 같은 주소를 그 언어로 다시 받는다(#116). loadFeaturePanel이 정한다.
+let relabelPanel = null;
+onLangChange(() => { void relabelPanel?.(); });
 
 function panelTodayInKorea() {
   return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -4943,11 +5144,12 @@ function panelSources(sources, onLink) {
 const calendarDayMs = 86_400_000;
 const calendarMonthNames = "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월";
 const calendarOfficialSourceUrl = "https://www.kumoh.ac.kr/ko/schedule_reg.do";
+// 서버는 대상 글을 화면 언어로 준다(#116). 영어·중국어 대상 글에서도 같은 분류가 나오도록 그 말을 함께 찾는다.
 const calendarKinds = [
-  ["enroll", /수강\s*신청/],
-  ["exam", /시험/],
-  ["holiday", /휴일/],
-  ["register", /등록/],
+  ["enroll", /수강\s*신청|course registration|选课/i],
+  ["exam", /시험|exam|考试/i],
+  ["holiday", /휴일|holiday|假日/i],
+  ["register", /등록|registration|注册/i],
 ];
 
 function calendarEventKind(event) {
@@ -4993,8 +5195,9 @@ function renderCalendar(content, result, current) {
   if (!Array.isArray(result?.events) || result.events.some(event => !event || typeof event.audience !== "string" ||
     !isPanelDate(event.starts_on) || !isPanelDate(event.ends_on) || event.ends_on < event.starts_on)) throw new Error("format");
   const today = panelTodayInKorea();
-  const events = result.events.map(event => ({
-    ...event, start: +calendarDate(event.starts_on), end: +calendarDate(event.ends_on),
+  // index는 받은 순서다. 다른 언어로 다시 받은 응답에서 같은 일정을 찾을 때 쓴다.
+  const events = result.events.map((event, index) => ({
+    ...event, index, start: +calendarDate(event.starts_on), end: +calendarDate(event.ends_on),
     kind: calendarEventKind(event),
   })).sort((a, b) => a.start - b.start);
   const remaining = events.filter(event => event.ends_on >= today);
@@ -5202,6 +5405,18 @@ function renderCalendar(content, result, current) {
     body.replaceChildren(weekdays, grid);
   }
 
+  // 다른 언어로 다시 받은 응답은 대상·출처 글만 가져온다. 날짜·순서·분류는 처음 받은 그대로이고,
+  // 일정 수나 날짜가 다르면 다른 응답으로 보고 버린다. 바꿔 끼운 뒤 언어를 바꿀 때와 같이 다시 그린다.
+  relabelCalendar = fresh => {
+    const list = fresh?.events;
+    if (!current() || !Array.isArray(list) || list.length !== events.length) return false;
+    const same = event => typeof list[event.index]?.audience === "string" &&
+      list[event.index].starts_on === event.starts_on && list[event.index].ends_on === event.ends_on;
+    if (!events.every(same)) return false;
+    for (const event of events) Object.assign(event, { audience: list[event.index].audience, sources: list[event.index].sources });
+    translateCalendar();
+    return true;
+  };
   translateCalendar = () => {
     if (!current()) return;
     const active = document.activeElement;
@@ -5224,34 +5439,61 @@ function renderCalendar(content, result, current) {
   draw();
   return remaining.length;
 }
+function campusPlaces(result) {
+  return Array.isArray(result?.places) && !result.places.some(place => !place ||
+    ["id", "name", "purpose", "location"].some(key => typeof place[key] !== "string"));
+}
+let relabelCampus;
 function renderCampus(content, result) {
-  if (!Array.isArray(result?.places) || result.places.some(place => !place ||
-    ["id", "name", "purpose", "location"].some(key => typeof place[key] !== "string"))) throw new Error("format");
-  const places = result.places;
+  if (!campusPlaces(result)) throw new Error("format");
+  let places = result.places;
+  // 지금 보이는 것: 목록이면 null, 상세면 그 장소의 id. 목록 단추가 가리키는 장소는 따로 적어 둔다.
+  let shown = null;
+  const buttonPlace = new WeakMap();
+  let detailParts = null;
   const list = selected => {
+    shown = null;
+    detailParts = null;
     content.replaceChildren();
-    if (!places.length) content.append(element("p", "hint", "보여 드릴 장소가 없어요."));
+    if (!places.length) content.append(element("p", "hint", t("보여 드릴 장소가 없어요.")));
     for (const place of places) {
       const button = element("button", "panel-action", `${place.name} · ${place.purpose}`);
       button.type = "button";
       button.addEventListener("click", () => detail(place.id));
+      buttonPlace.set(button, place.id);
       content.append(button);
       if (selected === place.id) button.focus();
     }
   };
-  const detail = id => {
+  // focus가 "title"이면 제목에, "back"이면 목록으로 단추에 초점을 준다. 다시 그릴 때만 다른 값을 넘긴다.
+  const detail = (id, focus = "title") => {
     const place = places.find(item => item.id === id);
+    shown = id;
     const title = element("h5", null, place.name);
     title.tabIndex = -1;
-    content.replaceChildren(title, element("p", null, place.purpose), element("p", null, `위치 · ${place.location}`));
+    content.replaceChildren(title, element("p", null, place.purpose), element("p", null, `${t("위치")} · ${place.location}`));
     for (const [key, label] of [["map_number", "지도 번호"], ["hours", "운영 시간"], ["audience", "이용 대상"], ["cost", "비용"], ["directions", "찾아가는 길"], ["valid_period", "적용 기간"]]) {
-      if (typeof place[key] === "string" && place[key].trim()) content.append(element("p", null, `${label} · ${place[key]}`));
+      if (typeof place[key] === "string" && place[key].trim()) content.append(element("p", null, `${t(label)} · ${place[key]}`));
     }
-    const back = element("button", "panel-action", "목록으로");
+    const back = element("button", "panel-action", t("목록으로"));
     back.type = "button";
     back.addEventListener("click", () => list(id));
     content.append(panelSources(place.sources), back);
-    title.focus();
+    detailParts = { title, back };
+    if (focus === "title") title.focus();
+    else if (focus === "back") back.focus();
+  };
+  // 화면 언어로 다시 받은 목록으로 글만 바꿔 다시 그린다(#116). 열려 있던 상세는 그대로 열어 두고,
+  // 초점은 같은 자리(목록의 같은 장소 단추, 상세의 제목이나 목록으로 단추)에 있을 때만 새 요소로 옮긴다.
+  relabelCampus = fresh => {
+    if (!campusPlaces(fresh)) return false;
+    const active = document.activeElement;
+    places = fresh.places;
+    if (shown !== null && places.some(place => place.id === shown)) {
+      const focus = active === detailParts?.title ? "title" : active === detailParts?.back ? "back" : null;
+      detail(shown, focus);
+    } else list(active ? buttonPlace.get(active) ?? null : null);
+    return true;
   };
   list();
   return places.length;
@@ -5269,7 +5511,8 @@ async function loadFeaturePanel(panel, change) {
   await whileBusy("안내를 찾는 중…", async () => {
     const calendar = panel.dataset.panel === "calendar";
     const path = calendar ? `/api/v1/academic-calendar/${calendarScope.year}/${calendarScope.semester}` : "/api/v1/campus-guide";
-    const response = await requestJson(path, { method: "GET", signal: AbortSignal.timeout(30_000) }, "서버가 안내를 불러오지 못했어요.");
+    let shownLang = uiLang;
+    const response = await requestJson(withLang(path, shownLang), { method: "GET", signal: AbortSignal.timeout(30_000) }, "서버가 안내를 불러오지 못했어요.");
     if (!current()) return;
     if (response.failure) {
       content.replaceChildren(failureBox(response.failure, retry));
@@ -5280,6 +5523,19 @@ async function loadFeaturePanel(panel, change) {
       const count = calendar ? renderCalendar(content, response.result, current) : renderCampus(content, response.result);
       if (count) celebrate();
       else showAssistant("hold");
+      // 화면 언어를 바꾸면 같은 주소를 그 언어로 다시 받는다. 잠금·테크모 상태·안내 문구는 건드리지 않고,
+      // 받지 못하거나 받는 사이 언어를 또 바꿨으면 앞서 그린 글을 그대로 둔다.
+      const relabel = calendar ? relabelCalendar : relabelCampus;
+      relabelPanel = async () => {
+        const lang = uiLang;
+        if (!current() || lang === shownLang) return;
+        const fresh = await requestJson(withLang(path, lang), { method: "GET", signal: AbortSignal.timeout(30_000) }, "");
+        if (fresh.failure !== undefined || !current() || uiLang !== lang) return;
+        // 꼴이 어긋난 응답은 바꿔 끼우지 않는다(false). 그때는 다음 언어 변경에서 다시 받는다.
+        try { if (relabel(fresh.result)) shownLang = lang; } catch { /* 앞서 그린 글을 그대로 둔다. */ }
+      };
+      // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
+      if (uiLang !== shownLang) void relabelPanel();
     } catch {
       content.replaceChildren(failureBox("서버 안내의 형식이 맞지 않아요.", retry));
       showAssistant("error");
@@ -5390,6 +5646,8 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
     const photoStates = photos.map(() => "pending");
     const skippedPending = new Set();
     let shownPhoto = null;
+    // 사진 이름 자막도 화면 언어를 따른다(#116). 멈춘 배경은 다시 그리지 않으므로 언어를 바꿀 때 바로 바꾼다.
+    onLangChange(() => { if (label && shownPhoto !== null) label.textContent = t(photos[shownPhoto][1]); });
     const allIndices = photos.map((_, index) => index);
     // 지금 테마에 맞는 사진 종류. 테마 값이 light·dark가 아니면(테마를 정하기 전) 종류를 가리지 않고 네 장을 모두 돈다.
     const themeKind = () => ({ light: "day", dark: "night" })[document.documentElement?.getAttribute?.("data-theme")] ?? null;
@@ -5551,7 +5809,7 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
       gl.drawArrays(gl.TRIANGLES,0,6);
       const shownIndex = mix > 0.5 ? fadingPhoto : currentPhoto;
       shownPhoto = shownIndex;
-      if (label) label.textContent = photos[shownIndex][1];
+      if (label) label.textContent = t(photos[shownIndex][1]);
       for (const { index, step } of progressSteps) step.setAttribute("data-current", String(index === shownIndex));
       if (caption) caption.hidden = false;
       canvas.hidden=false;
