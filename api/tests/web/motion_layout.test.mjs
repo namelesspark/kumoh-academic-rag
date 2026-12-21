@@ -140,7 +140,9 @@ test("모바일 로고는 높이 22px로 비율을 유지한다", () => {
 });
 
 test("학생 로그인 버튼은 좁은 화면에서도 글자를 한 줄로 유지한다", () => {
-  assert.equal(value(first(".login"), "white-space"), "nowrap");
+  // 로그인 버튼은 머리글 띠 위 버튼(.band-button)의 규칙을 쓴다(저장소 소유자 요청, 2026-12-20).
+  assert.match(html, /<button type="button" class="login band-button" id="demo-login"/);
+  assert.equal(value(first(".band-button"), "white-space"), "nowrap");
   assert.equal(value(first(".masthead-actions"), "flex-wrap"), "nowrap");
 });
 

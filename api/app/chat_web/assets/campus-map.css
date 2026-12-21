@@ -19,7 +19,7 @@
   min-width: 0;
   padding: 20px 22px 16px;
   border: 1px solid var(--map-edge);
-  border-radius: 20px;
+  border-radius: var(--corner);
   background: var(--map-face);
   color: var(--ink);
   box-shadow: var(--map-raise);
@@ -36,7 +36,7 @@
   height: clamp(340px, 46vw, 480px);
   overflow: hidden;
   border: 1px solid var(--content-line);
-  border-radius: 14px;
+  border-radius: var(--corner);
   background: var(--tint);
 }
 /* 세로로 미는 손가락은 페이지 스크롤로 남기고(pan-y), 가로로 끌 때만 지도가 돈다. */
@@ -61,7 +61,7 @@
   min-height: 36px;
   padding: 0 12px 0 9px;
   border: 1px solid var(--map-line);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--popup);
   color: var(--ink);
   font-size: 14px;
@@ -94,7 +94,7 @@
   place-items: center;
   min-width: 22px;
   height: 22px;
-  border-radius: 11px;
+  border-radius: var(--corner);
   background: var(--accent);
   color: var(--popup);
   font-size: 13px;
@@ -124,7 +124,7 @@
   top: 0;
   transform: translate(var(--map-x, 0), var(--map-y, 0));
   padding: 1px 6px;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--relief-surface, var(--main-backing));
   color: var(--ink);
   font-size: 12px;
@@ -149,7 +149,7 @@
   height: 44px;
   padding: 0;
   border: 1px solid var(--control-line);
-  border-radius: 50%;
+  border-radius: var(--corner);
   background: var(--popup);
   color: var(--accent);
   box-shadow: var(--plate, 0 4px 12px var(--shadow-input));
@@ -170,7 +170,7 @@
   max-width: calc(100% - 24px);
   padding: 6px 14px;
   border: 1px solid var(--map-line);
-  border-radius: 18px;
+  border-radius: var(--corner);
   background: var(--popup);
   color: var(--ink);
   font-size: .88rem;
@@ -182,7 +182,7 @@
   min-height: 44px;
   padding-inline: 14px;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--popup);
   color: var(--ink);
   font-weight: 700;
@@ -218,7 +218,7 @@
   width: min(360px, calc(100% - 24px));
   padding: 14px 16px 16px;
   border: 1px solid var(--map-line);
-  border-radius: 14px;
+  border-radius: var(--corner);
   background: var(--relief-surface, var(--main-inset));
   box-shadow: var(--map-float);
   overflow-y: auto;
@@ -250,7 +250,7 @@
   min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--relief-surface, var(--content-line));
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--relief-surface, var(--main-backing));
   box-shadow: var(--map-raise);
   overflow-wrap: anywhere;
@@ -279,7 +279,7 @@
 /* 공지 제목은 누르는 링크라 한 줄이어도 높이 44px다(출처 링크와 같은 규칙). */
 .campus-map-post-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--link-ink); font-size: .95rem; font-weight: 700; line-height: 1.45; text-decoration: underline; text-underline-offset: 2px; }
 .campus-map .campus-map-post-meta { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
-.campus-map-post-sticky { display: inline-block; margin-inline-end: 6px; padding: 0 7px; border: 1px solid var(--map-line); border-radius: 999px; color: var(--ink); font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.campus-map-post-sticky { display: inline-block; margin-inline-end: 6px; padding: 0 7px; border: 1px solid var(--map-line); border-radius: var(--corner); color: var(--ink); font-size: .78rem; font-weight: 700; white-space: nowrap; }
 .campus-map-office .sources { margin-top: 2px; }
 
 /* 지도 아래의 공지 줄: 공지 몇 건을 건물에 표시했는지와 받은 시각, 출처 게시판, 건물을 확인하지 못한 공지(접힌 채 시작)를 적는다.
@@ -296,7 +296,7 @@
 .campus-map-credit a { color: var(--link-ink); text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 680px) {
-  .campus-map { padding: 14px 14px 12px; border-radius: 16px; }
+  .campus-map { padding: 14px 14px 12px; border-radius: var(--corner); }
   .campus-map-sheet { padding: 12px; }
   /* 좁은 화면에서는 "불러오지 못했어요" 글이 한 줄을 다 쓰고, 게시판 링크는 그 아래 줄에 모인다. */
   .campus-map-news-lead { flex-basis: 100%; }

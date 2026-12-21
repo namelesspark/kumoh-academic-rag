@@ -65,11 +65,12 @@ test("두 화면의 테마 버튼에는 현재 값을 읽는 이름과 SVG 하�
   for (const id of ["login-theme-button", "theme-button"]) {
     const button = html.match(new RegExp(`<button\\b[^>]*id="${id}"[\\s\\S]*?</button>`))?.[0];
     assert.ok(button, id);
-    assert.match(button, /class="[^"]*\btheme-pill\b/);
+    assert.match(button, /class="lang-pill theme-pill band-button"/);
     assert.match(button, /aria-haspopup="menu"/);
     assert.match(button, /aria-expanded="false"/);
     assert.match(button, /aria-label="테마: 시스템"/);
-    assert.match(button, /^<button\b[^>]*>\s*<svg\b[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*>(?:(?!<svg\b)[\s\S])*<\/svg>\s*<\/button>$/);
+    // 그림은 문서에 직접 그린 달 아이콘이다. 선 색(currentColor)은 chat.css의 .band-icon이 정한다.
+    assert.match(button, /^<button\b[^>]*>\s*<svg class="band-icon"[^>]*aria-hidden="true"[^>]*>(?:(?!<svg\b)[\s\S])*<\/svg>\s*<\/button>$/);
   }
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
 });

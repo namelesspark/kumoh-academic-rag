@@ -19,6 +19,13 @@
   --intro-ink: rgba(255,255,255,.88);
   --glass-pill: rgba(10,37,64,.62);
   --glass-edge: rgba(255,255,255,.28);
+  /* 모서리와 사선(저장소 소유자 요청, 2026-12-21). 머리글 띠의 버튼(14px)과 둥근 표시(카드 아이콘, 점, 로딩 심볼)만 빼고
+     모든 면의 모서리는 거의 각이다. 사선 컷은 귀 하나를 45°로 잘라 낸 것이고 값은 잘라 낸 변의 길이다.
+     큰 유리 판과 대화 판은 오른쪽 위, 입력 줄은 왼쪽 위와 오른쪽 아래를 자른다. */
+  --corner: 2px;
+  --cut-plate: 44px;
+  --cut-panel: 28px;
+  --cut-row: 14px;
   --drawing-ink: rgba(140,220,255,.9);
   --drawing-line: rgba(140,220,255,.55);
   --icon-bright: #35c4f2;
@@ -102,10 +109,24 @@
      --emboss는 볼록(카드·말풍선), --emboss-low는 낮은 볼록(작은 버튼), --deboss는 오목(입력칸·우물·눌린 상태)이다.
      --plate는 사진이나 학교 색 띠 위에 선 판의 그림자다. 밝은 쪽 그림자를 사진 위에 흘리지 않고 판 안쪽 모서리 빛으로 대신한다. */
   --relief-surface: #EDF1F6;
+  /* 유리 판(저장소 소유자 요청, 2026-12-20). 첫 화면의 큰 판과 채팅 화면의 대화 판은 뒤의 캠퍼스 사진이 비치는 반투명 면이다.
+     면 색은 음양각 면과 같은 색을 옅게 깐 것이고, 뒤 사진은 --glass-blur만큼 흐린다. 흐림을 쓸 수 없거나 투명도 줄이기를 켠 기기에서는
+     아래 대체 블록이 거의 불투명한 값으로 바꾼다. 판 위의 카드·말풍선·버튼은 그대로 불투명한 음양각 면이다. */
+  --glass-plate: rgba(237,241,246,.56);
+  --glass-plate-solid: rgba(237,241,246,.94);
+  --glass-blur: blur(14px) saturate(1.25);
+  --band-edge: rgba(255,255,255,.55);
   --emboss: 6px 6px 14px rgba(10,37,64,.22), -6px -6px 14px rgba(255,255,255,.95);
   --emboss-low: 3px 3px 7px rgba(10,37,64,.22), -3px -3px 7px rgba(255,255,255,.95);
   --deboss: inset 3px 3px 7px rgba(10,37,64,.20), inset -3px -3px 7px rgba(255,255,255,.9);
   --plate: inset 1px 1px 0 rgba(255,255,255,.9), inset -1px -1px 0 rgba(10,37,64,.10), 3px 5px 12px rgba(4,20,38,.28);
+  /* 사선으로 자른 면의 그림자. box-shadow는 네모만 따라가므로 자른 면의 바깥 그림자는 그림자만 그리는 층에 같은 값의 drop-shadow로 건다.
+     --plate-bevel은 --plate의 안쪽 모서리 빛, --plate-cast와 --emboss-low-cast는 --plate와 --emboss-low의 바깥 그림자다. */
+  --plate-bevel: inset 1px 1px 0 rgba(255,255,255,.9), inset -1px -1px 0 rgba(10,37,64,.10);
+  --plate-cast: drop-shadow(3px 5px 12px rgba(4,20,38,.28));
+  --emboss-low-cast: drop-shadow(3px 3px 7px rgba(10,37,64,.22)) drop-shadow(-3px -3px 7px rgba(255,255,255,.95));
+  /* 기능 카드 위의 평행사변형 색. 밝은 면에서는 학교 파랑, 어두운 면에서는 그보다 밝은 하늘색이다. */
+  --card-mark: var(--blue);
   /* 학교 로고에는 받침 판을 깔지 않는다(사용자 결정, 2026-12-07). 로그인 카드에는 그림이 두 장 있고 이 두 값이 한 장만 보인다.
      라이트의 밝은 카드에는 바탕이 투명한 원래 로고(검정·회색 글자), 다크의 어두운 카드에는 밝은 로고(흰 글자)다. 값은 그림의 display다. */
   --logo-original: block;
@@ -143,11 +164,15 @@
   --shadow-text: rgba(0,0,0,.65); --lettering-shadow: rgba(0,0,0,.60); --shadow-card: rgba(0,0,0,.50); --shadow-panel: rgba(0,0,0,.40);
   --focus-ring: #FFFFFF; --safety-bg: rgba(255,209,0,.12); --safety-edge: rgba(255,209,0,.75); --safety-ink: #ffe9a8;
   --input-placeholder: #B8C7D8; --feature-hover: rgba(0,91,150,.25);
-  --relief-surface: #13233A;
+  --relief-surface: #13233A; --glass-plate: rgba(19,35,58,.58); --glass-plate-solid: rgba(19,35,58,.94);
   --emboss: 6px 6px 14px rgba(1,5,12,.72), -6px -6px 14px rgba(104,146,200,.26);
   --emboss-low: 3px 3px 7px rgba(1,5,12,.72), -3px -3px 7px rgba(104,146,200,.26);
   --deboss: inset 3px 3px 8px rgba(1,5,12,.72), inset -3px -3px 8px rgba(104,146,200,.24);
   --plate: inset 1px 1px 0 rgba(140,180,230,.22), inset -1px -1px 0 rgba(0,0,0,.40), 3px 5px 12px rgba(0,0,0,.50);
+  --plate-bevel: inset 1px 1px 0 rgba(140,180,230,.22), inset -1px -1px 0 rgba(0,0,0,.40);
+  --plate-cast: drop-shadow(3px 5px 12px rgba(0,0,0,.50));
+  --emboss-low-cast: drop-shadow(3px 3px 7px rgba(1,5,12,.72)) drop-shadow(-3px -3px 7px rgba(104,146,200,.26));
+  --card-mark: var(--sky);
   --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
   --acal-weekend: #1C2C43; --acal-today-fill: #19384F;
   --acal-enroll-bg: #17375C; --acal-enroll-ink: #BFDBFE; --acal-enroll-dot: #60A5FA;
@@ -168,11 +193,15 @@
     --shadow-text: rgba(0,0,0,.65); --lettering-shadow: rgba(0,0,0,.60); --shadow-card: rgba(0,0,0,.50); --shadow-panel: rgba(0,0,0,.40);
     --focus-ring: #FFFFFF; --safety-bg: rgba(255,209,0,.12); --safety-edge: rgba(255,209,0,.75); --safety-ink: #ffe9a8;
     --input-placeholder: #B8C7D8; --feature-hover: rgba(0,91,150,.25);
-    --relief-surface: #13233A;
+    --relief-surface: #13233A; --glass-plate: rgba(19,35,58,.58); --glass-plate-solid: rgba(19,35,58,.94);
     --emboss: 6px 6px 14px rgba(1,5,12,.72), -6px -6px 14px rgba(104,146,200,.26);
     --emboss-low: 3px 3px 7px rgba(1,5,12,.72), -3px -3px 7px rgba(104,146,200,.26);
     --deboss: inset 3px 3px 8px rgba(1,5,12,.72), inset -3px -3px 8px rgba(104,146,200,.24);
     --plate: inset 1px 1px 0 rgba(140,180,230,.22), inset -1px -1px 0 rgba(0,0,0,.40), 3px 5px 12px rgba(0,0,0,.50);
+    --plate-bevel: inset 1px 1px 0 rgba(140,180,230,.22), inset -1px -1px 0 rgba(0,0,0,.40);
+    --plate-cast: drop-shadow(3px 5px 12px rgba(0,0,0,.50));
+    --emboss-low-cast: drop-shadow(3px 3px 7px rgba(1,5,12,.72)) drop-shadow(-3px -3px 7px rgba(104,146,200,.26));
+    --card-mark: var(--sky);
     --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
     --acal-weekend: #1C2C43; --acal-today-fill: #19384F;
     --acal-enroll-bg: #17375C; --acal-enroll-ink: #BFDBFE; --acal-enroll-dot: #60A5FA;
@@ -238,7 +267,7 @@ h1, h2, h3, p { margin-top: 0; }
   min-height: 44px;
   padding-inline: 14px;
   border: 1px solid var(--blue);
-  border-radius: 8px;
+  border-radius: var(--corner);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -249,10 +278,7 @@ h1, h2, h3, p { margin-top: 0; }
   text-underline-offset: 3px;
 }
 
-/* 로그아웃·새 대화(.reset)와 로그인(.login)은 머리글 띠 안에만 있다. 띠는 테마와 상관없이 어두운 학교 색이라, 로그인 머리글의
-   알약(.login-lang)과 같은 남색 반투명 면·흰 테두리·흰 글자를 쓰고 올리면 불투명 남색이 된다. */
-.reset { border-color: var(--white); background: var(--glass-pill); color: var(--white); }
-.reset:not(:disabled):hover { border-color: var(--white); background: var(--navy); color: var(--white); }
+/* 로그아웃·새 대화(.reset)와 로그인(.login)은 머리글 띠 안에만 있다. 모양은 파일 뒤쪽의 「머리글 띠 위 버튼」 묶음이 정한다. */
 
 .demo-account { position: relative; min-width: 0; max-width: 100%; }
 #demo-identity { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
@@ -269,31 +295,19 @@ h1, h2, h3, p { margin-top: 0; }
   position: absolute; top: calc(100% + 8px); right: 0; z-index: 5;
   display: flex; flex-direction: column;
   width: min(320px, calc(100vw - 104px)); max-height: min(420px, calc(100dvh - 100px));
-  overflow-y: auto; padding: 10px; border: 1px solid var(--edge); border-radius: 8px;
+  overflow-y: auto; padding: 10px; border: 1px solid var(--edge); border-radius: var(--corner);
   background: var(--white); box-shadow: 0 6px 20px var(--line);
 }
 #demo-students > #demo-notice { margin-bottom: 8px; order: -1; }
 #demo-student-list { display: grid; gap: 8px; }
 #demo-student-list button { white-space: normal; text-align: left; overflow-wrap: anywhere; }
 .masthead-actions { min-width: 0; max-width: 100%; }
-.login {
-  display: inline-flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: 6px;
-  border: 1px dashed var(--white);
-  background: var(--glass-pill);
-  color: var(--white);
-  font-weight: 400;
-  font-size: .9rem;
-}
-.login:not(:disabled):hover { background: var(--navy); }
 .login:disabled { opacity: 1; }
 
 .soon-label {
   display: inline-block;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--navy);
   color: var(--yellow);
   font-size: .76rem;
@@ -334,7 +348,7 @@ h1, h2, h3, p { margin-top: 0; }
   margin: 0;
   padding: 7px 12px;
   border: 1.5px solid var(--navy);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--pet-bubble);
   box-shadow: 3px 3px 0 var(--navy);
   color: var(--navy);
@@ -363,7 +377,7 @@ h1, h2, h3, p { margin-top: 0; }
 }
 
 /* 펫은 누르는 버튼이다. 크기를 고정해 그림이 늦게 와도 말풍선과 입력창이 밀리지 않는다. */
-.pet { flex: none; width: 104px; padding: 0; border: 0; border-radius: 14px; background: transparent; }
+.pet { flex: none; width: 104px; padding: 0; border: 0; border-radius: var(--corner); background: transparent; }
 /* 버튼 안의 그림은 스프라이트 시트가 실제로 받아졌는지 확인하는 데만 쓴다. 화면에는 아래 배경 그림이 보인다. */
 .pet img { display: none; }
 .pet-float, .pet-hop, .pet-frame { display: block; }
@@ -456,7 +470,7 @@ h1, h2, h3, p { margin-top: 0; }
   min-height: 380px;
   height: min(720px, calc(100dvh - 190px));
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--white);
 }
 /* 첫 화면에서는 소개 영역과 카드가 잘리지 않게 높이를 풀어 페이지가 스크롤되게 한다.
@@ -532,7 +546,7 @@ h1, h2, h3, p { margin-top: 0; }
   min-height: 112px;
   padding: 16px;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--white);
   color: var(--ink);
   text-align: left;
@@ -553,7 +567,7 @@ button.card:hover .card-title { text-decoration: underline; text-underline-offse
   gap: 12px;
   padding: 18px 20px 20px;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--white);
   color: var(--ink);
   word-break: keep-all;
@@ -571,7 +585,7 @@ button.card:hover .card-title { text-decoration: underline; text-underline-offse
   min-height: 44px;
   padding-inline: 14px;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--white);
   color: var(--ink);
   font-weight: 700;
@@ -596,7 +610,7 @@ button.card:hover .card-title { text-decoration: underline; text-underline-offse
    같은 이름이 한 화면에 둘 보이면 브라우저가 전환을 건너뛰므로, 누른 카드 하나와 열린 패널 하나에만 준다. */
 .card[data-morph], .feature-panel:not([hidden]) { view-transition-name: feature-morph; }
 ::view-transition-group(feature-morph) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
-::view-transition-image-pair(feature-morph) { overflow: hidden; border-radius: 20px; }
+::view-transition-image-pair(feature-morph) { overflow: hidden; border-radius: var(--corner); }
 ::view-transition-old(feature-morph), ::view-transition-new(feature-morph) { height: 100%; object-fit: none; object-position: left top; }
 ::view-transition-old(feature-morph) { animation: feature-old-out .32s linear both; }
 ::view-transition-new(feature-morph) { animation: feature-new-in .32s linear both; }
@@ -611,14 +625,14 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 
 .turn + .turn { margin-top: 25px; }
 /* 저장한 대화를 다시 열면 출처 링크와 작성자 이름이 말풍선 밖, 대화 칸 바로 아래에 붙는다. 글자 뒤에 대화 면과 같은 불투명 면을 깐다. */
-.turn > .source-link, .turn > .reply-author { margin-top: 6px; padding: 0 12px; border-radius: 8px; background: var(--relief-surface); }
+.turn > .source-link, .turn > .reply-author { margin-top: 6px; padding: 0 12px; border-radius: var(--corner); background: var(--relief-surface); }
 .turn > .reply-author { display: inline-block; color: var(--ink); }
 .question {
   width: fit-content;
   max-width: min(90%, 530px);
   margin: 0 0 17px auto;
   padding: 10px 14px;
-  border-radius: 8px 8px 2px 8px;
+  border-radius: var(--corner);
   color: var(--white);
   background: var(--navy);
   white-space: pre-wrap;
@@ -632,7 +646,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
   padding: 13px 15px;
   border: 1px solid var(--line);
   border-inline-start: 3px solid var(--blue);
-  border-radius: 4px;
+  border-radius: var(--corner);
   background: var(--paper);
 }
 
@@ -655,7 +669,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 }
 
 .reply.graduation { max-width: none; }
-.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--corner); }
 .graduation table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: .88rem; line-height: 1.5; }
 .graduation caption { padding: 10px 12px; text-align: left; font-weight: 700; color: var(--ink); }
 .graduation th, .graduation td {
@@ -681,7 +695,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
   padding: 11px 14px;
   border: 1px solid var(--line);
   border-inline-start: 3px solid var(--blue);
-  border-radius: 4px;
+  border-radius: var(--corner);
   background: var(--paper);
 }
 .biskit h4 { margin: 0 0 3px; font-size: .92rem; }
@@ -695,7 +709,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
   padding: 13px 15px;
   border: 1px solid var(--line);
   border-inline-start: 3px solid var(--blue);
-  border-radius: 4px;
+  border-radius: var(--corner);
   background: var(--paper);
   font-size: .92rem;
   line-height: 1.55;
@@ -716,7 +730,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
   margin-top: 12px;
   padding: 11px 14px;
   border: 1px dashed var(--edge);
-  border-radius: 4px;
+  border-radius: var(--corner);
   font-size: .88rem;
   line-height: 1.5;
 }
@@ -733,7 +747,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
   display: inline-block;
   padding: 1px 8px;
   border: 1px solid;
-  border-radius: 999px;
+  border-radius: var(--corner);
   font-size: .8rem;
   font-weight: 700;
   white-space: nowrap;
@@ -744,7 +758,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 .fallback, .error {
   padding: 10px 13px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--corner);
   background: var(--paper);
 }
 .error { color: var(--bad); background: var(--bad-bg); border-color: var(--bad-line); }
@@ -763,7 +777,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 
 .status { min-height: 1.6em; margin-block: 0 5px; color: var(--muted); font-size: .86rem; }
 .status:empty { min-height: 0; margin: 0; }
-.status:not(:empty) { border-radius: 8px; background: var(--relief-surface); }
+.status:not(:empty) { border-radius: var(--corner); background: var(--relief-surface); }
 .composer { border-top: 1px solid var(--line); padding-block: 15px 18px; }
 .composer-row { display: flex; gap: 9px; align-items: end; }
 .attach-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px; }
@@ -788,7 +802,7 @@ textarea {
   padding: 10px;
   resize: vertical;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: var(--corner);
   /* 글을 적는 칸은 어디서나 오목한 우물이다. 오목 그림자만으로는 경계가 되지 않아 선을 그대로 둔다. */
   background: var(--well);
   color: var(--ink);
@@ -825,8 +839,6 @@ textarea:hover { border-color: var(--link-ink); }
   .demo-account { flex: 0 1 auto; }
   #demo-identity { gap: 4px; }
   #demo-label { font-size: .8rem; }
-  #demo-logout, .masthead-actions > .reset { padding-inline: 6px; font-size: .8rem; flex: none; }
-  .login { padding-inline: 10px; font-size: .82rem; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-block: 12px; }
   /* 펫 줄은 대화 영역 안에 있어 영역 높이를 늘리지 않는다. 대화 내용 칸이 그 줄 높이만큼 줄어든다. */
   .chat { height: auto; min-height: max(350px, calc(100dvh - 180px - var(--techmo-dock-height))); }
@@ -868,11 +880,11 @@ body { background: var(--navy); isolation: isolate; }
    대화 목록 서랍(11)·가림막(10)과 답변 도착 알림(12)보다는 위라서, 아래 규칙이 그 둘이 떠 있는 동안 캡션을 숨긴다. */
 .campus-caption { position: fixed; left: 28px; bottom: 22px; z-index: 21; display: flex; align-items: center; gap: 12px; pointer-events: none; color: var(--white); text-shadow: 0 2px 18px var(--shadow-text); font-size: .82rem; }
 /* 사진 이름은 화면 아래쪽에 있고, 라이트의 아래쪽 막은 밝다. 흰 글자 뒤에 사진 위 알약과 같은 남색 반투명 받침을 깐다. */
-.campus-caption-text { padding: 6px 10px; border-radius: 8px; background: var(--glass-pill); }
+.campus-caption-text { padding: 6px 10px; border-radius: var(--corner); background: var(--glass-pill); }
 #campus-progress { display: flex; gap: 5px; margin-top: 8px; }
 /* 배경 움직임 일시정지(WCAG 2.2.2). 불투명 남색 판과 흰 선이라 어떤 사진 위에서도 버튼 경계가 보인다.
    이름은 고정이고 멈춘 상태는 aria-pressed로 알린다. 아이콘만 그 값에 따라 일시정지 ↔ 재생으로 바뀐다. */
-#campus-motion-toggle { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 1.5px solid var(--white); border-radius: 50%; background: var(--navy); color: var(--white); pointer-events: auto; text-shadow: none; }
+#campus-motion-toggle { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 1.5px solid var(--white); border-radius: var(--corner); background: var(--navy); color: var(--white); pointer-events: auto; text-shadow: none; }
 #campus-motion-toggle:hover { background: var(--blue); }
 #campus-motion-toggle:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; box-shadow: 0 0 0 6px var(--navy); }
 .motion-icon { width: 18px; height: 18px; fill: currentColor; }
@@ -913,30 +925,30 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 .title-lettering img { display: block; width: 100%; height: auto; transform: translateX(calc(var(--lettering-inset, 0) * -100%)); }
 .title-fallback span { display: block; padding-left: 0; }
 .title-lettering:not([hidden]) + .title-fallback { display: none; }
-.title-fallback { width: fit-content; max-width: 100%; padding: 4px 16px; border-radius: 14px; background: var(--glass-pill); }
+.title-fallback { width: fit-content; max-width: 100%; padding: 4px 16px; border-radius: var(--corner); background: var(--glass-pill); }
 /* 소개 문구와 인사말은 본문 크기라 사진 위 막만으로는 흰 사진 가정에서 4.5:1이 안 나온다(.88 흰 글자 약 2.9:1).
    사진 이름처럼 남색 반투명 받침을 깔고 글자는 불투명 흰색으로 쓴다. 대체 제목(h1·h2)도 아래 규칙에서 같은 받침을 쓴다. */
-.intro-description { width: fit-content; max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--glass-pill); font-size: 17px; line-height: 1.7; color: var(--white); word-break: keep-all; }
-.login-card { position: relative; min-width: 0; margin-top: 61px; padding: 24px 32px; border-radius: 28px; color: var(--ink); background: var(--relief-surface); border: 1px solid var(--plate-edge); box-shadow: var(--plate), 0 30px 80px var(--shadow-card); animation: login-rise .8s ease-out; }
+.intro-description { width: fit-content; max-width: 100%; padding: 8px 12px; border-radius: var(--corner); background: var(--glass-pill); font-size: 17px; line-height: 1.7; color: var(--white); word-break: keep-all; }
+.login-card { position: relative; min-width: 0; margin-top: 61px; padding: 24px 32px; border-radius: var(--corner); color: var(--ink); background: var(--relief-surface); border: 1px solid var(--plate-edge); box-shadow: var(--plate), 0 30px 80px var(--shadow-card); animation: login-rise .8s ease-out; }
 @keyframes login-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
 .login-brand img { display: block; width: auto; height: 30px; max-width: 100%; }
 .login-card h2 { margin: 14px 0 7px; font-size: 22px; }
 .login-help { margin: 0 0 12px; color: var(--muted); font-size: .86rem; line-height: 1.5; }
 #login-form { display: grid; gap: 4px; }
 #login-form label { font-size: .85rem; font-weight: 700; }
-#login-form input { min-width: 0; width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid var(--input-edge); border-radius: 10px; background: var(--well); color: var(--ink); font: inherit; box-shadow: var(--deboss); }
+#login-form input { min-width: 0; width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid var(--input-edge); border-radius: var(--corner); background: var(--well); color: var(--ink); font: inherit; box-shadow: var(--deboss); }
 #login-form input:focus { border-color: var(--link-ink); }
-.login-safety { margin: 4px 0; padding: 8px 10px; border: 1px solid var(--safety-edge); border-radius: 10px; background: var(--safety-bg); color: var(--safety-ink); font-size: .76rem; line-height: 1.5; }
-.login-submit { width: 100%; min-height: 48px; border: 0; border-radius: 10px; background: linear-gradient(135deg,var(--control-start),var(--control-end)); color: var(--white); font-weight: 700; box-shadow: var(--emboss-low); }
+.login-safety { margin: 4px 0; padding: 8px 10px; border: 1px solid var(--safety-edge); border-radius: var(--corner); background: var(--safety-bg); color: var(--safety-ink); font-size: .76rem; line-height: 1.5; }
+.login-submit { width: 100%; min-height: 48px; border: 0; border-radius: var(--corner); background: linear-gradient(135deg,var(--control-start),var(--control-end)); color: var(--white); font-weight: 700; box-shadow: var(--emboss-low); }
 #login-error { min-height: 20px; margin: 0; color: var(--bad); font-size: .8rem; line-height: 1.5; }
 #demo-students { position: static; display: block; width: auto; max-height: none; overflow: visible; margin-top: 8px; padding: 12px 0 0; border: 0; border-top: 1px dashed var(--edge); border-radius: 0; background: transparent; box-shadow: none; }
 #demo-student-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
-#demo-student-list button { min-width: 0; min-height: 56px; padding: 8px 5px; border: 1px solid transparent; border-radius: 10px; background: var(--relief-surface); color: var(--account-copy); text-align: center; box-shadow: var(--emboss-low); }
+#demo-student-list button { min-width: 0; min-height: 56px; padding: 8px 5px; border: 1px solid transparent; border-radius: var(--corner); background: var(--relief-surface); color: var(--account-copy); text-align: center; box-shadow: var(--emboss-low); }
 #demo-student-list strong { display: block; color: var(--link-ink); font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
 #demo-student-list button span { display: block; margin-top: 5px; font-size: .67rem; line-height: 1.4; }
 .browse-main { display: block; min-height: 44px; margin: 10px auto -8px; padding: 8px; border: 0; background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .login-pet { position: absolute; right: -30px; top: -92px; display: flex; align-items: center; gap: 10px; }
-#login-pet-line { max-width: 225px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--relief-surface); color: var(--ink); font-size: .82rem; line-height: 1.5; box-shadow: var(--plate); }
+#login-pet-line { max-width: 225px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); font-size: .82rem; line-height: 1.5; box-shadow: var(--plate); }
 .login-techmo { display: block; width: 112px; flex: none; animation: login-float 3.6s ease-in-out infinite; }
 .login-techmo img { display: none; }
 .login-pet[data-pose="quiet"] .pet-frame { background-position: 25% 0; }
@@ -949,7 +961,7 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 .main-welcome p { font-size: 17px; line-height: 1.6; }
 #main-screen { min-height: 100dvh; display: flex; flex-direction: column; }
 #main-screen > .masthead, #main-screen > .main-welcome { flex: none; }
-.layout { flex: 1; width: 100%; margin: -96px auto 0; padding: 0 max(24px,calc((100% - 1120px)/2)); grid-template-columns: minmax(0,1fr); gap: 0; border-radius: 0; background: var(--relief-surface); border: 0; box-shadow: none; }
+.layout { flex: 1; width: 100%; margin: -96px auto 0; padding: 0 max(24px,calc((100% - 1120px)/2)); grid-template-columns: minmax(0,1fr); gap: 0; border-radius: 0; background: transparent; border: 0; box-shadow: none; }
 .chat, .chat:has(> .transcript > .empty) { height: auto; min-height: 380px; border: 0; border-radius: 0; background: transparent; }
 .composer { order: -1; margin-top: -62px; padding: 0; border: 0; background: transparent; color: var(--ink); }
 .composer textarea { border-width: 1.5px; }
@@ -958,10 +970,14 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 .transcript { padding: 28px 0; overflow: visible; }
 .cards { gap: 16px; }
 /* 기능 카드·패널·답변 말풍선은 큰 판과 같은 면에서 솟은 볼록이다. 선은 투명으로 남겨 크기를 지키고, 강제 색상 모드에서는 그 선이 경계가 된다. */
-.card { border: 1px solid transparent; border-radius: 20px; padding: 22px; min-height: 140px; background: var(--relief-surface); box-shadow: var(--emboss); }
-.feature-panel { border: 1px solid transparent; border-radius: 20px; background: var(--relief-surface); box-shadow: var(--emboss); }
-.reply { padding: 18px; border-radius: 18px; background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss); }
+.card { border: 1px solid transparent; border-radius: var(--corner); padding: 22px; min-height: 140px; background: var(--relief-surface); box-shadow: var(--emboss); }
+.feature-panel { border: 1px solid transparent; border-radius: var(--corner); background: var(--relief-surface); box-shadow: var(--emboss); }
+.reply { padding: 18px; border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss); }
 .graduation table { background: transparent; }
+/* 카드 위 끝의 파란 얇은 평행사변형(저장소 소유자 요청, 2026-12-21). 꾸밈이라 누를 수 없고 읽기 도구에 들리지 않는다.
+   왼쪽 끝은 카드 아이콘의 왼쪽 끝(카드 안쪽 여백)과 맞춘다. */
+.card { position: relative; }
+.card::before { content: ""; position: absolute; top: 0; left: 22px; width: 54px; height: 6px; background: var(--card-mark); transform: skewX(-32deg); pointer-events: none; }
 button.card { transform: translateY(0); transition: transform .18s ease-out, background-color .18s ease-out, border-color .18s ease-out; }
 button.card:hover:not([data-restored]) { border-color: var(--focus-ink); background: var(--tint); transform: translateY(-4px); }
 .site-footer { flex: none; width: 100%; margin: 0; padding: 12px 24px 30px; }
@@ -981,6 +997,9 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   .composer { padding: 0; }
   .transcript { padding: 22px 0; }
   .card { padding: 14px; min-height: 124px; }
+  .card::before { left: 14px; }
+  /* 이 폭에서는 유리 판과 카드 사이가 좁아(옆 12px, 위 28px) 44px 컷이 첫 줄 오른쪽 카드의 모서리에 닿는다. 닿지 않는 28px로 줄인다. */
+  .layout { --cut-plate: 28px; }
   .login-content { width: calc(100% - 32px); padding-top: 36px; padding-bottom: 80px; }
   .login-intro h1 { font-size: 34px; }
   .login-card { padding: 26px 22px 22px; }
@@ -996,12 +1015,12 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 #login-form label { color: var(--label-ink); }
 #login-form input::placeholder { color: var(--input-placeholder); opacity: 1; }
 /* 학교 파랑 채움 버튼도 면에서 솟은 볼록이다. */
-.login-submit, .primary, .cta { border: 1px solid var(--control-edge); border-radius: 12px; box-shadow: var(--emboss-low); color: var(--white); }
+.login-submit, .primary, .cta { border: 1px solid var(--control-edge); border-radius: var(--corner); box-shadow: var(--emboss-low); color: var(--white); }
 .login-safety::before { content: "!"; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; border-radius: 50%; background: var(--yellow); color: var(--safety-symbol); font-weight: 800; }
 #demo-student-list strong { color: var(--link-ink); }
 #demo-student-list button:hover { background: var(--tint); border-color: var(--focus-ink); }
 .browse-main { color: var(--browse-ink); }
-.check, .panel-close { border-color: transparent; border-radius: 12px; background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss-low); }
+.check, .panel-close { border-color: transparent; border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss-low); }
 .check:not(:disabled):hover, .panel-close:hover { background: var(--feature-hover); border-color: var(--focus-ink); color: var(--ink); }
 .cta, .cta:hover { background: linear-gradient(135deg,var(--control-start),var(--control-end)); border-color: var(--control-edge); color: var(--white); }
 .card-title, .panel-title { color: var(--ink); }
@@ -1017,7 +1036,7 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .reply, .question, .evidence, .biskit .program, .poster-result, .reading, .fallback { color: var(--ink); border-color: var(--line); }
 /* 답변 말풍선은 볼록, 질문 말풍선은 옅은 색을 깐 오목이다. 답변 안의 근거 상자는 같은 면을 파낸 오목이고 얇은 선을 그대로 둔다. */
 .question { background: var(--tint); box-shadow: var(--deboss); }
-.evidence, .biskit .program, .poster-result, .reading, .fallback { border-radius: 10px; background: var(--relief-surface); box-shadow: var(--deboss); }
+.evidence, .biskit .program, .poster-result, .reading, .fallback { border-radius: var(--corner); background: var(--relief-surface); box-shadow: var(--deboss); }
 .evidence h3, .text-answer h3, .evidence .source-link, .graduation .source-link, .poster-result .source-link { color: var(--link-ink); }
 .graduation caption, .biskit h3, .poster-result h3, .reading h3 { color: var(--ink); }
 .graduation th, .graduation td { border-color: var(--content-line); }
@@ -1051,16 +1070,16 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .quicklink-track { display: flex; gap: 10px; margin: 0; padding: 6px 6px 18px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 6px; scrollbar-width: none; }
 .quicklink-track::-webkit-scrollbar { display: none; }
 .quicklink-item { flex: none; scroll-snap-align: start; }
-.quicklink-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 200px; height: 100%; min-height: 78px; padding: 12px; border: 1px solid var(--control-line); border-radius: 14px; background: var(--relief-surface); color: var(--ink); text-align: left; text-decoration: none; box-shadow: var(--plate); }
+.quicklink-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 200px; height: 100%; min-height: 78px; padding: 12px; border: 1px solid var(--control-line); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); text-align: left; text-decoration: none; box-shadow: var(--plate); }
 .quicklink-card:hover { border-color: var(--focus-ink); background: var(--tint); }
 .quicklink-icon { width: 24px; height: 24px; color: var(--link-ink); stroke-width: 1.6; }
 .quicklink-text { display: grid; gap: 3px; min-width: 0; }
 .quicklink-name { color: var(--ink); font-size: .86rem; font-weight: 700; line-height: 1.35; word-break: keep-all; }
 .quicklink-desc { color: var(--muted); font-size: .76rem; line-height: 1.4; word-break: keep-all; }
-.quicklink-badge { justify-self: start; margin-top: 3px; padding: 1px 7px; border: 1px solid var(--safety-edge); border-radius: 999px; color: var(--safety-ink); font-size: .68rem; font-weight: 700; }
+.quicklink-badge { justify-self: start; margin-top: 3px; padding: 1px 7px; border: 1px solid var(--safety-edge); border-radius: var(--corner); color: var(--safety-ink); font-size: .68rem; font-weight: 700; }
 .quicklink-card .external-link-icon { margin-top: 3px; color: var(--muted); }
 /* ‹ › 버튼은 좁은 화면에서도 누름 영역 44px를 지킨다. 아래 바깥 여백 12px는 카드 줄의 아래 안쪽 여백이 늘어난 만큼 버튼을 카드 가운데 높이로 올린다. */
-.quicklink-nav { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; margin-bottom: 12px; border: 1px solid var(--white); border-radius: 50%; background: var(--glass-pill); color: var(--white); }
+.quicklink-nav { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; margin-bottom: 12px; border: 1px solid var(--white); border-radius: var(--corner); background: var(--glass-pill); color: var(--white); }
 .quicklink-nav:hover { background: var(--navy); }
 /* 더 넘길 곳이 없는 버튼은 화살표와 테두리만 흐리게 한다. 버튼 전체를 흐리게 하면 초점 고리까지 옅어져 3:1 아래로 내려간다. */
 .quicklink-nav[aria-disabled="true"], .quicklink-nav[aria-disabled="true"]:hover { border-color: var(--glass-edge); background: var(--glass-pill); cursor: default; }
@@ -1094,8 +1113,29 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .reading textarea { background: var(--well); color: var(--ink); }
 .reading textarea::placeholder { color: var(--muted); }
 
-/* 큰 판은 위 끝부터 불투명한 음양각 면이다. 사진을 흐리는 층(backdrop-filter)은 어디에도 쓰지 않아, 흐림을 지원하지 않는 브라우저에서도 같은 모양이다. */
+/* 큰 판은 뒤의 캠퍼스 사진이 비치는 유리 면이다(저장소 소유자 요청, 2026-12-20: 불투명 면이 배경을 다 덮으면 배경을 움직이는 뜻이 없다).
+   유리는 판 자신이 아니라 판 뒤에 깐 층(::before)이 그린다. 흐림(backdrop-filter)을 판에 직접 주면 판 안의 고정 위치 요소(지난 대화 서랍과 손잡이)가
+   화면이 아니라 판을 기준으로 놓이기 때문이다. 유리 층은 내용 폭보다 양옆으로 28px 넓고 오른쪽 위 귀를 사선으로 잘랐다(--cut-plate). 그 바깥과 잘린 귀에는 사진이 그대로 보인다.
+   판 위의 입력 줄·카드·말풍선은 불투명한 음양각 면 그대로라 글자 대비는 사진과 상관없다. */
 .layout { position: relative; }
+.layout::before {
+  content: ""; position: absolute; inset: 0 max(0px, calc(max(var(--pet-reserve), (100% - 1080px) / 2) - 28px)); z-index: -1;
+  background: var(--glass-plate); box-shadow: inset 0 1px 0 var(--glass-edge);
+  clip-path: polygon(0 0, calc(100% - var(--cut-plate)) 0, 100% var(--cut-plate), 100% 100%, 0 100%);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); pointer-events: none;
+}
+/* 유리 판의 대체. 흐림(backdrop-filter)을 쓸 수 없는 브라우저와 투명도 줄이기를 켠 기기에서는 사진이 글 뒤에서 선명하게 비치지 않도록
+   거의 불투명한 면으로 바꾼다. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .layout::before { background: var(--glass-plate-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .layout::before { background: var(--glass-plate-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* 그래픽 가속 없이 CPU로 그리는 브라우저에서도 흐림을 끈다. 표시(<html data-render="software">)는 움직이는 배경과 지도 스크립트가
+   그리기 장치 이름을 보고 붙인다. 잰 값(가속 없는 4코어, 1920×1080): 흐림이 있으면 스크롤 초당 21장·지도 돌리기 17장,
+   흐림을 끄면 33장·32장이다. 표시가 없는 브라우저에서는 이 규칙이 아무 일도 하지 않는다. */
+html[data-render="software"] .layout::before { background: var(--glass-plate-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .primary, .primary:not(:disabled):hover { background: linear-gradient(135deg,var(--control-start),var(--control-end)); border-color: var(--control-edge); }
 /* 학번 칸의 초점도 공통 2px 실선 고리를 쓴다. 테두리와 바탕은 고리를 돕는 보조 표시다. */
 #login-form input:focus { border-color: var(--focus-ink); background: var(--surface); }
@@ -1109,22 +1149,51 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   #demo-identity { flex-wrap: nowrap; gap: 4px; }
   .demo-person { flex: 1 1 0; }
   #demo-label { font-size: .75rem; }
-  #demo-logout, .masthead-actions > .reset { min-height: 44px; padding-inline: 4px; font-size: .72rem; }
   .campus-site-links { gap: 8px 14px; }
 }
 
+/* 입력 줄은 왼쪽 위와 오른쪽 아래 귀를 사선으로 자른 면이다(--cut-row, 저장소 소유자 요청 2026-12-21).
+   - 면과 네 변의 테두리는 줄 자신이 그린다. 잘린 두 변의 테두리는 줄 위에 얹은 층(.composer::after)이 사선 띠 두 줄로 그린다.
+     줄 바탕에 그리면 줄 안 버튼의 밝은 그림자가 그 위를 덮어 사선 가운데가 지워진다(라이트 테마에서 확인).
+   - clip-path는 줄 모양이 아니라 "잘라 낸 두 귀"만 도려낸다(evenodd). 줄 밖으로 뜨는 이름표와 초점 고리는 그대로 보이고,
+     줄 안 버튼의 그림자가 잘린 귀 밖으로 번지지 않는다.
+   - 바깥 그림자는 줄 뒤의 그림자 층(.composer::before)이 그린다. 줄과 같은 격자 칸에 놓여 크기가 같고, 줄 모양의 면에 drop-shadow를 건 다음
+     줄 모양만큼 구멍을 내어 그림자만 남긴다. box-shadow는 네모만 따라가서 잘린 귀에 맞지 않는다.
+   - 두 층은 줄과 같은 격자 칸이라 줄의 테두리 상자와 크기가 같다. 줄 안에 절대 위치로 두면 테두리 굵기(1.5px)가 화면 배율에 따라
+     1px로 그려질 때 상자가 반 픽셀 어긋난다. */
 .composer-row {
   align-items: center;
   padding: 8px;
   border: 1.5px solid var(--composer-edge);
-  border-radius: 18px;
   background: var(--relief-surface);
   color: var(--composer-ink);
-  box-shadow: var(--emboss-low);
+  clip-path: polygon(evenodd, -9999px -9999px, 9999px -9999px, 9999px 9999px, -9999px 9999px, -9999px -9999px,
+    0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -9999px -9999px,
+    100% 100%, calc(100% - var(--cut-row)) 100%, 100% calc(100% - var(--cut-row)), 100% 100%);
 }
-/* 입력 줄은 불투명 음양각 면이다. 그 안의 질문 칸은 오목, 버튼은 볼록이다.
-   첫 화면에서는 줄이 큰 판 위 끝 바깥, 사진 위에 놓여 사진 위 판 그림자(--plate)를 쓴다. */
-body[data-view="home"] .composer-row { box-shadow: var(--plate), 0 8px 24px var(--shadow-panel); }
+.composer { isolation: isolate; --row-edge-a: var(--composer-edge); --row-edge-b: var(--composer-edge); --row-edge-width: 1.5px; }
+.composer::before, .composer::after, .composer-row { grid-area: 1 / 1; }
+/* 잘린 두 변의 테두리. 사선(45도)까지의 거리는 컷 × 0.7071이고, 그 안쪽으로 테두리 굵기만큼만 칠한다. 잘린 귀 쪽은 투명이라 따로 도려낼 것이 없다. */
+.composer::after {
+  content: ""; z-index: 1; pointer-events: none;
+  background-image:
+    linear-gradient(135deg, transparent calc(var(--cut-row) * .7071), var(--row-edge-a) 0 calc(var(--cut-row) * .7071 + var(--row-edge-width)), transparent 0),
+    linear-gradient(315deg, transparent calc(var(--cut-row) * .7071), var(--row-edge-b) 0 calc(var(--cut-row) * .7071 + var(--row-edge-width)), transparent 0);
+}
+.composer::before {
+  content: ""; z-index: -1; padding: 1px; pointer-events: none;
+  background:
+    linear-gradient(135deg, transparent calc(var(--cut-row) * .7071), var(--navy) 0) top / 100% 51% no-repeat content-box,
+    linear-gradient(315deg, transparent calc(var(--cut-row) * .7071), var(--navy) 0) bottom / 100% 51% no-repeat content-box;
+  filter: var(--emboss-low-cast);
+  clip-path: polygon(evenodd, -120px -120px, calc(100% + 120px) -120px, calc(100% + 120px) calc(100% + 120px), -120px calc(100% + 120px), -120px -120px,
+    var(--cut-row) 0, 100% 0, 100% calc(100% - var(--cut-row)), calc(100% - var(--cut-row)) 100%, 0 100%, 0 var(--cut-row), var(--cut-row) 0);
+}
+/* 첫 화면에서는 줄이 큰 판 위 끝 바깥, 사진 위에 놓여 사진 위 판 그림자(--plate)를 쓴다: 안쪽 모서리 빛은 줄에, 바깥 그림자는 그림자 층에 건다. */
+body[data-view="home"] .composer-row { box-shadow: var(--plate-bevel); }
+body[data-view="home"] .composer::before { filter: var(--plate-cast) drop-shadow(0 8px 24px var(--shadow-panel)); }
+/* 줄의 왼쪽 위 귀가 잘려 있어 첫 버튼의 이름표를 줄 위 끝보다 높이 띄운다(잘라 낸 귀에 이름표 모서리가 걸리지 않게). */
+.composer-row .attach-button[aria-label]::after { bottom: calc(100% + 12px); }
 .composer textarea:hover { border-color: var(--focus-ink); }
 .attach-button {
   display: inline-grid;
@@ -1134,7 +1203,7 @@ body[data-view="home"] .composer-row { box-shadow: var(--plate), 0 8px 24px var(
   min-height: 44px;
   padding: 8px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--relief-surface);
   color: var(--composer-ink);
   box-shadow: var(--emboss-low);
@@ -1143,13 +1212,13 @@ body[data-view="home"] .composer-row { box-shadow: var(--plate), 0 8px 24px var(
 .attach-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* 안내 줄도 큰 판과 같은 불투명 면을 깐다. 채팅 화면에서는 대화 면 위에 놓인다. */
 /* 좌우 안쪽 여백과 둥근 모서리만 준다. 위아래 여백은 0이라 안내문이 숨고 알림이 비면 줄 높이가 0이 되어 면이 보이지 않는다. */
-.composer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--relief-surface); color: var(--ink); }
+.composer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 6px; padding: 0 12px; border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); }
 /* 안내문은 가이드 모드를 켰을 때만 보인다(hidden 속성은 chat.js가 바꾼다). display를 적지 않아 hidden이 그대로 듣는다. */
 .composer .composer-hint { flex-basis: 100%; margin: 0; padding: 8px 0; color: var(--help-ink); font-size: .78rem; line-height: 1.6; }
 .card, .feature-panel, [data-panel-content], [data-panel-content] > .panel-action { color: var(--ink); }
 [data-panel-content] { background: transparent; }
 [data-panel-content] > .panel-action { background: var(--relief-surface); box-shadow: var(--emboss-low); }
-[data-panel-content] > .panel-action { min-height: 44px; padding: 10px 12px; border: 1px solid transparent; border-radius: 12px; }
+[data-panel-content] > .panel-action { min-height: 44px; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--corner); }
 [data-panel-content] > .panel-action:hover { background: var(--tint); color: var(--link-ink); border-color: var(--focus-ink); }
 .error, .poster-result.unconfirmed, .badge.met, .badge.short, .badge.needs-check { background: var(--relief-surface); }
 .evidence, .biskit .program, .poster-result, .fallback { border-color: var(--content-line); }
@@ -1165,10 +1234,10 @@ body[data-view="home"] .composer-row { box-shadow: var(--plate), 0 8px 24px var(
 .main-lettering img { display: block; width: auto; max-width: 100%; height: 72px; object-fit: contain; margin-inline: auto; }
 /* 대체 제목은 사진 위 막이 옅어지는 화면 높이 25% 안팎에 놓인다. 그 자리에서는 막만으로 큰 글자 3:1도 안 나와
    소개 글과 같은 남색 받침을 깐다. 받침은 막 없이 흰 사진 위에서도 흰 글자 약 4.5:1이다. */
-.main-title-fallback { display: inline-block; max-width: 100%; padding: 2px 14px; border-radius: 12px; background: var(--glass-pill); color: var(--white); }
+.main-title-fallback { display: inline-block; max-width: 100%; padding: 2px 14px; border-radius: var(--corner); background: var(--glass-pill); color: var(--white); }
 .main-title-fallback em { color: var(--white); font-style: normal; text-decoration: underline .12em var(--yellow); text-underline-offset: .16em; }
 .main-lettering:not([hidden]) + .main-title-fallback { display: none; }
-.main-welcome #main-greeting { width: fit-content; max-width: 100%; margin: 0 auto; padding: 6px 12px; border-radius: 10px; background: var(--glass-pill); color: var(--white); font-size: 16px; line-height: 1.6; }
+.main-welcome #main-greeting { width: fit-content; max-width: 100%; margin: 0 auto; padding: 6px 12px; border-radius: var(--corner); background: var(--glass-pill); color: var(--white); font-size: 16px; line-height: 1.6; }
 .main-welcome #main-greeting:empty { display: none; }
 /* 입력창을 위로 당기는 96px + 62px를 상쇄하고 인사말 아래 12px를 확보한다. */
 .main-welcome:has(#main-greeting:not(:empty)) { padding-bottom: 170px; }
@@ -1182,7 +1251,7 @@ body[data-view="home"] .composer-row { box-shadow: var(--plate), 0 8px 24px var(
 .ai-notice { display: block; margin-block: 8px; color: var(--muted); }
 /* 관련 공지: 답 글 아래, 근거 상자 위에 놓이는 학교 공지 목록. 근거 상자와 같은 오목한 면이지만 왼쪽 파란 띠는 없다
    (답의 근거가 아니다). 저장한 대화를 다시 열면 말풍선 밖에 놓이므로 불투명 면을 직접 깐다. */
-.related-notices { max-width: 670px; margin-top: 12px; padding: 12px 15px 6px; border: 1px solid var(--content-line); border-radius: 10px; background: var(--relief-surface); box-shadow: var(--deboss); color: var(--ink); }
+.related-notices { max-width: 670px; margin-top: 12px; padding: 12px 15px 6px; border: 1px solid var(--content-line); border-radius: var(--corner); background: var(--relief-surface); box-shadow: var(--deboss); color: var(--ink); }
 .related-notices h3 { margin: 0 0 2px; color: var(--link-ink); font-size: .81rem; }
 .related-notices ul { margin: 0; padding: 0; list-style: none; }
 .related-notices li { padding-block: 2px 8px; }
@@ -1192,7 +1261,7 @@ body[data-view="home"] .composer-row { box-shadow: var(--plate), 0 8px 24px var(
 .related-notices .notice-facts { display: flex; flex-wrap: wrap; column-gap: 0; margin: 0; color: var(--muted); font-size: .83rem; line-height: 1.5; }
 .related-notices .notice-facts > * + *::before { content: "·"; margin-inline: 6px; }
 /* 이어 묻는 질문을 서버가 어떻게 이해했는지 답 바로 위에 적는 한 줄. 대화 면 밖에 놓이므로 불투명 면을 깐다. */
-.understood { display: block; width: fit-content; max-width: min(100%, 670px); margin: 0 0 6px; padding: 5px 12px; border-radius: 8px; background: var(--relief-surface); color: var(--muted); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.understood { display: block; width: fit-content; max-width: min(100%, 670px); margin: 0 0 6px; padding: 5px 12px; border-radius: var(--corner); background: var(--relief-surface); color: var(--muted); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .layout { view-transition-name: chat-surface; }
 /* 화면 판은 위치와 투명도로 겹쳐 전환한다. 입력창은 같은 이름으로 시작·도착 위치를 잇는다. */
 ::view-transition-group(chat-composer) { animation-duration: .35s; animation-timing-function: ease-in-out; }
@@ -1212,8 +1281,22 @@ body[data-view="chat"] .layout { position: fixed; inset: var(--chat-header-heigh
 body[data-view="chat"] .chat { justify-self: center; width: min(760px, 100%); height: 100%; min-height: 0; overflow: hidden; }
 /* 채팅 화면에서는 큰 판 대신 대화 영역이 사진 위에 선 음양각 판이 되어 화면 가운데에 선다. 판(.layout)은 비워 둘레로 사진이 보인다.
    지난 대화 목록은 이 줄에 나란히 서지 않고 화면 왼쪽 끝의 서랍이다(아래 「지난 대화 서랍」). */
-body[data-view="chat"] .layout { background: transparent; }
-body[data-view="chat"] .chat { border-radius: 16px; background: var(--relief-surface); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); }
+/* 채팅 화면의 유리 층은 대화 판(.chat) 안이 아니라 판 뒤에 같은 크기로 선다. 대화 판은 둥근 모서리로 넘친 내용을 자르는 상자라,
+   그 안에 둔 흐림 층은 판 뒤의 사진을 읽지 못한다(Chromium). 그래서 큰 판의 유리 층(.layout::before)을 대화 판과 같은 격자 칸에 놓는다.
+   폭 규칙(min(760px, 100%))은 대화 판과 같게 유지한다. */
+body[data-view="chat"] .layout::before, body[data-view="chat"] .chat { grid-area: 1 / 1; }
+body[data-view="chat"] .layout::before { position: static; inset: auto; z-index: auto; justify-self: center; width: min(760px, 100%); height: 100%; box-shadow: none; clip-path: polygon(0 0, calc(100% - var(--cut-panel)) 0, 100% var(--cut-panel), 100% 100%, 0 100%); }
+/* 대화 판도 오른쪽 위 귀를 자른다(--cut-panel). 대화 영역은 같은 모양으로 넘친 내용을 자르고 판의 안쪽 모서리 빛(--plate-bevel)만 쓴다.
+   판의 바깥 그림자는 판 뒤의 그림자 층(.layout::after)이 그린다. 이 층은 판과 같은 모양의 면에 drop-shadow를 건 다음
+   판 모양만큼 구멍을 내어(clip-path의 evenodd) 그림자만 남긴다. 그래서 유리 밑이 어두워지지 않는다. 면은 구멍보다 1px 안쪽에 그린다. */
+body[data-view="chat"] .chat { position: relative; background: transparent; box-shadow: var(--plate-bevel); clip-path: polygon(0 0, calc(100% - var(--cut-panel)) 0, 100% var(--cut-panel), 100% 100%, 0 100%); }
+body[data-view="chat"] .layout::after {
+  content: ""; grid-area: 1 / 1; z-index: -1; justify-self: center; width: min(760px, 100%); height: 100%; padding: 1px; pointer-events: none;
+  background: linear-gradient(225deg, transparent calc(var(--cut-panel) * .7071), var(--navy) 0) content-box;
+  filter: var(--plate-cast) drop-shadow(0 18px 40px var(--shadow-panel));
+  clip-path: polygon(evenodd, -120px -120px, calc(100% + 120px) -120px, calc(100% + 120px) calc(100% + 120px), -120px calc(100% + 120px), -120px -120px,
+    0 0, calc(100% - var(--cut-panel)) 0, 100% var(--cut-panel), 100% 100%, 0 100%, 0 0);
+}
 /* 대화 칸은 스크롤 상자라 넘친 그림자를 자른다. 말풍선의 볼록 그림자가 닿는 20px만큼 안쪽 여백을 둔다. */
 body[data-view="chat"] .transcript { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px; overflow-anchor: none; }
 body[data-view="chat"] .composer { order: 1; flex: none; margin: 0; padding: 10px 12px 0; }
@@ -1227,35 +1310,32 @@ body[data-view="chat"] .composer textarea { height: 44px; min-height: 44px; max-
 @media (pointer: coarse) {
   .layout { --drawer-handle-width: 24px; --drawer-handle-height: 132px; }
 }
-#conversation-sidebar { position: fixed; left: 0; top: calc(var(--chat-header-height) + 19px); bottom: 16px; z-index: 11; width: 300px; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--content-line); border-left: 0; border-radius: 0 16px 16px 0; background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel);
-  transform: translateX(calc(var(--drawer-handle-width) - 100%)); clip-path: inset(calc(50% - var(--drawer-handle-height) / 2) 0 calc(50% - var(--drawer-handle-height) / 2) calc(100% - var(--drawer-handle-width)) round 0 12px 12px 0); transition: transform .36s cubic-bezier(.2, .8, .2, 1), clip-path .36s cubic-bezier(.2, .8, .2, 1); }
-body[data-conversation-drawer="open"] #conversation-sidebar { transform: translateX(0); clip-path: inset(-60px -60px -60px 0 round 0 16px 16px 0); }
+#conversation-sidebar { position: fixed; left: 0; top: calc(var(--chat-header-height) + 19px); bottom: 16px; z-index: 11; width: 300px; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--content-line); border-left: 0; border-radius: 0 var(--corner) var(--corner) 0; background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel);
+  transform: translateX(calc(var(--drawer-handle-width) - 100%)); clip-path: inset(calc(50% - var(--drawer-handle-height) / 2) 0 calc(50% - var(--drawer-handle-height) / 2) calc(100% - var(--drawer-handle-width)) round 0 var(--corner) var(--corner) 0); transition: transform .36s cubic-bezier(.2, .8, .2, 1), clip-path .36s cubic-bezier(.2, .8, .2, 1); }
+body[data-conversation-drawer="open"] #conversation-sidebar { transform: translateX(0); clip-path: inset(-60px -60px -60px 0 round 0 var(--corner) var(--corner) 0); }
 /* 닫힌 동안 목록의 글과 버튼은 옅게 감춰, 손잡이에는 판의 면만 보인다. */
 #conversation-sidebar > * { transition: opacity .2s ease; }
 body:not([data-conversation-drawer="open"]) #conversation-sidebar > * { opacity: 0; }
 /* 손잡이. 닫힌 서랍의 보이는 자리 위에 놓인 버튼이다. 머리글 띠 위 버튼과 같은 남색 면·흰 화살표라 밝은 판 위에서도 사진 위에서도 보인다.
    ::before가 화면 왼쪽 끝 전체(폭 10px)를 마우스를 올리는 자리로 넓힌다. 서랍이 열리면 옅어지며 사라지고 그 자리에서 판이 넓어진다. */
-.conversation-edge { position: fixed; left: 0; top: calc((100dvh + var(--chat-header-height) + 3px) / 2 - var(--drawer-handle-height) / 2); z-index: 12; display: grid; place-items: center; width: var(--drawer-handle-width); height: var(--drawer-handle-height); min-width: 0; min-height: 0; padding: 0; border: 1px solid var(--drawing-line); border-left: 0; border-radius: 0 12px 12px 0; background: var(--navy); color: var(--white); cursor: pointer; transition: opacity .2s ease, width .2s ease; }
+.conversation-edge { position: fixed; left: 0; top: calc((100dvh + var(--chat-header-height) + 3px) / 2 - var(--drawer-handle-height) / 2); z-index: 12; display: grid; place-items: center; width: var(--drawer-handle-width); height: var(--drawer-handle-height); min-width: 0; min-height: 0; padding: 0; border: 1px solid var(--drawing-line); border-left: 0; border-radius: 0 var(--corner) var(--corner) 0; background: var(--navy); color: var(--white); cursor: pointer; transition: opacity .2s ease, width .2s ease; }
 .conversation-edge::before { content: ""; position: fixed; left: 0; top: calc(var(--chat-header-height) + 3px); bottom: 0; width: 10px; }
 .conversation-edge:hover, .conversation-edge:focus-visible { width: calc(var(--drawer-handle-width) + 4px); }
 .conversation-edge:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 body[data-conversation-drawer="open"] .conversation-edge { opacity: 0; pointer-events: none; }
-#conversation-sidebar button, #conversation-toggle, #home-button, #conversation-toast button { border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink); min-width: 44px; min-height: 44px; padding: 8px 10px; }
-#conversation-sidebar button:hover, #conversation-toggle:hover, #home-button:hover, #conversation-toast button:hover { background: var(--feature-hover); }
-/* 대화 목록·홈 버튼은 머리글 띠 안에 있어 .reset과 같은 띠 위 버튼 모양을 쓴다. */
-#conversation-toggle, #home-button { border-color: var(--white); background: var(--glass-pill); color: var(--white); }
-#conversation-toggle:hover, #home-button:hover { background: var(--navy); }
+#conversation-sidebar button, #conversation-toast button { border: 1px solid transparent; border-radius: var(--corner); background: transparent; color: var(--ink); min-width: 44px; min-height: 44px; padding: 8px 10px; }
+#conversation-sidebar button:hover, #conversation-toast button:hover { background: var(--feature-hover); }
 /* 목록 판 위의 버튼과 대화 항목은 볼록, 지금 보는 대화는 옅은 색을 깐 오목이다. 안내 글과 링크 묶음은 판과 같은 면에 놓인다. */
 #conversation-sidebar > button, #conversation-sidebar .conversation-archive-toggle, .conversation-item, .conversation-note, .campus-site-links--compact, #conversation-toast button { background: var(--relief-surface); }
 #conversation-sidebar > button, .conversation-item, #conversation-toast button { box-shadow: var(--emboss-low); }
 #conversation-sidebar button:hover, #conversation-toast button:hover { border-color: var(--focus-ink); background: var(--tint); }
 #conversation-sidebar .conversation-item button { background: transparent; }
 #conversation-sidebar .conversation-item button:hover { background: var(--feature-hover); }
-.conversation-note, .campus-site-links--compact { padding: 6px 8px; border-radius: 8px; }
+.conversation-note, .campus-site-links--compact { padding: 6px 8px; border-radius: var(--corner); }
 #new-conversation { width: 100%; font-weight: 700; }
 /* 목록은 스크롤 상자라 넘친 그림자와 초점 고리를 자른다. 안쪽 여백 10px를 두고 같은 만큼 바깥 여백을 당겨 항목 폭은 위 버튼과 맞춘다. */
 #conversation-list { flex: 1; min-height: 0; margin: 0 -10px; padding: 10px; overflow-y: auto; list-style: none; }
-.conversation-item { position: relative; display: flex; min-width: 0; border-inline-start: 3px solid transparent; border-radius: 12px; }
+.conversation-item { position: relative; display: flex; min-width: 0; border-inline-start: 3px solid transparent; border-radius: var(--corner); }
 .conversation-item + .conversation-item { margin-top: 10px; }
 .conversation-item[aria-current="true"], .conversation-item:has(.conversation-open[aria-current="true"]) { border-inline-start-color: var(--current-mark); background: var(--tint); box-shadow: var(--deboss); }
 #conversation-sidebar .conversation-open { flex: 1; min-width: 0; border: 0; text-align: left; }
@@ -1274,14 +1354,14 @@ body[data-conversation-drawer="open"] .conversation-edge { opacity: 0; pointer-e
 .conversation-archive-toggle::before { content: ""; flex: none; width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 7px; border-color: transparent transparent transparent currentColor; }
 .conversation-archive-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
 .conversation-archive-list { margin: 4px 0 0; padding: 0; list-style: none; }
-#conversation-toggle svg, #conversation-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#conversation-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .conversation-note { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.5; }
 /* 현재 대화 선과 읽지 않은 점은 밝은 면 위에서도 3:1을 넘는 색을 쓴다(--current-mark, 코랄 점의 남색 테두리). */
 .conversation-unread { display: inline-block; flex: none; width: 8px; height: 8px; border: 1.5px solid var(--unread-ring); border-radius: 50%; background: var(--coral); align-self: center; }
 .conversation-pending { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--content-line); border-top-color: var(--current-mark); border-radius: 50%; animation: conversation-wait .8s linear infinite; }
 @keyframes conversation-wait { to { transform: rotate(360deg); } }
 #conversation-close { display: none; }
-#conversation-toast { position: fixed; top: 92px; right: 24px; z-index: 12; display: flex; gap: 8px; width: min(390px, calc(100% - 24px)); padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 10px 30px var(--shadow-panel); }
+#conversation-toast { position: fixed; top: 92px; right: 24px; z-index: 12; display: flex; gap: 8px; width: min(390px, calc(100% - 24px)); padding: 12px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 10px 30px var(--shadow-panel); }
 #conversation-toast-open { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
 #conversation-toast-close { flex: none; }
 @media (min-width: 961px) {
@@ -1297,7 +1377,7 @@ body[data-conversation-drawer="open"] .conversation-edge { opacity: 0; pointer-e
 }
 @media (max-width: 960px) {
   body[data-view="chat"] .layout { grid-template-columns: minmax(0, 1fr); bottom: var(--techmo-dock-height); }
-  body[data-view="chat"] .pet-dock { position: fixed; inset: auto 12px 0; height: var(--techmo-dock-height); padding: 6px 12px; border-top-color: var(--content-line); border-radius: 16px 16px 0 0; background: var(--relief-surface); box-shadow: var(--plate); }
+  body[data-view="chat"] .pet-dock { position: fixed; inset: auto 12px 0; height: var(--techmo-dock-height); padding: 6px 12px; border-top-color: var(--content-line); border-radius: var(--corner) var(--corner) 0 0; background: var(--relief-surface); box-shadow: var(--plate); }
   /* 첫 화면의 테크모 줄은 큰 판과 바닥 띠 사이에 놓이고 줄 자체는 투명이다. 두 이웃이 불투명이라 그 틈으로 사진이 띠처럼 보였다.
      테크모를 옮겨 놓지 않은 동안에는 큰 판을 줄 높이만큼 아래로 늘려 줄 밑에 같은 면을 깐다. 줄의 위 선도 같은 면 위라 감춘다. */
   body[data-view="home"]:has(.pet-dock:not([data-placed="true"])) .layout { margin-bottom: calc(-1 * var(--techmo-dock-height)); padding-bottom: var(--techmo-dock-height); }
@@ -1320,8 +1400,8 @@ body[data-conversation-drawer="open"] .conversation-edge { opacity: 0; pointer-e
   body[data-screen="main"][data-view="chat"] .brand { flex: none; }
   body[data-screen="main"][data-view="chat"] .brand-logo { padding: 0; }
   body[data-screen="main"][data-view="chat"] .brand-logo img { width: auto; height: 22px; min-height: 22px; }
-  body[data-view="chat"] #home-button, body[data-view="chat"] #conversation-toggle { flex: none; min-width: 44px; min-height: 44px; padding-inline: 4px; font-size: .72rem; }
-  body[data-view="chat"] .composer { padding-inline: 8px; }
+  /* 좁은 채팅 화면은 줄의 안쪽 여백이 5px라 16px 컷이 첫 버튼과 보내기 버튼의 귀에 닿는다. 닿지 않는 11px로 줄인다. */
+  body[data-view="chat"] .composer { padding-inline: 8px; --cut-row: 8px; }
   body[data-view="chat"] .transcript { padding-inline: 14px; }
   body[data-view="chat"] .composer-row { gap: 5px; padding: 5px; }
   body[data-view="chat"] .primary { padding-inline: 8px; }
@@ -1402,7 +1482,7 @@ body[data-techmo-dragging="true"] { user-select: none; }
   inset: -1.5px;
   z-index: -1;
   border: 1.5px solid var(--navy);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--pet-bubble);
   box-shadow: 3px 3px 0 var(--navy);
   pointer-events: none;
@@ -1475,20 +1555,20 @@ body[data-techmo-dragging="true"] { user-select: none; }
   min-width: 160px;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: var(--popup);
   color: var(--ink);
   box-shadow: var(--plate), 0 10px 30px var(--shadow-panel);
 }
-.conversation-menu-item { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; text-align: left; white-space: nowrap; }
+.conversation-menu-item { min-height: 44px; padding: 8px 14px; border: 0; border-radius: var(--corner); background: transparent; color: var(--ink); font: inherit; text-align: left; white-space: nowrap; }
 .conversation-menu-item:hover, .conversation-menu-item:focus-visible { background: var(--feature-hover); }
 .conversation-menu-item.danger { color: var(--bad); }
 .confirm-scrim { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: var(--conversation-scrim); }
-.confirm-box { width: min(400px, 100%); padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--popup); color: var(--ink); box-shadow: var(--plate), 0 30px 80px var(--shadow-card); }
+.confirm-box { width: min(400px, 100%); padding: 22px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--popup); color: var(--ink); box-shadow: var(--plate), 0 30px 80px var(--shadow-card); }
 .confirm-title { margin: 0 0 8px; color: var(--ink); font-size: 1.1rem; line-height: 1.4; }
 .confirm-text { margin: 0; color: var(--ink); line-height: 1.6; overflow-wrap: anywhere; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-.confirm-actions button { min-height: 44px; padding: 8px 18px; border: 1px solid transparent; border-radius: 10px; background: var(--relief-surface); color: var(--ink); font-weight: 700; box-shadow: var(--emboss-low); }
+.confirm-actions button { min-height: 44px; padding: 8px 18px; border: 1px solid transparent; border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); font-weight: 700; box-shadow: var(--emboss-low); }
 .confirm-actions .confirm-cancel:hover { border-color: var(--focus-ink); background: var(--tint); }
 .confirm-actions .confirm-delete { border-color: var(--bad-line); background: var(--bad-bg); color: var(--bad); }
 
@@ -1505,7 +1585,7 @@ body[data-techmo-dragging="true"] { user-select: none; }
   min-height: 44px;
   padding: 0 12px;
   border: 1.5px solid var(--edge-strong);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--relief-surface);
   color: var(--composer-ink);
   font-size: .86rem;
@@ -1535,12 +1615,17 @@ body[data-techmo-dragging="true"] { user-select: none; }
 .mode-pill[data-mode="deep"][aria-expanded="true"] { border-color: var(--focus-ink); box-shadow: var(--deboss); }
 .composer-row { position: relative; }
 .composer-row.is-deep { border-color: transparent; }
+/* 깊이 모드에서는 잘린 두 변의 띠가 고리의 두 끝 색(하늘·금)과 굵기(1px)를 따른다. */
+.composer:has(> .composer-row.is-deep) { --row-edge-a: var(--sky); --row-edge-b: var(--deep-gold); --row-edge-width: 1px; }
 .composer-row.is-deep::before {
   content: "";
   position: absolute;
   inset: -1.5px;
   border-radius: inherit;
   pointer-events: none;
+  /* 고리도 줄과 같은 두 귀를 자른다. 테두리가 1px로 그려지는 화면에서는 고리가 줄 밖으로 반 픽셀 나가 있어, 줄의 clip-path만으로는
+     귀 바깥쪽 반 픽셀이 남는다. 그 어긋남(양쪽 0.5px)만큼 컷을 1px 크게 잡는다. */
+  clip-path: polygon(calc(var(--cut-row) + 1px) 0, 100% 0, 100% calc(100% - var(--cut-row) - 1px), calc(100% - var(--cut-row) - 1px) 100%, 0 100%, 0 calc(var(--cut-row) + 1px));
   -webkit-mask: linear-gradient(var(--white) 0 0) content-box, linear-gradient(var(--white) 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(var(--white) 0 0) content-box, linear-gradient(var(--white) 0 0);
@@ -1578,7 +1663,7 @@ body[data-techmo-dragging="true"] { user-select: none; }
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--corner);
   background: var(--popup);
   color: var(--ink);
   box-shadow: var(--plate), 0 12px 32px var(--shadow-panel);
@@ -1594,7 +1679,7 @@ body[data-techmo-dragging="true"] { user-select: none; }
   min-height: 52px;
   padding: 8px 10px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -1604,6 +1689,10 @@ body[data-techmo-dragging="true"] { user-select: none; }
 /* 고른 항목은 옅은 색을 깐 오목·테두리·체크 표시·aria-checked로 알린다. */
 .choice-menu-item[aria-checked="true"] { background: var(--tint); border-color: var(--control-line); box-shadow: var(--deboss); }
 .choice-menu-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+/* 머리글의 언어·테마 버튼이 연 메뉴는 머리글의 것이라 전의 둥근 값을 그대로 둔다(머리글 버튼 14px와 한 벌이다).
+   메뉴는 body 바로 아래에 붙으므로 연 버튼의 aria-expanded로 가린다. 입력 줄의 답변 모드 메뉴는 각지다. */
+body:has(.lang-pill[aria-haspopup="menu"][aria-expanded="true"]) > .choice-menu { border-radius: 14px; }
+body:has(.lang-pill[aria-haspopup="menu"][aria-expanded="true"]) > .choice-menu .choice-menu-item { border-radius: 10px; }
 .choice-menu-icon { grid-area: icon; display: block; width: 20px; height: 20px; color: var(--link-ink); }
 .choice-menu-icon svg { display: block; width: 100%; height: 100%; }
 .choice-menu-item[data-choice-value="deep"] .choice-menu-icon { color: var(--warn); }
@@ -1633,43 +1722,11 @@ body[data-techmo-dragging="true"] { user-select: none; }
 }
 @keyframes thinking-shine { to { background-position: -150% 0; } }
 
-/* 언어 선택(#116). 머리글과 로그인 화면 오른쪽 위의 알약 버튼이다. 메뉴는 답변 모드와 같은 .choice-menu를 쓴다.
+/* 언어 선택(#116). 메인 머리글과 로그인 머리글 오른쪽의 버튼이다. 메뉴는 답변 모드와 같은 .choice-menu를 쓴다.
    중국어 화면에서는 같은 한자도 간체 글꼴로 그리도록 중국어 글꼴을 앞에 둔다. 외부 글꼴은 쓰지 않는다. */
 html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
-.lang-pill {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  /* 알약은 음양각 면 위의 볼록 버튼이다. 선은 투명으로 남겨 크기를 지키고, 강제 색상 모드에서는 그 선이 경계가 된다.
-     로그인 머리글의 알약은 띠 위 버튼이라 아래 .login-lang 규칙에서 남색 면·흰 선을 쓰고 그림자를 뺀다. */
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--relief-surface);
-  color: var(--ink);
-  font-size: .86rem;
-  font-weight: 700;
-  white-space: nowrap;
-  box-shadow: var(--emboss-low);
-}
-.lang-pill:hover { border-color: var(--focus-ink); background: var(--tint); }
-/* 메뉴가 열린 동안은 눌린 모양(오목)이다. 그림자만으로 알리지 않고 테두리 색과 aria-expanded도 함께 바뀐다. */
-.lang-pill[aria-expanded="true"] { border-color: var(--focus-ink); box-shadow: var(--deboss); }
-.theme-pill { width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
-/* 가이드 모드 버튼. 물음표와 「사용법」 글자를 함께 보이는 알약이다. 색은 바로 아래의 머리글 규칙이 정한다. */
-.guide-pill { padding: 0 14px 0 10px; }
-/* 사용법 버튼은 메인 머리글 띠 위에 있다. 띠 위의 다른 버튼처럼 남색 반투명 면·흰 테두리·흰 글자를 쓰고 그림자를 뺀다.
-   안내가 열린 동안(aria-expanded)은 흰 면에 남색 글자로 뒤집는다. 좁은 화면에서는 물음표만 남긴다(이름은 aria-label이 읽어 준다). */
-.masthead-actions > .guide-pill { border-color: var(--white); background: var(--glass-pill); color: var(--white); box-shadow: none; }
-.masthead-actions > .guide-pill:hover { border-color: var(--white); background: var(--navy); }
-.masthead-actions > .guide-pill[aria-expanded="true"], .masthead-actions > .guide-pill[aria-expanded="true"]:hover { border-color: var(--white); background: var(--white); color: var(--navy); }
-@media (max-width: 680px) {
-  .masthead-actions > .guide-pill { width: 44px; padding: 0; justify-content: center; }
-  .masthead-actions > .guide-pill .guide-pill-label { display: none; }
-}
+/* 언어·테마·사용법 버튼(.lang-pill, .theme-pill, .guide-pill)은 모두 머리글 띠 위에 있다(저장소 소유자 요청, 2026-12-20).
+   모양은 파일 뒤쪽의 「머리글 띠 위 버튼」 묶음(.band-button)이 정한다. 이 이름들은 버튼의 종류를 가리키는 표식으로만 남는다. */
 
 /* 가이드 모드(사용법 안내). .guide-tour가 화면 전체를 덮어 뒤 화면의 조작을 막는다. 밝게 남길 자리(.guide-spot)는 속이 빈 상자이고,
    그 바깥 그림자(--guide-dim)가 나머지 화면을 어둡게 한다. 자리 둘레에는 학교 노랑 선을 둘러 어두운 화면과 나눈다.
@@ -1678,37 +1735,28 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 .guide-tour { position: fixed; inset: 0; z-index: 50; }
 .guide-spot {
   position: fixed; top: var(--guide-spot-top, 0px); left: var(--guide-spot-left, 0px); width: var(--guide-spot-width, 0px); height: var(--guide-spot-height, 0px);
-  border-radius: 14px; pointer-events: none;
+  border-radius: var(--corner); pointer-events: none;
   box-shadow: 0 0 0 3px var(--yellow), 0 0 0 200vmax var(--guide-dim);
   transition: top .26s ease, left .26s ease, width .26s ease, height .26s ease;
 }
 .guide-card {
   position: fixed; top: var(--guide-card-top, 12px); left: var(--guide-card-left, 12px); width: min(360px, calc(100vw - 24px)); padding: 18px 18px 14px;
-  border: 1px solid var(--line); border-radius: 16px; background: var(--popup); color: var(--ink); box-shadow: 0 30px 80px var(--shadow-card);
+  border: 1px solid var(--line); border-radius: var(--corner); background: var(--popup); color: var(--ink); box-shadow: 0 30px 80px var(--shadow-card);
 }
 .guide-step { margin: 0 0 4px; color: var(--muted); font-size: .78rem; font-weight: 700; }
 .guide-title { margin: 0 0 6px; color: var(--ink); font-size: 1.08rem; line-height: 1.4; }
 .guide-text { margin: 0; color: var(--ink); font-size: .92rem; line-height: 1.65; overflow-wrap: anywhere; }
 .guide-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
-.guide-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font-weight: 700; }
+.guide-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--corner); background: transparent; color: var(--ink); font-weight: 700; }
 .guide-actions .guide-skip { margin-right: auto; padding: 8px; border-color: transparent; color: var(--muted); }
 .guide-actions .guide-skip:hover, .guide-actions .guide-prev:hover { background: var(--feature-hover); }
 .guide-actions .guide-next { border-color: var(--ink); background: var(--ink); color: var(--surface); }
-.lang-pill-globe { flex: none; width: 18px; height: 18px; }
 .lang-pill-chevron { flex: none; width: 12px; height: 12px; }
 .lang-pill[aria-expanded="true"] .lang-pill-chevron { transform: rotate(180deg); }
 .login-lang { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 8px; }
-.login-lang .lang-pill { border-color: var(--white); background: var(--glass-pill); color: var(--white); box-shadow: none; }
-.login-lang .lang-pill:hover { background: var(--navy); }
-.login-lang .lang-pill:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; box-shadow: 0 0 0 6px var(--navy); }
 /* 인용 카드의 조문 원문은 번역하지 않는다. 한국어가 아닌 화면에서만 원문 위에 이 표시가 붙는다. */
 .evidence .original-lang { margin: 0 0 6px; color: var(--muted); font-size: .76rem; font-weight: 700; }
-/* 좁은 머리글에서도 현재 언어 이름은 보인다. 간격과 글자만 줄이고 지구본을 작게 그린다. */
 @media (max-width: 480px) {
-  .masthead-actions > .lang-pill:not(.theme-pill) { gap: 3px; padding: 0 8px; font-size: .74rem; }
-  .masthead-actions > .lang-pill .lang-pill-globe { width: 15px; height: 15px; }
-  /* 좁은 메인 머리글에서는 언어 이름을 남기고 지구본만 감춘다. */
-  .masthead-actions > .lang-pill:not([id$="theme-button"]) .lang-pill-globe { display: none; }
   /* 오른쪽 버튼 묶음은 자기 내용 폭을 지키고 로고가 남은 폭에 맞춰 줄어든다. 로고는 비율을 지킨 채 왼쪽에 붙는다.
      예전에는 로고가 줄지 않아 390px 첫 화면에서 버튼 묶음이 로고 위로 겹쳤다. */
   /* 로고 칸은 남은 폭만큼만 차지하고, 안의 내용(로고 그림이나 로고 실패 때 보이는 학교 이름 글자)은 그 칸을 넘지 않는다.
@@ -1751,7 +1799,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   overflow-y: auto;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--corner);
   background: var(--popup);
   color: var(--ink);
   box-shadow: var(--plate), 0 12px 32px var(--shadow-panel);
@@ -1764,7 +1812,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 .handwriting-well {
   padding: 3px;
   border: 1px solid var(--control-line);
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: var(--well);
   box-shadow: var(--deboss);
 }
@@ -1790,7 +1838,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: var(--relief-surface);
   color: var(--ink);
   font-weight: 700;
@@ -1813,7 +1861,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
     max-height: var(--handwriting-max-height, calc(100dvh - 16px));
     padding-bottom: var(--handwriting-sheet-padding, calc(14px + env(safe-area-inset-bottom)));
     border-width: 1px 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--corner) var(--corner) 0 0;
   }
   .handwriting-actions button { flex: 1 1 0; padding-inline: 6px; }
 }
@@ -1822,7 +1870,7 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
    그림자만 바뀌고 크기와 자리는 그대로라 움직임 줄이기 설정에서도 같은 모양이다. */
 button.card:active, .panel-close:active, .check:not(:disabled):active, [data-panel-content] > .panel-action:active, .attach-button:active,
 #demo-student-list button:active, #conversation-sidebar > button:active, #conversation-toast button:active, .confirm-actions .confirm-cancel:active,
-.handwriting-actions button:not(:disabled):active, #main-display-settings .lang-pill:active { box-shadow: var(--deboss); }
+.handwriting-actions button:not(:disabled):active { box-shadow: var(--deboss); }
 
 /* 화면 전환 로딩 화면(2026-12-09). 문서 맨 앞의 층 하나가 첫 로딩과 로그인↔메인 전환을 함께 덮는다.
    가이드 모드(50)를 포함한 모든 층 위에 있고, 보이는 동안 뒤 화면을 누르지 못하게 화면 전체를 차지한다.
@@ -1875,7 +1923,7 @@ button.card:active, .panel-close:active, .check:not(:disabled):active, [data-pan
 html.page-scroll-on { scrollbar-width: none; }
 html.page-scroll-on::-webkit-scrollbar { display: none; }
 .page-scroll { position: fixed; top: calc(var(--chat-header-height) + 9px); right: 3px; bottom: 6px; z-index: 22; width: 8px; pointer-events: none; }
-.page-scroll-thumb { position: absolute; top: 0; right: 0; width: 6px; height: var(--page-scroll-size, 40px); border-radius: 3px; background: var(--glass-pill); box-shadow: 0 0 0 1px var(--drawing-line); opacity: .7; transform: translateY(var(--page-scroll-at, 0px)); transition: opacity .2s ease, width .2s ease; pointer-events: auto; cursor: grab; touch-action: none; }
+.page-scroll-thumb { position: absolute; top: 0; right: 0; width: 6px; height: var(--page-scroll-size, 40px); border-radius: var(--corner); background: var(--glass-pill); box-shadow: 0 0 0 1px var(--drawing-line); opacity: .7; transform: translateY(var(--page-scroll-at, 0px)); transition: opacity .2s ease, width .2s ease; pointer-events: auto; cursor: grab; touch-action: none; }
 .page-scroll-thumb::before { content: ""; position: absolute; inset: 0 -3px 0 -8px; }
 .page-scroll-thumb:hover, .page-scroll[data-active="true"] .page-scroll-thumb { width: 8px; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
@@ -1890,7 +1938,7 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
   body ::-webkit-scrollbar { width: 10px; height: 10px; }
   body ::-webkit-scrollbar-button { display: none; }
   body ::-webkit-scrollbar-track, body ::-webkit-scrollbar-corner { background: transparent; }
-  body ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 5px; background: var(--line); background-clip: content-box; }
+  body ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: var(--corner); background: var(--line); background-clip: content-box; }
   body ::-webkit-scrollbar-thumb:hover { background: var(--muted); background-clip: content-box; }
 }
 @supports (-moz-appearance: none) {
@@ -1918,7 +1966,7 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
 .md-row { display: table-row; }
 .md-cell { display: table-cell; padding: .35em .75em; border: 1px solid var(--content-line); vertical-align: top; }
 .md-head > .md-cell { font-weight: 700; background: var(--content-line); }
-.md-code, .md-pre { border-radius: 6px; background: var(--content-line); font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
+.md-code, .md-pre { border-radius: var(--corner); background: var(--content-line); font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
 .md-code { padding: .1em .35em; overflow-wrap: anywhere; }
 .md-pre { padding: .7em .9em; white-space: pre; }
 /* 조 번호는 줄 끝에서 「제」와 숫자가 갈라지지 않게 한 덩어리로 둔다. */
@@ -1942,8 +1990,8 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
    화면 낭독기가 읽는 이름과 같은 글이라 언어를 바꾸면 같이 바뀐다. 메뉴를 펼친 버튼과 손가락으로 쓰는 화면에는 띄우지 않는다.
    이름표 면은 두 테마 모두 남색(--navy) 위 흰 글자(--white)다. 움직임은 넣지 않는다. */
 @media (hover: hover) and (pointer: fine) {
-  :where(.attach-button, .theme-pill, #campus-motion-toggle)[aria-label] { position: relative; }
-  :where(.attach-button, .theme-pill, #campus-motion-toggle)[aria-label]::after {
+  :where(.attach-button, #campus-motion-toggle, .band-button)[aria-label] { position: relative; }
+  :where(.attach-button, #campus-motion-toggle, .band-button)[aria-label]::after {
     content: attr(aria-label);
     display: none;
     position: absolute;
@@ -1961,7 +2009,15 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
     white-space: nowrap;
     pointer-events: none;
   }
-  :where(.attach-button, .theme-pill, #campus-motion-toggle)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
+  /* 머리글 버튼의 이름표는 머리글과 같은 둥근 모서리(8px) 그대로이고, 그 밖의 이름표는 다른 면처럼 각이다. */
+  :where(.attach-button, #campus-motion-toggle)[aria-label]::after { border-radius: var(--corner); }
+  :where(.attach-button, .theme-pill, #campus-motion-toggle, #conversation-toggle)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
+  @media (max-width: 1279px) {
+    :where(#reset, #home-button, #guide-button, #lang-button)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
+  }
+  @media (max-width: 680px) {
+    :where(#demo-login, #demo-logout)[aria-label]:is(:hover, :focus-visible)::after { display: block; }
+  }
   #campus-motion-toggle[aria-label]::after { top: calc(100% + 8px); right: 0; bottom: auto; left: auto; }
   @media (max-width: 960px) {
     body[data-screen="main"][data-view="chat"] #campus-motion-toggle[aria-label]::after { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; }
@@ -1976,6 +2032,55 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
 }
 @media (max-width: 680px) {
   body[data-screen="main"][data-view="chat"] .campus-caption { bottom: 26px; }
+}
+
+/* 머리글 띠 위 버튼 (저장소 소유자 요청, 2026-12-20). 메인 머리글의 대화 목록·홈·새 대화·사용법·언어·테마·로그인·로그아웃과
+   로그인 머리글의 언어·테마가 같은 모양(.band-button)을 쓴다. 남색 반투명 면·옅은 흰 선·흰 글자의 둥근 네모(모서리 14px)이고 띠 위라 그림자는 쓰지 않는다.
+   이름 앞에는 index.html에 직접 그린 선 아이콘(.band-icon)이 선다. 흰 선에 학교 노랑 한 점(.a 선, .f 채움)이다.
+   로그인만 학교 노랑 면에 남색 글자다(노랑 위 남색은 11:1). 메뉴나 안내가 열린 동안(aria-expanded)은 흰 면에 남색 글자로 뒤집는다.
+   이 묶음은 앞쪽의 .reset·.login 기본 규칙 뒤에 있어 같은 무게의 선언을 덮는다. */
+.band-icon { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.band-icon .a { stroke: var(--yellow); }
+.band-icon .f { fill: var(--yellow); }
+.band-button {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px;
+  width: auto; height: auto; min-width: 44px; min-height: 44px; padding: 0 14px 0 11px;
+  border: 1px solid var(--band-edge); border-radius: 14px; background: var(--glass-pill); color: var(--white);
+  font-size: .9rem; font-weight: 700; white-space: nowrap; text-decoration: none; box-shadow: none;
+}
+.band-button:not(:disabled):hover { border-color: var(--white); background: var(--navy); color: var(--white); text-decoration: none; }
+.band-button.theme-pill, .band-button.conversation-toggle { width: 44px; height: 44px; padding: 0; }
+.band-button[aria-expanded="true"], .band-button[aria-expanded="true"]:not(:disabled):hover { border-color: var(--white); background: var(--white); color: var(--navy); box-shadow: none; }
+.band-button.login { border-color: var(--yellow); background: var(--yellow); color: var(--navy); }
+.band-button.login:not(:disabled):hover { border-color: var(--white); background: var(--white); color: var(--navy); }
+/* 노랑 면이나 흰 면 위에서는 아이콘의 노랑 한 점이 묻히므로 학교 파랑으로 바꾼다. */
+.band-button.login .band-icon .a, .band-button[aria-expanded="true"] .band-icon .a { stroke: var(--blue); }
+.band-button.login .band-icon .f, .band-button[aria-expanded="true"] .band-icon .f { fill: var(--blue); }
+#main-display-settings { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 8px; }
+/* 이름을 다 보일 폭은 1280px부터다(머리글 안쪽 폭 976px 이상). 그 아래에서는 로그인·로그아웃만 이름을 남기고 나머지는 아이콘만 보인다.
+   680px 이하에서는 로그인·로그아웃도 아이콘만 남고, 새 대화는 숨는다(서랍 안의 새 대화를 쓴다). 감춘 이름은 aria-label이 읽어 주고,
+   마우스를 올리면 아래 이름표가 보인다. 로그인 머리글에는 버튼이 둘뿐이라 폭과 상관없이 언어 이름을 보인다. */
+@media (max-width: 1279px) {
+  #reset, #home-button, #guide-button, #lang-button { width: 44px; padding: 0; gap: 0; }
+  #reset > .band-label, #home-button > .band-label, #guide-button > .guide-pill-label, #lang-button > .lang-pill-label, #lang-button > .lang-pill-chevron { display: none; }
+}
+@media (max-width: 680px) {
+  #demo-login, #demo-logout { width: 44px; padding: 0; gap: 0; }
+  #demo-login > .band-label, #demo-logout > .band-label { display: none; }
+  body[data-screen="main"] #reset { display: none; }
+  #main-display-settings { gap: 4px; }
+  /* 계정 칸은 남는 폭을 차지하지 않고 자기 내용만큼만 선다. 그래야 버튼 묶음이 머리글 오른쪽 끝에 붙는다. 폭이 모자라면 학생 이름이 말줄임으로 줄어든다. */
+  #main-screen .demo-account { flex: 0 1 auto; }
+}
+/* 440px 이하에서는 학생 이름이 두세 글자밖에 남지 않아 화면에서 감춘다. 화면 낭독기에는 그대로 읽힌다. 로고가 그만큼 제 크기를 지킨다. */
+@media (max-width: 440px) {
+  #main-screen .demo-person { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* 머리글 버튼의 이름표는 버튼 아래에 뜬다(위는 화면 밖이다). 왼쪽 버튼은 왼쪽 끝에, 오른쪽 버튼은 오른쪽 끝에 맞춘다.
+   이름이 보이는 폭에서는 띄우지 않는다. 늘 아이콘만 보이는 대화 목록·테마 버튼은 폭과 상관없이 띄운다. */
+@media (hover: hover) and (pointer: fine) {
+  .band-button[aria-label]::after { top: calc(100% + 8px); right: 0; bottom: auto; left: auto; }
+  #conversation-toggle[aria-label]::after, #home-button[aria-label]::after { right: auto; left: 0; }
 }
 
 /* 「수정」 버튼은 질문 말풍선 바로 옆에 둔다 (2026-12-10). 답 아래 조작 줄에는 버전 선택과 다시 답하기만 남는다.
@@ -2012,7 +2117,7 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
   max-width: 670px;
   margin-top: 2px;
   padding: 6px;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--relief-surface);
 }
 .version-picker { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; }
@@ -2023,7 +2128,7 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
   min-width: 3.5em;
   min-height: 44px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--relief-surface);
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -2034,7 +2139,7 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--text-muted);
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--relief-surface);
   color: var(--text);
   font-weight: 700;
@@ -2072,7 +2177,7 @@ form.turn-editor {
   margin: 0 0 17px auto;
   padding: 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--relief-surface);
 }
 form.turn-editor textarea {
@@ -2097,7 +2202,7 @@ form.turn-editor textarea {
   margin: 8px 0 0;
   padding: 8px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--relief-surface);
   color: var(--danger);
   font-size: .88rem;
@@ -2134,7 +2239,7 @@ form.turn-editor textarea {
   gap: 8px;
   min-width: 0;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: var(--surface);
   color: var(--text);
 }
@@ -2158,7 +2263,7 @@ form.turn-editor textarea {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--text-muted);
-  border-radius: 8px;
+  border-radius: var(--corner);
   background: var(--surface);
   color: var(--text);
   font-weight: 700;
@@ -2246,7 +2351,7 @@ form.turn-editor textarea {
   /* 날짜 숫자는 한 덩어리다. 칸이 글꼴을 따라 넓어지므로 줄을 나눌 일이 없고, 「+N개」만 아래 규칙에서 줄바꿈을 다시 연다. */
   white-space: nowrap;
   border: 2px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--corner);
   background: transparent;
   color: var(--text);
   font-size: .88rem;
@@ -2303,7 +2408,7 @@ form.turn-editor textarea {
   margin: 1px 3px;
   padding: 0 6px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--corner);
   background: var(--acal-neutral-bg);
   color: var(--acal-neutral-ink);
   font-size: .75rem;

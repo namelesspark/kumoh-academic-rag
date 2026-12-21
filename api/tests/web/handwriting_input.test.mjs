@@ -1219,10 +1219,13 @@ test("필기 칸은 테두리·둥근 모서리 없는 사각형 캔버스라 �
   // 캔버스에 둥근 모서리가 있으면 브라우저가 모서리 잉크를 가리고, 테두리가 있으면 잰 사각형보다 그리는 칸이 1px씩 작다.
   assert.match(canvas, /border:\s*0;/);
   assert.match(canvas, /border-radius:\s*0;/);
-  assert.match(well, /border-radius:\s*10px;/);
-  // 판 안쪽 곡선(반지름 10 − 테두리 1 = 9px)이 캔버스 모서리에 닿지 않을 만큼 안쪽 여백을 둔다.
+  // 판 모서리는 머리글 밖 공통 값(--corner)이다(저장소 소유자 요청, 2026-12-21: 모서리를 최대한 각지게).
+  assert.match(well, /border-radius:\s*var\(--corner\);/);
+  const corner = Number(/\n  --corner:\s*([\d.]+)px;/.exec(styles)?.[1]);
+  assert.ok(corner >= 1 && corner <= 2, String(corner));
+  // 판 안쪽 곡선(반지름 − 테두리 1px)이 캔버스 모서리에 닿지 않을 만큼 안쪽 여백을 둔다.
   const padding = Number(/padding:\s*([\d.]+)px;/.exec(well)?.[1]);
-  assert.ok(padding >= 9 * (1 - Math.SQRT1_2), String(padding));
+  assert.ok(padding >= (corner - 1) * (1 - Math.SQRT1_2), String(padding));
   assert.match(html, /<div class="handwriting-well"><canvas class="handwriting-canvas" id="handwriting-canvas"/);
 });
 

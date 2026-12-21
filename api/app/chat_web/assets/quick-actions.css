@@ -96,7 +96,7 @@
   padding: 4px 10px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--popup);
   color: var(--text);
   font-size: .82rem;
@@ -124,7 +124,7 @@
   z-index: 0;
   height: var(--choice-menu-indicator-h, 0px);
   border: 1px solid var(--control-line);
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: var(--tint);
   pointer-events: none;
   transform: translateY(var(--choice-menu-indicator-y, 0px));

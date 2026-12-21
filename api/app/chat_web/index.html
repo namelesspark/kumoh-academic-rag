@@ -45,15 +45,16 @@
     </button>
   </div>
   <section id="login-screen" class="login-screen" aria-labelledby="login-title">
-    <!-- 언어 선택 알약. 머리글의 같은 버튼과 함께 chat.js가 글자와 aria-label을 바꾸고, 누르면 언어 메뉴를 연다. -->
+    <!-- 언어·테마 버튼. 메인 머리글의 같은 버튼과 함께 chat.js가 글자와 aria-label을 바꾸고, 누르면 선택 메뉴를 연다.
+         머리글 띠 위 버튼(.band-button)의 아이콘(.band-icon)은 이 문서에 직접 그린 선 그림이다. 흰 선에 학교 노랑(.a 선, .f 채움) 한 점을 둔다. -->
     <header class="masthead">
       <div class="masthead-inner">
         <!-- 서비스 이름은 붓글씨 그림 한 장이고 화면에서 이 머리글 한 곳에만 적는다(저장소 소유자 결정, 2026-12-10).
              그림 자리는 숨긴 채 시작하고, 그림이 없으면 바로 뒤의 같은 글자가 보인다. -->
         <div class="brand"><span class="brand-lettering" data-brand-slot hidden><img src="/chat-assets/brand-lettering.png" alt="금오공대 학사 안내" data-lettering-en="/chat-assets/brand-lettering-en.png"></span><span class="brand-name">금오공대 학사 안내</span></div>
         <div class="login-lang" role="group" aria-label="화면 설정">
-          <button type="button" class="lang-pill" id="login-lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
-          <button type="button" class="lang-pill theme-pill" id="login-theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
+          <button type="button" class="lang-pill band-button" id="login-lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path class="a" d="M12 3.6c2.3 2.4 3.4 5.2 3.4 8.4s-1.1 6-3.4 8.4c-2.3-2.4-3.4-5.2-3.4-8.4s1.1-6 3.4-8.4Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
+          <button type="button" class="lang-pill theme-pill band-button" id="login-theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M19.6 14.2A7.8 7.8 0 0 1 9.8 4.4a7.8 7.8 0 1 0 9.8 9.8Z"/><circle class="a f" cx="16.6" cy="7.4" r="2.1"/><path class="a" d="M16.6 2.6v.9M21.4 7.4h-.9M20 4l-.6.6"/></svg></button>
         </div>
       </div>
     </header>
@@ -109,7 +110,7 @@
   <header class="masthead">
     <div class="masthead-inner">
       <!-- 서랍 버튼과 홈 버튼은 숨긴 채 시작한다. chat.js가 채팅 화면에서만 보이게 바꾼다. -->
-      <button type="button" class="conversation-toggle" id="conversation-toggle" aria-label="대화 목록" aria-controls="conversation-sidebar" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <button type="button" class="conversation-toggle band-button" id="conversation-toggle" aria-label="대화 목록" aria-controls="conversation-sidebar" aria-expanded="false" hidden><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M9 7h10.5M9 12h10.5M9 17h6.5"/><circle class="a f" cx="4.7" cy="7" r="1"/><circle class="a f" cx="4.7" cy="12" r="1"/><circle class="a f" cx="4.7" cy="17" r="1"/></svg></button>
       <h1 class="brand">
         <!-- 그림 자리는 숨긴 채 시작한다. chat.js가 로드 성공을 확인한 뒤에만 보이게 바꾼다.
              머리글 띠는 라이트·다크 모두 학교 남색·파랑이라 여기에는 밝은 로고 한 장만 둔다. -->
@@ -118,18 +119,25 @@
         </span>
         <span class="brand-name">금오공대 학사 안내</span>
       </h1>
-      <button type="button" class="home-button" id="home-button" hidden>홈</button>
-      <!-- 왼쪽부터 새 대화, 사용법, 계정이다. 세 버튼은 첫 화면과 채팅 화면에서 같은 자리에 있다(화면이 바뀌어도 밀리지 않는다).
-           새 대화는 입력과 열린 기능을 비운 첫 화면으로 되돌린다(채팅 화면에서 누르면 그 첫 화면으로 돌아간다). 좁은 채팅 화면에서만 숨고 그때는 서랍 안의 새 대화를 쓴다. -->
+      <button type="button" class="home-button band-button" id="home-button" aria-label="홈" hidden><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 11.2 12 4.8l8 6.4"/><path d="M6.3 9.8v9.2h11.4V9.8"/><path class="a" d="M10.3 19v-4.6h3.4V19"/></svg><span class="band-label">홈</span></button>
+      <!-- 왼쪽부터 새 대화, 사용법, 화면 설정(언어·테마), 계정이다(저장소 소유자 요청, 2026-12-20: 언어·테마도 머리글에 둔다).
+           버튼은 첫 화면과 채팅 화면에서 같은 자리에 있다(화면이 바뀌어도 밀리지 않는다). 버튼마다 직접 그린 선 아이콘(.band-icon)이 이름 앞에 선다.
+           폭이 모자라면 chat.css가 이름(.band-label 등)을 감추고 아이콘만 남긴다. 그때의 이름은 aria-label이 준다.
+           새 대화는 입력과 열린 기능을 비운 첫 화면으로 되돌린다(채팅 화면에서 누르면 그 첫 화면으로 돌아간다). 960px 이하의 채팅 화면에서는 숨고 그때는 서랍 안의 새 대화를 쓴다. 680px 이하에서는 첫 화면에서도 숨는다. -->
       <div class="masthead-actions">
-        <button type="button" class="reset" id="reset">새 대화</button>
-        <!-- 가이드 모드 버튼. 누르면 사용법 안내(#guide-tour)가 열린다. 화면이 어두워지고 설명하는 곳만 밝게 보인다. 열린 상태는 aria-expanded로 알린다. -->
-        <button type="button" class="lang-pill guide-pill" id="guide-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="guide-tour" aria-label="사용법 안내"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8.5 9a3.5 3.5 0 0 1 7 0c0 2.3-3.5 2.6-3.5 5.2"/><path d="M12 18.3h.01"/></svg><span class="guide-pill-label">사용법</span></button>
+        <button type="button" class="reset band-button" id="reset" aria-label="새 대화"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M5.2 5.5h13.6a1.7 1.7 0 0 1 1.7 1.7v7.6a1.7 1.7 0 0 1-1.7 1.7h-6.6l-4 3.3v-3.3H5.2a1.7 1.7 0 0 1-1.7-1.7V7.2a1.7 1.7 0 0 1 1.7-1.7Z"/><path class="a" d="M12 8.2v5.6M9.2 11h5.6"/></svg><span class="band-label">새 대화</span></button>
+        <!-- 가이드 모드 버튼. 누르면 사용법 안내(#guide-tour)가 열린다. 화면이 어두워지고 설명하는 곳만 밝게 보인다. 열린 상태는 aria-expanded로 알린다. 아이콘은 학사모다. -->
+        <button type="button" class="lang-pill guide-pill band-button" id="guide-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="guide-tour" aria-label="사용법 안내"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 6.2 3.4 9.9l8.6 3.7 8.6-3.7Z"/><path d="M7.2 12v3.6c0 1.2 2.1 2.4 4.8 2.4s4.8-1.2 4.8-2.4V12"/><path class="a" d="M20.6 9.9v4.6"/><circle class="a f" cx="20.6" cy="16.2" r=".9"/></svg><span class="guide-pill-label">사용법</span></button>
+        <!-- 화면 설정. 언어 버튼은 넓은 화면(1280px부터)에서 지금 언어 이름을 함께 보이고, 테마 버튼은 아이콘만 보인다. 둘 다 선택 메뉴를 연다. -->
+        <div id="main-display-settings" role="group" aria-label="화면 설정">
+          <button type="button" class="lang-pill band-button" id="lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path class="a" d="M12 3.6c2.3 2.4 3.4 5.2 3.4 8.4s-1.1 6-3.4 8.4c-2.3-2.4-3.4-5.2-3.4-8.4s1.1-6 3.4-8.4Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
+          <button type="button" class="lang-pill theme-pill band-button" id="theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M19.6 14.2A7.8 7.8 0 0 1 9.8 4.4a7.8 7.8 0 1 0 9.8 9.8Z"/><circle class="a f" cx="16.6" cy="7.4" r="2.1"/><path class="a" d="M16.6 2.6v.9M21.4 7.4h-.9M20 4l-.6.6"/></svg></button>
+        </div>
         <div class="demo-account">
-          <button type="button" class="login" id="demo-login" aria-expanded="false" aria-controls="login-screen">로그인</button>
+          <button type="button" class="login band-button" id="demo-login" aria-label="로그인" aria-expanded="false" aria-controls="login-screen"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><circle class="a" cx="8.6" cy="10.6" r="1.9"/><path class="a" d="M5.6 15.8c.5-1.6 1.6-2.4 3-2.4s2.5.8 3 2.4"/><path d="M14.2 10h3.6M14.2 13.5h3.6"/></svg><span class="band-label">로그인</span></button>
           <div id="demo-identity" hidden>
             <span class="demo-person"><span id="demo-label"></span></span>
-            <button type="button" class="reset" id="demo-logout">로그아웃</button>
+            <button type="button" class="reset band-button" id="demo-logout" aria-label="로그아웃"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M10.5 4.5H6.8A1.8 1.8 0 0 0 5 6.3v11.4a1.8 1.8 0 0 0 1.8 1.8h3.7"/><path class="a" d="M10 12h10M16.4 8.4 20 12l-3.6 3.6"/></svg><span class="band-label">로그아웃</span></button>
           </div>
           <p id="demo-notice" role="status" aria-live="polite"></p>
         </div>
@@ -167,7 +175,7 @@
       <h2 id="chat-heading" class="sr-only">학사 규정에 질문하기</h2>
       <form id="composer" class="composer">
         <label for="question" class="sr-only">질문</label>
-        <!-- 밝은 상자(.composer-row)에는 클립 버튼·펜 버튼·입력창·답변 모드·보내기를 둔다. 파일 입력은 숨기고 클립 버튼이 대신 연다.
+        <!-- 언어·테마 버튼은 메인 머리글에 있다(#main-display-settings). 밝은 상자(.composer-row)에는 클립 버튼·펜 버튼·입력창·답변 모드·보내기를 둔다. 파일 입력은 숨기고 클립 버튼이 대신 연다.
              클립 버튼에는 data-action을 주지 않는다. 요청 중 잠금은 chat.js가 파일 입력과 함께 건다.
              펜 버튼은 form 밖의 필기 패드(#handwriting-pad)를 연다(#134). 질문 칸은 진짜 textarea 그대로 두고
              덮개·포인터 처리기·touch-action을 붙이지 않는다. iPad 기본 손글씨 입력(Scribble)이 이 칸에서 동작해야 한다. -->
@@ -190,10 +198,6 @@
           <!-- 안내문은 화면에 보이지 않는다. 같은 글이 가이드 모드(#guide-tour)의 사진 단계에 나온다(저장소 소유자 결정, 2026-12-07·12-08).
                숨어 있어도 클립 버튼과 파일 입력의 aria-describedby로는 계속 읽힌다. -->
           <p class="composer-hint" id="photo-hint" hidden>글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요.</p>
-        </div>
-        <div id="main-display-settings" role="group" aria-label="화면 설정">
-          <button type="button" class="lang-pill" id="lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
-          <button type="button" class="lang-pill theme-pill" id="theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
         </div>
       </form>
       <div id="transcript" class="transcript" role="log" aria-label="대화 내용" tabindex="0">

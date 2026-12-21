@@ -227,26 +227,34 @@ function pixels(value, width) {
 
 test("360·680px 상단은 한 줄과 44px 버튼을 유지하고 계정 이름 아래에 보조 줄이 없다", () => {
   // 계정 이름 아래의 보조 줄("가상 학생 데이터입니다")은 문서에서 뺐다(저장소 소유자 결정, 2026-12-10). 숨기는 규칙도 함께 없앴다.
-  assert.match(html, /<div id="demo-identity" hidden>\s*<span class="demo-person"><span id="demo-label"><\/span><\/span>\s*<button type="button" class="reset" id="demo-logout">로그아웃<\/button>\s*<\/div>/);
+  assert.match(html, /<div id="demo-identity" hidden>\s*<span class="demo-person"><span id="demo-label"><\/span><\/span>\s*<button type="button" class="reset band-button" id="demo-logout" aria-label="로그아웃"><svg class="band-icon"[^>]*>(?:(?!<svg\b)[\s\S])*?<\/svg><span class="band-label">로그아웃<\/span><\/button>\s*<\/div>/);
   assert.doesNotMatch(styles, /#demo-identity \.hint/);
   for (const width of [360, 680]) {
     assert.equal(declarationsAtWidth("#demo-identity", width)["flex-wrap"], "nowrap");
     assert.equal(declarationsAtWidth("#demo-label", width)["text-overflow"], "ellipsis");
     assert.equal(declarationsAtWidth(".brand-logo img", width).height, "22px");
     assert.equal(declarationsAtWidth(".login-brand img", width).height, "22px");
-    assert.ok(Number.parseInt(declarationsAtWidth("#demo-logout", width)["min-height"], 10) >= 44);
-    assert.ok(Number.parseInt(declarationsAtWidth(".masthead-actions > .reset", width)["min-height"], 10) >= 44);
+    // 로그아웃과 새 대화를 포함한 머리글 버튼은 모두 .band-button이다(저장소 소유자 요청, 2026-12-20).
+    for (const name of ["min-height", "min-width"]) assert.ok(Number.parseInt(declarationsAtWidth(".band-button", width)[name], 10) >= 44, name);
+    assert.equal(declarationsAtWidth("#demo-logout", width).width, width <= 680 ? "44px" : undefined);
     assert.equal(declarationsAtWidth(".campus-site-links", width)["flex-wrap"], "wrap");
   }
 });
 
-test("큰 판은 선과 둥근 모서리 없이 위쪽 가장자리부터 불투명한 음양각 면이다", () => {
+test("큰 판은 선 없이 뒤 배경이 비치는 유리 판이고 오른쪽 위 귀만 사선으로 잘렸다", () => {
+  // 저장소 소유자 요청(2026-12-20): 큰 판이 불투명이면 움직이는 뒷배경이 가려진다. 판(.layout)은 투명이고 그 뒤에 유리 판(.layout::before)이 깔린다.
   const layout = declarationsAtWidth(".layout", 1280);
   assert.equal(layout.border, "0");
   assert.equal(layout["border-radius"], "0");
-  // 예전의 56px 투명 띠는 없다(#264). 판 위 버튼의 밝은 그림자가 사진과 섞이지 않게 한 색 면으로 시작한다.
-  assert.equal(layout.background, "var(--relief-surface)");
+  assert.equal(layout.background, "transparent");
   assert.equal(layout["box-shadow"], "none");
+  const glass = declarationsAtWidth(".layout::before", 1280);
+  assert.equal(glass.background, "var(--glass-plate)");
+  assert.equal(glass["backdrop-filter"], "var(--glass-blur)");
+  // 저장소 소유자 요청(2026-12-21): 둥근 모서리 대신 오른쪽 위 귀를 사선으로 자른다.
+  assert.equal(glass["border-radius"], undefined);
+  assert.equal(glass["clip-path"], "polygon(0 0, calc(100% - var(--cut-plate)) 0, 100% var(--cut-plate), 100% 100%, 0 100%)");
+  assert.equal(glass["pointer-events"], "none");
   assert.equal(declarationsAtWidth('body[data-view="chat"] .layout', 1280).border, "0");
 });
 

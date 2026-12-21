@@ -175,6 +175,10 @@ def border_color(decls):
     return match.group(0) if match else None
 
 
+# 모서리 값(저장소 소유자 요청, 2026-12-21: 머리글 밖의 모서리를 각지게). 색 검사에서 빼고 값만 본다.
+LENGTH_TOKENS = {"--corner"}
+
+
 class ChatVersionsStyleTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -445,6 +449,10 @@ class ChatVersionsStyleTest(unittest.TestCase):
     def test_dark_blocks_agree_on_used_tokens(self):
         for token in set(re.findall(r"var\((--[\w-]+)\)", self.section)):
             with self.subTest(token=token):
+                if token in LENGTH_TOKENS:
+                    # 색이 아니라 길이다. 테마 블록이 다시 정하지 않으므로 세 테마의 값이 같다.
+                    self.assertEqual({self.themes[theme][token] for theme in ("light", "dark", "system-dark")}, {"2px"})
+                    continue
                 self.assertEqual(self.color("dark", f"var({token})"), self.color("system-dark", f"var({token})"))
 
 
