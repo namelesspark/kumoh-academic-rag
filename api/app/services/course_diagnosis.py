@@ -7,6 +7,7 @@
 평점평균은 인정한 성적만으로 계산하고 소수 둘째 자리까지 반올림한다. 졸업논문·비교과처럼 교육과정표에 없는 요건은 판정하지 않는다.
 """
 
+import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -26,6 +27,7 @@ from app.schemas.graduation_demo import (
 )
 from app.services import curriculum_ce as curriculum
 from app.services.curriculum_ce import Course
+from app.services.localize import Lang, Phrasebook, amount, course_ref, pick, shortfall as short_text, with_list
 
 
 # 성적 등급의 평점(4.5 만점). 학칙 제56조의 값이다(2026-12-22에 실제 사이트가 보여 준 근거 조문과 아홉 등급을 대조했다).
@@ -36,6 +38,49 @@ GRADE_POINTS = {
 ELECTIVE_NAME = "교양선택"
 TOTAL_MAJOR_CREDITS = 70
 OTHER_REASON = "졸업논문·비교과 등은 이 진단에 넣지 않았습니다."
+
+# 화면 언어가 영어·중국어일 때 쓰는 이름과 문장(#116). 한국어 원문이 열쇠이고, 모두 팀이 옮긴 글이다.
+# 과목 이름은 curriculum_ce.py의 COURSE_NAMES에, 심화전공 이름은 TRACK_NAMES에 있다.
+WORDS = Phrasebook({
+    ELECTIVE_NAME: ("General education elective", "通识选修"),
+    OTHER_REASON: (
+        "The graduation thesis, extracurricular requirements and similar items are not part of this check.",
+        "本诊断不包括毕业论文、非学科活动等要求。",
+    ),
+    "학점": ("Credits", "学分"),
+    "필수 과목": ("Required courses", "必修课程"),
+    "그 밖의 요건": ("Other requirements", "其他要求"),
+    "기초교양 필수": ("Required basic general education", "基础通识必修"),
+    "학문기초 필수": ("Required academic foundations", "学科基础必修"),
+    "전공필수": ("Required major", "专业必修"),
+    "총학점": ("Total credits", "总学分"),
+    "기초교양": ("Basic general education", "基础通识"),
+    "학문기초": ("Academic foundations", "学科基础"),
+    "교양선택": ("General education electives", "通识选修"),
+    "기본전공": ("Core major", "基本专业"),
+    "전공 이수요건(기본전공과 함께 하나)": ("Major requirement (one of these, plus the core major)", "专业修读要求（基本专业之外再满足一项）"),
+    "세 가지 가운데 하나를 채워야 합니다.": ("One of the three must be met.", "三项中须满足一项。"),
+    "기본전공(40학점, 필수 10과목)을 함께 채워야 합니다.": (
+        "The core major (40 credits, 10 required courses) must also be met.", "还须同时满足基本专业（40学分，10门必修课）。",
+    ),
+    "졸업논문·비교과": ("Graduation thesis and extracurricular", "毕业论文与非学科活动"),
+    "이수 내역 없음": ("No courses taken yet", "暂无修读记录"),
+    "컴퓨터공학전공": ("Computer Engineering", "计算机工程专业"),
+    "일반 신입학": ("Regular freshman admission", "普通新生入学"),
+    "주전공 단일": ("Single major", "单一主修"),
+    # 가상 학생의 이수 상황(로그인 화면의 시연 계정 설명과 같은 말이다).
+    "2학년 · 계획대로": ("Year 2 · on track", "二年级 · 按计划"),
+    "2학년 · 재수강 필요": ("Year 2 · retake due", "二年级 · 需重修"),
+    "2학년 · 필수 밀림": ("Year 2 · behind", "二年级 · 必修滞后"),
+})
+
+
+def student_label(label: str, lang: Lang) -> str:
+    """가상 학생 이름표. 「가상 학생 D07」 꼴만 옮기고, 다른 꼴은 그대로 둔다."""
+    match = re.fullmatch(r"가상 학생 (\S+)", label)
+    if lang == "ko" or match is None:
+        return label
+    return pick(lang, label, f"Fictional student {match[1]}", f"虚拟学生 {match[1]}")
 
 
 @dataclass(frozen=True)
@@ -59,8 +104,17 @@ class CourseHistory:
     track: str = "주전공 단일"
 
 
-def _term_label(term: tuple[int, int]) -> str:
-    return f"{term[0]}학년도 {term[1]}학기"
+def _term_label(term: tuple[int, int], lang: Lang = "ko") -> str:
+    year, semester = term
+    return pick(lang, f"{year}학년도 {semester}학기", f"Academic year {year}, semester {semester}", f"{year}学年 第{semester}学期")
+
+
+def _planned(year: int, semester: int, lang: Lang) -> str:
+    return pick(lang, f"{year}학년 {semester}학기", f"Year {year}, semester {semester}", f"{year}年级 第{semester}学期")
+
+
+def _name(code: str | None, lang: Lang) -> str:
+    return curriculum.course_name(code, lang) if code else WORDS(ELECTIVE_NAME, lang)
 
 
 def _credits(entry: Taken) -> int:
@@ -91,7 +145,9 @@ def _position(history: CourseHistory) -> tuple[int, int]:
     return ((terms + 1) // 2, 2 - terms % 2) if terms else (0, 0)
 
 
-def _row(course: Course, recognized: dict[str, Taken], position: tuple[int, int], *, optional: bool = False) -> CourseRow:
+def _row(
+    course: Course, recognized: dict[str, Taken], position: tuple[int, int], *, optional: bool = False, lang: Lang = "ko",
+) -> CourseRow:
     entry = recognized.get(course.code)
     passed = entry is not None and entry.grade != "F"
     if passed:
@@ -105,11 +161,11 @@ def _row(course: Course, recognized: dict[str, Taken], position: tuple[int, int]
     prerequisite = curriculum.PREREQUISITES.get(course.code)
     required = curriculum.COURSES[prerequisite] if prerequisite and not passed else None
     return CourseRow(
-        code=course.code, name=course.name, credits=course.credits,
-        planned=f"{course.year}학년 {course.semester}학기", status=status,
-        taken=None if entry is None else _term_label(entry.term),
+        code=course.code, name=_name(course.code, lang), credits=course.credits,
+        planned=_planned(course.year, course.semester, lang), status=status,
+        taken=None if entry is None else _term_label(entry.term, lang),
         grade=None if entry is None else entry.grade,
-        prerequisite=None if required is None else f"{required.name}({required.code})",
+        prerequisite=None if required is None else course_ref(_name(required.code, lang), required.code, lang),
         prerequisite_met=None if required is None else (
             required.code in recognized and recognized[required.code].grade != "F"
         ),
@@ -123,32 +179,39 @@ def _earned(codes, recognized: dict[str, Taken]) -> int:
     )
 
 
-def _detail(key: str, label: str, current: int, required: int, unit: str, basis: GraduationBasis, missing=()) -> GraduationDetail:
+def _detail(
+    key: str, label: str, current: int, required: int, unit: str, basis: GraduationBasis, missing=(), lang: Lang = "ko",
+) -> GraduationDetail:
     shortfall = None
     if current < required:
-        shortfall = f"{required - current}{unit} 부족"
+        shortfall = short_text(amount(required - current, unit, lang), lang)
         if missing:
-            shortfall += f" ({', '.join(missing)})"
+            shortfall = with_list(shortfall, list(missing), lang)
     return GraduationDetail(
         id=key, label=label, status="met" if current >= required else "short",
-        current=f"{current}{unit}", required=f"{required}{unit}", shortfall=shortfall, basis=basis,
+        current=amount(current, unit, lang), required=amount(required, unit, lang), shortfall=shortfall, basis=basis,
     )
 
 
-def _group(key: str, label: str, details: list[GraduationDetail], basis: GraduationBasis) -> GraduationItem:
+def details_short(count: int, lang: Lang) -> str:
+    """묶음 줄의 부족 표시. 세부 항목 몇 건이 모자란지 적는다."""
+    return pick(lang, f"세부 {count}건 부족", f"{count} item{'' if count == 1 else 's'} short", f"{count}项未满足")
+
+
+def _group(key: str, label: str, details: list[GraduationDetail], basis: GraduationBasis, lang: Lang) -> GraduationItem:
     short = sum(detail.status == "short" for detail in details)
     return GraduationItem(
-        id=key, label=label, basis=basis, details=details,
-        status="short" if short else "met", shortfall=f"세부 {short}건 부족" if short else None,
+        id=key, label=WORDS(label, lang), basis=basis, details=details,
+        status="short" if short else "met", shortfall=details_short(short, lang) if short else None,
     )
 
 
-def diagnose(history: CourseHistory) -> GraduationDemoResponse:
-    """같은 이수 내역에는 늘 같은 결과를 돌려준다."""
+def diagnose(history: CourseHistory, lang: Lang = "ko") -> GraduationDemoResponse:
+    """같은 이수 내역에는 늘 같은 결과를 돌려준다. lang은 글의 언어만 바꾸고 판정은 바꾸지 않는다."""
     recognized, replaced = _recognized(history)
     position = _position(history)
     pages = curriculum.PAGES
-    applied = GraduationBasis(applied_rule=curriculum.APPLIES_TO)
+    applied = GraduationBasis(applied_rule=curriculum.applies_to(lang))
 
     # 필수 과목 묶음 셋.
     required_majors = tuple(curriculum.COURSES[code] for module in curriculum.BASIC_MAJOR for code in module.required)
@@ -159,10 +222,10 @@ def diagnose(history: CourseHistory) -> GraduationDemoResponse:
     )
     sections = []
     for key, label, courses, page in groups:
-        rows = [_row(course, recognized, position) for course in courses]
+        rows = [_row(course, recognized, position, lang=lang) for course in courses]
         sections.append(CourseSection(
-            id=key, label=label, done=sum(row.status == "done" for row in rows), total=len(rows),
-            courses=rows, basis=curriculum.basis(page),
+            id=key, label=WORDS(label, lang), done=sum(row.status == "done" for row in rows), total=len(rows),
+            courses=rows, basis=curriculum.basis(page, lang),
         ))
     required_rows = [row for section in sections for row in section.courses]
 
@@ -175,65 +238,78 @@ def diagnose(history: CourseHistory) -> GraduationDemoResponse:
     basic_met = basic_credits >= curriculum.BASIC_MAJOR_CREDITS and all(row.status == "done" for row in sections[2].courses)
     major = _earned(major_codes, recognized)
     total = _earned(recognized, recognized) + elective
-    requirement = curriculum.basis(pages["requirements"])
+    requirement = curriculum.basis(pages["requirements"], lang)
     credit_details = [
-        _detail("credits_total", "총학점", total, curriculum.GRADUATION_CREDITS, "학점", requirement),
-        _detail("general_basic", "기초교양", _earned([c.code for c in curriculum.GENERAL_BASIC], recognized),
-                curriculum.GENERAL_BASIC_CREDITS, "학점", requirement),
-        _detail("general_foundation", "학문기초", _earned([c.code for c in curriculum.GENERAL_FOUNDATION], recognized),
-                curriculum.GENERAL_FOUNDATION_CREDITS, "학점", requirement),
-        _detail("general_elective", "교양선택", elective, curriculum.GENERAL_ELECTIVE_CREDITS, "학점", requirement),
-        _detail("basic_major", "기본전공", basic_credits, curriculum.BASIC_MAJOR_CREDITS, "학점", requirement),
+        _detail(key, WORDS(label, lang), earned, minimum, "학점", requirement, lang=lang)
+        for key, label, earned, minimum in (
+            ("credits_total", "총학점", total, curriculum.GRADUATION_CREDITS),
+            ("general_basic", "기초교양", _earned([c.code for c in curriculum.GENERAL_BASIC], recognized),
+             curriculum.GENERAL_BASIC_CREDITS),
+            ("general_foundation", "학문기초", _earned([c.code for c in curriculum.GENERAL_FOUNDATION], recognized),
+             curriculum.GENERAL_FOUNDATION_CREDITS),
+            ("general_elective", "교양선택", elective, curriculum.GENERAL_ELECTIVE_CREDITS),
+            ("basic_major", "기본전공", basic_credits, curriculum.BASIC_MAJOR_CREDITS),
+        )
     ]
     course_details = [
         _detail(
-            f"{section.id}_courses", f"{section.label} 과목", section.done, section.total, "과목", section.basis,
-            missing=[f"{row.name}({row.code})" for row in section.courses if row.status != "done"],
+            f"{section.id}_courses",
+            pick(lang, f"{section.label} 과목", f"{section.label} courses", f"{section.label}课程"),
+            section.done, section.total, "과목", section.basis,
+            missing=[course_ref(row.name, row.code, lang) for row in section.courses if row.status != "done"], lang=lang,
         )
         for section in sections
     ]
 
     # 전공 이수요건을 채우는 길. 기본전공과 함께 셋 가운데 하나를 채우면 된다.
     paths = [MajorPath(
-        id="total_major", label=f"총 전공 {TOTAL_MAJOR_CREDITS}학점",
+        id="total_major",
+        label=pick(lang, f"총 전공 {TOTAL_MAJOR_CREDITS}학점", f"{TOTAL_MAJOR_CREDITS} major credits in total",
+                   f"专业总学分{TOTAL_MAJOR_CREDITS}"),
         status="met" if major >= TOTAL_MAJOR_CREDITS else "short",
         credits_earned=major, credits_required=TOTAL_MAJOR_CREDITS, courses=[], basis=requirement,
     )]
     for track in curriculum.TRACKS.values():
-        rows = [_row(curriculum.COURSES[code], recognized, position, optional=True) for code in track.choice]
+        rows = [_row(curriculum.COURSES[code], recognized, position, optional=True, lang=lang) for code in track.choice]
         choice_done = sum(row.status == "done" for row in rows)
         earned = _earned((*track.choice, *track.elective), recognized)
         paths.append(MajorPath(
-            id=track.id, label=track.label,
+            id=track.id, label=curriculum.track_label(track, lang),
             status="met" if earned >= track.credits and choice_done >= track.choice_courses else "short",
             credits_earned=earned, credits_required=track.credits,
             choice_done=choice_done, choice_required=track.choice_courses, courses=rows,
-            basis=curriculum.basis(pages["tracks"]),
+            basis=curriculum.basis(pages["tracks"], lang),
         ))
     path_details = []
     for path in paths:
-        detail = _detail(path.id, path.label, path.credits_earned, path.credits_required, "학점", path.basis)
+        detail = _detail(path.id, path.label, path.credits_earned, path.credits_required, "학점", path.basis, lang=lang)
         if path.choice_required is not None:
             lacking = path.choice_required - path.choice_done
-            note = f"선택필수 {path.choice_done}/{path.choice_required}과목"
+            done, need = path.choice_done, path.choice_required
+            note = pick(lang, f"선택필수 {done}/{need}과목", f"Required electives {done}/{need}", f"限选课 {done}/{need}门")
+            lack = pick(
+                lang, f"선택필수 {lacking}과목 부족",
+                f"{lacking} required elective{'' if lacking == 1 else 's'} short", f"限选课还差{lacking}门",
+            )
             detail = detail.model_copy(update={
                 "status": path.status,
-                "shortfall": ", ".join(filter(None, [detail.shortfall, f"선택필수 {lacking}과목 부족" if lacking > 0 else None])) or None,
+                "shortfall": pick(lang, ", ", ", ", "，").join(filter(None, [detail.shortfall, lack if lacking > 0 else None])) or None,
                 "reason": note,
             })
         path_details.append(detail)
     any_path = any(path.status == "met" for path in paths)
     path_shortfall = None
     if not any_path:
-        path_shortfall = "세 가지 가운데 하나를 채워야 합니다."
+        path_shortfall = WORDS("세 가지 가운데 하나를 채워야 합니다.", lang)
     elif not basic_met:
-        path_shortfall = "기본전공(40학점, 필수 10과목)을 함께 채워야 합니다."
+        path_shortfall = WORDS("기본전공(40학점, 필수 10과목)을 함께 채워야 합니다.", lang)
     path_group = GraduationItem(
-        id="major_paths", label="전공 이수요건(기본전공과 함께 하나)", basis=requirement, details=path_details,
+        id="major_paths", label=WORDS("전공 이수요건(기본전공과 함께 하나)", lang), basis=requirement, details=path_details,
         status="met" if any_path and basic_met else "short", shortfall=path_shortfall,
     )
     other = GraduationDetail(
-        id="thesis_extracurricular", label="졸업논문·비교과", status="needs_check", reason=OTHER_REASON, basis=applied,
+        id="thesis_extracurricular", label=WORDS("졸업논문·비교과", lang), status="needs_check",
+        reason=WORDS(OTHER_REASON, lang), basis=applied,
     )
 
     # 학기별 이수 내역.
@@ -241,13 +317,13 @@ def diagnose(history: CourseHistory) -> GraduationDemoResponse:
     for term in sorted({entry.term for entry in history.taken}):
         rows = [
             TermCourse(
-                code=entry.code, name=curriculum.COURSES[entry.code].name if entry.code else ELECTIVE_NAME,
+                code=entry.code, name=_name(entry.code, lang),
                 credits=_credits(entry), grade=entry.grade, replaced=index in replaced,
             )
             for index, entry in enumerate(history.taken) if entry.term == term
         ]
         terms.append(TermRecord(
-            label=_term_label(term),
+            label=_term_label(term, lang),
             credits_earned=sum(row.credits for row in rows if row.grade != "F" and not row.replaced),
             courses=rows,
         ))
@@ -260,23 +336,29 @@ def diagnose(history: CourseHistory) -> GraduationDemoResponse:
     last = max((entry.term for entry in history.taken), default=None)
     next_term = None if last is None else ((last[0], 2) if last[1] == 1 else (last[0] + 1, 1))
     summary = CourseSummary(
-        standing="이수 내역 없음" if last is None else f"{position[0]}학년 {position[1]}학기까지 이수",
-        next_term="" if next_term is None else _term_label(next_term),
+        standing=WORDS("이수 내역 없음", lang) if last is None else pick(
+            lang, f"{position[0]}학년 {position[1]}학기까지 이수",
+            f"Completed through year {position[0]}, semester {position[1]}", f"已修完{position[0]}年级 第{position[1]}学期",
+        ),
+        next_term="" if next_term is None else _term_label(next_term, lang),
         earned_credits=total, required_credits=curriculum.GRADUATION_CREDITS, gpa=gpa,
         behind=sum(row.status == "behind" for row in required_rows),
         retake=sum(row.status == "retake" for row in required_rows),
     )
     return GraduationDemoResponse(
         profile=GraduationProfile(
-            id=history.student_id, label=history.label, department=history.department,
-            admission_year=history.admission_year, admission_type=history.admission_type,
-            track=history.track, is_fictional=True,
+            id=history.student_id, label=student_label(history.label, lang), department=WORDS(history.department, lang),
+            admission_year=history.admission_year, admission_type=WORDS(history.admission_type, lang),
+            track=WORDS(history.track, lang), is_fictional=True,
         ),
         items=[
-            _group("total_credits", "학점", credit_details, requirement),
-            _group("course_requirements", "필수 과목", course_details, applied),
+            _group("total_credits", "학점", credit_details, requirement, lang),
+            _group("course_requirements", "필수 과목", course_details, applied, lang),
             path_group,
-            GraduationItem(id="other", label="그 밖의 요건", status="needs_check", reason=OTHER_REASON, basis=applied, details=[other]),
+            GraduationItem(
+                id="other", label=WORDS("그 밖의 요건", lang), status="needs_check", reason=WORDS(OTHER_REASON, lang),
+                basis=applied, details=[other],
+            ),
         ],
         courses=CourseDiagnosis(summary=summary, sections=sections, paths=paths, terms=terms),
     )

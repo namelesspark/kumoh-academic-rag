@@ -1,0 +1,78 @@
+"""서버가 화면에 보내는 글을 화면 언어(한국어·영어·중국어)에 맞춰 고른다(#116 화면 언어 설정).
+
+한국어가 원문이다. 영어와 중국어는 원문 옆에 적어 둔 번역이고, 한국어로 답할 때는 번역 표를 거치지 않으므로
+응답 글자가 전과 하나도 다르지 않다. 기계 번역은 쓰지 않는다. 표에 없는 글은 원문 그대로 나간다.
+
+학교가 쓴 글(공지 제목·분류·글쓴이, 규정 조문, BISKIT 프로그램 제목·대상)은 여기서 옮기지 않는다.
+"""
+
+from collections.abc import Mapping
+from typing import Annotated, Literal
+
+from fastapi import Query
+
+
+Lang = Literal["ko", "en", "zh"]
+# 주소의 ?lang= 값. 빠지면 한국어다. 세 값 밖이면 FastAPI가 요청 형식 오류로 보고, main.py가 고정 문구의 400으로 바꾼다.
+LangQuery = Annotated[Lang, Query()]
+
+
+class Phrasebook:
+    """한국어 원문을 열쇠로 (영어, 중국어) 번역을 찾는 표. 표에 없는 글과 한국어 요청에는 원문을 그대로 돌려준다."""
+
+    def __init__(self, entries: Mapping[str, tuple[str, str]]) -> None:
+        self._entries = dict(entries)
+
+    def __call__(self, text: str | None, lang: Lang) -> str | None:
+        if lang == "ko" or text is None:
+            return text
+        found = self._entries.get(text)
+        return text if found is None else found[0 if lang == "en" else 1]
+
+    def __contains__(self, text: object) -> bool:
+        return text in self._entries
+
+    def entries(self) -> dict[str, tuple[str, str]]:
+        return dict(self._entries)
+
+
+def pick(lang: Lang, ko: str, en: str, zh: str) -> str:
+    """세 언어의 글 가운데 하나를 고른다. 채울 자리가 있는 글은 고른 뒤에 채운다."""
+
+    return {"ko": ko, "en": en, "zh": zh}[lang]
+
+
+# 수량의 단위. 한국어는 숫자 바로 뒤에 붙이고(130학점), 영어는 한 개일 때 단수를 쓴다(1 credit, 2 credits).
+UNITS: dict[str, tuple[str, str, str]] = {
+    "학점": ("credit", "credits", "学分"),
+    "과목": ("course", "courses", "门课"),
+    "회": ("session", "sessions", "次"),
+    "점": ("pt", "pts", "分"),
+}
+
+
+def amount(count: int, unit: str, lang: Lang) -> str:
+    """숫자와 단위. 한국어는 원래 꼴(f"{count}{unit}") 그대로다. 단위가 빈 글자면 숫자만 쓴다."""
+
+    if lang == "ko" or not unit:
+        return f"{count}{unit}"
+    one, many, zh = UNITS[unit]
+    return f"{count} {one if count == 1 else many}" if lang == "en" else f"{count}{zh}"
+
+
+def shortfall(text: str, lang: Lang) -> str:
+    """모자란 양 한 줄. 예: 3학점 부족 / 3 credits short / 还差3学分."""
+
+    return pick(lang, f"{text} 부족", f"{text} short", f"还差{text}")
+
+
+def with_list(text: str, items: list[str], lang: Lang) -> str:
+    """한 줄 뒤에 목록을 붙인다. 한국어는 원래 꼴(괄호 안에 쉼표로 잇기) 그대로다."""
+
+    return pick(lang, f"{text} ({', '.join(items)})", f"{text}: {', '.join(items)}", f"{text}：{'、'.join(items)}")
+
+
+def course_ref(name: str, code: str, lang: Lang) -> str:
+    """과목 이름과 코드. 예: 자료구조(GA3006) / Data Structure (GA3006)."""
+
+    return f"{name} ({code})" if lang == "en" else f"{name}({code})"
