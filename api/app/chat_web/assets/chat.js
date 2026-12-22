@@ -31,12 +31,13 @@ const uiText = {
     "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "Reopen earlier conversations. Your history is stored only in this browser.",
     "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "Move the mouse to the left edge of the screen, or press this handle, to open your past conversations. Your history is stored only in this browser.",
     "언어와 라이트·다크 테마를 바꿔요.": "Change the language and the light or dark theme.",
-    "새 대화·사용법·로그인": "New chat, guide and login",
-    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. You can open this guide again any time with the How to use button. Log in to check graduation requirements against your course record. Never enter a real student ID or password.",
+    "새 대화·로그인": "New chat and login",
+    "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. Log in to check graduation requirements against your course record. Never enter a real student ID or password.",
+    "사용법 다시 보기": "Open the guide again",
+    "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "Press this button to open this guide again any time.",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
     "첨부·바로가기": "Attach and shortcuts",
     "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "Press + to attach a photo or open the graduation check, extracurricular picks and the academic calendar.",
-    "사용법": "How to use",
     "사용법 안내": "How-to guide",
     "그만 보기": "Skip",
     "이전": "Back",
@@ -363,12 +364,13 @@ const uiText = {
     "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "重新打开以往的对话。对话记录只保存在这个浏览器里。",
     "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "把鼠标移到屏幕左侧边缘，或点击这个把手，就能打开以往的对话列表。对话记录只保存在这个浏览器里。",
     "언어와 라이트·다크 테마를 바꿔요.": "在这里切换语言和浅色、深色主题。",
-    "새 대화·사용법·로그인": "新对话、使用方法与登录",
-    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。随时可以用“使用方法”按钮再看这份指南。登录后可按修读记录检查毕业条件。请勿输入真实的学号和密码。",
+    "새 대화·로그인": "新对话与登录",
+    "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。登录后可按修读记录检查毕业条件。请勿输入真实的学号和密码。",
+    "사용법 다시 보기": "再次查看指南",
+    "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "随时按这个按钮即可再次查看本指南。",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
     "첨부·바로가기": "附件与快捷方式",
     "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "点击 + 按钮，可附加照片，或直接打开毕业检查、非学科活动推荐和学年日程。",
-    "사용법": "使用方法",
     "사용법 안내": "使用指南",
     "그만 보기": "跳过",
     "이전": "上一步",
@@ -3536,8 +3538,10 @@ const guideSteps = [
   { target: ["#conversation-edge"], title: "지난 대화", text: "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#main-display-settings"], title: "화면 설정", text: "언어와 라이트·다크 테마를 바꿔요." },
-  { target: [".masthead-actions"], title: "새 대화·사용법·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
+  { target: [".masthead-actions"], title: "새 대화·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
   { target: ["#main-site-footer"], title: "교내 주요 사이트", text: "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요." },
+  // 마지막은 이 안내를 여는 버튼 자신이다. 버튼이 머리글 밖 구석(넓은 화면 왼쪽 위, 좁은 채팅 화면 아래 펫 줄)으로 옮겨 가 자리를 짚어 준다.
+  { target: ["#guide-button"], title: "사용법 다시 보기", text: "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요." },
 ];
 function setupGuide() {
   const button = document.querySelector("#guide-button");
@@ -3546,7 +3550,6 @@ function setupGuide() {
   const [spot, card, count, title, text, skip, prev, next] = ["spot", "card", "step", "title", "text", "skip", "prev", "next"]
     .map(name => document.querySelector(`#guide-${name}`));
   if (![spot, card, count, title, text, skip, prev, next].every(Boolean)) return;
-  const label = button.querySelector?.(".guide-pill-label");
   let steps = [], index = -1, frozen = [];
   const isOpen = () => index >= 0;
   const shown = node => Boolean(node) && (node.getClientRects?.().length ?? 0) > 0;
@@ -3576,7 +3579,6 @@ function setupGuide() {
   };
   const render = () => {
     button.setAttribute("aria-label", t("사용법 안내"));
-    if (label) label.textContent = t("사용법");
     skip.textContent = t("그만 보기");
     prev.textContent = t("이전");
     const last = isOpen() && index === steps.length - 1;

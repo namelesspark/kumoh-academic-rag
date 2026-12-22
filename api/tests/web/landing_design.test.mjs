@@ -488,12 +488,16 @@ test("조작 영역은 44px 이상이다", () => {
       assert.ok(Number.parseFloat(declared(selector, [name], undefined, { width })) >= 44, `${selector} ${name} ${width}px`);
     }
   }
-  // 두 머리글의 버튼 열 개는 모두 .band-button이라 폭과 상관없이 가로·세로 44px 이상이다. 이름을 감추는 폭에서는 가로가 정확히 44px다.
+  // 두 머리글의 버튼 아홉 개는 모두 .band-button이라 폭과 상관없이 가로·세로 44px 이상이다. 이름을 감추는 폭에서는 가로가 정확히 44px다.
+  // 사용법 버튼은 2026-12-22부터 머리글 밖 구석의 44px 네모다(저장소 소유자 요청). 아래에서 따로 본다.
   const bandButtons = [...html.matchAll(/<header class="masthead">[\s\S]*?<\/header>/g)].flatMap(([band]) => [...band.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag));
   assert.deepEqual(bandButtons.map(tag => /\bid="([^"]+)"/.exec(tag)?.[1]),
-    ["login-lang-button", "login-theme-button", "conversation-toggle", "home-button", "reset", "lang-button", "theme-button", "demo-login", "demo-logout", "guide-button"]);
+    ["login-lang-button", "login-theme-button", "conversation-toggle", "home-button", "reset", "lang-button", "theme-button", "demo-login", "demo-logout"]);
   for (const tag of bandButtons) assert.match(tag, /\bclass="[^"]*\bband-button\b/, tag);
-  for (const id of ["reset", "home-button", "guide-button", "lang-button"]) {
+  for (const width of [1440, 1280, 961, 960, 680, 390]) for (const name of ["width", "height", "min-width", "min-height"]) {
+    assert.equal(declared("#guide-button", [name], undefined, { width }), "44px", `guide-button ${name} ${width}px`);
+  }
+  for (const id of ["reset", "home-button", "lang-button"]) {
     assert.equal(find(`#${id}`, ["width"], { width: 1280 }), undefined, id);
     for (const width of [1279, 680, 390]) assert.equal(declared(`#${id}`, ["width"], undefined, { width }), "44px", `${id} ${width}px`);
   }
@@ -544,7 +548,8 @@ test("조작 영역은 44px 이상이다", () => {
   // 로고 받침 변수는 없다(사용자 결정, 2026-12-07: 로고 뒤에 짙은 상자를 깔지 않는다).
   for (const name of ["--logo-plate", "--logo-pad", "--logo-pad-x"]) assert.equal(variables.has(name), false, name);
   assert.equal(declared(".brand", ["flex"], undefined, { width: 481 }), "none");
-  // 언어·테마·사용법 버튼은 머리글 띠 위의 버튼(.band-button)이다(저장소 소유자 요청, 2026-12-20). 예전의 음양각 알약 규칙은 남기지 않는다.
+  // 언어·테마 버튼은 머리글 띠 위의 버튼(.band-button)이다(저장소 소유자 요청, 2026-12-20). 사용법 버튼은 2026-12-22부터 머리글 밖 구석 버튼이다.
+  // 예전의 음양각 알약 규칙은 남기지 않는다.
   for (const name of [".lang-pill", ".lang-pill:hover", '.lang-pill[aria-expanded="true"]', ".guide-pill", ".login-lang .lang-pill"]) {
     assert.ok(!rules.some(rule => rule.selectors.includes(name)), name);
   }
@@ -1226,6 +1231,8 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
     ).map(([selector]) => selector).sort();
     assert.deepEqual(lightSurfaces, [
       // 머리글 띠 위의 로그인 버튼은 두 테마 모두 학교 노랑 면이고, 메뉴·안내가 열린 버튼은 흰 면에 남색 글자로 뒤집힌다(두 테마 같은 색).
+      // 구석의 사용법 버튼도 안내가 열린 동안은 흰 면에 남색 아이콘으로 뒤집힌다(2026-12-22부터 머리글 밖).
+      '#guide-button[aria-expanded="true"]', '#guide-button[aria-expanded="true"]:hover',
       ".band-button.login", ".band-button.login:not(:disabled):hover", '.band-button[aria-expanded="true"]', '.band-button[aria-expanded="true"]:not(:disabled):hover',
       ".composer-row.is-deep::before",
       // 안내 카드의 「다음」은 글자색 면이라 다크에서 밝다. 글자는 바탕색(--surface)이다.
@@ -1245,37 +1252,47 @@ test("다크 테마에서 남은 밝은 바탕은 말풍선·노랑 표시·깊�
   assert.equal(declared(".mode-pill.is-flowing::before", ["pointer-events"]), "none");
 });
 
-test("가이드 버튼은 머리글 띠 위에서 학사모 아이콘과 글자를 함께 보이는 버튼이고 안내가 열린 동안은 흰 면에 남색 글자다", () => {
-  // 저장소 소유자 결정(2026-12-10): 사용법 버튼은 머리글에 둔다. 2026-12-20부터 머리글의 다른 버튼과 같은 모양(.band-button)을 쓴다.
+test("사용법 버튼은 배경 멈춤 버튼과 같은 남색 네모로 화면 왼쪽 위 구석에 있고, 안내가 열린 동안은 흰 면에 남색 아이콘이다", () => {
+  // 저장소 소유자 요청(2026-12-22): 사용법은 머리글 밖, 배경 멈춤 버튼처럼 메인 콘텐츠 영역 왼쪽 위 구석에 둔다.
   const tag = html.match(/<button\b[^>]*id="guide-button"[^>]*>/)?.[0] ?? "";
-  assert.match(tag, /class="[^"]*\bband-button\b/);
+  assert.doesNotMatch(tag, /band-button|lang-pill/);
   assert.match(tag, /aria-label="사용법 안내"/);
-  // 1280px부터는 아이콘과 이름을 함께 보인다. 폭을 정하지 않고 안쪽 여백으로 선다.
-  for (const width of [1280, 1440]) {
-    assert.equal(declared(".band-button", ["padding"], undefined, { width }), "0 14px 0 11px");
-    assert.equal(find("#guide-button", ["width"], { width }), undefined, "넓은 머리글에서는 폭을 정하지 않는다");
-    assert.equal(find("#guide-button > .guide-pill-label", ["display"], { width }), undefined);
+  // 모양은 멈춤 버튼과 같다: 44px 네모, 흰 1.5px 선, 남색 면, 흰 아이콘, 올리면 파랑, 초점 고리는 흰 실선 + 남색 띠.
+  for (const name of ["border", "border-radius", "background", "color", "padding"]) {
+    assert.equal(declared("#guide-button", [name]), declared("#campus-motion-toggle", [name]), name);
   }
-  // 1279px 이하의 머리글에서는 아이콘만 남긴 44px 버튼이다. 이름은 aria-label이 읽어 주고 마우스를 올리면 이름표가 뜬다.
-  for (const width of [320, 390, 680, 1279]) {
-    assert.equal(declared("#guide-button", ["width"], undefined, { width }), "44px");
-    assert.equal(declared("#guide-button", ["padding"], undefined, { width }), "0");
-    assert.equal(declared("#guide-button > .guide-pill-label", ["display"], undefined, { width }), "none");
+  assert.equal(declared("#guide-button:hover", ["background"]), declared("#campus-motion-toggle:hover", ["background"]));
+  for (const name of ["outline", "outline-offset", "box-shadow"]) {
+    assert.equal(declared("#guide-button:focus-visible", [name]), declared("#campus-motion-toggle:focus-visible", [name]), name);
   }
-  // 버튼 공통 규칙의 44px 최소 높이와 14px 모서리를 그대로 쓴다.
-  for (const name of ["height", "border-radius"]) {
-    assert.ok(!rules.some(rule => rule.selectors.some(selector => selector.includes("guide-pill") || selector.includes("#guide-button")) && rule.declarations.some(([key]) => key === name)), name);
+  checkText([["#guide-button", "#guide-button"], ["#guide-button", "#guide-button:hover"]]);
+  // 961px부터는 머리글 바로 아래 왼쪽 28px에 고정한다(멈춤 버튼이 오른쪽 12px에 있는 것과 같은 높이).
+  for (const width of [1440, 1280, 961]) {
+    assert.equal(declared("#guide-button", ["position"], undefined, { width }), "fixed", `${width}px`);
+    assert.equal(declared("#guide-button", ["top"], undefined, { width }), "calc(var(--chat-header-height) + 12px)");
+    assert.equal(declared("#guide-button", ["left"], undefined, { width }), "28px");
   }
-  assert.equal(declared(".band-button", ["min-height"]), "44px");
-  // 닫힌 모습은 새 대화 버튼과 같은 규칙이다. 그림자는 없다(띠 위에는 음양각을 쓰지 않는다).
-  assert.match(html, /<button\b[^>]*class="[^"]*\bband-button\b[^"]*"[^>]*id="reset"/);
-  assert.equal(declared(".band-button", ["box-shadow"]), "none");
-  const pressed = '.band-button[aria-expanded="true"]';
-  // 올려도 열린 모습 그대로다. 올림 면(남색)이 덮으면 남색 글자가 묻힌다.
-  for (const selector of [pressed, `${pressed}:not(:disabled):hover`]) {
+  // 960px 이하 첫 화면은 같은 자리(왼쪽 12px)에서 문서와 함께 올라간다. 스크롤한 내용 위에 떠 있지 않는다.
+  for (const width of [960, 680, 390]) {
+    assert.equal(declared("#guide-button", ["position"], undefined, { width }), "absolute", `${width}px`);
+    assert.equal(declared("#guide-button", ["left"], undefined, { width }), "12px");
+  }
+  // 960px 이하 채팅 화면은 아래 펫 줄, 멈춤 버튼(왼쪽 12px) 오른쪽 옆이다. 높이는 멈춤 버튼과 같다.
+  const chat = 'body[data-screen="main"][data-view="chat"] #guide-button', caption = 'body[data-screen="main"][data-view="chat"] .campus-caption';
+  for (const width of [960, 680, 390]) {
+    assert.equal(declared(chat, ["position"], undefined, { width }), "fixed");
+    assert.equal(declared(chat, ["left"], undefined, { width }), "64px");
+    assert.equal(declared(chat, ["bottom"], undefined, { width }), declared(caption, ["bottom"], undefined, { width }), `${width}px`);
+  }
+  // 캡션과 같은 층(21)이고, 서랍이 열렸거나 답변 도착 알림이 떠 있으면 캡션처럼 감춘다.
+  assert.equal(declared("#guide-button", ["z-index"]), declared(".campus-caption", ["z-index"]));
+  assert.equal(declared('body[data-conversation-drawer="open"] #guide-button', ["visibility"]), "hidden");
+  assert.equal(declared('body:has(#conversation-toast:not([hidden])) #guide-button', ["visibility"]), "hidden");
+  const pressed = '#guide-button[aria-expanded="true"]';
+  // 올려도 열린 모습 그대로다.
+  for (const selector of [pressed, `${pressed}:hover`]) {
     assert.equal(declared(selector, ["background"]), "var(--white)");
     assert.equal(declared(selector, ["color"]), "var(--navy)");
-    assert.equal(declared(selector, ["border-color"]), "var(--white)");
   }
   for (const look of themes) {
     const fill = colors("var(--white)", look)[0], mark = colors("var(--navy)", look)[0];

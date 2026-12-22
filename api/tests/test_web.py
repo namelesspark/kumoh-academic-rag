@@ -850,28 +850,31 @@ class TestChatWeb(unittest.TestCase):
         main_settings = by_id(page, "main-display-settings")
         self.assertEqual((main_settings["attrs"].get("role"), main_settings["attrs"].get("aria-label")), ("group", "화면 설정"))
         self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button"])
-        # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 직접 그린 학사모 SVG와 「사용법」 글자가 있다.
-        # 2026-12-10부터 메인 머리글에 있다. 2026-12-20부터 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다(저장소 소유자 요청).
-        # 2026-12-22부터 사용법은 머리글 맨 오른쪽이다(저장소 소유자 요청). 머리글 버튼은 새 대화, 화면 설정, 계정, 사용법 순서다.
+        # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 직접 그린 학사모 SVG 하나만 있다.
+        # 2026-12-10부터 메인 머리글에 있었다. 2026-12-20부터 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다(저장소 소유자 요청).
+        # 2026-12-22부터 사용법은 머리글 밖, 배경 멈춤 버튼처럼 화면 왼쪽 위 구석이다(저장소 소유자 요청). 머리글 버튼은 새 대화, 화면 설정, 계정 순서다.
         guide = by_id(page, "guide-button")
         actions = by_class(page, "masthead-actions")
         self.assertEqual([child["attrs"].get("id") or child["attrs"].get("class") for child in actions["children"]],
-                         ["reset", "main-display-settings", "demo-account", "guide-button"])
+                         ["reset", "main-display-settings", "demo-account"])
         self.assertIs(main_settings["parent"], actions)
-        self.assertIsNone(next_sibling(guide))
-        self.assertIs(next_sibling(by_class(page, "demo-account")), guide)
+        self.assertIsNone(next_sibling(by_class(page, "demo-account")))
         self.assertIsNone(next_sibling(by_class(page, "composer-meta")))
-        self.assertIs(guide["parent"], actions)
+        # 버튼은 메인 화면의 직접 자식으로, 메인 머리글 바로 뒤, 제목 앞에 있다.
+        self.assertIs(guide["parent"], by_id(page, "main-screen"))
+        masthead = actions["parent"]["parent"]
+        self.assertEqual(masthead["tag"], "header")
+        self.assertIs(next_sibling(masthead), guide)
+        self.assertIn("main-welcome", next_sibling(guide)["attrs"].get("class", "").split())
         self.assertEqual((guide["tag"], guide["attrs"].get("type")), ("button", "button"))
-        self.assertEqual(guide["attrs"].get("class", "").split(), ["lang-pill", "guide-pill", "band-button"])
+        self.assertEqual(guide["attrs"].get("class", "").split(), ["corner-guide"])
         self.assertEqual(guide["attrs"].get("aria-haspopup"), "dialog")
         self.assertEqual(guide["attrs"].get("aria-expanded"), "false")
         self.assertEqual(guide["attrs"].get("aria-controls"), "guide-tour")
         self.assertEqual(guide["attrs"].get("aria-label"), "사용법 안내")
         self.assertNotIn("aria-pressed", guide["attrs"])
-        self.assertEqual([child["tag"] for child in guide["children"]], ["svg", "span"])
+        self.assertEqual([child["tag"] for child in guide["children"]], ["svg"])
         self.assertEqual(guide["children"][0]["attrs"].get("aria-hidden"), "true")
-        self.assertEqual(guide["children"][1]["attrs"].get("class"), "guide-pill-label")
         # 사용법 안내는 숨긴 채 시작한다. 밝게 남길 자리와 대화 상자 카드가 차례로 들어 있다.
         tour = by_id(page, "guide-tour")
         self.assertIn("hidden", tour["attrs"])
