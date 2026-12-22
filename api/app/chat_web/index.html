@@ -51,7 +51,7 @@
       <div class="masthead-inner">
         <!-- 서비스 이름은 붓글씨 그림 한 장이고 화면에서 이 머리글 한 곳에만 적는다(저장소 소유자 결정, 2026-12-10).
              그림 자리는 숨긴 채 시작하고, 그림이 없으면 바로 뒤의 같은 글자가 보인다. -->
-        <div class="brand"><span class="brand-lettering" data-brand-slot hidden><img src="/chat-assets/brand-lettering.png" alt="금오공대 학사 안내" data-lettering-en="/chat-assets/brand-lettering-en.png"></span><span class="brand-name">금오공대 학사 안내</span></div>
+        <div class="brand"><span class="brand-lettering" data-brand-slot hidden><img src="/chat-assets/brand-lettering.png" alt="금오공대 학사 안내" data-lettering-en="/chat-assets/brand-lettering-en.png" data-lettering-zh="/chat-assets/brand-lettering-zh.png"></span><span class="brand-name">금오공대 학사 안내</span></div>
         <div class="login-lang" role="group" aria-label="화면 설정">
           <button type="button" class="lang-pill band-button" id="login-lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path class="a" d="M12 3.6c2.3 2.4 3.4 5.2 3.4 8.4s-1.1 6-3.4 8.4c-2.3-2.4-3.4-5.2-3.4-8.4s1.1-6 3.4-8.4Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
           <button type="button" class="lang-pill theme-pill band-button" id="login-theme-button" aria-haspopup="menu" aria-expanded="false" aria-label="테마: 시스템"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M19.6 14.2A7.8 7.8 0 0 1 9.8 4.4a7.8 7.8 0 1 0 9.8 9.8Z"/><circle class="a f" cx="16.6" cy="7.4" r="2.1"/><path class="a" d="M16.6 2.6v.9M21.4 7.4h-.9M20 4l-.6.6"/></svg></button>
@@ -61,8 +61,8 @@
     <div class="login-content">
       <div class="login-intro">
         <p class="drawing-dimension" aria-hidden="true">KIT · ACADEMIC GUIDE  ⟵ 2026 ⟶</p>
-        <!-- 영어 그림 주소는 data-lettering-en에 둔다. chat.js가 먼저 받아 본 뒤에만 바꾸고, 없으면 아래 글자 제목이 보인다. 중국어는 늘 글자 제목이다. -->
-        <span class="title-lettering" data-brand-slot hidden><img src="/chat-assets/title-lettering.png" alt="졸업까지, 아이오와 함께" data-lettering-en="/chat-assets/title-lettering-en.png"></span>
+        <!-- 영어·중국어 그림 주소는 data-lettering-en·data-lettering-zh에 둔다. chat.js가 먼저 받아 본 뒤에만 바꾸고, 없으면 아래 글자 제목이 보인다. -->
+        <span class="title-lettering" data-brand-slot hidden><img src="/chat-assets/title-lettering.png" alt="졸업까지, 아이오와 함께" data-lettering-en="/chat-assets/title-lettering-en.png" data-lettering-zh="/chat-assets/title-lettering-zh.png"></span>
         <h1 class="title-fallback">졸업까지, <span><em>아이오</em>와 함께</span></h1>
         <!-- 줄자. 눈금 21개가 스무 칸을 나누고, 첫 눈금과 끝 눈금이 제목 글씨의 양 끝에 선다. 폭은 chat.css가 글씨에 맞춘다. -->
         <div class="title-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -123,14 +123,12 @@
         <span class="brand-name">금오공대 학사 안내</span>
       </h1>
       <button type="button" class="home-button band-button" id="home-button" aria-label="홈" hidden><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 11.2 12 4.8l8 6.4"/><path d="M6.3 9.8v9.2h11.4V9.8"/><path class="a" d="M10.3 19v-4.6h3.4V19"/></svg><span class="band-label">홈</span></button>
-      <!-- 왼쪽부터 새 대화, 사용법, 화면 설정(언어·테마), 계정이다(저장소 소유자 요청, 2026-12-20: 언어·테마도 머리글에 둔다).
+      <!-- 왼쪽부터 새 대화, 화면 설정(언어·테마), 계정이다(저장소 소유자 요청, 2026-12-20: 언어·테마도 머리글에 둔다. 2026-12-22: 사용법은 머리글 밖 왼쪽 위 구석).
            버튼은 첫 화면과 채팅 화면에서 같은 자리에 있다(화면이 바뀌어도 밀리지 않는다). 버튼마다 직접 그린 선 아이콘(.band-icon)이 이름 앞에 선다.
            폭이 모자라면 chat.css가 이름(.band-label 등)을 감추고 아이콘만 남긴다. 그때의 이름은 aria-label이 준다.
            새 대화는 입력과 열린 기능을 비운 첫 화면으로 되돌린다(채팅 화면에서 누르면 그 첫 화면으로 돌아간다). 960px 이하의 채팅 화면에서는 숨고 그때는 서랍 안의 새 대화를 쓴다. 680px 이하에서는 첫 화면에서도 숨는다. -->
       <div class="masthead-actions">
         <button type="button" class="reset band-button" id="reset" aria-label="새 대화"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M5.2 5.5h13.6a1.7 1.7 0 0 1 1.7 1.7v7.6a1.7 1.7 0 0 1-1.7 1.7h-6.6l-4 3.3v-3.3H5.2a1.7 1.7 0 0 1-1.7-1.7V7.2a1.7 1.7 0 0 1 1.7-1.7Z"/><path class="a" d="M12 8.2v5.6M9.2 11h5.6"/></svg><span class="band-label">새 대화</span></button>
-        <!-- 가이드 모드 버튼. 누르면 사용법 안내(#guide-tour)가 열린다. 화면이 어두워지고 설명하는 곳만 밝게 보인다. 열린 상태는 aria-expanded로 알린다. 아이콘은 학사모다. -->
-        <button type="button" class="lang-pill guide-pill band-button" id="guide-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="guide-tour" aria-label="사용법 안내"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 6.2 3.4 9.9l8.6 3.7 8.6-3.7Z"/><path d="M7.2 12v3.6c0 1.2 2.1 2.4 4.8 2.4s4.8-1.2 4.8-2.4V12"/><path class="a" d="M20.6 9.9v4.6"/><circle class="a f" cx="20.6" cy="16.2" r=".9"/></svg><span class="guide-pill-label">사용법</span></button>
         <!-- 화면 설정. 언어 버튼은 넓은 화면(1280px부터)에서 지금 언어 이름을 함께 보이고, 테마 버튼은 아이콘만 보인다. 둘 다 선택 메뉴를 연다. -->
         <div id="main-display-settings" role="group" aria-label="화면 설정">
           <button type="button" class="lang-pill band-button" id="lang-button" aria-haspopup="menu" aria-expanded="false" aria-label="언어 / Language: 한국어"><svg class="lang-pill-globe band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path class="a" d="M12 3.6c2.3 2.4 3.4 5.2 3.4 8.4s-1.1 6-3.4 8.4c-2.3-2.4-3.4-5.2-3.4-8.4s1.1-6 3.4-8.4Z"/></svg><span class="lang-pill-label">한국어</span><svg class="lang-pill-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="m3 4 3 3 3-3"/></svg></button>
@@ -147,11 +145,15 @@
       </div>
     </div>
   </header>
+  <!-- 사용법 버튼. 머리글이 아니라 화면 왼쪽 위 구석에 둔다(저장소 소유자 요청, 2026-12-22: 배경 멈춤 버튼처럼 구석에). 모양도 멈춤 버튼과 같은
+       남색 네모이고 이름은 aria-label과 이름표로만 보인다. 누르면 사용법 안내(#guide-tour)가 열리고 열린 상태는 aria-expanded로 알린다. 아이콘은 학사모다.
+       메인 화면 안에 있어 로그인 화면에서는 보이지 않는다. 초점 순서는 머리글 버튼들 다음, 제목 앞이다. -->
+  <button type="button" class="corner-guide" id="guide-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="guide-tour" aria-label="사용법 안내"><svg class="band-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 6.2 3.4 9.9l8.6 3.7 8.6-3.7Z"/><path d="M7.2 12v3.6c0 1.2 2.1 2.4 4.8 2.4s4.8-1.2 4.8-2.4V12"/><path class="a" d="M20.6 9.9v4.6"/><circle class="a f" cx="20.6" cy="16.2" r=".9"/></svg></button>
   <!-- 제목은 글씨 그림 하나다. 그림 자리는 숨긴 채 시작하고, 그림이 없으면 같은 글귀의 글자 제목이 보인다.
        그림 크기는 배포 준비 때 정해지므로 img에 가로·세로 값을 적지 않는다. 높이는 chat.css가 정한다.
        인사 줄은 비운 채 시작하고 chat.js가 로그인한 경우에만 채운다. -->
   <section class="main-welcome">
-    <h2 id="main-title"><span class="main-lettering" data-brand-slot hidden><img src="/chat-assets/main-lettering.png" alt="물어봐요, 아이오" data-lettering-en="/chat-assets/main-lettering-en.png"></span><span class="main-title-fallback">물어봐요, <em>아이오</em></span></h2>
+    <h2 id="main-title"><span class="main-lettering" data-brand-slot hidden><img src="/chat-assets/main-lettering.png" alt="물어봐요, 아이오" data-lettering-en="/chat-assets/main-lettering-en.png" data-lettering-zh="/chat-assets/main-lettering-zh.png"></span><span class="main-title-fallback">물어봐요, <em>아이오</em></span></h2>
     <p id="main-greeting"></p>
   </section>
   <main class="layout">
@@ -178,13 +180,12 @@
       <h2 id="chat-heading" class="sr-only">학사 규정에 질문하기</h2>
       <form id="composer" class="composer">
         <label for="question" class="sr-only">질문</label>
-        <!-- 언어·테마 버튼은 메인 머리글에 있다(#main-display-settings). 밝은 상자(.composer-row)에는 클립 버튼·펜 버튼·입력창·답변 모드·보내기를 둔다. 파일 입력은 숨기고 클립 버튼이 대신 연다.
-             + 메뉴(quick-actions.js)가 켜지면 클립·펜 버튼은 줄에서 숨고 메뉴가 대신 누른다. 요청 중 잠금은 chat.js가 클립 버튼과 파일 입력에 함께 건다.
-             펜 버튼은 form 밖의 필기 패드(#handwriting-pad)를 연다(#134). 질문 칸은 진짜 textarea 그대로 두고
-             덮개·포인터 처리기·touch-action을 붙이지 않는다. iPad 기본 손글씨 입력(Scribble)이 이 칸에서 동작해야 한다. -->
+        <!-- 언어·테마 버튼은 메인 머리글에 있다(#main-display-settings). 밝은 상자(.composer-row)에는 클립 버튼·입력창·답변 모드·보내기를 둔다. 파일 입력은 숨기고 클립 버튼이 대신 연다.
+             + 메뉴(quick-actions.js)가 켜지면 클립 버튼은 줄에서 숨고 메뉴가 대신 누른다. 요청 중 잠금은 chat.js가 클립 버튼과 파일 입력에 함께 건다.
+             질문 칸은 진짜 textarea 그대로 두고 덮개·포인터 처리기·touch-action을 붙이지 않는다. 태블릿에서 펜으로 이 칸에 쓰면
+             운영체제(iPad Scribble, 안드로이드·갤럭시의 펜 입력)가 글자로 바꿔 넣는다. 따로 만든 필기 패드는 2026-12-22에 없앴다. -->
         <div class="composer-row">
           <button type="button" class="attach-button" id="photo-attach" aria-label="사진 첨부" aria-describedby="photo-hint"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16.5 6.5v10a4.5 4.5 0 0 1-9 0V6a3 3 0 0 1 6 0v9.5a1.5 1.5 0 0 1-3 0V7"/></svg></button>
-          <button type="button" class="attach-button pen-button" id="handwriting-button" aria-label="손글씨로 입력" aria-haspopup="dialog" aria-controls="handwriting-pad" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg></button>
           <textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기"></textarea>
           <button type="button" id="ai-mode-button" class="mode-pill" data-mode="fast" aria-haspopup="menu" aria-expanded="false" aria-label="답변 모드: 빠르게">
             <svg class="mode-icon" data-icon="fast" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></svg>
@@ -304,21 +305,6 @@
       <p class="status" id="status" role="status"></p>
     </section>
   </main>
-      <!-- 손글씨 필기 패드(#134). 질문 폼 밖의 대화 상자다. 넓은 화면은 입력 줄 바로 위, 좁은 화면은 아래 시트로 chat.css가 놓는다.
-           유리 판의 backdrop-filter가 고정 위치의 기준을 바꾸지 않게 <main> 밖에 둔다. 전환 효과 없이 열고 닫는다.
-           touch-action: none은 캔버스에만 준다. 상태 줄은 읽는 중이거나 오류일 때만 글이 들어간다. -->
-      <section class="handwriting-pad" id="handwriting-pad" role="dialog" aria-labelledby="handwriting-title" aria-describedby="handwriting-help" hidden>
-        <h2 class="handwriting-title" id="handwriting-title">손글씨로 입력</h2>
-        <p class="sr-only" id="handwriting-help">펜이나 손가락으로 쓰고 넣기를 누르면 읽은 글자가 입력창 커서 자리에 들어가요. 바로 보내지는 않아요.</p>
-        <div class="handwriting-well"><canvas class="handwriting-canvas" id="handwriting-canvas" tabindex="0" role="img" aria-label="필기 영역"></canvas></div>
-        <p class="handwriting-status" id="handwriting-status" role="status" aria-live="polite"></p>
-        <div class="handwriting-actions">
-          <button type="button" id="handwriting-undo" disabled>되돌리기</button>
-          <button type="button" id="handwriting-clear" disabled>지우기</button>
-          <button type="button" id="handwriting-cancel">취소</button>
-          <button type="button" class="handwriting-insert" id="handwriting-insert" disabled>넣기</button>
-        </div>
-      </section>
       <!-- 테크모 펫과 말풍선. chat.js는 이 줄의 data-pose·data-state만 바꾸고, chat.css가 그 값으로 그림 칸과 움직임을 고른다.
            펫 버튼은 숨긴 채 시작하고, 안에 든 그림이 로드에 성공해야 보인다. 그림이 없어도 말풍선은 남는다.
            요청 중에도 잠그지 않아 답변을 기다리는 동안에도 눌린다. 진행 알림은 #status가 읽어 주므로 여기에는 알림 역할을 두지 않는다. -->

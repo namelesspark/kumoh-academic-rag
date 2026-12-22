@@ -98,6 +98,10 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
     ["chat", 'body:has(.lang-pill[aria-haspopup="menu"][aria-expanded="true"]) > .choice-menu .choice-menu-item', "10px"],
     // 기능 카드의 심볼 아이콘
     ["chat", ".feature-badge", "6px 50% 50% 50%"],
+    // 테크모 말풍선(펫 줄과 로그인 화면). 저장소 소유자가 말풍선은 각지게 하지 말라고 했다(2026-12-22).
+    ["chat", ".pet-says", "12px"],
+    ["chat", ".pet-dock .pet-says::before", "12px"],
+    ["chat", "#login-pet-line", "14px"],
     // 점·고리·움직이는 표시
     ["chat", ".pet-dots span", "50%"],
     ["chat", ".hero-art::before", "46% 54% 42% 58% / 58% 56% 44% 42%"],

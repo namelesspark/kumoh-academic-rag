@@ -19,8 +19,9 @@ const strip = text => text.replace(/\/\*[\s\S]*?\*\//g, "");
 const css = strip(styles);
 const baseCss = strip(read("assets/chat.css"));
 
-// 메뉴 항목의 차례. 앞의 둘은 입력 줄의 버튼을, 뒤의 셋은 첫 화면의 카드를 대신 누른다.
-const order = ["photo", "handwriting", "graduation", "biskit", "calendar"];
+// 메뉴 항목의 차례. 첫 항목은 입력 줄의 클립 버튼을, 뒤의 셋은 첫 화면의 카드를 대신 누른다.
+// 손글씨 항목은 2026-12-22에 펜 버튼·필기 패드와 함께 없앴다. 태블릿 펜 글씨는 질문 칸에서 기기가 바로 글자로 바꾼다.
+const order = ["photo", "graduation", "biskit", "calendar"];
 const features = ["graduation", "biskit", "calendar"];
 const cardSelector = feature => `[data-feature="${feature}"]`;
 
@@ -101,9 +102,9 @@ function menuPage({ width = 1280, height = 800, view = "home", lang = "ko", miss
   const home = make("button", { id: "home-button" });
   const composer = make("form", { id: "composer" });
   const row = make("div", { className: "composer-row" });
-  const photo = make("button", { id: "photo-attach" }), pen = make("button", { id: "handwriting-button" });
+  const photo = make("button", { id: "photo-attach" });
   const question = make("textarea", { id: "question" });
-  row.append(photo, pen, question, make("button", { id: "ai-mode-button" }), make("button", { id: "send" }));
+  row.append(photo, question, make("button", { id: "ai-mode-button" }), make("button", { id: "send" }));
   composer.append(row);
   const transcript = make("div", { id: "transcript" });
   const cards = Object.fromEntries(features.map(feature => {
@@ -114,7 +115,7 @@ function menuPage({ width = 1280, height = 800, view = "home", lang = "ko", miss
   transcript.append(...Object.values(cards));
   screen.append(home, composer, transcript);
   body.append(screen);
-  for (const id of locked) ({ "#photo-attach": photo, "#handwriting-button": pen })[id].disabled = true;
+  for (const id of locked) ({ "#photo-attach": photo })[id].disabled = true;
   // chat.js가 화면을 적용할 때 하는 일. 채팅 화면에서는 홈 버튼이 보이고 카드는 문서 밖으로 빠진다.
   const show = next => {
     body.setAttribute("data-view", next);
@@ -122,7 +123,7 @@ function menuPage({ width = 1280, height = 800, view = "home", lang = "ko", miss
     for (const card of Object.values(cards)) card.isConnected = next !== "chat";
   };
   show(view);
-  const nodes = { ".composer-row": row, "#photo-attach": photo, "#handwriting-button": pen, "#home-button": home,
+  const nodes = { ".composer-row": row, "#photo-attach": photo, "#home-button": home,
     "#main-screen": screen, "#composer": composer, ...Object.fromEntries(features.map(feature => [cardSelector(feature), cards[feature]])) };
   const document = {
     body, documentElement: root,
@@ -158,6 +159,7 @@ function menuPage({ width = 1280, height = 800, view = "home", lang = "ko", miss
   const rule = menu?.children.find(node => node.className === "quick-menu-rule") ?? null;
   if (toggle) toggle.rect = { ...toggleRect };
   // 메뉴 상자. quick-actions.css의 크기대로 센다(폭 232px, 안쪽 여백 6px·테두리 1px, 항목 44px, 구분선 1px에 위아래 4px, 사이 2px).
+  // 네 항목과 구분선이 모두 보이면 높이는 14 + 44 × 4 + 9 + 2 × 4 = 207px이다.
   // 숨긴 메뉴는 실제 화면처럼 크기가 없다. 그래서 메뉴를 보인 뒤에 재야 자리가 맞는다.
   if (menu) {
     menu.rect = () => {
@@ -178,7 +180,7 @@ function menuPage({ width = 1280, height = 800, view = "home", lang = "ko", miss
     return state.focused ?? body;
   };
   return {
-    state, clock, document, window, body, root, screen, composer, row, photo, pen, question, home, transcript, cards, toggle, menu, items, rule,
+    state, clock, document, window, body, root, screen, composer, row, photo, question, home, transcript, cards, toggle, menu, items, rule,
     missing: gone, lookups, focusCalls, timers, pendingFrames: frames, show, send,
     listeners: { document: documentListeners, window: windowListeners, visual: visualListeners },
     item: id => items.find(item => item.dataset.quickAction === id),
@@ -264,7 +266,7 @@ test("입력 줄(.composer-row)이 없는 화면에서는 아무것도 만들지
   assert.equal(page.toggle, null);
   assert.equal(page.menu, null);
   assert.deepEqual(page.body.children, [page.screen]);
-  assert.equal(page.row.children.length, 5);
+  assert.equal(page.row.children.length, 4);
   assert.equal(page.row.getAttribute("data-quick-actions"), null);
   assert.deepEqual(page.listeners, { document: [], window: [], visual: [] });
 });
@@ -287,11 +289,11 @@ test("+ 버튼은 입력 줄 맨 앞에 넣는 44px 버튼(.attach-button)이고
     ["svg", "http://www.w3.org/2000/svg", "true", "false", "0 0 24 24"]);
   assert.deepEqual(icon.children.map(shape => shape.getAttribute("d")), ["M12 5v14M5 12h14"]);
   // 줄에 있던 것들은 차례 그대로 남고, 줄에는 + 메뉴가 켜졌다는 표시가 붙는다.
-  assert.deepEqual(page.row.children.slice(1).map(node => node.id), ["photo-attach", "handwriting-button", "question", "ai-mode-button", "send"]);
+  assert.deepEqual(page.row.children.slice(1).map(node => node.id), ["photo-attach", "question", "ai-mode-button", "send"]);
   assert.equal(page.row.getAttribute("data-quick-actions"), "");
 });
 
-test("메뉴는 body 바로 아래에 숨긴 채 만들고, 항목은 사진·손글씨·구분선·졸업·비교과·학사 일정 차례로 아이콘과 이름을 함께 적는다", () => {
+test("메뉴는 body 바로 아래에 숨긴 채 만들고, 항목은 사진·구분선·졸업·비교과·학사 일정 차례로 아이콘과 이름을 함께 적는다", () => {
   const page = menuPage();
   assert.equal(page.menu.parent, page.body);
   assert.equal(page.body.children.at(-1), page.menu);
@@ -301,7 +303,7 @@ test("메뉴는 body 바로 아래에 숨긴 채 만들고, 항목은 사진·�
   assert.equal(page.menu.getAttribute("aria-label"), "첨부·바로가기");
   assert.equal(page.menu.hidden, true);
   assert.deepEqual(page.menu.children.map(node => node.dataset.quickAction ?? node.getAttribute("role")),
-    ["photo", "handwriting", "separator", "graduation", "biskit", "calendar"]);
+    ["photo", "separator", "graduation", "biskit", "calendar"]);
   assert.deepEqual(page.items.map(item => item.dataset.quickAction), order);
   assert.equal(page.rule.tag, "div");
   for (const item of page.items) {
@@ -316,14 +318,17 @@ test("메뉴는 body 바로 아래에 숨긴 채 만들고, 항목은 사진·�
     assert.deepEqual([name.tag, name.className], ["span", "quick-menu-name"], id);
     assert.equal(item.getAttribute("aria-label"), null, id);
   }
-  assert.deepEqual(page.names(), ["사진 첨부", "손글씨 입력", "졸업 체크", "비교과 추천", "학사 일정"]);
+  assert.deepEqual(page.names(), ["사진 첨부", "졸업 체크", "비교과 추천", "학사 일정"]);
+  // 없앤 손글씨 항목은 메뉴에도 스크립트에도 없다.
+  assert.equal(page.item("handwriting"), undefined);
+  assert.doesNotMatch(source, /handwriting|손글씨|Handwriting|手写/);
   // 옛 링의 방울·goo 필터·닫기 표시는 남아 있지 않다.
   const built = [page.menu, ...page.menu.all(), ...page.toggle.all()];
   assert.equal(built.some(node => /quick-ring|quick-item/.test(`${node.className} ${node.getAttribute("class") ?? ""} ${node.id}`)), false);
   assert.equal(built.some(node => ["filter", "feGaussianBlur", "feColorMatrix"].includes(node.tag) || node.getAttribute("filter")), false);
 });
 
-test("졸업 체크·비교과 추천·손글씨 항목의 아이콘은 화면의 카드·펜 버튼과 같은 그림이다", () => {
+test("졸업 체크·비교과 추천 항목의 아이콘은 화면의 카드와 같은 그림이다", () => {
   const page = menuPage();
   const drawn = id => page.item(id).children[0].children.map(shape => (shape.tag === "path"
     ? `path ${shape.getAttribute("d")}` : `circle ${["cx", "cy", "r"].map(name => shape.getAttribute(name)).join(" ")}`)).sort();
@@ -334,7 +339,8 @@ test("졸업 체크·비교과 추천·손글씨 항목의 아이콘은 화면�
   const card = feature => new RegExp(`<button[^>]*data-feature="${feature}"[^>]*>[\\s\\S]*?</button>`).exec(html)[0];
   assert.deepEqual(drawn("graduation"), written(card("graduation")));
   assert.deepEqual(drawn("biskit"), written(card("biskit")));
-  assert.deepEqual(drawn("handwriting"), written(/<button[^>]*id="handwriting-button"[\s\S]*?<\/button>/.exec(html)[0]));
+  // 펜 버튼은 2026-12-22에 문서에서 빠졌다. 그 그림을 빌려 쓰던 항목도 없다.
+  assert.doesNotMatch(html, /id="handwriting-button"/);
 });
 
 test("+를 누르면 메뉴가 열려 첫 항목이 초점을 받고, 다시 누르면 닫히며 초점이 +로 돌아온다", () => {
@@ -348,36 +354,36 @@ test("+를 누르면 메뉴가 열려 첫 항목이 초점을 받고, 다시 누
   assert.equal(page.opened(), false);
   assert.equal(page.state.focused, page.toggle);
   // 닫은 뒤에도 항목과 대상 버튼은 그대로다. 다시 열 수 있다.
-  assert.deepEqual([page.photo.presses, page.pen.presses, ...Object.values(page.cards).map(card => card.presses)], [0, 0, 0, 0, 0]);
+  assert.deepEqual([page.photo.presses, ...Object.values(page.cards).map(card => card.presses)], [0, 0, 0, 0]);
   page.toggle.click();
   assert.equal(page.opened(), true);
   assert.equal(page.state.focused, page.item("photo"));
 });
 
 test("+ 위에 메뉴가 들어갈 자리가 있으면 위로 열고, 없으면 아래로 열며 +와 8px 떨어뜨린다", () => {
-  // 1280×800, 메뉴는 232×253. 채팅 화면처럼 +가 아래쪽(위 700)에 있으면 위로 연다. 메뉴 아랫변이 +의 8px 위다.
+  // 1280×800, 메뉴는 232×207. 채팅 화면처럼 +가 아래쪽(위 700)에 있으면 위로 연다. 메뉴 아랫변이 +의 8px 위다.
   const low = menuPage({ toggleRect: { left: 300, top: 700, width: 44, height: 44 } });
   low.toggle.click();
-  assert.deepEqual(low.spot(), { x: "300px", y: "439px", side: "above" });
-  assert.equal(439 + 253, 700 - 8);
+  assert.deepEqual(low.spot(), { x: "300px", y: "485px", side: "above" });
+  assert.equal(485 + 207, 700 - 8);
   // 첫 화면처럼 +가 위쪽(위 60, 아래 104)에 있으면 아래로 연다. 메뉴 윗변이 +의 8px 아래다.
   const high = menuPage({ toggleRect: { left: 300, top: 60, width: 44, height: 44 } });
   high.toggle.click();
   assert.deepEqual(high.spot(), { x: "300px", y: "112px", side: "below" });
   // 경계. 위쪽 자리(+ 윗변 − 간격 8 − 가장자리 8)가 메뉴 높이와 꼭 같으면 위로, 1px 모자라면 아래로 연다.
-  const exact = menuPage({ toggleRect: { left: 300, top: 269, width: 44, height: 44 } });
+  const exact = menuPage({ toggleRect: { left: 300, top: 223, width: 44, height: 44 } });
   exact.toggle.click();
   assert.deepEqual(exact.spot(), { x: "300px", y: "8px", side: "above" });
-  const short = menuPage({ toggleRect: { left: 300, top: 268, width: 44, height: 44 } });
+  const short = menuPage({ toggleRect: { left: 300, top: 222, width: 44, height: 44 } });
   short.toggle.click();
-  assert.deepEqual(short.spot(), { x: "300px", y: "320px", side: "below" });
+  assert.deepEqual(short.spot(), { x: "300px", y: "274px", side: "below" });
 });
 
 test("위아래 모두 모자라면 더 넓은 쪽으로 열고 메뉴를 화면 가장자리 8px 안에 둔다", () => {
-  // 높이 300px 화면. 메뉴(253px)는 어느 쪽에도 다 들어가지 않는다.
+  // 높이 300px 화면. 메뉴(207px)는 어느 쪽에도 다 들어가지 않는다.
   for (const [top, side, y] of [
     [180, "above", "8px"],   // 위 164px, 아래 60px
-    [40, "below", "39px"],   // 위 24px, 아래 200px
+    [40, "below", "85px"],   // 위 24px, 아래 200px
     [128, "above", "8px"],   // 위아래 112px로 같으면 위
   ]) {
     const page = menuPage({ height: 300, toggleRect: { left: 300, top, width: 44, height: 44 } });
@@ -385,7 +391,7 @@ test("위아래 모두 모자라면 더 넓은 쪽으로 열고 메뉴를 화면
     assert.equal(page.opened(), true, String(top));
     assert.deepEqual(page.spot(), { x: "300px", y, side }, String(top));
     const edge = Number.parseFloat(page.spot().y);
-    assert.ok(edge >= 8 && edge + 253 <= 300 - 8, `${top}: 메뉴가 화면 밖으로 나간다`);
+    assert.ok(edge >= 8 && edge + 207 <= 300 - 8, `${top}: 메뉴가 화면 밖으로 나간다`);
   }
 });
 
@@ -406,26 +412,26 @@ test("메뉴의 왼쪽 선은 + 버튼에 맞추고, 화면을 넘으면 가장�
 });
 
 test("화면을 확대해 보이는 칸이 창보다 작으면 그 칸 안에 메뉴를 놓고, 보이는 칸이 움직이거나 크기가 바뀌면 다시 놓는다", () => {
-  // 1280×800 창을 확대해 보이는 칸이 300×500이고 왼쪽에서 50px, 위에서 150px 들어가 있다. +는 (52, 450)에 있다.
-  const visual = { width: 300, height: 500, offsetLeft: 50, offsetTop: 150 };
+  // 1280×800 창을 확대해 보이는 칸이 300×400이고 왼쪽에서 50px, 위에서 150px 들어가 있다. +는 (52, 450)에 있다.
+  const visual = { width: 300, height: 400, offsetLeft: 50, offsetTop: 150 };
   const page = menuPage({ toggleRect: { left: 52, top: 450, width: 44, height: 44 }, visual });
   page.toggle.click();
   // 위쪽 자리는 450 − 150 − 16 = 284px라 위로 연다. 왼쪽 선은 보이는 칸의 8px 안(58)으로 민다.
-  assert.deepEqual(page.spot(), { x: "58px", y: "189px", side: "above" });
-  // 확대한 채 화면을 끌어 보이는 칸이 110px 내려간다(+는 창에서 제자리). 위 174px·아래 250px라 아래로 열고 칸 안에 맞춘다.
-  page.window.visualViewport.offsetTop = 260;
+  assert.deepEqual(page.spot(), { x: "58px", y: "235px", side: "above" });
+  // 확대한 채 화면을 끌어 보이는 칸이 140px 내려간다(+는 창에서 제자리). 위 144px·아래 180px라 아래로 열고 칸 안에 맞춘다.
+  page.window.visualViewport.offsetTop = 290;
   page.visualEvent("scroll");
   assert.equal(page.opened(), true);
-  assert.deepEqual(page.spot(), { x: "58px", y: "499px", side: "below" });
-  // 보이는 칸이 20px 길어지면(키보드가 내려가는 등) 아래 자리가 생겨 +의 8px 아래에 놓는다.
-  page.window.visualViewport.height = 520;
+  assert.deepEqual(page.spot(), { x: "58px", y: "475px", side: "below" });
+  // 보이는 칸이 30px 길어지면(키보드가 내려가는 등) 아래 자리가 생겨 +의 8px 아래에 놓는다.
+  page.window.visualViewport.height = 430;
   page.visualEvent("resize");
   assert.equal(page.opened(), true);
   assert.deepEqual(page.spot(), { x: "58px", y: "502px", side: "below" });
   // 보이는 칸의 크기를 알 수 없으면(0) 창 크기를 쓴다.
   const blank = menuPage({ visual: { width: 0, height: 0, offsetLeft: 0, offsetTop: 0 } });
   blank.toggle.click();
-  assert.deepEqual(blank.spot(), { x: "300px", y: "439px", side: "above" });
+  assert.deepEqual(blank.spot(), { x: "300px", y: "485px", side: "above" });
 });
 
 test("+ 버튼이 제자리면 창 크기 변화·안쪽 칸 굴림에 닫지 않고 자리만 다시 잡으며, +가 옮겨 가면 닫는다", () => {
@@ -518,7 +524,7 @@ test("+ 버튼이 조금씩 밀려도 연 자리에서 1px 넘게 벗어나면 �
   assert.equal(again.opened(), false, "새 기준(701.4)에서 1.1px");
 });
 
-test("Esc는 문서의 Esc 처리기(필기 패드·서랍·다른 메뉴)로 올리지 않고 메뉴만 닫은 뒤 + 버튼에 초점을 돌린다", () => {
+test("Esc는 문서의 Esc 처리기(서랍·다른 메뉴)로 올리지 않고 메뉴만 닫은 뒤 + 버튼에 초점을 돌린다", () => {
   const page = menuPage();
   // chat.js처럼 문서에 걸린 Esc 처리기.
   let reached = 0;
@@ -526,7 +532,7 @@ test("Esc는 문서의 Esc 처리기(필기 패드·서랍·다른 메뉴)로 �
   page.toggle.click();
   page.key("ArrowDown");
   const inMenu = page.key("Escape");
-  assert.deepEqual([inMenu.target, inMenu.stopped, inMenu.defaultPrevented], [page.item("handwriting"), true, true]);
+  assert.deepEqual([inMenu.target, inMenu.stopped, inMenu.defaultPrevented], [page.item("graduation"), true, true]);
   assert.equal(page.opened(), false);
   assert.equal(page.state.focused, page.toggle);
   // 메뉴가 열린 채 초점이 + 버튼에 있을 때(마우스로 연 뒤 +로 돌아간 경우)도 같다.
@@ -536,7 +542,7 @@ test("Esc는 문서의 Esc 처리기(필기 패드·서랍·다른 메뉴)로 �
   assert.deepEqual([onToggle.stopped, onToggle.defaultPrevented], [true, true]);
   assert.equal(page.opened(), false);
   assert.equal(reached, 0);
-  // 닫힌 뒤의 Esc는 막지 않아 필기 패드·서랍 같은 다른 처리기가 그대로 받는다.
+  // 닫힌 뒤의 Esc는 막지 않아 서랍 같은 다른 처리기가 그대로 받는다.
   const passed = page.key("Escape");
   assert.deepEqual([passed.target, passed.stopped, passed.defaultPrevented], [page.toggle, false, false]);
   assert.equal(reached, 1);
@@ -653,13 +659,13 @@ test("대화 목록 서랍이 열리면(화면 낭독기로 연 경우 포함) �
 test("초점을 + 버튼으로 옮기는 모든 길에서 화면을 굴리지 않게(preventScroll) 옮긴다", () => {
   // 문서가 굴러 +가 옮겨 가서 닫을 때, 초점을 옮기며 화면을 +가 보이는 곳으로 되돌리면 학생이 굴린 자리를 잃는다.
   // 닫는 길마다, 그리고 메뉴를 연 채 초점만 +로 옮기는 두 경우에도 focus()에 preventScroll: true를 넘기는지 본다.
-  const hideAll = page => { for (const node of [page.photo, page.pen, ...Object.values(page.cards)]) node.hidden = true; };
+  const hideAll = page => { for (const node of [page.photo, ...Object.values(page.cards)]) node.hidden = true; };
   for (const [name, act, { setup = null, stays = false } = {}] of [
     ["+ 다시 누르기", page => page.toggle.click()],
     ["메뉴 안의 Esc", page => page.key("Escape")],
     ["+ 위의 Esc", page => page.key("Escape"), { setup: page => page.toggle.focus() }],
     ["Tab", page => page.key("Tab")],
-    ["항목 고르기", page => page.item("handwriting").click()],
+    ["항목 고르기", page => page.item("photo").click()],
     ["바깥 누르기", page => page.press(page.transcript)],
     ["뒤로 가기", page => page.windowEvent("popstate")],
     ["주소 조각 변화", page => page.windowEvent("hashchange")],
@@ -686,14 +692,14 @@ test("초점을 + 버튼으로 옮기는 모든 길에서 화면을 굴리지 �
 });
 
 test("대상 버튼이 없거나 숨어 있으면 항목을 숨기고, 잠겨 있으면 항목도 잠가 초점과 화살표가 건너뛰며, 열 때마다 다시 본다", () => {
-  const page = menuPage({ missing: ["#handwriting-button"], locked: ["#photo-attach"] });
+  // 클립 버튼은 문서에 없고, 비교과 카드는 aria-disabled로 잠겼고, 학사 일정 카드는 숨었다.
+  const page = menuPage({ missing: ["#photo-attach"] });
   page.cards.biskit.setAttribute("aria-disabled", "true");
   page.cards.calendar.hidden = true;
   const table = () => page.items.map(item => [item.dataset.quickAction, item.hidden, item.disabled, item.getAttribute("aria-disabled")]);
   page.toggle.click();
   assert.deepEqual(table(), [
-    ["photo", false, true, "true"],
-    ["handwriting", true, false, null],
+    ["photo", true, false, null],
     ["graduation", false, false, null],
     ["biskit", false, true, "true"],
     ["calendar", true, false, null],
@@ -705,14 +711,21 @@ test("대상 버튼이 없거나 숨어 있으면 항목을 숨기고, 잠겨 �
     assert.equal(page.state.focused, page.item("graduation"), key);
   }
   // 잠긴 항목에 click 신호가 들어와도 대상을 누르지 않고 메뉴도 그대로 둔다.
-  page.send(page.item("photo"), "click");
   page.send(page.item("biskit"), "click");
-  assert.deepEqual([page.photo.presses, page.cards.biskit.presses], [0, 0]);
+  assert.equal(page.cards.biskit.presses, 0);
   assert.equal(page.opened(), true);
-  // 닫았다가 다시 열면 그사이 바뀐 대상을 다시 본다.
+  // 닫았다가 다시 열면 그사이 바뀐 대상을 다시 본다. 클립 버튼이 문서에 돌아왔지만 잠겨 있으면 항목도 잠근다.
+  page.toggle.click();
+  page.missing.delete("#photo-attach");
+  page.photo.disabled = true;
+  page.toggle.click();
+  assert.deepEqual(table()[0], ["photo", false, true, "true"]);
+  assert.equal(page.state.focused, page.item("graduation"));
+  page.send(page.item("photo"), "click");
+  assert.equal(page.photo.presses, 0);
+  // 모두 풀린 뒤 다시 열면 네 항목이 모두 보이고 첫 항목이 초점을 받는다.
   page.toggle.click();
   page.photo.disabled = false;
-  page.missing.delete("#handwriting-button");
   page.cards.biskit.removeAttribute("aria-disabled");
   page.cards.calendar.hidden = false;
   page.toggle.click();
@@ -723,15 +736,17 @@ test("대상 버튼이 없거나 숨어 있으면 항목을 숨기고, 잠겨 �
 test("구분선은 첨부 묶음과 학사 기능 묶음 사이에 있고, 두 묶음에 모두 보이는 항목이 있을 때만 보인다", () => {
   const all = features.map(cardSelector);
   for (const [name, options, hidden, count] of [
-    ["다섯 항목이 모두 있다", {}, false, 5],
-    ["첨부 둘이 모두 없다", { missing: ["#photo-attach", "#handwriting-button"] }, true, 3],
-    ["학사 기능 셋이 모두 없다", { missing: all }, true, 2],
-    ["묶음마다 하나씩 남았다", { missing: ["#photo-attach", ...all.slice(0, 2)] }, false, 2],
-    ["첨부 둘이 잠겼다(잠긴 항목도 보이는 항목이다)", { locked: ["#photo-attach", "#handwriting-button"] }, false, 5],
+    ["네 항목이 모두 있다", {}, false, 4],
+    ["첨부 묶음의 클립 버튼이 없다", { missing: ["#photo-attach"] }, true, 3],
+    ["학사 기능 셋이 모두 없다", { missing: all }, true, 1],
+    ["묶음마다 하나씩 남았다", { missing: all.slice(0, 2) }, false, 2],
+    ["클립 버튼이 잠겼다(잠긴 항목도 보이는 항목이다)", { locked: ["#photo-attach"] }, false, 4],
   ]) {
     const page = menuPage(options);
     assert.equal(page.rule.getAttribute("role"), "separator", name);
-    assert.equal(page.menu.children.indexOf(page.rule), 2, name);
+    // 첨부 묶음은 사진 첨부 한 항목이다. 구분선은 그 바로 뒤에 하나만 있다.
+    assert.equal(page.menu.children.indexOf(page.rule), 1, name);
+    assert.equal(page.menu.children.filter(node => node.getAttribute("role") === "separator").length, 1, name);
     page.toggle.click();
     assert.equal(page.opened(), true, name);
     assert.equal(page.items.filter(item => !item.hidden).length, count, name);
@@ -740,7 +755,7 @@ test("구분선은 첨부 묶음과 학사 기능 묶음 사이에 있고, 두 �
 });
 
 test("보이는 항목이 하나도 없으면 메뉴를 열지 않고, 모두 잠겨 있으면 열되 초점을 항목에 주지 않는다", () => {
-  const none = menuPage({ missing: ["#photo-attach", "#handwriting-button", ...features.map(cardSelector)] });
+  const none = menuPage({ missing: ["#photo-attach", ...features.map(cardSelector)] });
   none.toggle.focus();
   none.toggle.click();
   assert.equal(none.opened(), false);
@@ -748,8 +763,8 @@ test("보이는 항목이 하나도 없으면 메뉴를 열지 않고, 모두 �
   assert.equal(arrow.defaultPrevented, true);
   assert.equal(none.opened(), false);
   assert.equal(none.state.focused, none.toggle);
-  // 답을 기다리는 동안처럼 다섯 대상이 모두 잠긴 경우. 무엇이 있는지 볼 수 있게 열고, 초점은 + 버튼에 남긴다.
-  const busy = menuPage({ locked: ["#photo-attach", "#handwriting-button"] });
+  // 답을 기다리는 동안처럼 네 대상이 모두 잠긴 경우. 무엇이 있는지 볼 수 있게 열고, 초점은 + 버튼에 남긴다.
+  const busy = menuPage({ locked: ["#photo-attach"] });
   for (const card of Object.values(busy.cards)) card.disabled = true;
   busy.toggle.focus();
   busy.toggle.click();
@@ -769,7 +784,7 @@ test("메뉴를 연 채 대상의 잠금·숨김이 바뀌면 항목이 바로 �
   const page = menuPage({ locked: ["#photo-attach"] });
   page.toggle.click();
   assert.equal(page.item("photo").disabled, true);
-  assert.equal(page.state.focused, page.item("handwriting"));
+  assert.equal(page.state.focused, page.item("graduation"));
   // 답이 끝나 chat.js가 사진 버튼 잠금을 푼다. 속성 변화 감시가 알린다.
   page.photo.disabled = false;
   assert.equal(page.flush(), 1);
@@ -782,21 +797,22 @@ test("메뉴를 연 채 대상의 잠금·숨김이 바뀌면 항목이 바로 �
   page.flush();
   assert.deepEqual([page.item("graduation").disabled, page.item("graduation").getAttribute("aria-disabled")], [true, "true"]);
   // 초점이 있던 항목이 잠기면 잠긴 버튼에 초점을 남기지 않고 +로 옮긴다. 메뉴는 열어 둔다.
+  // 졸업 체크가 잠겨 있으므로 사진 첨부에서 아래 화살표는 비교과 추천으로 간다.
   page.key("ArrowDown");
-  assert.equal(page.state.focused, page.item("handwriting"));
-  page.pen.disabled = true;
+  assert.equal(page.state.focused, page.item("biskit"));
+  page.cards.biskit.disabled = true;
   page.flush();
-  assert.equal(page.item("handwriting").disabled, true);
+  assert.equal(page.item("biskit").disabled, true);
   assert.equal(page.state.focused, page.toggle);
   assert.equal(page.opened(), true);
   // 대상이 숨으면 항목도 숨고, 46px(항목 44 + 사이 2) 짧아진 메뉴를 + 위에 다시 붙인다.
-  assert.equal(page.spot().y, "439px");
+  assert.equal(page.spot().y, "485px");
   page.cards.calendar.hidden = true;
   page.flush();
   assert.equal(page.item("calendar").hidden, true);
-  assert.deepEqual(page.spot(), { x: "300px", y: "485px", side: "above" });
+  assert.deepEqual(page.spot(), { x: "300px", y: "531px", side: "above" });
   // 보이는 항목이 하나도 남지 않으면 닫고 초점을 +에 둔다.
-  for (const node of [page.photo, page.pen, page.cards.graduation, page.cards.biskit]) node.hidden = true;
+  for (const node of [page.photo, page.cards.graduation, page.cards.biskit]) node.hidden = true;
   page.flush();
   assert.equal(page.opened(), false);
   assert.equal(page.state.focused, page.toggle);
@@ -847,7 +863,7 @@ test("메뉴를 연 채 초점이 있던 항목의 대상이 숨으면 초점을
 
 test("열어 둔 사이 대상이 숨거나 잠기거나 문서에서 떨어져 나가면, 변화 알림이 오기 전에 골라도 누르지 않는다", () => {
   for (const [name, id, pick, change] of [
-    ["펜 버튼이 숨음", "handwriting", page => page.pen, node => { node.hidden = true; }],
+    ["클립 버튼이 숨음", "photo", page => page.photo, node => { node.hidden = true; }],
     ["사진 버튼이 잠김", "photo", page => page.photo, node => { node.disabled = true; }],
     ["사진 버튼이 aria-disabled", "photo", page => page.photo, node => node.setAttribute("aria-disabled", "true")],
     ["카드가 숨음", "calendar", page => page.cards.calendar, node => { node.hidden = true; }],
@@ -869,25 +885,23 @@ test("열어 둔 사이 대상이 숨거나 잠기거나 문서에서 떨어져 
   }
 });
 
-test("사진·손글씨 항목은 첫 화면과 채팅 화면 모두에서 입력 줄의 버튼을 그 자리에서 한 번 누르고 홈으로 가지 않는다", () => {
+test("사진 항목은 첫 화면과 채팅 화면 모두에서 입력 줄의 클립 버튼을 그 자리에서 한 번 누르고 홈으로 가지 않는다", () => {
   for (const view of ["home", "chat"]) {
-    for (const [id, key, other] of [["photo", "photo", "pen"], ["handwriting", "pen", "photo"]]) {
-      const page = menuPage({ view });
-      // 대상이 눌리는 순간의 모습. 메뉴는 이미 닫혔고 초점은 +에 있어, 필기 패드가 열리며 초점을 가져갈 수 있다.
-      const seen = [];
-      page[key].addEventListener("click", () => seen.push([page.state.focused, page.menu.hidden, page.toggle.getAttribute("aria-expanded")]));
-      page.toggle.click();
-      page.item(id).click();
-      assert.deepEqual(seen, [[page.toggle, true, "false"]], `${view}/${id}`);
-      assert.deepEqual([page[key].clicks, page[other].presses], [1, 0], `${view}/${id}`);
-      // 홈 버튼을 누르지 않고 화면 갱신도 기다리지 않는다. 화면도 그대로다.
-      assert.deepEqual([page.home.presses, page.pendingFrames.size, page.timers.size], [0, 0, 0], `${view}/${id}`);
-      assert.equal(page.body.getAttribute("data-view"), view, `${view}/${id}`);
-      assert.deepEqual(Object.values(page.cards).map(card => card.presses), [0, 0, 0], `${view}/${id}`);
-      // 닫힌 메뉴의 항목에 늦은 click이 들어와도 다시 누르지 않는다.
-      page.send(page.item(id), "click");
-      assert.equal(page[key].presses, 1, `${view}/${id}`);
-    }
+    const page = menuPage({ view });
+    // 클립 버튼이 눌리는 순간의 모습. 메뉴는 이미 닫혔고 초점은 +에 있어, 사진 창을 닫으면 초점이 + 버튼에 남는다.
+    const seen = [];
+    page.photo.addEventListener("click", () => seen.push([page.state.focused, page.menu.hidden, page.toggle.getAttribute("aria-expanded")]));
+    page.toggle.click();
+    page.item("photo").click();
+    assert.deepEqual(seen, [[page.toggle, true, "false"]], view);
+    assert.equal(page.photo.clicks, 1, view);
+    // 홈 버튼을 누르지 않고 화면 갱신도 기다리지 않는다. 화면도 그대로다.
+    assert.deepEqual([page.home.presses, page.pendingFrames.size, page.timers.size], [0, 0, 0], view);
+    assert.equal(page.body.getAttribute("data-view"), view, view);
+    assert.deepEqual(Object.values(page.cards).map(card => card.presses), [0, 0, 0], view);
+    // 닫힌 메뉴의 항목에 늦은 click이 들어와도 다시 누르지 않는다.
+    page.send(page.item("photo"), "click");
+    assert.equal(page.photo.presses, 1, view);
   }
 });
 
@@ -897,7 +911,7 @@ test("첫 화면에서는 학사 카드를 바로 누르고, 채팅 화면에서
     page.toggle.click();
     page.item(feature).click();
     assert.deepEqual(features.map(each => page.cards[each].clicks), features.map(each => Number(each === feature)), feature);
-    assert.deepEqual([page.home.presses, page.pendingFrames.size, page.photo.presses, page.pen.presses], [0, 0, 0, 0], feature);
+    assert.deepEqual([page.home.presses, page.pendingFrames.size, page.photo.presses], [0, 0, 0], feature);
     assert.equal(page.opened(), false, feature);
     assert.equal(page.state.focused, page.toggle, feature);
   }
@@ -905,7 +919,7 @@ test("첫 화면에서는 학사 카드를 바로 누르고, 채팅 화면에서
   // 채팅 화면에서는 카드가 문서 밖에 있어 다시 찾을 수 없다. 스크립트가 처음에 찾아 둔 카드를 쓴다.
   for (const feature of features) page.missing.add(cardSelector(feature));
   page.toggle.click();
-  assert.deepEqual(page.items.map(item => item.hidden), [false, false, false, false, false]);
+  assert.deepEqual(page.items.map(item => item.hidden), [false, false, false, false]);
   page.item("graduation").click();
   assert.equal(page.opened(), false);
   assert.deepEqual([page.home.clicks, page.cards.graduation.presses], [1, 0]);
@@ -924,8 +938,8 @@ test("첫 화면에서는 학사 카드를 바로 누르고, 채팅 화면에서
   // 한 번만 누르고 기다리기를 끝낸다. 다른 대상은 건드리지 않는다.
   assert.equal(page.pendingFrames.size, 0);
   assert.equal(page.frames(), 0);
-  assert.deepEqual([page.home.clicks, page.cards.graduation.clicks, page.cards.biskit.presses, page.cards.calendar.presses, page.photo.presses, page.pen.presses],
-    [1, 1, 0, 0, 0, 0]);
+  assert.deepEqual([page.home.clicks, page.cards.graduation.clicks, page.cards.biskit.presses, page.cards.calendar.presses, page.photo.presses],
+    [1, 1, 0, 0, 0]);
   // 카드가 문서에 붙어 있는지 알려 주지 않는 환경(isConnected 없음)에서도 홈 화면이 적용될 때까지는 기다린다.
   const plain = menuPage({ view: "chat" });
   plain.cards.calendar.isConnected = undefined;
@@ -1070,13 +1084,13 @@ test("메뉴 안에서는 아래·위 화살표로 누를 수 있는 항목을 �
     return page.state.focused.dataset.quickAction;
   });
   // 끝에서 아래로 가면 처음으로, 처음에서 위로 가면 끝으로 넘어간다.
-  assert.deepEqual(walk(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown"]), ["handwriting", "graduation", "biskit", "calendar", "photo"]);
+  assert.deepEqual(walk(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown"]), ["graduation", "biskit", "calendar", "photo"]);
   assert.deepEqual(walk(["ArrowUp", "ArrowUp", "Home", "End", "Home"]), ["calendar", "biskit", "photo", "calendar", "photo"]);
   // 잠긴 항목(졸업 체크)은 건너뛴다.
   page.cards.graduation.disabled = true;
   page.flush();
-  assert.deepEqual(walk(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp"]),
-    ["handwriting", "biskit", "calendar", "photo", "calendar", "biskit"]);
+  assert.deepEqual(walk(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp"]),
+    ["biskit", "calendar", "photo", "calendar", "biskit"]);
   // 글자 키는 막지 않고 초점도 그대로다.
   const letter = page.key("a");
   assert.equal(letter.defaultPrevented, false);
@@ -1124,9 +1138,9 @@ test("Enter를 누르고 있어 되풀이되는 키는 막아, 고른 항목을 
 
 test("문구는 스크립트의 세 언어 사전에서 고르고 <html lang>이 바뀌면 다시 쓴다", () => {
   const expected = {
-    ko: ["첨부·바로가기", "사진 첨부", "손글씨 입력", "졸업 체크", "비교과 추천", "학사 일정"],
-    en: ["Attach and shortcuts", "Attach photo", "Handwriting input", "Graduation check", "Extracurricular picks", "Academic calendar"],
-    zh: ["附件与快捷方式", "附加照片", "手写输入", "毕业检查", "非学科活动推荐", "学年日程"],
+    ko: ["첨부·바로가기", "사진 첨부", "졸업 체크", "비교과 추천", "학사 일정"],
+    en: ["Attach and shortcuts", "Attach photo", "Graduation check", "Extracurricular picks", "Academic calendar"],
+    zh: ["附件与快捷方式", "附加照片", "毕业检查", "非学科活动推荐", "学年日程"],
   };
   const written = page => [page.toggle.getAttribute("aria-label"), page.menu.getAttribute("aria-label"), ...page.names()];
   const page = menuPage({ lang: "en-US" });
@@ -1184,25 +1198,26 @@ test("CSS는 chat.css에 이미 있는 색 이름표만 쓰고 새 색·그림 �
   assert.doesNotMatch(css, /[\s;{]--[a-z0-9-]+\s*:/);
 });
 
-test("클립·펜 버튼을 줄에서 감추는 규칙은 미디어 쿼리 밖에 있어 모든 폭에 적용되고, + 메뉴가 켜진 줄에만 걸린다", () => {
+test("클립 버튼을 줄에서 감추는 규칙은 미디어 쿼리 밖에 있어 모든 폭에 적용되고, + 메뉴가 켜진 줄에만 걸린다", () => {
   const rules = topRules(css);
   const hiding = rules.filter(each => /#photo-attach|#handwriting-button/.test(each.selector));
   assert.equal(hiding.length, 1);
-  assert.deepEqual(hiding[0].selector.split(",").map(part => part.trim()),
-    [".composer-row[data-quick-actions] > #photo-attach", ".composer-row[data-quick-actions] > #handwriting-button"]);
+  // 감추는 것은 클립 버튼 하나다. 펜 버튼은 2026-12-22에 문서에서 빠졌고, 질문 칸은 감추지 않는다.
+  assert.deepEqual(hiding[0].selector.split(",").map(part => part.trim()), [".composer-row[data-quick-actions] > #photo-attach"]);
   assert.deepEqual(declarations(hiding[0].body), [["display", "none"]]);
-  // @media·@supports 안에는 두 버튼을 다루는 규칙이 없고, 화면 폭으로 나누는 미디어 쿼리도 없다.
+  assert.doesNotMatch(css, /handwriting/);
+  // @media·@supports 안에는 클립 버튼을 다루는 규칙이 없고, 화면 폭으로 나누는 미디어 쿼리도 없다.
   const blocks = rules.filter(each => each.selector.startsWith("@"));
   assert.deepEqual(blocks.map(each => each.selector), ["@supports (transition-timing-function: linear(0, 1))", "@media (prefers-reduced-motion: reduce)"]);
   for (const block of blocks) assert.doesNotMatch(block.body, /#photo-attach|#handwriting-button|composer-row/, block.selector);
   assert.doesNotMatch(css, /@media[^{]*width/);
-  // 스크립트가 줄에 표시(data-quick-actions)를 달아야 규칙이 걸린다. 스크립트가 돌지 않은 줄에서는 두 버튼이 그대로 보인다.
+  // 스크립트가 줄에 표시(data-quick-actions)를 달아야 규칙이 걸린다. 스크립트가 돌지 않은 줄에서는 클립 버튼이 그대로 보인다.
   const page = menuPage();
   assert.equal(page.row.getAttribute("data-quick-actions"), "");
   assert.equal(menuPage({ missing: [".composer-row"] }).row.getAttribute("data-quick-actions"), null);
-  // 두 버튼은 숨김 속성 없이 문서에 그대로 남아, 메뉴가 대신 누를 수 있다.
+  // 클립 버튼은 숨김 속성 없이 문서에 그대로 남아, 메뉴가 대신 누를 수 있다.
   page.toggle.click();
-  assert.deepEqual([page.photo.parent, page.pen.parent, page.photo.hidden, page.pen.hidden], [page.row, page.row, false, false]);
+  assert.deepEqual([page.photo.parent, page.photo.hidden], [page.row, false]);
 });
 
 test("메뉴는 답변 모드 메뉴(.choice-menu)와 같은 면·테두리·그림자를 쓰는 화면 고정 층이고, 숨긴 메뉴·항목·구분선은 보이지 않는다", () => {
@@ -1284,14 +1299,14 @@ test("스크립트는 질문 칸과 외부 자원을 건드리지 않고 이모�
   page.key("ArrowDown");
   page.key("Escape");
   page.toggle.click();
-  page.item("handwriting").click();
+  page.item("photo").click();
   page.toggle.click();
   page.press(page.question);
-  assert.deepEqual([page.question.parent, page.row.children.indexOf(page.question)], [page.row, 3]);
+  assert.deepEqual([page.question.parent, page.row.children.indexOf(page.question)], [page.row, 2]);
   assert.deepEqual([page.question.listeners.size, page.question.attributes.size, page.question.style.props.size, page.question.children.length,
     page.question.hidden, page.question.disabled, page.question.inert], [0, 0, 0, 0, false, false, false]);
   // 질문 칸을 찾지도 않는다. 첫 화면에서 찾는 것은 입력 줄, 대신 누를 버튼·카드, 본문 화면, 질문 폼(서랍 확인)뿐이다.
-  assert.deepEqual([...new Set(page.lookups)].sort(), [".composer-row", "#photo-attach", "#handwriting-button", "#main-screen", "#composer",
+  assert.deepEqual([...new Set(page.lookups)].sort(), [".composer-row", "#photo-attach", "#main-screen", "#composer",
     ...features.map(cardSelector)].sort());
   // 채팅 화면에서 학사 기능을 고를 때만 홈 버튼을 더 찾는다.
   const chatView = menuPage({ view: "chat" });

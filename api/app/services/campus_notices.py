@@ -43,6 +43,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from app.schemas.campus_guide import GuideSource
 from app.schemas.campus_notices import CampusNotice, CampusNoticePin, NoticeOffice
+from app.services.building_names import building_name, place_in_building
+from app.services.localize import Lang, Phrasebook
 
 
 log = logging.getLogger(__name__)
@@ -346,6 +348,61 @@ def pin_notices(
     pins = [CampusNoticePin(building=building, notices=found) for building, found in grouped.items()]
     pins.sort(key=lambda pin: -len(pin.notices))
     return pins, unpinned
+
+
+# ---------------------------------------------------------------------------
+# 영어·중국어 (#116 화면 언어 설정)
+# ---------------------------------------------------------------------------
+
+# 게시판 이름, 부서 이름과 자리, 부서 자리를 확인한 출처 이름만 옮긴다. 모두 팀이 옮긴 글이다.
+# 공지 제목·분류·글쓴이는 학교가 게시판에 쓴 글이라 옮기지 않는다(화면이 한국어 표시를 붙인다).
+NOTICE_WORDS = Phrasebook({
+    # 게시판
+    "학사안내": ("Academic notices", "学务公告"),
+    "행사안내": ("Events", "活动公告"),
+    "일반소식": ("General news", "一般消息"),
+    # 부서
+    "학생상담센터": ("Student Counseling Center", "学生咨询中心"),
+    "교무처 학사관리팀": ("Office of Academic Affairs · Academic Management Team", "教务处 学务管理组"),
+    "학생처 학생지원팀": ("Office of Student Affairs · Student Support Team", "学生处 学生支援组"),
+    "사무국 시설안전과": ("Administration Bureau · Facilities and Safety Division", "事务局 设施安全科"),
+    "입학처": ("Office of Admissions", "招生处"),
+    "국제교류교육원": ("Institute of International Exchange and Education", "国际交流教育院"),
+    "생활관 행정실": ("Dormitory Administration Office", "宿舍行政室"),
+    # 출처
+    ACADEMIC_CONTACTS.title: ("Academic affairs contacts", "学务相关部门电话"),
+    ORG_CHART.title: ("Organization chart", "组织机构图"),
+    STUDENT_AFFAIRS.title: ("About the Office of Student Affairs", "学生处介绍"),
+    ADMISSIONS_SITE.title: ("Admissions website", "招生网站"),
+    INTERNATIONAL_SITE.title: ("Institute of International Exchange and Education website", "国际交流教育院网站"),
+    OFFICIAL_CAMPUS_MAP.title: ("Campus map", "校园地图"),
+})
+
+
+def localize_office(office: NoticeOffice | None, lang: Lang) -> NoticeOffice | None:
+    """부서 이름·자리·출처 이름을 화면 언어로 옮긴다. 자리는 건물 이름 표(building_names.py)로 옮긴다."""
+
+    if office is None or lang == "ko":
+        return office
+    return office.model_copy(update={
+        "label": NOTICE_WORDS(office.label, lang),
+        "room": place_in_building(office.room, lang),
+        "sources": [source.model_copy(update={"title": NOTICE_WORDS(source.title, lang)}) for source in office.sources],
+    })
+
+
+def localize_pins(pins: list[CampusNoticePin], lang: Lang) -> list[CampusNoticePin]:
+    """건물 이름과 공지마다의 부서를 옮긴다. 공지 제목·분류·글쓴이는 그대로다."""
+
+    if lang == "ko":
+        return pins
+    return [
+        pin.model_copy(update={
+            "building": building_name(pin.building, lang),
+            "notices": [notice.model_copy(update={"office": localize_office(notice.office, lang)}) for notice in pin.notices],
+        })
+        for pin in pins
+    ]
 
 
 # ---------------------------------------------------------------------------

@@ -6,6 +6,7 @@ from app.schemas.demo_login import DemoLoginRequest, DemoLoginResponse
 from app.schemas.error import ErrorResponse
 from app.services.demo_login import LOGIN_FAILED_MESSAGE, match_demo_account
 from app.services.graduation_rules import get_demo_students
+from app.services.localize import LangQuery
 
 
 router = APIRouter()
@@ -22,11 +23,14 @@ NO_STORE = {"Cache-Control": "no-store"}
         401: {"model": ErrorResponse, "description": "시연 계정과 맞지 않음. 고정 문구 하나만 반환한다."},
     },
 )
-async def post_demo_login(request: DemoLoginRequest, response: Response) -> DemoLoginResponse:
-    """학번·비밀번호를 본문으로만 받는다. 쿠키를 만들지 않고 받은 값을 되돌려 적지 않는다."""
+async def post_demo_login(request: DemoLoginRequest, response: Response, lang: LangQuery = "ko") -> DemoLoginResponse:
+    """학번·비밀번호를 본문으로만 받는다. 쿠키를 만들지 않고 받은 값을 되돌려 적지 않는다.
+
+    주소의 ?lang=ko|en|zh는 돌려줄 학생 이름표·설명의 언어다(빠지면 ko). 실패 문구는 언어와 상관없이 같다.
+    """
 
     student_id = match_demo_account(request.student_number, request.password)
-    students = (await get_demo_students()).students
+    students = (await get_demo_students(lang)).students
     student = next((student for student in students if student.id == student_id), None)
     if student is None:
         # 학번이 틀렸는지 비밀번호가 틀렸는지 구분해 알려 주지 않는다.

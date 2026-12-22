@@ -72,11 +72,12 @@ CHAT_WEB_MEDIA_TYPES = {
     "title-lettering.png": "image/png",
     # 메인 화면의 제목 글씨 그림. 같은 글꼴로 배포 준비 때 그린다.
     "main-lettering.png": "image/png",
-    # 영어 화면의 제목 글자 그림. 배포 준비 때 그리며, 없으면 화면이 같은 글귀를 글자로 보인다.
-    # 중국어 그림은 글꼴 지문을 고정한 뒤 다음 이슈에서 더한다. 그때까지 중국어 화면은 글자 제목이다.
+    # 영어·중국어 화면의 제목 글자 그림. 배포 준비 때 그리며, 없으면 화면이 같은 글귀를 글자로 보인다.
+    # 중국어 그림은 ZCOOL KuaiLe(한자)와 Gugi(AIO)로 그린다(2026-12-22, 저장소 소유자가 글꼴을 고름).
     "title-lettering-en.png": "image/png", "main-lettering-en.png": "image/png",
+    "title-lettering-zh.png": "image/png", "main-lettering-zh.png": "image/png",
     # 로그인 화면 머리글의 서비스 이름 글씨 그림(한국어·영어). 같은 글꼴로 배포 준비 때 그리며, 없으면 화면이 같은 이름을 글자로 보인다.
-    "brand-lettering.png": "image/png", "brand-lettering-en.png": "image/png",
+    "brand-lettering.png": "image/png", "brand-lettering-en.png": "image/png", "brand-lettering-zh.png": "image/png",
     # 캠퍼스 사진 네 장. 저장소의 `art/` 원본을 배포 준비 때 검사해 `assets/`에 복사한 것만 내준다.
     # 준비하지 않았으면 파일이 없어 404로 답한다.
     "campus-aerial.jpg": "image/jpeg", "campus-hill.jpg": "image/jpeg",
@@ -88,9 +89,10 @@ PATHS_WITHOUT_422 = ("/api/v1/chat", "/api/v1/chat/stream", "/api/v1/demo-login"
 # 주소에 내용 지문을 붙이는 그림. 배포 준비 때 생기므로 없을 수 있다.
 FINGERPRINTED_IMAGES = (
     "main-lettering.png", "kumoh-signature-light.png",
-    # 영어 제목 그림은 `index.html`의 data-lettering-en 속성에 주소가 있다. 다시 그리면 지문이 바뀐다.
+    # 영어·중국어 제목 그림은 `index.html`의 data-lettering-en·data-lettering-zh 속성에 주소가 있다. 다시 그리면 지문이 바뀐다.
     "title-lettering-en.png", "main-lettering-en.png",
     "brand-lettering.png", "brand-lettering-en.png",
+    "title-lettering-zh.png", "main-lettering-zh.png", "brand-lettering-zh.png",
 )
 # 캠퍼스 지도 파일. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
 CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map.js", "campus-map-data.json")

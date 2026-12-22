@@ -16,6 +16,8 @@
 from datetime import date
 
 from app.schemas.campus_guide import CampusPlace, GuideSource
+from app.services.building_names import building_name, place_in_building
+from app.services.localize import Lang, Phrasebook
 
 
 # ---------------------------------------------------------------------------
@@ -172,6 +174,101 @@ CAMPUS_PLACES: tuple[CampusPlace, ...] = (
         sources=[TUMBLER_WASHER],
     ),
 )
+
+
+# ---------------------------------------------------------------------------
+# 영어·중국어 (#116 화면 언어 설정)
+# ---------------------------------------------------------------------------
+
+# 장소 안내의 영어·중국어는 모두 팀이 옮긴 글이다. 건물 이름은 지도 자료의 이름 표(building_names.py)에서 가져오고,
+# 여기에는 그 밖의 이름·설명·위치·출처 이름만 적는다. 한국어 원문이 열쇠이고, 표에 없는 글은 그대로 나간다.
+def _b(name: str) -> tuple[str, str]:
+    return building_name(name, "en"), building_name(name, "zh")
+
+
+def _campus_spot(number: str) -> tuple[str, tuple[str, str]]:
+    return (f"양호동 캠퍼스, 공식 캠퍼스 지도 {number}번",
+            (f"Yangho-dong campus, no. {number} on the official campus map", f"Yangho-dong 校区，官方校园地图第{number}号"))
+
+
+PLACE_WORDS = Phrasebook({
+    # 출처 이름
+    CAMPUS_MAP.title: ("Campus map", "校园地图"),
+    CAMPUS_MAP_2026.title: ("2026 campus bird's-eye view", "2026 校园鸟瞰图"),
+    CAMPUS_TEL.title: ("Campus phone numbers · academic support offices", "校内电话 · 学务支援室"),
+    MAIN_HALL_OFFICES.title: (f"{_b('본관')[0]} departments", f"{_b('본관')[1]}部门指南"),
+    MEETING_ROOMS.title: (f"{_b('산학협력관')[0]} main conference room", f"{_b('산학협력관')[1]}大会议室指南"),
+    STUDENT_UNION_OFFICES.title: (f"{_b('학생회관')[0]} departments", f"{_b('학생회관')[1]}部门指南"),
+    MEDICAL_SUPPORT.title: ("Medical support room", "医疗支援室指南"),
+    CAFETERIA.title: ("Student cafeteria", "学生食堂指南"),
+    CAFETERIA_HOURS.title: ("Co-op cafeteria hours", "生活协同组合食堂营业时间"),
+    PRINT_COPY.title: ("Printing and copying", "打印·复印指南"),
+    TUMBLER_WASHER.title: ("Tumbler washer notice", "保温杯清洗机公告"),
+    # 이름
+    "본관(대학본부 및 강당)": (f"{_b('본관')[0]} (university headquarters and auditorium)", f"{_b('본관')[1]}（大学本部及礼堂）"),
+    "학생식당": ("Student cafeteria", "学生食堂"),
+    "의료지원실": ("Medical support room", "医疗支援室"),
+    "인쇄·복사": ("Printing and copying", "打印·复印"),
+    "텀블러 세척기": ("Tumbler washer", "保温杯清洗机"),
+    # 하는 일
+    "기계·신소재 학사지원실이 있는 건물": (
+        "Building with the academic support office for mechanical and materials engineering", "设有机械·新材料学务支援室的建筑"),
+    "전자·컴퓨터 학사지원실이 있는 건물": (
+        "Building with the academic support office for electronics and computer engineering", "设有电子·计算机学务支援室的建筑"),
+    "건축·토목·환경 학사지원실과 교양학부가 있는 건물": (
+        "Building with the academic support office for architecture, civil and environmental engineering, "
+        "and the School of Liberal Arts", "设有建筑·土木·环境学务支援室和通识学部的建筑"),
+    "학생복지팀(101호), 의료지원실(103호), 학생상담센터(202호)가 있는 건물": (
+        "Building with the Student Welfare Team (Room 101), the medical support room (Room 103) "
+        "and the Student Counseling Center (Room 202)", "设有学生福利组（101室）、医疗支援室（103室）和学生咨询中心（202室）的建筑"),
+    "대학본부와 강당. 학생지원팀(101호)과 학사관리팀(303호)이 있음": (
+        "University headquarters and auditorium, with the Student Support Team (Room 101) "
+        "and the Academic Management Team (Room 303)", "大学本部和礼堂。设有学生支援组（101室）和学务管理组（303室）"),
+    "대회의실(104호)이 있는 건물": ("Building with the main conference room (Room 104)", "设有大会议室（104室）的建筑"),
+    "일품식당, 정찬식당, 분식당으로 나뉜 학생 식당": (
+        "Student cafeteria made up of an à la carte restaurant, a set-meal restaurant and a snack bar",
+        "由单品餐厅、正餐餐厅和小吃店组成的学生食堂"),
+    "의료 지원": ("Medical support", "医疗支援"),
+    "문서 인쇄와 복사. 휴대폰으로 파일을 올린 뒤 PIN 번호로 출력할 수 있음": (
+        "Document printing and copying. Upload a file from your phone and print it with a PIN",
+        "文件打印和复印。可用手机上传文件后凭PIN码打印"),
+    "텀블러 세척": ("Washing tumblers", "清洗保温杯"),
+    # 위치
+    **dict(_campus_spot(number) for number in ("1", "2", "3", "5", "6", "29")),
+    "학생회관 지하. 일품식당 B104, 정찬식당 B106, 분식당 B101": (
+        f"Basement of the {_b('학생회관')[0]}: à la carte restaurant B104, set-meal restaurant B106, snack bar B101",
+        f"{_b('학생회관')[1]}地下：单品餐厅 B104、正餐餐厅 B106、小吃店 B101"),
+    "도서관 1·2층 복사실": (f"Copy rooms on floors 1 and 2 of the {_b('도서관')[0]}", f"{_b('도서관')[1]}1·2层复印室"),
+    "도서관 쿱카페와 분식당 (총 두 대)": (
+        f"Co-op café in the {_b('도서관')[0]} and the snack bar (two machines in total)", f"{_b('도서관')[1]}合作社咖啡厅和小吃店（共两台）"),
+})
+
+
+def localize_source(source: GuideSource, lang: Lang, words: Phrasebook = PLACE_WORDS) -> GuideSource:
+    """출처 하나의 이름만 옮긴다. 주소와 확인일은 그대로다."""
+
+    return source if lang == "ko" else source.model_copy(update={"title": words(source.title, lang)})
+
+
+def localize_place(place: CampusPlace, lang: Lang) -> CampusPlace:
+    """장소 하나를 화면 언어로 옮긴다. id·분류·지도 번호·주소·확인일은 그대로고, 한국어 요청은 받은 장소를 그대로 돌려준다.
+
+    건물 이름이나 "건물 이름 + 호실" 꼴의 글은 건물 이름 표로, 나머지는 PLACE_WORDS로 옮긴다. 둘 다에 없으면 원문 그대로다.
+    """
+
+    if lang == "ko":
+        return place
+
+    def text(value: str | None) -> str | None:
+        if value is None:
+            return None
+        return PLACE_WORDS(value, lang) if value in PLACE_WORDS else place_in_building(value, lang)
+
+    fields = ("name", "purpose", "location", "hours", "audience", "cost", "directions", "valid_period")
+    return place.model_copy(update={
+        **{key: text(getattr(place, key)) for key in fields},
+        "sources": [localize_source(source, lang) for source in place.sources],
+    })
 
 
 async def get_campus_places() -> list[CampusPlace]:

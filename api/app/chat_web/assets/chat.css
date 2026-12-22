@@ -133,7 +133,6 @@
   --logo-original: block;
   --logo-reversed: none;
   /* 바닥 띠 색. 라이트는 학교 파랑, 다크는 학교 남색이다. 라이트에서 남색을 쓰면 띠 위에 서는 테크모(어두운 깃털)가 묻힌다. */
-  --foot-band: var(--blue);
   /* 움직이는 배경을 그리지 못할 때 남는 정지 사진. 라이트는 낮 사진, 다크는 밤 사진이다(chat.js의 사진 묶음과 같은 구분). */
   --campus-still: url("/chat-assets/campus-aerial.jpg");
   /* 현재 대화 선과 대기 표시: 라이트는 학교 파랑, 다크는 노랑. 노랑은 밝은 면과 약 1.3:1이라 라이트에서 쓰지 않는다.
@@ -174,7 +173,7 @@
   --plate-cast: drop-shadow(3px 5px 12px rgba(0,0,0,.50));
   --emboss-low-cast: drop-shadow(3px 3px 7px rgba(1,5,12,.72)) drop-shadow(-3px -3px 7px rgba(104,146,200,.26));
   --card-mark: var(--sky);
-  --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
+  --logo-original: none; --logo-reversed: block; --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
   --acal-weekend: #1C2C43; --acal-today-fill: #19384F;
   --acal-enroll-bg: #17375C; --acal-enroll-ink: #BFDBFE; --acal-enroll-dot: #60A5FA;
   --acal-exam-bg: #4A2A22; --acal-exam-ink: #FFC9B8; --acal-exam-dot: #FB8A6E;
@@ -203,7 +202,7 @@
     --plate-cast: drop-shadow(3px 5px 12px rgba(0,0,0,.50));
     --emboss-low-cast: drop-shadow(3px 3px 7px rgba(1,5,12,.72)) drop-shadow(-3px -3px 7px rgba(104,146,200,.26));
     --card-mark: var(--sky);
-    --logo-original: none; --logo-reversed: block; --foot-band: var(--navy); --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
+    --logo-original: none; --logo-reversed: block; --campus-still: url("/chat-assets/campus-gate.jpg"); --current-mark: #FFD100; --unread-ring: transparent;
     --acal-weekend: #1C2C43; --acal-today-fill: #19384F;
     --acal-enroll-bg: #17375C; --acal-enroll-ink: #BFDBFE; --acal-enroll-dot: #60A5FA;
     --acal-exam-bg: #4A2A22; --acal-exam-ink: #FFC9B8; --acal-exam-dot: #FB8A6E;
@@ -340,7 +339,8 @@ h1, h2, h3, p { margin-top: 0; }
   border-top: 1px solid var(--line);
   background: var(--white);
 }
-/* 말풍선은 패널과 다른 물건으로 보이게 크림 바탕, 남색 1.5px 선, 흐림 없는 그림자를 쓴다(#128). */
+/* 말풍선은 패널과 다른 물건으로 보이게 크림 바탕, 남색 1.5px 선, 흐림 없는 그림자를 쓴다(#128).
+   테크모 말풍선은 각지게 하지 않고 둥근 말풍선으로 둔다(저장소 소유자, 2026-12-22: 「말풍선까지 각지게 만들면 어떡함」). */
 .pet-says {
   position: relative;
   flex: 1;
@@ -349,7 +349,7 @@ h1, h2, h3, p { margin-top: 0; }
   margin: 0;
   padding: 7px 12px;
   border: 1.5px solid var(--navy);
-  border-radius: var(--corner);
+  border-radius: 12px;
   background: var(--pet-bubble);
   box-shadow: 3px 3px 0 var(--navy);
   color: var(--navy);
@@ -941,6 +941,30 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 @media (max-width: 1599px) {
   .campus-caption > :not(#campus-motion-toggle) { display: none; }
 }
+/* 사용법 버튼(#guide-button). 머리글 밖, 화면 왼쪽 위 구석의 작은 네모다(저장소 소유자 요청, 2026-12-22: 배경 멈춤 버튼처럼 구석에).
+   모양은 멈춤 버튼과 같은 불투명 남색 판·흰 선·흰 아이콘이고, 안내가 열린 동안(aria-expanded)은 흰 판에 남색 아이콘으로 뒤집는다.
+   961px부터는 머리글 바로 아래 왼쪽 여백에 고정한다. 이 폭에서 첫 화면과 채팅 화면의 내용은 왼쪽 152px 안쪽에서 시작해 버튼(28~72px)과 겹치지 않는다.
+   960px 이하 첫 화면은 내용이 폭을 거의 다 쓰므로 같은 자리(머리글 아래 왼쪽 12px)에 두되 문서와 함께 올라가게 해 스크롤한 내용 위에 떠 있지 않게 한다.
+   960px 이하 채팅 화면은 대화 카드가 폭을 거의 다 쓰므로, 멈춤 버튼이 내려가 있는 아래 펫 줄의 그 오른쪽(12 + 44 + 8px)에 둔다.
+   z-index는 캡션과 같은 21이고, 대화 목록 서랍이 열렸거나 답변 도착 알림이 떠 있는 동안에는 캡션처럼 감춘다. */
+#guide-button {
+  position: fixed; top: calc(var(--chat-header-height) + 12px); left: 28px; z-index: 21;
+  display: inline-grid; place-items: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  border: 1.5px solid var(--white); border-radius: var(--corner); background: var(--navy); color: var(--white); box-shadow: none;
+}
+#guide-button:hover { background: var(--blue); }
+#guide-button:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; box-shadow: 0 0 0 6px var(--navy); }
+#guide-button[aria-expanded="true"], #guide-button[aria-expanded="true"]:hover { background: var(--white); color: var(--navy); }
+#guide-button[aria-expanded="true"] .band-icon .a { stroke: var(--blue); }
+#guide-button[aria-expanded="true"] .band-icon .f { fill: var(--blue); }
+body[data-conversation-drawer="open"] #guide-button, body:has(#conversation-toast:not([hidden])) #guide-button { visibility: hidden; }
+@media (max-width: 960px) {
+  #guide-button { position: absolute; left: 12px; }
+  body[data-screen="main"][data-view="chat"] #guide-button { position: fixed; top: auto; bottom: 70px; left: 64px; }
+}
+@media (max-width: 680px) {
+  body[data-screen="main"][data-view="chat"] #guide-button { bottom: 26px; }
+}
 [data-campus-step] { width: 22px; height: 3px; background: var(--glass-edge); }
 [data-campus-step][data-current="true"] { background: var(--yellow); }
 .login-screen { min-height: 100dvh; display: flex; flex-direction: column; }
@@ -987,7 +1011,10 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 #demo-student-list button span { display: block; margin-top: 2px; font-size: .67rem; line-height: 1.4; }
 .browse-main { display: block; min-height: 44px; margin: 4px auto -8px; padding: 8px; border: 0; background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .login-pet { position: absolute; right: -30px; top: -92px; display: flex; align-items: center; gap: 10px; }
-#login-pet-line { max-width: 225px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); font-size: .82rem; line-height: 1.5; box-shadow: var(--plate); }
+/* 로그인 화면 테크모 말풍선. 둥근 말풍선이고(저장소 소유자, 2026-12-22), 오른쪽 가운데에 테크모 쪽으로 꼬리가 난다.
+   꼬리는 같은 면·선의 작은 마름모를 45도 돌려 반쯤 내민 것이다. 안쪽 절반은 말풍선 오른쪽 선을 덮어 선이 꼬리로 이어진다. */
+#login-pet-line { position: relative; max-width: 225px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--relief-surface); color: var(--ink); font-size: .82rem; line-height: 1.5; box-shadow: var(--plate); }
+#login-pet-line::after { content: ""; position: absolute; top: 50%; right: -6px; width: 10px; height: 10px; border-top: 1px solid var(--edge); border-right: 1px solid var(--edge); background: var(--relief-surface); transform: translateY(-50%) rotate(45deg); pointer-events: none; }
 .login-techmo { display: block; width: 112px; flex: none; animation: login-float 3.6s ease-in-out infinite; }
 .login-techmo img { display: none; }
 .login-pet[data-pose="quiet"] .pet-frame { background-position: 25% 0; }
@@ -1085,7 +1112,9 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 /* 바닥은 두 화면 모두 불투명 학교 색 띠다(사용자 결정, 2026-12-07: 바닥이 흰색 일색이면 안 된다). 라이트는 학교 파랑, 다크는 학교 남색이고
    띠의 글자는 흰색이다. 사이트 카드는 음양각 면(--relief-surface)에 띠 위 판 그림자(--plate)를 얹는다. 라이트에서는 파랑 띠 위의 밝은 카드, 다크에서는 한 단계 밝은 남색 카드다. */
 /* 다크에서는 띠(학교 남색)와 큰 판의 밝기가 거의 같다. 띠 위 끝에 옅은 흰 선 한 줄을 안쪽 그림자로 그어 판과 띠를 나눈다. 자리를 차지하지 않는다. */
-.site-footer { color: var(--white); background: var(--foot-band); box-shadow: inset 0 1px 0 var(--glass-edge); }
+/* 바닥 띠는 머리글 띠와 같은 남색 → 파랑 기울기다(저장소 소유자 요청, 2026-12-22: 머리글 같은 그라데이션). 두 테마 모두 같다.
+   오른쪽 끝이 파랑이라, 띠 오른쪽에 서는 테크모(깃털이 어둡다)가 남색에 묻히지 않는다. */
+.site-footer { color: var(--white); background: linear-gradient(90deg, var(--navy), var(--blue)); box-shadow: inset 0 1px 0 var(--glass-edge); }
 .campus-site-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; min-width: 0; margin: 8px 0 12px; }
 .site-footer .campus-site-label { color: var(--white); font-weight: 700; }
 .campus-site-link { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; color: var(--link-ink); font-size: .82rem; text-underline-offset: 3px; }
@@ -1099,11 +1128,19 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
    카드와 흐림에는 transition을 걸지 않는다. 움직임은 넘김 하나뿐이고, 움직임 줄이기 설정은 chat.js가 따른다.
    카드 줄은 스크롤 상자라 넘친 그림자를 자른다. 카드 그림자(--plate)가 아래로 닿는 17px만큼 줄 아래 안쪽 여백(18px)을 두고, 그만큼 캐러셀 아래 바깥 여백을 뺐다. */
 .quicklink-carousel { display: flex; align-items: center; gap: 8px; max-width: 1072px; margin: 8px auto 0; }
-.quicklink-viewport { position: relative; flex: 1 1 auto; min-width: 0; }
-.quicklink-viewport::before, .quicklink-viewport::after { content: ""; position: absolute; top: 0; bottom: 0; z-index: 1; width: 32px; pointer-events: none; }
-.quicklink-viewport::before { left: 0; background: linear-gradient(90deg, var(--foot-band), transparent); }
-.quicklink-viewport::after { right: 0; background: linear-gradient(270deg, var(--foot-band), transparent); }
-.quicklink-carousel[data-at-start="true"] .quicklink-viewport::before, .quicklink-carousel[data-at-end="true"] .quicklink-viewport::after { opacity: 0; }
+/* 카드 줄 양 끝의 흐림. 띠가 기울기라 한 가지 색을 덮어 흐리게 하면 이음매가 보인다. 그래서 카드 줄 자체를 양 끝에서 투명하게 가린다(mask).
+   끝에 닿은 쪽은 흐림 폭을 0으로 둔다(chat.js가 data-at-start·data-at-end를 적는다). */
+.quicklink-viewport {
+  --fade-start: 32px;
+  --fade-end: 32px;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(90deg, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+}
+.quicklink-carousel[data-at-start="true"] .quicklink-viewport { --fade-start: 0px; }
+.quicklink-carousel[data-at-end="true"] .quicklink-viewport { --fade-end: 0px; }
 .quicklink-track { display: flex; gap: 10px; margin: 0; padding: 6px 6px 18px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 6px; scrollbar-width: none; }
 .quicklink-track::-webkit-scrollbar { display: none; }
 .quicklink-item { flex: none; scroll-snap-align: start; }
@@ -1543,7 +1580,7 @@ body[data-techmo-dragging="true"] { user-select: none; }
   inset: -1.5px;
   z-index: -1;
   border: 1.5px solid var(--navy);
-  border-radius: var(--corner);
+  border-radius: 12px;
   background: var(--pet-bubble);
   box-shadow: 3px 3px 0 var(--navy);
   pointer-events: none;
@@ -1786,7 +1823,7 @@ body:has(.lang-pill[aria-haspopup="menu"][aria-expanded="true"]) > .choice-menu 
 /* 언어 선택(#116). 메인 머리글과 로그인 머리글 오른쪽의 버튼이다. 메뉴는 답변 모드와 같은 .choice-menu를 쓴다.
    중국어 화면에서는 같은 한자도 간체 글꼴로 그리도록 중국어 글꼴을 앞에 둔다. 외부 글꼴은 쓰지 않는다. */
 html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
-/* 언어·테마·사용법 버튼(.lang-pill, .theme-pill, .guide-pill)은 모두 머리글 띠 위에 있다(저장소 소유자 요청, 2026-12-20).
+/* 언어·테마 버튼(.lang-pill, .theme-pill)은 머리글 띠 위에 있다(저장소 소유자 요청, 2026-12-20). 사용법 버튼은 2026-12-22부터 머리글 밖 구석이다(#guide-button).
    모양은 파일 뒤쪽의 「머리글 띠 위 버튼」 묶음(.band-button)이 정한다. 이 이름들은 버튼의 종류를 가리키는 표식으로만 남는다. */
 
 /* 가이드 모드(사용법 안내). .guide-tour가 화면 전체를 덮어 뒤 화면의 조작을 막는다. 밝게 남길 자리(.guide-spot)는 속이 빈 상자이고,
@@ -1842,96 +1879,10 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
   body[data-screen="main"][data-view="chat"] .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
-/* 손글씨 필기 패드(#134). 넓은 화면은 입력 줄 바로 위에 띄우고 좌표(--handwriting-x·bottom·width)는 chat.js가 입력 줄에서 잰다.
-   좁은 화면(680px 이하)은 폭 전체를 쓰는 시트를 입력 줄 바로 위에 붙인다(아래 미디어 쿼리 참고). 테크모(20) 위, 선택 메뉴(30) 아래다.
-   불투명 음양각 면이라 사진이 비치지 않는다. 경계는 얇은 선이고 사진 위 판 그림자(--plate)를 더한다. 전환·움직임은 넣지 않는다.
-   touch-action: none은 캔버스에만 준다. 질문 칸(textarea)은 손대지 않아 iPad Scribble이 그대로 동작한다. */
-.handwriting-pad {
-  position: fixed;
-  left: var(--handwriting-x, 16px);
-  top: var(--handwriting-top, auto);
-  bottom: var(--handwriting-bottom, 16px);
-  z-index: 25;
-  display: grid;
-  gap: 10px;
-  width: var(--handwriting-width, min(560px, calc(100vw - 32px)));
-  max-width: calc(100vw - 16px);
-  max-height: var(--handwriting-max-height, calc(100dvh - 16px));
-  overflow-y: auto;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--corner);
-  background: var(--popup);
-  color: var(--ink);
-  box-shadow: var(--plate), 0 12px 32px var(--shadow-panel);
-}
-.handwriting-title { margin: 0; color: var(--ink); font-size: .95rem; font-weight: 700; }
-/* 테두리와 둥근 모서리는 캔버스를 감싼 판(.handwriting-well)에만 준다. 캔버스는 테두리·둥근 모서리가 없는 사각형이라
-   화면에 보이는 필기 칸이 getBoundingClientRect 사각형과 정확히 같다(모서리가 잉크를 가리거나 테두리 1px만큼 좌표가 밀리지 않는다).
-   안쪽 여백 3px는 둥근 안쪽 모서리(반지름 9px)의 곡선이 캔버스 모서리에 닿지 않는 최소값 9 × (1 − 1/√2) ≈ 2.64px보다 크다.
-   판은 오목한 우물이다. 캔버스 바탕을 비워 판의 우물 색과 오목 그림자가 캔버스 너머로 그대로 보인다. */
-.handwriting-well {
-  padding: 3px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--corner);
-  background: var(--well);
-  box-shadow: var(--deboss);
-}
-.handwriting-canvas {
-  display: block;
-  width: 100%;
-  height: clamp(160px, 30vh, 240px);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  cursor: crosshair;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-.handwriting-status { margin: 0; color: var(--ink); font-size: .86rem; line-height: 1.5; }
-.handwriting-status.is-error { color: var(--bad); }
-.handwriting-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.handwriting-actions button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid transparent;
-  border-radius: var(--corner);
-  background: var(--relief-surface);
-  color: var(--ink);
-  font-weight: 700;
-  box-shadow: var(--emboss-low);
-}
-.handwriting-actions button:not(:disabled):hover { border-color: var(--focus-ink); }
-/* 넣기는 보내기 버튼과 같은 학교 파랑 채움에 흰 글자다. 다크에서도 밝은 면을 새로 만들지 않는다. */
-.handwriting-actions .handwriting-insert { border-color: var(--control-edge); background: linear-gradient(135deg,var(--control-start),var(--control-end)); color: var(--white); }
-/* 좁은 화면은 화면 폭 전체를 쓰는 시트다. 채팅 화면에서는 입력 줄이 화면 아래에 있어, 시트를 bottom: 0에 두면 질문 칸과 입력 줄 버튼을
-   덮어 누를 수 없었다. 그래서 chat.js가 입력 줄을 재 위쪽 자리가 넉넉하면 줄 바로 위, 아니면 줄 바로 아래, 둘 다 모자라면 화면 아래에 둔다
-   (--handwriting-top·--handwriting-bottom·--handwriting-max-height). 줄 위·아래에 둘 때는 입력 줄이 아래 안전 영역을 비우므로 아래 여백 14px다.
-   잰 값이 없을 때(입력 줄을 잴 수 없을 때)와 화면 아래에 둘 때는 안전 영역만큼 띄운다. */
-@media (max-width: 680px) {
-  .handwriting-pad {
-    left: 0;
-    top: var(--handwriting-top, auto);
-    bottom: var(--handwriting-bottom, 0);
-    width: 100%;
-    max-width: none;
-    max-height: var(--handwriting-max-height, calc(100dvh - 16px));
-    padding-bottom: var(--handwriting-sheet-padding, calc(14px + env(safe-area-inset-bottom)));
-    border-width: 1px 0;
-    border-radius: var(--corner) var(--corner) 0 0;
-  }
-  .handwriting-actions button { flex: 1 1 0; padding-inline: 6px; }
-}
-
 /* 누르는 동안 볼록 버튼은 오목으로 바뀐다. 띠 위 버튼(머리글·바닥·로그인 머리글 알약)은 그림자를 쓰지 않아 여기에 넣지 않는다.
    그림자만 바뀌고 크기와 자리는 그대로라 움직임 줄이기 설정에서도 같은 모양이다. */
 button.card:active, .panel-close:active, .check:not(:disabled):active, [data-panel-content] > .panel-action:active, .attach-button:active,
-#demo-student-list button:active, #conversation-sidebar > button:active, #conversation-toast button:active, .confirm-actions .confirm-cancel:active,
-.handwriting-actions button:not(:disabled):active { box-shadow: var(--deboss); }
+#demo-student-list button:active, #conversation-sidebar > button:active, #conversation-toast button:active, .confirm-actions .confirm-cancel:active { box-shadow: var(--deboss); }
 
 /* 화면 전환 로딩 화면(2026-12-09). 문서 맨 앞의 층 하나가 첫 로딩과 로그인↔메인 전환을 함께 덮는다.
    가이드 모드(50)를 포함한 모든 층 위에 있고, 보이는 동안 뒤 화면을 누르지 못하게 화면 전체를 차지한다.
@@ -2074,12 +2025,23 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
   :where(.attach-button, #campus-motion-toggle)[aria-label]::after { border-radius: var(--corner); }
   :where(.attach-button, .theme-pill, #campus-motion-toggle, #conversation-toggle)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
   @media (max-width: 1279px) {
-    :where(#reset, #home-button, #guide-button, #lang-button)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
+    :where(#reset, #home-button, #lang-button)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
   }
   @media (max-width: 680px) {
     :where(#demo-login, #demo-logout)[aria-label]:is(:hover, :focus-visible)::after { display: block; }
   }
   #campus-motion-toggle[aria-label]::after { top: calc(100% + 8px); right: 0; bottom: auto; left: auto; }
+  /* 사용법 버튼은 화면 왼쪽 위 구석이라 이름표를 멈춤 버튼과 거울처럼 버튼 아래, 왼쪽 끝을 맞춰 띄운다. 넓은 화면에서는 내용 왼쪽 여백 안에 머문다.
+     좁은 채팅 화면에서는 버튼이 아래 펫 줄에 있어 아래가 화면 밖이므로 버튼 위에 띄운다. 모양은 다른 이름표와 같다. */
+  #guide-button[aria-label]::after {
+    content: attr(aria-label); display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 6;
+    padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--navy); color: var(--white);
+    font-size: .78rem; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none;
+  }
+  #guide-button[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
+  @media (max-width: 960px) {
+    body[data-screen="main"][data-view="chat"] #guide-button[aria-label]::after { top: auto; bottom: calc(100% + 8px); }
+  }
   @media (max-width: 960px) {
     body[data-screen="main"][data-view="chat"] #campus-motion-toggle[aria-label]::after { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; }
   }
@@ -2122,8 +2084,8 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
    680px 이하에서는 로그인·로그아웃도 아이콘만 남고, 새 대화는 숨는다(서랍 안의 새 대화를 쓴다). 감춘 이름은 aria-label이 읽어 주고,
    마우스를 올리면 아래 이름표가 보인다. 로그인 머리글에는 버튼이 둘뿐이라 폭과 상관없이 언어 이름을 보인다. */
 @media (max-width: 1279px) {
-  #reset, #home-button, #guide-button, #lang-button { width: 44px; padding: 0; gap: 0; }
-  #reset > .band-label, #home-button > .band-label, #guide-button > .guide-pill-label, #lang-button > .lang-pill-label, #lang-button > .lang-pill-chevron { display: none; }
+  #reset, #home-button, #lang-button { width: 44px; padding: 0; gap: 0; }
+  #reset > .band-label, #home-button > .band-label, #lang-button > .lang-pill-label, #lang-button > .lang-pill-chevron { display: none; }
 }
 @media (max-width: 680px) {
   #demo-login, #demo-logout { width: 44px; padding: 0; gap: 0; }

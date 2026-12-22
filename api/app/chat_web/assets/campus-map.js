@@ -3,14 +3,17 @@
 //
 // 무엇이 실제 자료인가. 건물·길·녹지 윤곽은 OpenStreetMap, 땅 높이와 등고선은 SRTM 30 m다. 건물 높이와 지붕 모양,
 // 벽의 창은 공개 자료에 없어 가정한 값이다(청운대만 기와지붕으로 그린다. 창은 가정한 높이를 한 층 3.6 m로 나눠 그린다). 말풍선의 장소와 출처는 서버(/api/v1/campus-map)가
-// 캠퍼스 안내 목록에서 건물 이름이 글자까지 맞는 것만 골라 준 것이다. 이 파일은 장소를 만들거나 짐작하지 않고,
-// 건물 이름도 번역하지 않는다.
+// 캠퍼스 안내 목록에서 건물 이름이 글자까지 맞는 것만 골라 준 것이다. 이 파일은 장소를 만들거나 짐작하지 않는다.
+//
+// 화면 언어(#116). 장소·공지는 ?lang=으로 화면 언어로 받고, 언어를 바꾸면 그 언어로 다시 받는다. 건물 이름은 지도 자료
+// (campus-map-data.json)의 names 한 곳에서 읽는다(한국어 이름 → [영어, 중국어]). 서버도 같은 파일로 이름을 바꿔 주므로,
+// 받은 이름은 어느 언어든 한국어 이름으로 되돌려 건물을 찾고, 보일 때는 지금 화면 언어의 이름을 쓴다.
 //
 // 학교 공지(/api/v1/campus-map/notices)도 같은 말풍선에 올린다. 공지가 건물에 붙는다는 것은 그 공지를 올린 부서가
 // 그 건물에 있다는 뜻이다(부서 위치는 서버가 공식 페이지에서 확인한 것이고 근거를 함께 준다). 행사가 그 건물에서
 // 열린다는 뜻이 아니므로 화면 문구도 그렇게 읽히지 않게 쓴다. 부서 위치를 확인하지 못한 공지는 건물에 올리지 않고
 // 지도 아래에 따로 적는다. 공지는 지도·장소와 따로 받아서, 늦거나 받지 못해도 지도와 장소는 그대로 보인다.
-// 공지 제목·글쓴이·분류는 학교가 쓴 한국어 그대로 둔다.
+// 공지 제목·글쓴이·분류는 학교가 쓴 한국어 그대로 둔다(게시판·부서 이름은 서버가 화면 언어로 준다).
 //
 // 지도 자료(약 52KB)와 그리기 준비는 지도가 화면 가까이 올 때까지 미룬다. 그림은 바뀔 때만 한 장씩 그리고,
 // 지도가 화면 밖에 있거나 탭이 가려지면 멈춘다. WebGL을 쓸 수 없으면 같은 장소를 글 목록으로 보여 준다.
@@ -38,10 +41,17 @@
   const SCHOOL_HOST = "www.kumoh.ac.kr";
 
   // ----- 문구 -----
-  // 화면 문구는 chat.js의 사전(t)을 쓴다. 건물·장소 이름과 설명은 서버가 준 한국어 그대로 둔다.
+  // 화면 문구는 chat.js의 사전(t)을 쓴다. 장소 이름과 설명은 서버가 화면 언어로 준 글 그대로 둔다.
   const fill = (text, values) => (values ? text.replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(values, name) ? String(values[name]) : match)) : text);
   const say = (source, values) => (typeof t === "function" ? t(source, values) : fill(source, values));
-  const koreanScreen = () => !/^(en|zh)/i.test(String(doc.documentElement?.getAttribute?.("lang") || "ko"));
+  // 화면 언어는 chat.js가 <html lang>에 적는다(ko · en · zh-Hans).
+  const screenLang = () => {
+    const tag = String(doc.documentElement?.getAttribute?.("lang") || "ko").toLowerCase();
+    return tag.startsWith("en") ? "en" : tag.startsWith("zh") ? "zh" : "ko";
+  };
+  const koreanScreen = () => screenLang() === "ko";
+  const withLang = (url, lang) => (lang === "ko" ? url : `${url}?lang=${lang}`);
+  const hangul = /[\uac00-\ud7a3]/;
   const filled = value => typeof value === "string" && value.trim() !== "";
   const make = (tag, className, text) => {
     const node = doc.createElement(tag);
@@ -49,12 +59,30 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  // 서버가 준 한국어 글. 다른 언어 화면에서는 낭독기가 한국어로 읽도록 lang을 붙인다.
+  // 서버가 준 글. 다른 언어 화면에서 한글이 든 글(학교가 쓴 공지 글 따위)은 낭독기가 한국어로 읽도록 lang을 붙인다.
+  const koreanText = text => !koreanScreen() && hangul.test(String(text ?? ""));
   const dataNode = (tag, className, text) => {
     const node = make(tag, className, text);
-    if (!koreanScreen()) node.setAttribute("lang", "ko");
+    if (koreanText(text)) node.setAttribute("lang", "ko");
     return node;
   };
+
+  // ----- 건물 이름 -----
+  // 건물 이름표는 지도 자료의 names 하나다({ 한국어 이름: { en, zh } }). 말풍선·이름표·건물 안내 제목·글 목록·낭독 이름이
+  // 모두 여기서 이름을 얻는다. buildingKey는 받은 이름(한국어·영어·중국어)을 한국어 이름으로 되돌리고, buildingName은
+  // 그 이름을 지금 화면 언어로 적는다. 표에 없는 이름과 모양이 어긋난 줄은 받은 글자 그대로 쓴다.
+  const nameTable = new Map(), nameKeys = new Map();
+  function learnNames(data) {
+    const names = data?.names;
+    if (!names || typeof names !== "object") return;
+    for (const [ko, entry] of Object.entries(names)) {
+      if (!filled(ko) || !filled(entry?.en) || !filled(entry?.zh)) continue;
+      nameTable.set(ko, { ko, en: entry.en, zh: entry.zh });
+      for (const name of [ko, entry.en, entry.zh]) if (!nameKeys.has(name)) nameKeys.set(name, ko);
+    }
+  }
+  const buildingKey = name => nameKeys.get(name) ?? name;
+  const buildingName = key => nameTable.get(key)?.[screenLang()] ?? key;
 
   // ----- 장소 카드와 출처 -----
   // 주소 검사는 chat.js의 출처 링크와 같은 규칙이다. https이고, 공백·제어 문자·사용자 정보가 없어야 링크가 된다.
@@ -161,7 +189,7 @@
   function spotParts(spot, headingTag, cardTag) {
     if (!spot.notices.length) return spot.places.map(place => placeCard(place, headingTag));
     const part = make("section", "campus-map-part"), cards = make("div", "campus-map-offices");
-    cards.append(...officeCards(spot.building, spot.notices, cardTag));
+    cards.append(...officeCards(buildingName(spot.building), spot.notices, cardTag));
     part.append(make(headingTag, "campus-map-part-name", say("공지")), make("p", "hint", say("이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요.")), cards);
     if (!spot.places.length) return [part];
     return [part, make(headingTag, "campus-map-part-name", say("장소 안내")), ...spot.places.map(place => placeCard(place, cardTag))];
@@ -539,12 +567,19 @@ void main() {
   let hover = -1, press = null, frugal = false;
   // 학교 공지. newsState: idle(아직 안 받음) → loading → ready(news에 받은 것이 있다) | failed(받지 못했거나 모양이 다름)
   let news = null, newsState = "idle", labelsFrom = null, unpinnedBox = null;
+  // 장소(pins)와 공지(news)를 받은 화면 언어, 그리고 지금 그 언어로 다시 받는 중인 언어.
+  let pinsLang = null, newsLang = null, pinsAsking = null, newsAsking = null;
   const camera = { az: 0.5, pol: 0.82, dist: 1500, target: [0, 0, 0] };
   const labels = [];
 
   const LIGHT = (() => { const v = [-0.45, 0.8, 0.4], l = Math.hypot(...v); return v.map(x => x / l); })();
   const AMBIENT = 0.62, NORM = 1 / (AMBIENT + (1 - AMBIENT) * LIGHT[1]);
-  const FOV = 34 * Math.PI / 180, POL_MIN = 0.2, POL_MAX = 1.36, HOME_POL = 0.82;
+  const FOV = 34 * Math.PI / 180, POL_MIN = 0.2, POL_MAX = 1.36;
+  // 처음 보기의 방향과 기울기. 저장소 소유자가 고른 각도다(2026-12-22): 정문 쪽에서 캠퍼스를 비스듬히 내려다본다.
+  // 그 화면(지도 칸 1032×478)의 말풍선 아홉 개 자리에 맞춰 찾은 값이다(평균 오차 약 2px).
+  // 거리는 화면 크기마다 캠퍼스 경계가 다 들어오는 거리를 먼저 찾고 HOME_ZOOM만큼 당긴다. 고른 화면은 경계가 다 들어오는 거리의 0.74배였다
+  // (경계의 남쪽 끝 연못과 북쪽 산자락은 조금 잘리고, 건물은 크게 보인다).
+  const HOME_AZ = 0.37, HOME_POL = 1.0, HOME_ZOOM = 0.74;
   // 처음 한 번만 도는 움직임. 5초를 넘지 않게 해서 따로 멈춤 버튼이 없어도 된다.
   const INTRO_SECONDS = 3.6, INTRO_TURN = 0.55, INTRO_PULL = 0.14;
   // 말풍선 자리: 건물 위 점에서 띄우는 높이(px), 옆으로 미는 정도(말풍선 폭의 비율), 건물 옆에 둘 때의 거리, 핀 지름, 글자를 줄이는 지도 폭, 자리를 찾아보는 횟수의 한도.
@@ -629,23 +664,18 @@ void main() {
     const eye = [c[0] + cam.dist * sp * Math.sin(cam.az), c[1] + cam.dist * Math.cos(cam.pol), c[2] + cam.dist * sp * Math.cos(cam.az)];
     return multiply(perspective(FOV, cssW / cssH, Math.max(4, cam.dist * 0.03), cam.dist * 4 + 4000), lookAt(eye, c, [0, 1, 0]));
   }
-  // 캠퍼스 경계가 화면에 다 들어오는 가장 가까운 거리와, 그때 캠퍼스가 가장 크게 보이는 방향을 찾는다.
+  // 처음 보기(HOME_AZ·HOME_POL)에서 캠퍼스 경계가 화면에 다 들어오는 가장 가까운 거리를 찾아 HOME_ZOOM만큼 당긴다.
   // 위쪽은 건물 위 말풍선이 설 자리를 남긴다.
   function fitHome() {
     const target = [scene.centre[0], scene.heightAt(scene.centre[0], scene.centre[1]), -scene.centre[1]];
     const pts = mapData.boundary.map(([x, y]) => [x, scene.heightAt(x, y), -y]);
-    const fits = (az, dist) => {
-      const m = matrix({ az, pol: HOME_POL, dist, target });
+    const fits = dist => {
+      const m = matrix({ az: HOME_AZ, pol: HOME_POL, dist, target });
       return pts.every(p => { const c = toClip(m, ...p); return c[3] > 0 && Math.abs(c[0] / c[3]) < 0.94 && c[1] / c[3] < 0.72 && c[1] / c[3] > -0.9; });
     };
-    let best = null;
-    for (let step = 0; step < 24; step++) {
-      const az = step * Math.PI / 12;
-      let lo = 200, hi = 14000;
-      for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (fits(az, mid)) hi = mid; else lo = mid; }
-      if (!best || hi < best.dist - 1) best = { az, dist: hi };
-    }
-    home = { az: best.az, pol: HOME_POL, dist: best.dist, target };
+    let lo = 200, hi = 14000;
+    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    home = { az: HOME_AZ, pol: HOME_POL, dist: hi * HOME_ZOOM, target };
   }
   function goHome() { Object.assign(camera, { az: home.az, pol: home.pol, dist: home.dist, target: [...home.target] }); dirty = true; }
   // 카메라를 to(방향·기울기·거리·보는 점)까지 부드럽게 옮긴다. 방향은 가까운 쪽으로 돈다. 동작 줄이기에서는 바로 옮긴다.
@@ -751,9 +781,13 @@ void main() {
 
   // ----- 건물 위 말풍선과 이름표 -----
   // 건물마다 붙일 것을 모은다. 공지가 붙은 건물이 서버가 준 순서로 먼저 오고, 그 뒤에 장소만 있는 건물이 온다.
+  // spot.building은 한국어 이름(건물 열쇠)이다. 장소와 공지를 다른 언어로 받은 사이에도 같은 건물로 모인다.
   function spots() {
     const byName = new Map();
-    const spot = building => byName.get(building) ?? byName.set(building, { building, notices: [], places: [] }).get(building);
+    const spot = name => {
+      const building = buildingKey(name);
+      return byName.get(building) ?? byName.set(building, { building, notices: [], places: [] }).get(building);
+    };
     for (const pin of news?.pins ?? []) spot(pin.building).notices = pin.notices;
     for (const pin of pins ?? []) spot(pin.building).places = pin.places;
     return [...byName.values()];
@@ -777,7 +811,7 @@ void main() {
       const posts = pin.notices.length ? make("span", "campus-map-bubble-news") : null, count = pin.places.length ? make("span", "campus-map-bubble-count") : null;
       const stem = make("span", "campus-map-bubble-stem"), point = make("span", "campus-map-bubble-point");
       // 숫자만 남는 좁은 화면과 핀에서는 공지가 있으면 공지 수를, 없으면 장소 수를 적는다.
-      el.append(make("span", "campus-map-bubble-dot"), dataNode("span", "campus-map-bubble-name", pin.building),
+      el.append(make("span", "campus-map-bubble-dot"), dataNode("span", "campus-map-bubble-name", buildingName(pin.building)),
         ...[posts, posts && count ? make("span", "campus-map-bubble-sep", "·") : null, count].filter(Boolean),
         make("span", "campus-map-bubble-n", String(pin.notices.length || pin.places.length)), stem, point);
       const label = { kind: "bubble", anchor, pin, el, posts, count, stem, point, state: "off", w: 0, h: 0 };
@@ -788,7 +822,7 @@ void main() {
     const pinned = new Set(shown.map(spot => spot.building));
     for (const anchor of scene.anchors) {
       if (pinned.has(anchor.name) || anchor.small) continue;
-      const el = dataNode("span", "campus-map-name off", anchor.name);
+      const el = dataNode("span", "campus-map-name off", buildingName(anchor.name));
       el.setAttribute("aria-hidden", "true");
       labelsBox.append(el);
       labels.push({ kind: "name", anchor, el, state: "off", w: 0, h: 0 });
@@ -798,7 +832,7 @@ void main() {
   function wordLabels() {
     for (const label of labels) {
       if (label.kind !== "bubble") continue;
-      const values = { building: label.pin.building, notices: label.pin.notices.length, count: label.pin.places.length };
+      const values = { building: buildingName(label.pin.building), notices: label.pin.notices.length, count: label.pin.places.length };
       if (label.posts) label.posts.textContent = say("공지 {notices}건", values);
       if (label.count) label.count.textContent = say("안내 {count}곳", values);
       if (!label.posts) label.el.setAttribute("aria-label", say("{building}, 장소 안내 {count}곳", values));
@@ -943,8 +977,9 @@ void main() {
   // ----- 건물 안내 (말풍선을 누르면 지도 아래에 열린다. 공지가 먼저, 그 다음이 장소 안내다) -----
   function drawSheet() {
     const { pin } = openLabel;
-    sheetTitle.textContent = pin.building;
-    if (koreanScreen()) sheetTitle.removeAttribute("lang"); else sheetTitle.setAttribute("lang", "ko");
+    const name = buildingName(pin.building);
+    sheetTitle.textContent = name;
+    if (koreanText(name)) sheetTitle.setAttribute("lang", "ko"); else sheetTitle.removeAttribute("lang");
     sheetBody.replaceChildren(...spotParts(pin, "h5", "h6"));
   }
   // 넓은 화면에서는 건물 안내가 지도 왼쪽 위에 판으로 뜬다(campus-map.css). 그때 판이 지도를 가린 폭을 돌려준다. 지도 아래에 놓일 때는 0이다.
@@ -995,7 +1030,7 @@ void main() {
   function drawList() {
     const groups = spots().map(spot => {
       const group = make("section", "campus-map-group");
-      group.append(dataNode("h4", "campus-map-group-name", spot.building), ...spotParts(spot, "h5", "h6"));
+      group.append(dataNode("h4", "campus-map-group-name", buildingName(spot.building)), ...spotParts(spot, "h5", "h6"));
       return group;
     });
     listBox.replaceChildren(...groups);
@@ -1016,7 +1051,7 @@ void main() {
   function newsView() {
     const onMap = mode === "map" && scene ? new Set(scene.anchors.map(anchor => anchor.name)) : null;
     const shown = [], rest = [];
-    for (const pin of news?.pins ?? []) (onMap && !onMap.has(pin.building) ? rest : shown).push(...pin.notices);
+    for (const pin of news?.pins ?? []) (onMap && !onMap.has(buildingKey(pin.building)) ? rest : shown).push(...pin.notices);
     rest.push(...(news?.unpinned ?? []));
     const count = list => new Set(list.map(item => item.id)).size;
     return { pinned: count(shown), total: count([...shown, ...rest]), rest };
@@ -1174,14 +1209,22 @@ void main() {
     const act = {
       ArrowLeft: () => { camera.az += 0.12; }, ArrowRight: () => { camera.az -= 0.12; },
       ArrowUp: () => { camera.pol = clamp(camera.pol - 0.07, POL_MIN, POL_MAX); }, ArrowDown: () => { camera.pol = clamp(camera.pol + 0.07, POL_MIN, POL_MAX); },
-      "+": () => zoom(0.8), "=": () => zoom(0.8), "-": () => zoom(1.25), 0: () => { tween = null; goHome(); },
+      "+": () => zoom(0.8), "=": () => zoom(0.8), "-": () => zoom(1.25), 0: backHome,
     }[event.key];
     if (!act) return;
     event.preventDefault(); stopIntro(); act(); invalidate();
   });
   zoomIn.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(0.75); } });
   zoomOut.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(1.33); } });
-  resetView.addEventListener("click", () => { if (ready()) { stopIntro(); tween = null; goHome(); invalidate(); } });
+  // 처음 보기 버튼과 0 키는 지도를 처음 자리로 부드럽게 되돌린다. 건물 안내가 열려 있으면 닫는다(닫으면 처음 보기로 돌아간다).
+  // 되돌린 뒤에는 손대지 않은 지도처럼 다룬다: 창 크기가 바뀌면 그 크기의 처음 보기로 다시 맞춘다.
+  function backHome() {
+    stopIntro();
+    if (openLabel) closeSheet(false); else glide(home, HOME_SECONDS);
+    touched = false;
+    invalidate();
+  }
+  resetView.addEventListener("click", () => { if (ready()) backHome(); });
 
   // ----- 시작 -----
   function startMap() {
@@ -1214,28 +1257,61 @@ void main() {
     loading = true;
     if (mode !== "map") setMode("loading");
     showStatus("지도를 불러오는 중이에요…");
+    const lang = screenLang(), hadPins = pins !== null;
     const both = Promise.allSettled([
       mapData ?? loadJson(mapSrc).then(readMap),
-      pins ?? loadJson(placesSrc).then(readPins),
+      pins ?? loadJson(withLang(placesSrc, lang)).then(readPins),
     ]);
     void loadNotices();
     const [mapResult, pinResult] = await both;
-    if (mapResult.status === "fulfilled") mapData = mapResult.value;
-    if (pinResult.status === "fulfilled") pins = pinResult.value;
+    if (mapResult.status === "fulfilled") { mapData = mapResult.value; learnNames(mapData); }
+    if (pinResult.status === "fulfilled") { pins = pinResult.value; if (!hadPins) pinsLang = lang; }
     loading = false;
     settle();
+    // 받는 사이 화면 언어를 바꿨으면 장소를 그 언어로 한 번 더 받는다.
+    void followPins();
   }
   // 학교 공지를 한 번 받는다. 받지 못했으면 다음 다시 시도 때 함께 다시 받는다.
   async function loadNotices() {
     if (newsState === "loading" || newsState === "ready") return;
     newsState = "loading";
-    try { news = readNotices(await loadJson(noticesSrc)); newsState = "ready"; } catch { news = null; newsState = "failed"; }
+    const lang = screenLang();
+    try { news = readNotices(await loadJson(withLang(noticesSrc, lang))); newsLang = lang; newsState = "ready"; } catch { news = null; newsState = "failed"; }
     // 건물에 붙일 공지가 있을 때만 말풍선과 글 목록을 다시 만든다. 없으면 지도는 받기 전 그대로다.
-    if (news?.pins.length) {
-      if (mode === "map") relabel();
-      else if (mode === "list" || mode === "failed") drawList();
-    }
+    if (news?.pins.length) redraw();
     drawNews();
+    void followNews();
+  }
+  // 장소나 공지를 새로 받으면 말풍선(지도)이나 글 목록을 다시 만든다.
+  function redraw() {
+    if (mode === "map") relabel();
+    else if (mode === "list" || mode === "failed") drawList();
+  }
+  // 받아 둔 장소·공지를 지금 화면 언어로 다시 받는다(#116). 이미 그 언어이거나 그 언어로 받는 중이면 하지 않는다.
+  // 다시 받는 동안과 받지 못했을 때는 앞서 받은 글을 그대로 보이고, 받는 사이 언어가 또 바뀌었으면 받은 것을 버린다.
+  async function followPins() {
+    const lang = screenLang();
+    if (!pins || loading || pinsLang === lang || pinsAsking === lang) return;
+    pinsAsking = lang;
+    try {
+      const fresh = readPins(await loadJson(withLang(placesSrc, lang)));
+      if (screenLang() !== lang) return;
+      pins = fresh; pinsLang = lang;
+      redraw();
+      drawNews();
+    } catch { /* 앞서 받은 장소를 그대로 둔다. */ } finally { if (pinsAsking === lang) pinsAsking = null; }
+  }
+  async function followNews() {
+    const lang = screenLang();
+    if (newsState !== "ready" || newsLang === lang || newsAsking === lang) return;
+    newsAsking = lang;
+    try {
+      const fresh = readNotices(await loadJson(withLang(noticesSrc, lang)));
+      if (screenLang() !== lang || newsState !== "ready") return;
+      news = fresh; newsLang = lang;
+      redraw();
+      drawNews();
+    } catch { /* 앞서 받은 공지를 그대로 둔다. */ } finally { if (newsAsking === lang) newsAsking = null; }
   }
   // 받은 것으로 무엇을 보일지 정한다. 지도를 그릴 수 있으면 지도, 못 그리면 같은 내용의 글 목록이다.
   function settle() {
@@ -1270,11 +1346,13 @@ void main() {
     if (pins) showList(); else { closeSheet(false); setMode("failed"); stage.hidden = true; showStatus("지도를 불러오지 못했어요."); drawList(); }
     drawNews();
   }
+  // 화면 문구와 건물 이름은 바로 바꾸고, 서버가 쓴 장소·공지 글은 그 언어로 다시 받아 온 뒤에 바꾼다.
   function reword() {
     if (statusNow) statusLine.textContent = say(statusNow.message);
-    if (mode === "map") relabel();
-    else if (mode === "list" || mode === "failed") drawList();
+    redraw();
     drawNews();
+    void followPins();
+    void followNews();
   }
   // 언어가 바뀌거나 장소·공지를 새로 받으면 말풍선을 새로 만들고, 열려 있던 건물 안내도 다시 쓴다.
   function relabel() {

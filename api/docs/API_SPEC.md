@@ -183,7 +183,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ## GET /demo-students
 
-화면에서 고를 수 있는 가상 학생 목록을 읽는다. 전체 주소는 `/api/v1/demo-students`이다. 요청 본문과 조회 조건은 받지 않는다.
+화면에서 고를 수 있는 가상 학생 목록을 읽는다. 전체 주소는 `/api/v1/demo-students`이다. 요청 본문은 받지 않는다. 조회 조건은 [화면 언어](#화면-언어-lang) `lang` 하나만 받는다(`label`·`scenario`가 그 언어로 온다).
 
 목록은 식당 앞 진열장의 음식 모형과 같다. 모형 여섯 개를 미리 만들어 두고 손님은 그중 하나를 가리키기만 한다. 실제 학생의 기록은 여기에 없다.
 
@@ -223,7 +223,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 - 학교 인증과 연결하지 않는다. 비밀번호는 화면이 채워 주는 공개 값이다.
 - 서버는 로그인 상태를 기억하는 값(세션·토큰·쿠키)을 만들지 않는다. 화면이 응답의 `student.id`를 받아 [졸업 체크 주소](#get-graduation-demo)의 `student_id`에 넣는다.
-- 값은 요청 본문에만 싣는다. 주소 뒤에 붙인 값은 읽지 않는다.
+- 값은 요청 본문에만 싣는다. 주소 뒤에 붙인 값은 [화면 언어](#화면-언어-lang) `lang` 말고는 읽지 않는다. `lang`은 돌려줄 학생의 `label`·`scenario` 언어만 바꾸고, `401` 문구는 어느 언어에서나 같다.
 
 ### Request
 
@@ -296,6 +296,8 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `demo-d07` | 네 학기 67학점, 평점평균 3.74. 편성 학기가 지났는데 듣지 않은 필수 과목 5개 |
 
 기준이 확인되지 않은 전공필수 과목(`required_courses`)은 `demo-d02`~`demo-d04` 세 명 모두 `needs_check`다. 이 주소도 쿠키를 내려보내지 않는다.
+
+`student_id` 말고 [화면 언어](#화면-언어-lang) `lang`도 받는다. 예: `/api/v1/graduation-demo?student_id=demo-d05&lang=en`.
 
 - `profile`은 `id`, `label`, `department`, `admission_year`, `admission_type`, `track`, `is_fictional`을 담는다.
 - `items`는 `total_credits`(학점), `major_required`(전공필수), `extracurricular`(비교과) 순서다.
@@ -422,7 +424,11 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ## POST /handwriting
 
-전체 주소는 `/api/v1/handwriting`이다. 필기 패드에서 쓴 글씨를 이미지로 보내면 서버가 옮겨 적은 글자를 돌려준다.
+전체 주소는 `/api/v1/handwriting`이다. 손으로 쓴 글씨를 이미지로 보내면 서버가 옮겨 적은 글자를 돌려준다.
+
+웹 화면은 2026-12-22부터 이 주소를 부르지 않는다. 저장소 소유자가 원한 것은 따로 여는 필기 패드가 아니라 질문 칸에 펜으로 바로 쓰는 입력이어서,
+펜 버튼과 필기 패드를 없애고 기기의 펜 입력(iPad Scribble, 안드로이드·갤럭시의 펜 입력)에 맡겼다(`web/docs/UI_NOTES.md`의 「펜으로 입력 (2026-12-22)」).
+주소와 서버 코드, 테스트는 다른 클라이언트가 쓸 수 있게 그대로 둔다.
 
 요청은 여러 필드를 한 본문에 나누어 담는 양식(`multipart/form-data`)을 쓴다. `Content-Type` 헤더에 필드를 나누는 경계값(`boundary`)을 넣는다.
 
@@ -446,7 +452,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ## GET /academic-calendar/{year}/{term}
 
-학년도와 학기를 주소에 적어 그 학기의 학사 일정을 읽는다. 로그인과 요청 본문이 필요 없다.
+학년도와 학기를 주소에 적어 그 학기의 학사 일정을 읽는다. 로그인과 요청 본문이 필요 없다. [화면 언어](#화면-언어-lang) `lang`을 받으면 `audience`와 출처 `title`이 그 언어로 온다.
 전체 주소는 `/api/v1/academic-calendar/2027/1`처럼 쓴다. `year`는 네 자리 학년도, `term`은 학기 `1` 또는 `2`다.
 
 지금 담긴 일정은 2027학년도 1학기 학부 수강신청 네 건이다. 응답은 벽에 붙은 학사 달력에서 해당 학기 칸만 오려 낸 쪽지와 같다. 쪽지마다 어느 공식 페이지를 언제 보고 적었는지 함께 적는다.
@@ -619,6 +625,36 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
   "comment": "조건이 하나 빠졌음"
 }
 ```
+
+---
+
+## 화면 언어 (lang)
+
+화면 언어 설정(#116)에 맞춰 서버가 쓴 글을 영어나 중국어로 받는다. 아래 일곱 주소가 조회 조건 `lang`을 받는다.
+응답의 모양(필드 이름·순서·`null` 자리)과 `id`·숫자·상태 값·주소·날짜는 언어와 상관없이 같고, 한국어 글이 있던 자리의 글만 바뀐다.
+
+| `lang` | 응답 |
+|---|---|
+| 생략 또는 `ko` | 한국어. 생략했을 때와 바이트까지 같다 |
+| `en` | 영어 |
+| `zh` | 중국어(간체) |
+| 그 밖의 값 | `400`과 아래 [에러](#에러) 구역의 고정 문구. 대문자(`EN`), 지역 표기(`ko-KR`, `zh-Hans`), 빈 값, 여러 값(`en,zh`)도 여기에 든다 |
+
+| 주소 | 바뀌는 글 |
+|---|---|
+| `GET /demo-students` | `label`(예: `Fictional student D02`, `虚拟学生 D02`), `scenario` |
+| `POST /demo-login` | 돌려주는 `student`의 `label`, `scenario`. 주소에 붙인 `lang`만 읽는다 |
+| `GET /graduation-demo` | `profile`의 글, 행의 `label`·`current`·`required`·`shortfall`·`reason`, 근거의 `applied_rule`·`source_title`, 과목별 진단의 과목 이름·학기·묶음·요건 이름. 단위는 credits/学分, courses/门课, pts/分로 적는다 |
+| `GET /academic-calendar/{year}/{term}` | `audience`, 출처 `title` |
+| `GET /campus-guide` | 장소의 `name`·`purpose`·`location`·`hours` 같은 글, 출처 `title` |
+| `GET /campus-map` | 위와 같고, 핀의 `building`도 바뀐다 |
+| `GET /campus-map/notices` | 게시판 `title`, 건물 `building`, 부서 `office`의 `label`·`room`·출처 `title` |
+
+- 건물 이름은 지도 자료 파일(`api/app/chat_web/assets/campus-map-data.json`)의 `names` 하나를 쓴다. 화면도 같은 파일을 읽어, 받은 이름이 어느 언어이든 같은 건물을 찾는다. 어느 이름이 학교 것이고 어느 이름을 팀이 옮겼는지는 [공식 출처 목록](OFFICIAL_SOURCES.md)의 「화면 언어의 이름」에 있다.
+- 학교가 쓴 글은 옮기지 않는다. 공지의 `title`·`category`·`writer`와 BISKIT 추천 프로그램의 `title`·`audience`는 어느 언어에서나 한국어 원문이다.
+- 오류 본문의 `detail`은 언어와 상관없이 한국어다. 화면은 이 글을 보이지 않고 자기 사전의 문구를 보인다.
+- 출처 주소(`source_url`, `url`)는 학교 한국어 누리집 그대로다.
+- `POST /chat`·`POST /chat/stream`의 `lang`(답변 언어)과 `POST /handwriting`의 `lang`(필기 언어)은 각 주소에 적은 규칙을 따른다. 이 구역의 400 규칙과 다르다.
 
 ---
 

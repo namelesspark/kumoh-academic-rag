@@ -1,6 +1,7 @@
 """GET /api/v1/campus-guide — 출처가 붙은 캠퍼스 장소 목록 전체를 돌려주는 주소.
 
 GET은 "읽기만 하겠다"는 뜻의 웹 요청 종류다. 첫 버전은 조건 없이 전체 목록만 돌려준다.
+?lang=ko|en|zh로 글의 언어를 고를 수 있다(빠지면 ko, 그 밖의 값은 400). 장소의 id·주소·확인일은 언어와 상관없이 같다.
 
 이 파일의 라우터(주소와 처리 함수를 이어 주는 부품)는 목록을 직접 만들지 않는다.
 목록은 공급 함수 `get_campus_places`가 건네준다. FastAPI의 `Depends`는 "이 함수를
@@ -11,7 +12,8 @@ GET은 "읽기만 하겠다"는 뜻의 웹 요청 종류다. 첫 버전은 조�
 from fastapi import APIRouter, Depends
 
 from app.schemas.campus_guide import CampusGuideResponse, CampusPlace
-from app.services.campus_guide import get_campus_places
+from app.services.campus_guide import get_campus_places, localize_place
+from app.services.localize import LangQuery
 
 
 router = APIRouter()
@@ -20,6 +22,7 @@ router = APIRouter()
 @router.get("/campus-guide", response_model=CampusGuideResponse)
 async def get_campus_guide(
     places: list[CampusPlace] = Depends(get_campus_places),
+    lang: LangQuery = "ko",
 ) -> CampusGuideResponse:
     """장소 목록을 `{"places": [...]}` 모양으로 돌려준다.
 
@@ -31,4 +34,6 @@ async def get_campus_guide(
     스레드로 보내면서 대기가 생긴다. 공급 함수도 같은 이유로 `async def`다.
     """
 
-    return CampusGuideResponse(places=places)
+    if lang == "ko":
+        return CampusGuideResponse(places=places)
+    return CampusGuideResponse(places=[localize_place(CampusPlace.model_validate(place), lang) for place in places])

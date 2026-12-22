@@ -126,7 +126,7 @@ test("펫은 요청 중에 잠기지 않는 버튼이다", () => {
   // 화면 보안 정책이 막는 style 속성과 스크립트의 그림 주소 교체는 쓰지 않는다.
   // 스크립트는 테크모·대화 메뉴·선택 메뉴(답변 모드) 좌표를 CSS 변수로만 넘긴다. 과목별 진단의 진행 막대 길이(--path-progress)도 CSS 변수다.
   assert.doesNotMatch(html, /\sstyle=/);
-  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|handwriting|guide|lettering|page-scroll|path)-)/);
+  assert.doesNotMatch(script, /\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|guide|lettering|page-scroll|path)-)/);
   // 예외는 하나다(#122). 언어별 제목 그림은 index.html의 data-lettering-* 주소로만, letteringSwitcher 안에서만 바꾼다.
   const swapStart = script.indexOf("function letteringSwitcher(");
   const swapEnd = script.indexOf("// 퀵링크 카드 한 장", swapStart);
@@ -1419,6 +1419,18 @@ test("말풍선은 패널 색과 나뉜 크림 바탕에 남색 선과 흐림 �
   // 고정 배치 말풍선도 22em을 넘지 않고, 로그인 말풍선은 이번 범위 밖이라 그대로다.
   assert.match(first(".pet-dock .pet-says"), /max-width: min\(22em, calc\(100vw - 16px\)\);/);
   assert.match(first("#login-pet-line"), /background: var\(--relief-surface\);/);
+  // 테크모 말풍선은 둥글다(저장소 소유자, 2026-12-22: 「말풍선까지 각지게 만들면 어떡함」). 펫 줄 말풍선은 12px, 로그인 말풍선은 14px다.
+  assert.match(first(".pet-says"), /border-radius: 12px;/);
+  assert.match(first(".pet-dock .pet-says::before"), /border-radius: 12px;/);
+  assert.match(first("#login-pet-line"), /^position: relative;[\s\S]*border-radius: 14px;/);
+  // 로그인 말풍선의 꼬리는 오른쪽 가운데에서 테크모 쪽을 가리킨다. 같은 면·선의 마름모를 반쯤 내민다.
+  const loginTail = first("#login-pet-line::after");
+  for (const part of ['content: "";', "position: absolute;", "top: 50%;", "right: -6px;", "border-top: 1px solid var(--edge);",
+    "border-right: 1px solid var(--edge);", "background: var(--relief-surface);", "transform: translateY(-50%) rotate(45deg);", "pointer-events: none;"]) {
+    assert.ok(loginTail.includes(part), part);
+  }
+  const login = html.match(/<div id="login-pet" class="login-pet"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
+  assert.ok(login.indexOf('id="login-pet-line"') < login.indexOf("login-techmo"), "말풍선이 테크모 왼쪽에 있어 꼬리가 오른쪽을 가리킨다");
 });
 
 test("화살표는 16px, Shift 화살표는 64px 움직이며 Space 기본 클릭이 한 번 실행된다", () => {

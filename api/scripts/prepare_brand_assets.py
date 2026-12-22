@@ -133,10 +133,20 @@ PHOTO_HEADERS = {
 }
 
 
+class FontSource(NamedTuple):
+    """글꼴 하나의 주소·바이트 수·지문(SHA-256)."""
+
+    url: str
+    size: int
+    sha256: str
+
+
 class TitleImage(NamedTuple):
     """제목 그림의 저장 이름과, 글자를 그릴 글꼴의 주소·바이트 수·지문(SHA-256), 그릴 글귀.
 
     `lines`를 비우면 로그인 화면 글귀(`TITLE_LINES`)를 그린다.
+    `second`가 있으면 글귀 조각 가운데 셋째 값이 `SECOND_FONT`인 조각만 그 글꼴로 그린다.
+    중국어 그림의 「AIO」를 한국어·영어 그림과 같은 Gugi로 그리는 데 쓴다.
     """
 
     name: str
@@ -144,6 +154,7 @@ class TitleImage(NamedTuple):
     size: int
     sha256: str
     lines: tuple | None = None
+    second: FontSource | None = None
 
 
 OFFICIAL_HOST = "www.kumoh.ac.kr"
@@ -168,6 +179,18 @@ TITLE_FONT_URL = ("https://raw.githubusercontent.com/google/fonts/16680f8688ffcd
                   "/ofl/gugi/Gugi-Regular.ttf")
 TITLE_FONT_BYTES = 990856
 TITLE_FONT_HASH = "c0b1f979979cfc309fb2438fa9464f96173353e0c4842cc7a5919658184ed9d3"
+# ZCOOL KuaiLe Regular. SIL Open Font License 1.1,
+# Copyright 2018 The ZCOOL KuaiLe Project Authors (https://github.com/googlefonts/zcool-kuaile).
+# 중국어 제목 그림의 한자를 그린다(저장소 소유자가 다섯 후보 가운데 고름, 2026-12-22). 「AIO」는 Gugi로 그린다.
+ZH_TITLE_FONT = FontSource(
+    "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9"
+    "/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf",
+    1514968,
+    "812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d",
+)
+GUGI_FONT = FontSource(TITLE_FONT_URL, TITLE_FONT_BYTES, TITLE_FONT_HASH)
+# 글귀 조각의 셋째 값. 이 표시가 있는 조각은 그림의 둘째 글꼴(`TitleImage.second`)로 그린다.
+SECOND_FONT = "second"
 # 로그인 화면 머리글의 서비스 이름. 한 줄이고 띠 위의 다른 글자처럼 흰색이다.
 # 서비스 이름은 화면에서 이 그림 한 곳에만 적는다(저장소 소유자 결정, 2026-12-10).
 BRAND_TITLE_LINES = (
@@ -187,7 +210,27 @@ TITLE_IMAGES = (
                BRAND_TITLE_LINES),
     TitleImage("brand-lettering-en.png", TITLE_FONT_URL, TITLE_FONT_BYTES, TITLE_FONT_HASH,
                ((("Kumoh Tech Academic Guide", TITLE_WHITE),),)),
+    # 중국어 그림 세 장. 한자는 ZCOOL KuaiLe, 「AIO」는 Gugi다. 글귀는 화면의 중국어 글자 제목과 같다.
+    TitleImage("title-lettering-zh.png", *ZH_TITLE_FONT,
+               ((("直到毕业，", TITLE_WHITE),),
+                (("与 ", TITLE_WHITE), ("AIO", TITLE_YELLOW, SECOND_FONT), (" 同行", TITLE_WHITE))),
+               GUGI_FONT),
+    TitleImage("main-lettering-zh.png", *ZH_TITLE_FONT,
+               ((("问问 ", TITLE_WHITE), ("AIO", TITLE_YELLOW, SECOND_FONT)),),
+               GUGI_FONT),
+    TitleImage("brand-lettering-zh.png", *ZH_TITLE_FONT,
+               ((("金乌工大学业指南", TITLE_WHITE),),)),
 )
+
+
+def title_fonts():
+    """제목 그림이 쓰는 글꼴을 겹치지 않게 차례로 돌려준다."""
+    seen = {}
+    for title in TITLE_IMAGES:
+        for font in (FontSource(title.url, title.size, title.sha256), title.second):
+            if font is not None:
+                seen.setdefault(font.url, font)
+    return tuple(seen.values())
 
 
 class AssetError(ValueError):
@@ -231,7 +274,7 @@ def download(url, *, opener=None, clock=monotonic, limit=None):
     로고 요청은 전과 같다.
     """
     is_photo = any(url == photo.url for photo in CAMPUS_PHOTOS)
-    font_source = next((title for title in TITLE_IMAGES if title.url == url), None)
+    font_source = next((font for font in title_fonts() if font.url == url), None)
     is_font = font_source is not None
     if not is_photo and not is_font and url != LOGO_URL:
         raise AssetError("허용하지 않은 원본")
@@ -564,24 +607,34 @@ def campus_jpeg(data, expected_size, expected_hash):
     return data
 
 
-def render_title(font, lines=None):
+def render_title(font, lines=None, second=None):
     """글자를 투명 바탕에 그리고, 글자가 실제로 차지한 영역에 여백만 남겨 PNG로 돌려준다.
 
     색을 곧바로 칠하면 글자 가장자리의 반투명 점이 어둡게 섞인다. 그래서 색마다 글자
     모양(농도)만 먼저 그린 뒤, 단색 판의 투명도로 끼워 넣는다.
+    셋째 값이 `SECOND_FONT`인 조각은 `second` 글꼴로 그리고, 두 글꼴의 글자 바닥선(기준선)을 맞춘다.
     """
     lines = TITLE_LINES if lines is None else lines
-    missing = font.getmask("\U0010ffff")
-    missing_shape = (missing.size, bytes(missing))
-    for character in set("".join(text for line in lines for text, _ in line)):
-        if character.isspace():
-            continue
-        glyph = font.getmask(character)
-        if (glyph.size, bytes(glyph)) == missing_shape:
-            raise AssetError("글꼴에 제목 글자가 없음")
+
+    def font_of(part):
+        if len(part) > 2 and part[2] == SECOND_FONT:
+            if second is None:
+                raise AssetError("둘째 글꼴이 없음")
+            return second
+        return font
+
+    for drawing in {id(font_of(part)): font_of(part) for line in lines for part in line}.values():
+        missing = drawing.getmask("\U0010ffff")
+        missing_shape = (missing.size, bytes(missing))
+        for character in set("".join(part[0] for line in lines for part in line if font_of(part) is drawing)):
+            if character.isspace():
+                continue
+            glyph = drawing.getmask(character)
+            if (glyph.size, bytes(glyph)) == missing_shape:
+                raise AssetError("글꼴에 제목 글자가 없음")
     size = font.size
     pad = size  # 획이 글자 칸 밖으로 나가도 잘리지 않게 넉넉히 둔 뒤 잘라 낸다.
-    widths = [sum(font.getlength(text) for text, _ in line) for line in lines]
+    widths = [sum(font_of(part).getlength(part[0]) for part in line) for line in lines]
     canvas = (int(max(widths)) + 2 * pad,
               int((len(lines) - 1) * TITLE_LINE_HEIGHT * size + size) + 2 * pad)
     shapes = {}
@@ -589,10 +642,14 @@ def render_title(font, lines=None):
         # 줄은 모두 같은 왼쪽 끝에서 시작한다.
         x = pad
         y = pad + index * TITLE_LINE_HEIGHT * size
-        for text, color in line:
+        for part in line:
+            text, color = part[0], part[1]
+            drawing = font_of(part)
             shape = shapes.setdefault(color, Image.new("L", canvas, 0))
-            ImageDraw.Draw(shape).text((x, y), text, fill=255, font=font)
-            x += font.getlength(text)
+            # 글자는 위 끝(어센더) 기준으로 놓인다. 둘째 글꼴은 어센더 차이만큼 내려 바닥선을 첫 글꼴과 맞춘다.
+            shift = font.getmetrics()[0] - drawing.getmetrics()[0] if drawing is not font else 0
+            ImageDraw.Draw(shape).text((x, y + shift), text, fill=255, font=drawing)
+            x += drawing.getlength(text)
     image = Image.new("RGBA", canvas, (*TITLE_WHITE, 0))
     for color, shape in shapes.items():
         layer = Image.new("RGBA", canvas, (*color, 0))
@@ -611,20 +668,27 @@ def render_title(font, lines=None):
     return result.getvalue()
 
 
-def title_png(data, expected_size, expected_hash, lines=None):
-    """확인해 둔 글꼴과 한 바이트도 다르지 않을 때만 그 글꼴로 제목 그림을 그린다.
-
-    `lines`를 비우면 로그인 화면 글귀를 그린다.
-    """
+def checked_font(data, expected_size, expected_hash):
+    """확인해 둔 글꼴과 한 바이트도 다르지 않을 때만 제목 크기로 연다."""
     if len(data) != expected_size:
         raise AssetError("글꼴 바이트 수 불일치")
     if sha256(data).hexdigest() != expected_hash:
         raise AssetError("글꼴 지문 불일치")
     try:
-        font = ImageFont.truetype(BytesIO(data), TITLE_FONT_SIZE)
+        return ImageFont.truetype(BytesIO(data), TITLE_FONT_SIZE)
     except (OSError, ValueError):
         raise AssetError("글꼴을 열 수 없음") from None
-    return render_title(font, lines)
+
+
+def title_png(data, expected_size, expected_hash, lines=None, second=None):
+    """확인해 둔 글꼴과 한 바이트도 다르지 않을 때만 그 글꼴로 제목 그림을 그린다.
+
+    `lines`를 비우면 로그인 화면 글귀를 그린다. `second`는 둘째 글꼴의 (바이트, 바이트 수, 지문)이다.
+    둘째 글꼴도 같은 검사를 거친다.
+    """
+    font = checked_font(data, expected_size, expected_hash)
+    other = checked_font(*second) if second is not None else None
+    return render_title(font, lines, other)
 
 
 def stored_or_download(url):
@@ -710,8 +774,11 @@ def main(*, downloader=stored_or_download, writer=atomic_write, report=print,
           for photo in CAMPUS_PHOTOS),
         # 제목은 글꼴을 받아 그림으로 그린다. 글꼴 파일은 저장하지 않는다.
         # 같은 글꼴 주소는 아래 `sources`가 한 번 받은 바이트를 함께 쓴다.
+        # 둘째 글꼴(중국어 그림의 Gugi)도 같은 `fetch`로 읽어, 한국어·영어 그림과 한 번 받은 바이트를 함께 쓴다.
         *((title.name, title.url,
-           lambda data, title=title: title_png(data, title.size, title.sha256, title.lines))
+           lambda data, title=title: title_png(
+               data, title.size, title.sha256, title.lines,
+               None if title.second is None else (fetch(title.second.url), title.second.size, title.second.sha256)))
           for title in TITLE_IMAGES),
     ):
         prepare(name, lambda: convert(fetch(url)))

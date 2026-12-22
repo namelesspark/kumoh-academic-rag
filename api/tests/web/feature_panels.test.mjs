@@ -92,6 +92,8 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
   }
   const document = {
     body: new Element(),
+    // 언어를 바꿔 패널 글을 다시 그릴 때 초점이 어디 있었는지 본다.
+    get activeElement() { return focused; },
     addEventListener() {},
     querySelector(selector) {
       if (selector === "#ai-mode-button") return null;
@@ -131,8 +133,10 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
       };
     } },
     fetch: (...args) => {
-      if (args[0] === "/api/v1/demo-login") return Promise.resolve({ ok: true, status: 200, json: async () => ({ student: { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true } }) });
-      if (args[0] === "/api/v1/demo-students") return Promise.resolve({ ok: true, json: async () => ({ students: [
+      // 학생 목록과 로그인은 화면 언어(?lang=)와 상관없이 같은 가상 학생으로 답하고, 요청 목록에 넣지 않는다.
+      const bare = args[0].split("?lang=")[0];
+      if (bare === "/api/v1/demo-login") return Promise.resolve({ ok: true, status: 200, json: async () => ({ student: { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true } }) });
+      if (bare === "/api/v1/demo-students") return Promise.resolve({ ok: true, json: async () => ({ students: [
         { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true },
       ] }) });
       requests.push(args);
@@ -1103,6 +1107,100 @@ test("장소 목록은 응답 순서를 지키고 새 요청 없이 상세와 �
   back.click();
   assert.match(text(page.focus()), /first/);
   assert.equal(page.requests.length, 1);
+});
+
+// 서버가 화면 언어로 쓴 장소 글을 흉내 낸 가상 응답(#116).
+const englishPlace = (id = "fictional-hall") => ({
+  ...campusPlace(id), name: `Fictional place ${id}`, purpose: "Fictional student help", location: "Fictional Bldg., 1st floor",
+  hours: "Fictional hours", sources: [{ ...guideSource, title: "Fictional guide source" }],
+});
+const chinesePlace = (id = "fictional-hall") => ({
+  ...campusPlace(id), name: `虚拟地点 ${id}`, purpose: "虚拟学生服务", location: "虚拟楼 1层",
+  hours: "虚拟开放时间", sources: [{ ...guideSource, title: "虚拟指南出处" }],
+});
+const hangul = /[\uac00-\ud7a3]/;
+const clickable = node => descendants(node).filter(child => child.listeners.has("click"));
+
+test("캠퍼스 안내는 화면 언어로 받고, 언어를 바꾸면 그 언어로 다시 받아 열린 상세와 초점을 지킨다", async () => {
+  const page = loadPage();
+  page.cards[5].click();
+  page.finish({ places: [{ ...campusPlace("first"), hours: "가상 운영 시간" }] });
+  await setImmediate();
+  clickable(page.content(5))[0].click();
+  const title = page.focus();
+  assert.equal(title.textContent, "가상 장소 first");
+  assert.match(text(page.content(5)), /위치 · 가상 건물 1층/);
+
+  page.evaluate('applyLang("en")');
+  assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/campus-guide", "/api/v1/campus-guide?lang=en"]);
+  // 다시 받는 동안 잠그거나 테크모를 바꾸지 않는다.
+  assert.equal(page.evaluate("busy"), false);
+  page.finish({ places: [englishPlace("first")] });
+  await setImmediate();
+  const content = text(page.content(5));
+  assert.match(content, /Location · Fictional Bldg\., 1st floor/);
+  assert.match(content, /Hours · Fictional hours/);
+  assert.match(content, /Back to list/);
+  assert.doesNotMatch(content, hangul);
+  // 상세는 열린 채이고, 제목에 있던 초점은 새 제목으로 옮긴다.
+  assert.equal(page.focus().textContent, "Fictional place first");
+  assert.notEqual(page.focus(), title);
+
+  // 목록으로 돌아가도 새 요청 없이 그 언어의 목록이다.
+  clickable(page.content(5)).find(node => node.textContent === "Back to list").click();
+  assert.match(text(page.focus()), /Fictional place first · Fictional student help/);
+  assert.equal(page.requests.length, 2);
+
+  // 받지 못하면 앞서 그린 영어 목록을 그대로 두고 오류를 보이지 않는다.
+  page.evaluate('applyLang("zh")');
+  page.responses[2].resolve({ ok: false, status: 503, json: async () => ({}) });
+  await setImmediate();
+  assert.match(text(page.content(5)), /Fictional place first/);
+  assert.doesNotMatch(text(page.content(5)), /다시 시도|Try again|重试/);
+
+  // 영어 글이 보이는 채로 영어로 돌아오면 다시 받지 않는다. 중국어로 받는 사이 영어로 돌아왔으면 늦게 온 중국어는 버린다.
+  page.evaluate('applyLang("en")');
+  assert.equal(page.requests.length, 3);
+  page.evaluate('applyLang("zh")');
+  page.evaluate('applyLang("en")');
+  assert.deepEqual(page.requests.slice(3).map(([url]) => url), ["/api/v1/campus-guide?lang=zh"]);
+  page.finish({ places: [chinesePlace("first")] }, 3);
+  await setImmediate();
+  assert.match(text(page.content(5)), /Fictional place first/);
+  assert.doesNotMatch(text(page.content(5)), /虚拟/);
+
+  // 다시 중국어로 바꾸면 받아 바꾸고, 목록의 같은 장소 단추에 있던 초점은 새 단추로 옮긴다.
+  page.evaluate('applyLang("zh")');
+  page.finish({ places: [chinesePlace("first")] }, 4);
+  await setImmediate();
+  assert.match(text(page.content(5)), /虚拟地点 first · 虚拟学生服务/);
+  assert.doesNotMatch(text(page.content(5)), /Fictional/);
+  assert.equal(page.focus().textContent, "虚拟地点 first · 虚拟学生服务");
+  assert.equal(page.requests.length, 5);
+});
+
+test("학사 일정·캠퍼스 안내를 닫은 뒤에는 언어를 바꿔도 다시 받지 않는다", async () => {
+  const page = loadPage();
+  page.cards[5].click();
+  page.finish({ places: [campusPlace("first")] });
+  await setImmediate();
+  page.close(5);
+  page.evaluate('applyLang("en")');
+  assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/campus-guide"]);
+  // 영어 화면에서 여는 패널은 처음부터 영어로 받는다.
+  page.cards[4].click();
+  assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/campus-guide", "/api/v1/academic-calendar/2027/1?lang=en"]);
+});
+
+test("빈 캠퍼스 안내의 안내 문구와 상세의 이름표는 사전을 따른다", async () => {
+  const page = loadPage();
+  page.evaluate('applyLang("zh")');
+  page.cards[5].click();
+  assert.equal(page.requests[0][0], "/api/v1/campus-guide?lang=zh");
+  page.finish({ places: [] });
+  await setImmediate();
+  assert.match(text(page.content(5)), /没有可显示的地点。/);
+  assert.doesNotMatch(text(page.content(5)), hangul);
 });
 
 test("장소 목록과 필수 글자 필드의 잘못된 응답은 오류로 처리한다", async () => {

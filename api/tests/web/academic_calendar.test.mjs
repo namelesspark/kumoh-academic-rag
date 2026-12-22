@@ -13,7 +13,12 @@ const attr = (node, key) => node.attributes.get(key);
 const visibleText = node => typeof node === "string" ? node :
   [node.textContent, ...node.children.map(visibleText)].join(" ");
 
-async function openCalendar(events, today = "2028-02-27") {
+// 화면 언어를 바꾸면 달력은 같은 주소에 ?lang=을 붙여 한 번 더 받는다(#116). responses에 그 언어의 일정을 주면 그것으로,
+// 주지 않으면 처음과 같은 일정으로 답한다. 언어마다 받은 주소는 asked()로 적는다.
+const CALENDAR = "/api/v1/academic-calendar/2027/1";
+const asked = (...langs) => [CALENDAR, ...langs.map(lang => `${CALENDAR}?lang=${lang}`)];
+
+async function openCalendar(events, today = "2028-02-27", responses = {}) {
   let activeElement;
   const requests = [];
   const focusCalls = [];
@@ -95,8 +100,11 @@ async function openCalendar(events, today = "2028-02-27") {
     },
     fetch: async path => {
       requests.push(path);
-      assert.equal(path, "/api/v1/academic-calendar/2027/1");
-      return { ok: true, json: async () => ({ events }) };
+      const [base, lang] = path.split("?lang=");
+      assert.equal(base, CALENDAR);
+      const answer = lang ? responses[lang] ?? { events } : { events };
+      if (answer instanceof Error) throw answer;
+      return { ok: true, json: async () => answer };
     },
     setTimeout() {},
     clearTimeout() {},
@@ -206,7 +214,8 @@ test("고른 달을 벗어나면 날짜 목록을 비우고 돌아오면 기존 
   assert.equal(page.active(), next);
   assert.equal(page.tabStop(), page.day(29));
   assertMarchSelection();
-  assert.deepEqual(page.requests, ["/api/v1/academic-calendar/2027/1"]);
+  // 달 이동·보기 전환은 다시 받지 않는다. 언어를 바꿀 때만 그 언어로 받고, 앞서 보이던 언어(ko)로 돌아갈 때는 받지 않는다.
+  assert.deepEqual(page.requests, asked("en", "zh", "en"));
 });
 
 test("다른 달에서 클릭·Enter·Space로 고르면 새 날짜를 기준으로 목록을 표시한다", async () => {
@@ -445,7 +454,7 @@ test("키로 날짜를 넘기고 윤년 말일을 맞추며 Enter와 Space로 �
   assert.equal(all(page.root, node => attr(node, "aria-selected") === "true")[0].children[0], page.day(3));
 });
 
-test("연도를 넘겨도 목록과 언어 전환은 달, 선택과 초점을 유지하며 다시 조회하지 않는다", async () => {
+test("연도를 넘겨도 목록과 언어 전환은 달, 선택과 초점을 유지하고, 달 이동과 보기 전환으로는 다시 조회하지 않는다", async () => {
   const page = await openCalendar([event("가상 등록", "2028-12-31", "2029-01-02")], "2028-12-31");
   page.nav("next").click();
   assert.equal(page.title(), "2029년 1월");
@@ -480,7 +489,8 @@ test("연도를 넘겨도 목록과 언어 전환은 달, 선택과 초점을 �
   assert.equal(page.title(), "2029年1月");
   assert.match(visibleText(page.list()), /1月1日的日程/);
   assert.equal(page.tabStop(), page.day(1));
-  assert.deepEqual(page.requests, ["/api/v1/academic-calendar/2027/1"]);
+  // 달 이동·보기 전환은 다시 받지 않는다. 언어를 바꿀 때만 그 언어로 받는다(아직 ko 글이 보이는 동안 ko로 돌아가면 받지 않는다).
+  assert.deepEqual(page.requests, asked("en", "zh", "zh"));
 });
 
 for (const [view, label] of [["month", "월 보기의 고른 날 목록"], ["list", "목록 보기"]]) {
@@ -521,7 +531,7 @@ for (const [view, label] of [["month", "월 보기의 고른 날 목록"], ["lis
     assert.equal(sourceLines()[3].children[0].tag, "a");
     assert.equal(page.active(), page.body);
     assert.equal(page.focusCalls.length, focusCount);
-    assert.deepEqual(page.requests, ["/api/v1/academic-calendar/2027/1"]);
+    assert.deepEqual(page.requests, asked("en", "zh", "en"));
   });
 }
 
@@ -548,7 +558,50 @@ test("언어 메뉴에서 고르면 달력에 초점을 주지 않고 언어 버
   assert.equal(page.active(), button);
   assert.equal(attr(button, "aria-expanded"), "false");
   assert.deepEqual(byClass(page.body, "choice-menu"), []);
-  assert.deepEqual(page.requests, ["/api/v1/academic-calendar/2027/1"]);
+  assert.deepEqual(page.requests, asked("en"));
+});
+
+test("언어를 바꾸면 같은 일정을 그 언어로 다시 받아 대상·출처 글만 바꾸고, 달·선택·분류·초점은 그대로 둔다", async () => {
+  const date = "2028-02-27";
+  const korean = [event("가상 신입생 일정", date, date, [{ title: "가상 학사일정", url: "https://example.invalid/ko", checked_on: "2028-02-01" }])];
+  const english = [event("Fictional freshman schedule", date, date, [{ title: "Fictional academic calendar", url: "https://example.invalid/ko", checked_on: "2028-02-01" }])];
+  const page = await openCalendar(korean, date, {
+    en: { events: english },
+    // 일정 수가 다른 응답과 받지 못한 응답은 버리고 앞서 받은 글을 그대로 둔다.
+    zh: { events: [...english, event("Fictional extra", date)] },
+  });
+  page.day(27).click();
+  const link = () => all(page.list(), node => node.tag === "a")[0];
+  link().focus();
+  const bar = () => byClass(page.root, "acal-bar")[0];
+  assert.equal(bar().textContent, "가상 신입생 일정");
+  const kind = bar().dataset.kind;
+
+  page.language("en");
+  // 받기 전에는 화면 문구만 바뀌고 서버 글은 앞서 받은 한국어다.
+  assert.equal(page.title(), "February 2028");
+  assert.match(visibleText(page.list()), /가상 신입생 일정/);
+  await setImmediate();
+  await setImmediate();
+  assert.equal(page.title(), "February 2028");
+  assert.equal(bar().textContent, "Fictional freshman schedule");
+  assert.equal(bar().dataset.kind, kind, "분류는 처음 받은 그대로다");
+  assert.match(visibleText(page.list()), /Events for February 27.*Fictional freshman schedule/);
+  assert.equal(link().textContent.startsWith("Fictional academic calendar"), true);
+  assert.equal(page.active(), link(), "다시 그린 같은 출처 링크로 초점이 돌아온다");
+  assert.equal(attr(page.day(27).parentNode, "aria-selected"), "true");
+
+  page.language("zh");
+  await setImmediate();
+  await setImmediate();
+  assert.equal(page.title(), "2028年2月");
+  assert.equal(bar().textContent, "Fictional freshman schedule");
+
+  page.language("ko");
+  await setImmediate();
+  await setImmediate();
+  assert.equal(bar().textContent, "가상 신입생 일정");
+  assert.deepEqual(page.requests, [...asked("en", "zh"), CALENDAR]);
 });
 
 test("목록에서 연말 일정의 원래 기간과 출처를 두 달에 한 번씩 표시하고 빈 달을 탐색한다", async () => {
@@ -617,7 +670,7 @@ test("목록에서 연말 일정의 원래 기간과 출처를 두 달에 한 �
   page.language("ko");
   assert.equal(page.title(), "2029년 1월");
   assert.equal(page.active(), previous);
-  assert.deepEqual(page.requests, ["/api/v1/academic-calendar/2027/1"]);
+  assert.deepEqual(page.requests, asked("en", "zh"));
 });
 
 test("첫 달은 오늘과 겹치는 달, 첫 남은 일정, 마지막 종료일, 빈 응답 순으로 정한다", async () => {

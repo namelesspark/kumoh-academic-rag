@@ -19,20 +19,25 @@ const uiText = {
     "테마: 시스템": "Theme: System",
     "화면 설정": "Display settings",
     "배경 움직임 일시정지": "Pause background motion",
+    "양호동 캠퍼스": "Yangho-dong campus",
+    "디지털관과 금오산 자락": "Digital Bldg. and the foot of Mt. Geumo",
+    "정문의 밤": "Main Gate at night",
+    "대운동장의 저녁": "Main sports field in the evening",
     "가이드 모드": "Guide mode",
     "질문 입력": "Ask a question",
-    "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요.": "Ask about an academic rule in a sentence. Answers come with the articles they rely on. Do not enter personal details such as a student ID or name.",
+    "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요. 펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요.": "Ask about an academic rule in a sentence. Answers come with the articles they rely on. Do not enter personal details such as a student ID or name. On a tablet that supports pen input, you can also write in the box with the pen and it turns into text.",
     "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요.": "Fast answers right away in 1–3 seconds. Think deeply shows its reasoning and answers carefully in 10–30 seconds.",
     "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요.": "Six features you will use most. Press a card to open it.",
     "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "Reopen earlier conversations. Your history is stored only in this browser.",
     "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "Move the mouse to the left edge of the screen, or press this handle, to open your past conversations. Your history is stored only in this browser.",
     "언어와 라이트·다크 테마를 바꿔요.": "Change the language and the light or dark theme.",
-    "새 대화·사용법·로그인": "New chat, guide and login",
-    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. You can open this guide again any time with the How to use button. Log in to check graduation requirements against your course record. Never enter a real student ID or password.",
+    "새 대화·로그인": "New chat and login",
+    "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. Log in to check graduation requirements against your course record. Never enter a real student ID or password.",
+    "사용법 다시 보기": "Open the guide again",
+    "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "Press this button to open this guide again any time.",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
     "첨부·바로가기": "Attach and shortcuts",
-    "+ 버튼을 누르면 사진 첨부, 손글씨 입력, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "Press + to attach a photo, write by hand, or open the graduation check, extracurricular picks and the academic calendar.",
-    "사용법": "How to use",
+    "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "Press + to attach a photo or open the graduation check, extracurricular picks and the academic calendar.",
     "사용법 안내": "How-to guide",
     "그만 보기": "Skip",
     "이전": "Back",
@@ -163,6 +168,8 @@ const uiText = {
     "비용": "Cost",
     "찾아가는 길": "How to get there",
     "적용 기간": "Valid period",
+    "보여 드릴 장소가 없어요.": "No places to show.",
+    "목록으로": "Back to list",
     "지도를 불러오는 중이에요…": "Loading the map…",
     "지도를 불러오지 못했어요.": "Could not load the map.",
     "장소 안내를 불러오지 못했어요.": "Could not load the place guide.",
@@ -251,6 +258,53 @@ const uiText = {
     "내 요청: ": "My request: ",
     "졸업 체크 결과를 불러오는 중…": "Loading the graduation check…",
     "졸업 체크 결과를 받지 못했어요.": "Could not get the graduation check.",
+    "충족": "Met",
+    "부족": "Short",
+    "확인 필요": "Needs check",
+    "항목": "Requirement",
+    "상태": "Status",
+    "현재 / 기준": "Current / required",
+    "부족·확인할 점": "Shortfall / to check",
+    "적용 근거": "Basis",
+    "적용 기준 확인 전": "Rule not yet confirmed",
+    "확인일 ": "Checked on ",
+    "공식 근거 보기": "View official basis",
+    "{label} 근거": "Basis for {label}",
+    "이름 없는 항목": "Unnamed item",
+    "확인이 필요해요.": "This needs checking.",
+    "{year}학년도 입학": "Admitted in {year}",
+    "졸업 체크 결과 표": "Graduation check table",
+    "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.":
+      "Calculated by the rules from fictional course records. This is not real student record information.",
+    "이수": "Completed",
+    "재수강 필요": "Retake needed",
+    "미이수": "Not taken",
+    "예정": "Planned",
+    "선택 가능": "Can choose",
+    "이름 없는 과목": "Unnamed course",
+    "1학점": "1 credit",
+    "{credits}학점": "{credits} credits",
+    "{planned} 편성": "Offered in {planned}",
+    "선수과목 {course} 이수": "Prerequisite {course} completed",
+    "선수과목 {course} 미이수": "Prerequisite {course} not taken",
+    "과목별 진단 요약": "Course-by-course summary",
+    "다음 학기 {term}": "Next semester: {term}",
+    "이수 학점": "Credits earned",
+    "평점평균": "GPA",
+    "미이수 필수": "Required courses not taken",
+    "1과목": "1 course",
+    "{count}과목": "{count} courses",
+    "필수 과목": "Required courses",
+    "이름 없는 묶음": "Unnamed group",
+    "{done} / {total}과목": "{done} / {total} courses",
+    "전공 이수요건": "Major requirements",
+    "기본전공과 함께 하나를 충족": "Meet one of these along with the core major",
+    "이름 없는 요건": "Unnamed requirement",
+    "{got} / {need}학점": "{got} / {need} credits",
+    "선택필수 {done} / {need}과목": "Required electives {done} / {need} courses",
+    "학기별 이수 내역": "Courses by semester",
+    "학기": "Semester",
+    "재수강으로 취소": "Replaced by a retake",
     "답변 모드": "Answer mode",
     "빠르게": "Fast",
     "깊이 생각": "Deep",
@@ -288,21 +342,6 @@ const uiText = {
     "안내를 찾는 중…": "Looking it up…",
     "서버가 안내를 불러오지 못했어요.": "The server could not load the guide.",
     "서버 안내의 형식이 맞지 않아요.": "The server's guide data is malformed.",
-    "손글씨로 입력": "Handwriting input",
-    "필기 영역": "Writing area",
-    "되돌리기": "Undo",
-    "지우기": "Clear",
-    "넣기": "Insert",
-    "펜이나 손가락으로 쓰고 넣기를 누르면 읽은 글자가 입력창 커서 자리에 들어가요. 바로 보내지는 않아요.":
-      "Write with a pen or finger, then press Insert to put the recognized text at the cursor in the question box. It is not sent automatically.",
-    "글씨를 읽는 중…": "Reading your handwriting…",
-    "글씨를 읽지 못했어요. 또박또박 다시 쓰거나 고쳐 쓴 뒤 다시 넣어 주세요.": "Could not read the handwriting. Write more clearly or fix it, then press Insert again.",
-    "글씨 그림이 너무 커요. 일부를 지우고 다시 넣어 주세요.": "The handwriting image is too large. Erase part of it and press Insert again.",
-    "지금은 손글씨를 읽을 수 없어요. 잠시 뒤 다시 넣어 주세요.": "Handwriting cannot be read right now. Press Insert again in a moment.",
-    "읽는 시간이 너무 오래 걸렸어요. 다시 넣어 주세요.": "Reading took too long. Press Insert again.",
-    "서버에 연결하지 못했어요. 네트워크를 확인한 뒤 다시 넣어 주세요.": "Could not reach the server. Check your network and press Insert again.",
-    "서버가 글씨를 처리하지 못했어요. 다시 넣어 주세요.": "The server could not process the handwriting. Press Insert again.",
-    "읽은 글자를 입력창에 넣었어요. 확인한 뒤 보내 주세요.": "The recognized text is in the question box. Check it, then send.",
   },
   zh: {
     "테마": "主题",
@@ -313,20 +352,25 @@ const uiText = {
     "테마: 시스템": "主题：跟随系统",
     "화면 설정": "显示设置",
     "배경 움직임 일시정지": "暂停背景动画",
+    "양호동 캠퍼스": "Yangho-dong 校区",
+    "디지털관과 금오산 자락": "数字馆与金乌山麓",
+    "정문의 밤": "夜晚的正门",
+    "대운동장의 저녁": "傍晚的大运动场",
     "가이드 모드": "指南模式",
     "질문 입력": "输入问题",
-    "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요.": "用一句话询问学务规定。回答会附上依据条文。请勿输入学号、姓名等个人信息。",
+    "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요. 펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요.": "用一句话询问学务规定。回答会附上依据条文。请勿输入学号、姓名等个人信息。在支持手写笔输入的平板上，也可以直接用笔在输入框里书写，系统会把它转成文字。",
     "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요.": "“快速”在 1~3 秒内直接回答；“深度思考”会展示思考过程，用 10~30 秒仔细作答。",
     "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요.": "这里有六项常用功能。点击卡片即可打开。",
     "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요.": "重新打开以往的对话。对话记录只保存在这个浏览器里。",
     "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요.": "把鼠标移到屏幕左侧边缘，或点击这个把手，就能打开以往的对话列表。对话记录只保存在这个浏览器里。",
     "언어와 라이트·다크 테마를 바꿔요.": "在这里切换语言和浅色、深色主题。",
-    "새 대화·사용법·로그인": "新对话、使用方法与登录",
-    "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。随时可以用“使用方法”按钮再看这份指南。登录后可按修读记录检查毕业条件。请勿输入真实的学号和密码。",
+    "새 대화·로그인": "新对话与登录",
+    "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。登录后可按修读记录检查毕业条件。请勿输入真实的学号和密码。",
+    "사용법 다시 보기": "再次查看指南",
+    "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "随时按这个按钮即可再次查看本指南。",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
     "첨부·바로가기": "附件与快捷方式",
-    "+ 버튼을 누르면 사진 첨부, 손글씨 입력, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "点击 + 按钮，可附加照片、手写输入，或直接打开毕业检查、非学科活动推荐和学年日程。",
-    "사용법": "使用方法",
+    "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "点击 + 按钮，可附加照片，或直接打开毕业检查、非学科活动推荐和学年日程。",
     "사용법 안내": "使用指南",
     "그만 보기": "跳过",
     "이전": "上一步",
@@ -457,6 +501,8 @@ const uiText = {
     "비용": "费用",
     "찾아가는 길": "路线",
     "적용 기간": "适用期间",
+    "보여 드릴 장소가 없어요.": "没有可显示的地点。",
+    "목록으로": "返回列表",
     "지도를 불러오는 중이에요…": "正在加载地图…",
     "지도를 불러오지 못했어요.": "无法加载地图。",
     "장소 안내를 불러오지 못했어요.": "无法加载地点指南。",
@@ -522,7 +568,7 @@ const uiText = {
     "원문(한국어)": "原文（韩语）",
     "관련 공지": "相关公告",
     "해당 내용은 보유한 규정 문서에서 확인할 수 없습니다. 아래 관련 공지를 먼저 확인해 보시고, 더 필요한 내용은 담당 부서에 문의해 주세요.": "现有规章文件中未找到相关内容。请先查看下方的相关公告，如需了解更多，请咨询负责部门。",
-    "학사안내": "学士公告",
+    "학사안내": "学务公告",
     "행사안내": "活动公告",
     "일반소식": "一般消息",
     "아이오가 생각하는 중": "AIO 正在思考",
@@ -545,6 +591,52 @@ const uiText = {
     "내 요청: ": "我的请求：",
     "졸업 체크 결과를 불러오는 중…": "正在加载毕业检查结果…",
     "졸업 체크 결과를 받지 못했어요.": "未能获取毕业检查结果。",
+    "충족": "已满足",
+    "부족": "未满足",
+    "확인 필요": "需确认",
+    "항목": "项目",
+    "상태": "状态",
+    "현재 / 기준": "当前 / 标准",
+    "부족·확인할 점": "不足·需确认事项",
+    "적용 근거": "适用依据",
+    "적용 기준 확인 전": "适用标准待确认",
+    "확인일 ": "核查日期 ",
+    "공식 근거 보기": "查看官方依据",
+    "{label} 근거": "{label}的依据",
+    "이름 없는 항목": "未命名项目",
+    "확인이 필요해요.": "需要确认。",
+    "{year}학년도 입학": "{year}学年入学",
+    "졸업 체크 결과 표": "毕业检查结果表",
+    "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.": "这是按规则对虚拟修读记录计算的结果，并非真实学籍信息。",
+    "이수": "已修",
+    "재수강 필요": "需重修",
+    "미이수": "未修",
+    "예정": "计划中",
+    "선택 가능": "可选",
+    "이름 없는 과목": "未命名课程",
+    "1학점": "1学分",
+    "{credits}학점": "{credits}学分",
+    "{planned} 편성": "{planned}开设",
+    "선수과목 {course} 이수": "先修课程 {course} 已修",
+    "선수과목 {course} 미이수": "先修课程 {course} 未修",
+    "과목별 진단 요약": "按课程诊断摘要",
+    "다음 학기 {term}": "下学期：{term}",
+    "이수 학점": "已修学分",
+    "평점평균": "平均绩点",
+    "미이수 필수": "未修必修课",
+    "1과목": "1门课",
+    "{count}과목": "{count}门课",
+    "필수 과목": "必修课程",
+    "이름 없는 묶음": "未命名分组",
+    "{done} / {total}과목": "{done} / {total}门课",
+    "전공 이수요건": "专业修读要求",
+    "기본전공과 함께 하나를 충족": "与基本专业一起满足其中一项",
+    "이름 없는 요건": "未命名要求",
+    "{got} / {need}학점": "{got} / {need}学分",
+    "선택필수 {done} / {need}과목": "限选课 {done} / {need}门",
+    "학기별 이수 내역": "各学期修读记录",
+    "학기": "学期",
+    "재수강으로 취소": "因重修取消",
     "답변 모드": "回答模式",
     "빠르게": "快速",
     "깊이 생각": "深度",
@@ -582,21 +674,6 @@ const uiText = {
     "안내를 찾는 중…": "正在查找…",
     "서버가 안내를 불러오지 못했어요.": "服务器无法加载指南。",
     "서버 안내의 형식이 맞지 않아요.": "服务器指南数据格式不正确。",
-    "손글씨로 입력": "手写输入",
-    "필기 영역": "书写区域",
-    "되돌리기": "撤销",
-    "지우기": "清除",
-    "넣기": "插入",
-    "펜이나 손가락으로 쓰고 넣기를 누르면 읽은 글자가 입력창 커서 자리에 들어가요. 바로 보내지는 않아요.":
-      "用笔或手指书写后点击「插入」，识别出的文字会放到输入框的光标处，不会自动发送。",
-    "글씨를 읽는 중…": "正在识别手写内容…",
-    "글씨를 읽지 못했어요. 또박또박 다시 쓰거나 고쳐 쓴 뒤 다시 넣어 주세요.": "未能识别手写内容。请写得更工整或修改后再次点击「插入」。",
-    "글씨 그림이 너무 커요. 일부를 지우고 다시 넣어 주세요.": "手写图片过大。请擦除一部分后再次点击「插入」。",
-    "지금은 손글씨를 읽을 수 없어요. 잠시 뒤 다시 넣어 주세요.": "目前无法识别手写内容。请稍后再次点击「插入」。",
-    "읽는 시간이 너무 오래 걸렸어요. 다시 넣어 주세요.": "识别时间过长。请再次点击「插入」。",
-    "서버에 연결하지 못했어요. 네트워크를 확인한 뒤 다시 넣어 주세요.": "无法连接服务器。请检查网络后再次点击「插入」。",
-    "서버가 글씨를 처리하지 못했어요. 다시 넣어 주세요.": "服务器未能处理手写内容。请再次点击「插入」。",
-    "읽은 글자를 입력창에 넣었어요. 확인한 뒤 보내 주세요.": "识别出的文字已放入输入框。请确认后再发送。",
   },
 };
 let uiLang = "ko";
@@ -615,6 +692,10 @@ function tr(message) {
 }
 function onLangChange(listener) {
   langListeners.push(listener);
+}
+// 서버 주소에 화면 언어를 붙인다(#116). 한국어는 붙이지 않아 주소가 전과 같다. 서버는 ko·en·zh 밖의 값을 400으로 거절한다.
+function withLang(path, lang = uiLang) {
+  return lang === "ko" ? path : `${path}${path.includes("?") ? "&" : "?"}lang=${lang}`;
 }
 
 // 교내 주요 사이트 퀵링크 캐러셀(quick-link carousel, #122). 로그인·메인 바닥이 이 목록 하나로 같은 카드를 그린다.
@@ -863,6 +944,7 @@ const posterStates = {
 };
 
 // 서버가 보낸 status 값은 이 표에 있는 것만 인정하고, 나머지는 확인 필요로 보여 준다.
+// 이름표와 열 이름은 한국어 원문이 사전 열쇠이고, 그릴 때 화면 언어로 바꾼다(#116).
 const graduationStatuses = {
   met: { label: "충족", className: "badge met" },
   short: { label: "부족", className: "badge short" },
@@ -917,6 +999,9 @@ let selectedStudent = null;
 let studentGeneration = 0;
 let studentTransition = null;
 let studentsRequest = null;
+// 머리글과 인사에 보이는 가상 학생 이름표와 그 글의 언어. 화면 언어를 바꾸면 그 언어로 다시 받는다(#116).
+let studentLabel = "";
+let studentLabelLang = "ko";
 const sidebar = document.querySelector("#conversation-sidebar");
 const conversationList = document.querySelector("#conversation-list");
 const drawerToggle = document.querySelector("#conversation-toggle");
@@ -986,8 +1071,6 @@ function persistConversations() {
 function switchHistoryAccount(account) {
   for (const record of conversations) record.chatAbort?.abort();
   dismissConversationToast();
-  // 계정이 바뀌면 열린 필기 패드와 읽던 요청을 버린다. 첫 화면에서 로그아웃해도 이전 계정의 인식 글자가 남지 않는다(#134).
-  if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   if (window.location?.hash === "#chat") {
     window.history?.replaceState(null, "", window.location.pathname + window.location.search);
   }
@@ -1051,7 +1134,6 @@ function openDrawer(pinned = true) {
     if (pinned) document.querySelector("#new-conversation")?.focus?.({ preventScroll: true });
     return;
   }
-  if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   if (drawerBackdrop) drawerBackdrop.hidden = false;
   for (const node of drawerBlocked()) {
     if (node) node.inert = true;
@@ -1087,8 +1169,6 @@ function setChatView(next, push = true) {
   if (confirmRequest || menuRecord) focusInputAfterView = true;
   if (confirmRequest) closeConfirm(false, false);
   closeMenu(false);
-  // 입력 줄 자리가 바뀌므로 열린 필기 패드는 닫는다(#134).
-  if (next !== requestedChatView && typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   requestedChatView = next;
   const sequence = ++screenSequence;
   const changed = next !== chatView;
@@ -1169,8 +1249,6 @@ function renderActiveConversation() {
 }
 function openConversation(record) {
   if (!conversations.includes(record)) return;
-  // 다른 대화로 옮기면 열린 필기 패드와 읽던 요청을 버린다. 인식 글자가 옮겨 간 대화의 질문 칸에 들어가지 않는다(#134).
-  if (record !== activeConversation && typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   if (toastRecord === record) dismissConversationToast();
   activeConversation = record;
   record.unread = false;
@@ -1460,8 +1538,6 @@ function removeConversation(record) {
   conversations = conversations.filter(value => value !== record);
   if (toastRecord === record) dismissConversationToast();
   if (activeConversation === record) {
-    // 보고 있던 대화를 지우면 그 대화에서 쓰던 필기 패드도 버린다(#134).
-    if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
     activeConversation = null; renderActiveConversation();
   }
   persistConversations(); renderConversations(); updateSend();
@@ -1587,7 +1663,6 @@ document.querySelector("#conversation-close")?.addEventListener("click", () => c
 homeButton?.addEventListener("click", () => setChatView(false));
 document.querySelector("#main-screen .brand")?.addEventListener("click", () => setChatView(false));
 function startNewConversation() {
-  if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   activeConversation = null;
   input.value = "";
   photoFile.value = "";
@@ -1603,7 +1678,6 @@ clearButton?.addEventListener("click", () => openConfirm({
   run: () => {
     clearConversations(historyStorage(), historyAccount);
     dismissConversationToast();
-    if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
     for (const record of conversations) record.chatAbort?.abort();
     conversations = []; activeConversation = null; renderConversations(); renderActiveConversation(); updateSend();
   },
@@ -1757,7 +1831,6 @@ function loginMessage(line, pose = "guide") {
   setTechmoBubbleVisibility(loginPet, true);
 }
 function showScreen(main) {
-  if (!main && typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   // 화면이 바뀌면 맨 위에서 시작한다. 로그인 화면에서 내려간 만큼 첫 화면이 내려간 채로 열리지 않게 한다.
   const switched = Boolean(mainScreen) && mainScreen.hidden === main;
   if (loginScreen) loginScreen.hidden = main;
@@ -1785,10 +1858,12 @@ function selectStudent(student, { restored = false } = {}) {
   selectedStudent = student;
   switchHistoryAccount(student.id);
   rememberStudent(student.id);
-  demoLabel.textContent = student.label;
+  studentLabel = student.label;
+  demoLabel.textContent = studentLabel;
   demoLogin.hidden = true;
   demoIdentity.hidden = false;
-  say(mainGreeting, ["안녕하세요, {label} 님", { label: student.label }]);
+  say(mainGreeting, () => t("안녕하세요, {label} 님", { label: studentLabel }));
+  if (studentLabelLang !== uiLang) void relabelStudent();
   if (restored) showScreen(true);
   else {
     const generation = studentGeneration;
@@ -1853,16 +1928,33 @@ function validStudent(student) {
   return student && /^demo-d0[2-7]$/.test(student.id) && typeof student.label === "string" &&
     typeof student.scenario === "string" && student.is_fictional === true;
 }
-async function loadStudents() {
-  if (!studentsRequest) studentsRequest = (async () => {
-    const response = await fetch("/api/v1/demo-students", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+async function loadStudents(lang = uiLang) {
+  if (studentsRequest?.lang !== lang) studentsRequest = { lang, students: (async () => {
+    const response = await fetch(withLang("/api/v1/demo-students", lang), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
     if (!response.ok) throw new Error("Students request failed");
     const result = await response.json();
     if (!Array.isArray(result?.students) || result.students.some(student => !validStudent(student))) throw new Error("Malformed students");
     return result.students;
-  })();
-  try { return await studentsRequest; } finally { studentsRequest = null; }
+  })() };
+  const request = studentsRequest;
+  try { return await request.students; } finally { if (studentsRequest === request) studentsRequest = null; }
 }
+// 로그인한 학생의 이름표를 지금 화면 언어로 다시 받아 머리글과 인사만 바꾼다. 학생과 대화 기록은 그대로다.
+// 받는 사이 언어를 또 바꾸거나 다른 학생으로 바뀌었으면 버리고, 받지 못하면 앞의 이름표를 둔다.
+async function relabelStudent() {
+  const student = selectedStudent, lang = uiLang;
+  if (!student || studentLabelLang === lang) return;
+  try {
+    const fresh = (await loadStudents(lang)).find(item => item.id === student.id);
+    if (!fresh || selectedStudent !== student || uiLang !== lang) return;
+    studentLabel = fresh.label;
+    studentLabelLang = lang;
+    demoLabel.textContent = studentLabel;
+    const greeting = spokenLines.get(mainGreeting);
+    if (greeting && mainGreeting.textContent === greeting.text) say(mainGreeting, greeting.message);
+  } catch { /* 앞의 이름표를 그대로 둔다. */ }
+}
+onLangChange(() => { void relabelStudent(); });
 function openStudents(message = "") {
   studentGeneration++;
   showAssistant("idle");
@@ -1897,8 +1989,9 @@ loginForm?.addEventListener("submit", async event => {
     return;
   }
   loginMessage("학번을 확인하고 있어요");
+  const lang = uiLang;
   try {
-    const response = await fetch("/api/v1/demo-login", {
+    const response = await fetch(withLang("/api/v1/demo-login", lang), {
       method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ student_number: studentNumber.value, password: studentPassword.value }),
       signal: AbortSignal.timeout(30_000),
@@ -1910,6 +2003,7 @@ loginForm?.addEventListener("submit", async event => {
       loginMessage("쉿, 다시 한 번 확인해 볼까요?", "quiet");
       return;
     }
+    studentLabelLang = lang;
     selectStudent(result.student);
   } catch {
     if (generation !== studentGeneration) return;
@@ -1929,11 +2023,15 @@ async function restoreStudent() {
   const id = storedStudentId();
   if (!id) return;
   const generation = studentGeneration;
+  const lang = uiLang;
   try {
-    const students = await loadStudents();
+    const students = await loadStudents(lang);
     if (generation !== studentGeneration) return;
     const student = students.find(item => item.id === id);
-    if (student) selectStudent(student, { restored: true });
+    if (student) {
+      studentLabelLang = lang;
+      selectStudent(student, { restored: true });
+    }
     else rememberStudent(null);
   } catch {
     if (generation === studentGeneration) {
@@ -2187,8 +2285,6 @@ function updateSend() {
   photoAttach.disabled = pending;
   reset.disabled = pending;
   for (const turn of activeConversation?.turns || []) turn.updateActions?.();
-  // 첨부 제거 버튼이 나타나거나 사라지면 입력 줄이 크기 변화 없이 위아래로 움직인다. 열린 필기 패드 자리를 바로 다시 잰다(#134).
-  if (typeof placeHandwritingPad === "function") placeHandwritingPad();
 }
 
 function setBusy(pending, message = "서버에 질문을 보내는 중…") {
@@ -2341,16 +2437,16 @@ function shownText(value) {
 
 function graduationBasis(basis, label) {
   const cell = element("td", "basis");
-  cell.append(element("p", null, shownText(basis?.applied_rule) ?? "적용 기준 확인 전"));
+  cell.append(element("p", null, shownText(basis?.applied_rule) ?? t("적용 기준 확인 전")));
   const title = shownText(basis?.source_title);
   if (title) cell.append(element("p", "source", title));
   const checkedOn = shownText(basis?.checked_on);
   if (checkedOn) {
-    const line = element("p", "source", "확인일 ");
+    const line = element("p", "source", t("확인일 "));
     line.append(element("time", null, checkedOn));
     cell.append(line);
   }
-  const link = sourceLink(basis?.source_url, "공식 근거 보기", `${label} 근거`);
+  const link = sourceLink(basis?.source_url, t("공식 근거 보기"), t("{label} 근거", { label }));
   if (link) cell.append(link);
   return cell;
 }
@@ -2361,12 +2457,12 @@ function graduationRow(entry, className) {
   }
   const known = typeof entry.status === "string" && Object.hasOwn(graduationStatuses, entry.status);
   const status = known ? entry.status : "needs_check";
-  const label = shownText(entry.label) ?? "이름 없는 항목";
+  const label = shownText(entry.label) ?? t("이름 없는 항목");
 
   const name = element("th", null, label);
   name.scope = "row";
   const state = element("td");
-  state.append(element("span", graduationStatuses[status].className, graduationStatuses[status].label));
+  state.append(element("span", graduationStatuses[status].className, t(graduationStatuses[status].label)));
 
   const current = shownText(entry.current);
   const required = shownText(entry.required);
@@ -2377,7 +2473,7 @@ function graduationRow(entry, className) {
   const reason = shownText(entry.reason);
   if (shortfall) note.append(element("p", "shortfall", shortfall));
   if (reason) note.append(element("p", null, reason));
-  else if (status === "needs_check") note.append(element("p", null, "확인이 필요해요."));
+  else if (status === "needs_check") note.append(element("p", null, t("확인이 필요해요.")));
 
   const row = element("tr", className);
   row.append(name, state, amount, note, graduationBasis(entry.basis, label));
@@ -2393,14 +2489,14 @@ function graduationResult(result) {
   const who = [
     shownText(profile.label),
     shownText(profile.department),
-    year && `${year}학년도 입학`,
+    year && t("{year}학년도 입학", { year }),
     shownText(profile.admission_type),
     shownText(profile.track),
   ].filter(Boolean);
 
   const head = element("tr");
   for (const column of graduationColumns) {
-    const cell = element("th", null, column);
+    const cell = element("th", null, t(column));
     cell.scope = "col";
     head.append(cell);
   }
@@ -2415,39 +2511,47 @@ function graduationResult(result) {
   }
 
   const table = element("table");
-  table.append(element("caption", null, who.join(" · ") || "졸업 체크"), thead, tbody);
+  table.append(element("caption", null, who.join(" · ") || t("졸업 체크")), thead, tbody);
   const scroller = element("div", "table-scroll");
   scroller.tabIndex = 0;
   scroller.setAttribute("role", "region");
-  scroller.setAttribute("aria-label", "졸업 체크 결과 표");
+  scroller.setAttribute("aria-label", t("졸업 체크 결과 표"));
   scroller.append(table);
   return [
     scroller,
-    element("p", "notice", "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요."),
+    element("p", "notice", t("가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.")),
   ];
 }
 
 // 과목별 진단(2026-12-22). 과목별 이수 내역이 있는 가상 학생의 응답에만 courses가 온다. 계산은 서버가 끝냈고
 // 화면은 받은 순서대로 그리기만 한다. 꼴이 어긋나면 null을 돌려주고, 그때는 합계 표만 보인다.
+// 학점·과목 수. 영어는 1일 때 단수를 쓴다(1 credit, 2 credits).
+function creditText(credits) {
+  return t(String(credits) === "1" ? "1학점" : "{credits}학점", { credits });
+}
+function courseCount(count) {
+  return t(String(count) === "1" ? "1과목" : "{count}과목", { count });
+}
 function courseItem(course) {
   const known = typeof course?.status === "string" && Object.hasOwn(courseStatuses, course.status);
   const status = known ? courseStatuses[course.status] : graduationStatuses.needs_check;
   const item = element("li", "course");
   item.dataset.status = known ? course.status : "needs_check";
-  const name = element("span", "course-name", shownText(course?.name) ?? "이름 없는 과목");
+  const name = element("span", "course-name", shownText(course?.name) ?? t("이름 없는 과목"));
   const code = shownText(course?.code);
   if (code) name.append(" ", element("span", "course-code", code));
   const credits = shownText(course?.credits);
   const planned = shownText(course?.planned);
-  const meta = [credits && `${credits}학점`, planned && `${planned} 편성`].filter(Boolean).join(" · ");
-  item.append(element("span", status.className, status.label), name);
+  const meta = [credits && creditText(credits), planned && t("{planned} 편성", { planned })].filter(Boolean).join(" · ");
+  item.append(element("span", status.className, t(status.label)), name);
   if (meta) item.append(element("span", "course-meta", meta));
   const taken = [shownText(course?.taken), shownText(course?.grade)].filter(Boolean).join(" · ");
   if (taken) item.append(element("span", "course-taken", taken));
   const prerequisite = shownText(course?.prerequisite);
   if (prerequisite) {
     const met = course.prerequisite_met === true;
-    item.append(element("span", met ? "course-pre" : "course-pre unmet", `선수과목 ${prerequisite} ${met ? "이수" : "미이수"}`));
+    item.append(element("span", met ? "course-pre" : "course-pre unmet",
+      t(met ? "선수과목 {course} 이수" : "선수과목 {course} 미이수", { course: prerequisite })));
   }
   return item;
 }
@@ -2462,7 +2566,7 @@ function courseHeading(tag, label, count) {
   return heading;
 }
 function courseBasis(basis, label) {
-  return sourceLink(basis?.source_url, "공식 근거 보기", `${label} 근거`);
+  return sourceLink(basis?.source_url, t("공식 근거 보기"), t("{label} 근거", { label }));
 }
 function courseDiagnosis(courses) {
   const summary = courses?.summary;
@@ -2474,31 +2578,31 @@ function courseDiagnosis(courses) {
 
   // 요약: 지금 자리와 숫자 넷.
   const top = element("section", "course-summary");
-  top.setAttribute("aria-label", "과목별 진단 요약");
-  const standing = [shownText(summary.standing), shownText(summary.next_term) && `다음 학기 ${summary.next_term}`].filter(Boolean).join(" · ");
+  top.setAttribute("aria-label", t("과목별 진단 요약"));
+  const standing = [shownText(summary.standing), shownText(summary.next_term) && t("다음 학기 {term}", { term: summary.next_term })].filter(Boolean).join(" · ");
   if (standing) top.append(element("p", "course-standing", standing));
   const tiles = element("dl", "course-tiles");
   const earned = number(summary.earned_credits), required = number(summary.required_credits);
   for (const [label, value, warn] of [
     ["이수 학점", earned === null ? null : `${earned}${required === null ? "" : ` / ${required}`}`, false],
     ["평점평균", shownText(summary.gpa), false],
-    ["미이수 필수", behind === null ? null : `${behind}과목`, behind !== null && behind > 0],
-    ["재수강 필요", retake === null ? null : `${retake}과목`, retake !== null && retake > 0],
+    ["미이수 필수", behind === null ? null : courseCount(behind), behind !== null && behind > 0],
+    ["재수강 필요", retake === null ? null : courseCount(retake), retake !== null && retake > 0],
   ]) {
     const tile = element("div", warn ? "course-tile warn" : "course-tile");
-    tile.append(element("dt", null, label), element("dd", null, value ?? "—"));
+    tile.append(element("dt", null, t(label)), element("dd", null, value ?? "—"));
     tiles.append(tile);
   }
   top.append(tiles);
 
   // 필수 과목: 묶음마다 과목을 하나씩 적는다.
   const requiredBox = element("section", "course-required");
-  requiredBox.append(element("h3", null, "필수 과목"));
+  requiredBox.append(element("h3", null, t("필수 과목")));
   for (const section of courses.sections) {
-    const label = shownText(section?.label) ?? "이름 없는 묶음";
+    const label = shownText(section?.label) ?? t("이름 없는 묶음");
     const group = element("div", "course-group");
     const done = number(section?.done), total = number(section?.total);
-    group.append(courseHeading("h4", label, done === null || total === null ? null : `${done} / ${total}과목`), courseList(section?.courses));
+    group.append(courseHeading("h4", label, done === null || total === null ? null : t("{done} / {total}과목", { done, total })), courseList(section?.courses));
     const link = courseBasis(section?.basis, label);
     if (link) group.append(link);
     requiredBox.append(group);
@@ -2506,19 +2610,19 @@ function courseDiagnosis(courses) {
 
   // 전공 이수요건: 기본전공과 함께 길 가운데 하나를 채우면 된다.
   const pathBox = element("section", "course-paths");
-  pathBox.append(courseHeading("h3", "전공 이수요건", "기본전공과 함께 하나를 충족"));
+  pathBox.append(courseHeading("h3", t("전공 이수요건"), t("기본전공과 함께 하나를 충족")));
   const pathList = element("div", "course-path-list");
   for (const path of courses.paths) {
-    const label = shownText(path?.label) ?? "이름 없는 요건";
+    const label = shownText(path?.label) ?? t("이름 없는 요건");
     const card = element("article", "course-path");
     const met = path?.status === "met";
     card.dataset.status = met ? "met" : "short";
     const head = element("h4", null, label);
-    head.append(" ", element("span", met ? "badge met" : "badge short", met ? "충족" : "부족"));
+    head.append(" ", element("span", met ? "badge met" : "badge short", t(met ? "충족" : "부족")));
     card.append(head);
     const got = number(path?.credits_earned), need = number(path?.credits_required);
     if (got !== null && need !== null && need > 0) {
-      card.append(element("p", "path-amount", `${got} / ${need}학점`));
+      card.append(element("p", "path-amount", t("{got} / {need}학점", { got, need })));
       const bar = element("span", "path-bar");
       bar.setAttribute("aria-hidden", "true");
       const fill = element("span");
@@ -2528,7 +2632,7 @@ function courseDiagnosis(courses) {
     }
     const choiceDone = number(path?.choice_done), choiceNeed = number(path?.choice_required);
     if (choiceDone !== null && choiceNeed !== null) {
-      card.append(element("p", "path-choice", `선택필수 ${choiceDone} / ${choiceNeed}과목`));
+      card.append(element("p", "path-choice", t("선택필수 {done} / {need}과목", { done: choiceDone, need: choiceNeed })));
       card.append(courseList(path.courses));
     }
     const link = courseBasis(path?.basis, label);
@@ -2539,21 +2643,21 @@ function courseDiagnosis(courses) {
 
   // 학기별 이수 내역: 접어 둔다.
   const termBox = element("details", "course-terms");
-  termBox.append(element("summary", null, "학기별 이수 내역"));
+  termBox.append(element("summary", null, t("학기별 이수 내역")));
   for (const term of courses.terms) {
     const credits = number(term?.credits_earned);
-    termBox.append(courseHeading("h4", shownText(term?.label) ?? "학기", credits === null ? null : `${credits}학점`));
+    termBox.append(courseHeading("h4", shownText(term?.label) ?? t("학기"), credits === null ? null : creditText(credits)));
     const list = element("ul", "course-list");
     for (const course of Array.isArray(term?.courses) ? term.courses : []) {
       const item = element("li", "course");
-      const name = element("span", "course-name", shownText(course?.name) ?? "이름 없는 과목");
+      const name = element("span", "course-name", shownText(course?.name) ?? t("이름 없는 과목"));
       const code = shownText(course?.code);
       if (code) name.append(" ", element("span", "course-code", code));
       const credit = shownText(course?.credits);
-      const meta = [credit && `${credit}학점`, shownText(course?.grade)].filter(Boolean).join(" · ");
+      const meta = [credit && creditText(credit), shownText(course?.grade)].filter(Boolean).join(" · ");
       item.append(name);
       if (meta) item.append(element("span", "course-meta", meta));
-      if (course?.replaced === true) item.append(element("span", "course-pre", "재수강으로 취소"));
+      if (course?.replaced === true) item.append(element("span", "course-pre", t("재수강으로 취소")));
       list.append(item);
     }
     termBox.append(list);
@@ -2655,7 +2759,11 @@ function biskitRecommendations(recommendation, items) {
     const section = element("section", "biskit");
     const details = Array.isArray(items) ? items.find(item => item?.id === "extracurricular")?.details : null;
     const row = Array.isArray(details) ? details.find(item => item?.id === "mileage") : null;
-    const points = value => typeof value === "string" && /^\d+점$/.test(value) && value.endsWith("점") ? Number(value.slice(0, -1)) : NaN;
+    // 서버는 점수를 화면 언어로 적는다(480점 · 480 pts · 480分). 숫자 뒤 단위가 그 셋 가운데 하나일 때만 읽는다(#116).
+    const points = value => {
+      const match = typeof value === "string" ? /^(\d+)(?:점| pts?|分)$/.exec(value) : null;
+      return match ? Number(match[1]) : NaN;
+    };
     const current = points(row?.current), required = points(row?.required);
     const verified = Number.isSafeInteger(current) && Number.isSafeInteger(required) && required - current === shortfall;
     section.append(element("h3", null, verified
@@ -2687,6 +2795,48 @@ function biskitRecommendations(recommendation, items) {
   }
 }
 
+// 졸업 체크 답변 안에 그릴 것. 과목별 이수 내역이 있는 학생은 요약·필수 과목·전공 이수요건을 먼저 보이고,
+// 합계 표와 학기별 내역을 그 아래에 둔다. BISKIT 추천은 맨 끝이다.
+function graduationParts(result) {
+  const [table, notice] = graduationResult(result);
+  const courses = courseDiagnosis(result.courses);
+  const parts = courses ? [courses.summary, courses.required, courses.paths, table, courses.terms, notice] : [table, notice];
+  const recommendations = biskitRecommendations(result.biskit_recommendations, result.items);
+  if (recommendations) parts.push(recommendations);
+  return parts;
+}
+function graduationPath(studentId, lang) {
+  return withLang(`/api/v1/graduation-demo?student_id=${encodeURIComponent(studentId)}`, lang);
+}
+// 졸업 체크 말풍선의 내 요청 줄. 화면 언어를 바꾸면 결과를 다시 받기 전에 이 줄부터 바꾼다.
+function graduationAsk(prompt) {
+  prompt.replaceChildren(element("span", "sr-only", t("내 요청: ")), document.createTextNode(t("졸업 체크")));
+}
+// 화면에 있는 졸업 체크 결과. 화면 언어를 바꾸면 같은 학생의 결과를 그 언어로 다시 받아 같은 자리에 다시 그린다(#116).
+// 기다리는 표시나 잠금 없이 받고, 받는 동안과 받지 못했을 때는 앞서 그린 결과를 그대로 둔다.
+// 받는 사이 언어를 또 바꾸거나, 결과를 지웠거나, 학생이 바뀌었으면 그 응답은 버린다.
+let graduationShown = null;
+async function relocalizeGraduation() {
+  const shown = graduationShown, lang = uiLang;
+  if (!shown || shown.turn !== graduationTurn) return;
+  graduationAsk(shown.prompt);
+  // lang이 null이면 결과를 아직 그리지 않았다(받는 중이거나 오류). 그때는 다시 받지 않는다.
+  if (shown.lang === null || shown.lang === lang || selectedStudent?.id !== shown.studentId) return;
+  try {
+    const response = await fetch(graduationPath(shown.studentId, lang), {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) return;
+    const result = await response.json();
+    if (graduationShown !== shown || uiLang !== lang || shown.turn !== graduationTurn ||
+      selectedStudent?.id !== shown.studentId || result?.profile?.id !== shown.studentId) return;
+    shown.reply.replaceChildren(...graduationParts(result));
+    shown.lang = lang;
+  } catch { /* 앞서 그린 결과를 그대로 둔다. */ }
+}
+onLangChange(() => { void relocalizeGraduation(); });
+
 async function checkGraduation() {
   if (chatView) return;
   if (!selectedStudent) {
@@ -2696,20 +2846,23 @@ async function checkGraduation() {
   if (busy) return;
   const studentId = selectedStudent.id;
   const generation = studentGeneration;
+  const lang = uiLang;
   const current = () => generation === studentGeneration && selectedStudent?.id === studentId;
   empty.remove();
   graduationTurn?.remove();
   const turn = element("div", "turn");
   const prompt = element("p", "question");
-  prompt.append(element("span", "sr-only", t("내 요청: ")), document.createTextNode(t("졸업 체크")));
+  graduationAsk(prompt);
   const reply = element("div", "reply graduation");
   turn.append(prompt, reply);
   transcript.append(turn);
   graduationTurn = turn;
+  // 결과를 받기 전이나 받지 못했어도 언어를 바꾸면 내 요청 줄은 바뀐다. 결과를 받으면 아래에서 결과까지 맡긴다.
+  graduationShown = { turn, prompt, reply, studentId, lang: null };
 
   setBusy(true, "졸업 체크 결과를 불러오는 중…");
   try {
-    const response = await fetch(`/api/v1/graduation-demo?student_id=${encodeURIComponent(studentId)}`, {
+    const response = await fetch(graduationPath(studentId, lang), {
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(30_000),
     });
@@ -2723,21 +2876,22 @@ async function checkGraduation() {
     const result = await response.json();
     if (!current()) return;
     if (result?.profile?.id !== studentId) throw new Error("Student mismatch");
-    // 과목별 이수 내역이 있는 학생은 요약·필수 과목·전공 이수요건을 먼저 보이고, 합계 표와 학기별 내역을 그 아래에 둔다.
-    const [table, notice] = graduationResult(result);
-    const courses = courseDiagnosis(result.courses);
-    if (courses) reply.append(courses.summary, courses.required, courses.paths, table, courses.terms, notice);
-    else reply.append(table, notice);
-    const recommendations = biskitRecommendations(result.biskit_recommendations, result.items);
-    if (recommendations) reply.append(recommendations);
+    reply.append(...graduationParts(result));
+    if (graduationShown?.turn === turn) graduationShown.lang = lang;
     celebrate();
+    // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
+    if (uiLang !== lang) void relocalizeGraduation();
   } catch {
     if (!current()) return;
-    const retry = element("button", "retry", t("다시 시도"));
+    // 오류 문구와 다시 시도 버튼은 say로 넣어, 화면 언어를 바꾸면 함께 바뀐다.
+    const retry = element("button", "retry");
+    say(retry, "다시 시도");
     retry.type = "button";
     retry.addEventListener("click", () => { if (current()) void checkGraduation(); });
     const error = element("div", "error");
-    error.append(element("p", null, t("졸업 체크 결과를 받지 못했어요.")), retry);
+    const failed = element("p");
+    say(failed, "졸업 체크 결과를 받지 못했어요.");
+    error.append(failed, retry);
     reply.replaceChildren(error);
     showAssistant("error");
   } finally {
@@ -3326,8 +3480,6 @@ function applyTheme() {
   document.documentElement?.setAttribute?.("data-theme-mode", themeMode);
   document.documentElement?.setAttribute?.("data-theme", actual);
   renderThemeButtons();
-  // 열린 필기 패드의 잉크를 새 테마 글자색으로 바로 다시 그린다. 다음 획을 기다리면 그사이 대비가 무너진다(#134).
-  if (typeof redrawHandwritingPad === "function") redrawHandwritingPad();
 }
 function renderThemeButtons() {
   const name = t(themeChoices.find(choice => choice.value === themeMode).name);
@@ -3375,19 +3527,21 @@ function setupTheme() {
 // 그래서 첫 화면과 채팅 화면, 넓은 화면과 좁은 화면에서 단계 수가 다르다. 본 적이 있는지는 저장하지 않는다.
 // + 버튼(.quick-toggle)은 quick-actions.js가 만든다. 그 스크립트가 돌지 않은 화면에서는 + 메뉴 단계도 건너뛴다.
 const guideSteps = [
-  { target: [".composer-row"], title: "질문 입력", text: "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
-  { target: [".quick-toggle"], title: "첨부·바로가기", text: "+ 버튼을 누르면 사진 첨부, 손글씨 입력, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요." },
-  // 클립·펜 버튼은 + 메뉴 안에 있어 줄에서 숨는다(quick-actions.css). 그때는 + 버튼을 가리킨다.
+  // 태블릿 펜 글씨는 기기(iPad Scribble, 안드로이드·갤럭시의 펜 입력)가 질문 칸 안에서 바로 글자로 바꾼다. 페이지는 칸을 진짜 textarea로 둘 뿐이다.
+  { target: [".composer-row"], title: "질문 입력", text: "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요. 펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요." },
+  { target: [".quick-toggle"], title: "첨부·바로가기", text: "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요." },
+  // 사진 단계의 클립 버튼은 + 메뉴 안에 있어 줄에서 숨는다(quick-actions.css). 그때는 + 버튼을 가리킨다.
   { target: ["#photo-attach", ".quick-toggle"], title: "사진으로 묻기", text: "글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
-  { target: ["#handwriting-button", ".quick-toggle"], title: "손글씨로 입력", text: "펜이나 손가락으로 쓰고 넣기를 누르면 읽은 글자가 입력창 커서 자리에 들어가요. 바로 보내지는 않아요." },
   { target: ["#ai-mode-button"], title: "답변 모드", text: "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요." },
   { target: ["#feature-cards"], title: "기능 바로가기", text: "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요." },
   // 지난 대화는 넓은 화면에서는 왼쪽 끝의 손잡이를, 좁은 화면의 채팅 화면에서는 머리글의 대화 목록 버튼을 가리킨다. 둘 중 보이는 하나만 나온다.
   { target: ["#conversation-edge"], title: "지난 대화", text: "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#main-display-settings"], title: "화면 설정", text: "언어와 라이트·다크 테마를 바꿔요." },
-  { target: [".masthead-actions"], title: "새 대화·사용법·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 이 안내는 사용법 버튼으로 언제든 다시 볼 수 있어요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
+  { target: [".masthead-actions"], title: "새 대화·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
   { target: ["#main-site-footer"], title: "교내 주요 사이트", text: "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요." },
+  // 마지막은 이 안내를 여는 버튼 자신이다. 버튼이 머리글 밖 구석(넓은 화면 왼쪽 위, 좁은 채팅 화면 아래 펫 줄)으로 옮겨 가 자리를 짚어 준다.
+  { target: ["#guide-button"], title: "사용법 다시 보기", text: "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요." },
 ];
 function setupGuide() {
   const button = document.querySelector("#guide-button");
@@ -3396,7 +3550,6 @@ function setupGuide() {
   const [spot, card, count, title, text, skip, prev, next] = ["spot", "card", "step", "title", "text", "skip", "prev", "next"]
     .map(name => document.querySelector(`#guide-${name}`));
   if (![spot, card, count, title, text, skip, prev, next].every(Boolean)) return;
-  const label = button.querySelector?.(".guide-pill-label");
   let steps = [], index = -1, frozen = [];
   const isOpen = () => index >= 0;
   const shown = node => Boolean(node) && (node.getClientRects?.().length ?? 0) > 0;
@@ -3426,7 +3579,6 @@ function setupGuide() {
   };
   const render = () => {
     button.setAttribute("aria-label", t("사용법 안내"));
-    if (label) label.textContent = t("사용법");
     skip.textContent = t("그만 보기");
     prev.textContent = t("이전");
     const last = isOpen() && index === steps.length - 1;
@@ -3522,10 +3674,10 @@ const staticSources = new WeakMap();
 // 문서에 적힌 고정 문구만 바꾼다. 아래 자리는 스크립트가 직접 그리거나(메뉴·확인 창·제목), 서버 글과 사용자 글이 들어간다.
 const staticSkip = [".turn", "#conversation-list", "[data-panel-content]", ".title-fallback", ".main-title-fallback",
   "#ai-mode-button", ".lang-pill", ".choice-menu", ".conversation-menu", ".confirm-scrim", "#campus-caption",
-  "#demo-label", "#conversation-toast-open", "#conversation-announce", ".quicklink-track", "#handwriting-status",
+  "#demo-label", "#conversation-toast-open", "#conversation-announce", ".quicklink-track",
   // + 메뉴(#137)는 quick-actions.js가 자기 사전으로 <html lang>을 따라 다시 쓴다.
   ".quick-menu", ".quick-toggle",
-  // 캠퍼스 지도의 제목·말풍선·건물 안내·알림 줄·공지 줄은 campus-map.js가 쓴다. 건물·장소 이름과 학교 공지 글은 번역하지 않는다.
+  // 캠퍼스 지도의 제목·말풍선·건물 안내·알림 줄·공지 줄은 campus-map.js가 쓴다. 건물 이름은 지도 자료의 표로, 장소 글은 서버에서 그 언어로 받는다(#116).
   "[data-map-live]"].join(", ");
 function langChoice(value) {
   return langChoices.find(choice => choice.value === value) ?? langChoices[0];
@@ -4215,11 +4367,9 @@ function commitChatTurn(record, reply, text, answer) {
   record.saved = true;
   if (turn && !record.photo) setupTurnActions(record, turn, question, answer);
 }
-// 입력 처리기는 하나다. 필기 패드가 열려 있으면 고친 구간을 따라 열기 전 자리를 옮긴다(#134). 포인터 처리기는 두지 않는다.
-input.addEventListener("input", event => {
-  updateSend();
-  if (typeof noteHandwritingEdit === "function") noteHandwritingEdit(event?.inputType);
-});
+// 질문 칸의 처리기는 입력과 Enter 두 가지뿐이다. 포인터·터치 처리기와 덮개를 두지 않아, 태블릿 펜 글씨
+// (iPad Scribble, 안드로이드·갤럭시의 펜 입력)가 운영체제에서 바로 이 칸의 글자가 된다(2026-12-22).
+input.addEventListener("input", () => updateSend());
 input.addEventListener("keydown", event => {
   if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
   event.preventDefault();
@@ -4246,9 +4396,6 @@ composer.addEventListener("submit", event => {
     }
   }
 
-  // 질문을 보내면 쓰던 초안은 끝났다. 같은 대화든 새 대화든 열린 필기 패드와 읽던 요청을 버려,
-  // 늦은 인식 글자가 비운 질문 칸(다음 질문의 초안)에 들어가지 않게 한다(#134).
-  if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   if (!activeConversation || Boolean(activeConversation.photo) !== Boolean(file) || !requestedChatView) {
     activeConversation = { id: `conversation-${Date.now()}-${++conversationSequence}`, time: Date.now(),
       title: Array.from(question).slice(0, 29).join(""), messages: [], turns: [], photo: Boolean(file), unread: false };
@@ -4317,8 +4464,6 @@ photoClear.addEventListener("click", () => {
 // 채팅 화면에서 누르면 그렇게 비운 첫 화면으로 돌아간다. 첫 화면에서 보내는 질문은 늘 새 대화가 된다.
 reset.addEventListener("click", () => {
   if (busy || (requestedChatView && activeConversation?.pending)) return;
-  // 입력창을 비우는 새 대화이므로 열린 필기 패드와 읽던 요청도 버린다(#134).
-  if (typeof closeHandwritingPad === "function") closeHandwritingPad(false);
   changeFeature(null, { animate: false, focus: false });
   sessionId = null;
   graduationTurn = null;
@@ -4465,883 +4610,6 @@ send?.addEventListener?.("click", event => {
 }
 setupSendGlyph();
 // 보내기↔정지 모핑 끝.
-
-// 손글씨 입력(#134). 펜 버튼이 form 밖의 필기 패드를 연다. 넓은 화면은 입력 줄 바로 위, 좁은 화면은 아래 시트다(chat.css).
-// 질문 칸(textarea)에는 처리기·덮개·touch-action을 붙이지 않는다. iPad 기본 손글씨 입력(Scribble)이 그 칸에서 그대로 동작해야 한다.
-// 이 패드를 연 동안 펜 입력을 한 번 보면 진행 중인 손가락 획을 지우고 이후 손가락은 무시한다(손바닥 거부).
-// 넣기는 잉크 범위에 여백을 두고 잘라 흰 바탕 PNG(긴 변 1024px 이하)로 서버에 보낸다. 그림은 저장하지 않는다.
-// 받은 글자는 패드를 열기 전 커서 자리에 넣기만 하고 보내지 않는다. 실패하면 획을 그대로 두어 다시 넣을 수 있다.
-const handwritingPath = "/api/v1/handwriting";
-const handwritingMaxBytes = 2_000_000;
-const handwritingMaxSide = 1024;
-const handwritingMargin = 16;
-const handwritingTimeoutMs = 30_000;
-// 넓은 화면에서 입력 줄 위에 패드를 둘 때 필요한 최소 높이. 필기 칸의 최소 높이(chat.css의 160px)와 같다.
-const handwritingMinRoom = 160;
-// 좁은 화면에서 위·아래 모두 최소 높이에 못 미칠 때, 화면 아래 시트로 입력 줄을 덮는 대신 더 넓은 쪽에 둘 수 있는 최소 높이.
-// 제목과 조작 버튼 한 줄(44px)이 보이고, 나머지는 패드 안에서 스크롤한다.
-const handwritingUsableRoom = 96;
-const handwritingMessages = {
-  reading: "글씨를 읽는 중…",
-  unreadable: "글씨를 읽지 못했어요. 또박또박 다시 쓰거나 고쳐 쓴 뒤 다시 넣어 주세요.",
-  tooLarge: "글씨 그림이 너무 커요. 일부를 지우고 다시 넣어 주세요.",
-  unavailable: "지금은 손글씨를 읽을 수 없어요. 잠시 뒤 다시 넣어 주세요.",
-  timeout: "읽는 시간이 너무 오래 걸렸어요. 다시 넣어 주세요.",
-  offline: "서버에 연결하지 못했어요. 네트워크를 확인한 뒤 다시 넣어 주세요.",
-  failed: "서버가 글씨를 처리하지 못했어요. 다시 넣어 주세요.",
-  inserted: "읽은 글자를 입력창에 넣었어요. 확인한 뒤 보내 주세요.",
-};
-const handwritingStatusMessages = { 413: "tooLarge", 422: "unreadable", 503: "unavailable", 504: "timeout" };
-// 펜은 압력(0~1)으로 굵기를 바꾼다. 압력을 주지 않는 손가락·마우스는 같은 굵기다.
-function handwritingWidth(stroke, point) {
-  return stroke.type === "pen" ? 1.2 + 4 * point.p : 3;
-}
-// 화면이 실제로 그리는 굵기. 긋는 동안(pointermove) 선분 굵기를 점의 w에 한 번만 적어 두고, 그리기·자르기·범위 계산이 모두 이 값을 읽는다.
-// 예전에는 세 곳이 압력에서 굵기를 따로 다시 계산해(큰 쪽, 평균, 새 점 하나) 서로 어긋났다.
-// 칸 경계에서 잘라 만든 점에 새 압력을 붙여도 그 조각의 굵기는 자르기 전 선분 그대로다.
-// w가 없는 점(직접 만든 획)은 예전 규칙(점은 제 굵기, 선분은 두 점 평균, 길이 0인 선분은 큰 쪽)으로 계산한다.
-function handwritingDrawnWidth(stroke, point, before = null) {
-  if (Number.isFinite(point.w)) return point.w;
-  if (!before) return handwritingWidth(stroke, point);
-  const a = handwritingWidth(stroke, before), b = handwritingWidth(stroke, point);
-  return before.x === point.x && before.y === point.y ? Math.max(a, b) : (a + b) / 2;
-}
-// 점마다 그 점을 찍을 때 보이던 칸(point.clip, 없으면 stroke.clip)을 둔다. 좌표는 캔버스 CSS 픽셀이다.
-// 칸은 왼쪽 0부터 오른쪽 끝 width까지, 위 y(없으면 0)부터 아래 끝 height까지다. 패드 스크롤 상자가 캔버스 위·아래를
-// 가리면 보이는 칸은 캔버스 전체가 아니라 가운데 띠가 된다(가로는 캔버스 폭이 100%라 가려지지 않는다).
-const handwritingClipOf = (stroke, point) => point.clip ?? stroke.clip ?? null;
-const handwritingTop = rect => rect?.y ?? 0;
-// 넓이가 없는 칸(겹치지 않는 두 띠의 교집합 등). 이런 칸에는 아무것도 그리지 않는다.
-// 높이가 음수인 사각형을 그대로 clip()에 넘기면 캔버스가 위아래를 뒤집어 그 틈에 잉크를 그린다.
-const handwritingEmpty = rect => Boolean(rect) && (rect.width <= 0 || rect.height <= handwritingTop(rect));
-// 두 칸이 겹치는 부분.
-function handwritingClipMeet(a, b) {
-  if (a === b || !b) return a;
-  if (!a) return b;
-  return { y: Math.max(handwritingTop(a), handwritingTop(b)), width: Math.min(a.width, b.width), height: Math.min(a.height, b.height) };
-}
-// 획 하나를 그린다. from을 주면 그 점부터 이어 그린다(움직이는 동안 새 조각만 그리기).
-// 선분마다 그을 때 보이던 칸을 캔버스 clip()으로 걸고 그린다. 화면과 보내는 그림이 같은 칸으로 잘리므로,
-// 그 뒤 칸이 넓어져도(긋는 도중이어도) 그을 때 보이지 않던 픽셀(둥근 끝, 굵기 절반이 경계 밖으로 나간 부분 포함)은 나타나지 않는다.
-// 첫 점과 gap 점(다시 시작한 자리)은 그 점의 굵기로 점을 찍는다. 펜을 세게 눌러 시작하면 첫 점이 뒤 선보다 굵기 때문이다.
-function drawHandwritingStroke(context, stroke, from = 0) {
-  const points = stroke.points;
-  let current, saved = false;
-  const use = clip => {
-    if (clip === current) return;
-    if (saved) context.restore();
-    saved = false; current = clip;
-    if (!clip) return;
-    context.save(); saved = true;
-    context.beginPath();
-    context.rect(0, handwritingTop(clip), Math.max(0, clip.width), Math.max(0, clip.height - handwritingTop(clip)));
-    context.clip();
-  };
-  for (let index = from; index < points.length; index++) {
-    const point = points[index];
-    if (index === 0 || point.gap) {
-      use(handwritingClipOf(stroke, point));
-      context.beginPath();
-      context.arc(point.x, point.y, handwritingDrawnWidth(stroke, point) / 2, 0, Math.PI * 2);
-      context.fill();
-      continue;
-    }
-    const before = points[index - 1];
-    // 선분은 끝 점을 찍을 때(그 선분을 그을 때)의 칸으로 자른다. 칸을 넓힌 뒤 그은 선분은 앞 점이 옛 칸 경계에 붙어 있어도 새 칸에서 온전히 보인다.
-    use(handwritingClipOf(stroke, point));
-    // 좌표는 그대로이고 압력만 바뀐 신호는 길이 0인 선이다. 캔버스는 길이 0인 선을 그리지 않으므로 점으로 찍는다.
-    if (before.x === point.x && before.y === point.y) {
-      context.beginPath();
-      context.arc(point.x, point.y, handwritingDrawnWidth(stroke, point, before) / 2, 0, Math.PI * 2);
-      context.fill();
-      continue;
-    }
-    context.lineWidth = handwritingDrawnWidth(stroke, point, before);
-    context.beginPath();
-    context.moveTo(before.x, before.y);
-    context.lineTo(point.x, point.y);
-    context.stroke();
-  }
-  if (saved) context.restore();
-}
-// 잉크 범위(굵기 절반 포함)에 여백을 더한 상자. 좌표는 캔버스의 CSS 픽셀이다.
-// area(보이는 필기 칸)를 주면 그 안의 잉크만 센다. 획이 칸 밖으로 나갔다 돌아와도 화면에서 잘린 부분은 보내지 않는다.
-// 칸 밖으로 나간 선분은 잘라 보이는 부분만 센다(Liang–Barsky 선분 자르기). 바깥 점이 범위를 늘리지 않는다.
-// 잉크는 중심선에서 굵기 절반(half)만큼 퍼지므로, 칸을 그만큼 넓힌 상자로 자른다. 중심선이 칸 바로 밖이어도 칸 안에 보이는 잉크는 남는다.
-function clipHandwritingSegment(from, to, area, half = 0) {
-  if (handwritingEmpty(area)) return null;
-  const dx = to.x - from.x, dy = to.y - from.y;
-  let enter = 0, leave = 1;
-  const y0 = handwritingTop(area);
-  for (const [p, q] of [[-dx, from.x + half], [dx, area.width + half - from.x], [-dy, from.y - y0 + half], [dy, area.height + half - from.y]]) {
-    if (p === 0) { if (q < 0) return null; continue; }
-    const ratio = q / p;
-    if (p < 0) { if (ratio > leave) return null; enter = Math.max(enter, ratio); }
-    else { if (ratio < enter) return null; leave = Math.min(leave, ratio); }
-  }
-  return [{ x: from.x + enter * dx, y: from.y + enter * dy }, { x: from.x + leave * dx, y: from.y + leave * dy }];
-}
-// 중심 좌표가 칸 안(경계 포함)인지. 칸이 없으면 안으로 본다.
-const handwritingInside = (point, rect) => !rect || (point.x >= 0 && point.y >= handwritingTop(rect) && point.x <= rect.width && point.y <= rect.height);
-// 점(원)과 칸 사이 거리. 칸 안이면 0이다.
-function handwritingRectDistance(point, rect) {
-  const dx = Math.max(-point.x, 0, point.x - rect.width), dy = Math.max(handwritingTop(rect) - point.y, 0, point.y - rect.height);
-  return Math.hypot(dx, dy);
-}
-// 반지름 half로 그린 점·선분이 칸 안에 픽셀을 하나라도 남기는지. 굵기를 상자로 넓혀 따지면 모서리 근처의
-// 보이지 않는 잉크도 있다고 보므로, 칸까지의 실제 거리가 반지름보다 짧을 때만 보인다고 본다.
-function handwritingInkVisible(from, to, half, rect) {
-  if (!rect) return true;
-  if (handwritingEmpty(rect)) return false;
-  if (clipHandwritingSegment(from, to, rect, 0)) return true;
-  if (handwritingRectDistance(from, rect) < half || handwritingRectDistance(to, rect) < half) return true;
-  const dx = to.x - from.x, dy = to.y - from.y, length = dx * dx + dy * dy;
-  if (!length) return false;
-  const y0 = handwritingTop(rect);
-  for (const corner of [{ x: 0, y: y0 }, { x: rect.width, y: y0 }, { x: 0, y: rect.height }, { x: rect.width, y: rect.height }]) {
-    const t = Math.min(1, Math.max(0, ((corner.x - from.x) * dx + (corner.y - from.y) * dy) / length));
-    if (Math.hypot(from.x + t * dx - corner.x, from.y + t * dy - corner.y) < half) return true;
-  }
-  return false;
-}
-function handwritingBounds(strokes, area = null) {
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  // 점·선분마다 그을 때 보이던 칸 안으로 범위를 가둔다. 그릴 때 같은 칸으로 clip()하므로 범위도 같은 칸을 넘지 않는다.
-  let clip = null;
-  // 점의 잉크 상자(굵기 절반)가 칸과 닿으면 칸 안으로 눌러 넣어 센다. 경계에 정확히 닿은 점(경계에서 잘라 저장한 점)은
-  // 폭이 0이 되어도 범위를 경계까지 늘려야 하므로 빼지 않는다. 칸과 전혀 겹치지 않는 점만 뺀다.
-  const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
-  const add = (point, half) => {
-    let x0 = point.x - half, y0 = point.y - half, x1 = point.x + half, y1 = point.y + half;
-    if (clip) {
-      if (handwritingEmpty(clip)) return;
-      const clipTop = handwritingTop(clip);
-      if (x0 > clip.width || y0 > clip.height || x1 < 0 || y1 < clipTop) return;
-      x0 = clamp(x0, 0, clip.width); x1 = clamp(x1, 0, clip.width); y0 = clamp(y0, clipTop, clip.height); y1 = clamp(y1, clipTop, clip.height);
-    }
-    left = Math.min(left, x0); top = Math.min(top, y0);
-    right = Math.max(right, x1); bottom = Math.max(bottom, y1);
-  };
-  for (const stroke of strokes) {
-    const points = stroke.points;
-    for (let index = 0; index < points.length; index++) {
-      const point = points[index];
-      // 범위를 가두는 칸은 그 점·선분을 그을 때의 칸과 지금 보이는 칸이 겹치는 곳이다.
-      // 반지름은 drawHandwritingStroke와 같은 함수(handwritingDrawnWidth)로 읽는다.
-      // 첫 점과 gap 점은 그 점의 굵기로 찍은 점이고, 선분은 끝 점의 칸으로 자른다(drawHandwritingStroke와 같다).
-      const before = index === 0 || point.gap ? point : points[index - 1];
-      clip = handwritingClipMeet(handwritingClipOf(stroke, point), area);
-      const half = handwritingDrawnWidth(stroke, point, before === point ? null : before) / 2;
-      if (!handwritingInkVisible(before, point, half, clip)) continue;
-      const piece = clip ? clipHandwritingSegment(before, point, clip, half) : [before, point];
-      for (const end of piece ?? [before, point]) add(end, half);
-    }
-  }
-  if (area) {
-    left = Math.max(left, 0); top = Math.max(top, handwritingTop(area));
-    right = Math.min(right, area.width); bottom = Math.min(bottom, area.height);
-  }
-  if (!Number.isFinite(left) || right <= left || bottom <= top) return null;
-  return { x: left - handwritingMargin, y: top - handwritingMargin,
-    width: right - left + 2 * handwritingMargin, height: bottom - top + 2 * handwritingMargin };
-}
-// 흰 바탕에 검은 잉크로 다시 그려 PNG로 만든다. 화면 테마와 상관없이 같은 그림이 나간다.
-// 배율은 기기 화소 비율을 따르되 긴 변이 1024px를 넘지 않게 줄인다. 잉크는 보이는 필기 칸(area) 안만 그린다.
-function handwritingImage(strokes, pixelRatio, area, signal) {
-  if (signal.aborted) return Promise.reject(signal.reason);
-  const box = handwritingBounds(strokes, area);
-  if (!box) return Promise.resolve(null);
-  const scale = Math.min(pixelRatio, handwritingMaxSide / Math.max(box.width, box.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.min(handwritingMaxSide, Math.max(1, Math.round(box.width * scale)));
-  canvas.height = Math.min(handwritingMaxSide, Math.max(1, Math.round(box.height * scale)));
-  const context = canvas.getContext?.("2d");
-  if (!context || typeof canvas.toBlob !== "function") return Promise.resolve(null);
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.setTransform(scale, 0, 0, scale, -box.x * scale, -box.y * scale);
-  if (area) {
-    context.beginPath();
-    context.rect(0, handwritingTop(area), Math.max(0, area.width), Math.max(0, area.height - handwritingTop(area)));
-    context.clip();
-  }
-  context.fillStyle = "#000000"; context.strokeStyle = "#000000";
-  context.lineCap = "round"; context.lineJoin = "round";
-  for (const stroke of strokes) drawHandwritingStroke(context, stroke);
-  return new Promise((resolve, reject) => {
-    const cleanup = () => signal.removeEventListener("abort", abort);
-    const abort = () => {
-      cleanup();
-      reject(signal.reason);
-    };
-    signal.addEventListener("abort", abort, { once: true });
-    try {
-      canvas.toBlob(blob => {
-        cleanup();
-        resolve(blob);
-      }, "image/png");
-    } catch (error) {
-      cleanup();
-      reject(error);
-    }
-  });
-}
-function setupHandwriting() {
-  const find = id => document.querySelector(`#handwriting-${id}`);
-  const button = find("button"), pad = find("pad"), canvas = find("canvas"), status = find("status");
-  const undo = find("undo"), clear = find("clear"), cancel = find("cancel"), insert = find("insert");
-  if (![button, pad, canvas, status, undo, clear, cancel, insert].every(node => typeof node?.addEventListener === "function")) return;
-  let opened = false, strokes = [], penSeen = false, reading = null, session = 0, selection = null, context = null, box = null, origin = null, ink = null, owner = null;
-  let area = null, undoRanges = [], redoRanges = [], side = "above";
-  // 질문 칸에 입력이 들어오기 직전(beforeinput)의 선택 범위와 글. 이번 편집이 바꿀 범위다(noteEdit 참고).
-  let pendingEdit = null;
-  const active = new Map();
-  function controls() {
-    const blank = strokes.length === 0, waiting = Boolean(reading);
-    undo.disabled = blank || waiting;
-    clear.disabled = blank || waiting;
-    insert.disabled = blank || waiting;
-    // 대화 상자 전체에 aria-busy를 걸지 않는다. 걸면 읽기 도구가 안의 상태 줄 안내를 미룰 수 있다.
-  }
-  function show(message, error = false) {
-    say(status, message || "");
-    status.classList?.toggle("is-error", Boolean(message) && error);
-    // 상태 줄이 생기거나 사라지면 패드 높이가 바뀌므로 자리를 다시 잰다.
-    if (opened) place();
-  }
-  // 화면 잉크는 캔버스 글자색(--ink)이다. 테마가 바뀌어 색이 달라지면 이미 쓴 획도 새 색으로 다시 그린다.
-  const inkColor = () => window.getComputedStyle?.(canvas)?.color || "#0A2540";
-  function paint() {
-    if (!context) return;
-    ink = inkColor();
-    context.strokeStyle = ink; context.fillStyle = ink;
-    context.lineCap = "round"; context.lineJoin = "round";
-  }
-  // 지금 보이는 필기 칸(CSS 픽셀). 크기가 같으면 같은 객체를 돌려줘, 같은 칸에서 찍은 점끼리 clip()을 한 번만 건다.
-  const visibleArea = () => area;
-  function redraw() {
-    if (!context) return;
-    // 보이는 칸이 캔버스보다 작을 수 있어(패드 스크롤) 캔버스 전체를 지운다.
-    context.clearRect(0, 0, box?.width || canvas.width, box?.height || canvas.height);
-    paint();
-    for (const stroke of strokes) drawHandwritingStroke(context, stroke);
-  }
-  // 점은 캔버스 왼쪽 위 기준 CSS 픽셀로 저장하고 바꾸지 않는다. 칸 크기가 바뀌어도 배율을 곱하지 않아,
-  // 600px 칸의 x=110 점은 400px로 줄여도 x=110에 그대로 있고, 지금 칸 밖으로 나간 부분만 잘려 보이지 않는다(보내지도 않는다).
-  // 칸을 다시 넓히면 그을 때 보이던 부분까지만 다시 보인다(점마다 저장한 칸으로 clip()).
-  // 긋는 도중 칸이 넓어져도 이미 저장한 점의 칸은 넓히지 않는다. 그 뒤에 찍는 점부터 새 칸을 쓴다.
-  // 칸 크기가 바뀌어도 그리던 획은 끝내지 않는다. 그 뒤 브라우저가 포인터를 취소하면(pointercancel) 그 획을 찾아 버릴 수 있어야 한다.
-  // 캔버스 화소는 보이는 크기 × 기기 화소 비율이다.
-  // 보이는 칸 = 캔버스 ∩ 패드의 스크롤 상자 안쪽 ∩ 화면(세로). 패드 높이가 모자라 안쪽이 스크롤되면 캔버스 위·아래가 가려지는데,
-  // 그 부분에 쓴 잉크는 학생이 볼 수 없으므로 기록하지도 보내지도 않는다. 값이 같으면 같은 객체를 그대로 둔다.
-  // 캔버스가 화면 밖이거나 모두 가려지면 크기 0인 칸이 되어 어떤 잉크도 보이지 않는다.
-  function measureArea() {
-    if (!(box?.width > 0 && box?.height > 0)) { area = null; return false; }
-    const shell = pad.getBoundingClientRect?.();
-    const innerTop = shell ? shell.top + (Number(pad.clientTop) || 0) : -Infinity;
-    const innerBottom = shell ? (Number.isFinite(pad.clientHeight) && pad.clientHeight > 0 ? innerTop + pad.clientHeight : shell.bottom) : Infinity;
-    const screenBottom = window.innerHeight > 0 ? window.innerHeight : Infinity;
-    const y = Math.max(0, innerTop - box.top, -box.top);
-    const height = Math.max(y, Math.min(box.height, innerBottom - box.top, screenBottom - box.top));
-    if (area && handwritingTop(area) === y && area.width === box.width && area.height === height) return false;
-    area = y > 0 ? { y, width: box.width, height } : { width: box.width, height };
-    return true;
-  }
-  function prepare() {
-    box = canvas.getBoundingClientRect?.() ?? null;
-    measureArea();
-    origin = box ? { left: box.left, top: box.top } : null;
-    const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.round((box?.width || 0) * ratio));
-    canvas.height = Math.max(1, Math.round((box?.height || 0) * ratio));
-    context = canvas.getContext?.("2d") ?? null;
-    context?.setTransform(ratio, 0, 0, ratio, 0, 0);
-    redraw();
-  }
-  // 넓은 화면에서 입력 줄 바로 위에 놓는다(자세한 규칙은 아래). 좁은 화면은 CSS가 아래 시트로 덮어쓴다.
-  // allowBelow는 학생이 패드를 연 뒤 스크롤·창 크기·입력 줄 크기를 바꿔 자리를 다시 잴 때만 참이다.
-  function place(allowBelow = side === "below") {
-    const row = document.querySelector(".composer-row")?.getBoundingClientRect?.();
-    const height = window.innerHeight || 0;
-    if (!row || !(row.width > 0) || !height) return;
-    pad.style?.setProperty("--handwriting-x", `${Math.max(8, row.left)}px`);
-    pad.style?.setProperty("--handwriting-width", `${row.width}px`);
-    // 수용 조건대로 넓은 화면에서는 패드를 입력 줄 위(8px 띄움)에 연다. 위쪽이 필기 칸 최소 높이(160px)보다 좁으면
-    // 열 때 문서를 위로 굴려 자리를 만든다(makeRoom). 실제 화면에서는 입력 줄 위에 머리글(76px 이상)이 있어 대개 자리가 난다.
-    // 위에 놓을 때는 아래 끝(bottom)을 입력 줄 위 8px에 묶되 화면 안(위아래 8px)에 가두고,
-    // 최대 높이는 입력 줄 위쪽 남은 높이와 화면 안 남은 높이 중 작은 쪽이다. 상태 줄이 생겨 커져도 입력 줄을 덮지 않는다.
-    // 연 뒤 학생이 스크롤해 입력 줄이 화면 위쪽에 붙어 위쪽이 최소 높이보다 좁아지고 아래쪽이 더 넓으면, 그때만 줄 아래(top 고정)로 옮긴다.
-    // 스크롤 중에 문서를 대신 굴리면 학생의 스크롤과 다투므로, 패드를 옮겨 필기 칸과 버튼이 0px로 접히지 않게 한다.
-    // 줄 아래에 둘 때는 입력 줄 바로 아래의 첨부 조작(「첨부 제거」 버튼)까지 비운다. 입력 줄 아래 끝만 재면 시트가 그 버튼을 덮었다.
-    const controlsBottom = attachControlsBottom(row);
-    const above = row.top - 16, below = height - controlsBottom - 16;
-    const putBelow = () => {
-      side = "below";
-      const top = Math.min(height - 8, Math.max(8, controlsBottom + 8));
-      pad.style?.setProperty("--handwriting-bottom", "auto");
-      pad.style?.setProperty("--handwriting-top", `${top}px`);
-      pad.style?.setProperty("--handwriting-max-height", `${Math.max(0, height - top - 8)}px`);
-    };
-    // 좁은 화면(680px 이하) 시트는 폭 전체를 쓰고, 입력 줄을 덮지 않게 다음 순서로 놓는다(열 때 문서를 굴려 자리를 만든 뒤 잰다, makeRoom).
-    // 1) 입력 줄 위쪽이 최소 높이(160px) 이상이면 줄 바로 위. 2) 아니고 아래쪽이 최소 높이 이상이면 줄 바로 아래.
-    // 3) 둘 다 모자라면 예전처럼 화면 아래 시트(아래 안전 영역만큼 띄움). 위·아래에 둘 때는 입력 줄이 안전 영역을 비우므로 아래 여백 14px다.
-    // 예전에는 좁은 화면에서 늘 줄 위에 두어, 입력 줄이 화면 위 20px에 있으면 시트 최대 높이가 4px로 접혔다.
-    // 위·아래 모두 160px에 못 미쳐도 더 넓은 쪽이 쓸 만하면(96px 이상: 제목·버튼 한 줄이 보이고 나머지는 패드 안에서 스크롤) 그쪽에 둔다.
-    // 화면 아래 시트는 질문 칸과 「첨부 제거」 버튼을 덮으므로, 위·아래 어디에도 쓸 만한 자리가 없을 때만 쓴다.
-    // 예전에는 둘 다 160px 미만이면 곧장 화면 아래 시트로 가, 질문 칸을 늘리고 사진을 붙인 390×500에서 입력 줄을 덮었다.
-    const narrow = (window.innerWidth || 0) <= 680;
-    if (narrow) {
-      const roomy = side => side >= handwritingMinRoom || (Math.max(above, below) >= handwritingUsableRoom && side === Math.max(above, below));
-      if (!roomy(above) && roomy(below)) {
-        pad.style?.setProperty("--handwriting-sheet-padding", "14px");
-        putBelow();
-        return;
-      }
-      if (!roomy(above)) {
-        side = "sheet";
-        pad.style?.removeProperty("--handwriting-sheet-padding");
-        pad.style?.setProperty("--handwriting-top", "auto");
-        pad.style?.setProperty("--handwriting-bottom", "0px");
-        pad.style?.setProperty("--handwriting-max-height", `${Math.max(0, height - 16)}px`);
-        return;
-      }
-      pad.style?.setProperty("--handwriting-sheet-padding", "14px");
-    } else if (allowBelow && above < handwritingMinRoom && below > above) {
-      putBelow();
-      return;
-    }
-    side = "above";
-    const bottom = Math.min(height - 8, Math.max(8, height - row.top + 8));
-    pad.style?.setProperty("--handwriting-top", "auto");
-    pad.style?.setProperty("--handwriting-bottom", `${bottom}px`);
-    pad.style?.setProperty("--handwriting-max-height", `${Math.max(0, Math.min(above, height - bottom - 8))}px`);
-  }
-  // 넓은 화면에서 입력 줄 위쪽이 최소 높이보다 좁고 문서가 아래로 굴러가 있으면, 모자란 만큼 위로 굴려 입력 줄 위에 자리를 만든다.
-  // 여는 순간에만 한 번 한다(스크롤할 때마다 하면 학생의 스크롤과 다툰다). 좁은 화면에서도 한다(아래 makeRoom 참고).
-  // 입력 줄의 자리·크기와 캔버스 크기를 한 줄로 적어 둔 값. 크기 감시 알림이 실제 변화인지 가를 때 쓴다.
-  let padLayout = "";
-  // 입력 줄 아래 끝과, 보이는 「첨부 제거」 버튼 아래 끝 중 아래쪽. 첨부를 붙이면 이 버튼이 입력 줄 바로 아래에 나타난다.
-  function attachControlsBottom(row) {
-    const clear = !photoClear?.hidden ? photoClear?.getBoundingClientRect?.() : null;
-    return clear?.height > 0 ? Math.max(row.bottom, clear.bottom) : row.bottom;
-  }
-  function layoutKey() {
-    const row = document.querySelector(".composer-row")?.getBoundingClientRect?.();
-    const own = canvas.getBoundingClientRect?.();
-    // 첨부 제거 버튼이 나타나거나 사라져도(입력 줄 자리는 그대로일 수 있다) 줄 아래 자리가 바뀌므로 함께 적는다.
-    return [row?.left, row?.top, row?.width, row?.height, row ? attachControlsBottom(row) : "", own?.width, own?.height, window.innerWidth, window.innerHeight, window.devicePixelRatio].join();
-  }
-  function layoutChanged() {
-    const key = layoutKey();
-    if (key === padLayout) return false;
-    padLayout = key;
-    return true;
-  }
-  // 연 뒤 자리를 다시 재는 길은 이 함수 하나다. 문서·패드 안쪽 스크롤, 크기 감시 알림(첫 알림 포함), 창 크기 변화,
-  // 질문 칸 입력·첨부 변화가 모두 여기로 온다. 입력 줄 자리·크기, 캔버스 크기, 창 크기가 마지막으로 잰 값과 같으면
-  // 아무것도 하지 않는다. 신호마다 따로 비교를 붙이다 빠뜨리면, 바뀐 것 없이 패드가 줄 아래로 옮겨 가는 결함이 되풀이됐다.
-  function relayout() {
-    if (!opened) return;
-    if (layoutChanged()) { place(true); prepare(); return; }
-    // 자리는 그대로여도 패드 안쪽 스크롤로 캔버스의 보이는 띠가 바뀔 수 있다. 패드는 옮기지 않고 보이는 칸만 다시 잰다.
-    const rect = canvas.getBoundingClientRect?.();
-    if (rect) { box = rect; origin = { left: rect.left, top: rect.top }; if (measureArea()) redraw(); }
-  }
-  // 좁은 화면도 같다. 입력 줄이 화면 위쪽에 붙어 있으면 먼저 굴려 시트를 줄 위에 둘 자리를 만들고, 그래도 모자랄 때만 줄 아래·화면 아래로 놓는다.
-  function makeRoom() {
-    const row = document.querySelector(".composer-row")?.getBoundingClientRect?.();
-    const scrolled = Number(window.scrollY) || 0;
-    if (!row || scrolled <= 0) return;
-    const deficit = handwritingMinRoom - (row.top - 16);
-    if (deficit > 0) window.scrollBy?.(0, -Math.min(deficit, scrolled));
-  }
-  function openPad() {
-    if (opened) { canvas.focus(); return; }
-    opened = true; session++;
-    strokes = []; active.clear(); penSeen = false; reading = null; box = null; area = null;
-    selection = caret();
-    undoRanges = []; redoRanges = []; side = "above";
-    // 패드는 연 순간의 계정·대화에 묶인다. 그 뒤 대화가 바뀌면(사진을 붙여 새 대화로 보낸 경우 등) 넣기 전에 버린다.
-    owner = { account: historyAccount, conversation: activeConversation };
-    pad.hidden = false;
-    button.setAttribute("aria-expanded", "true");
-    show("");
-    makeRoom(); place(); prepare(); controls();
-    padLayout = layoutKey();
-    canvas.focus();
-  }
-  // 닫으면 읽던 요청을 끊고, 늦게 온 응답은 회차(session)가 달라 버린다.
-  function closePad(restore = true) {
-    if (!opened) return;
-    opened = false; session++;
-    reading?.abort(); reading = null;
-    for (const id of active.keys()) if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture?.(id);
-    active.clear(); strokes = []; penSeen = false;
-    context?.clearRect(0, 0, visibleArea()?.width || canvas.width, visibleArea()?.height || canvas.height);
-    pad.hidden = true;
-    button.setAttribute("aria-expanded", "false");
-    show(""); controls();
-    // + 메뉴(quick-actions.js)가 켜진 줄에서는 펜 버튼이 메뉴 안에만 있고 줄에서 숨는다(#137).
-    // 그때는 패드를 연 + 버튼으로 초점을 돌린다. 그 밖에는 늘 펜 버튼이다.
-    if (restore) {
-      const shown = typeof button.getClientRects !== "function" || button.getClientRects().length > 0;
-      (shown ? button : document.querySelector(".quick-toggle") ?? button).focus();
-    }
-  }
-  // 커서 자리. 패드를 열기 전에 적어 두어, 패드로 초점이 옮겨 가도 그 자리에 넣는다.
-  function caret() {
-    const length = input.value.length;
-    const start = Number.isInteger(input.selectionStart) ? input.selectionStart : length;
-    const end = Number.isInteger(input.selectionEnd) ? input.selectionEnd : start;
-    return { start, end, value: input.value };
-  }
-  // 패드를 연 사이 질문 칸의 글이 바뀌었으면 열기 전 자리를 새 글 위에서 다시 찾는다. 지금 커서는 쓰지 않는다.
-  // 후보 자리마다 "열기 전 범위 바로 앞 글자(32자까지)가 후보 앞과 얼마나 이어지는가 + 바로 뒤 글자가 후보 뒤와 얼마나 이어지는가"를 센다.
-  // 고른 글자가 있으면 같은 글자가 나오는 곳만, 커서만 있었으면 모든 자리가 후보다. 가장 많이 이어지는 곳을 고르고, 같으면 원래 자리에 가까운 곳이다.
-  // 그래서 양끝을 고치거나 같은 말을 앞에 새로 붙여도 원래 범위 쪽을 찾는다. 이어지는 글자가 하나도 없을 때만 아래 공통 부분 방식으로 옮긴다.
-  function savedRange() {
-    const before = selection?.value ?? input.value, after = input.value;
-    const start = Math.min(selection?.start ?? after.length, before.length);
-    const end = Math.min(Math.max(selection?.end ?? start, start), before.length);
-    if (before === after) return { start, end };
-    const picked = before.slice(start, end);
-    const left = before.slice(Math.max(0, start - 32), start), right = before.slice(end, end + 32);
-    const sameEnd = (a, b) => { let n = 0; while (n < a.length && n < b.length && a[a.length - 1 - n] === b[b.length - 1 - n]) n++; return n; };
-    const sameStart = (a, b) => { let n = 0; while (n < a.length && n < b.length && a[n] === b[n]) n++; return n; };
-    let best = -1, bestScore = 0;
-    for (let at = 0; at + picked.length <= after.length; at++) {
-      if (picked && !after.startsWith(picked, at)) continue;
-      const score = sameEnd(left, after.slice(Math.max(0, at - 32), at)) + sameStart(right, after.slice(at + picked.length, at + picked.length + 32));
-      // 앞뒤 글자로도 가를 수 없는 동점(같은 글이 통째로 반복될 때)은 늘어난 글이 범위 앞에 붙었다고 보고,
-      // 원래 자리에서 길이 차만큼 민 곳에 가까운 후보를 고른다.
-      const guess = start + after.length - before.length;
-      if (score > bestScore || (score === bestScore && best >= 0 && Math.abs(at - guess) < Math.abs(best - guess))) { best = at; bestScore = score; }
-    }
-    // 고른 글자는 찾았는데 앞뒤가 하나도 안 이어지면, 같은 글자 가운데 원래 자리에 가까운 곳을 쓴다.
-    if (best < 0 && picked) {
-      for (let at = after.indexOf(picked); at >= 0; at = after.indexOf(picked, at + 1)) {
-        if (best < 0 || Math.abs(at - start) < Math.abs(best - start)) best = at;
-      }
-    }
-    if (best >= 0) return { start: best, end: best + picked.length };
-    let prefix = 0;
-    while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) prefix++;
-    let suffix = 0;
-    while (suffix < before.length - prefix && suffix < after.length - prefix &&
-      before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++;
-    const move = position => position <= prefix ? position
-      : position >= before.length - suffix ? position + after.length - before.length
-        : after.length - suffix;
-    return { start: move(start), end: move(end) };
-  }
-  // 패드가 열린 동안 질문 칸에서 글이 바뀔 때마다(키보드·Scribble 모두 input 이벤트) 적어 둔 자리를 옮긴다.
-  // 글자 비교만으로는 같은 글을 앞에 붙였는지 뒤에 붙였는지 가를 수 없어, 고친 직후의 커서를 기준으로 삼는다.
-  // 커서 뒤 글자는 이번 편집에서 그대로이므로 공통 끝 부분을 커서 뒤까지만 인정하고, 공통 앞 부분은 그 나머지 안에서만 센다.
-  // 실행 취소·다시 실행은 브라우저가 알려 주는 입력 종류(inputType의 historyUndo·historyRedo)로만 알아본다.
-  // 같은 글이 다시 나왔다는 것만으로 되돌리면, 앞에 A를 붙이고 끝의 A를 지운 보통 편집도 실행 취소로 잘못 본다.
-  // 보통 편집 때마다 직전 범위를 실행 취소 목록에 쌓고(아래 noteEdit 끝), 실행 취소는 거기서 꺼내 다시 실행 목록으로 옮긴다.
-  // 브라우저는 이어 친 삭제처럼 여러 편집을 한 번에 되돌리기도 하므로, 맨 위 하나가 아니라 지금 글과 같은 기록을
-  // 위에서부터 찾아 그 범위로 돌아간다. 건너뛴 중간 기록은 브라우저도 다시 실행으로 들르지 않으므로 버린다.
-  // 같은 글이 없으면 아래 보통 방식으로 옮긴다.
-  function noteEdit(inputType) {
-    // 입력 직전에 받아 둔 범위는 이번 편집에만 쓴다(어느 길로 끝나든 비운다).
-    const announced = pendingEdit;
-    pendingEdit = null;
-    if (!opened || !selection) return;
-    const before = selection.value, after = input.value;
-    // 글이 그대로여도 브라우저가 교체 범위를 알려 줬으면 편집이다. 「B」를 골라 같은 「B」를 붙여넣으면 글은 같지만
-    // 고른 글자는 새 글자로 바뀌었으므로 범위를 접어야 한다(예전에는 여기서 끝나 새로 붙인 B를 지웠다).
-    const replacedSame = before === after && announced && announced.value === before && announced.end > announced.start;
-    if (before === after && !replacedSame) return;
-    const history = inputType === "historyUndo" ? [undoRanges, redoRanges] : inputType === "historyRedo" ? [redoRanges, undoRanges] : null;
-    if (history) {
-      const [from, to] = history;
-      // 직전 범위는 기록에서 찾든 못 찾든 반대쪽 목록에 먼저 쌓는다. 패드를 열기 전 글로 실행 취소한 뒤 다시 실행해도
-      // 돌아올 범위가 남는다(그 이전 글은 패드가 본 적이 없어 기록에 없다).
-      to.push({ ...selection });
-      const index = from.map(entry => entry.value).lastIndexOf(after);
-      if (index >= 0) {
-        const saved = from[index];
-        from.length = index;
-        selection = { ...saved };
-        return;
-      }
-    }
-    // 바뀐 구간: 옛 글 [prefix, editEnd) → 새 글 [prefix, prefix + added).
-    // 브라우저가 입력 직전(beforeinput)에 알려 준 질문 칸의 선택 범위가 곧 바뀔 범위다. 이 값이 있으면 그대로 쓴다.
-    // 글자 비교만으로는 「B를 골라 BXY를 붙여넣기」와 「B 뒤에 XY 쓰기」처럼 결과 글이 같은 편집을 가를 수 없어,
-    // 새로 붙인 B를 옛 B로 보고 지웠다. 선택 없이 지우는 편집(Backspace 등)은 브라우저가 지울 범위를 미리 알려 주지 않으므로 글자 비교로 찾는다.
-    const target = announced && announced.value === before ? announced : null;
-    const known = target && (target.end > target.start || /^insert/.test(inputType || ""))
-      ? { prefix: target.start, editEnd: target.end, added: after.length - before.length + (target.end - target.start) } : null;
-    let prefix, editEnd, added;
-    if (known && known.added >= 0 && known.prefix + known.added <= after.length
-      && after.slice(0, known.prefix) === before.slice(0, known.prefix)
-      && after.slice(known.prefix + known.added) === before.slice(known.editEnd)) {
-      ({ prefix, editEnd, added } = known);
-    } else {
-      const caretAt = Number.isInteger(input.selectionEnd) ? Math.min(input.selectionEnd, after.length) : after.length;
-      let suffix = 0;
-      while (suffix < before.length && suffix < after.length - caretAt &&
-        before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++;
-      prefix = 0;
-      while (prefix < before.length - suffix && prefix < after.length - suffix && before[prefix] === after[prefix]) prefix++;
-      editEnd = before.length - suffix; added = after.length - suffix - prefix;
-    }
-    const inserted = prefix === editEnd;
-    // 경계에 끼워 넣은 글은 고른 범위 밖이다. 범위 시작에서 넣으면 시작을 넣은 글 뒤로, 범위 끝에서 넣으면 끝을 넣은 글 앞에 둔다.
-    // 커서만 있었으면 넣은 글 뒤에 둔다(이어 쓴 글 다음에 손글씨가 온다).
-    const move = (position, edge) => {
-      if (position < prefix) return position;
-      if (position > editEnd) return position + after.length - before.length;
-      if (inserted) return edge === "end" ? prefix : prefix + added;
-      return position === prefix ? prefix : prefix + added;
-    };
-    const collapsed = selection.start === selection.end;
-    const previous = selection;
-    // 편집이 고른 범위 안쪽을 건드렸으면 범위를 넓히지 않고 바뀐 구간 끝 한 점으로 접어, 새로 쓴 글을 지우지 않고 그 뒤에 넣는다.
-    // - 고른 글자 일부라도 지운 편집(바뀐 옛 구간 [prefix, editEnd)와 고른 범위가 겹침): 「ABCD」에서 B를 고른 뒤 BC를 XY로 바꾸면
-    //   OCR을 넣어 「AXYOCRD」다(예전에는 XY까지 지워 「AOCRD」).
-    // - 고른 범위 안쪽에 끼워 넣은 글(경계가 아닌 자리): 「ABCD」에서 BC를 고른 뒤 B와 C 사이에 X를 쓰면 「ABX가상CD」다
-    //   (예전에는 범위가 BXC로 늘어 X까지 지워 「A가상D」). 경계에 끼워 넣은 글은 예전처럼 범위 밖으로 둔다.
-    const overlaps = !collapsed && (inserted
-      ? prefix > selection.start && prefix < selection.end
-      : prefix < selection.end && editEnd > selection.start);
-    if (overlaps) selection = { start: prefix + added, end: prefix + added, value: after };
-    else {
-      const start = move(selection.start, "start");
-      selection = { start, end: collapsed ? start : Math.max(start, move(selection.end, "end")), value: after };
-    }
-    if (history) return;
-    // 편집마다 직전 글과 범위를 모두 쌓는다. 브라우저가 실행 취소를 어떻게 묶는지(이어 친 삭제, 커서 이동, Delete·Backspace)는
-    // 추측하지 않는다. 브라우저가 몇 개를 한 번에 되돌려도 돌아간 글은 반드시 이 기록 가운데 하나라, 위에서 같은 글을 찾으면 된다.
-    // 상한(1,000개)을 넘으면 맨 앞(패드를 열 때의 범위)은 남기고 가장 오래된 중간 기록부터 버린다.
-    undoRanges.push({ ...previous });
-    if (undoRanges.length > 1000) undoRanges.splice(1, 1);
-    redoRanges = [];
-  }
-  function placeText(text) {
-    const spot = savedRange();
-    const length = input.value.length;
-    const start = Math.min(spot.start, length);
-    const end = Math.min(Math.max(spot.end, start), length);
-    if (typeof input.setRangeText === "function") input.setRangeText(text, start, end, "end");
-    else {
-      input.value = input.value.slice(0, start) + text + input.value.slice(end);
-      input.setSelectionRange?.(start + text.length, start + text.length);
-    }
-    // 입력 이벤트로 보내기 버튼 상태를 다시 맞춘다. 보내지는 않는다.
-    if (typeof input.dispatchEvent === "function" && typeof Event === "function") input.dispatchEvent(new Event("input", { bubbles: true }));
-    else updateSend();
-  }
-  async function read() {
-    if (!opened || reading || !strokes.length) return;
-    // 넣기를 누른 순간까지의 획만 보낸다. 다른 손가락으로 넣기를 누른 채 펜이 아직 닿아 있어도
-    // 그리던 획을 여기서 끝내, 화면의 획과 보내는 그림이 어긋나지 않게 한다. 읽는 동안에는 새 획도 받지 않는다.
-    for (const id of active.keys()) if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture?.(id);
-    active.clear();
-    // 보내는 그림은 지금 캔버스 전체(크기)로 자른다. 지금 스크롤로 가려진 띠는 자르지 않는다. 넣기 버튼까지 패드를 스크롤하면
-    // 캔버스 위쪽이 가려지는데, 그곳 잉크도 쓸 때는 보였던 것이다(쓸 때 보이지 않던 잉크는 점마다 저장한 칸이 이미 잘라 둔다).
-    // 캔버스를 줄여 칸 밖으로 나간 잉크는 지금처럼 빼고 보낸다.
-    const area = box?.width > 0 && box?.height > 0 ? { width: box.width, height: box.height } : null;
-    if (!handwritingBounds(strokes, area)) {
-      // 모든 잉크가 보이는 칸 밖에 있으면 보낼 글씨가 없다.
-      show(handwritingMessages.unreadable, true);
-      return;
-    }
-    // 패드를 닫으면 회차가 달라져 늦은 응답을 버린다. 패드를 연 계정이나 대화에서 벗어났는데 패드가 남아 있으면
-    // 그때 닫고 버린다. 그래서 인식 글자는 패드를 연 그 대화의 질문 칸에만 들어간다.
-    const ticket = session;
-    const stale = () => {
-      if (ticket !== session) return true;
-      if (owner?.account === historyAccount && owner?.conversation === activeConversation) return false;
-      closePad(false);
-      return true;
-    };
-    if (stale()) return;
-    const controller = new AbortController();
-    reading = controller;
-    let timedOut = false, message = null, text = "";
-    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, handwritingTimeoutMs);
-    show(handwritingMessages.reading); controls();
-    // 넣기 버튼이 잠기면 브라우저가 초점을 문서 밖으로 놓친다. 그 전에 취소로 옮겨 두어 Esc·취소가 계속 듣게 한다.
-    cancel.focus();
-    try {
-      const image = await handwritingImage(strokes, window.devicePixelRatio || 1, area, controller.signal);
-      if (stale()) return;
-      if (!image) message = handwritingMessages.failed;
-      else if (image.size > handwritingMaxBytes) message = handwritingMessages.tooLarge;
-      else {
-        const form = new FormData();
-        form.append("image", image, "handwriting.png");
-        form.append("lang", uiLang);
-        const response = await fetch(handwritingPath, { method: "POST", headers: { Accept: "application/json" }, body: form, signal: controller.signal });
-        if (stale()) return;
-        if (response.ok) {
-          // 본문 받기와 JSON 해석을 나눈다. 받는 도중의 실패(시간 초과로 끊음·연결 끊김)는 바깥 catch로 넘겨
-          // 시간 초과·연결 문구를 띄운다. 예전처럼 response.json()의 실패를 모두 삼키면, 상태 200을 먼저 받고 본문을
-          // 기다리다 시간 초과된 경우에도 「서버가 글씨를 처리하지 못했어요」가 떴다. 받은 본문이 JSON이 아닐 때만 서버 응답 문제다.
-          const body = await response.text();
-          if (stale()) return;
-          let payload = null;
-          try { payload = JSON.parse(body); } catch { payload = null; }
-          text = typeof payload?.text === "string" ? payload.text.trim() : "";
-          if (payload === null) message = handwritingMessages.failed;
-          else if (!text) message = handwritingMessages.unreadable;
-        } else message = handwritingMessages[handwritingStatusMessages[response.status] ?? "failed"];
-      }
-    } catch {
-      if (stale()) return;
-      message = timedOut ? handwritingMessages.timeout : handwritingMessages.offline;
-    } finally {
-      clearTimeout(timer);
-      if (reading === controller) reading = null;
-    }
-    if (stale()) return;
-    if (message) {
-      // 획은 그대로 둔다. 고쳐 쓰거나 바로 다시 넣을 수 있다.
-      show(message, true); controls();
-      const focused = document.activeElement;
-      if (focused === null || focused === document.body || pad.contains(focused)) insert.focus();
-      return;
-    }
-    placeText(text);
-    closePad(false);
-    // 패드 안 상태 줄은 패드와 함께 사라지므로, 넣었다는 안내는 늘 문서에 있는 읽기 전용 알림 줄에 남긴다.
-    say(document.querySelector("#conversation-announce"), handwritingMessages.inserted);
-    input.focus();
-  }
-  function point(event) {
-    const pressure = typeof event.pressure === "number" && event.pressure > 0 ? Math.min(1, event.pressure) : .5;
-    // 화면 좌표를 캔버스 왼쪽 위 기준 CSS 픽셀로 바꾼다.
-    return { x: event.clientX - (origin?.left || 0), y: event.clientY - (origin?.top || 0), p: pressure };
-  }
-  function dropStroke(stroke) {
-    const index = strokes.indexOf(stroke);
-    if (index >= 0) strokes.splice(index, 1);
-  }
-  canvas.addEventListener("pointerdown", event => {
-    if (!opened || event.button > 0) return;
-    const type = event.pointerType || "mouse";
-    // 읽는 동안에는 새 획을 받지 않지만, 그 사이 닿은 펜도 이번 패드에서 펜을 봤다는 기록으로 남긴다.
-    // 그래야 읽기가 실패한 뒤에도 손가락(손바닥) 입력을 계속 무시한다.
-    if (type === "pen" && reading) penSeen = true;
-    if (reading) return;
-    if (type === "pen" && !penSeen) {
-      penSeen = true;
-      for (const [id, stroke] of active) {
-        if (stroke.type !== "touch") continue;
-        active.delete(id); dropStroke(stroke);
-        if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture?.(id);
-      }
-      redraw();
-    }
-    if (type === "touch" && penSeen) return;
-    event.preventDefault?.();
-    // 오류 문구는 여기서 지우지 않는다. 지우면 상태 줄이 사라져 패드 높이가 줄고 캔버스가 화면에서 움직이는데,
-    // 그 뒤에 잰 위치로 이미 누른 점을 바꾸면 첫 점이 엉뚱한 자리(위로 20px 밀린 y=−15 등)에 찍힌다.
-    // 문구는 펜을 뗀 뒤(pointerup) 지운다. 그러면 긋는 동안에는 캔버스가 움직이지 않는다.
-    // 좁은 화면 시트는 안에서 스크롤될 수 있어, 획을 시작할 때마다 캔버스의 화면 위치를 다시 잰다.
-    const rect = canvas.getBoundingClientRect?.();
-    if (rect) { origin = { left: rect.left, top: rect.top }; box = rect; if (measureArea()) redraw(); }
-    if (context && inkColor() !== ink) redraw();
-    canvas.setPointerCapture?.(event.pointerId);
-    const first = point(event);
-    // last는 잘라 내기 전의 마지막 포인터 자리다. 다음 선분을 칸 경계에서 자를 때 쓴다.
-    // 점마다 clip에 그 점을 찍을 때 보이던 칸을 적는다. 화면에 그릴 때와 보낼 그림을 만들 때 이 칸으로 자른다.
-    first.clip = visibleArea();
-    // lastArea·lastInside는 앞 포인터 자리를 잴 때의 칸과, 그 자리가 그 칸 안이었는지다(pointermove 참고).
-    // lastClient는 마지막 신호의 화면 좌표다. 펜을 뗀 자리가 화면에서 그대로인지 가를 때 쓴다(extend 참고).
-    const stroke = { type, points: [first], last: first, broken: false, lastArea: first.clip, lastInside: handwritingInside(first, first.clip),
-      lastClient: { x: event.clientX, y: event.clientY } };
-    first.w = handwritingWidth(stroke, first);
-    strokes.push(stroke); active.set(event.pointerId, stroke);
-    if (context) { paint(); drawHandwritingStroke(context, stroke); }
-    controls();
-  });
-  canvas.addEventListener("pointermove", event => {
-    const stroke = active.get(event.pointerId);
-    if (!stroke) return;
-    event.preventDefault?.();
-    const coalesced = typeof event.getCoalescedEvents === "function" ? event.getCoalescedEvents() : [];
-    extend(stroke, coalesced?.length ? coalesced : [event]);
-  });
-  // 포인터 신호(이동·떼기)의 좌표를 획에 잇는다. release는 펜을 뗀 신호다. 펜은 뗄 때 압력이 0으로 오므로
-  // 그 신호에는 앞 신호의 압력을 그대로 써 끝 굵기가 바뀌지 않게 한다.
-  function extend(stroke, samples, release = false) {
-    // 획을 긋는 동안 휠·스크롤로 패드가 움직일 수 있어, 신호마다 캔버스의 화면 위치를 다시 잰다.
-    const rect = canvas.getBoundingClientRect?.();
-    if (rect) { origin = { left: rect.left, top: rect.top }; box = rect; if (measureArea()) redraw(); }
-    const from = stroke.points.length;
-    // 선분마다 쓰는 순간의 보이는 칸 경계(굵기 절반만큼 넓힌 상자)에서 잘라 그 안의 조각만 저장한다.
-    // 칸 밖으로 나간 부분은 기록하지 않으므로, 나중에 칸이 넓어져도 처음 잘린 잉크가 되살아나거나 서버로 가지 않는다.
-    // 칸 밖에 나갔다 다시 들어오면 들어온 자리를 gap 점으로 넣어 앞 조각과 잇지 않는다.
-    const area = visibleArea();
-    for (const each of samples) {
-      // 신호의 화면 좌표가 마지막 신호와 같으면 펜은 화면에서 움직이지 않은 것이다(압력만 바뀐 신호).
-      // 그 사이 패드가 스크롤돼 캔버스만 움직였어도 새 캔버스 좌표로 선을 긋지 않고, 마지막 획 좌표에서 굵기만 갱신한다.
-      // 떼기 신호라면 더할 것이 없다. 캔버스 좌표로 비교하면 움직이지 않은 펜에 가짜 선이 붙는다(이동·떼기 모두 같은 규칙).
-      const still = stroke.lastClient && each.clientX === stroke.lastClient.x && each.clientY === stroke.lastClient.y;
-      if (still && release) continue;
-      if (still) {
-        // 압력만 바뀐 신호는 선분 처리(자르기·칸 비교)를 타지 않는다. 새 위치를 만들지 않고, 이미 기록한 마지막 잉크의 굵기만 갱신한다.
-        // 선분 처리를 타면 칸 밖이던 옛 포인터 자리(600 칸의 x=700)를 넓힌 칸 기준으로 다시 해석해, 압력 변화만으로 새 점이 생겼다.
-        // 마지막 잉크의 중심이 그릴 때의 칸 안에 있을 때만 굵기를 갱신하고, 새 점도 같은 칸으로 자른다.
-        // 칸 밖에서는 압력만 기억해 다음 이동에 쓴다.
-        const p = typeof each.pressure === "number" && each.pressure > 0 ? Math.min(1, each.pressure) : stroke.last.p;
-        stroke.last = { ...stroke.last, p };
-        const tail = stroke.points[stroke.points.length - 1];
-        if (!stroke.broken && tail && tail.x === stroke.last.x && tail.y === stroke.last.y) {
-          const clip = handwritingClipOf(stroke, tail);
-          if (!handwritingInside(tail, clip)) continue;
-          const w = Math.max(handwritingDrawnWidth(stroke, tail), handwritingWidth(stroke, stroke.last));
-          stroke.points.push({ x: tail.x, y: tail.y, p, w, clip });
-        }
-        continue;
-      }
-      stroke.lastClient = { x: each.clientX, y: each.clientY };
-      const next = point(each);
-      if (release) next.p = stroke.last.p;
-      // 자르기 전 선분(앞 포인터 자리 → 새 자리)의 굵기를 한 번 정해, 잘라 낸 조각의 모든 점에 w로 적는다.
-      // 자른 점에 새 압력만 붙여 굵기를 다시 계산하면, 세게 누르다 약하게 경계 밖으로 이어 간 선이 가늘어져 칸 안 잉크가 사라진다.
-      const w = handwritingDrawnWidth(stroke, next, stroke.last);
-      // 이 선분을 자를 칸. 보통은 지금 칸이다. 앞 포인터 자리가 그때 칸 밖이었고 그 사이 칸이 바뀌었으면(넓힘·줄임·패드 스크롤),
-      // 이 선분은 옛 칸과 지금 칸이 겹치는 곳에서만 그린다. 그 자리에서 출발한 선이 새로 드러난 영역(600→750의 600~750)에
-      // 나타나지 않고, 겹치는 곳으로 돌아온 부분과 끝 점은 남는다. 앞 자리가 칸 안이었으면(599.9 등) 지금 칸 전체를 쓴다.
-      // 칸이 바뀌었는지는 값으로 비교한다(600→400→600은 바뀌지 않음).
-      const same = (a, b) => (a?.width ?? null) === (b?.width ?? null) && (a?.height ?? null) === (b?.height ?? null) && handwritingTop(a) === handwritingTop(b);
-      const bridge = !stroke.lastInside && !same(stroke.lastArea, area) ? handwritingClipMeet(stroke.lastArea, area) : area;
-      const piece = bridge ? clipHandwritingSegment(stroke.last, next, bridge, w / 2) : [stroke.last, next];
-      stroke.last = next; stroke.lastArea = area; stroke.lastInside = handwritingInside(next, area);
-      // 칸이 바뀐 직후 선분(bridge가 지금 칸과 다를 때)은 겹치는 칸으로만 그리므로, 끝 점이 지금 칸에서 보여도 그 점의 잉크가
-      // 겹치는 칸 밖이면 잘린다. 그래서 이런 선분 끝에는 좌표를 따지지 않고 늘 지금 칸으로 끝 점을 새로 찍어 다시 시작한다.
-      // "선이 끝 점에 닿았나·앞 점과 좌표가 같나"로 가르면, 그리는 칸과 따지는 칸이 달라 새 칸의 첫 점이 되풀이해 빠졌다.
-      // 이미 같은 자리에 선 끝이 있어도 같은 잉크 위에 한 번 더 찍을 뿐이라 모양이 바뀌지 않는다.
-      const restart = () => {
-        if (bridge === area) return false;
-        const own = handwritingWidth(stroke, next);
-        if (!handwritingInkVisible(next, next, own / 2, area)) return false;
-        stroke.points.push({ x: next.x, y: next.y, p: next.p, w: own, clip: area, gap: true });
-        stroke.broken = false;
-        return true;
-      };
-      if (!piece) { if (!restart()) stroke.broken = true; continue; }
-      const [enter, leave] = piece;
-      const tail = stroke.points[stroke.points.length - 1];
-      const add = (at, clip, gap = false) => stroke.points.push({ x: at.x, y: at.y, p: next.p, w, clip, ...(gap ? { gap } : {}) });
-      // 선분은 끝 점(leave)의 칸으로 그린다. 긋는 도중 칸이 넓어져도 이미 저장한 점과 선분은 옛 칸 그대로라
-      // 떼기 전에 넓혀도 잘린 잉크가 되살아나지 않고, 넓힌 뒤 새로 그은 선분은 경계 근처에서도 새 칸에서 온전히 보인다.
-      if (stroke.broken || enter.x !== tail.x || enter.y !== tail.y) add(enter, bridge, true);
-      stroke.broken = false;
-      add(leave, bridge);
-      restart();
-    }
-    if (context && stroke.points.length > from) { paint(); drawHandwritingStroke(context, stroke, from); }
-  }
-  function finishPointer(event) {
-    const stroke = active.get(event.pointerId);
-    if (!stroke) return;
-    // 떼기(pointerup) 좌표까지 선을 잇는다. 포인터 잡기 해제는 떼기 뒤에도 오므로 좌표를 더하지 않는다.
-    if (event.type === "pointerup" && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
-      extend(stroke, [event], true);
-    }
-    if (!active.delete(event.pointerId)) return;
-    // 브라우저가 입력을 취소하면 쓰다 만 획을 버리고 다시 그린다.
-    if (event.type === "pointercancel") {
-      dropStroke(stroke);
-      redraw();
-      controls();
-    }
-    // 마지막 획이 끝나면 오류를 지운다. 다른 손가락이 긋는 동안에는 캔버스 위치를 유지한다.
-    if (!active.size && !reading && status.classList?.contains("is-error")) show("");
-  }
-  for (const name of ["pointerup", "lostpointercapture", "pointercancel"]) canvas.addEventListener(name, finishPointer);
-  undo.addEventListener("click", () => {
-    if (reading || !strokes.length) return;
-    const last = strokes.pop();
-    for (const [id, stroke] of active) if (stroke === last) active.delete(id);
-    if (!active.size) show("");
-    redraw(); controls();
-    if (!strokes.length) canvas.focus();
-  });
-  clear.addEventListener("click", () => {
-    if (reading || !strokes.length) return;
-    strokes = []; active.clear();
-    show(""); redraw(); controls();
-    canvas.focus();
-  });
-  cancel.addEventListener("click", () => closePad(true));
-  insert.addEventListener("click", () => { void read(); });
-  // Tab은 가로채지 않는다. 펜 버튼을 누르면 초점이 캔버스로 옮겨 가므로 펜 버튼 → 캔버스 → 되돌리기 → 지우기 → 취소 → 넣기가 되고,
-  // 넣기 다음은 문서 순서대로 테크모로 나간다. 펜 버튼에서 누른 Tab은 원래대로 질문 칸·답변 모드·보내기로 간다.
-  // Tab을 이어 붙이면 입력 줄을 건너뛰거나 입력 줄과 패드 사이를 맴돌게 되어 둘 다 막혔다.
-  pad.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
-    event.preventDefault?.(); event.stopPropagation?.();
-    closePad(true);
-  });
-  // 초점이 패드 밖(질문 칸 등)에 있어도 열린 동안 Esc는 패드를 닫고 읽던 요청을 끊는다.
-  // 선택 메뉴처럼 Esc를 먼저 처리하고 전파를 멈춘 곳은 건드리지 않는다.
-  document.addEventListener?.("keydown", event => {
-    if (!opened || event.key !== "Escape" || event.defaultPrevented) return;
-    event.preventDefault?.();
-    closePad(true);
-  });
-  button.addEventListener("click", openPad);
-  // 넓은 화면의 패드는 화면에 고정돼 있어, 문서나 안쪽 칸이 스크롤되면 입력 줄 바로 위로 다시 옮긴다.
-  // 캡처 단계로 들어 안쪽 칸의 스크롤도 받는다. 좁은 화면 시트는 CSS가 화면 아래에 두므로 좌표 변수가 쓰이지 않는다.
-  // 패드 안쪽이 스크롤돼도 이 신호가 오지만, 입력 줄 자리가 그대로라 relayout이 아무것도 하지 않는다.
-  document.addEventListener?.("scroll", () => relayout(), { capture: true, passive: true });
-  // 질문 칸에 입력이 들어오기 직전의 선택 범위를 적어 둔다. 질문 칸 자체에는 처리기를 달지 않고(Scribble 보존 조건)
-  // 문서의 캡처 단계에서 받는다. 막거나 바꾸지 않고 읽기만 한다.
-  document.addEventListener?.("beforeinput", event => {
-    if (!opened || event?.target !== input) return;
-    const start = Number.isInteger(input.selectionStart) ? input.selectionStart : input.value.length;
-    const end = Number.isInteger(input.selectionEnd) ? input.selectionEnd : start;
-    pendingEdit = { start, end: Math.max(start, end), value: input.value };
-  }, { capture: true });
-  // 질문 칸을 늘리거나 판 폭이 바뀌는 등 입력 줄·캔버스 크기만 바뀌면 scroll·resize 신호가 없다.
-  // 두 크기를 지켜보다가 자리를 다시 재고 캔버스 그리기 버퍼(보이는 크기 × 기기 화소 비율)도 새로 맞춘다.
-  // 버퍼를 그대로 두면 포인터 위치와 그려지는 획, 보내는 그림의 자르기 범위가 옛 폭에 머문다.
-  // 입력 줄 크기는 그대로인 채 자리만 바뀌는 경우(질문 폼 안 다른 줄이 생기거나 사라질 때)도 있어 질문 폼 전체 크기도 지켜본다.
-  const composerRow = document.querySelector(".composer-row");
-  // 질문 폼은 맨 위에서 찾아 둔 composer를 그대로 쓴다. 다시 찾지 않는다.
-  // 크기 감시(ResizeObserver)는 지켜보기 시작할 때와 패드를 보일 때 크기가 그대로여도 첫 알림을 보낸다.
-  // 그 알림을 "연 뒤 자리가 바뀜"으로 처리하면 스크롤·크기 변화 없이 패드가 줄 아래로 옮겨 가므로,
-  // 입력 줄의 자리·크기나 캔버스 크기가 마지막으로 잰 값과 달라졌을 때만 다시 잰다.
-  if (typeof ResizeObserver === "function") {
-    for (const node of [composerRow, composer, canvas]) {
-      if (node) new ResizeObserver(() => relayout()).observe(node);
-    }
-  }
-  refreshHandwritingPad.run = () => relayout();
-  // 자리만 다시 잰다. 캔버스 크기는 그대로라 그리기 버퍼는 건드리지 않는다(질문 칸에 글을 쓸 때마다 불린다).
-  placeHandwritingPad.run = () => relayout();
-  closeHandwritingPad.run = closePad;
-  redrawHandwritingPad.run = () => { if (opened) redraw(); };
-  noteHandwritingEdit.run = noteEdit;
-}
-// 질문 칸의 input 처리기가 불러, 패드가 열린 동안 고친 구간을 따라 넣을 자리를 옮긴다.
-function noteHandwritingEdit(inputType) {
-  noteHandwritingEdit.run?.(inputType);
-}
-// 테마가 바뀌면 applyTheme이 불러 열린 패드의 잉크를 새 글자색으로 다시 그린다.
-function redrawHandwritingPad() {
-  redrawHandwritingPad.run?.();
-}
-// 창 크기 신호는 테크모 resize 처리기 하나가 받아 이 함수를 부른다. 처리기를 따로 늘리지 않는다.
-// 두 함수는 초기화 순서와 상관없이 부를 수 있게 함수 속성에 실제 동작을 단다.
-function refreshHandwritingPad() {
-  refreshHandwritingPad.run?.();
-}
-function placeHandwritingPad() {
-  placeHandwritingPad.run?.();
-}
-// 서랍을 열거나 첫 화면·채팅 화면을 오가면 입력 줄 자리가 바뀌므로 패드를 닫는다(초점은 옮기지 않는다).
-function closeHandwritingPad(restore = false) {
-  closeHandwritingPad.run?.(restore);
-}
-setupHandwriting();
 
 // 좌표는 버튼 테두리의 왼쪽 위를 기준으로 한다. 저장할 때만 화면 크기로 나눈다.
 function techmoClampPosition(position, viewport, size) {
@@ -5547,8 +4815,6 @@ window.addEventListener?.("resize", () => {
   techmoBubble();
   // ResizeObserver가 없는 브라우저에서도 퀵링크 캐러셀 버튼 상태를 다시 잰다.
   if (typeof measureQuickLinks === "function") measureQuickLinks();
-  // 열린 필기 패드는 입력 줄 자리와 캔버스 화소를 다시 잰다(#134).
-  if (typeof refreshHandwritingPad === "function") refreshHandwritingPad();
 });
 try {
   const saved = historyStorage()?.getItem(techmoPositionKey);
@@ -5563,8 +4829,8 @@ try {
 // 펫은 스프라이트 시트를 배경으로 그리는데 배경 그림은 로드 신호를 주지 않아, 같은 주소의 그림을 버튼 안에 두고 그 신호를 본다.
 // complete와 naturalWidth를 함께 보므로 이 스크립트가 로드·실패 신호보다 늦게 실행돼도 결과가 같다.
 // 파일이 없거나(404) 깨졌으면 자리를 숨긴 채 두고, 다른 그림으로 바꾸지 않는다.
-// 두 제목 그림은 한국어와 영어 두 벌이다(#122). 영어 주소는 그림의 data-lettering-en 속성에 있고,
-// 서버가 준비된 그림에만 내용 지문을 붙여 둔다. lettering이 영어 그림으로 바꾸는 일을 맡는다.
+// 제목 그림은 한국어·영어(#122)·중국어(2026-12-22) 세 벌이다. 영어·중국어 주소는 그림의 data-lettering-en·data-lettering-zh 속성에 있고,
+// 서버가 준비된 그림에만 내용 지문을 붙여 둔다. lettering이 그 언어 그림으로 바꾸는 일을 맡는다.
 // 글씨 그림 둘레의 여백(px). api/scripts/prepare_brand_assets.py의 TITLE_MARGIN과 같은 값이어야 한다(테스트가 두 값을 견준다).
 const letteringMargin = 16;
 for (const slot of document.querySelectorAll?.("[data-brand-slot]") ?? []) {
@@ -5601,8 +4867,8 @@ for (const slot of document.querySelectorAll?.("[data-brand-slot]") ?? []) {
 // 받는 중이거나 404·깨짐이면 ready()가 거짓이라 자리를 숨기고, 바로 뒤의 번역한 글자 제목이 보인다.
 // 언어를 빠르게 바꾸면 요청 번호가 앞서 나가므로 늦게 도착한 이전 언어 그림은 버린다.
 function letteringSwitcher(image) {
-  // 그림이 있는 언어는 영어뿐이다. 중국어는 글꼴 지문을 고정하기 전이라 속성이 있어도 늘 글자 제목이다.
-  const letteringLangs = ["en"];
+  // 그림이 있는 언어는 영어와 중국어다. 중국어 그림은 글꼴 ZCOOL KuaiLe의 지문을 고정한 뒤 더했다(2026-12-22).
+  const letteringLangs = ["en", "zh"];
   const read = name => typeof image.getAttribute === "function" ? image.getAttribute(name) : null;
   const original = { src: read("src"), alt: read("alt") };
   let shownTicket = null, wanted = "ko", request = 0;
@@ -5848,6 +5114,11 @@ const studentRestore = restoreStudent();
 const calendarScope = { year: 2027, semester: 1 };
 let translateCalendar;
 onLangChange(() => translateCalendar?.());
+// 같은 일정을 화면 언어로 다시 받았을 때 대상·출처 글만 바꿔 끼우는 함수(#116). 열린 달력이 정한다.
+let relabelCalendar;
+// 열린 학사 일정·캠퍼스 안내 패널은 화면 언어를 바꾸면 같은 주소를 그 언어로 다시 받는다(#116). loadFeaturePanel이 정한다.
+let relabelPanel = null;
+onLangChange(() => { void relabelPanel?.(); });
 
 function panelTodayInKorea() {
   return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -5875,11 +5146,12 @@ function panelSources(sources, onLink) {
 const calendarDayMs = 86_400_000;
 const calendarMonthNames = "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월";
 const calendarOfficialSourceUrl = "https://www.kumoh.ac.kr/ko/schedule_reg.do";
+// 서버는 대상 글을 화면 언어로 준다(#116). 영어·중국어 대상 글에서도 같은 분류가 나오도록 그 말을 함께 찾는다.
 const calendarKinds = [
-  ["enroll", /수강\s*신청/],
-  ["exam", /시험/],
-  ["holiday", /휴일/],
-  ["register", /등록/],
+  ["enroll", /수강\s*신청|course registration|选课/i],
+  ["exam", /시험|exam|考试/i],
+  ["holiday", /휴일|holiday|假日/i],
+  ["register", /등록|registration|注册/i],
 ];
 
 function calendarEventKind(event) {
@@ -5925,8 +5197,9 @@ function renderCalendar(content, result, current) {
   if (!Array.isArray(result?.events) || result.events.some(event => !event || typeof event.audience !== "string" ||
     !isPanelDate(event.starts_on) || !isPanelDate(event.ends_on) || event.ends_on < event.starts_on)) throw new Error("format");
   const today = panelTodayInKorea();
-  const events = result.events.map(event => ({
-    ...event, start: +calendarDate(event.starts_on), end: +calendarDate(event.ends_on),
+  // index는 받은 순서다. 다른 언어로 다시 받은 응답에서 같은 일정을 찾을 때 쓴다.
+  const events = result.events.map((event, index) => ({
+    ...event, index, start: +calendarDate(event.starts_on), end: +calendarDate(event.ends_on),
     kind: calendarEventKind(event),
   })).sort((a, b) => a.start - b.start);
   const remaining = events.filter(event => event.ends_on >= today);
@@ -6134,6 +5407,18 @@ function renderCalendar(content, result, current) {
     body.replaceChildren(weekdays, grid);
   }
 
+  // 다른 언어로 다시 받은 응답은 대상·출처 글만 가져온다. 날짜·순서·분류는 처음 받은 그대로이고,
+  // 일정 수나 날짜가 다르면 다른 응답으로 보고 버린다. 바꿔 끼운 뒤 언어를 바꿀 때와 같이 다시 그린다.
+  relabelCalendar = fresh => {
+    const list = fresh?.events;
+    if (!current() || !Array.isArray(list) || list.length !== events.length) return false;
+    const same = event => typeof list[event.index]?.audience === "string" &&
+      list[event.index].starts_on === event.starts_on && list[event.index].ends_on === event.ends_on;
+    if (!events.every(same)) return false;
+    for (const event of events) Object.assign(event, { audience: list[event.index].audience, sources: list[event.index].sources });
+    translateCalendar();
+    return true;
+  };
   translateCalendar = () => {
     if (!current()) return;
     const active = document.activeElement;
@@ -6156,34 +5441,61 @@ function renderCalendar(content, result, current) {
   draw();
   return remaining.length;
 }
+function campusPlaces(result) {
+  return Array.isArray(result?.places) && !result.places.some(place => !place ||
+    ["id", "name", "purpose", "location"].some(key => typeof place[key] !== "string"));
+}
+let relabelCampus;
 function renderCampus(content, result) {
-  if (!Array.isArray(result?.places) || result.places.some(place => !place ||
-    ["id", "name", "purpose", "location"].some(key => typeof place[key] !== "string"))) throw new Error("format");
-  const places = result.places;
+  if (!campusPlaces(result)) throw new Error("format");
+  let places = result.places;
+  // 지금 보이는 것: 목록이면 null, 상세면 그 장소의 id. 목록 단추가 가리키는 장소는 따로 적어 둔다.
+  let shown = null;
+  const buttonPlace = new WeakMap();
+  let detailParts = null;
   const list = selected => {
+    shown = null;
+    detailParts = null;
     content.replaceChildren();
-    if (!places.length) content.append(element("p", "hint", "보여 드릴 장소가 없어요."));
+    if (!places.length) content.append(element("p", "hint", t("보여 드릴 장소가 없어요.")));
     for (const place of places) {
       const button = element("button", "panel-action", `${place.name} · ${place.purpose}`);
       button.type = "button";
       button.addEventListener("click", () => detail(place.id));
+      buttonPlace.set(button, place.id);
       content.append(button);
       if (selected === place.id) button.focus();
     }
   };
-  const detail = id => {
+  // focus가 "title"이면 제목에, "back"이면 목록으로 단추에 초점을 준다. 다시 그릴 때만 다른 값을 넘긴다.
+  const detail = (id, focus = "title") => {
     const place = places.find(item => item.id === id);
+    shown = id;
     const title = element("h5", null, place.name);
     title.tabIndex = -1;
-    content.replaceChildren(title, element("p", null, place.purpose), element("p", null, `위치 · ${place.location}`));
+    content.replaceChildren(title, element("p", null, place.purpose), element("p", null, `${t("위치")} · ${place.location}`));
     for (const [key, label] of [["map_number", "지도 번호"], ["hours", "운영 시간"], ["audience", "이용 대상"], ["cost", "비용"], ["directions", "찾아가는 길"], ["valid_period", "적용 기간"]]) {
-      if (typeof place[key] === "string" && place[key].trim()) content.append(element("p", null, `${label} · ${place[key]}`));
+      if (typeof place[key] === "string" && place[key].trim()) content.append(element("p", null, `${t(label)} · ${place[key]}`));
     }
-    const back = element("button", "panel-action", "목록으로");
+    const back = element("button", "panel-action", t("목록으로"));
     back.type = "button";
     back.addEventListener("click", () => list(id));
     content.append(panelSources(place.sources), back);
-    title.focus();
+    detailParts = { title, back };
+    if (focus === "title") title.focus();
+    else if (focus === "back") back.focus();
+  };
+  // 화면 언어로 다시 받은 목록으로 글만 바꿔 다시 그린다(#116). 열려 있던 상세는 그대로 열어 두고,
+  // 초점은 같은 자리(목록의 같은 장소 단추, 상세의 제목이나 목록으로 단추)에 있을 때만 새 요소로 옮긴다.
+  relabelCampus = fresh => {
+    if (!campusPlaces(fresh)) return false;
+    const active = document.activeElement;
+    places = fresh.places;
+    if (shown !== null && places.some(place => place.id === shown)) {
+      const focus = active === detailParts?.title ? "title" : active === detailParts?.back ? "back" : null;
+      detail(shown, focus);
+    } else list(active ? buttonPlace.get(active) ?? null : null);
+    return true;
   };
   list();
   return places.length;
@@ -6201,7 +5513,8 @@ async function loadFeaturePanel(panel, change) {
   await whileBusy("안내를 찾는 중…", async () => {
     const calendar = panel.dataset.panel === "calendar";
     const path = calendar ? `/api/v1/academic-calendar/${calendarScope.year}/${calendarScope.semester}` : "/api/v1/campus-guide";
-    const response = await requestJson(path, { method: "GET", signal: AbortSignal.timeout(30_000) }, "서버가 안내를 불러오지 못했어요.");
+    let shownLang = uiLang;
+    const response = await requestJson(withLang(path, shownLang), { method: "GET", signal: AbortSignal.timeout(30_000) }, "서버가 안내를 불러오지 못했어요.");
     if (!current()) return;
     if (response.failure) {
       content.replaceChildren(failureBox(response.failure, retry));
@@ -6212,6 +5525,19 @@ async function loadFeaturePanel(panel, change) {
       const count = calendar ? renderCalendar(content, response.result, current) : renderCampus(content, response.result);
       if (count) celebrate();
       else showAssistant("hold");
+      // 화면 언어를 바꾸면 같은 주소를 그 언어로 다시 받는다. 잠금·테크모 상태·안내 문구는 건드리지 않고,
+      // 받지 못하거나 받는 사이 언어를 또 바꿨으면 앞서 그린 글을 그대로 둔다.
+      const relabel = calendar ? relabelCalendar : relabelCampus;
+      relabelPanel = async () => {
+        const lang = uiLang;
+        if (!current() || lang === shownLang) return;
+        const fresh = await requestJson(withLang(path, lang), { method: "GET", signal: AbortSignal.timeout(30_000) }, "");
+        if (fresh.failure !== undefined || !current() || uiLang !== lang) return;
+        // 꼴이 어긋난 응답은 바꿔 끼우지 않는다(false). 그때는 다음 언어 변경에서 다시 받는다.
+        try { if (relabel(fresh.result)) shownLang = lang; } catch { /* 앞서 그린 글을 그대로 둔다. */ }
+      };
+      // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
+      if (uiLang !== shownLang) void relabelPanel();
     } catch {
       content.replaceChildren(failureBox("서버 안내의 형식이 맞지 않아요.", retry));
       showAssistant("error");
@@ -6322,6 +5648,8 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
     const photoStates = photos.map(() => "pending");
     const skippedPending = new Set();
     let shownPhoto = null;
+    // 사진 이름 자막도 화면 언어를 따른다(#116). 멈춘 배경은 다시 그리지 않으므로 언어를 바꿀 때 바로 바꾼다.
+    onLangChange(() => { if (label && shownPhoto !== null) label.textContent = t(photos[shownPhoto][1]); });
     const allIndices = photos.map((_, index) => index);
     // 지금 테마에 맞는 사진 종류. 테마 값이 light·dark가 아니면(테마를 정하기 전) 종류를 가리지 않고 네 장을 모두 돈다.
     const themeKind = () => ({ light: "day", dark: "night" })[document.documentElement?.getAttribute?.("data-theme")] ?? null;
@@ -6483,7 +5811,7 @@ void main(){ vec2 uv=v; vec2 off=vec2(0.0); float light=0.0;
       gl.drawArrays(gl.TRIANGLES,0,6);
       const shownIndex = mix > 0.5 ? fadingPhoto : currentPhoto;
       shownPhoto = shownIndex;
-      if (label) label.textContent = photos[shownIndex][1];
+      if (label) label.textContent = t(photos[shownIndex][1]);
       for (const { index, step } of progressSteps) step.setAttribute("data-current", String(index === shownIndex));
       if (caption) caption.hidden = false;
       canvas.hidden=false;

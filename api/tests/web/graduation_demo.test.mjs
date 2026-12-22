@@ -131,7 +131,8 @@ function text(node) {
 const d02Student = { id: "demo-d02", label: "가상 학생 D02", scenario: "졸업 요건에 가까움", is_fictional: true };
 
 // student는 로그인 요청에 서버가 돌려주는 가상 학생이다. login을 주면 로그인 요청의 응답을 그 함수가 대신 만든다.
-function loadChat(fetch, language = "ko", { student = d02Student, login } = {}) {
+// labels를 주면 학생 목록과 로그인 응답의 이름표를 주소의 ?lang= 값(없으면 ko)에 맞춰 그 표에서 고른다.
+function loadChat(fetch, language = "ko", { student = d02Student, login, labels } = {}) {
   const elements = new Map();
   // 첫 화면의 졸업 체크 카드와 비교과 추천 카드. 시작 버튼만 있던 패널은 없어졌고, 카드를 누르면 바로 졸업 체크를 부른다.
   // 두 카드는 같은 요청을 보낸다(추천 프로그램은 졸업 체크 결과 아래에 나온다).
@@ -146,9 +147,10 @@ function loadChat(fetch, language = "ko", { student = d02Student, login } = {}) 
     node.dataset = { demoAccount: number };
     return node;
   });
-  // 대화 기록을 읽은 저장 열쇠와 로그인 요청의 본문을 적어 둔다.
+  // 대화 기록을 읽은 저장 열쇠와 로그인 요청의 본문, 학생 목록·로그인 요청의 주소를 적어 둔다.
   const historyReads = [];
   const logins = [];
+  const studentPaths = [];
   const context = {
     document: {
       addEventListener() {},
@@ -178,11 +180,17 @@ function loadChat(fetch, language = "ko", { student = d02Student, login } = {}) 
     URL,
     AbortSignal: { timeout: () => undefined },
     fetch: (path, options) => {
-      if (path === "/api/v1/demo-login") {
+      // 영어·중국어 화면은 주소 끝에 ?lang=을 붙인다(#116). 가짜 서버는 붙은 언어와 상관없이 같은 가상 학생으로 답한다.
+      const [bare, lang = "ko"] = path.split("?lang=");
+      const named = labels ? { ...student, label: labels[lang] } : student;
+      if (bare === "/api/v1/demo-login") {
+        studentPaths.push(path);
         logins.push(JSON.parse(options.body));
-        return login ? login() : Promise.resolve({ ok: true, status: 200, json: async () => ({ student }) });
+        return login ? login() : Promise.resolve({ ok: true, status: 200, json: async () => ({ student: named }) });
       }
-      return path === "/api/v1/demo-students" ? Promise.resolve({ ok: true, json: async () => ({ students: [student] }) }) : fetch(path, options);
+      if (bare !== "/api/v1/demo-students") return fetch(path, options);
+      studentPaths.push(path);
+      return Promise.resolve({ ok: true, json: async () => ({ students: [named] }) });
     },
   };
   runInNewContext(script, context, { filename: "chat.js" });
@@ -200,12 +208,16 @@ function loadChat(fetch, language = "ko", { student = d02Student, login } = {}) 
     accounts,
     historyReads,
     logins,
+    studentPaths,
+    greeting: elements.get("#main-greeting"),
     reset: elements.get("#reset"),
     composer: elements.get("#composer"),
     input: elements.get("#question"),
     status: elements.get("#status"),
     // chat.js가 만든 함수와 표를 같은 실행 환경에서 불러 본다.
     run: code => runInNewContext(code, context),
+    // 언어 메뉴에서 고른 것처럼 화면 언어를 바꾼다. 언어를 따르는 함수들이 차례로 불린다.
+    language: lang => runInNewContext(`applyLang(${JSON.stringify(lang)})`, context),
   };
   page.transcript.append(page.empty);
   return page;
@@ -938,6 +950,7 @@ for (const [language, expected] of Object.entries({
     portal: "BISKIT 열기 (교내 비교과 시스템, 새 탭에서 열림)",
     newTab: title => ` (${title}, 새 탭에서 열림)`,
     empty: "지금 신청할 수 있는 프로그램을 확인하지 못했어요",
+    lang: "",
   },
   "en-US": {
     heading: "My BISKIT 480/500 pts · 20 pts short",
@@ -957,6 +970,7 @@ for (const [language, expected] of Object.entries({
     portal: "Open BISKIT (campus extracurricular system, opens in a new tab)",
     newTab: title => ` (${title}, opens in a new tab)`,
     empty: "We couldn't find programs open for application right now",
+    lang: "&lang=en",
   },
   "zh-CN": {
     heading: "我的 BISKIT 480/500分 · 差20分",
@@ -976,6 +990,7 @@ for (const [language, expected] of Object.entries({
     portal: "打开 BISKIT（校内课外活动系统，在新标签页打开）",
     newTab: title => `（${title}，在新标签页打开）`,
     empty: "暂未找到可报名的项目",
+    lang: "&lang=zh",
   },
 })) {
   test(`BISKIT 추천 카드의 ${language} 문구와 서버 원문을 함께 표시한다`, async () => {
@@ -1011,7 +1026,8 @@ for (const [language, expected] of Object.entries({
 
     const biskit = readBiskit(page);
     const [first, invalid, missing] = biskit.cards;
-    assert.deepEqual(requests, [["/api/v1/graduation-demo?student_id=demo-d02", "GET"]]);
+    // 영어·중국어 화면은 결과를 그 언어로 받는다(#116). 한국어 주소는 전과 같다.
+    assert.deepEqual(requests, [[`/api/v1/graduation-demo?student_id=demo-d02${expected.lang}`, "GET"]]);
     assert.equal(biskit.heading, expected.heading);
     assert.equal(biskit.listed, `${expected.listed} · ${expected.official}`);
     assert.equal(text(biskit.portal[0]), expected.portal);
@@ -2047,4 +2063,188 @@ test("시연 계정 여섯 개의 설명 글은 영어·중국어 사전에 모�
       assert.equal(korean.run(`t(${source})`), label);
     }
   }
+});
+
+// ── 화면 언어(#116) ────────────────────────────────────────────────────────────────────────
+// 영어·중국어 화면은 학생 목록·로그인·졸업 체크를 ?lang=으로 받는다. 서버가 그 언어로 쓴 글을 흉내 내려고
+// 가상 응답의 한글 글을 모두 「Fictional N」으로 바꾸고, 점수는 서버처럼 480 pts · 480分으로 적는다.
+const hangul = /[\uac00-\ud7a3]/;
+function latinOnly(value, lang, names = new Map()) {
+  if (typeof value === "string") {
+    const points = /^(\d+)점$/.exec(value);
+    if (points) return lang === "zh" ? `${points[1]}分` : `${points[1]} pts`;
+    if (!hangul.test(value)) return value;
+    if (!names.has(value)) names.set(value, `Fictional ${names.size + 1}`);
+    return names.get(value);
+  }
+  if (Array.isArray(value)) return value.map(item => latinOnly(item, lang, names));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, latinOnly(item, lang, names)]));
+  }
+  return value;
+}
+
+// 말풍선 안에서 사람이 보거나 화면 낭독기가 읽는 글: 글자, aria-label, title.
+function shownWords(node) {
+  if (typeof node === "string") return [node];
+  return [node.textContent, node.attributes.get("aria-label"), node.attributes.get("title"), node.title,
+    ...node.children.flatMap(shownWords)].filter(word => typeof word === "string" && word);
+}
+
+const translatedLabels = { ko: "가상 학생 D05", en: "Fictional student D05", zh: "虚拟学生 D05" };
+
+for (const [language, lang] of [["en-US", "en"], ["zh-CN", "zh"]]) {
+  test(`${language} 화면은 학생 목록·로그인·졸업 체크를 그 언어로 받고, 과목별 진단과 추천 카드까지 한글 없이 그린다`, async () => {
+    const payload = latinOnly({
+      ...diagnosed(courseExample),
+      items: d02Items,
+      biskit_recommendations: recommending(d02Programs),
+    }, lang);
+    const requests = [];
+    const page = loadChat(serving(payload, requests), language, { student: d05Student, labels: translatedLabels });
+    await pressCheck(page);
+
+    assert.deepEqual(page.studentPaths, [`/api/v1/demo-login?lang=${lang}`]);
+    assert.deepEqual(requests, [[`/api/v1/graduation-demo?student_id=demo-d05&lang=${lang}`, "GET"]]);
+    assert.equal(page.label.textContent, translatedLabels[lang]);
+    assert.equal(page.greeting.textContent.includes(translatedLabels[lang]), true);
+    assertNoError(page);
+    assert.deepEqual(replyParts(page), [...courseOrder, "section.biskit"]);
+    // 서버 점수 글(480 pts · 480分)도 읽어 BISKIT 제목에 숫자를 적는다.
+    assert.match(readBiskit(page).heading, /480\/500/);
+    const words = shownWords(page.transcript);
+    assert.ok(words.length > 50, "검사할 글이 충분해야 한다");
+    assert.deepEqual(words.filter(word => hangul.test(word)), []);
+  });
+}
+
+test("한국어 화면의 같은 응답에는 한글 화면 문구가 그대로 남아, 위 검사가 빈 검사가 아니다", async () => {
+  const page = loadChat(serving(latinOnly({ ...diagnosed(courseExample), items: d02Items }, "en")), "ko", { student: d05Student });
+  await pressCheck(page);
+  const korean = shownWords(page.transcript).filter(word => hangul.test(word));
+  for (const word of ["항목", "상태", "적용 근거", "과목별 진단 요약", "필수 과목", "전공 이수요건", "학기별 이수 내역", "재수강 필요"]) {
+    assert.ok(korean.some(found => found.includes(word)), word);
+  }
+});
+
+test("화면 언어를 바꾸면 보이는 졸업 체크 결과를 그 언어로 다시 받아 같은 말풍선 안에 다시 그린다", async () => {
+  const requests = [];
+  const answers = { ko: threeItems, en: latinOnly(threeItems, "en"), zh: latinOnly(threeItems, "zh") };
+  let failing = false;
+  const fetch = async (path, options = {}) => {
+    requests.push(path);
+    if (failing) return { ok: false, status: 503, json: async () => ({}) };
+    return { ok: true, json: async () => answers[path.split("&lang=")[1] ?? "ko"] };
+  };
+  const page = loadChat(fetch, "ko", { student: d02Student, labels: { ko: "가상 학생 D02", en: "Fictional student D02", zh: "虚拟学生 D02" } });
+  await pressCheck(page);
+  const [turn] = page.transcript.querySelectorAll(".turn");
+  const [reply] = page.transcript.querySelectorAll(".reply");
+  const headers = () => byTag(byTag(page.transcript, "thead")[0], "th").map(text);
+  const question = () => text(page.transcript.querySelectorAll(".question")[0]);
+  assert.deepEqual(headers(), ["항목", "상태", "현재 / 기준", "부족·확인할 점", "적용 근거"]);
+  assert.equal(question(), "내 요청: 졸업 체크");
+  assert.equal(readRows(page)[0].label, "학점");
+
+  page.language("en");
+  // 내 요청 줄은 바로 바뀌고, 결과는 다시 받은 뒤에 바뀐다.
+  assert.equal(question(), "My request: Graduation check");
+  assert.equal(readRows(page)[0].label, "학점");
+  await setImmediate();
+  await setImmediate();
+  assert.deepEqual(requests, ["/api/v1/graduation-demo?student_id=demo-d02", "/api/v1/graduation-demo?student_id=demo-d02&lang=en"]);
+  assert.deepEqual(headers(), ["Requirement", "Status", "Current / required", "Shortfall / to check", "Basis"]);
+  assert.equal(readRows(page)[0].label, answers.en.items[0].label);
+  assert.equal(readRows(page)[0].status, "Short");
+  // 새 말풍선을 만들지 않고 같은 자리에서 바꾼다. 학생 이름표도 그 언어로 다시 받는다.
+  assert.equal(page.transcript.querySelectorAll(".turn")[0], turn);
+  assert.equal(page.transcript.querySelectorAll(".reply")[0], reply);
+  assert.equal(page.transcript.querySelectorAll(".turn").length, 1);
+  assert.equal(page.label.textContent, "Fictional student D02");
+  assert.equal(page.greeting.textContent, "Hello, Fictional student D02");
+
+  // 졸업 체크를 받지 못하면 앞서 그린 영어 결과를 그대로 두고 오류를 보이지 않는다. 이름표는 따로 받으므로 바뀐다.
+  failing = true;
+  page.language("zh");
+  await setImmediate();
+  await setImmediate();
+  assert.equal(question(), "我的请求：毕业检查");
+  assert.equal(readRows(page)[0].label, answers.en.items[0].label);
+  assertNoError(page);
+  assert.equal(page.label.textContent, "虚拟学生 D02");
+
+  // 한국어로 돌아오면 다시 받아 한국어 결과가 된다.
+  failing = false;
+  page.language("ko");
+  await setImmediate();
+  await setImmediate();
+  assert.deepEqual(headers(), ["항목", "상태", "현재 / 기준", "부족·확인할 점", "적용 근거"]);
+  assert.equal(readRows(page)[0].label, "학점");
+  assert.equal(page.label.textContent, "가상 학생 D02");
+  assert.equal(requests.at(-1), "/api/v1/graduation-demo?student_id=demo-d02");
+  assert.equal(requests.filter(path => path.startsWith("/api/v1/graduation-demo")).length, 4);
+});
+
+test("다시 받는 사이 언어를 또 바꾸거나 결과를 지우면 늦게 온 응답은 버린다", async () => {
+  const pending = [];
+  const fetch = path => new Promise(resolve => pending.push({ path, resolve }));
+  const page = loadChat(fetch, "ko");
+  await selectStudent(page);
+  click(page.card);
+  await setImmediate();
+  pending.shift().resolve({ ok: true, json: async () => threeItems });
+  await setImmediate();
+  await setImmediate();
+  assert.equal(readRows(page)[0].label, "학점");
+
+  // en으로 바꾼 뒤 응답이 오기 전에 zh로 바꾸면, 늦게 온 en 응답은 그리지 않는다.
+  page.language("en");
+  page.language("zh");
+  const [en, zh] = pending.splice(0);
+  assert.deepEqual([en.path, zh.path], ["/api/v1/graduation-demo?student_id=demo-d02&lang=en", "/api/v1/graduation-demo?student_id=demo-d02&lang=zh"]);
+  const chinese = latinOnly(threeItems, "zh");
+  zh.resolve({ ok: true, json: async () => chinese });
+  await setImmediate();
+  await setImmediate();
+  en.resolve({ ok: true, json: async () => ({ ...threeItems, items: [entry("late", "늦은 영어 응답", "met")] }) });
+  await setImmediate();
+  await setImmediate();
+  assert.equal(readRows(page)[0].label, chinese.items[0].label);
+  assert.equal(byTag(byTag(page.transcript, "thead")[0], "th").map(text)[0], "项目");
+
+  // 새 대화로 결과를 지운 뒤에 온 응답도 그리지 않는다.
+  page.language("en");
+  const [late] = pending.splice(0);
+  click(page.reset);
+  late.resolve({ ok: true, json: async () => latinOnly(threeItems, "en") });
+  await setImmediate();
+  await setImmediate();
+  assert.equal(byTag(page.transcript, "table").length, 0);
+});
+
+test("결과를 받기 전이나 받지 못했을 때 언어를 바꾸면 다시 받지 않고 문구만 바꾼다", async () => {
+  const requests = [];
+  const page = loadChat(async path => {
+    requests.push(path);
+    return { ok: false, status: 503, json: async () => ({}) };
+  });
+  await pressCheck(page);
+  assert.match(text(page.transcript.querySelectorAll(".error")[0]), /졸업 체크 결과를 받지 못했어요\./);
+  page.language("en");
+  await setImmediate();
+  assert.deepEqual(requests, ["/api/v1/graduation-demo?student_id=demo-d02"]);
+  assert.equal(text(page.transcript.querySelectorAll(".error")[0]), "Could not get the graduation check.Try again");
+  assert.equal(text(page.transcript.querySelectorAll(".question")[0]), "My request: Graduation check");
+});
+
+test("영어·중국어 화면의 단수와 학점·과목 단위는 사전을 따른다", () => {
+  const page = loadChat(serving(threeItems), "en-US");
+  assert.deepEqual(["creditText(1)", "creditText(3)", "courseCount(1)", "courseCount(2)"].map(page.run),
+    ["1 credit", "3 credits", "1 course", "2 courses"]);
+  const chinese = loadChat(serving(threeItems), "zh-CN");
+  assert.deepEqual(["creditText(1)", "creditText(3)", "courseCount(1)", "courseCount(2)"].map(chinese.run),
+    ["1学分", "3学分", "1门课", "2门课"]);
+  const korean = loadChat(serving(threeItems));
+  assert.deepEqual(["creditText(1)", "creditText(3)", "courseCount(1)", "courseCount(2)"].map(korean.run),
+    ["1학점", "3학점", "1과목", "2과목"]);
 });

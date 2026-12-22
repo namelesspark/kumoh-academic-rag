@@ -119,15 +119,17 @@ LIGHT_LOGO = "/chat-assets/kumoh-signature-light.png"
 ORIGINAL_LOGO = "/chat-assets/kumoh-signature.png"
 TITLE_LETTERING = "/chat-assets/title-lettering.png"
 # 이슈 #122: 제목 글자 그림의 언어별 주소. (그림 기본 주소, 속성 이름, 언어별 주소) 순서다.
-# 중국어 그림은 글꼴 지문을 고정하는 다음 이슈에서 더한다. 그때까지 화면도 서버도 중국어 그림 주소를 모른다.
+# 중국어 그림은 2026-12-22에 글꼴(ZCOOL KuaiLe) 지문을 고정하고 더했다(저장소 소유자가 글꼴을 고름).
 # 로그인 화면 머리글의 서비스 이름 글씨(2026-12-10). 서비스 이름은 화면에서 이 그림 한 곳에만 적는다.
 BRAND_LETTERING = "/chat-assets/brand-lettering.png"
 LANGUAGE_LETTERINGS = (
     (BRAND_LETTERING, "data-lettering-en", "/chat-assets/brand-lettering-en.png"),
     (TITLE_LETTERING, "data-lettering-en", "/chat-assets/title-lettering-en.png"),
     (MAIN_LETTERING, "data-lettering-en", "/chat-assets/main-lettering-en.png"),
+    (BRAND_LETTERING, "data-lettering-zh", "/chat-assets/brand-lettering-zh.png"),
+    (TITLE_LETTERING, "data-lettering-zh", "/chat-assets/title-lettering-zh.png"),
+    (MAIN_LETTERING, "data-lettering-zh", "/chat-assets/main-lettering-zh.png"),
 )
-RETIRED_LANGUAGE_LETTERING_NAMES = ("title-lettering-zh.png", "main-lettering-zh.png")
 LANGUAGE_LETTERING_NAMES = tuple(address.rsplit("/", 1)[1] for _, _, address in LANGUAGE_LETTERINGS)
 # 이슈 #107의 교내 주요 사이트. (보이는 이름, 주소) 순서다.
 CAMPUS_SITES = (
@@ -243,15 +245,14 @@ class TestChatWeb(unittest.TestCase):
 
         by_id = {attributes["id"]: (owner, tag, attributes) for owner, tag, attributes in composer.found if "id" in attributes}
 
-        # 밝은 상자 한 줄: 클립 버튼, 손글씨 펜 버튼(#134), 입력창, 답변 모드, 보내기.
-        self.assertEqual(ids("composer-row"), ["photo-attach", "handwriting-button", "question", "ai-mode-button", "send"])
-        _, tag, pen = by_id["handwriting-button"]
-        self.assertEqual((tag, pen.get("type"), pen.get("aria-label")), ("button", "button", "손글씨로 입력"))
-        self.assertEqual(pen.get("aria-controls"), "handwriting-pad")
-        self.assertNotIn("data-action", pen)
-        # 필기 패드는 질문 폼 밖의 대화 상자다.
-        self.assertNotIn("handwriting-pad", by_id)
-        self.assertNotIn("handwriting-canvas", by_id)
+        # 밝은 상자 한 줄: 클립 버튼, 입력창, 답변 모드, 보내기. 펜 버튼과 필기 패드는 2026-12-22에 없앴다.
+        # 태블릿 펜 글씨는 기기가 질문 칸(진짜 textarea)에서 바로 글자로 바꾼다.
+        self.assertEqual(ids("composer-row"), ["photo-attach", "question", "ai-mode-button", "send"])
+        _, tag, question = by_id["question"]
+        self.assertEqual(tag, "textarea")
+        self.assertEqual(question, {"id": "question", "rows": "1", "enterkeyhint": "send", "placeholder": "질문하기"})
+        page_ids = {node["attrs"].get("id") for node in parse_page(read_index()).elements}
+        self.assertEqual(sorted(name for name in page_ids if name and name.startswith("handwriting")), [])
         # 상자 아래 묶음: 첨부 제거, 알림, 안내문 한 문단.
         self.assertEqual(ids("composer-meta"), ["photo-clear", "photo-note", "photo-hint"])
         # 화면 설정(언어·테마)은 메인 머리글로 옮겼다(저장소 소유자 요청, 2026-12-20). 폼에는 입력 줄과 사진 안내 묶음만 남는다.
@@ -416,9 +417,10 @@ class TestChatWeb(unittest.TestCase):
         self.assertIn("hidden", slot["attrs"])
         (image,) = slot["children"]
         # 그림 크기는 배포 준비 때 정해지므로 가로·세로 값을 적지 않는다.
-        # 영어 그림 주소는 data-lettering-en에 둔다. 바꿔 끼우는 일은 chat.js가 한다. 중국어 그림은 아직 없다.
+        # 영어·중국어 그림 주소는 data-lettering-en·data-lettering-zh에 둔다. 바꿔 끼우는 일은 chat.js가 한다.
         self.assertEqual(image["attrs"], {"src": MAIN_LETTERING, "alt": "물어봐요, 아이오",
-                                          "data-lettering-en": "/chat-assets/main-lettering-en.png"})
+                                          "data-lettering-en": "/chat-assets/main-lettering-en.png",
+                                          "data-lettering-zh": "/chat-assets/main-lettering-zh.png"})
 
         self.assertEqual((fallback["tag"], fallback["attrs"].get("class")),
                          ("span", "main-title-fallback"))
@@ -695,7 +697,8 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(web_main.FINGERPRINTED_IMAGES,
                          ("main-lettering.png", "kumoh-signature-light.png",
                           "title-lettering-en.png", "main-lettering-en.png",
-                          "brand-lettering.png", "brand-lettering-en.png"))
+                          "brand-lettering.png", "brand-lettering-en.png",
+                          "title-lettering-zh.png", "main-lettering-zh.png", "brand-lettering-zh.png"))
         real_read = Path.read_bytes
         target = CHAT_WEB_DIR / "assets" / "main-lettering.png"
         for failure in (FileNotFoundError(2, "fictional missing"), PermissionError(13, "fictional denied")):
@@ -738,7 +741,10 @@ class TestChatWeb(unittest.TestCase):
                               "title-lettering-en.png": b"fictional title-lettering-en.png",
                               "main-lettering-en.png": b"fictional main-lettering-en.png",
                               "brand-lettering.png": b"fictional brand-lettering.png",
-                              "brand-lettering-en.png": b"fictional brand-lettering-en.png"})
+                              "brand-lettering-en.png": b"fictional brand-lettering-en.png",
+                              "title-lettering-zh.png": b"fictional title-lettering-zh.png",
+                              "main-lettering-zh.png": b"fictional main-lettering-zh.png",
+                              "brand-lettering-zh.png": b"fictional brand-lettering-zh.png"})
         self.assertEqual(asked, [CHAT_WEB_DIR / "assets" / name for name in web_main.FINGERPRINTED_IMAGES])
 
     def test_language_letterings_are_served_as_png_and_missing_file_is_404(self):
@@ -804,16 +810,18 @@ class TestChatWeb(unittest.TestCase):
                 self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES.get(name), "image/png")
                 self.assertIn(name, web_main.FINGERPRINTED_IMAGES)
 
-    def test_chinese_letterings_are_left_out_until_the_font_hash_is_fixed(self):
-        # 중국어 그림은 다음 이슈에서 더한다. 파일을 준비해 두어도 서버는 디스크를 보지 않고 404로 답한다.
-        self.assertNotIn("lettering-zh", read_index())
-        for name in RETIRED_LANGUAGE_LETTERING_NAMES:
-            with self.subTest(name=name):
-                self.assertNotIn(name, web_main.CHAT_WEB_MEDIA_TYPES)
-                self.assertNotIn(name, web_main.FINGERPRINTED_IMAGES)
-                with patch.object(Path, "is_file", side_effect=AssertionError("읽으면 안 됨")):
-                    response = call_app(web_main.app, "GET", f"/chat-assets/{name}", allow_wait=True)
-                self.assertEqual(response.status, 404)
+    def test_chinese_letterings_match_the_preparation_script(self):
+        # 중국어 그림(2026-12-22)은 배포 준비가 그리는 이름과 화면이 부르는 이름이 같아야 한다.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        try:
+            import prepare_brand_assets
+        finally:
+            sys.path.pop(0)
+        drawn = {title.name for title in prepare_brand_assets.TITLE_IMAGES}
+        for _, name, address in LANGUAGE_LETTERINGS:
+            with self.subTest(address=address):
+                self.assertIn(address.rsplit("/", 1)[1], drawn)
+        self.assertEqual(read_index().count("data-lettering-zh="), 3)
 
     def test_language_pills_sit_by_theme_pills_on_both_screens(self):
         # 이슈 #116: 기본 드롭다운(select) 없이 지구본·현재 언어·꺾쇠 알약 두 개가 같은 메뉴를 연다.
@@ -837,7 +845,8 @@ class TestChatWeb(unittest.TestCase):
         self.assertIn("hidden", brand_lettering["attrs"])
         lettering_image, = brand_lettering["children"]
         self.assertEqual(lettering_image["attrs"], {"src": BRAND_LETTERING, "alt": "금오공대 학사 안내",
-                                                    "data-lettering-en": "/chat-assets/brand-lettering-en.png"})
+                                                    "data-lettering-en": "/chat-assets/brand-lettering-en.png",
+                                                    "data-lettering-zh": "/chat-assets/brand-lettering-zh.png"})
         self.assertIn("brand-name", brand_name["attrs"].get("class", "").split())
         self.assertEqual(brand_name["text"].strip(), lettering_image["attrs"]["alt"])
         main_brand = next(node for node in page.elements if node["tag"] == "h1"
@@ -851,27 +860,31 @@ class TestChatWeb(unittest.TestCase):
         main_settings = by_id(page, "main-display-settings")
         self.assertEqual((main_settings["attrs"].get("role"), main_settings["attrs"].get("aria-label")), ("group", "화면 설정"))
         self.assertEqual(child_ids(main_settings), ["lang-button", "theme-button"])
-        # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 직접 그린 학사모 SVG와 「사용법」 글자가 있다.
-        # 2026-12-10부터 메인 머리글에 있다. 2026-12-20부터 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다(저장소 소유자 요청).
-        # 머리글 버튼은 새 대화, 사용법, 화면 설정, 계정 순서다.
+        # 가이드 모드 버튼은 사용법 안내(#guide-tour)를 여는 버튼이다. 닫힌 채 시작한다. 안에는 직접 그린 학사모 SVG 하나만 있다.
+        # 2026-12-10부터 메인 머리글에 있었다. 2026-12-20부터 화면 설정 묶음(언어·테마)도 입력 줄 아래에서 머리글로 옮겼다(저장소 소유자 요청).
+        # 2026-12-22부터 사용법은 머리글 밖, 배경 멈춤 버튼처럼 화면 왼쪽 위 구석이다(저장소 소유자 요청). 머리글 버튼은 새 대화, 화면 설정, 계정 순서다.
         guide = by_id(page, "guide-button")
         actions = by_class(page, "masthead-actions")
         self.assertEqual([child["attrs"].get("id") or child["attrs"].get("class") for child in actions["children"]],
-                         ["reset", "guide-button", "main-display-settings", "demo-account"])
+                         ["reset", "main-display-settings", "demo-account"])
         self.assertIs(main_settings["parent"], actions)
-        self.assertIs(next_sibling(guide), main_settings)
+        self.assertIsNone(next_sibling(by_class(page, "demo-account")))
         self.assertIsNone(next_sibling(by_class(page, "composer-meta")))
-        self.assertIs(guide["parent"], actions)
+        # 버튼은 메인 화면의 직접 자식으로, 메인 머리글 바로 뒤, 제목 앞에 있다.
+        self.assertIs(guide["parent"], by_id(page, "main-screen"))
+        masthead = actions["parent"]["parent"]
+        self.assertEqual(masthead["tag"], "header")
+        self.assertIs(next_sibling(masthead), guide)
+        self.assertIn("main-welcome", next_sibling(guide)["attrs"].get("class", "").split())
         self.assertEqual((guide["tag"], guide["attrs"].get("type")), ("button", "button"))
-        self.assertEqual(guide["attrs"].get("class", "").split(), ["lang-pill", "guide-pill", "band-button"])
+        self.assertEqual(guide["attrs"].get("class", "").split(), ["corner-guide"])
         self.assertEqual(guide["attrs"].get("aria-haspopup"), "dialog")
         self.assertEqual(guide["attrs"].get("aria-expanded"), "false")
         self.assertEqual(guide["attrs"].get("aria-controls"), "guide-tour")
         self.assertEqual(guide["attrs"].get("aria-label"), "사용법 안내")
         self.assertNotIn("aria-pressed", guide["attrs"])
-        self.assertEqual([child["tag"] for child in guide["children"]], ["svg", "span"])
+        self.assertEqual([child["tag"] for child in guide["children"]], ["svg"])
         self.assertEqual(guide["children"][0]["attrs"].get("aria-hidden"), "true")
-        self.assertEqual(guide["children"][1]["attrs"].get("class"), "guide-pill-label")
         # 사용법 안내는 숨긴 채 시작한다. 밝게 남길 자리와 대화 상자 카드가 차례로 들어 있다.
         tour = by_id(page, "guide-tour")
         self.assertIn("hidden", tour["attrs"])
@@ -1409,17 +1422,15 @@ class TestChatWeb(unittest.TestCase):
                       "© OpenStreetMap contributors", credit)
         self.assertIn("SRTM 30 m", credit)
 
-    def test_handwriting_canvas_listens_to_every_stroke_ending_signal(self):
-        # 이슈 #194: 필기 캔버스는 획을 끝내는 신호 세 가지(떼기·잡기 해제·취소)를 모두 들어야 한다.
-        # 취소(pointercancel)를 빠뜨리면 읽기 실패 안내가 획이 모두 끝난 뒤에도 남았다.
-        # canvas.addEventListener가 든 줄에서 첫 인수 문자열과, 같은 줄의 for (const 이름 of [...]) 목록 이름을 모은다.
-        script = (CHAT_WEB_DIR / "assets" / "chat.js").read_text(encoding="utf-8")
-        listened = set()
-        for line in script.splitlines():
-            if not re.search(r"\bcanvas\.addEventListener\(", line):
-                continue
-            listened.update(re.findall(r"""\bcanvas\.addEventListener\(\s*["'](\w+)["']""", line))
-            for names in re.findall(r"for\s*\(\s*const\s+\w+\s+of\s+\[([^\]]*)\]\s*\)", line):
-                listened.update(re.findall(r"""["'](\w+)["']""", names))
-        missing = [name for name in ("pointerup", "lostpointercapture", "pointercancel") if name not in listened]
-        self.assertEqual(missing, [], f"필기 캔버스가 듣지 않는 획 끝내기 신호: {', '.join(missing)}")
+    def test_web_page_no_longer_calls_the_handwriting_endpoint_but_the_server_keeps_it(self):
+        # 저장소 소유자 지적(2026-12-22): 원한 것은 따로 여는 필기 패드가 아니라 질문 칸에 펜으로 바로 쓰는 입력이었다.
+        # 웹 화면의 펜 버튼·필기 패드(#134~#194)를 없앴으므로, 화면 파일 어디에도 그 주소와 패드 이름이 없다.
+        # 서버 주소 POST /api/v1/handwriting은 다른 클라이언트가 쓸 수 있게 그대로 둔다(test_handwriting.py가 계약을 본다).
+        for name in ("index.html", "assets/chat.js", "assets/chat.css", "assets/quick-actions.js", "assets/quick-actions.css"):
+            with self.subTest(file=name):
+                served = (CHAT_WEB_DIR / name).read_text(encoding="utf-8")
+                self.assertNotIn("/api/v1/handwriting", served)
+                self.assertNotIn("handwriting", served)
+                self.assertNotIn("손글씨", served)
+        routes = {(route.path, method) for route in app.routes for method in getattr(route, "methods", None) or ()}
+        self.assertIn(("/api/v1/handwriting", "POST"), routes)
