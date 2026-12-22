@@ -339,7 +339,8 @@ h1, h2, h3, p { margin-top: 0; }
   border-top: 1px solid var(--line);
   background: var(--white);
 }
-/* 말풍선은 패널과 다른 물건으로 보이게 크림 바탕, 남색 1.5px 선, 흐림 없는 그림자를 쓴다(#128). */
+/* 말풍선은 패널과 다른 물건으로 보이게 크림 바탕, 남색 1.5px 선, 흐림 없는 그림자를 쓴다(#128).
+   테크모 말풍선은 각지게 하지 않고 둥근 말풍선으로 둔다(저장소 소유자, 2026-12-22: 「말풍선까지 각지게 만들면 어떡함」). */
 .pet-says {
   position: relative;
   flex: 1;
@@ -348,7 +349,7 @@ h1, h2, h3, p { margin-top: 0; }
   margin: 0;
   padding: 7px 12px;
   border: 1.5px solid var(--navy);
-  border-radius: var(--corner);
+  border-radius: 12px;
   background: var(--pet-bubble);
   box-shadow: 3px 3px 0 var(--navy);
   color: var(--navy);
@@ -1010,7 +1011,10 @@ body[data-conversation-drawer="open"] #guide-button, body:has(#conversation-toas
 #demo-student-list button span { display: block; margin-top: 2px; font-size: .67rem; line-height: 1.4; }
 .browse-main { display: block; min-height: 44px; margin: 4px auto -8px; padding: 8px; border: 0; background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .login-pet { position: absolute; right: -30px; top: -92px; display: flex; align-items: center; gap: 10px; }
-#login-pet-line { max-width: 225px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); font-size: .82rem; line-height: 1.5; box-shadow: var(--plate); }
+/* 로그인 화면 테크모 말풍선. 둥근 말풍선이고(저장소 소유자, 2026-12-22), 오른쪽 가운데에 테크모 쪽으로 꼬리가 난다.
+   꼬리는 같은 면·선의 작은 마름모를 45도 돌려 반쯤 내민 것이다. 안쪽 절반은 말풍선 오른쪽 선을 덮어 선이 꼬리로 이어진다. */
+#login-pet-line { position: relative; max-width: 225px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--relief-surface); color: var(--ink); font-size: .82rem; line-height: 1.5; box-shadow: var(--plate); }
+#login-pet-line::after { content: ""; position: absolute; top: 50%; right: -6px; width: 10px; height: 10px; border-top: 1px solid var(--edge); border-right: 1px solid var(--edge); background: var(--relief-surface); transform: translateY(-50%) rotate(45deg); pointer-events: none; }
 .login-techmo { display: block; width: 112px; flex: none; animation: login-float 3.6s ease-in-out infinite; }
 .login-techmo img { display: none; }
 .login-pet[data-pose="quiet"] .pet-frame { background-position: 25% 0; }
@@ -1576,7 +1580,7 @@ body[data-techmo-dragging="true"] { user-select: none; }
   inset: -1.5px;
   z-index: -1;
   border: 1.5px solid var(--navy);
-  border-radius: var(--corner);
+  border-radius: 12px;
   background: var(--pet-bubble);
   box-shadow: 3px 3px 0 var(--navy);
   pointer-events: none;

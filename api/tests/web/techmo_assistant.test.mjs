@@ -1419,6 +1419,18 @@ test("말풍선은 패널 색과 나뉜 크림 바탕에 남색 선과 흐림 �
   // 고정 배치 말풍선도 22em을 넘지 않고, 로그인 말풍선은 이번 범위 밖이라 그대로다.
   assert.match(first(".pet-dock .pet-says"), /max-width: min\(22em, calc\(100vw - 16px\)\);/);
   assert.match(first("#login-pet-line"), /background: var\(--relief-surface\);/);
+  // 테크모 말풍선은 둥글다(저장소 소유자, 2026-12-22: 「말풍선까지 각지게 만들면 어떡함」). 펫 줄 말풍선은 12px, 로그인 말풍선은 14px다.
+  assert.match(first(".pet-says"), /border-radius: 12px;/);
+  assert.match(first(".pet-dock .pet-says::before"), /border-radius: 12px;/);
+  assert.match(first("#login-pet-line"), /^position: relative;[\s\S]*border-radius: 14px;/);
+  // 로그인 말풍선의 꼬리는 오른쪽 가운데에서 테크모 쪽을 가리킨다. 같은 면·선의 마름모를 반쯤 내민다.
+  const loginTail = first("#login-pet-line::after");
+  for (const part of ['content: "";', "position: absolute;", "top: 50%;", "right: -6px;", "border-top: 1px solid var(--edge);",
+    "border-right: 1px solid var(--edge);", "background: var(--relief-surface);", "transform: translateY(-50%) rotate(45deg);", "pointer-events: none;"]) {
+    assert.ok(loginTail.includes(part), part);
+  }
+  const login = html.match(/<div id="login-pet" class="login-pet"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
+  assert.ok(login.indexOf('id="login-pet-line"') < login.indexOf("login-techmo"), "말풍선이 테크모 왼쪽에 있어 꼬리가 오른쪽을 가리킨다");
 });
 
 test("화살표는 16px, Shift 화살표는 64px 움직이며 Space 기본 클릭이 한 번 실행된다", () => {
