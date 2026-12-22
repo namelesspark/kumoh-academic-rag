@@ -1379,7 +1379,7 @@ test("확정 제목 그림과 치수선·눈금·대체 제목을 제공하고 �
   assert.doesNotMatch(html+styles+script,/intro-badge/);
   assert.equal(html.split("국립금오공과대학교 학사 안내").length,1);
   assert.equal(html.split("/chat-assets/brand-lettering.png").length,2);
-  assert.match(html,/<header class="masthead">[\s\S]*?<span class="brand-lettering" data-brand-slot hidden><img src="\/chat-assets\/brand-lettering\.png" alt="금오공대 학사 안내" data-lettering-en="\/chat-assets\/brand-lettering-en\.png"><\/span><span class="brand-name">금오공대 학사 안내<\/span>/);
+  assert.match(html,/<header class="masthead">[\s\S]*?<span class="brand-lettering" data-brand-slot hidden><img src="\/chat-assets\/brand-lettering\.png" alt="금오공대 학사 안내" data-lettering-en="\/chat-assets\/brand-lettering-en\.png" data-lettering-zh="\/chat-assets\/brand-lettering-zh\.png"><\/span><span class="brand-name">금오공대 학사 안내<\/span>/);
   assert.equal(declared(".brand-lettering:not([hidden]) + .brand-name",["display"]),"none");
   assert.equal(declared(".drawing-dimension",["font-size"]),"11px");
   assert.equal(declared(".drawing-dimension",["letter-spacing"]),".22em");
@@ -1885,7 +1885,7 @@ const titleAttributes = {
   src: "/chat-assets/title-lettering.png", alt: "졸업까지, 아이오와 함께",
   "data-lettering-en": "/chat-assets/title-lettering-en.png?v=fictional-en",
 };
-// 누가 중국어 주소를 다시 적어도 중국어 화면이 글자 제목으로 남는지 보려고 가상 속성을 하나 더한 그림이다.
+// 중국어 그림 주소를 더한 그림. 중국어 그림은 2026-12-22에 글꼴(ZCOOL KuaiLe) 지문을 고정하고 더했다.
 const titleWithFictionalZh = { ...titleAttributes, "data-lettering-zh": "/chat-assets/title-lettering-zh.png?v=fictional-zh" };
 function letteringPage(attributes = titleAttributes, { withImage = true } = {}) {
   const probes = [];
@@ -1953,35 +1953,52 @@ test("언어별 제목 그림: 받은 뒤에만 주소·alt를 바꾸고 이미�
   assert.equal(unlisted.ready(), false);
 });
 
-test("언어별 제목 그림: 중국어는 주소 속성이 있어도 그림을 받지 않고 늘 글자 제목을 보인다", () => {
+test("언어별 제목 그림: 중국어도 영어처럼 그림을 먼저 받아 본 뒤에만 바꾸고, 404면 글자 제목을 보인다", () => {
   const page = letteringPage(titleWithFictionalZh);
   page.switchTo("zh");
-  assert.equal(page.probes.length, 0);
+  assert.deepEqual(page.probes.map(probe => probe.src), ["/chat-assets/title-lettering-zh.png?v=fictional-zh"]);
   assert.equal(page.ready(), false);
   assert.equal(page.image.getAttribute("src"), "/chat-assets/title-lettering.png");
-
-  // 영어 그림이 보이던 중에 중국어로 바꿔도 영어 그림을 보이지 않고 글자 제목으로 바꾼다.
-  page.switchTo("en");
-  page.probes[0].answer(true);
+  page.probes[0].answer(true, 858, 373);
   assert.equal(page.ready(), true);
-  page.switchTo("zh");
-  assert.equal(page.probes.length, 1);
-  assert.equal(page.ready(), false);
+  assert.deepEqual([page.image.getAttribute("src"), page.image.getAttribute("alt")], ["/chat-assets/title-lettering-zh.png?v=fictional-zh", "直到毕业，与 AIO 同行"]);
+
+  // 중국어 그림이 보이던 중에 영어로 바꾸면 영어 그림을 받아 바꾸고, 한국어로 돌아오면 처음 그림이다.
+  page.switchTo("en");
+  page.probes[1].answer(true);
+  assert.equal(page.image.getAttribute("src"), "/chat-assets/title-lettering-en.png?v=fictional-en");
   page.switchTo("ko");
   assert.equal(page.ready(), true);
   assert.equal(page.image.getAttribute("src"), "/chat-assets/title-lettering.png");
+
+  // 404나 깨진 그림이면(두 번 다) 자리를 숨기고 바로 뒤의 중국어 글자 제목이 보인다.
+  const missing = letteringPage(titleWithFictionalZh);
+  missing.switchTo("zh");
+  missing.probes[0].answer(false);
+  missing.probes[1].answer(false);
+  assert.equal(missing.ready(), false);
+  assert.equal(missing.image.getAttribute("src"), "/chat-assets/title-lettering.png");
+  // 주소 속성이 없는 그림은 중국어에서 받지 않고 글자 제목이다.
+  const unlisted = letteringPage(titleAttributes);
+  unlisted.switchTo("zh");
+  assert.equal(unlisted.probes.length, 0);
+  assert.equal(unlisted.ready(), false);
 });
 
-test("언어별 제목 그림: ko→en→zh를 빠르게 바꾸면 늦게 온 영어 그림은 버리고 중국어 글자 제목을 남긴다", () => {
+test("언어별 제목 그림: ko→en→zh를 빠르게 바꾸면 늦게 온 영어 그림은 버리고 중국어 그림을 쓴다", () => {
   const page = letteringPage(titleWithFictionalZh);
   page.switchTo("en");
   page.switchTo("zh");
-  assert.equal(page.probes.length, 1);
+  assert.equal(page.probes.length, 2);
   page.probes[0].answer(true, 1200, 400);
   assert.equal(page.image.getAttribute("src"), "/chat-assets/title-lettering.png");
   assert.equal(page.image.getAttribute("alt"), "졸업까지, 아이오와 함께");
   assert.equal(page.swaps(), 0);
   assert.equal(page.ready(), false);
+  page.probes[1].answer(true, 858, 373);
+  assert.equal(page.image.getAttribute("src"), "/chat-assets/title-lettering-zh.png?v=fictional-zh");
+  assert.equal(page.swaps(), 1);
+  assert.equal(page.ready(), true);
 
   // 받는 도중 한국어로 돌아와도, 늦게 온 그림이 한국어 그림을 덮지 않는다.
   const back = letteringPage();
@@ -2108,13 +2125,14 @@ for (const [kind, attributes, englishAlt] of [
 }
 
 // 서버가 두 그림을 내주는지는 test_web.py가 본다. 여기서는 화면 쪽 주소만 본다.
-test("두 제목 그림은 영어 주소만 data 속성으로 갖고 중국어 주소는 없다", () => {
-  for (const kind of ["title", "main"]) {
+test("세 제목 그림은 영어·중국어 주소를 data 속성으로 갖고, 화면은 두 언어 그림을 쓴다", () => {
+  for (const kind of ["title", "main", "brand"]) {
     const tag = new RegExp(`<img src="/chat-assets/${kind}-lettering\\.png"[^>]*>`).exec(html)?.[0] ?? "";
     assert.ok(tag.includes(`data-lettering-en="/chat-assets/${kind}-lettering-en.png"`), kind);
+    assert.ok(tag.includes(`data-lettering-zh="/chat-assets/${kind}-lettering-zh.png"`), kind);
     assert.doesNotMatch(tag, /\s(?:width|height)=/);
   }
-  assert.doesNotMatch(html + script, /lettering-zh/);
+  assert.match(script, /const letteringLangs = \["en", "zh"\];/);
 });
 
 // 운영자가 2026-11-17 학교 누리집에서 확인한 주소다. chat.js의 목록과 따로 적어 서로 견준다.

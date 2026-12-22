@@ -148,7 +148,7 @@
 
 ## 제목 글자 그림
 
-로그인 화면 왼쪽의 제목은 글자를 그림으로 그려 `title-lettering.png` 한 장으로 둔다. 간판 가게에서 글씨를 받아 와 간판만 거는 것과 같다. 글씨 틀(글꼴 파일)은 가게에 두고 화면에는 완성한 간판만 내려 준다. 메인 화면의 제목 `main-lettering.png`와 로그인 화면 머리글의 서비스 이름 `brand-lettering.png`도 같은 글꼴과 같은 방식으로 그린다.
+로그인 화면 왼쪽의 제목은 글자를 그림으로 그려 `title-lettering.png` 한 장으로 둔다. 간판 가게에서 글씨를 받아 와 간판만 거는 것과 같다. 글씨 틀(글꼴 파일)은 가게에 두고 화면에는 완성한 간판만 내려 준다. 메인 화면의 제목 `main-lettering.png`와 로그인 화면 머리글의 서비스 이름 `brand-lettering.png`도 같은 글꼴과 같은 방식으로 그린다. 중국어 그림 세 장은 한자 글꼴 ZCOOL KuaiLe로 그리고, 그 안의 「AIO」만 Gugi로 그린다(아래 둘째 표).
 
 | 항목 | 값 |
 | --- | --- |
@@ -160,6 +160,18 @@
 | 바이트 | 990856 |
 | 지문(SHA-256) | `c0b1f979979cfc309fb2438fa9464f96173353e0c4842cc7a5919658184ed9d3` |
 
+중국어 그림의 한자 글꼴(2026-12-22, 저장소 소유자가 다섯 후보 시안 가운데 5번을 골랐다):
+
+| 항목 | 값 |
+| --- | --- |
+| 글꼴 | ZCOOL KuaiLe Regular (Version 2.001) |
+| 저작권 | Copyright 2018 The ZCOOL KuaiLe Project Authors (https://github.com/googlefonts/zcool-kuaile) |
+| 라이선스 | [SIL Open Font License 1.1](https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/zcoolkuaile/OFL.txt) |
+| 출처 | [google/fonts 커밋 `ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9`](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/zcoolkuaile) |
+| 받는 주소 | https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf |
+| 바이트 | 1514968 |
+| 지문(SHA-256) | `812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d` |
+
 | 그림 | 쓰는 곳 | 글귀 |
 | --- | --- | --- |
 | `title-lettering.png` | 로그인 화면 | 두 줄 「졸업까지,」 / 「아이오와 함께」 |
@@ -168,16 +180,20 @@
 | `main-lettering-en.png` | 영어 메인 화면 | 한 줄 「Ask AIO」 |
 | `brand-lettering.png` | 로그인 화면 머리글 | 한 줄 「금오공대 학사 안내」(모두 흰색) |
 | `brand-lettering-en.png` | 영어 로그인 화면 머리글 | 한 줄 「Kumoh Tech Academic Guide」(모두 흰색) |
+| `title-lettering-zh.png` | 중국어 로그인 화면 | 두 줄 「直到毕业，」 / 「与 AIO 同行」 |
+| `main-lettering-zh.png` | 중국어 메인 화면 | 한 줄 「问问 AIO」 |
+| `brand-lettering-zh.png` | 중국어 로그인 화면 머리글 | 한 줄 「金乌工大学业指南」(모두 흰색) |
 
-- **글귀** — 한국어는 「아이오」, 영어는 「AIO」만 `#FFD100`으로 칠한다. 나머지는 흰색으로 그린다. 그림 대체 글과 글자로 보이는 대체 제목에도 같은 문구를 쓴다. 중국어는 글꼴 지문을 고정할 때까지 글자로 「直到毕业，与 AIO 同行」과 「问问 AIO」를 표시한다.
+- **글귀** — 한국어는 「아이오」, 영어·중국어는 「AIO」만 `#FFD100`으로 칠한다. 나머지는 흰색으로 그린다. 그림 대체 글과 글자로 보이는 대체 제목에도 같은 문구를 쓴다. 중국어 글귀는 화면 언어 사전(`chat.js`)의 중국어 제목과 같다.
 - **그리기** — 글자 크기 172px, 줄 간격은 글자 크기의 1.12배, 줄은 모두 들여쓰기 없이 같은 왼쪽 끝에서 시작한다. 투명 바탕에 그린 뒤 글자가 실제로 차지한 영역에 16px 여백만 남기고 잘라 PNG로 저장한다.
 - **제목 그림의 크기** — 로그인은 화면에 맞춰 너비를 정하고 그림의 원래 비율로 높이를 맞춘다. 메인은 높이를 정한 뒤 그림이 들어갈 수 있는 너비 안에서 원래 비율로 표시한다.
 - **받기** — 글꼴별 기대 바이트 수를 받기 상한으로 사용함. 응답에 적힌 크기가 상한을 넘으면 읽기 전에 차단하고, 크기 표시가 없어도 읽는 도중 상한을 넘으면 중단함. 주소 이동은 `https://raw.githubusercontent.com` 안에서만 허용함. 바이트 수와 지문이 모두 맞을 때만 글꼴을 여는 방식임.
-- **빠진 글자 검사** — 각 글자의 모양과 글꼴의 '없는 글자' 모양을 비교함. 같은 모양이면 해당 그림만 실패 처리함. 공백은 비교에서 제외함.
-- **한 번만 받기** — 한국어·영어 그림 여섯 장은 같은 Gugi를 사용함. 주소마다 한 번만 받으며 실패도 기억해 다시 받지 않는 방식임.
+- **두 글꼴 섞기** — 중국어 그림의 「AIO」 조각만 둘째 글꼴(Gugi)로 그린다. ZCOOL KuaiLe의 라틴 글자는 둥근 손글씨라 한국어·영어 그림의 「AIO」와 모양이 달라서다. 두 글꼴의 글자 바닥선(baseline)을 맞춰 그리고, 둘째 글꼴도 바이트 수와 지문을 똑같이 확인한다.
+- **빠진 글자 검사** — 각 글자의 모양과 그 조각을 그리는 글꼴의 '없는 글자' 모양을 비교함. 같은 모양이면 해당 그림만 실패 처리함. 공백은 비교에서 제외함.
+- **한 번만 받기** — 한국어·영어 그림 여섯 장과 중국어 그림의 「AIO」는 같은 Gugi를, 중국어 그림 세 장은 ZCOOL KuaiLe를 사용함. 주소마다 한 번만 받으며 실패도 기억해 다시 받지 않는 방식임.
 - **글꼴은 내려 주지 않는다** — 글꼴 파일은 그림을 그릴 때만 메모리에서 쓰고 디스크에 저장하지 않는다. 서버의 허용 파일 목록에도 없다. 저장소에도 넣지 않는다.
 - **실패 처리** — 글꼴을 받지 못하거나 지문이 다르면 기존 그림을 그대로 두고 종료 코드 0으로 끝낸다. 그림이 없으면 서버가 404로 답하고 화면은 같은 글귀를 기본 글꼴 제목으로 보여 준다.
-- **서버 응답** — `/chat-assets/title-lettering.png`과 `/chat-assets/main-lettering.png`을 `image/png`로 낸다. `brand-lettering.png`과 영어 그림도 같다.
+- **서버 응답** — `/chat-assets/title-lettering.png`과 `/chat-assets/main-lettering.png`을 `image/png`로 낸다. `brand-lettering.png`과 영어·중국어 그림도 같다.
 - **여백과 정렬** — 그림은 글자 둘레에 16px 여백을 남긴다. 화면은 그 여백만큼 그림을 왼쪽으로 당겨 글자의 왼쪽 끝을 다른 줄과 맞춘다. 이 값을 바꾸면 `chat.js`의 `letteringMargin`도 함께 바꾼다(`ui_polish.test.mjs`가 두 값을 견준다).
 
 이 라이선스는 글꼴로 만든 문서(여기서는 PNG)에는 같은 라이선스를 요구하지 않는다. 글꼴 파일을 함께 나눠 주지 않으므로 라이선스 사본을 저장소에 넣지 않고 위 표로 출처를 밝힌다.

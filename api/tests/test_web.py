@@ -119,15 +119,17 @@ LIGHT_LOGO = "/chat-assets/kumoh-signature-light.png"
 ORIGINAL_LOGO = "/chat-assets/kumoh-signature.png"
 TITLE_LETTERING = "/chat-assets/title-lettering.png"
 # 이슈 #122: 제목 글자 그림의 언어별 주소. (그림 기본 주소, 속성 이름, 언어별 주소) 순서다.
-# 중국어 그림은 글꼴 지문을 고정하는 다음 이슈에서 더한다. 그때까지 화면도 서버도 중국어 그림 주소를 모른다.
+# 중국어 그림은 2026-12-22에 글꼴(ZCOOL KuaiLe) 지문을 고정하고 더했다(저장소 소유자가 글꼴을 고름).
 # 로그인 화면 머리글의 서비스 이름 글씨(2026-12-10). 서비스 이름은 화면에서 이 그림 한 곳에만 적는다.
 BRAND_LETTERING = "/chat-assets/brand-lettering.png"
 LANGUAGE_LETTERINGS = (
     (BRAND_LETTERING, "data-lettering-en", "/chat-assets/brand-lettering-en.png"),
     (TITLE_LETTERING, "data-lettering-en", "/chat-assets/title-lettering-en.png"),
     (MAIN_LETTERING, "data-lettering-en", "/chat-assets/main-lettering-en.png"),
+    (BRAND_LETTERING, "data-lettering-zh", "/chat-assets/brand-lettering-zh.png"),
+    (TITLE_LETTERING, "data-lettering-zh", "/chat-assets/title-lettering-zh.png"),
+    (MAIN_LETTERING, "data-lettering-zh", "/chat-assets/main-lettering-zh.png"),
 )
-RETIRED_LANGUAGE_LETTERING_NAMES = ("title-lettering-zh.png", "main-lettering-zh.png")
 LANGUAGE_LETTERING_NAMES = tuple(address.rsplit("/", 1)[1] for _, _, address in LANGUAGE_LETTERINGS)
 # 이슈 #107의 교내 주요 사이트. (보이는 이름, 주소) 순서다.
 CAMPUS_SITES = (
@@ -415,9 +417,10 @@ class TestChatWeb(unittest.TestCase):
         self.assertIn("hidden", slot["attrs"])
         (image,) = slot["children"]
         # 그림 크기는 배포 준비 때 정해지므로 가로·세로 값을 적지 않는다.
-        # 영어 그림 주소는 data-lettering-en에 둔다. 바꿔 끼우는 일은 chat.js가 한다. 중국어 그림은 아직 없다.
+        # 영어·중국어 그림 주소는 data-lettering-en·data-lettering-zh에 둔다. 바꿔 끼우는 일은 chat.js가 한다.
         self.assertEqual(image["attrs"], {"src": MAIN_LETTERING, "alt": "물어봐요, 아이오",
-                                          "data-lettering-en": "/chat-assets/main-lettering-en.png"})
+                                          "data-lettering-en": "/chat-assets/main-lettering-en.png",
+                                          "data-lettering-zh": "/chat-assets/main-lettering-zh.png"})
 
         self.assertEqual((fallback["tag"], fallback["attrs"].get("class")),
                          ("span", "main-title-fallback"))
@@ -694,7 +697,8 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(web_main.FINGERPRINTED_IMAGES,
                          ("main-lettering.png", "kumoh-signature-light.png",
                           "title-lettering-en.png", "main-lettering-en.png",
-                          "brand-lettering.png", "brand-lettering-en.png"))
+                          "brand-lettering.png", "brand-lettering-en.png",
+                          "title-lettering-zh.png", "main-lettering-zh.png", "brand-lettering-zh.png"))
         real_read = Path.read_bytes
         target = CHAT_WEB_DIR / "assets" / "main-lettering.png"
         for failure in (FileNotFoundError(2, "fictional missing"), PermissionError(13, "fictional denied")):
@@ -737,7 +741,10 @@ class TestChatWeb(unittest.TestCase):
                               "title-lettering-en.png": b"fictional title-lettering-en.png",
                               "main-lettering-en.png": b"fictional main-lettering-en.png",
                               "brand-lettering.png": b"fictional brand-lettering.png",
-                              "brand-lettering-en.png": b"fictional brand-lettering-en.png"})
+                              "brand-lettering-en.png": b"fictional brand-lettering-en.png",
+                              "title-lettering-zh.png": b"fictional title-lettering-zh.png",
+                              "main-lettering-zh.png": b"fictional main-lettering-zh.png",
+                              "brand-lettering-zh.png": b"fictional brand-lettering-zh.png"})
         self.assertEqual(asked, [CHAT_WEB_DIR / "assets" / name for name in web_main.FINGERPRINTED_IMAGES])
 
     def test_language_letterings_are_served_as_png_and_missing_file_is_404(self):
@@ -803,16 +810,18 @@ class TestChatWeb(unittest.TestCase):
                 self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES.get(name), "image/png")
                 self.assertIn(name, web_main.FINGERPRINTED_IMAGES)
 
-    def test_chinese_letterings_are_left_out_until_the_font_hash_is_fixed(self):
-        # 중국어 그림은 다음 이슈에서 더한다. 파일을 준비해 두어도 서버는 디스크를 보지 않고 404로 답한다.
-        self.assertNotIn("lettering-zh", read_index())
-        for name in RETIRED_LANGUAGE_LETTERING_NAMES:
-            with self.subTest(name=name):
-                self.assertNotIn(name, web_main.CHAT_WEB_MEDIA_TYPES)
-                self.assertNotIn(name, web_main.FINGERPRINTED_IMAGES)
-                with patch.object(Path, "is_file", side_effect=AssertionError("읽으면 안 됨")):
-                    response = call_app(web_main.app, "GET", f"/chat-assets/{name}", allow_wait=True)
-                self.assertEqual(response.status, 404)
+    def test_chinese_letterings_match_the_preparation_script(self):
+        # 중국어 그림(2026-12-22)은 배포 준비가 그리는 이름과 화면이 부르는 이름이 같아야 한다.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        try:
+            import prepare_brand_assets
+        finally:
+            sys.path.pop(0)
+        drawn = {title.name for title in prepare_brand_assets.TITLE_IMAGES}
+        for _, name, address in LANGUAGE_LETTERINGS:
+            with self.subTest(address=address):
+                self.assertIn(address.rsplit("/", 1)[1], drawn)
+        self.assertEqual(read_index().count("data-lettering-zh="), 3)
 
     def test_language_pills_sit_by_theme_pills_on_both_screens(self):
         # 이슈 #116: 기본 드롭다운(select) 없이 지구본·현재 언어·꺾쇠 알약 두 개가 같은 메뉴를 연다.
@@ -836,7 +845,8 @@ class TestChatWeb(unittest.TestCase):
         self.assertIn("hidden", brand_lettering["attrs"])
         lettering_image, = brand_lettering["children"]
         self.assertEqual(lettering_image["attrs"], {"src": BRAND_LETTERING, "alt": "금오공대 학사 안내",
-                                                    "data-lettering-en": "/chat-assets/brand-lettering-en.png"})
+                                                    "data-lettering-en": "/chat-assets/brand-lettering-en.png",
+                                                    "data-lettering-zh": "/chat-assets/brand-lettering-zh.png"})
         self.assertIn("brand-name", brand_name["attrs"].get("class", "").split())
         self.assertEqual(brand_name["text"].strip(), lettering_image["attrs"]["alt"])
         main_brand = next(node for node in page.elements if node["tag"] == "h1"

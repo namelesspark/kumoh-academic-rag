@@ -492,6 +492,11 @@ MAIN_TITLE_NAME = "main-lettering.png"
 FONT_HASH = "c0b1f979979cfc309fb2438fa9464f96173353e0c4842cc7a5919658184ed9d3"
 FONT_URL =("https://raw.githubusercontent.com/google/fonts/16680f8688ffcd467d2eb2146a9ce0343404581d"
             "/ofl/gugi/Gugi-Regular.ttf")
+# 중국어 제목 그림의 한자 글꼴(ZCOOL KuaiLe). 저장소 소유자가 다섯 후보 가운데 골랐다(2026-12-22).
+ZH_FONT_URL = ("https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9"
+               "/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf")
+ZH_FONT_HASH = "812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d"
+ZH_TITLE_NAMES = ("title-lettering-zh.png", "main-lettering-zh.png", "brand-lettering-zh.png")
 # 취소한 붓글씨 시안의 그림 이름과 글꼴 주소. 다시 들어오지 않았는지 본다.
 RETIRED_TITLE_NAME = "calligraphy-title.png"
 RETIRED_FONT_URL = FONT_URL.replace("gugi/Gugi", "eastseadokdo/EastSeaDokdo")
@@ -539,12 +544,32 @@ class TestTitleLettering(unittest.TestCase):
         self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES[MAIN_TITLE_NAME], "image/png")
         self.assertEqual([title.name for title in assets.TITLE_IMAGES],
                          [TITLE_NAME, MAIN_TITLE_NAME, "title-lettering-en.png", "main-lettering-en.png",
-                          "brand-lettering.png", "brand-lettering-en.png"])
-        for title in assets.TITLE_IMAGES[2:]:
-            self.assertEqual((title.url, title.size, title.sha256),
-                             (FONT_URL, 990856, FONT_HASH))
+                          "brand-lettering.png", "brand-lettering-en.png", *ZH_TITLE_NAMES])
+        for title in assets.TITLE_IMAGES[:6]:
+            self.assertEqual((title.url, title.size, title.sha256, title.second),
+                             (FONT_URL, 990856, FONT_HASH, None))
+        # 중국어 그림 세 장(2026-12-22). 한자는 ZCOOL KuaiLe이고, 「AIO」 조각만 둘째 글꼴 Gugi로 그린다.
+        # 글귀는 화면의 중국어 글자 제목(chat.js의 zh 사전)과 같다.
+        white, yellow = (255, 255, 255), (255, 209, 0)
+        self.assertEqual(assets.ZH_TITLE_FONT, assets.FontSource(ZH_FONT_URL, 1514968, ZH_FONT_HASH))
+        self.assertEqual(assets.GUGI_FONT, assets.FontSource(FONT_URL, 990856, FONT_HASH))
+        self.assertEqual([(title.url, title.size, title.sha256) for title in assets.TITLE_IMAGES[6:]],
+                         [(ZH_FONT_URL, 1514968, ZH_FONT_HASH)] * 3)
+        self.assertEqual([title.second for title in assets.TITLE_IMAGES[6:]], [assets.GUGI_FONT, assets.GUGI_FONT, None])
+        self.assertEqual([title.lines for title in assets.TITLE_IMAGES[6:]], [
+            ((("直到毕业，", white),), (("与 ", white), ("AIO", yellow, assets.SECOND_FONT), (" 同行", white))),
+            ((("问问 ", white), ("AIO", yellow, assets.SECOND_FONT)),),
+            ((("金乌工大学业指南", white),),),
+        ])
+        script = (Path(__file__).resolve().parents[1] / "app" / "chat_web" / "assets" / "chat.js").read_text(encoding="utf-8")
+        for korean, chinese in (("졸업까지, 아이오와 함께", "直到毕业，与 AIO 同行"), ("물어봐요, 아이오", "问问 AIO"),
+                                ("금오공대 학사 안내", "金乌工大学业指南")):
+            self.assertEqual(script.count(f'"{korean}": "{chinese}",'), 1, korean)
+        for name in ZH_TITLE_NAMES:
+            self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES[name], "image/png")
+        self.assertEqual([font.url for font in assets.title_fonts()], [FONT_URL, ZH_FONT_URL])
         # 로그인 화면 머리글의 서비스 이름(2026-12-10). 한 줄이고 띠 위의 다른 글자처럼 모두 흰색이다.
-        self.assertEqual([title.lines for title in assets.TITLE_IMAGES[4:]], [
+        self.assertEqual([title.lines for title in assets.TITLE_IMAGES[4:6]], [
             ((("금오공대 학사 안내", (255, 255, 255)),),),
             ((("Kumoh Tech Academic Guide", (255, 255, 255)),),),
         ])
@@ -613,6 +638,53 @@ class TestTitleLettering(unittest.TestCase):
         with self.assertRaises(assets.AssetError) as caught:
             assets.render_title(self.font, ((("Ask 问", assets.TITLE_WHITE),),))
         self.assertEqual(str(caught.exception), "글꼴에 제목 글자가 없음")
+
+    def test_second_font_draws_only_marked_parts_on_the_same_baseline(self):
+        # 중국어 그림의 「AIO」처럼 표시한 조각만 둘째 글꼴로 그린다. 두 글꼴의 크기가 달라도 글자 바닥선이 같다.
+        small = ImageFont.load_default(size=120)
+        one = ((("Ask ", assets.TITLE_WHITE), ("AIO", assets.TITLE_YELLOW)),)
+        marked = ((("Ask ", assets.TITLE_WHITE), ("AIO", assets.TITLE_YELLOW, assets.SECOND_FONT)),)
+        # 둘째 글꼴이 첫 글꼴과 같으면 표시가 없는 글귀와 같은 그림이다.
+        self.assertEqual(assets.render_title(self.font, marked, self.font), assets.render_title(self.font, one))
+        with Image.open(BytesIO(assets.render_title(self.font, marked, small))) as image:
+            pixels = image.convert("RGBA")
+            yellow = [(x, y) for y in range(pixels.height) for x in range(pixels.width)
+                      if pixels.getpixel((x, y))[:3] == assets.TITLE_YELLOW and pixels.getpixel((x, y))[3] > 200]
+            white = [(x, y) for y in range(pixels.height) for x in range(pixels.width)
+                     if pixels.getpixel((x, y))[:3] == assets.TITLE_WHITE and pixels.getpixel((x, y))[3] > 200]
+        # 「A」「I」는 바닥선에 선다. 노란 조각의 맨 아래가 흰 「k」의 맨 아래와 2px 안에서 같다(크기만 작다).
+        self.assertLessEqual(abs(max(y for _, y in yellow) - max(y for _, y in white)), 2)
+        self.assertLess(max(y for _, y in yellow) - min(y for _, y in yellow), max(y for _, y in white) - min(y for _, y in white))
+        # 표시한 조각이 있는데 둘째 글꼴이 없으면 그리지 않는다.
+        with self.assertRaises(assets.AssetError) as caught:
+            assets.render_title(self.font, marked)
+        self.assertEqual(str(caught.exception), "둘째 글꼴이 없음")
+        # 빠진 글자 검사는 그 조각을 그리는 글꼴로 한다.
+        with self.assertRaises(assets.AssetError) as caught:
+            assets.render_title(self.font, ((("Ask ", assets.TITLE_WHITE), ("问", assets.TITLE_YELLOW, assets.SECOND_FONT)),), small)
+        self.assertEqual(str(caught.exception), "글꼴에 제목 글자가 없음")
+
+    def test_second_font_is_checked_like_the_first(self):
+        data, other = b"fictional font", b"fictional second font"
+        good = (other, len(other), sha256(other).hexdigest())
+        with patch.object(assets.ImageFont, "truetype", return_value=self.font) as opened:
+            marked = ((("Ask ", assets.TITLE_WHITE), ("AIO", assets.TITLE_YELLOW, assets.SECOND_FONT)),)
+            self.assertEqual(assets.title_png(data, len(data), sha256(data).hexdigest(), marked, good),
+                             assets.render_title(self.font, marked, self.font))
+            self.assertEqual([call.args[0].getvalue() for call in opened.call_args_list], [data, other])
+            for wrong, reason in (((other, len(other) + 1, good[2]), "글꼴 바이트 수 불일치"),
+                                  ((other, len(other), "0" * 64), "글꼴 지문 불일치")):
+                with self.subTest(reason=reason), self.assertRaises(assets.AssetError) as caught:
+                    assets.title_png(data, len(data), sha256(data).hexdigest(), marked, wrong)
+                self.assertEqual(str(caught.exception), reason)
+
+    def test_chinese_font_download_uses_its_own_size_limit(self):
+        self.assertEqual(assets.download(ZH_FONT_URL, opener=lambda *args, **kwargs: FakeResponse(
+            b"fictional", url=ZH_FONT_URL, headers={"Content-Length": "1514968"})), b"fictional")
+        too_large = FakeResponse(b"fictional", url=ZH_FONT_URL, headers={"Content-Length": "1514969"})
+        too_large.read1 = Mock(side_effect=AssertionError("읽으면 안 됨"))
+        with self.assertRaises(assets.AssetError):
+            assets.download(ZH_FONT_URL, opener=lambda *args, **kwargs: too_large)
 
     def test_failed_title_does_not_stop_the_next_title(self):
         data = b"fictional font"
@@ -690,8 +762,8 @@ class TestTitleLettering(unittest.TestCase):
         (stream, size), _ = opened.call_args
         self.assertEqual(stream.getvalue(), data)
         self.assertEqual(size, 172)
-        # 글귀를 넘기지 않으면 로그인 화면 글귀를 그린다.
-        render.assert_called_once_with(self.font, None)
+        # 글귀를 넘기지 않으면 로그인 화면 글귀를 그린다. 둘째 글꼴이 없으면 None을 넘긴다.
+        render.assert_called_once_with(self.font, None, None)
         self.assertEqual(result, self.png)
         with Image.open(BytesIO(result)) as image:
             self.assertEqual((image.format, image.mode), ("PNG", "RGBA"))
@@ -721,14 +793,18 @@ class TestTitleLettering(unittest.TestCase):
         # 흰 글자가 왼쪽에서 끝난 뒤에 노란 낱말이 시작한다.
         self.assertLess(max(white), min(yellow))
 
-    def test_main_draws_six_titles_from_one_font_download(self):
+    def test_main_draws_every_title_with_one_download_per_font(self):
         font_bytes = b"fictional Gugi"
+        fictional = assets.FontSource(FONT_URL, len(font_bytes), sha256(font_bytes).hexdigest())
+        # 중국어 그림 자리는 주소만 중국어 글꼴이고, 둘째 글꼴로 그리는 조각이 있는 글귀를 쓴다.
+        mixed = ((("Ask ", assets.TITLE_WHITE), ("AIO", assets.TITLE_YELLOW, assets.SECOND_FONT)),)
         titles = tuple(assets.TitleImage(title.name, title.url, len(font_bytes),
                                         sha256(font_bytes).hexdigest(),
-                                        LATIN_LINES if index % 2 == 0 else LATIN_MAIN_LINES)
+                                        mixed if title.second else LATIN_LINES if index % 2 == 0 else LATIN_MAIN_LINES,
+                                        fictional if title.second else None)
                        for index, title in enumerate(assets.TITLE_IMAGES))
         written, logs = {}, []
-        downloader = Mock(side_effect=lambda url: font_bytes if url == FONT_URL else b"fictional")
+        downloader = Mock(side_effect=lambda url: font_bytes if url in (FONT_URL, ZH_FONT_URL) else b"fictional")
         with (
             patch.object(assets, "CAMPUS_PHOTOS", ()),
             patch.object(assets, "TITLE_IMAGES", titles),
@@ -740,12 +816,14 @@ class TestTitleLettering(unittest.TestCase):
                                writer=lambda path, data: written.__setitem__(path.name, data),
                                report=logs.append)
         self.assertEqual(code, 0)
-        self.assertEqual(len(titles), 6)
+        self.assertEqual(len(titles), 9)
         for title in titles:
-            self.assertEqual(written[title.name], assets.render_title(self.font, title.lines))
+            self.assertEqual(written[title.name],
+                             assets.render_title(self.font, title.lines, self.font if title.second else None))
         self.assertEqual(logs[-len(titles):], [f"{title.name}: 준비 완료" for title in titles])
-        # 글꼴은 주소별 한 번만 받고 받은 바이트는 어디에도 저장하지 않음.
+        # 글꼴은 주소별 한 번만 받고 받은 바이트는 어디에도 저장하지 않음. 중국어 그림의 둘째 글꼴(Gugi)도 다시 받지 않는다.
         self.assertEqual(sum(call.args == (FONT_URL,) for call in downloader.call_args_list), 1)
+        self.assertEqual(sum(call.args == (ZH_FONT_URL,) for call in downloader.call_args_list), 1)
         self.assertNotIn(font_bytes, written.values())
         self.assertFalse([name for name in written if name.endswith(".ttf")])
 
@@ -923,9 +1001,10 @@ class TestStoredSources(unittest.TestCase):
             with self.subTest(name=photo.name):
                 self.assertEqual(sha256(written[photo.name]).hexdigest(), photo.sha256)
                 self.assertIn(f"{photo.name}: 준비 완료", logs)
-        # 글꼴은 보관하지 않으므로 받으려 한 주소는 글꼴 하나뿐이고, 제목 그림만 빠진다.
-        self.assertEqual([call.args for call in download.call_args_list], [(FONT_URL,)])
-        self.assertEqual(len(assets.TITLE_IMAGES), 6)
+        # 글꼴은 보관하지 않으므로 받으려 한 주소는 글꼴 둘(Gugi, ZCOOL KuaiLe)뿐이고, 제목 그림만 빠진다.
+        # 중국어 그림의 둘째 글꼴(Gugi)은 첫 실패를 기억하므로 다시 받지 않는다.
+        self.assertEqual([call.args for call in download.call_args_list], [(FONT_URL,), (ZH_FONT_URL,)])
+        self.assertEqual(len(assets.TITLE_IMAGES), 9)
         for title in assets.TITLE_IMAGES:
             with self.subTest(name=title.name):
                 self.assertNotIn(title.name, written)
