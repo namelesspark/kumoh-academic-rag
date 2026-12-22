@@ -264,8 +264,10 @@ test("그림만 있는 버튼은 마우스나 키보드 초점이 가면 이름�
   assert.match(section, /\n  :where\(\.attach-button, \.theme-pill, #campus-motion-toggle, #conversation-toggle\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n/);
   // 머리글 버튼(저장소 소유자 요청, 2026-12-20)은 이름을 감춘 폭에서만 이름표를 띄운다. 이름이 보이는 폭에서는 같은 글이 두 번 보이지 않는다.
   assert.match(section, /\n  @media \(max-width: 1279px\) \{\n    :where\(#reset, #home-button, #lang-button\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n  \}\n/);
-  // 구석의 사용법 버튼(2026-12-22부터 머리글 밖)은 화면 왼쪽 끝이라 이름표를 버튼 오른쪽 옆에 띄운다. 안내가 열린 동안에는 띄우지 않는다.
-  assert.match(section, /\n  #guide-button\[aria-label\]::after \{\n    content: attr\(aria-label\); display: none; position: absolute; top: 50%; left: calc\(100% \+ 8px\);/);
+  // 구석의 사용법 버튼(2026-12-22부터 머리글 밖)은 멈춤 버튼과 거울처럼 이름표를 버튼 아래, 왼쪽 끝에 맞춰 띄운다. 안내가 열린 동안에는 띄우지 않는다.
+  assert.match(section, /\n  #guide-button\[aria-label\]::after \{\n    content: attr\(aria-label\); display: none; position: absolute; top: calc\(100% \+ 8px\); left: 0;/);
+  // 좁은 채팅 화면에서는 버튼이 아래 펫 줄에 있어 이름표를 버튼 위에 띄운다.
+  assert.match(section, /\n  @media \(max-width: 960px\) \{\n    body\[data-screen="main"\]\[data-view="chat"\] #guide-button\[aria-label\]::after \{ top: auto; bottom: calc\(100% \+ 8px\); \}\n  \}\n/);
   assert.match(section, /\n  #guide-button\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n/);
   assert.match(section, /\n  @media \(max-width: 680px\) \{\n    :where\(#demo-login, #demo-logout\)\[aria-label\]:is\(:hover, :focus-visible\)::after \{ display: block; \}\n  \}\n/);
   // 머리글 버튼의 이름표는 버튼 아래에 뜬다. 위는 화면 밖이다.

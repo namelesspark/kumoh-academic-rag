@@ -2027,13 +2027,17 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
     :where(#demo-login, #demo-logout)[aria-label]:is(:hover, :focus-visible)::after { display: block; }
   }
   #campus-motion-toggle[aria-label]::after { top: calc(100% + 8px); right: 0; bottom: auto; left: auto; }
-  /* 사용법 버튼은 화면 왼쪽 끝 구석이라 이름표를 버튼 오른쪽 옆, 세로 가운데에 띄운다. 모양은 다른 이름표와 같다. */
+  /* 사용법 버튼은 화면 왼쪽 위 구석이라 이름표를 멈춤 버튼과 거울처럼 버튼 아래, 왼쪽 끝을 맞춰 띄운다. 넓은 화면에서는 내용 왼쪽 여백 안에 머문다.
+     좁은 채팅 화면에서는 버튼이 아래 펫 줄에 있어 아래가 화면 밖이므로 버튼 위에 띄운다. 모양은 다른 이름표와 같다. */
   #guide-button[aria-label]::after {
-    content: attr(aria-label); display: none; position: absolute; top: 50%; left: calc(100% + 8px); z-index: 6; transform: translateY(-50%);
+    content: attr(aria-label); display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 6;
     padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--navy); color: var(--white);
     font-size: .78rem; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none;
   }
   #guide-button[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
+  @media (max-width: 960px) {
+    body[data-screen="main"][data-view="chat"] #guide-button[aria-label]::after { top: auto; bottom: calc(100% + 8px); }
+  }
   @media (max-width: 960px) {
     body[data-screen="main"][data-view="chat"] #campus-motion-toggle[aria-label]::after { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; }
   }
