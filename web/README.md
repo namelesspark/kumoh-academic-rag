@@ -16,6 +16,9 @@
 | `assets/quick-actions.js`, `assets/quick-actions.css` | 질문 칸 앞의 + 메뉴 |
 | `assets/rich-text.js` | 답의 굵은 글씨와 목록을 그리고, 규정 조문을 항과 호로 나눠 보여 주기 |
 | `assets/related-notices.js` | 답 아래에 붙는 관련 공지 |
+| `assets/student-record.js` | 로그인한 학생에게 부족한 졸업 요건, 바로 가기 버튼, 관심 있는 비교과를 보여 주기 |
+| `assets/student-panel.js`, `assets/student.css` | 오른쪽에 여는 학적 정보: 육각형 그래프, 학기별 성적, 졸업 요건, 비교과 성향, 즐겨찾기한 공지 |
+| `assets/student-ring.js` | 위쪽의 동그란 프로필 버튼과, 누르면 둘레에 뜨는 아이콘들 |
 | `assets/campus-map.js`, `assets/campus-map.css` | 첫 화면 아래의 캠퍼스 지도와 공지 |
 | `assets/campus-map-seats.js` | 지도의 말풍선이 서로 겹치지 않게 자리를 고르는 계산 |
 | `assets/campus-map-soft.js` | 그래픽 기능을 쓸 수 없는 기기에서 지도를 대신 그리는 코드 |

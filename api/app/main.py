@@ -52,6 +52,9 @@ CHAT_WEB_MEDIA_TYPES = {
     "rich-text.js": "text/javascript",
     # 답 아래에 관련 공지를 보여 주는 묶음. 없으면 화면은 공지 없이 답만 보인다.
     "related-notices.js": "text/javascript",
+    # 로그인한 학생의 기록 화면: 부족한 요건과 바로 가기 버튼(record), 오른쪽 학적 정보 판(panel), 프로필 버튼의 둥근 메뉴(ring).
+    # 없으면 화면은 졸업 요건 표와 답만 보인다.
+    "student-record.js": "text/javascript", "student.css": "text/css", "student-panel.js": "text/javascript", "student-ring.js": "text/javascript",
     # 브라우저 탭에 보이는 작은 그림. 대학 공식 상징이 아니라 이 서비스가 직접 그린 표시다.
     "favicon.svg": "image/svg+xml",
     # 첫 화면 카드 아래의 캠퍼스 지도. JSON은 건물·길 윤곽(OpenStreetMap)과 땅 높이(SRTM)를 담은 지도 자료다.
@@ -96,8 +99,8 @@ FINGERPRINTED_IMAGES = (
 )
 # 캠퍼스 지도 파일. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
 CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map-soft.js", "campus-map-seats.js", "campus-map-menus.js", "campus-map.js", "campus-map-data.json")
-# 서식 묶음, 관련 공지 묶음, 탭 그림. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
-PAGE_EXTRA_ASSETS = ("rich-text.js", "related-notices.js", "favicon.svg")
+# 서식 묶음, 관련 공지 묶음, 학생 기록 화면 묶음, 탭 그림. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
+PAGE_EXTRA_ASSETS = ("rich-text.js", "related-notices.js", "student-record.js", "student.css", "student-panel.js", "student-ring.js", "favicon.svg")
 # 테크모 그림 묶음의 칸 배치를 화면에 넘기는 자리. `index.html`에 정확히 한 번 있어야 한다.
 # 배치 파일은 서버가 읽어 화면에 넣을 뿐, `/chat-assets/` 주소로 내주지 않는다.
 TECHMO_LAYOUT_SLOT = "__TECHMO_LAYOUT__"

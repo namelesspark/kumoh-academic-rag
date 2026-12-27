@@ -15,12 +15,12 @@
 
   // 문구 사전. chat.js의 사전과 따로 두고, <html lang>이 바뀌면 이 표로 다시 쓴다. 학사 기능의 이름은 첫 화면 카드와 같다.
   const text = {
-    ko: { toggle: "첨부·바로가기", photo: "사진 첨부", graduation: "졸업 체크", biskit: "비교과 추천", calendar: "학사 일정" },
+    ko: { toggle: "첨부·바로가기", photo: "사진 첨부", graduation: "졸업 요건 진단", biskit: "비교과 추천", calendar: "학사 일정" },
     en: { toggle: "Attach and shortcuts", photo: "Attach photo", graduation: "Graduation check", biskit: "Extracurricular picks", calendar: "Academic calendar" },
     zh: { toggle: "附件与快捷方式", photo: "附加照片", graduation: "毕业检查", biskit: "非学科活动推荐", calendar: "学年日程" },
   };
   const svgNs = "http://www.w3.org/2000/svg";
-  // 아이콘은 24칸 선 그림이다. 졸업 체크·비교과 추천은 화면의 카드와 같은 그림을 쓴다.
+  // 아이콘은 24칸 선 그림이다. 졸업 요건 진단·비교과 추천은 화면의 카드와 같은 그림을 쓴다.
   // 첫 항목은 입력 줄의 클립 버튼을, 뒤의 셋은 첫 화면의 카드를 대신 누른다. group이 바뀌는 자리에 구분선을 긋는다.
   const actions = [
     { id: "photo", group: "attach", selector: "#photo-attach", paths: ["M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"], circles: [[12, 13, 3.2]] },

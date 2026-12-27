@@ -269,7 +269,7 @@ def _retake(desk: Desk) -> Reply:
     cleared = [attempt for attempt in progress.attempts if attempt.grade == "F" and attempt.replaced]
     low = [
         Row(desk.listed(names), grade) for grade in _RETAKABLE
-        if (names := [attempt.name(lang) for attempt in progress.recognized if attempt.code and attempt.grade == grade])
+        if (names := [attempt.name(lang) for attempt in progress.recognized if attempt.listed_code and attempt.grade == grade])
     ]
     to_take = [
         course for item in desk.shortages("major_required", "general") for course in item.courses if course.status == "retake"
@@ -433,7 +433,7 @@ def _asked_courses(desk: Desk) -> list[Attempt]:
     """질문에 이름이 나온 과목의 성적."""
     return [
         attempt for attempt in desk.progress.attempts
-        if attempt.code and any(_mentions(desk.message, attempt.name(lang)) for lang in {"ko", desk.lang})
+        if attempt.listed_code and any(_mentions(desk.message, attempt.name(lang)) for lang in {"ko", desk.lang})
     ]
 
 

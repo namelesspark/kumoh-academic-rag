@@ -38,6 +38,7 @@ const uiText = {
     "언어와 라이트·다크 테마를 바꿔요.": "Change the language and the light or dark theme.",
     "새 대화·로그인": "New chat and login",
     "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. Log in to check graduation requirements against your course record. Never enter a real student ID or password.",
+    "누르면 학적 정보, 성적, 졸업 요건, 비교과 성향, 즐겨찾기 공지를 골라 볼 수 있어요. 고른 비교과 성향과 즐겨찾기는 이 브라우저에만 저장돼요.": "Press this to open your record, grades, graduation requirements, interests, or starred notices. The interests you pick and your stars are stored only in this browser.",
     "사용법 다시 보기": "Open the guide again",
     "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "Press this button to open this guide again any time.",
     "공지를 올린 부서가 있는 건물에 말풍선이 떠요. 말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고, 학생회관과 생활관에서는 식단도 볼 수 있어요. 새 공지일수록 말풍선이 밝게 빛나요. 공지 옆의 별을 누르면 즐겨찾기에 담겨요.": "A bubble stands on each building whose offices have posted notices. Press a bubble to open that building's notices and place guide. The Student Union and Dormitory also show cafeteria menus. The newer the notice, the brighter its bubble glows. Press the star next to a notice to add it to your favorites.",
@@ -47,7 +48,7 @@ const uiText = {
     "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요.": "Drag Techmo to move it wherever you like. Press it without dragging to open a new chat.",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
     "첨부·바로가기": "Attach and shortcuts",
-    "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "Press + to attach a photo or open the graduation check, extracurricular picks and the academic calendar.",
+    "+ 버튼을 누르면 사진 첨부, 졸업 요건 진단, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "Press + to attach a photo or open the graduation check, extracurricular picks and the academic calendar.",
     "사용법 안내": "How-to guide",
     "그만 보기": "Skip",
     "이전": "Back",
@@ -68,11 +69,11 @@ const uiText = {
     "비밀번호": "Password",
     "시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.": "Demo only. Don't enter a real student ID or password.",
     "시연 계정": "Demo accounts",
-    "졸업 요건에 가까움": "Close to graduating",
+    "졸업 요건에 가까움": "Nearly done",
     "학점이 많이 남음": "Many credits left",
-    "비교과 점수 부족": "Low activity points",
+    "비교과 점수 부족": "Few activities",
     "2학년 · 계획대로": "Year 2 · on track",
-    "2학년 · 재수강 필요": "Year 2 · retake due",
+    "2학년 · 재수강 필요": "Year 2 · retake",
     "2학년 · 필수 밀림": "Year 2 · behind",
     "로그인 없이 둘러보기": "Browse without logging in",
     "화면을 준비하고 있어요…": "Getting things ready…",
@@ -118,8 +119,9 @@ const uiText = {
     "졸업까지 남은 조건, 아이오가 같이 확인해요": "AIO checks what is left until graduation with you",
     "규정 질문에는 근거 조문을 붙여 답해요.": "Regulation questions are answered with the supporting articles.",
     "기능 바로가기": "Shortcuts",
-    "졸업 체크": "Graduation check",
-    "비교과 추천": "Extracurricular picks",
+    "졸업 요건 진단": "Graduation check",
+    // 보이지 않는 붙임표(\u00ad)는 좁은 카드에서 긴 낱말이 아무 데서나 끊기지 않게 한다.
+    "비교과 추천": "Extra\u00adcurricular picks",
     "사진으로 묻기": "Ask with a photo",
     "규정 질문": "Regulation questions",
     "학사 일정": "Academic calendar",
@@ -288,8 +290,8 @@ const uiText = {
     "내 질문: ": "My question: ",
     "사진 1장": "1 photo",
     "내 요청: ": "My request: ",
-    "졸업 체크 결과를 불러오는 중…": "Loading the graduation check…",
-    "졸업 체크 결과를 받지 못했어요.": "Could not get the graduation check.",
+    "졸업 요건 진단 결과를 불러오는 중…": "Loading the graduation check…",
+    "졸업 요건 진단 결과를 받지 못했어요.": "Could not get the graduation check.",
     "충족": "Met",
     "부족": "Short",
     "확인 필요": "Needs check",
@@ -305,7 +307,7 @@ const uiText = {
     "이름 없는 항목": "Unnamed item",
     "확인이 필요해요.": "This needs checking.",
     "{year}학년도 입학": "Admitted in {year}",
-    "졸업 체크 결과 표": "Graduation check table",
+    "졸업 요건 진단 결과 표": "Graduation check table",
     "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.":
       "Calculated by the rules from fictional course records. This is not real student record information.",
     "이수": "Completed",
@@ -374,6 +376,48 @@ const uiText = {
     "안내를 찾는 중…": "Looking it up…",
     "서버가 안내를 불러오지 못했어요.": "The server could not load the guide.",
     "서버 안내의 형식이 맞지 않아요.": "The server's guide data is malformed.",
+    // 학생 기록 화면(student-record.js, student-panel.js, student-ring.js)과 뒤로 버튼.
+    "뒤로": "Back",
+    "2학년 · 학사경고": "Year 2 · warning",
+    "비교과 추천을 불러오는 중…": "Loading extracurricular picks…",
+    "비교과 추천을 받지 못했어요.": "Couldn't load the extracurricular picks.",
+    "학교 사이트": "university website",
+    "{amount} 부족": "{amount} short",
+    "아직 채우지 못함": "Not met yet",
+    "다음 학기 신청 가능": "Open next semester",
+    "졸업까지 부족한 요건": "Still needed to graduate",
+    "{count}가지": "{count}",
+    "부족한 졸업 요건이 없어요": "No missing graduation requirements",
+    "이 기록만으로 알 수 없는 요건": "Requirements this record can't confirm",
+    "학사경고": "Academic warning",
+    "BISKIT에서 찾기": "Find on BISKIT",
+    "관심 있는 비교과": "Activities you're interested in",
+    "비교과 성향 고르기": "Choose your activity interests",
+    "불러오는 중…": "Loading…",
+    "비교과 갈래를 불러오지 못했어요.": "Couldn't load the activity types.",
+    "내 학적 정보 보기": "See my record",
+    "항목별 판정과 근거": "Result and basis for each item",
+    "내 정보": "My info",
+    "내 정보, 학사경고 있음": "My info, academic warning",
+    "학적 정보": "My record",
+    "성적": "Grades",
+    "졸업 요건": "Graduation",
+    "비교과 성향": "Interests",
+    "즐겨찾기한 공지": "Starred notices",
+    "즐겨찾기 공지": "Starred",
+    "졸업 기준": "Required",
+    "지금까지": "So far",
+    "학사경고 기준 {score}": "Academic warning line {score}",
+    "과목": "Course",
+    "구분": "Type",
+    "학점": "Credits",
+    "재수강": "Retake",
+    "학기별 평점평균": "GPA by semester",
+    "학기별 과목": "Courses by semester",
+    "공지 지도에서 고르기": "Pick on the notice map",
+    "즐겨찾기한 공지가 없어요.": "No starred notices yet.",
+    "전체 진단 보기": "Open the full check",
+    "학적 정보를 불러오지 못했어요.": "Couldn't load your record.",
   },
   zh: {
     "테마": "主题",
@@ -398,6 +442,7 @@ const uiText = {
     "언어와 라이트·다크 테마를 바꿔요.": "在这里切换语言和浅色、深色主题。",
     "새 대화·로그인": "新对话与登录",
     "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。登录后可按修读记录检查毕业条件。请勿输入真实的学号和密码。",
+    "누르면 학적 정보, 성적, 졸업 요건, 비교과 성향, 즐겨찾기 공지를 골라 볼 수 있어요. 고른 비교과 성향과 즐겨찾기는 이 브라우저에만 저장돼요.": "按下后可以选择查看学籍信息、成绩、毕业要求、活动偏好或收藏公告。所选偏好和收藏只保存在此浏览器中。",
     "사용법 다시 보기": "再次查看指南",
     "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "随时按这个按钮即可再次查看本指南。",
     "공지를 올린 부서가 있는 건물에 말풍선이 떠요. 말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고, 학생회관과 생활관에서는 식단도 볼 수 있어요. 새 공지일수록 말풍선이 밝게 빛나요. 공지 옆의 별을 누르면 즐겨찾기에 담겨요.": "发布公告的部门所在的楼上会出现气泡。点气泡可以打开这栋楼的公告和地点指南，学生会馆和学生宿舍还能看到食堂菜单。公告越新，气泡越亮。点公告旁边的星星即可收藏。",
@@ -407,7 +452,7 @@ const uiText = {
     "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요.": "拖动 Techmo 可以把它移到你喜欢的位置。不拖动直接点按，会打开新对话。",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
     "첨부·바로가기": "附件与快捷方式",
-    "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "点击 + 按钮，可附加照片，或直接打开毕业检查、非学科活动推荐和学年日程。",
+    "+ 버튼을 누르면 사진 첨부, 졸업 요건 진단, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "点击 + 按钮，可附加照片，或直接打开毕业检查、非学科活动推荐和学年日程。",
     "사용법 안내": "使用指南",
     "그만 보기": "跳过",
     "이전": "上一步",
@@ -478,7 +523,7 @@ const uiText = {
     "졸업까지 남은 조건, 아이오가 같이 확인해요": "距离毕业还差什么，AIO 陪你一起确认",
     "규정 질문에는 근거 조문을 붙여 답해요.": "规定问题会附上依据条款作答。",
     "기능 바로가기": "功能快捷入口",
-    "졸업 체크": "毕业检查",
+    "졸업 요건 진단": "毕业检查",
     "비교과 추천": "非学科活动推荐",
     "사진으로 묻기": "用照片提问",
     "규정 질문": "规定咨询",
@@ -647,8 +692,8 @@ const uiText = {
     "내 질문: ": "我的问题：",
     "사진 1장": "照片 1 张",
     "내 요청: ": "我的请求：",
-    "졸업 체크 결과를 불러오는 중…": "正在加载毕业检查结果…",
-    "졸업 체크 결과를 받지 못했어요.": "未能获取毕业检查结果。",
+    "졸업 요건 진단 결과를 불러오는 중…": "正在加载毕业检查结果…",
+    "졸업 요건 진단 결과를 받지 못했어요.": "未能获取毕业检查结果。",
     "충족": "已满足",
     "부족": "未满足",
     "확인 필요": "需确认",
@@ -664,7 +709,7 @@ const uiText = {
     "이름 없는 항목": "未命名项目",
     "확인이 필요해요.": "需要确认。",
     "{year}학년도 입학": "{year}学年入学",
-    "졸업 체크 결과 표": "毕业检查结果表",
+    "졸업 요건 진단 결과 표": "毕业检查结果表",
     "가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요.": "这是按规则对虚拟修读记录计算的结果，并非真实学籍信息。",
     "이수": "已修",
     "재수강 필요": "需重修",
@@ -732,6 +777,48 @@ const uiText = {
     "안내를 찾는 중…": "正在查找…",
     "서버가 안내를 불러오지 못했어요.": "服务器无法加载指南。",
     "서버 안내의 형식이 맞지 않아요.": "服务器指南数据格式不正确。",
+    // 학생 기록 화면(student-record.js, student-panel.js, student-ring.js)과 뒤로 버튼.
+    "뒤로": "返回",
+    "2학년 · 학사경고": "二年级 · 学业警告",
+    "비교과 추천을 불러오는 중…": "正在加载非学科活动推荐…",
+    "비교과 추천을 받지 못했어요.": "未能加载非学科活动推荐。",
+    "학교 사이트": "学校网站",
+    "{amount} 부족": "还差{amount}",
+    "아직 채우지 못함": "尚未满足",
+    "다음 학기 신청 가능": "下学期可选",
+    "졸업까지 부족한 요건": "毕业还差的条件",
+    "{count}가지": "{count}项",
+    "부족한 졸업 요건이 없어요": "没有未满足的毕业条件",
+    "이 기록만으로 알 수 없는 요건": "仅凭此记录无法确认的条件",
+    "학사경고": "学业警告",
+    "BISKIT에서 찾기": "在 BISKIT 中查找",
+    "관심 있는 비교과": "感兴趣的非学科活动",
+    "비교과 성향 고르기": "选择活动偏好",
+    "불러오는 중…": "加载中…",
+    "비교과 갈래를 불러오지 못했어요.": "未能加载活动类别。",
+    "내 학적 정보 보기": "查看我的学籍信息",
+    "항목별 판정과 근거": "各项判定与依据",
+    "내 정보": "我的信息",
+    "내 정보, 학사경고 있음": "我的信息，有学业警告",
+    "학적 정보": "学籍信息",
+    "성적": "成绩",
+    "졸업 요건": "毕业要求",
+    "비교과 성향": "活动偏好",
+    "즐겨찾기한 공지": "收藏的公告",
+    "즐겨찾기 공지": "收藏公告",
+    "졸업 기준": "毕业标准",
+    "지금까지": "目前",
+    "학사경고 기준 {score}": "学业警告线 {score}",
+    "과목": "课程",
+    "구분": "类别",
+    "학점": "学分",
+    "재수강": "重修",
+    "학기별 평점평균": "各学期平均绩点",
+    "학기별 과목": "各学期课程",
+    "공지 지도에서 고르기": "在公告地图中选择",
+    "즐겨찾기한 공지가 없어요.": "还没有收藏的公告。",
+    "전체 진단 보기": "查看完整检查",
+    "학적 정보를 불러오지 못했어요.": "未能加载学籍信息。",
   },
 };
 let uiLang = "ko";
@@ -875,8 +962,11 @@ function cleanChatMessage(message) {
       typeof message.text !== "string" || /\b\d{8,10}\b/.test(message.text)) return null;
   // 답에 붙은 관련 공지는 학교 공지 주소이고 모양이 맞는 것만 남긴다(related-notices.js). 그 묶음이 없으면 남기지 않는다.
   const notices = message.role === "answer" ? globalThis.RelatedNotices?.clean(message.notices) ?? [] : [];
+  // 내 기록으로 한 답이면 바로 가기 버튼을 그릴 것만 남긴다(student-record.js).
+  const own = message.role === "answer" ? globalThis.StudentRecord?.clean(message.record) ?? null : null;
   return { role: message.role, text: message.text, time: Number(message.time) || 0,
     ...(notices.length ? { notices } : {}),
+    ...(own ? { record: own } : {}),
     ...(message.role === "answer" && message.answered === false ? { answered: false } : {}),
     ...(message.role === "answer" && message.answered === false && message.guided === true ? { guided: true } : {}),
     ...(message.role === "answer" && cleanUnderstood(message.understood) ? { understood: cleanUnderstood(message.understood) } : {}),
@@ -925,7 +1015,7 @@ function conversationTitle(record) {
   return Array.from(title).slice(0, 29).join("");
 }
 function conversationKey(account) {
-  return "kumoh-chat-history:v1:" + (/^demo-d0[2-7]$/.test(account) ? account : "browse");
+  return "kumoh-chat-history:v1:" + (/^demo-d0[2-8]$/.test(account) ? account : "browse");
 }
 function loadConversations(storage, account) {
   try { return trimConversations(JSON.parse(storage.getItem(conversationKey(account)) || "[]")); }
@@ -1067,6 +1157,9 @@ const conversationList = document.querySelector("#conversation-list");
 const drawerToggle = document.querySelector("#conversation-toggle");
 const drawerBackdrop = document.querySelector("#conversation-backdrop");
 const homeButton = document.querySelector("#home-button");
+// 채팅 화면 맨 위의 줄. 작은 뒤로 버튼 하나를 두고 첫 화면에서는 숨는다.
+const chatBar = document.querySelector("#chat-bar");
+let focusHomeAfterView = false;
 let conversations = [];
 let activeConversation = null;
 let homeNodes = null;
@@ -1152,7 +1245,7 @@ const drawerHoverMs = 90, drawerLeaveMs = 260, drawerReach = 24;
 let drawerPeek = false, drawerPinned = false, drawerHoverTimer = null, drawerLeaveTimer = null;
 // 엿보기 서랍을 닫은 뒤에는 포인터가 왼쪽 끝을 한 번 벗어나야 다시 마우스로 열린다. Esc로 닫자마자 같은 자리의 마우스 때문에 다시 열리지 않는다.
 let drawerHoverHold = false;
-const drawerBlocked = () => [composer, transcript, document.querySelector("#main-screen .masthead"), assistant, document.querySelector("#conversation-toast")];
+const drawerBlocked = () => [composer, transcript, chatBar, document.querySelector("#main-screen .masthead"), assistant, document.querySelector("#conversation-toast")];
 function clearDrawerTimers() {
   if (drawerHoverTimer !== null) clearTimeout(drawerHoverTimer);
   if (drawerLeaveTimer !== null) clearTimeout(drawerLeaveTimer);
@@ -1254,6 +1347,7 @@ function setChatView(next, push = true) {
     if (sidebar) sidebar.hidden = false;
     if (drawerEdge) drawerEdge.hidden = false;
     if (homeButton) homeButton.hidden = !next;
+    if (chatBar) chatBar.hidden = !next;
     if (drawerToggle) drawerToggle.hidden = !next;
     if (next) renderActiveConversation();
     closeDrawer(false);
@@ -1264,7 +1358,11 @@ function setChatView(next, push = true) {
     if (focusInputAfterView || (focusInList && !listVisible())) {
       focusInputAfterView = false;
       input.focus?.();
+    } else if (focusHomeAfterView && !next) {
+      // 뒤로 버튼으로 돌아온 첫 화면. 졸업·비교과 화면이 열려 있었으면 그 제목, 아니면 규정 질문 카드로 초점을 보낸다.
+      (graduationTurn ? graduationShown?.title : featureCards.find(card => card.dataset.feature === "ask"))?.focus?.({ preventScroll: true });
     }
+    focusHomeAfterView = false;
   };
   document.body?.setAttribute("data-chat-direction", next ? "forward" : "back");
   if (push && window.history) {
@@ -1721,6 +1819,7 @@ document.addEventListener?.("pointerdown", event => {
 }, true);
 document.querySelector("#conversation-close")?.addEventListener("click", () => closeDrawer());
 homeButton?.addEventListener("click", () => setChatView(false));
+document.querySelector("#chat-back")?.addEventListener("click", () => { focusHomeAfterView = true; setChatView(false); });
 document.querySelector("#main-screen .brand")?.addEventListener("click", () => setChatView(false));
 function startNewConversation() {
   activeConversation = null;
@@ -1796,6 +1895,7 @@ const demoAccounts = {
   "20990005": "demo-d05-pass",
   "20990006": "demo-d06-pass",
   "20990007": "demo-d07-pass",
+  "20990008": "demo-d08-pass",
 };
 // 화면 전환 로딩 화면(2026-12-09). 문서 맨 앞의 층(#screen-loader) 하나를 첫 로딩과 로그인↔메인 전환이 함께 쓴다.
 // 상태는 hidden과 data-state로만 적는다. boot는 문서에 적힌 첫 상태(chat.css의 8초 안전장치가 걸려 있다),
@@ -1912,6 +2012,11 @@ function closeStudents() {
   demoNotice.textContent = "";
   demoLogin.setAttribute("aria-expanded", "false");
 }
+// 학생이 들어오거나 나가면 부를 함수들. 프로필 버튼과 오른쪽 판(student-panel.js)이 자기를 여기에 올린다.
+const studentListeners = [];
+function onStudentChange(listener) {
+  studentListeners.push(listener);
+}
 function selectStudent(student, { restored = false } = {}) {
   studentGeneration++;
   studentTransition = null;
@@ -1923,6 +2028,7 @@ function selectStudent(student, { restored = false } = {}) {
   demoLogin.hidden = true;
   demoIdentity.hidden = false;
   say(mainGreeting, () => t("안녕하세요, {label} 님", { label: studentLabel }));
+  for (const listener of studentListeners) listener();
   if (studentLabelLang !== uiLang) void relabelStudent();
   if (restored) showScreen(true);
   else {
@@ -1939,7 +2045,8 @@ function selectStudent(student, { restored = false } = {}) {
         if (!current() || applied) return;
         applied = true;
         showScreen(true);
-        demoLogout.focus();
+        // 프로필 버튼이 있으면 초점은 그 버튼에 둔다. 좁은 화면에서는 로그아웃 버튼이 프로필 메뉴 안으로 들어간다.
+        (document.querySelector?.("#profile-button") ?? demoLogout).focus();
       },
     };
     const finish = () => {
@@ -1978,6 +2085,7 @@ function leaveStudent() {
   demoIdentity.hidden = true;
   demoLogin.hidden = false;
   demoLabel.textContent = "";
+  for (const listener of studentListeners) listener();
   if (studentNumber) studentNumber.value = "";
   if (studentPassword) studentPassword.value = "";
   showAssistant("idle");
@@ -1985,7 +2093,7 @@ function leaveStudent() {
   showScreen(false);
 }
 function validStudent(student) {
-  return student && /^demo-d0[2-7]$/.test(student.id) && typeof student.label === "string" &&
+  return student && /^demo-d0[2-8]$/.test(student.id) && typeof student.label === "string" &&
     typeof student.scenario === "string" && student.is_fictional === true;
 }
 async function loadStudents(lang = uiLang) {
@@ -2010,6 +2118,7 @@ async function relabelStudent() {
     studentLabel = fresh.label;
     studentLabelLang = lang;
     demoLabel.textContent = studentLabel;
+    for (const listener of studentListeners) listener();
     const greeting = spokenLines.get(mainGreeting);
     if (greeting && mainGreeting.textContent === greeting.text) say(mainGreeting, greeting.message);
   } catch { /* 앞의 이름표를 그대로 둔다. */ }
@@ -2137,9 +2246,9 @@ function reducedMotion() {
   else if (typeof media?.addListener === "function") media.addListener(changed);
 }
 
-// 졸업 체크·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 그 기능을 부른다. 카드와 패널의 설명 글을 뺀 뒤로
+// 졸업 요건 진단·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 그 기능을 부른다. 카드와 패널의 설명 글을 뺀 뒤로
 // 이 카드들의 패널에는 시작 버튼 하나만 남아, 한 번 더 누르게 할 까닭이 없다(저장소 소유자 요청 2026-12-21).
-// 비교과 추천은 졸업 체크와 같은 요청이다(추천 프로그램은 졸업 체크 결과 아래에 나온다).
+// 졸업 요건 진단과 비교과 추천은 카드 목록 자리에 화면을 하나 열고(checkGraduation), 머리줄 왼쪽의 뒤로 버튼으로 돌아온다.
 // 학사 일정·캠퍼스 안내는 내용이 있어 카드 목록 자리에 패널을 펼친다.
 const cardActions = { graduation: "graduation", biskit: "graduation", photo: "photo", ask: "ask" };
 function runFeature(card) {
@@ -2148,9 +2257,7 @@ function runFeature(card) {
   if (!selectedStudent && ["graduation", "biskit"].includes(feature)) { openStudents("이 기능은 로그인한 뒤 쓸 수 있어요"); return; }
   if (busy) return;
   changeFeature(null, { animate: false, focus: false });
-  const action = cardActions[feature];
-  if (action === "graduation") input.focus();
-  landingActions[action]();
+  landingActions[cardActions[feature]](card);
 }
 
 // 이전 전환의 늦은 콜백이 새 조작을 되돌리지 않게 순서를 확인한다.
@@ -2473,6 +2580,17 @@ function citationCard(citation) {
 function noticeBlock(notices) {
   return globalThis.RelatedNotices.block(notices, document, { say: t, lang: uiLang });
 }
+// 내 기록으로 한 답의 바로 가기 버튼들(student-record.js). 기록으로 한 답이 아니거나 묶음이 없으면 null이다.
+function recordLinks(record) {
+  const own = globalThis.StudentRecord?.clean(record);
+  if (!own) return null;
+  return studentKit().links(own, selectedStudent && globalThis.StudentPanel ? view => globalThis.StudentPanel.open(view) : null);
+}
+// 학생 기록을 그리는 도구 묶음. 글은 이 파일의 사전으로 옮기고, 링크와 과목 줄은 이 파일의 것을 그대로 쓴다.
+let studentTools = null;
+function studentKit() {
+  return studentTools ??= globalThis.StudentRecord.kit({ doc: document, say: t, link: sourceLink, course: courseItem, lang: () => uiLang });
+}
 function placeNotices(reply, notices) {
   const evidence = Array.from(reply.children).find(child => child.classList?.contains("evidence"));
   if (evidence) reply.insertBefore(noticeBlock(notices), evidence);
@@ -2571,11 +2689,11 @@ function graduationResult(result) {
   }
 
   const table = element("table");
-  table.append(element("caption", null, who.join(" · ") || t("졸업 체크")), thead, tbody);
+  table.append(element("caption", null, who.join(" · ") || t("졸업 요건 진단")), thead, tbody);
   const scroller = element("div", "table-scroll");
   scroller.tabIndex = 0;
   scroller.setAttribute("role", "region");
-  scroller.setAttribute("aria-label", t("졸업 체크 결과 표"));
+  scroller.setAttribute("aria-label", t("졸업 요건 진단 결과 표"));
   scroller.append(table);
   return [
     scroller,
@@ -2855,9 +2973,11 @@ function biskitRecommendations(recommendation, items) {
   }
 }
 
-// 졸업 체크 답변 안에 그릴 것. 과목별 이수 내역이 있는 학생은 요약·필수 과목·전공 이수요건을 먼저 보이고,
-// 합계 표와 학기별 내역을 그 아래에 둔다. BISKIT 추천은 맨 끝이다.
-function graduationParts(result) {
+// 졸업 요건 진단 답변 안에 그릴 것. 학생 기록을 받았으면 부족한 요건과 채우러 갈 버튼을 맨 위에 둔다(저장소 소유자 요청, 2026-12-27).
+// 과목별 이수 내역이 있는 학생은 요약·필수 과목·전공 이수요건을 그다음에 보이고, 합계 표와 학기별 내역을 그 아래에 둔다. BISKIT 추천은 맨 끝이다.
+// 비교과 추천 화면(kind가 biskit)에는 비교과 점수와 관심 갈래, 추천 프로그램만 그린다. 기록을 받지 못했으면 예전처럼 표까지 모두 보인다.
+function graduationParts(result, record = null, kind = "graduation") {
+  if (record) return studentParts(result, record, kind);
   const [table, notice] = graduationResult(result);
   const courses = courseDiagnosis(result.courses);
   const parts = courses ? [courses.summary, courses.required, courses.paths, table, courses.terms, notice] : [table, notice];
@@ -2865,21 +2985,64 @@ function graduationParts(result) {
   if (recommendations) parts.push(recommendations);
   return parts;
 }
+function studentParts(result, record, kind) {
+  const kit = studentKit();
+  // 추천할 프로그램이 없으면 그 칸을 그리지 않는다. 점수와 BISKIT 버튼은 위 칸에 이미 있다.
+  const programs = result.biskit_recommendations?.programs?.length ? biskitRecommendations(result.biskit_recommendations, result.items) : null;
+  if (kind === "biskit") return [kit.mileage(record), kit.kinds(), programs].filter(Boolean);
+  const [table, notice] = graduationResult(result);
+  const courses = courseDiagnosis(result.courses);
+  // 합계 표는 접었다 펼 수 있는 칸에 넣는다. 자리가 좁으면 표 하나가 화면 몇 장을 차지하므로 접어 두고, 다섯 칸이 넉넉히 들어가는 넓은 자리에서는 펼쳐 둔다.
+  const full = element("details", "graduation-table");
+  full.open = transcript.clientWidth >= 900;
+  full.append(element("summary", null, t("항목별 판정과 근거")), table);
+  return [kit.warning(record), kit.needs(record), courses?.summary, courses?.required, courses?.paths, full, courses?.terms, notice, programs].filter(Boolean);
+}
 function graduationPath(studentId, lang) {
   return withLang(`/api/v1/graduation-demo?student_id=${encodeURIComponent(studentId)}`, lang);
 }
-// 졸업 체크 말풍선의 내 요청 줄. 화면 언어를 바꾸면 결과를 다시 받기 전에 이 줄부터 바꾼다.
-function graduationAsk(prompt) {
-  prompt.replaceChildren(element("span", "sr-only", t("내 요청: ")), document.createTextNode(t("졸업 체크")));
+// 첫 화면의 카드가 여는 화면의 머리줄: 작은 뒤로 버튼, 카드와 같은 아이콘, 카드와 같은 이름(저장소 소유자 요청, 2026-12-27).
+// 이름과 뒤로 글자는 say로 적어, 화면 언어를 바꾸면 결과를 다시 받기 전에 먼저 바뀐다.
+function screenHead(card, name, back) {
+  const head = element("div", "panel-head");
+  const button = element("button", "screen-back");
+  button.type = "button";
+  const arrow = document.querySelector("#chat-back svg")?.cloneNode?.(true);
+  if (arrow) button.append(arrow);
+  const label = element("span");
+  say(label, "뒤로");
+  button.append(label);
+  button.addEventListener("click", back);
+  const title = element("h2", "panel-title");
+  title.tabIndex = -1;
+  title.setAttribute("data-panel-title", "");
+  const badge = card?.querySelector?.(".feature-badge")?.cloneNode?.(true);
+  if (badge) title.append(badge);
+  const text = element("span");
+  say(text, name);
+  title.append(text);
+  head.append(button, title);
+  return { head, title };
 }
-// 화면에 있는 졸업 체크 결과. 화면 언어를 바꾸면 같은 학생의 결과를 그 언어로 다시 받아 같은 자리에 다시 그린다(#116).
+// 졸업·비교과 화면을 닫고 카드 목록으로 돌아간다. 결과를 받는 중이면 요청을 끊는다. 초점은 화면을 연 카드로 돌려준다.
+function closeGraduation() {
+  const shown = graduationShown;
+  if (!graduationTurn) return;
+  graduationTurn.remove();
+  graduationTurn = null;
+  graduationShown = null;
+  shown?.stop?.abort();
+  if (!transcript.children.length) transcript.append(empty);
+  if (!busy) showAssistant("idle");
+  shown?.card?.focus?.();
+}
+// 화면에 있는 졸업 요건 진단 결과. 화면 언어를 바꾸면 같은 학생의 결과를 그 언어로 다시 받아 같은 자리에 다시 그린다(#116).
 // 기다리는 표시나 잠금 없이 받고, 받는 동안과 받지 못했을 때는 앞서 그린 결과를 그대로 둔다.
 // 받는 사이 언어를 또 바꾸거나, 결과를 지웠거나, 학생이 바뀌었으면 그 응답은 버린다.
 let graduationShown = null;
 async function relocalizeGraduation() {
   const shown = graduationShown, lang = uiLang;
   if (!shown || shown.turn !== graduationTurn) return;
-  graduationAsk(shown.prompt);
   // lang이 null이면 결과를 아직 그리지 않았다(받는 중이거나 오류). 그때는 다시 받지 않는다.
   if (shown.lang === null || shown.lang === lang || selectedStudent?.id !== shown.studentId) return;
   try {
@@ -2889,15 +3052,16 @@ async function relocalizeGraduation() {
     });
     if (!response.ok) return;
     const result = await response.json();
+    const record = await (globalThis.StudentRecord?.load(shown.studentId, lang) ?? null);
     if (graduationShown !== shown || uiLang !== lang || shown.turn !== graduationTurn ||
       selectedStudent?.id !== shown.studentId || result?.profile?.id !== shown.studentId) return;
-    shown.reply.replaceChildren(...graduationParts(result));
+    shown.reply.replaceChildren(...graduationParts(result, record, shown.kind));
     shown.lang = lang;
   } catch { /* 앞서 그린 결과를 그대로 둔다. */ }
 }
 onLangChange(() => { void relocalizeGraduation(); });
 
-async function checkGraduation() {
+async function checkGraduation(card = null) {
   if (chatView) return;
   if (!selectedStudent) {
     void openStudents("먼저 로그인해 주세요");
@@ -2907,24 +3071,34 @@ async function checkGraduation() {
   const studentId = selectedStudent.id;
   const generation = studentGeneration;
   const lang = uiLang;
-  const current = () => generation === studentGeneration && selectedStudent?.id === studentId;
+  const kind = card?.dataset?.feature === "biskit" ? "biskit" : "graduation";
   empty.remove();
   graduationTurn?.remove();
-  const turn = element("div", "turn");
-  const prompt = element("p", "question");
-  graduationAsk(prompt);
+  const turn = element("div", "turn feature-screen");
+  const current = () => generation === studentGeneration && selectedStudent?.id === studentId && graduationTurn === turn;
+  const { head, title } = screenHead(card, kind === "biskit" ? "비교과 추천" : "졸업 요건 진단", closeGraduation);
   const reply = element("div", "reply graduation");
-  turn.append(prompt, reply);
+  turn.append(head, reply);
+  turn.addEventListener?.("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    event.preventDefault();
+    closeGraduation();
+  });
   transcript.append(turn);
   graduationTurn = turn;
-  // 결과를 받기 전이나 받지 못했어도 언어를 바꾸면 내 요청 줄은 바뀐다. 결과를 받으면 아래에서 결과까지 맡긴다.
-  graduationShown = { turn, prompt, reply, studentId, lang: null };
+  const stop = typeof AbortController === "function" ? new AbortController() : null;
+  // 결과를 받으면 아래에서 lang을 적어, 화면 언어를 바꿀 때 결과까지 다시 받게 한다.
+  graduationShown = { turn, title, reply, studentId, kind, card, stop, lang: null };
+  // 학사일정·캠퍼스 안내 패널처럼, 제목이 화면 밖에 있을 때만 브라우저가 그 자리로 옮긴다. 머리글은 그대로 보인다.
+  title.focus?.();
 
-  setBusy(true, "졸업 체크 결과를 불러오는 중…");
+  setBusy(true, kind === "biskit" ? "비교과 추천을 불러오는 중…" : "졸업 요건 진단 결과를 불러오는 중…");
+  // 부족한 요건과 채우는 방법은 학생 기록에 있다. 받지 못하면 합계 표만 보인다.
+  const recordRequest = globalThis.StudentRecord?.load(studentId, lang) ?? null;
   try {
     const response = await fetch(graduationPath(studentId, lang), {
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(30_000),
+      signal: chatSignal(stop?.signal ?? null, 30_000),
     });
     if (!current()) return;
     if (response.status === 404) {
@@ -2936,7 +3110,9 @@ async function checkGraduation() {
     const result = await response.json();
     if (!current()) return;
     if (result?.profile?.id !== studentId) throw new Error("Student mismatch");
-    reply.append(...graduationParts(result));
+    const record = await recordRequest;
+    if (!current()) return;
+    reply.append(...graduationParts(result, record, kind));
     if (graduationShown?.turn === turn) graduationShown.lang = lang;
     celebrate();
     // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
@@ -2947,16 +3123,15 @@ async function checkGraduation() {
     const retry = element("button", "retry");
     say(retry, "다시 시도");
     retry.type = "button";
-    retry.addEventListener("click", () => { if (current()) void checkGraduation(); });
+    retry.addEventListener("click", () => { if (current()) void checkGraduation(card); });
     const error = element("div", "error");
     const failed = element("p");
-    say(failed, "졸업 체크 결과를 받지 못했어요.");
+    say(failed, kind === "biskit" ? "비교과 추천을 받지 못했어요." : "졸업 요건 진단 결과를 받지 못했어요.");
     error.append(failed, retry);
     reply.replaceChildren(error);
     showAssistant("error");
   } finally {
     setBusy(false);
-    if (current()) turn.scrollIntoView?.({ block: "start" });
   }
 }
 
@@ -3589,7 +3764,7 @@ function setupTheme() {
 const guideSteps = [
   // 태블릿 펜 글씨는 기기(iPad Scribble, 안드로이드·갤럭시의 펜 입력)가 질문 칸 안에서 바로 글자로 바꾼다. 페이지는 칸을 진짜 textarea로 둘 뿐이다.
   { target: [".composer-row"], title: "질문 입력", text: "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요. 펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요." },
-  { target: [".quick-toggle"], title: "첨부·바로가기", text: "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요." },
+  { target: [".quick-toggle"], title: "첨부·바로가기", text: "+ 버튼을 누르면 사진 첨부, 졸업 요건 진단, 비교과 추천, 학사 일정을 바로 열 수 있어요." },
   // 사진 단계의 클립 버튼은 + 메뉴 안에 있어 줄에서 숨는다(quick-actions.css). 그때는 + 버튼을 가리킨다.
   { target: ["#photo-attach", ".quick-toggle"], title: "사진으로 묻기", text: "글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
   { target: ["#ai-mode-button"], title: "답변 모드", text: "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요." },
@@ -3604,6 +3779,8 @@ const guideSteps = [
   { target: ["#home-button"], title: "홈", text: "첫 화면으로 돌아가요. 기능 카드와 공지 지도는 첫 화면에 있어요." },
   { target: ["#main-display-settings"], title: "화면 설정", text: "언어와 라이트·다크 테마를 바꿔요." },
   { target: [".masthead-actions"], title: "새 대화·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
+  // 프로필 버튼은 student-ring.js가 로그인한 학생에게만 만든다. 로그인하지 않았거나 그 스크립트가 돌지 않은 화면에서는 건너뛴다.
+  { target: ["#profile-button"], title: "내 정보", text: "누르면 학적 정보, 성적, 졸업 요건, 비교과 성향, 즐겨찾기 공지를 골라 볼 수 있어요. 고른 비교과 성향과 즐겨찾기는 이 브라우저에만 저장돼요." },
   { target: ["#main-site-footer"], title: "교내 주요 사이트", text: "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요." },
   // 테크모는 끌어서 옮길 수 있다(저장소 소유자 요청, 2026-12-27: 안내에 그 말이 없었다).
   { target: ["#pet"], title: "테크모", text: "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요." },
@@ -3743,6 +3920,8 @@ const staticSources = new WeakMap();
 const staticSkip = [".turn", "#conversation-list", "[data-panel-content]", ".title-fallback", ".main-title-fallback",
   "#ai-mode-button", ".lang-pill", ".choice-menu", ".conversation-menu", ".confirm-scrim", "#campus-caption",
   "#demo-label", "#conversation-toast-open", "#conversation-announce", ".quicklink-track",
+  // 프로필 버튼과 둥근 메뉴, 오른쪽 학적 정보 판은 student-ring.js와 student-panel.js가 그 언어로 다시 그린다.
+  "#profile-button", "#profile-ring", "#student-panel",
   // + 메뉴(#137)는 quick-actions.js가 자기 사전으로 <html lang>을 따라 다시 쓴다.
   ".quick-menu", ".quick-toggle",
   // 캠퍼스 지도의 제목·말풍선·건물 안내·알림 줄·공지 줄은 campus-map.js가 쓴다. 건물 이름은 지도 자료의 표로, 장소 글은 서버에서 그 언어로 받는다(#116).
@@ -3981,6 +4160,8 @@ function appendStoredMessage(node, message) {
   if (message.role === "answer") globalThis.RichText?.paint(body, "answer", shown);
   node.append(body);
   if (message.role === "answer") node.append(element("small", "reply-author sr-only", t("아이오")));
+  const links = message.role === "answer" ? recordLinks(message.record) : null;
+  if (links) node.append(links);
   if (notices.length) node.append(noticeBlock(notices));
   for (const source of message.sources || []) {
     const link = sourceLink(source.url, source.title, source.title);
@@ -4246,7 +4427,10 @@ async function ask(question, reply, record = activeConversation, revise = null, 
   try {
     // 이 화면은 답의 Markdown을 그리므로(rich-text.js) 서식 답을 청한다. 이 값을 보내지 않는 화면(앱)은 지금처럼 문장만 받는다.
     const result = await requestChatAnswer({ message: question,
-      session_id: record ? record.sessionId || null : sessionId, use_academic_data: false, mode, lang, answer_format: "markdown",
+      session_id: record ? record.sessionId || null : sessionId,
+      // 로그인한 학생이 자기 졸업·성적을 물으면 서버가 그 학생의 기록으로 답한다. 둘러보기에서는 기록을 쓰지 않는다.
+      use_academic_data: Boolean(selectedStudent), ...(selectedStudent ? { student_id: selectedStudent.id } : {}),
+      mode, lang, answer_format: "markdown",
       ...(previous.length ? { previous_questions: previous } : {}) }, (name, data) => {
       if (revise || !valid() || controller?.signal.aborted) return;
       if (name === "meta") {
@@ -4288,6 +4472,8 @@ async function ask(question, reply, record = activeConversation, revise = null, 
     const message = { role: "answer", text, time: Date.now(), sources: citations.map(citation => ({
       title: citation.document + " · " + citation.article_path, url: citation.source_url,
     })), ...(result.answered ? {} : { answered: false }), ...(guided ? { guided: true } : {}), ...(understood ? { understood } : {}) };
+    const own = globalThis.StudentRecord?.clean(result.record) ?? null;
+    if (own) message.record = own;
     const lookup = lookUpNotices();
     if (revise) {
       // 고친 질문의 답은 한 번에 그리므로 공지도 받은 뒤 함께 그린다. 공지 요청에는 시간 제한이 있다.
@@ -4315,6 +4501,9 @@ async function ask(question, reply, record = activeConversation, revise = null, 
     };
     write(foundNotices);
     if (result.answered && result.notice) reply.append(element("small", "ai-notice", result.notice));
+    // 내 기록으로 한 답에는 부족한 것을 채우러 갈 버튼을 답 글 바로 아래에 둔다.
+    const links = recordLinks(message.record);
+    if (links) reply.append(links);
     // 공지를 이미 받았으면 답 글과 근거 상자 사이에 바로 그린다. 아직이면 답을 먼저 보이고, 받는 대로 그 자리에 끼운다.
     if (foundNotices?.length) { message.notices = foundNotices; reply.append(noticeBlock(foundNotices)); }
     for (const citation of citations) reply.append(citationCard(citation));
@@ -4554,9 +4743,9 @@ reset.addEventListener("click", () => {
 });
 
 // 첫 화면의 카드가 부르는 기능(runFeature). 새 요청을 만들지 않고 이미 있는 기능만 부른다.
-// 졸업 체크는 checkGraduation이 요청 중 잠금을 직접 확인하므로 연달아 눌러도 요청은 하나만 나간다.
+// 졸업 요건 진단은 checkGraduation이 요청 중 잠금을 직접 확인하므로 연달아 눌러도 요청은 하나만 나간다.
 const landingActions = {
-  graduation: () => void checkGraduation(),
+  graduation: card => void checkGraduation(card),
   // 숨긴 파일 입력은 초점을 받지 못하므로 초점은 클립 버튼에 둔다. + 메뉴(quick-actions.js)가 켜진 줄에서는 클립 버튼이
   // 줄에서 숨어 초점을 받지 못하므로 + 버튼에 둔다. 파일 창은 여기서 한 번만 연다.
   photo: () => {

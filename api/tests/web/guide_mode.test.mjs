@@ -296,7 +296,7 @@ test("+ 버튼이 있으면 첨부·바로가기 단계가 생기고, 줄에서 
   wide.next();
   assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["2 / 8", "첨부·바로가기", "300px"]);
   // 설명은 + 메뉴에 실제로 있는 네 가지를 그 순서대로 적는다. 예전 이름(빠른 실행)과 예전 항목(사진 질문, BISKIT, 손글씨 입력)은 쓰지 않는다.
-  assert.equal(wide.text(), "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.");
+  assert.equal(wide.text(), "+ 버튼을 누르면 사진 첨부, 졸업 요건 진단, 비교과 추천, 학사 일정을 바로 열 수 있어요.");
   assert.equal(wide.steps.some(step => /빠른 실행|사진 질문|BISKIT을|손글씨/.test(step.title + step.text)), false);
   wide.next();
   assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["3 / 8", "사진으로 묻기", "300px"], "클립 버튼이 숨어 있으면 + 버튼을 가리킨다");
@@ -440,7 +440,11 @@ test("버튼 이름과 열려 있는 단계의 글은 언어를 따라 바뀐다
 
 test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전에 모두 있다", () => {
   const app = page();
-  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1, 4), "공지 지도", "지도 움직이기", "지난 대화", "지난 대화", "홈", ...homeTitles.slice(4), "테크모", "사용법 다시 보기"]);
+  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1, 4), "공지 지도", "지도 움직이기", "지난 대화", "지난 대화", "홈", ...homeTitles.slice(4, 6), "내 정보", ...homeTitles.slice(6), "테크모", "사용법 다시 보기"]);
+  // 로그인한 화면에만 있는 프로필 버튼을 가리킨다. 누르면 무엇을 볼 수 있는지와, 고른 것이 이 브라우저에만 남는다는 것을 알린다.
+  const mine = app.steps.find(step => step.title === "내 정보");
+  assert.deepEqual([...mine.target], ["#profile-button"]);
+  for (const word of ["학적 정보", "성적", "졸업 요건", "비교과 성향", "즐겨찾기", "이 브라우저에만"]) assert.ok(mine.text.includes(word), word);
   // + 버튼 단계는 + 버튼만 가리키고, 사진 단계는 클립 버튼이 줄에서 숨으면 + 버튼으로 물러난다.
   const targets = title => [...app.steps.find(step => step.title === title).target];
   assert.deepEqual(["첨부·바로가기", "사진으로 묻기"].map(targets), [[".quick-toggle"], ["#photo-attach", ".quick-toggle"]]);

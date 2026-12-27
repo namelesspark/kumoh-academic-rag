@@ -1,6 +1,6 @@
 """화면 언어(#116)에 맞춰 서버가 영어·중국어 글을 주는지 확인한다.
 
-화면이 영어나 중국어일 때 졸업 체크, 시연 학생 이름, 캠퍼스 지도·장소 안내, 공지 지도의 부서, 학사 일정 대상에
+화면이 영어나 중국어일 때 졸업 요건 진단, 시연 학생 이름, 캠퍼스 지도·장소 안내, 공지 지도의 부서, 학사 일정 대상에
 한국어가 남지 않아야 한다(2026-12-22 요청). 서버 주소마다 `?lang=ko|en|zh`를 받는다.
 
 여기서는 여섯 가지를 본다.
@@ -81,7 +81,7 @@ def strings(value, path=""):
         yield path, value
 
 
-# 졸업 체크의 BISKIT 추천은 요청 시각(evaluated_at)을 담는다. 두 번 부르면 시각만 다르므로 비교에서 뺀다.
+# 졸업 요건 진단의 BISKIT 추천은 요청 시각(evaluated_at)을 담는다. 두 번 부르면 시각만 다르므로 비교에서 뺀다.
 EVALUATED_AT = re.compile(rb'"evaluated_at":"[^"]*"')
 
 
@@ -141,7 +141,7 @@ class FictionalNotices:
         test.addCleanup(app.dependency_overrides.pop, get_notice_feed, None)
 
 
-# (방법, 주소, 본문). 졸업 체크·학적 기록·로그인은 시연 학생 모두를 본다.
+# (방법, 주소, 본문). 졸업 요건 진단·학적 기록·로그인은 시연 학생 모두를 본다.
 STUDENT_IDS = tuple(student_id for _, _, student_id in DEMO_ACCOUNTS)
 ENDPOINTS = (
     ("GET", "/api/v1/demo-students", None),

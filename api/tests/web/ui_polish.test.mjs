@@ -30,7 +30,7 @@ test("기능을 풀어 설명하던 글은 화면과 사전에 없다: 카드·�
   // 저장소 소유자 요청(2026-12-21): 화면에 깔려 있던 설명 글을 걷어 낸다. 쓰는 법은 사용법 안내가 맡는다.
   for (const gone of [
     // 기능 카드와 패널의 설명
-    "이수 내역으로 남은 졸업 조건을 계산해요", "졸업 체크 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요", "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요",
+    "이수 내역으로 남은 졸업 조건을 계산해요", "졸업 요건 진단 결과 아래에 부족한 점수를 채울 프로그램이 함께 나와요", "포스터나 안내문 사진을 고르면 글자를 읽어 답을 찾아요",
     "궁금한 점을 적으면 근거 조문과 함께 답해요", "확인한 수강신청 일정을 날짜순으로 보여 줘요", "장소를 고르면 용도와 위치를 볼 수 있어요", "종료일이 지나지 않은 수강신청 일정을 날짜순으로 보여 줘요",
     // 패널 안에 있던 시작 버튼
     "졸업 체크 시작", "졸업 체크와 추천 보기", "사진 선택", "질문 입력하기",
@@ -48,7 +48,7 @@ test("기능을 풀어 설명하던 글은 화면과 사전에 없다: 카드·�
   assert.ok(script.includes('"질문하기": "Ask a question",') && script.includes('"질문하기": "提问",'));
   // 기능 카드는 아이콘과 이름뿐이다.
   const cards = [...html.matchAll(/<button type="button" class="card"[^>]*>([\s\S]*?)<\/button>/g)].map(match => match[1].replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").trim());
-  assert.deepEqual(cards, ["졸업 체크", "비교과 추천", "사진으로 묻기", "규정 질문", "학사 일정", "캠퍼스 안내"]);
+  assert.deepEqual(cards, ["졸업 요건 진단", "비교과 추천", "사진으로 묻기", "규정 질문", "학사 일정", "캠퍼스 안내"]);
 });
 
 test("제목 글씨는 그림 둘레의 여백만큼 왼쪽으로 당기고, 줄자는 글자 폭과 같다", () => {
@@ -208,7 +208,7 @@ test("로그인 뒤 화면에도 시연·가상 표현을 남기지 않는다. �
     // 한국어 문구마다 영어·중국어 사전에 한 줄씩 있다.
     assert.equal(script.split(`"${kept}": "`).length - 1, 2, kept);
   }
-  // 졸업 체크는 지어낸 이수 내역으로 계산한다. 실제 학적으로 읽지 않게 하는 글은 남긴다.
+  // 졸업 요건 진단은 지어낸 이수 내역으로 계산한다. 실제 학적으로 읽지 않게 하는 글은 남긴다.
   assert.ok(script.includes("가상 이수 내역을 규칙으로 계산한 결과예요. 실제 학적 정보가 아니에요."));
 });
 
@@ -220,8 +220,8 @@ test("안쪽 스크롤 막대는 화살표 없는 얇은 막대이고, 표준 �
   assert.match(section, /\n  body ::-webkit-scrollbar-thumb \{ border: 3px solid transparent; border-radius: var\(--corner\); background: var\(--line\); background-clip: content-box; \}\n/);
   assert.match(section, /\n@supports \(-moz-appearance: none\) \{\n  body \* \{ scrollbar-width: thin; scrollbar-color: var\(--line\) transparent; \}\n\}\n/);
   // 표준 속성으로 막대 모양을 정한 곳이 따로 있으면 Chromium이 그 요소에서 화살표 막대를 다시 그린다. 막대를 아예 감추는 none만 다른 곳에 있다.
-  const mapStyles = read("../../app/chat_web/assets/campus-map.css"), ringStyles = read("../../app/chat_web/assets/quick-actions.css");
-  for (const sheet of [styles.replace(section, ""), mapStyles.replace(/\/\*[\s\S]*?\*\//g, ""), ringStyles]) {
+  const mapStyles = read("../../app/chat_web/assets/campus-map.css"), ringStyles = read("../../app/chat_web/assets/quick-actions.css"), studentStyles = read("../../app/chat_web/assets/student.css");
+  for (const sheet of [styles.replace(section, ""), mapStyles.replace(/\/\*[\s\S]*?\*\//g, ""), ringStyles, studentStyles]) {
     assert.doesNotMatch(sheet, /scrollbar-width\s*:(?!\s*none)|scrollbar-color\s*:/);
   }
   // 막대를 감춘 곳은 더 구체적인 규칙이라 그대로 감춰진다.
@@ -261,7 +261,8 @@ test("그림만 있는 버튼은 마우스나 키보드 초점이 가면 이름�
   assert.match(section, /^@media \(hover: hover\) and \(pointer: fine\) \{\n/);
   // 이름은 화면 낭독기가 읽는 aria-label 그대로다. 평소에는 감춰 두고, 마우스를 올리거나 키보드 초점이 갈 때만 보인다. 메뉴를 펼친 버튼에는 띄우지 않는다.
   assert.match(section, /\n  :where\(\.attach-button, #campus-motion-toggle, \.band-button\)\[aria-label\]::after \{\n    content: attr\(aria-label\);\n    display: none;\n    position: absolute;/);
-  assert.match(section, /\n  :where\(\.attach-button, \.theme-pill, #campus-motion-toggle, #conversation-toggle\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n/);
+  // 프로필 버튼은 어느 폭에서나 그림만 보이므로 늘 이름표를 띄운다.
+  assert.match(section, /\n  :where\(\.attach-button, \.theme-pill, #campus-motion-toggle, #conversation-toggle, #profile-button\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n/);
   // 머리글 버튼(저장소 소유자 요청, 2026-12-20)은 이름을 감춘 폭에서만 이름표를 띄운다. 이름이 보이는 폭에서는 같은 글이 두 번 보이지 않는다.
   assert.match(section, /\n  @media \(max-width: 1279px\) \{\n    :where\(#reset, #home-button, #lang-button\)\[aria-label\]:not\(\[aria-expanded="true"\]\):is\(:hover, :focus-visible\)::after \{ display: block; \}\n  \}\n/);
   // 구석의 사용법 버튼(2026-12-22부터 머리글 밖)은 멈춤 버튼과 거울처럼 이름표를 버튼 아래, 왼쪽 끝에 맞춰 띄운다. 안내가 열린 동안에는 띄우지 않는다.
@@ -346,7 +347,7 @@ test("화면 아래에 떠 있는 멈춤 버튼과 테크모는 바닥 띠의 �
 test("영어 로그인 화면의 글은 한국어와 같은 줄 수에 들어가는 길이다", () => {
   // 실제 브라우저(1911×901, 링크 카드 글 폭 118px)에서 잰 문구다. 더 길어지면 영어 로그인 화면에만 화면 스크롤이 생긴다.
   for (const [korean, english] of [["시연 전용 계정입니다. 실제 학번이나 비밀번호를 입력하지 마세요.", "Demo only. Don't enter a real student ID or password."],
-    ["비교과 점수 부족", "Low activity points"], ["학습관리시스템(LMS)", "LMS"],
+    ["비교과 점수 부족", "Few activities"], ["학습관리시스템(LMS)", "LMS"],
     ["학생상담센터", "Counseling"], ["국제교류·어학교육", "International"]]) {
     assert.ok(script.includes(`"${korean}": "${english}",`), korean);
   }
@@ -371,6 +372,6 @@ test("오래된 브라우저에 없는 두 가지(Object.hasOwn, AbortSignal.tim
   assert.deepEqual([...runInNewContext(`const kept = [Object.hasOwn, AbortSignal.timeout];\n${first}\n[kept[0] === Object.hasOwn, kept[1] === AbortSignal.timeout]`, now)], [true, true]);
   // chat.js보다 먼저 실행되는 스크립트는 읽히는 동안 이 기능을 쓰지 않는다.
   const before = [...html.slice(0, html.indexOf("/chat-assets/chat.js")).matchAll(/<script src="\/chat-assets\/([\w.-]+\.js)"/g)].map(match => match[1]);
-  assert.deepEqual(before, ["rich-text.js", "related-notices.js"]);
+  assert.deepEqual(before, ["rich-text.js", "related-notices.js", "student-record.js"]);
   for (const name of before) runInNewContext(`delete Object.hasOwn;\n${read(`../../app/chat_web/assets/${name}`)}`, { document: {}, window: {} });
 });

@@ -16,6 +16,14 @@ const [GRADUATION, BISKIT, PHOTO, ASK, CALENDAR, CAMPUS] = features.keys();
 const actionCards = [GRADUATION, BISKIT, PHOTO, ASK];
 const panelCards = [CALENDAR, CAMPUS];
 const graduationPath = "/api/v1/graduation-demo?student_id=demo-d02";
+// 졸업 요건 진단·비교과 추천 카드는 대화 영역에 자기 화면을 연다. 화면의 제목은 카드 이름과 같고, 열면 초점을 받는다.
+const screenNames = new Map([[GRADUATION, "졸업 요건 진단"], [BISKIT, "비교과 추천"]]);
+function assertScreenTitle(node, index) {
+  assert.equal(node?.tagName, "H2");
+  assert.equal(node.attributes.has("data-panel-title"), true);
+  assert.equal(node.tabIndex, -1);
+  assert.equal(node.children.at(-1).textContent, screenNames.get(index));
+}
 
 function deferred() {
   let resolve;
@@ -215,9 +223,9 @@ test("index.html의 카드에는 아이콘과 이름만 있고, 시작 버튼만
   assert.deepEqual(panels.map(([, ...names]) => names.slice(0, 3)), panelCards.map(index => Array(3).fill(features[index])));
   assert.equal(markup.split("data-panel=").length - 1, panelCards.length);
   for (const [, feature, , , body] of panels) {
-    // 패널에는 머리(제목·닫기)와 chat.js가 채우는 내용 칸만 있다. 설명 문단은 없다.
+    // 패널에는 머리(뒤로 버튼·제목)와 chat.js가 채우는 내용 칸만 있다. 설명 문단은 없다.
     assert.doesNotMatch(body, /<p\b/, feature);
-    assert.match(body.trim(), /^<div class="panel-head">\s*<h4 class="panel-title" id="panel-[a-z]+-title" data-panel-title tabindex="-1">[\s\S]*?<\/h4>\s*<button type="button" class="panel-close" data-panel-close>닫기<\/button>\s*<\/div>\s*<div data-panel-content aria-live="polite"><\/div>$/, feature);
+    assert.match(body.trim(), /^<div class="panel-head">\s*<button type="button" class="screen-back" data-panel-close><svg\b[\s\S]*?<\/svg>뒤로<\/button>\s*<h4 class="panel-title" id="panel-[a-z]+-title" data-panel-title tabindex="-1">[\s\S]*?<\/h4>\s*<\/div>\s*<div data-panel-content aria-live="polite"><\/div>$/, feature);
   }
 
   // 스타일과 스크립트에도 설명 글 규칙과 시작 버튼 찾기가 남아 있지 않다.
@@ -238,7 +246,7 @@ function browse(options) {
 }
 const loginGuide = "이 기능은 로그인한 뒤 쓸 수 있어요";
 
-test("둘러보기의 졸업 체크·비교과 카드는 로그인으로 안내하고 나머지 카드는 그대로 동작한다", () => {
+test("둘러보기의 졸업 요건 진단·비교과 카드는 로그인으로 안내하고 나머지 카드는 그대로 동작한다", () => {
   for (const index of [GRADUATION, BISKIT]) {
     const page = browse();
     page.cards[index].click();
@@ -272,7 +280,7 @@ test("둘러보기의 졸업 체크·비교과 카드는 로그인으로 안내�
   }
 });
 
-test("둘러보기에서 로그인 안내를 받은 뒤 로그인하면 같은 카드가 졸업 체크 요청을 보낸다", async () => {
+test("둘러보기에서 로그인 안내를 받은 뒤 로그인하면 같은 카드가 졸업 요건 진단 요청을 보낸다", async () => {
   for (const index of [GRADUATION, BISKIT]) {
     const page = browse();
     page.cards[index].click();
@@ -289,7 +297,7 @@ test("둘러보기에서 로그인 안내를 받은 뒤 로그인하면 같은 �
   }
 });
 
-test("둘러보기에서는 다른 요청 중에도 졸업 체크·비교과 카드가 요청 없이 로그인으로 안내한다", () => {
+test("둘러보기에서는 다른 요청 중에도 졸업 요건 진단·비교과 카드가 요청 없이 로그인으로 안내한다", () => {
   for (const index of [GRADUATION, BISKIT]) {
     const page = browse();
     page.cards[CALENDAR].click();
@@ -308,11 +316,11 @@ test("네 기능 카드는 패널과 화면 전환 없이 그 기능을 한 번�
     page.cards[index].click();
     assertState(page, null);
     assert.equal(queue.pending.length, 0);
-    // 결과는 대화 영역에 나온다. 초점은 입력창으로 간다.
-    assert.equal(page.focus(), page.get("#question"));
+    // 결과는 대화 영역에 연 화면에 나온다. 초점은 그 화면의 제목으로 간다.
+    assertScreenTitle(page.focus(), index);
     assert.deepEqual(page.requests.map(([url]) => url), [graduationPath]);
     assert.equal(page.get("#photo-file").clicks, 0);
-    assert.equal(page.get("#status").textContent, "졸업 체크 결과를 불러오는 중…");
+    assert.equal(page.get("#status").textContent, index === BISKIT ? "비교과 추천을 불러오는 중…" : "졸업 요건 진단 결과를 불러오는 중…");
     page.response.resolve({ ok: false });
     await setImmediate();
     assert.equal(page.requests.length, 1);
@@ -696,7 +704,7 @@ test("패널 안 Escape만 닫으며 다른 키와 숨은 패널의 Escape는 �
 test("열린 패널은 기능 카드를 누르면 전환 없이 닫히고 초점은 그 기능이 정한 곳으로 간다", async () => {
   // 패널이 열려 카드 목록이 숨은 동안에는 + 메뉴(quick-actions.js)가 같은 카드를 대신 누른다.
   for (const opened of panelCards) {
-    for (const [index, target] of [[GRADUATION, "#question"], [BISKIT, "#question"], [PHOTO, "#photo-attach"], [ASK, "#question"]]) {
+    for (const [index, target] of [[GRADUATION, null], [BISKIT, null], [PHOTO, "#photo-attach"], [ASK, "#question"]]) {
       const queue = transitions();
       const page = loadPage({ transition: queue.start });
       page.cards[opened].click();
@@ -710,11 +718,12 @@ test("열린 패널은 기능 카드를 누르면 전환 없이 닫히고 초점
       assertState(page, null);
       // 닫을 때는 전환을 새로 시작하지 않고, 닫힌 카드로 초점을 돌리지도 않는다.
       assert.equal(queue.pending.length, 1);
-      assert.equal(page.focus(), page.get(target));
+      if (target) assert.equal(page.focus(), page.get(target));
+      else assertScreenTitle(page.focus(), index);
       assert.equal(page.focusCalls.includes(page.cards[opened]), false);
       assert.equal(page.cards[opened].attributes.has("data-morph"), false);
       assert.equal(page.body.dataset.featureDirection, undefined);
-      // 기능은 한 번만 부른다. 닫힌 패널의 조회 뒤에 졸업 체크 요청 하나만 더 나간다.
+      // 기능은 한 번만 부른다. 닫힌 패널의 조회 뒤에 졸업 요건 진단 요청 하나만 더 나간다.
       const graduation = [GRADUATION, BISKIT].includes(index);
       assert.deepEqual(page.requests.slice(1).map(([url]) => url), graduation ? [graduationPath] : []);
       assert.equal(page.get("#photo-file").clicks, index === PHOTO ? 1 : 0);
@@ -756,14 +765,14 @@ test("클립 버튼은 파일 창을 한 번 열고, 요청 중에는 파일 입
   assert.equal(file.clicks, 2);
 });
 
-test("졸업 체크·비교과 추천 카드는 같은 요청을 한 번 보내고, 요청 중에는 네 기능 카드를 잠갔다가 끝나면 푼다", async () => {
+test("졸업 요건 진단·비교과 추천 카드는 같은 요청을 한 번 보내고, 요청 중에는 네 기능 카드를 잠갔다가 끝나면 푼다", async () => {
   for (const index of [GRADUATION, BISKIT]) {
     const page = loadPage();
     await page.selectStudent();
     assert.deepEqual(locked(page), unlocked);
     page.cards[index].click();
     assertState(page, null);
-    assert.equal(page.focus(), page.get("#question"));
+    assertScreenTitle(page.focus(), index);
     assert.deepEqual(page.requests.map(([url]) => url), [graduationPath]);
     // 패널을 여는 두 카드는 잠그지 않는다. 요청 중에 열면 패널 안에서 다시 시도를 안내한다.
     assert.deepEqual(locked(page), lockedActions);
@@ -840,7 +849,7 @@ test("질문에 답하는 동안에는 그 대화만 잠겨 기능 카드는 잠
   assert.equal(page.evaluate("activeConversation.pending"), true);
   assert.equal(page.evaluate("busy"), false);
   assert.deepEqual(locked(page), unlocked);
-  // 졸업 체크는 첫 화면의 기능이다. 채팅 화면에서 답을 기다리는 동안 잠기지 않은 카드가 눌려도 졸업 체크 요청은 나가지 않는다.
+  // 졸업 요건 진단은 첫 화면의 기능이다. 채팅 화면에서 답을 기다리는 동안 잠기지 않은 카드가 눌려도 졸업 요건 진단 요청은 나가지 않는다.
   page.cards[GRADUATION].click();
   page.cards[BISKIT].click();
   assert.equal(page.requests.length, 1);
@@ -1005,7 +1014,7 @@ test("연결 실패와 본문 해석 실패는 패널 안에서 다시 시도할
 test("다른 요청 중 연 패널은 새 요청과 펫 변경 없이 다시 시도를 보여 준다", async () => {
   const page = loadPage();
   await page.selectStudent();
-  // 졸업 체크 카드는 패널 없이 바로 요청을 보낸다.
+  // 졸업 요건 진단 카드는 패널 없이 바로 요청을 보낸다.
   page.cards[0].click();
   assert.equal(page.requests[0][0], graduationPath);
   assert.equal(page.evaluate("busy"), true);

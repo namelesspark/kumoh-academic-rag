@@ -1,7 +1,7 @@
-"""가상 학생의 학적 기록(GET /api/v1/student-record)이 성적표와 졸업 체크에 맞는지 확인한다.
+"""가상 학생의 학적 기록(GET /api/v1/student-record)이 성적표와 졸업 요건 진단에 맞는지 확인한다.
 
 가계부 검산과 같다. 성적표의 과목을 테스트가 따로 더해 보고, 서버가 적은 합계·평점평균·학사경고와 견준다. 같은 학생의
-졸업 체크(GET /api/v1/graduation-demo)와도 숫자가 같아야 한다. 모든 기록은 가상이고 실제 학생과 관계가 없다.
+졸업 요건 진단(GET /api/v1/graduation-demo)와도 숫자가 같아야 한다. 모든 기록은 가상이고 실제 학생과 관계가 없다.
 """
 
 import json
@@ -24,6 +24,7 @@ from app.services import curriculum_ce as curriculum, curriculum_ce_2023 as form
 from app.services.course_diagnosis import COURSE_HISTORIES, diagnose
 from app.services.demo_login import DEMO_ACCOUNTS
 from app.services.demo_transcripts import APPROVED_MILEAGE, TRANSCRIPTS, Enrollment
+from app.services.elective_courses import CHANGED_COURSES, ELECTIVES
 from app.services.localize import Lang
 from app.services.record_phrases import LABELS, SENTENCES
 from app.services.student_record import ACTIONS, Attempt, Progress, build_student_record, read_progress, same_course
@@ -107,7 +108,7 @@ def without_text(value):
 
 
 class TranscriptTest(unittest.TestCase):
-    """성적표가 학교 규칙에 맞고, 이미 있던 졸업 체크의 합계와 같은지."""
+    """성적표가 학교 규칙에 맞고, 이미 있던 졸업 요건 진단의 합계와 같은지."""
 
     def test_every_account_has_one_transcript(self):
         self.assertEqual(tuple(TRANSCRIPTS), STUDENT_IDS)
@@ -132,10 +133,14 @@ class TranscriptTest(unittest.TestCase):
                 for row in progress.attempts:
                     self.assertIn(row.grade, POINTS)
                     if row.code is None:
-                        # 골라 들은 과목은 이름을 지어내지 않는다.
-                        self.assertIn(row.kind, ("general_elective", "free_elective"))
+                        # 골라 들은 과목은 학교 책자에 있는 것만, 그 과목을 여는 학기에 들었다.
+                        chosen = ELECTIVES[row.elective]
+                        self.assertEqual((row.kind, row.credits), (chosen.kind, chosen.credits), row)
+                        self.assertIn(row.term[1], chosen.semesters, row)
+                        self.assertFalse(row.term[0] < 2025 and row.elective in CHANGED_COURSES, row)
                         self.assertFalse(row.retake or row.replaced)
                         continue
+                    self.assertIsNone(row.elective)
                     course = same_course(row.code)
                     before = previous.get(course)
                     self.assertEqual(row.retake, before is not None, row)
@@ -151,6 +156,28 @@ class TranscriptTest(unittest.TestCase):
                     planned = former.COURSES[row.code] if row.former else curriculum.COURSES[row.code]
                     position = ((row.term[0] - first_year) + 1, row.term[1])
                     self.assertLessEqual((planned.year, planned.semester), position, row)
+
+    def test_chosen_courses_are_named_once_and_all_come_from_the_table(self):
+        used = set()
+        for student_id in STUDENT_IDS:
+            with self.subTest(student_id=student_id):
+                chosen = [row.elective for row in read_progress(student_id).attempts if row.code is None]
+                self.assertEqual(len(chosen), len(set(chosen)))
+                used.update(chosen)
+                # 화면에는 코드와 이름이 함께 간다. 「교양선택」이라고만 적힌 줄은 없다.
+                for lang in LANGS:
+                    rows = [row for term in build_student_record(student_id, lang).terms for row in term.courses if row.code in ELECTIVES]
+                    names = {"ko": "name", "en": "en", "zh": "zh"}
+                    self.assertEqual(
+                        [(row.code, row.name) for row in rows],
+                        [(code, getattr(ELECTIVES[code], names[lang])) for code in chosen],
+                    )
+        # 쓰지 않는 과목을 표에 남겨 두지 않는다. 교육과정표의 과목과 코드가 겹치지 않는다.
+        self.assertEqual(used, set(ELECTIVES))
+        self.assertFalse(set(ELECTIVES) & (set(curriculum.COURSES) | set(former.COURSES)))
+        for course in ELECTIVES.values():
+            self.assertNotRegex(course.en + course.zh, HANGUL)
+        self.assertEqual(len({course.name for course in ELECTIVES.values()}), len(ELECTIVES))
 
     def test_2023_transcripts_add_up_to_the_graduation_check(self):
         records = {record.student_id: record for record in graduation_rules.demo_records()}
@@ -546,7 +573,7 @@ class RecordAddressTest(unittest.TestCase):
                 self.assertEqual(response.headers["cache-control"], "no-store")
 
     def test_missing_id_and_other_languages_get_the_fixed_400(self):
-        # 졸업 체크와 달리 기본 학생이 없다. 로그인하지 않은 화면이 남의 성적을 보지 않게 한다.
+        # 졸업 요건 진단과 달리 기본 학생이 없다. 로그인하지 않은 화면이 남의 성적을 보지 않게 한다.
         for target in (ENDPOINT, f"{ENDPOINT}?lang=ko", f"{ENDPOINT}?student_id=demo-d05&lang=ja"):
             with self.subTest(target=target):
                 response = get(self.app, target)

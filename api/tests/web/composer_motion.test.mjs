@@ -341,7 +341,7 @@ function askPage(route, { timeoutSignal = null } = {}) {
     send, input, photoFile: { files: [] }, photoClear: node("button"), photoAttach: node("button"), reset: node("button"),
     composer: { requestSubmit() { counts.submits++; } },
     busy: false, requestedChatView: true, activeConversation: null, conversations: [], historyAccount: "browse",
-    sessionId: null, aiMode: "fast", chatRequestNumber: 0,
+    sessionId: null, aiMode: "fast", chatRequestNumber: 0, selectedStudent: null, recordLinks: () => null,
     reducedMotion: () => false, motionPreference: () => null,
     showAssistant: name => states.push(name), renderConversations() {}, scrollToLatest() {}, setBusy() {},
     persistConversations() { counts.persisted++; }, notifyConversation() { counts.notified++; }, celebrate() { counts.celebrated++; },
@@ -594,7 +594,7 @@ test("정지 버튼은 보고 있는 대화가 답을 만들 때만 켜지고 �
   page.run("updateSend()");
   assert.equal(page.mode(), "send");
   assert.equal(page.send.disabled, true);
-  // 졸업 체크처럼 화면 전체를 잠그는 요청(busy)도 정지 버튼을 켜지 않는다.
+  // 졸업 요건 진단처럼 화면 전체를 잠그는 요청(busy)도 정지 버튼을 켜지 않는다.
   page.context.activeConversation = { id: "fictional-3", messages: [], turns: [] };
   page.context.busy = true;
   page.run("updateSend()");

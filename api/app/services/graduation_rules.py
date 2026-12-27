@@ -71,9 +71,9 @@ WORDS = Phrasebook({
     "요건 없음": ("Not required", "无要求"),
     "졸업논문 또는 졸업과제 합격 필요": ("Pass a graduation thesis or project", "需通过毕业论文或毕业设计"),
     # 가상 학생의 이수 상황(로그인 화면의 시연 계정 설명과 같은 말이다).
-    "졸업 요건에 가까움": ("Close to graduating", "接近毕业要求"),
+    "졸업 요건에 가까움": ("Nearly done", "接近毕业要求"),
     "학점이 많이 남음": ("Many credits left", "剩余学分较多"),
-    "비교과 점수 부족": ("Low activity points", "非学科积分不足"),
+    "비교과 점수 부족": ("Few activities", "非学科积分不足"),
 })
 
 

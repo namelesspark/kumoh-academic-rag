@@ -565,7 +565,9 @@ h1, h2, h3, p { margin-top: 0; }
 .card-title { color: var(--ink); font-size: 1rem; font-weight: 700; }
 /* 카드에는 아이콘과 이름만 둔다. 설명 글은 두지 않는다(저장소 소유자 요청 2026-12-21. 설명은 사용법 안내가 맡는다).
    카드 여섯 개는 모두 누르는 버튼이라 화살표가 붙는다. 준비 중 카드는 점선 테두리와 문구로 구분한다. */
-button.card .card-title::after { content: "›"; margin-left: 6px; }
+/* 화살표 앞의 이음 글자(U+2060)는 화살표만 다음 줄로 떨어지지 않게 한다. 중국어 이름은 빈칸이 없어, 글자 사이에서 줄을 바꾸되 두 줄의 길이를 고르게 한다. */
+button.card .card-title::after { content: "\2060›"; margin-left: 6px; }
+button.card .card-title:lang(zh) { word-break: normal; text-wrap: balance; }
 button.card:hover { border-color: var(--link-ink); background: var(--tint); }
 button.card:hover .card-title { text-decoration: underline; text-underline-offset: 3px; }
 .card.soon { border-style: dashed; border-color: var(--edge); background: var(--relief-surface); box-shadow: none; }
@@ -582,12 +584,26 @@ button.card:hover .card-title { text-decoration: underline; text-underline-offse
   color: var(--ink);
   word-break: keep-all;
 }
-.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.panel-head { display: flex; align-items: center; justify-content: flex-start; gap: 14px; }
 .panel-title { align-self: center; margin: 0; color: var(--ink); font-size: 1.15rem; line-height: 1.35; }
 [data-panel-content] { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
 #panel-calendar [data-panel-content] > h5 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
 #panel-calendar [data-panel-content] > .evidence { margin-top: 0; }
 [data-panel-content] > .panel-action { width: 100%; text-align: left; white-space: normal; }
+/* 뒤로 버튼(저장소 소유자 요청, 2026-12-27: 각 화면에 작은 뒤로 가기). 카드가 여는 화면, 채팅 화면, 오른쪽 학적 정보 판의 왼쪽 위에 같은 모양으로 선다.
+   눈에 보이는 높이는 34px이고 누름 영역은 ::after가 위아래로 5px씩 넓혀 44px다. 머리글의 버튼 자리는 바꾸지 않는다. */
+.screen-back {
+  position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 34px; padding: 4px 12px 4px 8px;
+  border: 1px solid var(--control-line); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); font-size: .85rem; font-weight: 700; line-height: 1.2; white-space: nowrap;
+}
+.screen-back::after { content: ""; position: absolute; inset: -6px -4px; }
+.screen-back svg { flex: none; width: 17px; height: 17px; stroke: var(--link-ink); }
+.screen-back:hover { border-color: var(--focus-ink); background: var(--tint); text-decoration: underline; text-underline-offset: 3px; }
+/* 채팅 화면 맨 위의 뒤로 버튼 줄. 대화가 굴러가도 제자리에 있다. */
+.chat-bar { flex: none; padding: 12px 20px 0; }
+/* 카드가 여는 졸업 요건 진단·비교과 추천 화면. 학사일정·캠퍼스 안내(.feature-panel)처럼 판 하나에 뒤로 버튼, 제목, 결과가 들어간다. */
+.feature-screen { display: grid; gap: 14px; padding: 18px 20px 20px; border: 1px solid transparent; border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss); word-break: keep-all; }
+.feature-screen > .reply { min-width: 0; padding: 0; background: transparent; box-shadow: none; }
 .panel-close {
   flex: none;
   min-height: 44px;
@@ -695,8 +711,8 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 .graduation .source { color: var(--muted); font-size: .8rem; }
 .graduation .source-link { margin-top: 3px; }
 .graduation .notice { margin: 8px 0 0; color: var(--muted); font-size: .8rem; }
-/* 과목별 진단(2026-12-22). 졸업 체크 답 안에서 요약 → 필수 과목 → 전공 이수요건 → 합계 표 → 학기별 내역 순서로 놓인다.
-   색은 졸업 체크 표와 같은 이름표만 쓴다. 진행 막대의 길이는 chat.js가 --path-progress로 넘긴다. */
+/* 과목별 진단(2026-12-22). 졸업 요건 진단 답 안에서 요약 → 필수 과목 → 전공 이수요건 → 합계 표 → 학기별 내역 순서로 놓인다.
+   색은 졸업 요건 진단 표와 같은 이름표만 쓴다. 진행 막대의 길이는 chat.js가 --path-progress로 넘긴다. */
 .graduation > * + * { margin-top: 16px; }
 .graduation h3 { margin: 0 0 8px; color: var(--ink); font-size: 1rem; }
 .graduation h4 { margin: 0 0 6px; color: var(--ink); font-size: .92rem; }
@@ -726,7 +742,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 .path-choice { color: var(--ink); font-size: .86rem; }
 .path-bar { display: block; height: 6px; background: var(--tint); }
 .path-bar > span { display: block; width: var(--path-progress, 0%); height: 100%; background: var(--link-ink); }
-.course-terms summary { color: var(--ink); font-weight: 700; cursor: pointer; }
+.course-terms summary, .graduation-table summary { padding-block: 10px; color: var(--ink); font-weight: 700; cursor: pointer; }
 .course-terms h4 { margin-top: 12px; }
 @media (max-width: 680px) {
   .course-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -911,6 +927,9 @@ textarea:hover { border-color: var(--link-ink); }
   .card.soon .card-title { display: block; margin-bottom: 4px; }
   .card.soon .soon-label { margin: 0 0 0 4px; }
   .feature-panel { padding: 14px; }
+  .feature-screen { padding: 14px; }
+  /* 옆으로 밀어 보는 표라, 칸을 넓혀 글이 아래로 길게 늘어지지 않게 한다. */
+  .graduation table { min-width: 860px; }
   .composer { padding-bottom: max(13px, env(safe-area-inset-bottom)); }
 }
 
@@ -1013,13 +1032,18 @@ body[data-conversation-drawer="open"] #guide-button, body:has(#conversation-toas
 #login-form label { font-size: .85rem; font-weight: 700; }
 #login-form input { min-width: 0; width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid var(--input-edge); border-radius: var(--corner); background: var(--well); color: var(--ink); font: inherit; box-shadow: var(--deboss); }
 #login-form input:focus { border-color: var(--link-ink); }
-.login-safety { margin: 4px 0; padding: 8px 10px; border: 1px solid var(--safety-edge); border-radius: var(--corner); background: var(--safety-bg); color: var(--safety-ink); font-size: .76rem; line-height: 1.5; }
+.login-safety { margin: 4px 0; padding: 8px 10px; border: 1px solid var(--safety-edge); border-radius: var(--corner); background: var(--safety-bg); color: var(--safety-ink); font-size: .76rem; line-height: 1.5; word-break: keep-all; }
 .login-submit { width: 100%; min-height: 48px; border: 0; border-radius: var(--corner); background: linear-gradient(135deg,var(--control-start),var(--control-end)); color: var(--white); font-weight: 700; box-shadow: var(--emboss-low); }
 #login-error { min-height: 20px; margin: 0; color: var(--bad); font-size: .8rem; line-height: 1.5; }
-/* 시연 계정이 여섯 개(두 줄)가 되면서 줄 높이와 위아래 여백을 줄였다. 1440×900에서 로그인 화면에 화면 스크롤이 생기지 않게 하려는 것이다(2026-12-22). */
+/* 시연 계정이 두 줄이 되면서 줄 높이와 위아래 여백을 줄였다. 1440×900에서 로그인 화면에 화면 스크롤이 생기지 않게 하려는 것이다(2026-12-22). */
 #demo-students { position: static; display: block; width: auto; max-height: none; overflow: visible; margin-top: 4px; padding: 8px 0 0; border: 0; border-top: 1px dashed var(--edge); border-radius: 0; background: transparent; box-shadow: none; }
-#demo-student-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
-#demo-student-list button { min-width: 0; min-height: 44px; padding: 4px 5px; border: 1px solid transparent; border-radius: var(--corner); background: var(--relief-surface); color: var(--account-copy); text-align: center; box-shadow: var(--emboss-low); }
+/* 시연 계정 일곱 개. 첫 줄은 2023학년도 입학생 셋, 둘째 줄은 2학년 넷이다. 아주 좁은 화면(440px 이하)에서는 한 줄에 셋씩 선다. */
+#demo-student-list { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+#demo-student-list button[data-demo-account="20990005"] { grid-column-start: 1; }
+@media (max-width: 440px) {
+  #demo-student-list { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+#demo-student-list button { min-width: 0; min-height: 44px; padding: 4px 2px; border: 1px solid transparent; border-radius: var(--corner); background: var(--relief-surface); color: var(--account-copy); text-align: center; box-shadow: var(--emboss-low); }
 #demo-student-list strong { display: block; color: var(--link-ink); font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
 #demo-student-list button span { display: block; margin-top: 2px; font-size: .67rem; line-height: 1.4; }
 .browse-main { display: block; min-height: 44px; margin: 4px auto -8px; padding: 8px; border: 0; background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
@@ -1856,7 +1880,9 @@ html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", P
 }
 .guide-step { margin: 0 0 4px; color: var(--muted); font-size: .78rem; font-weight: 700; }
 .guide-title { margin: 0 0 6px; color: var(--ink); font-size: 1.08rem; line-height: 1.4; }
-.guide-text { margin: 0; color: var(--ink); font-size: .92rem; line-height: 1.65; overflow-wrap: anywhere; }
+.guide-text { margin: 0; color: var(--ink); font-size: .92rem; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+/* 중국어는 낱말 사이에 빈칸이 없어 글자 사이에서 줄을 바꾼다. */
+:is(.guide-text, .login-safety):lang(zh) { word-break: normal; }
 .guide-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 .guide-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--corner); background: transparent; color: var(--ink); font-weight: 700; }
 .guide-actions .guide-skip { margin-right: auto; padding: 8px; border-color: transparent; color: var(--muted); }
@@ -2036,7 +2062,7 @@ html.page-scroll-on::-webkit-scrollbar { display: none; }
   }
   /* 머리글 버튼의 이름표는 머리글과 같은 둥근 모서리(8px) 그대로이고, 그 밖의 이름표는 다른 면처럼 각이다. */
   :where(.attach-button, #campus-motion-toggle)[aria-label]::after { border-radius: var(--corner); }
-  :where(.attach-button, .theme-pill, #campus-motion-toggle, #conversation-toggle)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
+  :where(.attach-button, .theme-pill, #campus-motion-toggle, #conversation-toggle, #profile-button)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
   @media (max-width: 1279px) {
     :where(#reset, #home-button, #lang-button)[aria-label]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { display: block; }
   }

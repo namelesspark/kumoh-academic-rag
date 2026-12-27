@@ -105,7 +105,7 @@ class RecordPart(ResponseModel):
 
 
 class RecordCourseToTake(ResponseModel):
-    """들어야 할 과목. status는 졸업 체크의 과목 상태와 같은 말이다."""
+    """들어야 할 과목. status는 졸업 요건 진단의 과목 상태와 같은 말이다."""
 
     code: str
     name: str

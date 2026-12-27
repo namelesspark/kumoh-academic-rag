@@ -2,7 +2,7 @@
 
 가계부와 같다. 영수증(demo_transcripts.py의 과목별 성적)을 더해 합계를 내고, 합계를 예산(졸업 요건)과 견주어 모자란 곳과 채우는 법을 적는다.
 
-- 필수 과목과 전공 이수요건은 졸업 체크(course_diagnosis.py)의 판정을 그대로 쓴다. 두 화면의 숫자가 어긋나지 않는다.
+- 필수 과목과 전공 이수요건은 졸업 요건 진단(course_diagnosis.py)의 판정을 그대로 쓴다. 두 화면의 숫자가 어긋나지 않는다.
 - 전체 평점평균은 인정한 성적만으로 계산한다. 학기별 평점평균은 그 학기에 신청한 과목을 모두 세고, 나중에 재수강으로 취소된 성적도 넣는다.
   이미 받은 학사경고는 성적이 올라도 취소되지 않기 때문이다(학사운영 규정 제178조 ②).
 - 판정할 근거가 기록이나 저장소에 없는 요건은 「판정하지 않은 요건」으로 따로 적는다. 채웠다고도 모자라다고도 말하지 않는다.
@@ -32,7 +32,7 @@ from app.schemas.student_record import (
     StudentRecordResponse,
     WarnedTerm,
 )
-from app.services import curriculum_ce as curriculum, curriculum_ce_2023 as former, graduation_rules
+from app.services import curriculum_ce as curriculum, curriculum_ce_2023 as former, elective_courses as electives, graduation_rules
 from app.services.biskit_recommendations import PORTAL_URL
 from app.services.course_diagnosis import (
     COURSE_HISTORIES,
@@ -107,14 +107,22 @@ class Attempt:
     former: bool     # 2023·2024학년도의 종전 과목인지
     retake: bool     # 앞에 들은 같은 과목을 다시 들은 기록
     replaced: bool   # 뒤에 재수강해서 취소된 성적
+    elective: str | None = None   # 골라 들은 과목의 코드(elective_courses.py). 이름을 적는 데만 쓴다
+
+    @property
+    def listed_code(self) -> str | None:
+        return self.code or self.elective
 
     def name(self, lang: Lang) -> str:
+        if self.elective:
+            return electives.course_name(self.elective, lang)
         if self.code is None:
-            return LABELS(KIND_NAMES[self.kind], lang)  # 골라 들은 과목은 이름을 지어내지 않고 구분만 적는다.
+            return LABELS(KIND_NAMES[self.kind], lang)  # 어떤 과목인지 적지 않은 기록은 구분만 적는다.
         return former.course_name(self.code, lang) if self.former else curriculum.course_name(self.code, lang)
 
     def reference(self, lang: Lang) -> str:
-        return self.name(lang) if self.code is None else course_ref(self.name(lang), self.code, lang)
+        code = self.listed_code
+        return self.name(lang) if code is None else course_ref(self.name(lang), code, lang)
 
 
 def same_course(code: str | None) -> str | None:
@@ -214,7 +222,7 @@ def read_progress(student_id: str) -> Progress:
         key = same_course(entry.code)
         attempts.append(Attempt(
             entry.term, entry.code, kind, credits, entry.grade, former=course is not None,
-            retake=key is not None and key in seen, replaced=index in replaced,
+            retake=key is not None and key in seen, replaced=index in replaced, elective=entry.elective,
         ))
         seen.add(key)
     return Progress(tuple(attempts), tuple(sorted({entry.term for entry in entries})))
@@ -702,7 +710,8 @@ def build_student_record(student_id: str, lang: Lang = "ko") -> StudentRecordRes
             gpa=average_text(progress.term_average(term)), warned=term in progress.warned,
             courses=[
                 RecordCourse(
-                    code=attempt.code, name=attempt.name(lang), kind=attempt.kind, kind_label=LABELS(KIND_NAMES[attempt.kind], lang),
+                    code=attempt.listed_code, name=attempt.name(lang), kind=attempt.kind,
+                    kind_label=LABELS(KIND_NAMES[attempt.kind], lang),
                     credits=attempt.credits, grade=attempt.grade, retake=attempt.retake, replaced=attempt.replaced,
                 )
                 for attempt in attempts

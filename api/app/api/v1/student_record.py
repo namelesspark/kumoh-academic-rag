@@ -1,6 +1,6 @@
 """GET /api/v1/student-record. 로그인한 가상 학생의 학적 기록 하나를 돌려준다.
 
-로그인(POST /demo-login)이 돌려준 가상 학생 ID를 그대로 받는다. 졸업 체크(GET /graduation-demo)와 같은 방식이고, 쿠키나 토큰은 없다.
+로그인(POST /demo-login)이 돌려준 가상 학생 ID를 그대로 받는다. 졸업 요건 진단(GET /graduation-demo)와 같은 방식이고, 쿠키나 토큰은 없다.
 가상 학생의 꾸민 기록만 있다. 실제 학생의 학번이나 성적은 받지도 돌려주지도 않는다.
 """
 

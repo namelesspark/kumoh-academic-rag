@@ -99,7 +99,7 @@ function text(node) {
 
 function loadChat(fetch) {
   const elements = new Map();
-  // 첫 화면의 졸업 체크 카드로 잠금을 확인한다. 카드는 누르면 패널 없이 바로 졸업 체크를 부른다.
+  // 첫 화면의 졸업 요건 진단 카드로 잠금을 확인한다. 카드는 누르면 패널 없이 바로 졸업 요건 진단을 부른다.
   const graduation = new FakeElement("button");
   graduation.dataset = { feature: "graduation" };
   runInNewContext(script, {
@@ -779,7 +779,7 @@ test("사진을 읽는 동안과 글자로 답을 찾는 동안 다시 보내도
     page.input.value = "가상 질문";
     submit(page);
     submit(page);
-    // 졸업 체크 카드는 대화별 잠금에 묶이지 않아 눌린다. 로그인하지 않은 화면이라 로그인 안내만 하고 요청은 만들지 않는다.
+    // 졸업 요건 진단 카드는 대화별 잠금에 묶이지 않아 눌린다. 로그인하지 않은 화면이라 로그인 안내만 하고 요청은 만들지 않는다.
     page.graduation.listeners.get("click")({});
     page.clear.listeners.get("click")({});
     page.reset.listeners.get("click")({});

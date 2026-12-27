@@ -5,7 +5,7 @@ import { test } from "node:test";
 const html = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
 const script = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
 
-// 시연 계정 여섯 개. [학번, 버튼의 설명 글] 순서다. 뒤의 셋은 과목별 이수 내역이 있는 가상 학생이다(2026-12-22).
+// 시연 계정 일곱 개. [학번, 버튼의 설명 글] 순서다. 20990005부터는 과목별 이수 내역이 있는 가상 학생이고(2026-12-22), 마지막은 학사경고를 받은 가상 학생이다(2026-12-28).
 const demoAccounts = [
   ["20990002", "졸업 요건에 가까움"],
   ["20990003", "학점이 많이 남음"],
@@ -13,14 +13,15 @@ const demoAccounts = [
   ["20990005", "2학년 · 계획대로"],
   ["20990006", "2학년 · 재수강 필요"],
   ["20990007", "2학년 · 필수 밀림"],
+  ["20990008", "2학년 · 학사경고"],
 ];
 
-test("시연 계정 여섯 개와 비밀번호 입력란, 둘러보기 진입을 제공한다", () => {
+test("시연 계정 일곱 개와 비밀번호 입력란, 둘러보기 진입을 제공한다", () => {
   assert.match(html, /id="login-form"/);
   assert.match(html, /type="password"/);
   assert.match(html, /id="browse-main"/);
   assert.match(html, /로그인 없이 둘러보기/);
-  // 여섯 버튼은 목록 안에 학번 순서대로 있고, 모두 같은 꼴(학번 + 설명 글)이다. 문서의 다른 곳에는 시연 계정 버튼이 없다.
+  // 일곱 버튼은 목록 안에 학번 순서대로 있고, 모두 같은 꼴(학번 + 설명 글)이다. 문서의 다른 곳에는 시연 계정 버튼이 없다.
   const list = /<div id="demo-student-list">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
   const buttons = [...list.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(match => match[0]);
   assert.equal(buttons.length, demoAccounts.length);
@@ -28,7 +29,7 @@ test("시연 계정 여섯 개와 비밀번호 입력란, 둘러보기 진입을
     assert.equal(buttons[index], `<button type="button" data-demo-account="${number}"><strong>${number}</strong><span>${label}</span></button>`, number);
   });
   assert.equal(html.split("data-demo-account=").length - 1, demoAccounts.length);
-  // 스크립트의 학번 → 비밀번호 표도 같은 여섯 개다. 비밀번호는 가상 학생 ID에 -pass를 붙인 값이다.
+  // 스크립트의 학번 → 비밀번호 표도 같은 일곱 개다. 비밀번호는 가상 학생 ID에 -pass를 붙인 값이다.
   const table = /const demoAccounts = \{([^}]*)\};/.exec(script)?.[1] ?? "";
   assert.deepEqual([...table.matchAll(/"(\d+)": "([^"]+)"/g)].map(match => [match[1], match[2]]),
     demoAccounts.map(([number]) => [number, `demo-d0${number.slice(-1)}-pass`]));
@@ -40,10 +41,12 @@ test("시연 계정 여섯 개와 비밀번호 입력란, 둘러보기 진입을
 });
 
 test("문서 안 실행 코드와 스타일, 외부 라이브러리를 추가하지 않는다", () => {
-  // 스크립트는 답변 서식 묶음, 관련 공지 묶음, chat.js, 그 뒤의 + 메뉴(#137), 캠퍼스 지도 셋(CPU로 그리기, 말풍선 자리 고르기, 지도)이다. 모두 같은 출처 파일이고 순서대로 실행된다(defer).
+  // 스크립트는 답변 서식 묶음, 관련 공지 묶음, 학생 기록 묶음, chat.js, 그 뒤의 + 메뉴(#137), 학적 정보 판과 프로필 원형 메뉴, 캠퍼스 지도 넷(CPU로 그리기, 말풍선 자리 고르기, 식단, 지도)이다.
+  // 모두 같은 출처 파일이고 순서대로 실행된다(defer).
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]), [
-    '<script src="/chat-assets/rich-text.js" defer>', '<script src="/chat-assets/related-notices.js" defer>',
+    '<script src="/chat-assets/rich-text.js" defer>', '<script src="/chat-assets/related-notices.js" defer>', '<script src="/chat-assets/student-record.js" defer>',
     '<script src="/chat-assets/chat.js" defer>', '<script src="/chat-assets/quick-actions.js" defer>',
+    '<script src="/chat-assets/student-panel.js" defer>', '<script src="/chat-assets/student-ring.js" defer>',
     '<script src="/chat-assets/campus-map-soft.js" defer>', '<script src="/chat-assets/campus-map-seats.js" defer>', '<script src="/chat-assets/campus-map-menus.js" defer>', '<script src="/chat-assets/campus-map.js" defer>',
   ]);
   assert.match(html, /<script src="\/chat-assets\/chat.js" defer><\/script>/);
@@ -80,7 +83,8 @@ test("여섯 기능 카드와 두 패널의 배지에는 확정한 직접 그린
   assert.deepEqual([...html.matchAll(/<section[^>]*data-panel="([^"]+)"/g)].map(match => match[1]), paneled);
   for (const [feature, expected] of Object.entries(glyphs)) {
     const card = new RegExp(`<button[^>]*data-feature="${feature}"[^>]*>([\\s\\S]*?)<\\/button>`).exec(html)?.[1] ?? "";
-    const panel = new RegExp(`<section[^>]*data-panel="${feature}"[^>]*>([\\s\\S]*?)<\\/h4>`).exec(html)?.[1] ?? "";
+    // 패널의 머리줄은 뒤로 버튼과 제목이다. 배지는 제목 안에 있다.
+    const panel = new RegExp(`<section[^>]*data-panel="${feature}"[^>]*>[\\s\\S]*?<h4\\b[^>]*>([\\s\\S]*?)<\\/h4>`).exec(html)?.[1] ?? "";
     // 카드에는 배지와 이름만 있다. 설명 글(.card-text)은 두지 않는다.
     assert.doesNotMatch(card, /card-text/, feature);
     for (const region of paneled.includes(feature) ? [card, panel] : [card]) {

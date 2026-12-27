@@ -12,10 +12,10 @@ const styles = read("../../app/chat_web/assets/chat.css").replace(/\/\*[\s\S]*?\
 const notes = read("../../../web/docs/UI_NOTES.md");
 
 // 카드 표. [식별자, 카드 이름, 준비 중 여부, 패널 여부] 순서다.
-// 졸업 체크·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 기능을 불러 패널이 없다(저장소 소유자 요청 2026-12-21).
+// 졸업 요건 진단·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 기능을 불러 패널이 없다(저장소 소유자 요청 2026-12-21).
 // 패널은 내용을 보여 주는 학사 일정·캠퍼스 안내 카드에만 있다.
 const features = [
-  ["graduation", "졸업 체크", false, false],
+  ["graduation", "졸업 요건 진단", false, false],
   ["biskit", "비교과 추천", false, false],
   ["photo", "사진으로 묻기", false, false],
   ["ask", "규정 질문", false, false],
@@ -61,7 +61,7 @@ test("카드 여섯 개는 아이콘과 이름만 든 버튼이고, 패널이 �
   assert.match(read("../../app/chat_web/assets/chat.js"), /card\.addEventListener\("click", \(\) => runFeature\(card\)\);/);
 });
 
-test("패널은 내용을 보여 주는 두 카드에만 있고, 숨긴 채 시작하며 제목·닫기·내용 자리만 든다", () => {
+test("패널은 내용을 보여 주는 두 카드에만 있고, 숨긴 채 시작하며 뒤로 버튼·제목·내용 자리만 든다", () => {
   assert.equal(panels.length, paneled.length);
   // 바로 기능을 부르는 네 카드의 패널과 그 안의 시작 버튼은 없앴다.
   for (const [id, , , panel] of features) assert.equal(html.includes(`id="panel-${id}"`), panel, id);
@@ -78,16 +78,17 @@ test("패널은 내용을 보여 주는 두 카드에만 있고, 숨긴 채 시�
     assert.match(heading, /^<span class="feature-badge" aria-hidden="true">/, id);
     assert.ok(heading.trimEnd().endsWith(title), id);
     assert.equal(panel.split("data-panel-title").length, 2, id);
-    assert.equal(panel.split('<button type="button" class="panel-close" data-panel-close>닫기</button>').length, 2, id);
+    // 닫기는 제목 앞의 작은 뒤로 버튼이 맡는다(저장소 소유자 요청 2026-12-27). 화살표 그림은 장식이고 이름은 「뒤로」다.
+    assert.match(panel, /<div class="panel-head">\s*<button type="button" class="screen-back" data-panel-close><svg\b[^>]*aria-hidden="true"[^>]*><path d="M19 12H5\.5M11 6l-6 6 6 6"\/><\/svg>뒤로<\/button>\s*<h4 /, id);
     assert.equal(panel.split("data-panel-close").length, 2, id);
-    // 패널에는 설명 글(.panel-text)을 두지 않는다. 머리줄(제목·닫기) 바로 뒤에 내용 자리가 온다.
+    // 패널에는 설명 글(.panel-text)을 두지 않는다. 머리줄(뒤로 버튼·제목) 바로 뒤에 내용 자리가 온다.
     assert.equal(panel.includes("panel-text"), false, id);
     assert.match(panel.slice(opening.length), /^\s*<div class="panel-head">[\s\S]*?<\/div>\s*<div data-panel-content aria-live="polite"><\/div>\s*<\/section>$/, id);
 
     assert.equal(panel.split("data-action=").length - 1, 0, id);
     assert.equal(panel.includes('class="cta"'), false, id);
     assert.equal(panel.includes('<span class="soon-label">준비 중</span>'), soon, id);
-    // 조회 패널은 열 때 자료를 불러오므로 시작 버튼이 없다. 버튼은 닫기 하나다.
+    // 조회 패널은 열 때 자료를 불러오므로 시작 버튼이 없다. 버튼은 뒤로 하나다.
     assert.equal(panel.split("<button").length - 1, 1, id);
   });
 });
@@ -173,7 +174,7 @@ test("로그인 머리글과 화면 설정은 한 줄이고 메인 이동은 메
   assert.match(script, /querySelector\("#main-screen \.brand"\)\?\.addEventListener\("click"/);
   // 메인 머리글을 찾는 곳은 좁은 화면의 서랍이 뒤 화면을 잠글 때 쓰는 목록(drawerBlocked) 하나다.
   assert.equal([...script.matchAll(/querySelector\("#main-screen \.masthead"\)/g)].length, 1);
-  assert.match(script, /const drawerBlocked = \(\) => \[composer, transcript, document\.querySelector\("#main-screen \.masthead"\), assistant, document\.querySelector\("#conversation-toast"\)\];/);
+  assert.match(script, /const drawerBlocked = \(\) => \[composer, transcript, chatBar, document\.querySelector\("#main-screen \.masthead"\), assistant, document\.querySelector\("#conversation-toast"\)\];/);
   assert.doesNotMatch(script, /querySelector\("\.(?:brand|masthead)"\)/);
 });
 
@@ -218,6 +219,12 @@ test("패널은 자리를 차지하는 상자라 펫·말풍선·입력창 위�
 
   // 닫기 버튼과 다른 누르는 버튼은 손가락으로 누를 만한 높이다. 패널의 시작 버튼(.cta)과 그 줄(.panel-actions)은 없앴고 규칙도 남지 않았다.
   assert.equal(value(first(".panel-close"), "min-height"), "44px");
+  // 뒤로 버튼은 작게 보이지만(34px) 누름 영역은 위아래로 6px씩 넓혀 44px를 넘는다.
+  const back = first(".screen-back"), reach = first(".screen-back::after");
+  assert.equal(value(back, "position"), "relative");
+  assert.equal(value(reach, "position"), "absolute");
+  assert.ok(pixels(value(back, "min-height")) - 2 * Number.parseFloat(value(reach, "inset")) >= 44);
+  assert.equal(value(back, "min-width"), "44px");
   assert.equal(value(first(".reset, .primary, .check, .login"), "min-height"), "44px");
   assert.doesNotMatch(styles, /\.cta\b|\.panel-actions\b/);
 });

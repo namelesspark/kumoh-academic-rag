@@ -167,7 +167,7 @@ function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-ch
     transcript, empty: get("#empty"), composer: get("#composer"),
     input: get("#question"), reset: get("#reset"), assistant: get("#pet-dock"),
     photoFile: get("#photo-file"), photoNote: get("#photo-note"), photoClear: get("#photo-clear"), photoAttach: get("#photo-attach"), send: get("#send"),
-    aiMode: "fast", busy: false, sessionId: null, chatRequestNumber: 0,
+    aiMode: "fast", busy: false, sessionId: null, chatRequestNumber: 0, selectedStudent: null,
     setTimeout() {}, clearTimeout() {}, reducedMotion: () => true,
     techmoBubble() {}, scrollToLatest() {}, showAssistant() {}, celebrate() {}, localizeReplyAuthors() {},
     showTitle() {}, resay() {}, translateStatic() {}, renderTitles() {}, renderLangButtons() {},

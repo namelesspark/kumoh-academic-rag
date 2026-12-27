@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const read = name => readFileSync(new URL(`../../app/chat_web/assets/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const files = { chat: read("chat.css"), map: read("campus-map.css"), quick: read("quick-actions.css") };
+const files = { chat: read("chat.css"), map: read("campus-map.css"), quick: read("quick-actions.css"), student: read("student.css") };
 
 // 규칙마다 감싼 @media·@supports·@keyframes 머리말을 context로 기억한다.
 function parse(text, context = []) {
@@ -121,6 +121,22 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
     ["map", ".campus-map-line-point", "50%"],
     // 건물을 확인하지 못한 공지 줄 앞의 지도 핀 그림
     ["map", ".campus-map-drawer.unpinned .campus-map-drawer-mark", "50% 50% 50% 0"],
+    // 둥근 프로필 버튼과 그 둘레의 둥근 메뉴(저장소 소유자 요청, 2026-12-27). 닿은 아이콘은 기능 카드의 심볼처럼 왼쪽 위만 각진다.
+    ["student", ".profile-button", "50%"],
+    ["student", ".profile-mark", "50%"],
+    ["student", ".profile-ring::before", "50%"],
+    ["student", ".ring-hub", "50%"],
+    ["student", ".ring-item", "50%"],
+    ["student", ".ring-item:is(:hover, :focus-visible)", "14px 50% 50% 50%"],
+    // 오른쪽 판의 둥근 아이콘(화면 고르기 줄, 육각형의 꼭짓점). 닿거나 고른 아이콘은 같은 심볼 모양으로 바뀌며 이름이 펼쳐진다.
+    ["student", ".student-tab", "22px"],
+    ["student", '.student-tab[aria-pressed="true"]', "6px 22px 22px 22px"],
+    ["student", ".hexa-node", "23px"],
+    ["student", '.hexa-node:is(:hover, :focus-visible, .lit, [aria-pressed="true"])', "8px 27px 27px 27px"],
+    ["student", ".hexa-node.lacking::after", "50%"],
+    // 글머리표와, 그래프의 점을 누르는 자리
+    ["student", ".record-warning li::before", "50%"],
+    ["student", ".grade-spot", "50%"],
   ];
   const square = value => value === "inherit" || value.split(" ").every(part => part === "0" || part === "var(--corner)");
   const round = [];

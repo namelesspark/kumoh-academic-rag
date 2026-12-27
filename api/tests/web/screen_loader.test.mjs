@@ -455,7 +455,7 @@ test("로그아웃과 머리글 로그인 버튼은 로그인 화면용 글로 �
   page.advance(800);
   assert.equal(page.visible(), false);
 
-  // 로그인 성공: 축하 650ms 뒤 메인 화면으로 가며 초점은 로그아웃 버튼으로 간다. 그 순간부터 덮는다.
+  // 로그인 성공: 축하 650ms 뒤 메인 화면으로 가며 초점은 프로필 버튼으로 간다. 그 순간부터 덮는다.
   await page.login();
   assert.equal(page.visible(), false);
   assert.equal(page.screen(), "login");
@@ -463,7 +463,7 @@ test("로그아웃과 머리글 로그인 버튼은 로그인 화면용 글로 �
   assert.equal(page.screen(), "main");
   assert.equal(page.visible(), true);
   assert.equal(page.line.textContent, lines.ko.main);
-  assert.equal(page.focused, page.get("#demo-logout"));
+  assert.equal(page.focused, page.get("#profile-button"));
   page.advance(800);
   assert.equal(page.visible(), false);
 
@@ -491,7 +491,7 @@ test("화면 전환 기능(View Transition)으로 메인 화면을 열 때도 �
   assert.equal(page.screen(), "main");
   assert.equal(page.visible(), true);
   assert.equal(page.line.textContent, lines.ko.main);
-  assert.equal(page.focusHistory.filter(node => node === page.get("#demo-logout")).length, 1);
+  assert.equal(page.focusHistory.filter(node => node === page.get("#profile-button")).length, 1);
   page.advance(800);
   assert.equal(page.visible(), false);
 });
@@ -647,7 +647,7 @@ test("층은 화면 전체를 덮는 불투명 면이고 다른 모든 층보다
   for (const [selector, body] of loaderRules) assert.doesNotMatch(body, /pointer-events|backdrop-filter/, selector);
   const layers = sheet => [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/z-index: (-?\d+)/g)].map(match => Number(match[1]));
   const own = Number(value(layer, "z-index"));
-  const others = [...layers(styles), ...layers(read("assets/quick-actions.css")), ...layers(read("assets/campus-map.css"))].filter(each => each !== own);
+  const others = [...layers(styles), ...layers(read("assets/quick-actions.css")), ...layers(read("assets/student.css")), ...layers(read("assets/campus-map.css"))].filter(each => each !== own);
   assert.ok(own > Math.max(...others), `${own} > ${Math.max(...others)}`);
   assert.equal(layers(styles).filter(each => each === own).length, 1);
 });
@@ -662,7 +662,7 @@ test("화면 전환(View Transition) 동안에도 맨 위에 그려지도록 전
   // 서서히 짙어지거나 두 장이 더해져 밝아지지 않고 한 번에 덮는다.
   assert.equal(first("::view-transition-old(screen-loader), ::view-transition-new(screen-loader)"), "animation: none; mix-blend-mode: normal;");
   // 로그인 성공 때 화면을 바꾸는 코드는 그대로다. 전환 안에서 showScreen을 부르고 초점을 옮긴다.
-  assert.match(script, /apply\(\) \{\s*if \(!current\(\) \|\| applied\) return;\s*applied = true;\s*showScreen\(true\);\s*demoLogout\.focus\(\);\s*\}/);
+  assert.match(script, /apply\(\) \{\s*if \(!current\(\) \|\| applied\) return;\s*applied = true;\s*showScreen\(true\);\s*(?:\/\/[^\n]*\n\s*)?\(document\.querySelector\?\.\("#profile-button"\) \?\? demoLogout\)\.focus\(\);\s*\}/);
   assert.match(script, /document\.startViewTransition\(pending\.apply\)/);
 });
 

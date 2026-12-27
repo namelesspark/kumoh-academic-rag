@@ -68,9 +68,9 @@ test("예전 안내 상자가 없고, 채팅 영역 제목은 숨김 제목으�
   assert.equal(script.includes("graduation-check"), false);
 
   assert.match(html, /<section class="chat" aria-labelledby="chat-heading">\s*<h2 id="chat-heading" class="sr-only">학사 규정에 질문하기<\/h2>/);
-  // 같은 버튼이 두 번 나오지 않는다. 졸업 체크로 가는 길은 첫 화면의 카드 하나다. 카드를 누르면 바로 졸업 체크를 부른다.
+  // 같은 버튼이 두 번 나오지 않는다. 졸업 요건 진단으로 가는 길은 첫 화면의 카드 하나다. 카드를 누르면 바로 졸업 요건 진단을 부른다.
   assert.equal(html.includes("내 졸업 체크 보기"), false);
-  assert.match(landing, /<button type="button" class="card" data-feature="graduation">\s*<span class="card-heading"><span class="feature-badge" aria-hidden="true">[\s\S]*?<\/svg><\/span>\s*<span class="card-title">졸업 체크<\/span><\/span>\s*<\/button>/);
+  assert.match(landing, /<button type="button" class="card" data-feature="graduation">\s*<span class="card-heading"><span class="feature-badge" aria-hidden="true">[\s\S]*?<\/svg><\/span>\s*<span class="card-title">졸업 요건 진단<\/span><\/span>\s*<\/button>/);
   assert.equal(landing.split('data-feature="graduation"').length, 2);
   // 패널 안에 있던 시작 버튼(「졸업 체크 시작」)과 그 패널은 없앴다.
   assert.doesNotMatch(landing, /class="cta"|data-action=|졸업 체크 시작|panel-graduation/);
@@ -579,7 +579,7 @@ function loadAssistant({ routes = {}, timers = true, sprite = null, motion = { m
     removeItem(key) { if (storageFails) throw new Error("fictional storage failure"); storedValues.delete(key); },
   };
 
-  // 첫 화면의 졸업 체크 카드. 누르면 바로 졸업 체크를 부른다(예전에는 패널 안의 [data-action] 시작 버튼이 불렀다).
+  // 첫 화면의 졸업 요건 진단 카드. 누르면 바로 졸업 요건 진단을 부른다(예전에는 패널 안의 [data-action] 시작 버튼이 불렀다).
   const graduation = new FakeElement("button");
   graduation.dataset = { feature: "graduation" };
   // 펫 버튼은 data-feature가 없어 카드 목록([data-feature])에 들지 않는다. 그림 자리 목록에는 든다.
@@ -841,7 +841,7 @@ test("답변 표시에서 새 대화로 가면 자세는 안내 그대로이고 
   assert.equal(answer[0], idle[0]);
 });
 
-test("졸업 체크: 카드로 불러도 같은 규칙을 따르고, 요청 중에는 카드가 잠겨 요청이 하나만 나간다", async () => {
+test("졸업 요건 진단: 카드로 불러도 같은 규칙을 따르고, 요청 중에는 카드가 잠겨 요청이 하나만 나간다", async () => {
   const result = deferred();
   const page = loadAssistant({ routes: { [graduationPath]: [result.promise, refused(500)] } });
   await page.selectStudent();

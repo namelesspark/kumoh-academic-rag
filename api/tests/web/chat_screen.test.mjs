@@ -207,6 +207,9 @@ function page({
     send: get("#send"),
     statusLine: get("#status"),
     graduationTurn: null,
+    // 로그인하지 않은 화면이다. 내 기록 답의 바로 가기 버튼은 student_record.test.mjs가 본다.
+    selectedStudent: null,
+    recordLinks: () => null,
     changeFeature() {},
     techmoBubble() {},
     photoTypes: ["image/jpeg", "image/png"],
@@ -457,6 +460,30 @@ test("미지원 환경은 같은 문서에서 #chat과 홈 상태를 바로 바�
   assert.equal(p.get("#reset").hidden, false);
   for (const id of ["#conversation-sidebar", "#conversation-edge"]) assert.equal(p.get(id).hidden, false, id);
   assert.equal(p.get("#transcript").children[0], p.get("#empty"));
+});
+
+test("채팅 화면 위의 뒤로 버튼은 첫 화면으로 돌아가 규정 질문 카드에, 열어 둔 화면이 있으면 그 제목에 초점을 둔다", () => {
+  const p = page();
+  const card = p.get("#fake-ask-card"), title = p.get("#fake-screen-title"), bar = p.get("#chat-bar");
+  card.dataset.feature = "ask";
+  p.run('featureCards = [document.querySelector("#fake-ask-card")]; graduationShown = { title: document.querySelector("#fake-screen-title") };');
+  for (const [open, target] of [["graduationTurn = null", card], ["graduationTurn = {}", title]]) {
+    p.run(`${open}; setChatView(true)`);
+    assert.equal(bar.hidden, false);
+    p.get("#chat-back").click();
+    assert.equal(p.document.body.attributes.get("data-view"), "home");
+    assert.equal(bar.hidden, true);
+    assert.equal(p.focus(), target);
+    assert.equal(target.focusOptions.preventScroll, true);
+  }
+  // 머리글의 홈 버튼과 브라우저의 뒤로 가기는 초점을 옮기지 않는다.
+  for (const leave of [() => p.get("#home-button").click(), () => { p.window.location.hash = ""; p.windowEvents.get("popstate")(); }]) {
+    p.run("setChatView(true)");
+    p.get("#question").focus();
+    leave();
+    assert.equal(p.document.body.attributes.get("data-view"), "home");
+    assert.equal(p.focus(), p.get("#question"));
+  }
 });
 
 test("움직임 줄이기는 전환 API를 호출하지 않는다", () => {

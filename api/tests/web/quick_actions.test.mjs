@@ -318,7 +318,7 @@ test("메뉴는 body 바로 아래에 숨긴 채 만들고, 항목은 사진·�
     assert.deepEqual([name.tag, name.className], ["span", "quick-menu-name"], id);
     assert.equal(item.getAttribute("aria-label"), null, id);
   }
-  assert.deepEqual(page.names(), ["사진 첨부", "졸업 체크", "비교과 추천", "학사 일정"]);
+  assert.deepEqual(page.names(), ["사진 첨부", "졸업 요건 진단", "비교과 추천", "학사 일정"]);
   // 없앤 손글씨 항목은 메뉴에도 스크립트에도 없다.
   assert.equal(page.item("handwriting"), undefined);
   assert.doesNotMatch(source, /handwriting|손글씨|Handwriting|手写/);
@@ -328,7 +328,7 @@ test("메뉴는 body 바로 아래에 숨긴 채 만들고, 항목은 사진·�
   assert.equal(built.some(node => ["filter", "feGaussianBlur", "feColorMatrix"].includes(node.tag) || node.getAttribute("filter")), false);
 });
 
-test("졸업 체크·비교과 추천 항목의 아이콘은 화면의 카드와 같은 그림이다", () => {
+test("졸업 요건 진단·비교과 추천 항목의 아이콘은 화면의 카드와 같은 그림이다", () => {
   const page = menuPage();
   const drawn = id => page.item(id).children[0].children.map(shape => (shape.tag === "path"
     ? `path ${shape.getAttribute("d")}` : `circle ${["cx", "cy", "r"].map(name => shape.getAttribute(name)).join(" ")}`)).sort();
@@ -797,7 +797,7 @@ test("메뉴를 연 채 대상의 잠금·숨김이 바뀌면 항목이 바로 �
   page.flush();
   assert.deepEqual([page.item("graduation").disabled, page.item("graduation").getAttribute("aria-disabled")], [true, "true"]);
   // 초점이 있던 항목이 잠기면 잠긴 버튼에 초점을 남기지 않고 +로 옮긴다. 메뉴는 열어 둔다.
-  // 졸업 체크가 잠겨 있으므로 사진 첨부에서 아래 화살표는 비교과 추천으로 간다.
+  // 졸업 요건 진단이 잠겨 있으므로 사진 첨부에서 아래 화살표는 비교과 추천으로 간다.
   page.key("ArrowDown");
   assert.equal(page.state.focused, page.item("biskit"));
   page.cards.biskit.disabled = true;
@@ -1086,7 +1086,7 @@ test("메뉴 안에서는 아래·위 화살표로 누를 수 있는 항목을 �
   // 끝에서 아래로 가면 처음으로, 처음에서 위로 가면 끝으로 넘어간다.
   assert.deepEqual(walk(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown"]), ["graduation", "biskit", "calendar", "photo"]);
   assert.deepEqual(walk(["ArrowUp", "ArrowUp", "Home", "End", "Home"]), ["calendar", "biskit", "photo", "calendar", "photo"]);
-  // 잠긴 항목(졸업 체크)은 건너뛴다.
+  // 잠긴 항목(졸업 요건 진단)은 건너뛴다.
   page.cards.graduation.disabled = true;
   page.flush();
   assert.deepEqual(walk(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp"]),
@@ -1138,7 +1138,7 @@ test("Enter를 누르고 있어 되풀이되는 키는 막아, 고른 항목을 
 
 test("문구는 스크립트의 세 언어 사전에서 고르고 <html lang>이 바뀌면 다시 쓴다", () => {
   const expected = {
-    ko: ["첨부·바로가기", "사진 첨부", "졸업 체크", "비교과 추천", "학사 일정"],
+    ko: ["첨부·바로가기", "사진 첨부", "졸업 요건 진단", "비교과 추천", "학사 일정"],
     en: ["Attach and shortcuts", "Attach photo", "Graduation check", "Extracurricular picks", "Academic calendar"],
     zh: ["附件与快捷方式", "附加照片", "毕业检查", "非学科活动推荐", "学年日程"],
   };
@@ -1164,7 +1164,8 @@ test("문구는 스크립트의 세 언어 사전에서 고르고 <html lang>이
   for (const feature of features) {
     const title = new RegExp(`data-feature="${feature}"[^>]*>[\\s\\S]*?<span class="card-title">([^<]+)</span>`).exec(html)[1];
     assert.equal(tables.ko[feature], title, feature);
-    for (const lang of ["en", "zh"]) assert.ok(chat.includes(`"${title}": "${tables[lang][feature]}"`), `${feature}/${lang}`);
+    // 카드의 번역에는 좁은 칸에서 줄을 바꿀 자리(보이지 않는 붙임표 \\u00ad)가 들어 있을 수 있다. 읽히는 글은 같다.
+    for (const lang of ["en", "zh"]) assert.ok(chat.replaceAll("\\u00ad", "").includes(`"${title}": "${tables[lang][feature]}"`), `${feature}/${lang}`);
   }
   // chat.js의 고정 문구 번역은 + 버튼과 메뉴를 건너뛴다. 두 곳의 글자는 이 스크립트만 쓴다.
   assert.match(chat, /const staticSkip = \[[^;]*"\.quick-menu", "\.quick-toggle"[^;]*\]\.join\(", "\);/);

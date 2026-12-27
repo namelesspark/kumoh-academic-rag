@@ -27,6 +27,7 @@ from app.schemas.graduation_demo import (
     TermRecord,
 )
 from app.services import curriculum_ce as curriculum
+from app.services import elective_courses as electives
 from app.services.curriculum_ce import Course
 from app.services.localize import Lang, Phrasebook, amount, course_ref, pick, shortfall as short_text, with_list
 
@@ -38,15 +39,16 @@ GRADE_POINTS = {
 }
 ELECTIVE_NAME = "교양선택"
 TOTAL_MAJOR_CREDITS = 70
-OTHER_REASON = "졸업논문·비교과 등은 이 진단에 넣지 않았습니다."
+OTHER_REASON = "졸업논문과 비교과는 이 표에서 판정하지 않습니다. 비교과 점수는 학적 정보에서 따로 셉니다."
 
 # 화면 언어가 영어·중국어일 때 쓰는 이름과 문장(#116). 한국어 원문이 열쇠이고, 모두 팀이 옮긴 글이다.
 # 과목 이름은 curriculum_ce.py의 COURSE_NAMES에, 심화전공 이름은 TRACK_NAMES에 있다.
 WORDS = Phrasebook({
     ELECTIVE_NAME: ("General education elective", "通识选修"),
     OTHER_REASON: (
-        "The graduation thesis, extracurricular requirements and similar items are not part of this check.",
-        "本诊断不包括毕业论文、非学科活动等要求。",
+        "This table does not check the graduation thesis or extracurricular requirements. "
+        "Extracurricular mileage is counted separately in the student record.",
+        "本表不判定毕业论文和非学科活动。非学科里程在学籍信息中另行计算。",
     ),
     "학점": ("Credits", "学分"),
     "필수 과목": ("Required courses", "必修课程"),
@@ -71,9 +73,9 @@ WORDS = Phrasebook({
     "주전공 단일": ("Single major", "单一主修"),
     # 가상 학생의 이수 상황(로그인 화면의 시연 계정 설명과 같은 말이다).
     "2학년 · 계획대로": ("Year 2 · on track", "二年级 · 按计划"),
-    "2학년 · 재수강 필요": ("Year 2 · retake due", "二年级 · 需重修"),
+    "2학년 · 재수강 필요": ("Year 2 · retake", "二年级 · 需重修"),
     "2학년 · 필수 밀림": ("Year 2 · behind", "二年级 · 必修滞后"),
-    "2학년 · 학사경고": ("Year 2 · academic warning", "二年级 · 学业警告"),
+    "2학년 · 학사경고": ("Year 2 · warning", "二年级 · 学业警告"),
 })
 
 
@@ -87,12 +89,16 @@ def student_label(label: str, lang: Lang) -> str:
 
 @dataclass(frozen=True)
 class Taken:
-    """한 학기에 들은 한 과목. 교육과정표에 없는 교양선택은 code 없이 학점만 적는다."""
+    """한 학기에 들은 한 과목. 교육과정표에 없는 교양선택은 code 없이 학점만 적는다.
+
+    elective는 교양선택으로 들은 과목의 코드(elective_courses.py)다. 화면에 이름을 적는 데만 쓰고 판정에는 쓰지 않는다.
+    """
 
     term: tuple[int, int]  # (연도, 학기)
     code: str | None
     grade: str
     credits: int | None = None
+    elective: str | None = None
 
 
 @dataclass(frozen=True)
@@ -121,8 +127,15 @@ def planned_label(year: int, semester: int, lang: Lang) -> str:
     return pick(lang, f"{year}학년 {semester}학기", f"Year {year}, semester {semester}", f"{year}年级 第{semester}学期")
 
 
-def _name(code: str | None, lang: Lang) -> str:
-    return curriculum.course_name(code, lang) if code else WORDS(ELECTIVE_NAME, lang)
+def _name(code: str, lang: Lang) -> str:
+    return curriculum.course_name(code, lang)
+
+
+def _taken_name(entry: Taken, lang: Lang) -> str:
+    """이수 내역에 적는 과목 이름. 어떤 과목인지 적지 않은 교양선택은 구분만 적는다."""
+    if entry.code:
+        return _name(entry.code, lang)
+    return electives.course_name(entry.elective, lang) if entry.elective else WORDS(ELECTIVE_NAME, lang)
 
 
 def _credits(entry: Taken) -> int:
@@ -359,7 +372,7 @@ def diagnose(history: CourseHistory, lang: Lang = "ko") -> GraduationDemoRespons
     for term in sorted({entry.term for entry in history.taken}):
         rows = [
             TermCourse(
-                code=entry.code, name=_name(entry.code, lang),
+                code=entry.code or entry.elective, name=_taken_name(entry, lang),
                 credits=_credits(entry), grade=entry.grade, replaced=index in replaced,
             )
             for index, entry in enumerate(history.taken) if entry.term == term
@@ -402,41 +415,42 @@ def diagnose(history: CourseHistory, lang: Lang = "ko") -> GraduationDemoRespons
 
 
 def _term(year: int, semester: int, *rows: tuple) -> tuple[Taken, ...]:
-    """한 학기의 기록. ("GA3006", "B+")는 교육과정표의 과목, (3, "A0")는 교양선택 3학점이다."""
+    """한 학기의 기록. ("GA3006", "B+")는 교육과정표의 과목, ("LA0200", "A0")는 골라 들은 교양선택(elective_courses.py)이다."""
     return tuple(
-        Taken((year, semester), None, grade, credits=first) if isinstance(first, int) else Taken((year, semester), first, grade)
-        for first, grade in rows
+        Taken((year, semester), None, grade, credits=electives.ELECTIVES[code].credits, elective=code)
+        if code in electives.ELECTIVES else Taken((year, semester), code, grade)
+        for code, grade in rows
     )
 
 
 # 가상 학생 넷. 모두 2025학년도에 입학해 2026학년도 2학기까지 네 학기를 마쳤다. 실제 학생의 기록이 아니다.
 D05 = CourseHistory("demo-d05", "가상 학생 D05", 2025, (
-    *_term(2025, 1, ("LA0299", "A0"), ("LA0366", "B+"), ("LA0500", "A0"), ("LA0514", "B+"), (3, "A0"), (3, "B+")),
+    *_term(2025, 1, ("LA0299", "A0"), ("LA0366", "B+"), ("LA0500", "A0"), ("LA0514", "B+"), ("LA0200", "A0"), ("LA0370", "B+")),
     *_term(2025, 2, ("LA0365", "B+"), ("LA0515", "A0"), ("LA0513", "B0"), ("GA3001", "A0"), ("GA3044", "A+"), ("GA3002", "A0")),
-    *_term(2026, 1, ("GA3005", "A0"), ("GA3006", "B+"), ("GA3010", "A0"), ("GA3007", "B+"), ("GA3008", "A0"), (3, "B+")),
-    *_term(2026, 2, ("GA3011", "A0"), ("GA3012", "B+"), ("GA3015", "B0"), ("GA3013", "A0"), ("GA3017", "B+"), (3, "A0")),
+    *_term(2026, 1, ("GA3005", "A0"), ("GA3006", "B+"), ("GA3010", "A0"), ("GA3007", "B+"), ("GA3008", "A0"), ("LA0371", "B+")),
+    *_term(2026, 2, ("GA3011", "A0"), ("GA3012", "B+"), ("GA3015", "B0"), ("GA3013", "A0"), ("GA3017", "B+"), ("LA0204", "A0")),
 ))
 # 확률및통계는 재수강으로 F를 지웠고, 자료구조는 F로 남아 다시 들어야 한다.
 D06 = CourseHistory("demo-d06", "가상 학생 D06", 2025, (
-    *_term(2025, 1, ("LA0299", "B0"), ("LA0366", "C+"), ("LA0500", "C0"), ("LA0514", "D+"), (3, "B0"), (3, "C+")),
+    *_term(2025, 1, ("LA0299", "B0"), ("LA0366", "C+"), ("LA0500", "C0"), ("LA0514", "D+"), ("LA0183", "B0"), ("LA0277", "C+")),
     *_term(2025, 2, ("LA0365", "C+"), ("LA0515", "F"), ("LA0513", "C0"), ("GA3001", "C+"), ("GA3044", "B0"), ("GA3002", "B0")),
-    *_term(2026, 1, ("GA3005", "C+"), ("GA3006", "F"), ("GA3010", "C0"), ("GA3008", "B0"), ("LA0515", "C+"), (3, "B0")),
-    *_term(2026, 2, ("GA3011", "C+"), ("GA3012", "C0"), ("GA3015", "D+"), ("GA3016", "B0"), ("GA3018", "C+"), (3, "B+")),
+    *_term(2026, 1, ("GA3005", "C+"), ("GA3006", "F"), ("GA3010", "C0"), ("GA3008", "B0"), ("LA0515", "C+"), ("LA0332", "B0")),
+    *_term(2026, 2, ("GA3011", "C+"), ("GA3012", "C0"), ("GA3015", "D+"), ("GA3016", "B0"), ("GA3018", "C+"), ("LA0326", "B+")),
 ))
 # 성적은 좋지만 편성 학기에 듣지 않은 필수 과목이 여럿 남았다.
 D07 = CourseHistory("demo-d07", "가상 학생 D07", 2025, (
-    *_term(2025, 1, ("LA0299", "A0"), ("LA0500", "B+"), (3, "A0"), (3, "A0"), (2, "B+")),
+    *_term(2025, 1, ("LA0299", "A0"), ("LA0500", "B+"), ("LA0275", "A0"), ("LA0322", "A0"), ("LA0425", "B+")),
     *_term(2025, 2, ("LA0365", "B+"), ("LA0515", "B0"), ("GA3001", "B+"), ("GA3002", "A0"), ("GA3003", "A0"), ("GA3004", "A0")),
     *_term(2026, 1, ("GA3005", "B+"), ("GA3006", "A0"), ("GA3007", "A0"), ("GA3008", "A0"), ("GA3009", "B+"), ("LA0514", "B0")),
-    *_term(2026, 2, ("GA3011", "B+"), ("GA3017", "A0"), ("GA3018", "A0"), ("GA3013", "B+"), ("GA3014", "A0"), (3, "A0")),
+    *_term(2026, 2, ("GA3011", "B+"), ("GA3017", "A0"), ("GA3018", "A0"), ("GA3013", "B+"), ("GA3014", "A0"), ("LA0289", "A0")),
 ))
 # 3·4번째 학기의 평점평균이 모두 1.50이라 연속 2회 학사경고를 받았다(기준은 1.75 미만, 학칙 제57조). 선형대수학은 재수강으로
 # F를 지웠고, 자료구조와 인공지능은 F로 남아 다시 들어야 한다. 학사경고는 student_record.py가 성적에서 계산한다.
 D08 = CourseHistory("demo-d08", "가상 학생 D08", 2025, (
-    *_term(2025, 1, ("LA0299", "C+"), ("LA0366", "C0"), ("LA0500", "D+"), ("LA0514", "C0"), (3, "B0"), (3, "C+")),
+    *_term(2025, 1, ("LA0299", "C+"), ("LA0366", "C0"), ("LA0500", "D+"), ("LA0514", "C0"), ("LA0271", "B0"), ("LA0262", "C+")),
     *_term(2025, 2, ("LA0365", "C+"), ("LA0515", "C0"), ("LA0513", "F"), ("GA3001", "C0"), ("GA3044", "C+"), ("GA3002", "C+")),
-    *_term(2026, 1, ("GA3005", "D+"), ("GA3006", "F"), ("GA3010", "D0"), ("GA3007", "C0"), ("GA3008", "C+"), (3, "C0")),
-    *_term(2026, 2, ("LA0513", "C0"), ("GA3011", "C0"), ("GA3012", "F"), ("GA3015", "D0"), (3, "C+")),
+    *_term(2026, 1, ("GA3005", "D+"), ("GA3006", "F"), ("GA3010", "D0"), ("GA3007", "C0"), ("GA3008", "C+"), ("LA0428", "C0")),
+    *_term(2026, 2, ("LA0513", "C0"), ("GA3011", "C0"), ("GA3012", "F"), ("GA3015", "D0"), ("LA0377", "C+")),
 ))
 COURSE_HISTORIES: tuple[CourseHistory, ...] = (D05, D06, D07, D08)
 COURSE_SCENARIOS = {

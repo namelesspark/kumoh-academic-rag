@@ -116,9 +116,10 @@ SJA와 병역 설명회의 신청 대상과 날짜는 2026-11-13에 정리한 �
 ### 과목 이름의 영어·중국어
 
 - 전공 과목(과목 코드 GA)의 영어는 위 표 첫 줄의 편성표에서 컴퓨터공학전공 교과목 해설(418~431쪽)이 과목 이름 옆 괄호에 적은 영어 그대로다.
-- 교양 과목(과목 코드 LA)의 영어는 책자에 없어 팀이 옮겼다. 글쓰기와발표(LA0299) Writing and Presentation, 글로벌커뮤니케이션(LA0365) Global Communication, 디지털문해력(LA0366) Digital Literacy, 대학수학1(LA0500) University Mathematics 1, 선형대수학(LA0513) Linear Algebra, 이산수학(LA0514) Discrete Mathematics, 확률및통계(LA0515) Probability and Statistics.
+- 필수 교양 과목(과목 코드 LA)의 영어는 책자의 컴퓨터공학전공 장에 없어 팀이 옮겼다. 글쓰기와발표(LA0299) Writing and Presentation, 글로벌커뮤니케이션(LA0365) Global Communication, 디지털문해력(LA0366) Digital Literacy, 대학수학1(LA0500) University Mathematics 1, 선형대수학(LA0513) Linear Algebra, 이산수학(LA0514) Discrete Mathematics, 확률및통계(LA0515) Probability and Statistics.
 - 중국어 과목 이름은 모두 팀이 옮겼다.
 - 2023학년도 입학 가상 학생의 성적표에는 종전 과목(과목 코드 CD와 옛 교양 과목)도 나온다. 지금 과목과 이름이 같으면 위의 영어 이름을 그대로 쓰고, 이름이 다른 과목은 팀이 옮겼다. 영어읽기와쓰기(LA0365) English Reading and Writing, 일반물리학1(LA0501) General Physics 1, 일반물리학실험1(LA0502) General Physics Lab 1, 창의공학설계입문(CD0003) Introduction to Creative Engineering Design, 디지털공학실험(CD0006) Digital Engineering Lab, 기초프로그래밍(CD0059) Basic Programming, 어드벤처디자인(CD0086) Adventure Design. 원본은 `api/app/services/curriculum_ce_2023.py`다.
+- 가상 학생이 골라 들은 과목(교양선택·일반선택)은 위 표 첫 줄의 편성표 책자에 실린 과목에서 골랐다. 교양은 균형교양과 일반교양(책자 30~32쪽), 일반선택은 산업공학전공(205쪽)과 전자시스템전공(319쪽)의 과목이다. 이름·학점·여는 학기는 편성표 그대로이고, 영어 이름은 같은 책자의 교과목 개요에 적힌 그대로다. 중국어 이름은 팀이 옮겼다. 원본은 `api/app/services/elective_courses.py`다.
 - 원본은 `api/app/services/curriculum_ce.py`의 `COURSE_NAMES`이고, 팀이 옮긴 영어 이름의 과목 코드는 같은 파일의 `TEAM_ENGLISH_NAMES`다.
 
 ## 쓸 때 주의할 점
@@ -129,7 +130,7 @@ SJA와 병역 설명회의 신청 대상과 날짜는 2026-11-13에 정리한 �
 
 ## 다시 확인할 때
 
-- 학교 누리집은 개편되면 주소가 바뀌고, 수정본이 올라오면 첨부 번호와 쪽 번호가 달라진다. 졸업 체크처럼 이 주소를 쓰는 기능을 내기 전에 다시 열어 보고 확인일을 고친다.
+- 학교 누리집은 개편되면 주소가 바뀌고, 수정본이 올라오면 첨부 번호와 쪽 번호가 달라진다. 졸업 요건 진단처럼 이 주소를 쓰는 기능을 내기 전에 다시 열어 보고 확인일을 고친다.
 - 문서가 사라졌거나 내용이 달라졌으면 발행·적용 학년도·주소·확인일 칸을 `확인 필요`로 되돌린다.
 - 식당 운영 시간은 학기와 방학에 다르다. 생활관 식당의 시간은 학교가 2학기 기준으로 적은 것이라, 새 학기가 시작하는 3월에 다시 읽는다.
 - 새 문서는 위 조건을 채운 뒤 한 줄을 더한다.

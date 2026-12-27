@@ -33,12 +33,13 @@ from app.services.course_diagnosis import (
     diagnose,
 )
 from app.services.demo_login import DEMO_ACCOUNTS, match_demo_account
+from app.services.elective_courses import ELECTIVES
 
 
 SCOPE = "컴퓨터공학전공 2025학년도 이후 입학자 기준"
 SOURCE_TITLE = "2026학년도 교육과정 운영기준 및 편성표 · 컴퓨터공학전공"
 SOURCE_URL = "https://www.kumoh.ac.kr/ko/sub06_01_01_01.do?articleNo=573575&mode=view"
-OTHER_REASON = "졸업논문·비교과 등은 이 진단에 넣지 않았습니다."
+OTHER_REASON = "졸업논문과 비교과는 이 표에서 판정하지 않습니다. 비교과 점수는 학적 정보에서 따로 셉니다."
 NO_PATH = "세 가지 가운데 하나를 채워야 합니다."
 NEED_BASIC = "기본전공(40학점, 필수 10과목)을 함께 채워야 합니다."
 # 응답의 묶음과 세부 항목: (묶음 id, 이름, 세부 항목 id).
@@ -1128,7 +1129,7 @@ class ListedStudentTest(unittest.TestCase):
                 for entry in sample.taken:
                     self.assertIn(entry.grade, GRADES)
                     if entry.code is None:
-                        self.assertIn(entry.credits, (1, 2, 3))
+                        self.assertEqual((entry.credits, "general_elective"), (ELECTIVES[entry.elective].credits, ELECTIVES[entry.elective].kind))
                     else:
                         self.assertIn(entry.code, curriculum.COURSES)
                         self.assertIsNone(entry.credits)
@@ -1212,7 +1213,7 @@ def get(app, target):
 
 
 class CourseDiagnosisAddressTest(unittest.TestCase):
-    """서버를 띄우지 않고 졸업 체크 주소가 과목별 진단을 싣는지 확인한다."""
+    """서버를 띄우지 않고 졸업 요건 진단 주소가 과목별 진단을 싣는지 확인한다."""
 
     ROW_FIELDS = {"code", "name", "credits", "planned", "status", "taken", "grade", "prerequisite", "prerequisite_met"}
     BASIS_FIELDS = {"applied_rule", "source_title", "source_url", "checked_on"}
@@ -1277,8 +1278,10 @@ class CourseDiagnosisAddressTest(unittest.TestCase):
         self.assertEqual(courses["summary"]["gpa"], "2.40")
         retaken = [row for term in courses["terms"] for row in term["courses"] if row["replaced"]]
         self.assertEqual(retaken, [{"code": "LA0515", "name": "확률및통계", "credits": 3, "grade": "F", "replaced": True}])
-        electives = [row for term in courses["terms"] for row in term["courses"] if row["code"] is None]
-        self.assertEqual({row["name"] for row in electives}, {"교양선택"})
+        # 골라 들은 교양도 학교 책자에 있는 과목 이름으로 적힌다. 「교양선택」이라고만 적힌 줄은 없다.
+        rows = [row for term in courses["terms"] for row in term["courses"]]
+        self.assertEqual([row["name"] for row in rows if row["code"] in ELECTIVES], ["한국의역사", "기술과사회", "문학과인생", "공학윤리"])
+        self.assertNotIn(None, [row["code"] for row in rows])
 
     def test_totals_only_students_have_null_courses(self):
         for target in (ENDPOINT, *(f"{ENDPOINT}?student_id={student['id']}" for student in STUDENTS[:3])):
@@ -1383,7 +1386,7 @@ class CourseStudentLoginTest(unittest.TestCase):
                 # 받은 학번과 비밀번호를 응답에 되돌려 적지 않는다.
                 self.assertFalse(password in response.text())
                 self.assertFalse(number in response.text())
-                # 로그인으로 받은 id로 졸업 체크를 물으면 과목별 진단이 온다.
+                # 로그인으로 받은 id로 졸업 요건 진단을 물으면 과목별 진단이 온다.
                 checked = get(self.app, f"{ENDPOINT}?student_id={body['student']['id']}").json()
                 self.assertEqual(checked["profile"]["label"], body["student"]["label"])
                 self.assertIsNotNone(checked["courses"])
