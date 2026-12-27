@@ -295,6 +295,8 @@ test("좁은 화면의 첫 화면에서 가운데 놓인 제목은 양쪽을 비
   assert.match(styles, /\n@media \(max-width: 960px\) \{\n  \.campus-caption \{ top: calc\(var\(--chat-header-height\) \+ 12px\); right: 12px; bottom: auto; left: auto; \}\n/);
   const button = Number(/\n#campus-motion-toggle \{[^}]*\bwidth: (\d+)px;/.exec(styles)?.[1]);
   assert.equal(button, 44);
+  // 첫 화면에서는 사용법 버튼처럼 문서와 함께 올라간다. 화면에 붙박아 두었을 때는 스크롤한 뒤 공지 지도의 오른쪽 위 말풍선을 덮었다(2026-12-28).
+  assert.match(styles, /\n@media \(max-width: 960px\) \{\n  #guide-button \{ position: absolute; left: 12px; \}\n\s*body\[data-screen="main"\]:not\(\[data-view="chat"\]\) \.campus-caption \{ position: absolute; \}\n/);
   // 680px 이하의 묶음: 제목 칸은 화면 양쪽에서 --pet-reserve(12px)만큼 들어오고, 제목은 그 안에서 다시 52px씩 비운다.
   assert.match(styles, /\n\.masthead-inner, \.main-welcome \{ width: min\(1080px, calc\(100% - 2 \* var\(--pet-reserve\)\)\); margin-inline: auto; \}\n/);
   const narrow = /\n@media \(max-width: 680px\) \{\n  :root \{ --pet-reserve: (\d+)px; --chat-header-height: 72px; \}\n([\s\S]*?)\n\}\n/.exec(styles);
@@ -352,4 +354,23 @@ test("영어 로그인 화면의 글은 한국어와 같은 줄 수에 들어가
   for (const gone of ["공지와 학교 소식", "학기 주요 날짜", "학생 커뮤니티·시간표", "Notices and news", "Key semester dates", "Forum and timetable"]) {
     assert.equal(script.includes(`"${gone}"`), false, gone);
   }
+});
+
+test("오래된 브라우저에 없는 두 가지(Object.hasOwn, AbortSignal.timeout)는 chat.js의 맨 앞에서 채우고, 있는 브라우저의 것은 바꾸지 않는다", () => {
+  // 채우기 전에는 iOS 15나 몇 해 갱신하지 않은 크롬·파이어폭스가 로그인 화면에서 멈췄다. 두 줄은 다른 어느 코드보다 앞에 있어야 한다.
+  const first = script.slice(0, script.indexOf("// 화면 언어(#116)."));
+  assert.deepEqual(first.replace(/\r\n/g, "\n").split("\n").filter(line => line && !line.startsWith("//")).map(line => line.split(" ??= ")[0]), ["Object.hasOwn", 'if (typeof AbortSignal === "function") AbortSignal.timeout']);
+  const timers = [], old = { AbortController, AbortSignal: class {}, setTimeout: (callback, ms) => { timers.push([callback, ms]); } };
+  const [own, inherited, signal] = runInNewContext(`delete Object.hasOwn;\n${first}\n[Object.hasOwn({ a: undefined }, "a"), Object.hasOwn(Object.create({ a: 1 }), "a"), AbortSignal.timeout(50)]`, old);
+  assert.deepEqual([own, inherited, signal.aborted, timers.length, timers[0][1]], [true, false, false, 1, 50]);
+  timers[0][0]();
+  assert.equal(signal.aborted, true);
+  // 요청을 끊는 기능이 아예 없는 브라우저에서도 멈추지 않는다.
+  runInNewContext(`delete Object.hasOwn;\n${first}`, {});
+  const now = { AbortSignal };
+  assert.deepEqual([...runInNewContext(`const kept = [Object.hasOwn, AbortSignal.timeout];\n${first}\n[kept[0] === Object.hasOwn, kept[1] === AbortSignal.timeout]`, now)], [true, true]);
+  // chat.js보다 먼저 실행되는 스크립트는 읽히는 동안 이 기능을 쓰지 않는다.
+  const before = [...html.slice(0, html.indexOf("/chat-assets/chat.js")).matchAll(/<script src="\/chat-assets\/([\w.-]+\.js)"/g)].map(match => match[1]);
+  assert.deepEqual(before, ["rich-text.js", "related-notices.js"]);
+  for (const name of before) runInNewContext(`delete Object.hasOwn;\n${read(`../../app/chat_web/assets/${name}`)}`, { document: {}, window: {} });
 });

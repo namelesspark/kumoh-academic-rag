@@ -239,6 +239,9 @@ class CampusMapRealDataTest(unittest.TestCase):
                 ("학생회관", ["student-union", "student-cafeteria", "medical-support-room"]),
                 ("본관", ["main-hall"]),
                 ("산학협력관", ["industry-academic-hall"]),
+                ("에디슨관", ["edison-hall"]),
+                ("벤처창업관", ["venture-hall"]),
+                ("공동실험실습관", ["engineering-education-center"]),
                 ("도서관", ["print-copy", "tumbler-washer"]),
             ],
         )

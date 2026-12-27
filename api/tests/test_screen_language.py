@@ -125,7 +125,7 @@ class FictionalNotices:
             academic: page(
                 row(11, "가상 수강 안내", writer="교무과", posted="2099-01-04", category="[수업]", sticky=True),
                 row(12, "가상 장학 안내", writer="학생과", posted="2099-01-03", category="[장학]"),
-                row(13, "가상 대학원 안내", writer="대학원학사지원실", posted="2099-01-02", category="[대학원]"),
+                row(13, "가상 취업 안내", writer="취업지원본부", posted="2099-01-02", category="[수업]"),
             ),
             event: page(row(21, "[학생상담센터] 가상 검사 안내", writer="학생과", posted="2099-01-05", category="[교내행사]")),
             general: page(row(31, "가상 공사 안내", writer="시설안전과", posted="2099-01-01", category="[대학본부]")),
@@ -254,8 +254,8 @@ class BuildingNameTableTest(unittest.TestCase):
         drawn = {building["name"] for building in self.data["buildings"] if building["name"]}
         self.assertEqual(drawn - set(BUILDING_NAMES), set())
         self.assertEqual(set(MAP_BUILDING_NAMES) - set(BUILDING_NAMES), set())
-        # 지도에 없는 이름은 부서 자리 「생활관(관리동)」의 생활관 하나뿐이다.
-        self.assertEqual(set(BUILDING_NAMES) - drawn - set(MAP_BUILDING_NAMES), {"생활관"})
+        # 지도에 없는 이름은 부서 자리 「생활관(관리동)」의 관리동 하나뿐이다.
+        self.assertEqual(set(BUILDING_NAMES) - drawn - set(MAP_BUILDING_NAMES), {"관리동"})
         for ko, entry in self.data["names"].items():
             with self.subTest(building=ko):
                 self.assertEqual(set(entry), {"en", "zh"})
@@ -277,6 +277,8 @@ class BuildingNameTableTest(unittest.TestCase):
             "학생회관 202호": ("Student Union, Room 202", "学生会馆 202室"),
             "본관 303호": ("Main Office, Room 303", "本馆 303室"),
             "학생회관 B104": ("Student Union, Room B104", "学生会馆 B104室"),
+            "학생회관 202-8호": ("Student Union, Room 202-8", "学生会馆 202-8室"),
+            "도서관 4층": ("Library, Floor 4", "图书馆 4层"),
             "생활관(관리동)": ("Dormitory (Dormitory Admin Bldg.)", "学生宿舍（宿舍管理楼）"),
             "도서관": ("Library", "图书馆"),
         }
@@ -286,7 +288,7 @@ class BuildingNameTableTest(unittest.TestCase):
                 self.assertEqual(place_in_building(text, "zh"), zh)
                 self.assertEqual(place_in_building(text, "ko"), text)
         # 표에 없는 건물과 다른 꼴의 글은 손대지 않는다.
-        for text in ("가상 분화구관 1층", "가상관 101호", "학생회관 2층"):
+        for text in ("가상 분화구관 1층", "가상관 101호", "학생회관 지하", "도서관 1·2층 복사실"):
             self.assertEqual(place_in_building(text, "en"), text)
         self.assertEqual(building_name("가상관", "zh"), "가상관")
 

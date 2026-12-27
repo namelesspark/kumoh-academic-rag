@@ -147,6 +147,11 @@
   --acal-holiday-bg: #FBE4E4; --acal-holiday-ink: #A11B1B; --acal-holiday-dot: #A11B1B;
   --acal-register-bg: #FFF3C4; --acal-register-ink: #7A4B00; --acal-register-dot: #7A4B00;
   --acal-neutral-bg: #EDF1F6; --acal-neutral-ink: #3A4A5E; --acal-neutral-dot: #3A4A5E;
+  /* 공지 지도에서 가장 최근 공지가 올라온 건물의 네온(저장소 소유자 요청, 2026-12-27). -line은 테두리와 줄기, -glow와 -halo는 번지는 빛,
+     -1과 -2는 가장 새 공지와 두 번째 공지의 말풍선 면이고 그 위 글자(-ink)는 4.5:1을 넘는다. 별(즐겨찾기)은 밝은 면에서 테두리(-line)가 3:1을 넘는다. */
+  --fresh-line: #0091FF; --fresh-glow: rgba(0,145,255,.95); --fresh-halo: rgba(0,163,255,.60);
+  --fresh-1: #0062D6; --fresh-1-ink: #FFFFFF; --fresh-2: #BFE4FF; --fresh-2-ink: #0A2540;
+  --star-line: #9A5B00; --star-fill: #F7C500;
   color-scheme: light;
   /* 첫 화면 보안 정책이 외부 글꼴을 막으므로 기기에 깔린 글꼴만 쓴다. 중국어(간체) 글꼴은 한국어 글꼴에 없는 글자를 채운다. */
   font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", "Noto Sans KR", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
@@ -180,6 +185,9 @@
   --acal-holiday-bg: #4A1F26; --acal-holiday-ink: #FECACA; --acal-holiday-dot: #F87171;
   --acal-register-bg: #3D3415; --acal-register-ink: #FDE68A; --acal-register-dot: #E0A800;
   --acal-neutral-bg: #22344D; --acal-neutral-ink: #D6E0EC; --acal-neutral-dot: #8DA2BA;
+  --fresh-line: #38D9FF; --fresh-glow: rgba(56,217,255,.95); --fresh-halo: rgba(56,217,255,.50);
+  --fresh-1: #38D9FF; --fresh-1-ink: #04121F; --fresh-2: #0B4F7A; --fresh-2-ink: #FFFFFF;
+  --star-line: #FFD100; --star-fill: #FFD100;
   --pet-bubble: var(--pet-bubble-dark);
   color-scheme: dark;
 }
@@ -209,6 +217,9 @@
     --acal-holiday-bg: #4A1F26; --acal-holiday-ink: #FECACA; --acal-holiday-dot: #F87171;
     --acal-register-bg: #3D3415; --acal-register-ink: #FDE68A; --acal-register-dot: #E0A800;
     --acal-neutral-bg: #22344D; --acal-neutral-ink: #D6E0EC; --acal-neutral-dot: #8DA2BA;
+    --fresh-line: #38D9FF; --fresh-glow: rgba(56,217,255,.95); --fresh-halo: rgba(56,217,255,.50);
+    --fresh-1: #38D9FF; --fresh-1-ink: #04121F; --fresh-2: #0B4F7A; --fresh-2-ink: #FFFFFF;
+    --star-line: #FFD100; --star-fill: #FFD100;
     --pet-bubble: var(--pet-bubble-dark);
     color-scheme: dark;
   }
@@ -960,6 +971,8 @@ body[data-conversation-drawer="open"] .campus-caption, body:has(#conversation-to
 body[data-conversation-drawer="open"] #guide-button, body:has(#conversation-toast:not([hidden])) #guide-button { visibility: hidden; }
 @media (max-width: 960px) {
   #guide-button { position: absolute; left: 12px; }
+  /* 첫 화면의 배경 멈춤 버튼도 사용법 버튼처럼 문서와 함께 올라간다. 화면에 붙박아 두면 스크롤한 뒤 공지 지도의 오른쪽 위 말풍선을 덮는다. */
+  body[data-screen="main"]:not([data-view="chat"]) .campus-caption { position: absolute; }
   body[data-screen="main"][data-view="chat"] #guide-button { position: fixed; top: auto; bottom: 70px; left: 64px; }
 }
 @media (max-width: 680px) {
