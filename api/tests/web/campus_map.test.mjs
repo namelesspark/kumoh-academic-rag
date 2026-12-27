@@ -856,6 +856,18 @@ test("처음 보기로 돌아가는 동안 말풍선은 가는 길의 화면에�
   assert.ok(shapeOf(library) === "이름" && apart(middle(library), stood) < 40, `돌아가기 시작한 첫 장의 도서관: ${shapeOf(library)}, 서 있던 데서 ${apart(middle(library), stood).toFixed(1)}px`);
   rest(pinned);
   assert.ok(apart(middle(library), stood) > 100, "처음 보기의 자리는 서 있던 데서 멀다(그래서 위의 확인이 뜻을 가진다)");
+  // 거꾸로 이름에서 숫자 핀으로 바뀌는 말풍선도 서 있던 데서 미끄러져 간다(건물 위의 점에서 본 자리로 견준다).
+  const shrunk = await mapPage({ routes: liveLike(), size: [633, 338] });
+  rest(shrunk);
+  for (let turn = 0; turn < 2; turn++) shrunk.node("canvas").fire("keydown", { key: "ArrowLeft" });
+  rest(shrunk);
+  const offset = button => { const [x, y] = middle(button), [px, py] = pointOf(button); return [x - px, y - py]; };
+  const wide = shrunk.bubbles().filter(button => shapeOf(button) === "이름").map(button => [button, offset(button)]);
+  shrunk.node("reset").click();
+  shrunk.frame(1 / 60);
+  const turned = wide.filter(([button]) => shapeOf(button) === "핀");
+  assert.ok(turned.length > 0, "이름에서 숫자 핀으로 바뀌는 말풍선이 있다");
+  for (const [button, from] of turned) assert.ok(apart(offset(button), from) < 40, "이름에서 숫자 핀으로 바뀌어도 서 있던 데서 미끄러져 간다");
 });
 
 test("처음 보기에서 지도를 조금 움직이면 앉을 수 있는 말풍선은 처음 보기의 자리를 지킨다", async () => {
@@ -1132,15 +1144,21 @@ test("처음 보기로 돌아가는 도중에 지도 크기가 바뀌거나 키�
     canvas.fire("pointerup", { pointerId: 1, pointerType: "mouse", clientX: 520, clientY: 300 });
     rest(moved);
     moved.node("reset").click();
-    for (let frame = 0; frame < 8; frame++) moved.frame(1 / 60);
+    const points = () => moved.bubbles().map(button => (button.classes.has("off") ? null : pointOf(button)));
+    const farthest = (from, to) => Math.max(0, ...to.map((point, index) => (point && from[index] ? apart(point, from[index]) : 0)));
+    for (let frame = 0; frame < 7; frame++) moved.frame(1 / 60);
+    const seventh = points();
+    moved.frame(1 / 60);
+    const eighth = points();
     moved.state.size = size;
     for (const watcher of moved.watchers.resize) watcher.callback([]);
     moved.frame(1 / 60);
-    const points = () => moved.bubbles().map(button => (button.classes.has("off") ? null : pointOf(button)));
+    // 크기가 바뀌는 알림은 화면이 달라지므로 그다음 장부터 견준다. 크기가 그대로인 알림은 알림을 받은 바로 그 장도 본다.
+    if (size[0] === 1034) assert.ok(farthest(eighth, points()) <= farthest(seventh, eighth) + 0.5, "크기는 그대로인 알림을 받은 장에서도 건물의 점이 앞 장보다 더 멀리 움직이지 않는다");
     let before = points(), step = Infinity, more = true, frames = 0;
     while (more && frames++ < 900) {
       more = moved.frame(1 / 60);
-      const now = points(), far = Math.max(0, ...now.map((point, index) => (point && before[index] ? apart(point, before[index]) : 0)));
+      const now = points(), far = farthest(before, now);
       assert.ok(far <= step + 0.5, `끌어 옮긴 뒤 돌아가는 길에 ${size.join("×")} 알림, ${frames}번째 장: 건물의 점이 ${far.toFixed(1)}px 움직였다(앞 장 ${step.toFixed(1)}px)`);
       step = far; before = now;
     }
@@ -1536,7 +1554,8 @@ test("자리를 옮겨 가는 말풍선은 지도 단추와 알림 줄 아래로
   // 스타일 규칙과 문서 순서만 본다(실제 브라우저에서 따로 확인했다). 읽는 범위는 이렇다: 페이지가 <link>로 부르는 스타일시트 모두에서,
   // 화면 폭에 따라 걸리는 묶음(@media) 안까지, 고르는 말의 마지막 덩어리에 그 요소의 클래스나 id를 적은 규칙을 모아 어긋나는 값이 하나도 없는지 본다.
   // 줄을 바꾸거나 속성 순서를 바꿔 적은 것, 대문자로 적은 값, 쉼표 뒤 빈칸과 따옴표 종류만 다른 것은 같게 읽는다.
-  // 그렇게 읽을 수 없는 꼴(겹쳐 적은 규칙, @import, 다르게 적은 <link>, 지도의 이름 없이 고르는 규칙, :not(…), 이름의 일부로 고르는 속성)은 아래에서 따로 걸러 낸다.
+  // 그렇게 읽을 수 없는 꼴(겹쳐 적은 규칙, @import, 다르게 적은 <link>, 지도의 이름 없이 고르는 규칙, :not(…), id · class · data-map…을 일부만 맞춰 고르는 속성)은 아래에서 따로 걸러 낸다.
+  // 「지도의 이름 없이 고르는 규칙」은 지도 묶음 · 지도 자리 · 말풍선 층 · 단추 묶음의 이름이 앞에 적혀 있거나, 마지막 덩어리에 data-map-live · .quiet · .compact · .short만 적은 것이다.
   // 그래도 스타일을 글로 읽는 검사라 그리는 순서를 바꾸는 모든 방법을 막지는 못하고, 순서를 지키는 다른 적는 법(isolation: isolate, var(…) 등)도 실패로 본다.
   // 실제로 그려지는 순서와 눌림은 실제 브라우저에서 확인한다.
   const sheets = [...html.matchAll(/<link rel="stylesheet" href="\/chat-assets\/([\w.-]+\.css)[^"]*">/g)].map(match => match[1]);
@@ -1567,27 +1586,33 @@ test("자리를 옮겨 가는 말풍선은 지도 단추와 알림 줄 아래로
   }
   // all은 위에서 본 속성을 한꺼번에 되돌린다.
   for (const what of ["campus-map-labels", "campus-map-controls", "campus-map-notice"]) assert.deepEqual(valuesOf(what, "all"), [], `${what}: all로 한꺼번에 되돌리지 않는다`);
-  // 지도 자리나 그 바깥 묶음이 따로 층을 만들면 알림 줄이 지도 아래로 가고, 캔버스를 올리면 말풍선과 단추를 덮는다.
+  // 지도 자리가 따로 층을 만들면 알림 줄이 지도 아래로 가고, 캔버스를 올리면 말풍선과 단추를 덮는다. 바깥 묶음(campus-map-body)은 알림 줄까지 함께 품고 있어 순서가 바뀌지 않지만, 엄격하게 같이 본다.
   for (const what of ["campus-map-stage", "campus-map-body", "campus-map-canvas"]) assert.ok(valuesOf(what, "z-index").every(value => value === "auto"), `${what}: z-index를 정하지 않는다 (${valuesOf(what, "z-index").join(", ")})`);
-  // 단추 묶음 안의 단추가 스스로 층 아래로 내려가지도 않는다.
-  assert.deepEqual(rules.filter(([selector, declared]) => /campus-map-controls/.test(selector) && declared.some(([name, value]) => name === "z-index" && value.startsWith("-"))).map(([selector]) => selector), [], "단추 묶음 안에서 음수 z-index를 쓰지 않는다");
+  // 단추 묶음 안의 단추가 스스로 층 아래로 내려가지도 않는다(단추를 제 id로 골라 적은 규칙도 본다).
+  assert.deepEqual(rules.filter(([selector, declared]) => /campus-map-(?:controls|zoom-in|zoom-out|reset)(?![-\w])/.test(selector) && declared.some(([name, value]) => name === "z-index" && value.startsWith("-"))).map(([selector]) => selector), [], "단추 묶음 안에서 음수 z-index를 쓰지 않는다");
   // 지도 묶음·지도 자리 안의 요소를 지도의 클래스나 id(campus-map-…) 없이 고르는 규칙은 위의 눈에 걸리지 않는다
   // (.campus-map-stage > *, .campus-map-stage > .short, .campus-map-stage > [data-map-live]처럼 마지막 덩어리에 태그 · * · 다른 클래스 · 속성만 적은 것).
   // 그런 규칙이 순서나 자리 잡기를 정하지 않는지 따로 본다.
-  const within = /[.#]campus-map(?:-stage|-body)?(?![-\w])/;
+  // 말풍선 층이나 단추 묶음 안의 것(.campus-map-labels > .quiet, .campus-map-controls > button)과, 지도 밖에서 말풍선에 붙는 이름만 적은 것([data-map-live], .quiet, .compact, .short)도 같이 본다.
+  const within = /[.#]campus-map(?:-stage|-body|-labels|-controls)?(?![-\w])/;
+  const loose = /\[data-map-live|\.(?:quiet|compact|short)(?![-\w])/;
   const named = part => /[.#]campus-map(?!\w)|=\s*["']?campus-map(?!\w)/.test(part);
   const sets = declared => declared.some(([name]) => ["z-index", "position", "all"].includes(name));
-  const blunt = rules.filter(([selector, declared]) => selector.split(",").some(one => within.test(one) && !named(cssLast(one))) && sets(declared));
+  const blunt = rules.filter(([selector, declared]) => selector.split(",").some(one => (within.test(one) || loose.test(cssLast(one))) && !named(cssLast(one))) && sets(declared));
   assert.deepEqual(blunt.map(([selector]) => selector), [], "지도의 클래스나 id 없이 고르는 규칙이 지도 안 요소의 z-index·position을 정하지 않는다");
   // 마지막 덩어리가 :not(…)이면 이름이 적혀 있어도 그 요소가 아닌 것을 고른다(.campus-map-stage > :not(.campus-map-controls)는 말풍선 층을 고른다).
-  // 이름의 일부만 맞추는 속성([id$="-labels"] 같은 것)은 지도 밖에 적혀 있어도 지도 안의 요소를 고를 수 있다. 둘 다 순서나 자리 잡기를 정하지 않아야 한다.
-  const vague = rules.filter(([selector, declared]) => selector.split(",").some(one => (within.test(one) && /:not\(/.test(cssLast(one))) || /\[[^\]=]*[~|^$*]=/.test(cssLast(one))) && sets(declared));
+  // id · class · data-map…을 일부만 맞추는 속성([id$="-labels"] 같은 것)은 지도 밖에 적혀 있어도 지도 안의 요소를 고를 수 있다. 둘 다 순서나 자리 잡기를 정하지 않아야 한다.
+  // (href 같은 다른 속성을 일부만 맞추는 규칙은 지도와 상관없으므로 보지 않는다.)
+  const partial = /\[\s*(?:id|class|data-map[\w-]*)\s*[~|^$*]=/;
+  const vague = rules.filter(([selector, declared]) => selector.split(",").some(one => (within.test(one) && /:not\(/.test(cssLast(one))) || partial.test(cssLast(one))) && sets(declared));
   assert.deepEqual(vague.map(([selector]) => selector), [], ":not(…)이나 이름의 일부로 고르는 규칙이 z-index·position을 정하지 않는다");
   for (const id of ["campus-map-stage", "campus-map-canvas", "campus-map-labels", "campus-map-controls", "campus-map-notice"]) assert.doesNotMatch(section.match(new RegExp(`<[^>]*id="${id}"[^>]*>`))[0], /\sstyle=/, `${id}: 요소에 직접 적은 스타일이 없다`);
   assert.match(section, /<div class="campus-map-stage" id="campus-map-stage">\s*<canvas\b[^>]*><\/canvas>\s*<div class="campus-map-labels" id="campus-map-labels"/, "말풍선 층은 지도 자리의 자식으로 캔버스 바로 뒤에 온다(다른 요소로 감싸 올리지 않는다)");
   assert.doesNotMatch(script, /zIndex|z-index|style\.position/, "스크립트가 그리는 순서를 따로 정하지 않는다");
   assert.doesNotMatch(script, /\.(?:append|prepend|appendChild|insertBefore|before|after|replaceWith|replaceChildren|insertAdjacentElement)\([^()]*\blabelsBox\b/, "스크립트가 말풍선 층을 문서의 다른 자리로 옮기지 않는다");
-  assert.doesNotMatch(asset("chat.js"), /campus-map-(?:stage|canvas|labels|controls|notice)/, "다른 스크립트가 지도 안의 요소를 직접 건드리지 않는다");
+  const others = [...html.matchAll(/<script\b[^>]*\bsrc="\/chat-assets\/([\w.-]+\.js)[^"]*"/g)].map(match => match[1]).filter(name => name !== "campus-map.js");
+  assert.ok(others.includes("chat.js"), "페이지가 부르는 다른 스크립트: " + others.join(", "));
+  for (const name of others) assert.doesNotMatch(asset(name), /campus-map-(?:stage|canvas|labels|controls|notice)/, name + ": 다른 스크립트가 지도 안의 요소를 직접 건드리지 않는다");
   const order = ["campus-map-labels", "campus-map-controls", "campus-map-notice"].map(id => section.indexOf(`id="${id}"`));
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], "말풍선 층, 지도 단추, 알림 줄의 순서");
   // 규칙을 읽는 도우미가 제대로 읽는지 지어낸 스타일로 확인한다(묶음 안의 규칙, 여러 줄, 마지막 덩어리만 보기, 목록 화면 전용 규칙 빼기, 문 꼴 @규칙, 속성으로 적은 id).
@@ -1595,6 +1620,8 @@ test("자리를 옮겨 가는 말풍선은 지도 단추와 알림 줄 아래로
   assert.deepEqual(sample.filter(([selector]) => cssTargets(selector, "campus-map-x")).map(([selector, declared]) => [selector, declared.map(pair => pair.join("=")).join("&")]), [[".a .b, .c > .campus-map-x:hover", "position=absolute&z-index=3"], ["#campus-map-x", "z-index=-1"]]);
   assert.ok(cssTargets('.m [id="campus-map-x"]', "campus-map-x") && cssTargets(".m > :is(.campus-map-x, .y)", "campus-map-x") && !cssTargets(".campus-map-x-more", "campus-map-x") && !cssTargets(".campus-map-x .y", "campus-map-x"));
   assert.deepEqual([".campus-map-stage > *", ".campus-map-stage div", ".campus-map-stage > .y", ".campus-map-stage > [data-y]", "canvas", ".campus-mapping", ".campus-map-stage > .campus-map-y", '.campus-map-stage > [id="campus-map-y"]'].map(one => !named(cssLast(one))), [true, true, true, true, true, true, false, false]);
+  assert.deepEqual([".campus-map-labels > .quiet", ".campus-map-controls > button", "[data-map-live]", ".quiet", ".campus-map-bubble.quiet", ".site .compact-row"].map(one => (within.test(one) || loose.test(cssLast(one))) && !named(cssLast(one))), [true, true, true, true, false, false]);
+  assert.deepEqual(['[id$="-labels"]', '[class*="map-lab"]', '[data-map-live^="x"]', 'a[href^="mailto:"]', '[lang|="ko"]'].map(one => partial.test(one)), [true, true, true, false, false]);
   // 따옴표 안의 중괄호는 규칙의 경계가 아니고, 겹쳐 적은 규칙은 표시만 하며, :not(…) 안의 data-mode는 목록 화면 전용으로 치지 않는다.
   const odd = cssRules(".a::after { content: \"}\"; } .campus-map-x { z-index: 4; } .b { color: red; .campus-map-x { z-index: 5; } }");
   assert.deepEqual(odd.map(([selector, declared, nested]) => [selector, declared.find(([name]) => name === "z-index")?.[1] ?? "", nested]), [[".a::after", "", false], [".campus-map-x", "4", false], [".b", "", true]]);
