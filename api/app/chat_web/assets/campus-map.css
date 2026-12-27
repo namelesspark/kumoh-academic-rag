@@ -45,7 +45,9 @@
 /* 말풍선이 있는 건물 위에 마우스가 있으면 누를 수 있다는 뜻으로 손 모양 커서를 보인다. 끌기 시작하면 campus-map.js가 이 표시를 뗀다. */
 .campus-map-canvas.on-building, .campus-map-canvas.on-building:active { cursor: pointer; }
 .campus-map-canvas:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -5px; }
-.campus-map-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* 말풍선 층은 제 안에서만 위아래를 가린다(z-index: 0). 말풍선끼리의 순서(아래 z-index 1·2)가 층 밖으로 나가지 않으므로, 뒤에 오는 지도 단추와 알림 줄은
+   자리를 옮겨 가는 말풍선이 그 위를 지나가도 늘 위에 그려지고 눌림도 단추가 받는다. 제자리에 선 말풍선은 단추·알림 줄과 겹치지 않는다(campus-map.js의 arrange). */
+.campus-map-labels { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 
 /* 말풍선: 공지나 장소가 있는 건물 위에 뜨는 버튼. 건물 위의 점(-point)에서 가는 줄기(-stem)로 이어진다. 점과 줄기의 자리는
    campus-map.js가 --map-x, --map-y, --map-w, --map-h 변수로 넘긴다. 지도 자리가 좁으면(.short) "공지 N건 · 안내 N곳" 대신 숫자만 남기고, 자리가 없으면(.compact)

@@ -561,8 +561,11 @@ void main() {
   let mode = "idle", mapData = null, pins = null, loading = false, mapFailed = false, waitingForSize = false;
   let gl = null, glParts = null, scene = null, theme = "light", contextLost = false;
   let onScreen = false, frame = null, dirty = false, lastTime = null, cssW = 1, cssH = 1, mvp = null;
-  let home = null, touched = false, intro = null, tween = null, selected = -1, openLabel = null, labelsStale = true;
+  let home = null, intro = null, tween = null, selected = -1, openLabel = null, labelsStale = true;
   let statusNow = null, obstacles = [], frameSeconds = 0, labelsMoving = false;
+  // homeSpots: 처음 보기에서 말풍선이 앉는 자리. 처음 보기에 서 있을 때와 그리로 가는 동안 쓴다. 말풍선을 다시 잴 때 버린다(measureLabels).
+  // 처음 보기를 다시 맞추는 때(지도 크기가 바뀔 때)에도 말풍선을 다시 재므로 거기서 함께 버려진다.
+  let homeSpots = null;
   // hover: 마우스가 올라가 있는 건물(말풍선이 있는 건물만). press: 누르고 아직 떼지 않은 자리. frugal: 그래픽 가속 없이 CPU로 그리는 중.
   let hover = -1, press = null, frugal = false;
   // 학교 공지. newsState: idle(아직 안 받음) → loading → ready(news에 받은 것이 있다) | failed(받지 못했거나 모양이 다름)
@@ -582,11 +585,15 @@ void main() {
   const HOME_AZ = 0.37, HOME_POL = 1.0, HOME_ZOOM = 0.74;
   // 처음 한 번만 도는 움직임. 5초를 넘지 않게 해서 따로 멈춤 버튼이 없어도 된다.
   const INTRO_SECONDS = 3.6, INTRO_TURN = 0.55, INTRO_PULL = 0.14;
-  // 말풍선 자리: 건물 위 점에서 띄우는 높이(px), 옆으로 미는 정도(말풍선 폭의 비율), 건물 옆에 둘 때의 거리, 핀 지름, 글자를 줄이는 지도 폭, 자리를 찾아보는 횟수의 한도.
-  const LIFTS = [12, 42, 72, 102, 132], SHIFTS = [0, -0.3, 0.3, -0.45, 0.45], REACH = 16, PIN = 32, SHORT_BELOW = 560, SEARCH_BUDGET = 600;
+  // 말풍선 자리: 건물 위 점에서 띄우는 높이(px), 옆으로 미는 정도(말풍선 폭의 비율), 건물 옆에 둘 때의 거리, 핀 지름, 글자를 줄이는 지도 폭,
+  // 자리를 찾아보는 횟수의 한도(카메라가 움직이는 동안의 한 장, 그리고 한 번 골라 두고 쓰는 처음 보기의 배치).
+  const LIFTS = [12, 42, 72, 102, 132], SHIFTS = [0, -0.3, 0.3, -0.45, 0.45], REACH = 16, PIN = 32, SHORT_BELOW = 560, SEARCH_BUDGET = 600, HOME_BUDGET = 10000;
   // 말풍선이 새 자리로 미끄러져 가는 빠르기(남은 거리가 이 시간마다 약 63% 줄어든다)와, 카메라가 건물이나 처음 보기로 옮겨 가는 시간(초).
   const LABEL_EASE = 0.14, GLIDE_SECONDS = 0.45, HOME_SECONDS = 0.6;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // 말풍선·핀·이름표는 지도 가장자리에서 EDGE(아래쪽은 EDGE_BELOW)만큼 안쪽에만 놓인다. tucked는 그 안쪽으로 당긴 자리(왼쪽 위)다.
+  const EDGE = 4, EDGE_BELOW = 2;
+  const tucked = (x, y, w, h) => [clamp(x, EDGE, cssW - EDGE - w), clamp(y, EDGE, cssH - EDGE_BELOW - h)];
   const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
   const themeNow = () => {
     const value = doc.documentElement?.getAttribute?.("data-theme");
@@ -678,12 +685,18 @@ void main() {
     home = { az: HOME_AZ, pol: HOME_POL, dist: hi * HOME_ZOOM, target };
   }
   function goHome() { Object.assign(camera, { az: home.az, pol: home.pol, dist: home.dist, target: [...home.target] }); dirty = true; }
-  // 카메라를 to(방향·기울기·거리·보는 점)까지 부드럽게 옮긴다. 방향은 가까운 쪽으로 돈다. 동작 줄이기에서는 바로 옮긴다.
+  // 카메라가 처음 보기에 서 있거나 그리로 가는 중인가(처음 도는 움직임, 처음 보기 버튼·0 키, 건물 안내 닫기). 서 있는지는 카메라 값이 처음 보기와 같은지로 가린다.
+  // 키로 확대했다가 같은 만큼 축소해 돌아온 값은 계산 끝자리가 어긋날 수 있어, 10억분의 1까지는 같다고 본다(화면에서는 1만분의 1px도 안 되는 차이다).
+  // 손을 댔는지로는 가리지 않는다: 미끄러져 돌아가는 길(처음 보기 버튼·0 키, 건물 안내 닫기)에 누른 키는 카메라를 붙잡지 못해 카메라는 그대로 처음 보기에 닿고, 처음 보기에 선 지도를 톡 누르기만 해서는 카메라가 움직이지 않는다.
+  const same = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+  const homing = () => Boolean(intro || (tween ? tween.home : same(camera.az, home.az) && same(camera.pol, home.pol) && same(camera.dist, home.dist) && camera.target.every((v, i) => same(v, home.target[i]))));
+  // 카메라를 to(방향·기울기·거리·보는 점)까지 부드럽게 옮긴다. 방향은 가까운 쪽으로 돈다. 동작 줄이기에서는 바로 옮긴다(돌 것이 없으니 방향은 to의 값 그대로다).
+  // 처음 보기로 가는 길(home)은 다 가면 처음 보기의 값 그대로 놓는다(tick). 섞어서 얻은 끝 값은 끝자리가 다를 수 있고, 가까운 쪽으로 도느라 방향이 한 바퀴의 배수만큼 다를 수 있다.
   function glide(to, seconds = GLIDE_SECONDS) {
     const turn = to.az - camera.az, az = camera.az + turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
     const goal = { az, pol: to.pol, dist: to.dist, target: [...to.target] };
-    if (reduced()) { Object.assign(camera, goal); tween = null; dirty = true; return; }
-    tween = { t: 0, seconds, from: { az: camera.az, pol: camera.pol, dist: camera.dist, target: [...camera.target] }, to: goal };
+    if (reduced()) { Object.assign(camera, goal, { az: to.az }); tween = null; dirty = true; return; }
+    tween = { t: 0, seconds, home: to === home, from: { az: camera.az, pol: camera.pol, dist: camera.dist, target: [...camera.target] }, to: goal };
   }
   function introPose(k) { Object.assign(camera, { az: home.az - INTRO_TURN * (1 - k), pol: home.pol, dist: home.dist * (1 + INTRO_PULL * (1 - k)), target: [...home.target] }); dirty = true; }
   function resize() {
@@ -694,8 +707,12 @@ void main() {
     const w = Math.round(cssW * ratio), h = Math.round(cssH * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     if (!scene) return true;
+    // 처음 보기에 서 있던 지도는 새 크기의 처음 보기로 다시 맞춘다. 돌리거나 확대해 둔 지도는 보던 시점을 지킨다.
+    // 서 있었는지는 카메라 값으로 가린다(homing). 끌지 않고 누르기만 했거나 돌아오는 길에 키를 누른 지도도 처음 보기에 서 있는 지도다.
+    const rested = homing();
     fitHome();
-    if (intro) introPose(1 - Math.pow(1 - intro.t, 3)); else if (!touched) goHome();
+    // 처음 보기로 가던 길이면 새 크기의 처음 보기로 마저 간다. 처음 보기에서 지도 크기에 따라 달라지는 것은 거리뿐이다.
+    if (intro) introPose(1 - Math.pow(1 - intro.t, 3)); else if (tween?.home) tween.to.dist = home.dist; else if (rested) goHome();
     labelsStale = true; dirty = true;
     return true;
   }
@@ -770,7 +787,7 @@ void main() {
       camera.target = tween.from.target.map((v, i) => mix(v, tween.to.target[i]));
       camera.dist = mix(tween.from.dist, tween.to.dist);
       camera.az = mix(tween.from.az, tween.to.az); camera.pol = mix(tween.from.pol, tween.to.pol);
-      if (tween.t >= 1) tween = null;
+      if (tween.t >= 1) { if (tween.home) goHome(); tween = null; }
       dirty = true;
     }
     frameSeconds = dt;
@@ -854,7 +871,7 @@ void main() {
       const rect = node.getBoundingClientRect();
       return [rect.left - base.left, rect.top - base.top, rect.width, rect.height];
     }).filter(rect => rect[2] > 0 && rect[3] > 0);
-    labelsStale = false;
+    labelsStale = false; homeSpots = null;
   }
   // 말풍선은 건물 위의 점에서 가는 줄기로 이어진다. 이름이 든 말풍선은 건물 바로 위에 놓되, 다른 말풍선·줄기와 겹치면
   // 옆으로 밀거나, 건물 옆에 놓거나, 더 높이 올린다. 어디에도 자리가 없는 건물은 숫자만 든 핀으로 줄여 건물 위에 세운다.
@@ -862,62 +879,84 @@ void main() {
   // 물러난다(되돌아가며 찾기). 이름 든 말풍선이 가장 많은 배치를 고르되, 찾는 횟수에 한도를 두어 한 장 그리는 시간을 넘기지 않는다.
   // 자리마다 이름(key)이 있다. 카메라가 조금 움직였을 때 앞 장에서 앉았던 자리를 먼저 살펴, 앉을 수 있으면 그대로 둔다.
   // 그래야 말풍선이 장마다 다른 자리로 튀지 않는다. 자리를 바꿔야 할 때는 placeLabels가 새 자리까지 미끄러지게 옮긴다.
+  // fresh는 처음 보기의 배치를 고를 때다: 앞 장의 자리를 살피지 않고(그래야 지나온 길과 상관없이 늘 같은 배치가 나온다), 한 번 골라 두고 쓰므로 더 오래 찾는다.
   const above = (x, y, w, h, lift, shift) => ({ state: "full", key: `a${lift}:${shift}`, rect: [x - w / 2 + shift * w, y - lift - h, w, h], stem: [x - 1, y - lift, 2, lift] });
   const beside = (x, y, w, h, side, reach) => ({ state: "full", key: `b${side}`, rect: [side < 0 ? x - reach - w : x + reach, y - h / 2, w, h], stem: [side < 0 ? x - reach : x, y - 1, reach, 2] });
   function seats(x, y, w, h) {
     const rows = lifts => lifts.flatMap(lift => SHIFTS.map(shift => above(x, y, w, h, lift, shift)));
     return [...rows(LIFTS.slice(0, 2)), beside(x, y, w, h, -1, REACH), beside(x, y, w, h, 1, REACH), ...rows(LIFTS.slice(2))];
   }
-  function arrange(items) {
+  function arrange(items, fresh) {
     // placed의 한 칸은 [x, y, 폭, 높이, 주인, 핀인가]이다. 주인이 같은 칸끼리는 겹쳐도 된다. 말풍선끼리는 4px 띄우고, 줄기는 닿지만 않으면 된다.
     const placed = obstacles.map(rect => [...rect, null, false]);
-    const hit = (r, owner, gap, pinsToo) => placed.some(p => p[4] !== owner && (pinsToo || !p[5]) && r[0] < p[0] + p[2] + gap && r[0] + r[2] + gap > p[0] && r[1] < p[1] + p[3] + gap && r[1] + r[3] + gap > p[1]);
-    const inside = r => r[0] >= 4 && r[0] + r[2] <= cssW - 4 && r[1] >= 4 && r[1] + r[3] <= cssH - 2;
+    const near = (r, p, gap) => r[0] < p[0] + p[2] + gap && r[0] + r[2] + gap > p[0] && r[1] < p[1] + p[3] + gap && r[1] + r[3] + gap > p[1];
+    const hit = (r, owner, gap, pinsToo) => placed.some(p => p[4] !== owner && (pinsToo || !p[5]) && near(r, p, gap));
+    const inside = r => r[0] >= EDGE && r[0] + r[2] <= cssW - EDGE && r[1] >= EDGE && r[1] + r[3] <= cssH - EDGE_BELOW;
     const bubbles = [];
     for (const item of items) {
       if (!item.inView || item.label.kind !== "bubble") continue;
       const { x, y, label } = item;
       // 핀은 줄기 없이 건물 위의 점 자리에 바로 선다. 위로 띄우면 뒤 건물의 점과 줄기가 앞 건물 핀의 숫자를 가린다.
-      const pin = { state: "compact", key: "pin", rect: [clamp(x - PIN / 2, 4, cssW - 4 - PIN), clamp(y - PIN / 2, 4, cssH - 2 - PIN), PIN, PIN], stem: [x, y, 0, 0] };
+      const pin = { state: "compact", key: "pin", rect: [...tucked(x - PIN / 2, y - PIN / 2, PIN, PIN), PIN, PIN], stem: [x, y, 0, 0] };
       // 지도 단추 아래에 깔리는 핀은 누를 수 없으니 세우지 않는다.
       if (hit(pin.rect, label, 4, true)) continue;
       const options = [...seats(x, y, label.w, label.h).filter(seat => inside(seat.rect)), pin];
-      const kept = options.findIndex(option => option.key === label.seat);
+      const kept = fresh ? 0 : options.findIndex(option => option.key === label.seat);
       if (kept > 0) options.unshift(...options.splice(kept, 1));
-      bubbles.push({ label, x, y, pin, options });
+      bubbles.push({ label, x, y, options });
     }
     // 말풍선이 가리키는 점은 다른 말풍선이 덮지 않게 먼저 잡아 둔다. 핀끼리는 겹쳐도 되므로 핀으로 친다.
     for (const { label, x, y } of bubbles) placed.push([x - 6, y - 6, 12, 12, label, true]);
-    const fixed = placed.length;
     // 핀은 이름 든 말풍선과 그 줄기만 피한다(핀끼리, 남의 점과는 겹칠 수 있다). 이름 든 말풍선은 모두 피한다.
     const free = (option, owner) => (option.state === "full"
       ? !hit(option.rect, owner, 4, true) && !hit(option.stem, owner, 0, true)
       : !hit(option.rect, owner, 4, false));
-    let best = null, bestScore = -1, budget = SEARCH_BUDGET;
+    // 움직이지 않는 것(지도 단추, 알림 줄, 열린 안내 판, 남의 점)에 걸리는 자리는 처음부터 빼고, 남은 자리(seat)에 번호를 매긴다.
+    const lists = bubbles.map(({ label, options }, index) => options.filter(option => free(option, label)).map(option => ({ option, index, named: option.state === "full" ? 1 : 0, shuts: null })));
+    const all = lists.flat();
+    all.forEach((seat, id) => { seat.id = id; });
+    // 앞 말풍선이 a에 앉으면 뒤 말풍선이 b에 앉을 수 없는가. free와 같은 규칙이다.
+    const clash = (a, b) => (b.state === "full"
+      ? near(b.rect, a.rect, 4) || near(b.rect, a.stem, 4) || near(b.stem, a.rect, 0) || near(b.stem, a.stem, 0)
+      : a.state === "full" && (near(b.rect, a.rect, 4) || near(b.rect, a.stem, 4)));
+    // 이 자리에 앉으면 뒤 말풍선이 앉지 못하게 되는 자리들. 처음 물을 때 한 번만 따진다.
+    const shutBy = seat => seat.shuts ??= all.filter(other => other.index > seat.index && clash(seat.option, other.option));
+    // blockers: 자리마다, 그 자리를 막고 있는 앞 말풍선의 수. open: 말풍선마다, 아직 막히지 않은 이름 든 자리의 수.
+    const blockers = new Array(all.length).fill(0), open = lists.map(list => list.filter(seat => seat.named).length), pinOf = lists.map(list => list.find(seat => !seat.named));
+    let best = null, bestScore = -1, budget = fresh ? HOME_BUDGET : SEARCH_BUDGET;
     const chosen = [];
     const walk = (index, score) => {
       if (index === bubbles.length) { if (score > bestScore) { bestScore = score; best = [...chosen]; } return; }
-      if (score + bubbles.length - index <= bestScore) return; // 남은 것이 모두 이름을 얻어도 지금까지의 최선을 넘지 못한다
-      const { label, options } = bubbles[index];
-      for (const option of options) {
+      for (const seat of lists[index]) {
         if (budget <= 0 || bestScore === bubbles.length) return;
-        if (!free(option, label)) continue;
+        if (blockers[seat.id]) continue;
         budget--;
-        const pinned = option.state !== "full";
-        placed.push([...option.rect, label, pinned], [...option.stem, label, pinned]); chosen.push(option);
-        walk(index + 1, score + (pinned ? 0 : 1));
-        chosen.pop(); placed.length -= 2;
+        // 이 고리는 한 장에 수백 번 돈다. 번호로 돌아 고리마다 반복자를 새로 만들지 않는다.
+        const shut = shutBy(seat);
+        for (let k = 0; k < shut.length; k++) { const other = shut[k]; if (blockers[other.id]++ === 0 && other.named) open[other.index]--; }
+        // 뒤에 남은 말풍선 가운데 이름 든 자리가 아직 빈 것만 이름을 얻을 수 있다(room). 이름 든 자리도 핀 자리도 막힌 말풍선이 생기면 이 길은 바로 버린다.
+        // 그러지 않으면 한참 내려간 뒤에야 막힌 것을 알고 엉뚱한 말풍선의 자리만 바꿔 보다가 한도를 다 쓴다.
+        let room = 0;
+        for (let later = index + 1; later < bubbles.length && room >= 0; later++) { if (open[later] > 0) room++; else if (blockers[pinOf[later].id]) room = -1; }
+        // 남은 것이 모두 이름을 얻어도 지금까지의 최선을 넘지 못하면 더 내려가지 않는다.
+        if (room >= 0 && score + seat.named + room > bestScore) { chosen.push(seat.option); walk(index + 1, score + seat.named); chosen.pop(); }
+        for (let k = 0; k < shut.length; k++) { const other = shut[k]; if (--blockers[other.id] === 0 && other.named) open[other.index]++; }
       }
     };
     walk(0, 0);
-    // 한도 안에 배치를 찾지 못하면 모두 핀으로 둔다. 핀끼리는 겹칠 수 있어 언제나 놓을 수 있다.
-    best ??= bubbles.map(bubble => bubble.pin);
+    // 한도 안에 배치를 하나도 찾지 못하면(지도 크기에 견주어 말풍선이 붐빌 때. 건물이 아홉 곳인 지도에서도 작은 지도를 돌리다 보면 드물게 생긴다), 뒤 말풍선의 핀 자리를 막지 않는 자리만 차례로 고른다. 그러면 핀조차 못 세우는 말풍선이 생기지 않는다.
+    if (!best) {
+      best = lists.map(list => {
+        const seat = list.find(seat => !blockers[seat.id] && shutBy(seat).every(other => other.named));
+        for (const other of shutBy(seat)) blockers[other.id]++;
+        return seat.option;
+      });
+    }
     const spots = new Map(bubbles.map((bubble, index) => [bubble.label, best[index]]));
-    placed.length = fixed;
     for (const [label, spot] of spots) placed.push([...spot.rect, label, false], [...spot.stem, label, false]);
     // 이름표는 말풍선이 자리를 잡은 뒤 남는 곳에만 놓는다.
     for (const { label, x, y, inView } of items) {
-      if (label.kind !== "name" || !inView || !(camera.dist < home.dist * 0.72)) continue;
+      if (fresh || label.kind !== "name" || !inView || !(camera.dist < home.dist * 0.72)) continue;
       const rect = [x - label.w / 2, y - label.h / 2, label.w, label.h];
       if (inside(rect) && !hit(rect, label, 4, true)) { spots.set(label, { state: "full", rect }); placed.push([...rect, label, false]); }
     }
@@ -925,26 +964,37 @@ void main() {
   }
   function layoutLabels() {
     if (labelsStale) measureLabels();
-    const items = labels.map(label => {
-      const c = toClip(mvp, ...label.anchor.pos);
-      const x = (c[0] / c[3] * 0.5 + 0.5) * cssW, y = (1 - (c[1] / c[3] * 0.5 + 0.5)) * cssH;
-      return { label, depth: c[3], x, y, inView: c[3] > 0 && x > 8 && x < cssW - 8 && y > 8 && y < cssH + 24 };
-    });
     // 자리를 고르는 순서: 고른 건물, 공지가 많은 건물, 장소가 많은 건물, 가까운 건물.
     const posts = label => label.pin?.notices.length ?? 0, places = label => label.pin?.places.length ?? 0;
-    items.sort((p, q) => (q.label.anchor.id === selected) - (p.label.anchor.id === selected) || posts(q.label) - posts(p.label) || places(q.label) - places(p.label) || p.depth - q.depth);
-    const spots = arrange(items);
-    for (const { label, x, y } of items) {
-      const spot = spots.get(label), state = spot?.state ?? "off";
+    const seen = view => labels.map(label => {
+      const c = toClip(view, ...label.anchor.pos);
+      const x = (c[0] / c[3] * 0.5 + 0.5) * cssW, y = (1 - (c[1] / c[3] * 0.5 + 0.5)) * cssH;
+      return { label, depth: c[3], x, y, inView: c[3] > 0 && x > 8 && x < cssW - 8 && y > 8 && y < cssH + 24 };
+    }).sort((p, q) => (q.label.anchor.id === selected) - (p.label.anchor.id === selected) || posts(q.label) - posts(p.label) || places(q.label) - places(p.label) || p.depth - q.depth);
+    // 고른 자리는 건물 위의 점에서 말풍선 한가운데까지의 거리로 기억한다. 카메라가 움직이면 점이 움직이고 말풍선은 그 거리만큼 떨어져 따라간다.
+    const seated = (items, fresh) => {
+      const spots = arrange(items, fresh);
+      return new Map(items.filter(item => spots.has(item.label)).map(({ label, x, y }) => {
+        const spot = spots.get(label);
+        return [label, { state: spot.state, key: spot.key ?? null, w: spot.rect[2], h: spot.rect[3], dx: spot.rect[0] + spot.rect[2] / 2 - x, dy: spot.rect[1] + spot.rect[3] / 2 - y, stem: Boolean(spot.stem) }];
+      }));
+    };
+    // 처음 보기에 서 있거나 그리로 가는 동안에는 처음 보기에서 고른 배치(homeSpots)를 그대로 쓴다. 그 배치는 처음 보기의 화면(크기·말풍선·가리는 것)만으로
+    // 정해지므로, 어떻게 돌리다 돌아왔는지·처음에 돌았는지·공지가 언제 왔는지와 상관없이 처음 보기의 말풍선은 늘 같은 자리에 선다.
+    // 가는 동안 말풍선은 건물을 따라가며 그 자리로 미끄러져, 카메라가 설 때에는 제자리에 거의 닿아 있고 곧 멈춘다(가는 길의 화면에서 자리를 다시 고르지 않는다).
+    const items = seen(mvp), atHome = homing();
+    if (atHome) homeSpots ??= seated(seen(matrix(home)), true);
+    const seats = atHome ? homeSpots : seated(items, false);
+    for (const { label, x, y, inView } of items) {
+      const seat = inView ? seats.get(label) : null, state = seat?.state ?? "off";
       // 숨어 있다가 나타나는 말풍선은 미끄러지지 않고 제자리에서 나타난다.
       if (label.state === "off") label.shown = null;
       if (state !== label.state) {
         label.el.classList.toggle("off", state === "off"); label.el.classList.toggle("compact", state === "compact");
         label.state = state;
       }
-      label.seat = spot?.key ?? null;
-      // 가야 할 자리는 건물 위의 점에서 말풍선 한가운데까지의 거리로 기억한다. 카메라가 움직이면 점이 움직이고 말풍선은 그 거리만큼 떨어져 따라간다.
-      label.at = spot ? { x, y, w: spot.rect[2], h: spot.rect[3], dx: spot.rect[0] + spot.rect[2] / 2 - x, dy: spot.rect[1] + spot.rect[3] / 2 - y, stem: Boolean(spot.stem) } : null;
+      label.seat = seat?.key ?? null;
+      label.at = seat ? { x, y, w: seat.w, h: seat.h, dx: seat.dx, dy: seat.dy, stem: seat.stem } : null;
       if (label.kind === "bubble") label.el.classList.toggle("selected", label.anchor.id === selected);
     }
     placeLabels();
@@ -963,7 +1013,9 @@ void main() {
       const shown = label.shown ??= { dx: at.dx, dy: at.dy };
       shown.dx += (at.dx - shown.dx) * ease; shown.dy += (at.dy - shown.dy) * ease;
       if (Math.abs(at.dx - shown.dx) < 0.3 && Math.abs(at.dy - shown.dy) < 0.3) { shown.dx = at.dx; shown.dy = at.dy; } else labelsMoving = true;
-      const left = at.x + shown.dx - at.w / 2, top = at.y + shown.dy - at.h / 2;
+      // 말풍선은 건물을 따라가며 새 자리로 미끄러진다. 그 도중에(처음 보기로 가는 길이든 손으로 돌리는 동안이든) 지도 가장자리를 넘으면 가장자리 안쪽에 붙여 그려, 잘려 보이지 않게 한다.
+      // 제자리에 선 말풍선은 arrange가 같은 테두리(EDGE) 안에서만 자리를 고르므로 선 자리는 달라지지 않는다.
+      const [left, top] = tucked(at.x + shown.dx - at.w / 2, at.y + shown.dy - at.h / 2, at.w, at.h);
       put(label.el, { x: left, y: top });
       if (!at.stem) continue;
       // 줄기와 점은 말풍선 테두리(1px) 안쪽을 기준으로 놓인다.
@@ -1013,7 +1065,7 @@ void main() {
     sheet.hidden = true;
     sheetBody.replaceChildren();
     labelsStale = true;
-    if (ready()) { glide(home, HOME_SECONDS); touched = false; }
+    if (ready()) glide(home, HOME_SECONDS);
     if (restoreFocus) (label.state === "off" ? canvas : label.el).focus({ preventScroll: true });
     invalidate();
   }
@@ -1107,11 +1159,7 @@ void main() {
   }
 
   // ----- 조작 -----
-  function stopIntro() {
-    touched = true;
-    if (!intro) return;
-    intro = null;
-  }
+  function stopIntro() { intro = null; }
   function zoom(factor) { camera.dist = clamp(camera.dist * factor, 140, home.dist * 1.5); invalidate(); }
   function pan(dx, dy) {
     const s = 2 * camera.dist * Math.tan(FOV / 2) / cssH, c = camera.target, e = scene.extent;
@@ -1165,6 +1213,8 @@ void main() {
     try { canvas.setPointerCapture?.(event.pointerId); } catch { /* 잡지 못해도 끌기는 캔버스 안에서 이어진다. */ }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     press = pointers.size === 1 ? { id: event.pointerId, x: event.clientX, y: event.clientY, label: bubbleAt(event) } : null;
+    // 스스로 움직이던 카메라(처음 도는 움직임, 처음 보기나 건물로 가던 길)를 붙잡으면 한 장을 다시 그린다. 처음 보기의 자리로 가던 말풍선이 선 화면에 맞는 자리로 옮겨 앉는다.
+    if (intro || tween) invalidate();
     stopIntro(); tween = null;
   });
   canvas.addEventListener("pointermove", event => {
@@ -1214,14 +1264,14 @@ void main() {
     if (!act) return;
     event.preventDefault(); stopIntro(); act(); invalidate();
   });
+  // 축소는 확대의 역수다. 그래야 확대했다가 축소하면(또는 그 반대로) 보던 거리로 돌아온다. 처음 보기에서 그랬다면 다시 처음 보기다(homing).
   zoomIn.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(0.75); } });
-  zoomOut.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(1.33); } });
+  zoomOut.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(1 / 0.75); } });
   // 처음 보기 버튼과 0 키는 지도를 처음 자리로 부드럽게 되돌린다. 건물 안내가 열려 있으면 닫는다(닫으면 처음 보기로 돌아간다).
-  // 되돌린 뒤에는 손대지 않은 지도처럼 다룬다: 창 크기가 바뀌면 그 크기의 처음 보기로 다시 맞춘다.
+  // 되돌린 지도는 처음 보기에 서 있으므로, 창 크기가 바뀌면 그 크기의 처음 보기로 다시 맞춘다(resize).
   function backHome() {
     stopIntro();
     if (openLabel) closeSheet(false); else glide(home, HOME_SECONDS);
-    touched = false;
     invalidate();
   }
   resetView.addEventListener("click", () => { if (ready()) backHome(); });
@@ -1379,7 +1429,7 @@ void main() {
     const changed = event => {
       if (!event.matches || mode !== "map") return;
       if (intro) { intro = null; goHome(); }
-      if (tween) { Object.assign(camera, tween.to, { target: [...tween.to.target] }); tween = null; }
+      if (tween) { if (tween.home) goHome(); else Object.assign(camera, tween.to, { target: [...tween.to.target] }); tween = null; }
       invalidate();
     };
     if (typeof media?.addEventListener === "function") media.addEventListener("change", changed);
