@@ -130,7 +130,7 @@ node --test "api/tests/web/*.test.mjs"
 | [`docs/WRITING_RULES.md`](docs/WRITING_RULES.md) | 이슈, PR(코드를 합쳐 달라는 요청), 코드 설명을 쉬운 말로 쓰는 규칙 |
 | [`docs/DATA_POLICY.md`](docs/DATA_POLICY.md) | 저장소에 넣으면 안 되는 자료와 저작권. **커밋 전에 꼭 읽으세요.** |
 | [`api/docs/API_SPEC.md`](api/docs/API_SPEC.md) | 서버가 받는 요청과 돌려주는 값. 이 가운데 `/feedback`은 아직 만들지 않았습니다. |
-| [`api/docs/PROMPTING.md`](api/docs/PROMPTING.md) | AI에게 주는 지시와 조문을 고르는 기준. 「근거 판정」 장부터가 지금 쓰는 규칙입니다. |
+| [`api/docs/PROMPTING.md`](api/docs/PROMPTING.md) | AI에게 주는 지시와 조문을 고르는 기준. 「근거 판정」 장부터 보세요. 그 앞부분은 처음 계획입니다. |
 | [`api/docs/GRADUATION_RULES.md`](api/docs/GRADUATION_RULES.md) | 졸업 체크의 기준과 출처 |
 | [`api/docs/OFFICIAL_SOURCES.md`](api/docs/OFFICIAL_SOURCES.md) | 확인한 학교 공식 자료 목록 |
 | [`api/docs/BRAND_ASSETS.md`](api/docs/BRAND_ASSETS.md) | 로고, 캐릭터, 사진의 출처와 준비 방법 |

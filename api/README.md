@@ -246,5 +246,5 @@ node --test "api/tests/web/*.test.mjs"
 아래 내용은 만들기 전에 적은 계획이고, 지금 코드에는 없습니다.
 
 - [`docs/AGENT_DESIGN.md`](docs/AGENT_DESIGN.md) — AI가 스스로 검색을 되풀이하고 학적 시스템을 조회하는 기능
-- [`docs/PROMPTING.md`](docs/PROMPTING.md)의 「근거 판정」 앞부분 — AI가 쓴 문장을 조문과 다시 대조하는 단계
+- [`docs/PROMPTING.md`](docs/PROMPTING.md)의 「근거 판정」 앞부분과 「sLLM 전환 시 주의」, 「버전 관리」 장 — AI가 쓴 문장을 조문과 다시 대조하는 단계, AI에게 주는 지시를 파일로 따로 두는 방법
 - [`docs/API_SPEC.md`](docs/API_SPEC.md)의 `/feedback` — 답에 대한 의견을 받는 주소
