@@ -1,7 +1,7 @@
 """과목별 졸업 진단이 손으로 계산한 답과 같은지 확인한다.
 
 채점 기준표를 들고 답안지를 다시 채점해 보는 것과 같다. 작은 가상 이수 내역을 만들어 규칙을 하나씩 확인하고,
-목록에 올린 가상 학생 셋(D05·D06·D07)의 결과는 값을 적어 두어 기록이 실수로 바뀌면 알아차리게 한다.
+목록에 올린 가상 학생 넷(D05~D08)의 결과는 값을 적어 두어 기록이 실수로 바뀌면 알아차리게 한다.
 기대값은 교육과정표와 성적을 보고 손으로 계산해 적었다. 모든 기록은 가상이고 실제 학생과 관계가 없다.
 """
 
@@ -27,6 +27,7 @@ from app.services.course_diagnosis import (
     D05,
     D06,
     D07,
+    D08,
     CourseHistory,
     Taken,
     diagnose,
@@ -93,8 +94,11 @@ STUDENTS = [
     {"id": "demo-d05", "label": "가상 학생 D05", "scenario": "2학년 · 계획대로", "is_fictional": True},
     {"id": "demo-d06", "label": "가상 학생 D06", "scenario": "2학년 · 재수강 필요", "is_fictional": True},
     {"id": "demo-d07", "label": "가상 학생 D07", "scenario": "2학년 · 필수 밀림", "is_fictional": True},
+    {"id": "demo-d08", "label": "가상 학생 D08", "scenario": "2학년 · 학사경고", "is_fictional": True},
 ]
-COURSE_STUDENT_NUMBERS = {"20990005": "demo-d05", "20990006": "demo-d06", "20990007": "demo-d07"}
+COURSE_STUDENT_NUMBERS = {
+    "20990005": "demo-d05", "20990006": "demo-d06", "20990007": "demo-d07", "20990008": "demo-d08",
+}
 
 
 def took(year, semester, code, grade="A0"):
@@ -399,7 +403,7 @@ class PrerequisiteTest(unittest.TestCase):
                     self.assertEqual((row.status, row.prerequisite, row.prerequisite_met), expected, path.id)
 
     def test_only_courses_in_the_prerequisite_table_show_one(self):
-        for sample in (history(), D05, D06, D07, complete_history()):
+        for sample in (history(), D05, D06, D07, D08, complete_history()):
             with self.subTest(student=sample.label, entries=len(sample.taken)):
                 for row in all_rows(diagnose(sample)):
                     listed = row.code in curriculum.PREREQUISITES and row.status != "done"
@@ -448,7 +452,7 @@ class ElectiveCreditTest(unittest.TestCase):
 
 class CreditAndCourseGroupTest(unittest.TestCase):
     def test_items_and_details_come_in_a_fixed_order(self):
-        for sample in (history(), D05, D06, D07, complete_history()):
+        for sample in (history(), D05, D06, D07, D08, complete_history()):
             with self.subTest(student=sample.label, entries=len(sample.taken)):
                 result = diagnose(sample)
                 self.assertEqual(
@@ -459,7 +463,7 @@ class CreditAndCourseGroupTest(unittest.TestCase):
 
     def test_ids_inside_items_are_never_reused(self):
         # 묶음의 id와 세부 항목의 id가 겹치면 화면이 id로 줄을 찾을 때 엉뚱한 줄을 집는다.
-        for sample in (history(), D05, D06, D07, complete_history()):
+        for sample in (history(), D05, D06, D07, D08, complete_history()):
             with self.subTest(student=sample.label, entries=len(sample.taken)):
                 result = diagnose(sample)
                 ids = [item.id for item in result.items] + [detail.id for item in result.items for detail in item.details]
@@ -856,7 +860,7 @@ class MajorRequirementGroupTest(unittest.TestCase):
 
 
 class OutputContractTest(unittest.TestCase):
-    SAMPLES = (history(), D05, D06, D07, complete_history())
+    SAMPLES = (history(), D05, D06, D07, D08, complete_history())
 
     def test_same_history_gives_equal_results(self):
         for sample in self.SAMPLES:
@@ -1021,7 +1025,7 @@ class RecalculationTest(unittest.TestCase):
         self.assertEqual(GraduationDemoResponse.model_validate(result.model_dump(mode="json")), result)
 
     def test_recalculation_agrees_on_hand_built_and_listed_histories(self):
-        for sample in (history(), D05, D06, D07, complete_history()):
+        for sample in (history(), D05, D06, D07, D08, complete_history()):
             with self.subTest(student=sample.label, entries=len(sample.taken)):
                 self.check(sample)
 
@@ -1050,7 +1054,7 @@ class RecalculationTest(unittest.TestCase):
         self.assertTrue(all(count >= 5 for count in seen.values()), seen)
 
 
-# 목록에 올린 가상 학생 셋의 결과. 성적표를 보고 손으로 계산했다.
+# 목록에 올린 가상 학생 넷의 결과. 성적표를 보고 손으로 계산했다.
 # summary는 (자리, 다음 학기, 취득 학점, 평점평균, 미이수 필수, 재수강 필요)다.
 LISTED = {
     "demo-d05": {
@@ -1083,13 +1087,24 @@ LISTED = {
         "credits": ("67학점", "5학점", "9학점", "11학점", "24학점"),
         "paths": [(42, None), (12, 3), (12, 2)],
     },
+    "demo-d08": {
+        # 취소된 F(선형대수학)를 빼고 119.5 / 64학점 = 1.8671…
+        "summary": ("2학년 2학기까지 이수", "2027학년도 1학기", 58, "1.87", 0, 2),
+        "not_done": {
+            "GA3006": "retake", "GA3012": "retake", "GA3020": "upcoming", "GA3028": "upcoming", "GA3033": "upcoming",
+        },
+        "replaced": [("2025학년도 2학기", "LA0513", "F", True)],
+        "term_credits": [17, 14, 15, 12],
+        "credits": ("58학점", "8학점", "12학점", "12학점", "20학점"),
+        "paths": [(26, None), (3, 1), (6, 2)],
+    },
 }
 LISTED_TERMS = [(2025, 1), (2025, 2), (2026, 1), (2026, 2)]
 
 
 class ListedStudentTest(unittest.TestCase):
-    def test_three_fictional_students_are_listed_in_order(self):
-        self.assertEqual(COURSE_HISTORIES, (D05, D06, D07))
+    def test_four_fictional_students_are_listed_in_order(self):
+        self.assertEqual(COURSE_HISTORIES, (D05, D06, D07, D08))
         self.assertEqual([sample.student_id for sample in COURSE_HISTORIES], list(LISTED))
         self.assertEqual(list(COURSE_SCENARIOS), list(LISTED))
         self.assertEqual(
@@ -1099,8 +1114,8 @@ class ListedStudentTest(unittest.TestCase):
         for sample in COURSE_HISTORIES:
             with self.subTest(student_id=sample.student_id):
                 # 사람 이름이나 학번처럼 보이지 않는 고정 표기만 쓴다.
-                self.assertRegex(sample.student_id, r"^demo-d0[5-7]$")
-                self.assertRegex(sample.label, r"^가상 학생 D0[5-7]$")
+                self.assertRegex(sample.student_id, r"^demo-d0[5-8]$")
+                self.assertRegex(sample.label, r"^가상 학생 D0[5-8]$")
                 self.assertEqual(
                     (sample.admission_year, sample.department, sample.admission_type, sample.track),
                     (2025, "컴퓨터공학전공", "일반 신입학", "주전공 단일"),
@@ -1156,7 +1171,7 @@ class ListedStudentTest(unittest.TestCase):
                 self.assertIs(result.profile.is_fictional, True)
 
     def test_scenarios_describe_what_the_diagnosis_shows(self):
-        on_track, retake, behind = (diagnose(sample).courses.summary for sample in COURSE_HISTORIES)
+        on_track, retake, behind, warned = (diagnose(sample).courses.summary for sample in COURSE_HISTORIES)
         # 「계획대로」: 밀린 필수도 재수강도 없다.
         self.assertEqual((on_track.behind, on_track.retake), (0, 0))
         # 「재수강 필요」: 자료구조가 F로 남았고, 확률및통계는 재수강으로 F를 지웠다.
@@ -1167,15 +1182,18 @@ class ListedStudentTest(unittest.TestCase):
         # 「필수 밀림」: 성적은 좋지만 편성 학기에 듣지 않은 필수 과목이 다섯이다.
         self.assertEqual((behind.behind, behind.retake), (5, 0))
         self.assertGreater(float(behind.gpa), 3.5)
+        # 「학사경고」: 전공필수 둘이 F로 남았고 평점평균이 졸업 기준(2.00)보다 낮다. 경고 횟수는 test_student_record.py가 확인한다.
+        self.assertEqual((warned.behind, warned.retake), (0, 2))
+        self.assertLess(float(warned.gpa), 2.0)
 
     def test_prerequisite_notes_for_the_listed_students(self):
-        for sample, met in ((D05, True), (D06, False), (D07, True)):
+        for sample, met in ((D05, True), (D06, False), (D07, True), (D08, False)):
             with self.subTest(student_id=sample.student_id):
                 result = diagnose(sample)
-                # 셋 다 소프트웨어프로젝트를 이수해 창의설계프로젝트1의 선수과목은 채웠다.
+                # 넷 다 소프트웨어프로젝트를 이수해 창의설계프로젝트1의 선수과목은 채웠다.
                 design = required_rows(result)["GA3033"]
                 self.assertEqual((design.prerequisite, design.prerequisite_met), ("소프트웨어프로젝트(GA3011)", True))
-                # 알고리즘1의 선수과목인 자료구조는 D06만 F로 남았다.
+                # 알고리즘1의 선수과목인 자료구조는 D06과 D08이 F로 남았다.
                 for path in result.courses.paths[1:]:
                     algorithm = next(row for row in path.courses if row.code == "GA3019")
                     self.assertEqual(
@@ -1202,12 +1220,12 @@ class CourseDiagnosisAddressTest(unittest.TestCase):
     def setUp(self):
         self.app = create_app()
 
-    def test_student_list_has_six_fictional_students_in_order(self):
+    def test_student_list_has_seven_fictional_students_in_order(self):
         response = call_app(self.app, "GET", STUDENTS_ENDPOINT)
 
         self.assertEqual(response.status, 200)
         self.assertEqual(response.json(), {"students": STUDENTS})
-        self.assertEqual([student["id"] for student in STUDENTS], [f"demo-d0{number}" for number in range(2, 8)])
+        self.assertEqual([student["id"] for student in STUDENTS], [f"demo-d0{number}" for number in range(2, 9)])
 
     def test_course_students_get_the_diagnosis(self):
         for sample in COURSE_HISTORIES:
@@ -1289,7 +1307,7 @@ class CourseDiagnosisAddressTest(unittest.TestCase):
         self.assertEqual(groups, {"total_credits", "major_required", "extracurricular", "course_requirements", "major_paths", "other"})
 
     def test_unknown_student_id_is_still_404(self):
-        for value in ("demo-d08", "demo-d01", "DEMO-D05", "demo-d05%20", "demo-d5", "d05", "20990005"):
+        for value in ("demo-d09", "demo-d01", "DEMO-D05", "demo-d05%20", "demo-d5", "d05", "20990005"):
             with self.subTest(student_id=value):
                 response = get(self.app, f"{ENDPOINT}?student_id={value}")
                 self.assertEqual(response.status, 404)
@@ -1309,12 +1327,12 @@ class CourseDiagnosisAddressTest(unittest.TestCase):
 
 
 def course_accounts():
-    """과목별 진단 학생 셋의 시연 계정. 비밀번호는 여기에 다시 적지 않고 계정 표에서 읽는다."""
+    """과목별 진단 학생 넷의 시연 계정. 비밀번호는 여기에 다시 적지 않고 계정 표에서 읽는다."""
     return [account for account in DEMO_ACCOUNTS if account[2] in COURSE_SCENARIOS]
 
 
 class CourseStudentLoginTest(unittest.TestCase):
-    """새 시연 계정 셋으로 로그인하면 과목별 진단 학생이 나오는지 확인한다.
+    """과목별 진단 학생의 시연 계정으로 로그인하면 과목별 진단 학생이 나오는지 확인한다.
 
     실패 문구에 비밀번호가 찍히지 않도록 학생 id만 이름표로 쓰고, 값은 참·거짓으로만 견준다.
     """
@@ -1334,23 +1352,23 @@ class CourseStudentLoginTest(unittest.TestCase):
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertNotIn("set-cookie", response.headers)
 
-    def test_six_accounts_pair_each_number_with_its_student(self):
+    def test_seven_accounts_pair_each_number_with_its_student(self):
         self.assertEqual([account[2] for account in DEMO_ACCOUNTS], [student["id"] for student in STUDENTS])
         self.assertEqual({number: student_id for number, _, student_id in course_accounts()}, COURSE_STUDENT_NUMBERS)
         for field in (0, 1, 2):
-            self.assertEqual(len({account[field] for account in DEMO_ACCOUNTS}), 6)
+            self.assertEqual(len({account[field] for account in DEMO_ACCOUNTS}), 7)
         _, first_password, first_id = DEMO_ACCOUNTS[0]
         for number, password, student_id in DEMO_ACCOUNTS:
             with self.subTest(student_id=student_id):
                 # 학번은 입학연도가 없는 2099로 시작하는 여덟 자리이고 끝자리가 학생 번호다.
-                self.assertRegex(number, r"^2099000[2-7]$")
+                self.assertRegex(number, r"^2099000[2-8]$")
                 self.assertEqual(number[-1], student_id[-1])
                 # 비밀번호의 꼴은 먼저 있던 계정과 같다. 학생 id가 들어간 자리만 다르다.
                 self.assertTrue(password == first_password.replace(first_id, student_id))
 
     def test_each_new_account_logs_in_as_its_student(self):
         listed = {student["id"]: student for student in call_app(self.app, "GET", STUDENTS_ENDPOINT).json()["students"]}
-        self.assertEqual(len(course_accounts()), 3)
+        self.assertEqual(len(course_accounts()), 4)
         for number, password, student_id in course_accounts():
             with self.subTest(student_id=student_id):
                 self.assertTrue(match_demo_account(number, password) == student_id)
@@ -1385,7 +1403,7 @@ class CourseStudentLoginTest(unittest.TestCase):
                     self.assert_rejected(self.login(wrong_number, wrong_password))
         # 목록에 없는 다음 번호는 어느 비밀번호로도 들어가지 못한다.
         for _, password, _ in DEMO_ACCOUNTS:
-            self.assert_rejected(self.login("20990008", password))
+            self.assert_rejected(self.login("20990009", password))
 
     def test_openapi_shows_no_demo_password(self):
         text = call_app(self.app, "GET", "/openapi.json").text()

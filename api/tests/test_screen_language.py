@@ -29,6 +29,7 @@ sys.path[:0] = [str(TESTS_DIR.parent), str(TESTS_DIR)]
 
 from asgi_harness import call_app
 from app.main import VALIDATION_ERROR_MESSAGE, app
+from app.services import curriculum_ce_2023
 from app.services.academic_calendar import ACADEMIC_CALENDAR, CALENDAR_WORDS
 from app.services.building_names import BUILDING_NAMES, MAP_DATA_FILE, building_name, place_in_building
 from app.services.campus_guide import CAMPUS_PLACES, localize_place
@@ -140,11 +141,12 @@ class FictionalNotices:
         test.addCleanup(app.dependency_overrides.pop, get_notice_feed, None)
 
 
-# (방법, 주소, 본문). 졸업 체크와 로그인은 시연 학생 여섯 명 모두를 본다.
+# (방법, 주소, 본문). 졸업 체크·학적 기록·로그인은 시연 학생 모두를 본다.
 STUDENT_IDS = tuple(student_id for _, _, student_id in DEMO_ACCOUNTS)
 ENDPOINTS = (
     ("GET", "/api/v1/demo-students", None),
     *(("GET", f"/api/v1/graduation-demo?student_id={student_id}", None) for student_id in STUDENT_IDS),
+    *(("GET", f"/api/v1/student-record?student_id={student_id}", None) for student_id in STUDENT_IDS),
     *(("POST", "/api/v1/demo-login", login_body(number)) for number, _, _ in DEMO_ACCOUNTS),
     ("GET", "/api/v1/campus-guide", None),
     ("GET", "/api/v1/campus-map", None),
@@ -365,6 +367,11 @@ class NameSourceDocTest(unittest.TestCase):
             ko, en, _zh = COURSE_NAMES[code]
             with self.subTest(code=code):
                 self.assertIn(f"{ko}({code}) {en}", self.courses)
+        # 2023학년도 입학 가상 학생이 들은 종전 과목 가운데 팀이 옮긴 영어 이름.
+        for code in curriculum_ce_2023.TEAM_ENGLISH_NAMES:
+            course = curriculum_ce_2023.COURSES[code]
+            with self.subTest(code=code):
+                self.assertIn(f"{course.name}({code}) {course.en}", self.courses)
         self.assertIn("중국어 과목 이름은 모두 팀이 옮겼다.", self.courses)
 
 

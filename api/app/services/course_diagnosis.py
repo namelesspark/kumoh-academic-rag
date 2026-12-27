@@ -8,6 +8,7 @@
 """
 
 import re
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -72,6 +73,7 @@ WORDS = Phrasebook({
     "2학년 · 계획대로": ("Year 2 · on track", "二年级 · 按计划"),
     "2학년 · 재수강 필요": ("Year 2 · retake due", "二年级 · 需重修"),
     "2학년 · 필수 밀림": ("Year 2 · behind", "二年级 · 必修滞后"),
+    "2학년 · 학사경고": ("Year 2 · academic warning", "二年级 · 学业警告"),
 })
 
 
@@ -104,12 +106,18 @@ class CourseHistory:
     track: str = "주전공 단일"
 
 
-def _term_label(term: tuple[int, int], lang: Lang = "ko") -> str:
+def term_label(term: tuple[int, int], lang: Lang = "ko") -> str:
     year, semester = term
     return pick(lang, f"{year}학년도 {semester}학기", f"Academic year {year}, semester {semester}", f"{year}学年 第{semester}学期")
 
 
-def _planned(year: int, semester: int, lang: Lang) -> str:
+def term_after(term: tuple[int, int]) -> tuple[int, int]:
+    """다음 정규학기. 계절수업은 세지 않는다."""
+    year, semester = term
+    return (year, 2) if semester == 1 else (year + 1, 1)
+
+
+def planned_label(year: int, semester: int, lang: Lang) -> str:
     return pick(lang, f"{year}학년 {semester}학기", f"Year {year}, semester {semester}", f"{year}年级 第{semester}学期")
 
 
@@ -121,28 +129,62 @@ def _credits(entry: Taken) -> int:
     return curriculum.COURSES[entry.code].credits if entry.code else entry.credits
 
 
-def _recognized(history: CourseHistory) -> tuple[dict[str, Taken], set[int]]:
-    """과목마다 인정하는 성적 하나와, 재수강으로 취소된 기록의 자리(taken의 순번)."""
-    latest: dict[str, tuple[int, Taken]] = {}
+def recognize(entries: Sequence, key: Callable[[object], str | None]) -> tuple[dict[str, int], set[int]]:
+    """과목마다 인정하는 기록의 자리(순번)와, 재수강으로 취소된 기록의 자리.
+
+    key는 같은 과목이면 같은 값을 돌려주는 함수다. None을 돌려준 기록은 재수강을 따지지 않고 그대로 인정한다.
+    """
+    latest: dict[str, int] = {}
     replaced: set[int] = set()
-    for index, entry in enumerate(history.taken):
-        if entry.code is None:
+    for index, entry in enumerate(entries):
+        course = key(entry)
+        if course is None:
             continue
-        previous = latest.get(entry.code)
+        previous = latest.get(course)
         # 같은 학기에 기록이 여러 개면 뒤에 적힌 기록을 쓴다.
-        if previous is None or entry.term >= previous[1].term:
+        if previous is None or entry.term >= entries[previous].term:
             if previous is not None:
-                replaced.add(previous[0])
-            latest[entry.code] = (index, entry)
+                replaced.add(previous)
+            latest[course] = index
         else:
             replaced.add(index)
-    return {code: entry for code, (_, entry) in latest.items()}, replaced
+    return latest, replaced
+
+
+def grade_average(graded: Iterable[tuple[str, int]]) -> Decimal | None:
+    """(성적, 학점)들의 평점평균. 신청 학점에 평점을 곱한 합을 신청 학점의 합으로 나눈다(학칙 제56조). 반올림하지 않은 값이다."""
+    graded = tuple(graded)
+    weight = sum(credits for _, credits in graded)
+    return sum(GRADE_POINTS[grade] * credits for grade, credits in graded) / weight if weight else None
+
+
+def average_text(average: Decimal | None) -> str | None:
+    """화면에 보이는 평점평균. 소수 둘째 자리까지 반올림한다."""
+    return None if average is None else str(average.quantize(Decimal("0.01"), ROUND_HALF_UP))
+
+
+def _recognized(history: CourseHistory) -> tuple[dict[str, Taken], set[int]]:
+    """과목마다 인정하는 성적 하나와, 재수강으로 취소된 기록의 자리(taken의 순번)."""
+    latest, replaced = recognize(history.taken, lambda entry: entry.code)
+    return {code: history.taken[index] for code, index in latest.items()}, replaced
+
+
+def position_after(terms: int) -> tuple[int, int]:
+    """마친 학기 수로 본 지금 자리 (학년, 학기). 한 학기도 마치지 않았으면 (0, 0)."""
+    return ((terms + 1) // 2, 2 - terms % 2) if terms else (0, 0)
+
+
+def standing_label(position: tuple[int, int], lang: Lang) -> str:
+    """마친 자리를 적은 글. 예: 2학년 2학기까지 이수."""
+    year, semester = position
+    return pick(
+        lang, f"{year}학년 {semester}학기까지 이수",
+        f"Completed through year {year}, semester {semester}", f"已修完{year}年级 第{semester}学期",
+    )
 
 
 def _position(history: CourseHistory) -> tuple[int, int]:
-    """마친 학기 수로 본 지금 자리 (학년, 학기). 한 학기도 마치지 않았으면 (0, 0)."""
-    terms = len({entry.term for entry in history.taken})
-    return ((terms + 1) // 2, 2 - terms % 2) if terms else (0, 0)
+    return position_after(len({entry.term for entry in history.taken}))
 
 
 def _row(
@@ -162,8 +204,8 @@ def _row(
     required = curriculum.COURSES[prerequisite] if prerequisite and not passed else None
     return CourseRow(
         code=course.code, name=_name(course.code, lang), credits=course.credits,
-        planned=_planned(course.year, course.semester, lang), status=status,
-        taken=None if entry is None else _term_label(entry.term, lang),
+        planned=planned_label(course.year, course.semester, lang), status=status,
+        taken=None if entry is None else term_label(entry.term, lang),
         grade=None if entry is None else entry.grade,
         prerequisite=None if required is None else course_ref(_name(required.code, lang), required.code, lang),
         prerequisite_met=None if required is None else (
@@ -323,24 +365,19 @@ def diagnose(history: CourseHistory, lang: Lang = "ko") -> GraduationDemoRespons
             for index, entry in enumerate(history.taken) if entry.term == term
         ]
         terms.append(TermRecord(
-            label=_term_label(term, lang),
+            label=term_label(term, lang),
             credits_earned=sum(row.credits for row in rows if row.grade != "F" and not row.replaced),
             courses=rows,
         ))
 
-    counted = [entry for index, entry in enumerate(history.taken) if index not in replaced]
-    weight = sum(_credits(entry) for entry in counted)
-    gpa = None if not weight else str(
-        (sum(GRADE_POINTS[entry.grade] * _credits(entry) for entry in counted) / weight).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    )
+    gpa = average_text(grade_average(
+        (entry.grade, _credits(entry)) for index, entry in enumerate(history.taken) if index not in replaced
+    ))
     last = max((entry.term for entry in history.taken), default=None)
-    next_term = None if last is None else ((last[0], 2) if last[1] == 1 else (last[0] + 1, 1))
+    next_term = None if last is None else term_after(last)
     summary = CourseSummary(
-        standing=WORDS("이수 내역 없음", lang) if last is None else pick(
-            lang, f"{position[0]}학년 {position[1]}학기까지 이수",
-            f"Completed through year {position[0]}, semester {position[1]}", f"已修完{position[0]}年级 第{position[1]}学期",
-        ),
-        next_term="" if next_term is None else _term_label(next_term, lang),
+        standing=WORDS("이수 내역 없음", lang) if last is None else standing_label(position, lang),
+        next_term="" if next_term is None else term_label(next_term, lang),
         earned_credits=total, required_credits=curriculum.GRADUATION_CREDITS, gpa=gpa,
         behind=sum(row.status == "behind" for row in required_rows),
         retake=sum(row.status == "retake" for row in required_rows),
@@ -372,7 +409,7 @@ def _term(year: int, semester: int, *rows: tuple) -> tuple[Taken, ...]:
     )
 
 
-# 가상 학생 셋. 모두 2025학년도에 입학해 2026학년도 2학기까지 네 학기를 마쳤다. 실제 학생의 기록이 아니다.
+# 가상 학생 넷. 모두 2025학년도에 입학해 2026학년도 2학기까지 네 학기를 마쳤다. 실제 학생의 기록이 아니다.
 D05 = CourseHistory("demo-d05", "가상 학생 D05", 2025, (
     *_term(2025, 1, ("LA0299", "A0"), ("LA0366", "B+"), ("LA0500", "A0"), ("LA0514", "B+"), (3, "A0"), (3, "B+")),
     *_term(2025, 2, ("LA0365", "B+"), ("LA0515", "A0"), ("LA0513", "B0"), ("GA3001", "A0"), ("GA3044", "A+"), ("GA3002", "A0")),
@@ -393,9 +430,18 @@ D07 = CourseHistory("demo-d07", "가상 학생 D07", 2025, (
     *_term(2026, 1, ("GA3005", "B+"), ("GA3006", "A0"), ("GA3007", "A0"), ("GA3008", "A0"), ("GA3009", "B+"), ("LA0514", "B0")),
     *_term(2026, 2, ("GA3011", "B+"), ("GA3017", "A0"), ("GA3018", "A0"), ("GA3013", "B+"), ("GA3014", "A0"), (3, "A0")),
 ))
-COURSE_HISTORIES: tuple[CourseHistory, ...] = (D05, D06, D07)
+# 3·4번째 학기의 평점평균이 모두 1.50이라 연속 2회 학사경고를 받았다(기준은 1.75 미만, 학칙 제57조). 선형대수학은 재수강으로
+# F를 지웠고, 자료구조와 인공지능은 F로 남아 다시 들어야 한다. 학사경고는 student_record.py가 성적에서 계산한다.
+D08 = CourseHistory("demo-d08", "가상 학생 D08", 2025, (
+    *_term(2025, 1, ("LA0299", "C+"), ("LA0366", "C0"), ("LA0500", "D+"), ("LA0514", "C0"), (3, "B0"), (3, "C+")),
+    *_term(2025, 2, ("LA0365", "C+"), ("LA0515", "C0"), ("LA0513", "F"), ("GA3001", "C0"), ("GA3044", "C+"), ("GA3002", "C+")),
+    *_term(2026, 1, ("GA3005", "D+"), ("GA3006", "F"), ("GA3010", "D0"), ("GA3007", "C0"), ("GA3008", "C+"), (3, "C0")),
+    *_term(2026, 2, ("LA0513", "C0"), ("GA3011", "C0"), ("GA3012", "F"), ("GA3015", "D0"), (3, "C+")),
+))
+COURSE_HISTORIES: tuple[CourseHistory, ...] = (D05, D06, D07, D08)
 COURSE_SCENARIOS = {
     "demo-d05": "2학년 · 계획대로",
     "demo-d06": "2학년 · 재수강 필요",
     "demo-d07": "2학년 · 필수 밀림",
+    "demo-d08": "2학년 · 학사경고",
 }

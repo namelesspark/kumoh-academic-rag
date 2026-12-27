@@ -95,6 +95,21 @@ Invoke-RestMethod "$renderUrl/api/v1/demo-login" -Method Post `
 
 응답의 `student.id`가 `demo-d02`인지 본다. 비밀번호를 한 글자 바꾸면 `Invoke-RestMethod`가 401 오류를 내야 한다. 서버는 로그인 상태를 저장하지 않으므로 다시 배포해도 지울 것이 없다.
 
+학적 기록과 기록으로 하는 답은 아래 두 명령으로 확인한다. 둘 다 AI를 부르지 않는다.
+
+```powershell
+(Invoke-RestMethod "$renderUrl/api/v1/student-record?student_id=demo-d08").warning |
+    Select-Object status, total, consecutive
+
+$question = @{ message = "나 졸업학점 얼마나 남았어?"; use_academic_data = $true; student_id = "demo-d02" } | ConvertTo-Json
+$answer = Invoke-RestMethod "$renderUrl/api/v1/chat" -Method Post `
+    -ContentType "application/json; charset=utf-8" `
+    -Body ([Text.Encoding]::UTF8.GetBytes($question))
+$answer | Select-Object answered, personalized, @{ Name = "topic"; Expression = { $_.record.topic } }
+```
+
+첫 명령은 `current`, `2`, `2`를, 둘째 명령은 `True`, `True`, `credits`를 보여야 한다.
+
 ## 규정 목록 설정 (선택)
 
 서비스에 환경 변수 `KUMOH_REGULATION_MANIFEST_PATH`를 넣으면 가상 데모 대신 그 목록 파일의 규정들을 검색한다. 환경 변수는 서버를 시작할 때 바깥에서 건네는 이름표 달린 값이다. 식당 문 앞의 메뉴판 거치대와 같다. 메뉴판을 꽂지 않으면 견본 메뉴를 보여 주고, 찢어진 메뉴판을 꽂으면 견본으로 얼버무리지 않고 문을 열지 않는다.

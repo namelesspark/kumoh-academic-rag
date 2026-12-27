@@ -24,7 +24,8 @@ Base URL: `/api/v1`
 |---|---|---|
 | `session_id` | string | 대화를 구분하는 값. 생략하거나 `null`을 보내면 서버가 발급 |
 | `message` | string | 사용자 질문 |
-| `use_academic_data` | bool | 학적 연동 동의 여부. `true`와 `false`만 받으며 생략 시 `false` |
+| `use_academic_data` | bool | 학적 연동 동의 여부. `true`와 `false`만 받으며 생략 시 `false`. `true`이고 `student_id`가 있을 때만 [내 기록으로 답하기](#내-기록으로-답하기)를 켠다 |
+| `student_id` | string | 로그인한 가상 학생의 고정 ID([POST /demo-login](#post-demo-login)이 돌려준 `student.id`). 생략하거나 목록에 없거나 글자가 아니면 오류 없이 로그인하지 않은 것으로 처리 |
 | `mode` | string | AI 답변 방식. `"fast"`(빠르게)와 `"deep"`(깊이 생각하기)만 받으며 생략 시 `"fast"`. 다른 값은 400 |
 | `lang` | string | 답변 언어. `"ko"`, `"en"`, `"zh"`. 생략하거나 다른 값이면 오류 없이 `"ko"`로 처리 |
 | `answer_format` | string | 답의 서식. `"plain"`과 `"markdown"`. 생략하거나 다른 값이면 오류 없이 `"plain"`으로 처리 |
@@ -60,6 +61,59 @@ AI가 꺼진 상태에서 외국어 질문이 오면 한국어로 질문할 것�
 
 `use_academic_data`를 요청마다 받는 이유 — 개인정보 조회는 사용자가 매번 통제할 수 있어야 한다.
 
+### 내 기록으로 답하기
+
+로그인한 가상 학생이 「나 졸업학점 얼마나 남았어?」처럼 자기 기록을 물으면 규정을 찾지 않고 [학적 기록](#get-student-record)에서 센 숫자로 답한다.
+상담 창구에서 규정집 대신 그 학생의 성적표를 펴는 것과 같다. AI를 부르지 않으므로 AI가 꺼져 있어도 같은 답이 나오고, 학적 정보가 AI로 나가지 않는다.
+
+- **켜는 조건** — 요청에 `use_academic_data: true`와 목록에 있는 `student_id`가 함께 있고, 질문이 아래 여섯 주제의 자기 이야기일 때. 하나라도 아니면 응답이 전과 글자까지 같다.
+- **가려내는 법** — 낱말로만 본다(`api/app/services/record_questions.py`). 「졸업 요건이 뭐야?」, 「학사경고 받으면 어떻게 돼?」처럼 규칙·가정·절차·기한을 묻거나 헷갈리는 말은 규정 쪽으로 보낸다. 300자를 넘는 글도 규정 쪽이다. 한국어·영어·중국어를 받는다.
+  처음 보는 말투는 규정 쪽으로 갈 수 있다. 2026-12-28에 새로 적은 64개로 재니 자기 이야기 43개 가운데 10개가 그랬고, 규정이나 다른 것을 물은 21개는 모두 규정 쪽으로 갔다. 그 뒤 그 10개 가운데 9개의 말투를 더했다.
+- **이어 묻기** — 앞 질문(`previous_questions`)이 자기 기록을 물은 것이면 「그럼 전공은?」, 「어떻게 채워?」 같은 짧은 말도 이어서 답한다. 「교양 얼마나 남았어?」처럼 학점이라는 말이 없는 물음은 앞 질문 없이도 받는다.
+- **답의 순서** — 첫 문단에 무엇이 얼마나 모자란지, 다음에 무엇으로 채우는지를 적는다. 모자란 것이 없으면 채웠다고 적는다. 판정할 근거가 없는 요건은 「판정하지 않은 요건」으로 따로 적는다.
+- **서식** — `answer_format`이 `"markdown"`이면 목록(`- `)과 굵은 이름을 쓰고, 아니면 같은 글을 「· 」 줄로 적는다.
+
+| `topic` | 묻는 말의 예 | 첫 문단 |
+|---|---|---|
+| `graduation` | 나 졸업할 수 있어? 졸업까지 뭐가 부족해? | 모자란 요건과 양 전부 |
+| `credits` | 졸업학점 얼마나 남았어? 전공은 몇 학점 남았어? | 남은 학점 |
+| `required_courses` | 전공필수 뭐 남았어? 재수강할 과목 있어? 다음 학기에 뭐 들어? | 남은 과목, 다시 들을 과목, 다음 학기에 먼저 신청할 과목 |
+| `extracurricular` | 비교과 얼마나 부족해? | 모자란 마일리지 |
+| `grades` | 내 성적 알려줘. 지난 학기 평점은? 내 자료구조 성적은? | 전체 평점평균, 그 학기의 평점평균, 그 과목의 성적 |
+| `warning` | 나 학사경고야? | 지금 학사경고 상태와 횟수 |
+
+이때 응답은 여섯 필드가 그대로이고 `record`가 더 있다. `answered`와 `personalized`는 `true`다. `record`를 모르는 화면은 `answer`만 보여도 된다.
+
+```json
+{
+  "session_id": "uuid",
+  "answer": "졸업에 필요한 130학점을 모두 채웠습니다.\n\n· 전공: 모두 채웠습니다(75/75학점).\n· 교양·MSC: 모두 채웠습니다(36/36학점).\n\n학점 말고도 남은 요건: 취업진로 1회, 비교과 마일리지 20점.",
+  "citations": [{ "article_path": "제64조(졸업학점) …", "document": "…학칙", "effective_date": "2026-11-01", "snippet": "…", "source_url": "https://…" }],
+  "answered": true,
+  "personalized": true,
+  "latency_ms": { "retrieval": 0, "generation": 0, "total": 0 },
+  "record": {
+    "student_id": "demo-d02",
+    "topic": "credits",
+    "headline": "졸업에 필요한 130학점을 모두 채웠습니다.",
+    "shortages": [],
+    "unchecked": [],
+    "actions": [{ "key": "biskit", "label": "BISKIT에서 비교과 찾기", "url": "https://biskit.kumoh.ac.kr/" }],
+    "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제53조, 제64조", "source_url": "https://…", "checked_on": "2026-12-28" }]
+  }
+}
+```
+
+| `record`의 필드 | 값 |
+|---|---|
+| `student_id`, `topic` | 답에 쓴 학생과 위 표의 주제 |
+| `headline` | 답의 첫 문단. `answer`의 첫 문단과 글자까지 같다 |
+| `shortages`, `unchecked`, `actions` | 물은 주제에 맞는 것만 고른 [학적 기록](#get-student-record)의 같은 항목. 답의 글에는 주소를 적지 않으므로 화면이 `actions`를 버튼으로 그린다 |
+| `basis` | 판정에 쓴 근거. 학적 기록의 `basis`와 같은 모양이다 |
+
+`citations`에는 답에 쓴 조문만 담는다. 졸업은 학칙 제64조와 학사운영 규정 제195조, 재수강은 제142조·제177조·제165조 ⑤처럼 주제마다 정해 두었고,
+색인에 없는 조문은 빼고 답한다. 가상 규정만 있는 서버에서는 빈 목록이다.
+
 AI 답변(설정 세 개가 모두 있을 때만 켜짐, [배포 안내](RENDER_DEPLOY.md#ai-답변-연결-선택))이 켜져 있고 근거 조문이 있으면 `answer`에 AI가 쓴 완성된 답을 담는다. 근거(`citations`)는 늘 검색 결과로 만들고 모델이 쓴 주소나 조 번호는 더하지 않는다. AI 답을 만들지 못하면 지금의 조문 원문 답을 담고 `notice` 문자열 필드(`"AI 답변을 만들지 못해 근거 조문만 보여 드려요"`)를 더한다. 그 밖의 응답에는 `notice`가 없다. AI가 꺼져 있으면 지금 답을 그대로 돌려준다. AI가 켜진 채팅은 핵심 낱말 하나 이상(끝 한 글자를 뗀 두 글자 이상 줄기 포함)으로 후보를 고른다. 줄별 검사와 조 번호 일치 규칙은 유지한다. 순위대로 최대 3개의 snippet 합계가 3000자를 넘으면 낮은 순위부터 빼고 재충원하지 않는다. 1위 단독 초과는 그 하나만 보낸다. 사진 질문은 엄격한 검사를 유지한다. 답을 기다리는 사이 브라우저가 연결을 끊으면 서버가 AI 요청을 취소하고 동시 호출 자리를 돌려준다. 끊김을 알 수 없는 연결은 AI의 전체 90초 제한이 상한이다.
 
 ### Response
@@ -85,9 +139,10 @@ AI 답변(설정 세 개가 모두 있을 때만 켜짐, [배포 안내](RENDER_
 
 | 필드 | 설명 |
 |---|---|
-| `citations` | **항상 포함.** 비어 있으면 `answered`는 반드시 `false` |
+| `citations` | **항상 포함.** 비어 있으면 `answered`는 반드시 `false`. `record`가 있는 답만 예외다. 근거가 규정이 아니라 학생의 기록이라 조문이 없어도 `true`다 |
 | `answered` | 근거 기반 답변 성공 여부 |
-| `personalized` | 학적 데이터를 실제로 사용했는지 |
+| `personalized` | 학적 데이터를 실제로 사용했는지. [내 기록으로 답하기](#내-기록으로-답하기)일 때만 `true` |
+| `record` | [내 기록으로 답하기](#내-기록으로-답하기)일 때만 있다. 그 밖의 응답에는 이 필드가 없다 |
 | `latency_ms` | 단계별 지연. 평가 지표 수집용 |
 
 ### 답변 불가 응답
@@ -116,7 +171,7 @@ AI 답변(설정 세 개가 모두 있을 때만 켜짐, [배포 안내](RENDER_
 
 | 이름 | `data` 모양 | 규칙 |
 |---|---|---|
-| `meta` | `{"answered":true,"citations":[…],"session_id":"…","personalized":false}` | 항상 첫 이벤트. `citations`는 `POST /chat`과 같은 모양. 보류면 `answered:false`와 빈 목록. 이어 묻는 질문을 고쳐 썼을 때만 `understood_question`을 더한다 |
+| `meta` | `{"answered":true,"citations":[…],"session_id":"…","personalized":false}` | 항상 첫 이벤트. `citations`는 `POST /chat`과 같은 모양. 보류면 `answered:false`와 빈 목록. 이어 묻는 질문을 고쳐 썼을 때만 `understood_question`을, 내 기록으로 답했을 때만 `record`를 더한다 |
 | `thinking` | `{"text":"…"}` | `mode:"deep"`에서만 보낸다. 모델이 쓴 생각 원문이라 영어일 수 있다 |
 | `answer` | `{"text":"…","replace":false}` | 이어 붙인다. `replace:true`면 그때까지 그린 답을 지우고 새로 쓴다 |
 | `notice` | `{"text":"AI 답변을 만들지 못해 근거 조문만 보여 드려요"}` | 대체 답일 때 한 번 |
@@ -129,6 +184,7 @@ AI 답변(설정 세 개가 모두 있을 때만 켜짐, [배포 안내](RENDER_
 | AI 꺼짐 보류 | `meta` → `answer`(보류 안내) → `done` |
 | AI 꺼짐, 연결 실패, 시간 초과, 200이 아닌 응답, 깨진 데이터, 빈 답, 자리 대기 만료 | `meta` → (`answer`…) → `answer`(조문 원문, 앞서 보낸 답이 있으면 `replace:true`) → `notice` → `done` |
 | 검색이 연결되지 않은 임시 응답 | `meta` → `answer`(지금 답) → `done` |
+| 내 기록으로 답하기 | `meta`(`personalized:true`, `record`) → `answer`(답 전체) → `done` |
 
 - `mode:"fast"`는 위쪽 서버에 `reasoning_effort:"none"`을 보내고, `"deep"`은 이 필드를 보내지 않는다. `fast`에서 생각 조각이 와도 버린다.
 - AI에는 시스템 지시, 근거 조문(규정명·조 번호·본문), 질문만 보낸다. 앞 질문은 이어 묻는 질문을 고쳐 쓰는 호출에만 싣고, 앞 답과 학적 정보는 어느 호출에도 보내지 않는다. 지시 내용은 [프롬프트 설계](PROMPTING.md#ai-답변-지시)에 있다.
@@ -185,7 +241,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 화면에서 고를 수 있는 가상 학생 목록을 읽는다. 전체 주소는 `/api/v1/demo-students`이다. 요청 본문은 받지 않는다. 조회 조건은 [화면 언어](#화면-언어-lang) `lang` 하나만 받는다(`label`·`scenario`가 그 언어로 온다).
 
-목록은 식당 앞 진열장의 음식 모형과 같다. 모형 여섯 개를 미리 만들어 두고 손님은 그중 하나를 가리키기만 한다. 실제 학생의 기록은 여기에 없다.
+목록은 식당 앞 진열장의 음식 모형과 같다. 모형 일곱 개를 미리 만들어 두고 손님은 그중 하나를 가리키기만 한다. 실제 학생의 기록은 여기에 없다.
 
 ```json
 {
@@ -195,7 +251,8 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
     { "id": "demo-d04", "label": "가상 학생 D04", "scenario": "비교과 점수 부족", "is_fictional": true },
     { "id": "demo-d05", "label": "가상 학생 D05", "scenario": "2학년 · 계획대로", "is_fictional": true },
     { "id": "demo-d06", "label": "가상 학생 D06", "scenario": "2학년 · 재수강 필요", "is_fictional": true },
-    { "id": "demo-d07", "label": "가상 학생 D07", "scenario": "2학년 · 필수 밀림", "is_fictional": true }
+    { "id": "demo-d07", "label": "가상 학생 D07", "scenario": "2학년 · 필수 밀림", "is_fictional": true },
+    { "id": "demo-d08", "label": "가상 학생 D08", "scenario": "2학년 · 학사경고", "is_fictional": true }
   ]
 }
 ```
@@ -208,7 +265,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `is_fictional` | 항상 `true` |
 
 - 배열 순서는 위 예시로 고정한다.
-- `demo-d05`·`demo-d06`·`demo-d07`은 과목별 이수 내역이 있는 2025학년도 입학 가상 학생이다(2026-12-22). 졸업 체크 응답에 과목별 진단(`courses`)이 함께 온다.
+- `demo-d05`~`demo-d08`은 과목별 이수 내역이 있는 2025학년도 입학 가상 학생이다(D05~D07은 2026-12-22, 학사경고 상태인 D08은 2026-12-28). 졸업 체크 응답에 과목별 진단(`courses`)이 함께 온다.
 - 앞의 세 명(`demo-d02`~`demo-d04`)은 같은 졸업 기준을 쓰고 이수 내역만 다르다. `demo-d03`·`demo-d04`는 [졸업 체크 기준표](GRADUATION_RULES.md)의 회귀 검증 사례 D03·D04와 이름만 비슷한 다른 기록이다.
 - 서버는 누가 어느 학생을 골랐는지 저장하지 않는다. 브라우저에 남기는 작은 기록(쿠키)도 내려보내지 않는다.
 - 이 주소는 읽기 전용이다. 데이터를 보내는 요청(POST)은 `405`다.
@@ -217,12 +274,12 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ## POST /demo-login
 
-학번과 비밀번호를 시연 계정 여섯 개와 견주고, 맞으면 가상 학생 한 명을 돌려준다. 전체 주소는 `/api/v1/demo-login`이다.
+학번과 비밀번호를 시연 계정 일곱 개와 견주고, 맞으면 가상 학생 한 명을 돌려준다. 전체 주소는 `/api/v1/demo-login`이다.
 
-전시장 입구의 방명록 책상과 같다. 미리 만들어 둔 이름표 여섯 장 중 하나와 글자가 똑같을 때만 그 이름표를 내준다. 누가 받아 갔는지는 적어 두지 않는다.
+전시장 입구의 방명록 책상과 같다. 미리 만들어 둔 이름표 일곱 장 중 하나와 글자가 똑같을 때만 그 이름표를 내준다. 누가 받아 갔는지는 적어 두지 않는다.
 
 - 학교 인증과 연결하지 않는다. 비밀번호는 화면이 채워 주는 공개 값이다.
-- 서버는 로그인 상태를 기억하는 값(세션·토큰·쿠키)을 만들지 않는다. 화면이 응답의 `student.id`를 받아 [졸업 체크 주소](#get-graduation-demo)의 `student_id`에 넣는다.
+- 서버는 로그인 상태를 기억하는 값(세션·토큰·쿠키)을 만들지 않는다. 화면이 응답의 `student.id`를 받아 [졸업 체크](#get-graduation-demo)·[학적 기록](#get-student-record) 주소와 [질문](#post-chat) 본문의 `student_id`에 넣는다.
 - 값은 요청 본문에만 싣는다. 주소 뒤에 붙인 값은 [화면 언어](#화면-언어-lang) `lang` 말고는 읽지 않는다. `lang`은 돌려줄 학생의 `label`·`scenario` 언어만 바꾸고, `401` 문구는 어느 언어에서나 같다.
 
 ### Request
@@ -244,10 +301,11 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `20990005` | `demo-d05-pass` | `demo-d05` | 2학년 · 계획대로 |
 | `20990006` | `demo-d06-pass` | `demo-d06` | 2학년 · 재수강 필요 |
 | `20990007` | `demo-d07-pass` | `demo-d07` | 2학년 · 필수 밀림 |
+| `20990008` | `demo-d08-pass` | `demo-d08` | 2학년 · 학사경고 |
 
 시연 학번은 실제 학번처럼 2로 시작하는 여덟 자리다. 실제 학생과 겹치지 않게 입학연도가 없는 2099를 쓴다.
 
-실제 학번이 서버로 나가지 않게 화면과 서버가 함께 막는다. 화면은 입력한 학번이 위 여섯 개 중 하나일 때만 요청을 보내고, 아니면 보내지 않은 채 `401`과 같은 문구를 보인다. 서버는 받은 학번과 비밀번호를 기록하거나 저장하지 않는다.
+실제 학번이 서버로 나가지 않게 화면과 서버가 함께 막는다. 화면은 입력한 학번이 위 일곱 개 중 하나일 때만 요청을 보내고, 아니면 보내지 않은 채 `401`과 같은 문구를 보인다. 서버는 받은 학번과 비밀번호를 기록하거나 저장하지 않는다.
 
 ### Response
 
@@ -277,7 +335,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 ## GET /graduation-demo
 
 가상 학생의 컴퓨터공학전공 졸업 체크 결과를 읽는다. 요청 본문은 받지 않는다. `demo-d02`~`demo-d04`는 2023학년도 입학 기준의 학점 합계 판정이고,
-`demo-d05`~`demo-d07`은 2025학년도 이후 입학 기준의 과목별 진단이다(아래 「과목별 진단」).
+`demo-d05`~`demo-d08`은 2025학년도 이후 입학 기준의 과목별 진단이다(아래 「과목별 진단」).
 전체 주소는 `/api/v1/graduation-demo?student_id=demo-d03`처럼 쓴다. [졸업 체크 기준표](GRADUATION_RULES.md)
 
 | `student_id` | 응답 |
@@ -294,6 +352,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `demo-d05` | 네 학기 70학점, 평점평균 3.74. 편성 학기가 지난 필수 과목을 모두 이수 |
 | `demo-d06` | 네 학기 64학점, 평점평균 2.40. 자료구조가 F로 남아 재수강 필요 1과목. 확률및통계는 재수강으로 F가 취소됨 |
 | `demo-d07` | 네 학기 67학점, 평점평균 3.74. 편성 학기가 지났는데 듣지 않은 필수 과목 5개 |
+| `demo-d08` | 네 학기 58학점, 평점평균 1.87. 자료구조와 인공지능이 F로 남아 재수강 필요 2과목. 선형대수학은 재수강으로 F가 취소됨. 학사경고는 [학적 기록](#get-student-record)에만 나온다 |
 
 기준이 확인되지 않은 전공필수 과목(`required_courses`)은 `demo-d02`~`demo-d04` 세 명 모두 `needs_check`다. 이 주소도 쿠키를 내려보내지 않는다.
 
@@ -310,7 +369,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ### 과목별 진단
 
-`demo-d05`~`demo-d07`의 응답은 `items`의 구성이 다르고 `courses`가 함께 온다. 나머지 학생의 `courses`는 `null`이다.
+`demo-d05`~`demo-d08`의 응답은 `items`의 구성이 다르고 `courses`가 함께 온다. 나머지 학생의 `courses`는 `null`이다.
 기준은 「2026학년도 교육과정 운영기준 및 편성표」의 컴퓨터공학전공 장 가운데 2025학년도 이후 입학자에게 적용하는 부분이다([졸업 체크 기준표](GRADUATION_RULES.md)의 「과목별 진단 기준」).
 
 - `items`는 `total_credits`(학점), `course_requirements`(필수 과목), `major_paths`(전공 이수요건), `other`(그 밖의 요건) 순서다.
@@ -366,6 +425,89 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `login_required` | 신청에 BISKIT 로그인이 필요하면 `true` |
 
 신청 대상이 다르거나 모집 기간 밖인 프로그램은 제외한다. 접수 상태와 정원은 공식 페이지에서 확인한다.
+
+---
+
+## GET /student-record
+
+로그인한 가상 학생의 학적 기록을 읽는다. 전체 주소는 `/api/v1/student-record?student_id=demo-d08`처럼 쓴다. 요청 본문은 받지 않는다.
+
+가계부와 같다. 학기별 성적을 더해 합계를 내고, 졸업 요건과 견주어 모자란 곳과 채우는 법을 적는다. 성적·비교과 점수는 모두 꾸민 값이고 실제 학생의 기록이 아니다.
+숫자는 모두 서버의 코드가 세며, 같은 학생의 [졸업 체크](#get-graduation-demo)와 어긋나지 않는다. 기준은 [졸업 체크 기준표](GRADUATION_RULES.md)에 있다.
+
+| 요청 | 응답 |
+|---|---|
+| `student_id`가 목록에 있는 값 | `200`과 아래 본문 |
+| 목록에 없는 값 (빈 값, 대소문자가 다른 값 포함) | `404`와 `{"detail": "가상 학생을 찾을 수 없습니다."}` |
+| `student_id` 생략 | `400`과 아래 [에러](#에러) 구역의 고정 문구. 졸업 체크와 달리 기본 학생이 없다 |
+
+`student_id` 말고 [화면 언어](#화면-언어-lang) `lang`도 받는다. `200`과 `404`에 `Cache-Control: no-store`를 붙이고, 쿠키는 내려보내지 않는다.
+
+```json
+{
+  "profile": { "id": "demo-d08", "label": "가상 학생 D08", "scenario": "2학년 · 학사경고", "department": "컴퓨터공학전공", "admission_year": 2025, "admission_type": "일반 신입학", "track": "주전공 단일", "standing": "2학년 2학기까지 이수", "next_term": "2027학년도 1학기", "is_fictional": true },
+  "headline": "졸업까지 6가지가 부족합니다: 총학점 72학점, 전공 44학점, 전공필수 5과목, 교양 7학점, 비교과 마일리지 880점, 평점평균 0.13.",
+  "summary": { "earned_credits": 58, "required_credits": 130, "gpa": "1.87", "required_gpa": "2.00", "gpa_scale": "4.50" },
+  "axes": [
+    { "key": "total_credits", "label": "총학점", "earned": 58, "required": 130, "unit": "학점", "required_text": "130학점", "progress_text": "58/130학점", "ratio": 0.446, "short": true }
+  ],
+  "shortages": [
+    {
+      "key": "major_required", "label": "전공필수", "progress_text": "5/10과목", "missing_text": "5과목",
+      "how": "남은 필수 과목은 …입니다. 다음 학기(2027학년도 1학기)에는 자료구조(GA3006), 운영체제(GA3020)부터 신청하세요. …",
+      "parts": [],
+      "courses": [{ "code": "GA3006", "name": "자료구조", "credits": 3, "planned": "2학년 1학기", "status": "retake", "next_term": true }],
+      "action": "department_notices"
+    }
+  ],
+  "met": [],
+  "unchecked": [{ "key": "thesis", "label": "졸업논문", "reason": "이 기록에 결과가 없습니다. 학과에 확인하세요." }],
+  "warning": {
+    "status": "current", "headline": "지금 학사경고 상태입니다. 통산 2회, 연속 2회입니다.", "total": 2, "consecutive": 2,
+    "terms": [{ "id": "2026-1", "label": "2026학년도 1학기", "gpa": "1.50" }, { "id": "2026-2", "label": "2026학년도 2학기", "gpa": "1.50" }],
+    "threshold": "1.75", "dismissal_total": 4, "credit_cap": 15,
+    "steps": ["성적 확정일부터 수강신청 전날까지 학생상담센터(학생회관 202호)나 교수학습개발센터에서 한 번 이상 상담받아야 합니다."],
+    "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제41조, 제57조", "source_url": "https://…", "checked_on": "2026-12-28" }]
+  },
+  "terms": [
+    {
+      "id": "2026-2", "label": "2026학년도 2학기", "credits_taken": 15, "credits_earned": 12, "gpa": "1.50", "warned": true,
+      "courses": [{ "code": "LA0513", "name": "선형대수학", "kind": "general_foundation", "kind_label": "학문기초", "credits": 3, "grade": "C0", "retake": true, "replaced": false }]
+    }
+  ],
+  "actions": [{ "key": "counseling_center", "label": "학생상담센터 열기", "url": "https://consult.kumoh.ac.kr/" }],
+  "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제53조, 제56조, 제64조", "source_url": "https://…", "checked_on": "2026-12-28" }]
+}
+```
+
+위 예시는 목록마다 한두 개만 보인 것이다.
+
+| 필드 | 값 |
+|---|---|
+| `profile` | 학생 목록의 이름표와 소속. `standing`은 마친 학기, `next_term`은 다음 정규학기 |
+| `headline` | 모자란 요건과 양을 한 문장으로. 모자란 것이 없으면 「확인한 졸업 요건을 모두 채웠습니다.」 |
+| `summary` | 인정 학점과 전체 평점평균. 평점평균은 소수 둘째 자리 문자열이다 |
+| `axes` | 육각형 그래프의 축. 늘 여섯 개이고 순서가 고정이다 |
+| `shortages` | 모자란 요건. `axes`의 순서를 따르고 졸업논문(`thesis`)이 맨 뒤다 |
+| `met` | 채운 요건의 이름 |
+| `unchecked` | 기록이나 기준을 확인하지 못해 판정하지 않은 요건과 까닭. 채웠다고도 모자라다고도 하지 않는다 |
+| `warning` | 학사경고 |
+| `terms` | 학기별 성적. 오래된 학기부터 |
+| `actions` | 바로 갈 곳. 모자란 요건의 `action`을 겹치지 않게 모으고, 지금 학사경고 상태면 `counseling_center`를 더한다 |
+| `basis` | 판정에 쓴 근거. 졸업 체크의 `basis`와 같은 모양이다 |
+
+축의 열쇠는 입학연도에 따라 다르다. `demo-d02`~`demo-d04`는 `total_credits`, `major`, `general`, `career`, `extracurricular`, `gpa`이고,
+`demo-d05`~`demo-d08`은 `career` 자리 대신 `major` 뒤에 `major_required`가 있다. 2023학년도 입학자의 전공필수 전체 목록은 확인하지 못했고, 2025학년도 입학자의 진로상담은 기록이 없기 때문이다.
+
+- `earned`·`required`는 숫자이고, 화면에는 `progress_text`(`58/130학점`)나 `required_text`(`130학점`)를 그대로 보인다. `unit`은 평점평균에서 빈 글이다.
+- `ratio`는 0부터 1까지의 값이다. 필요한 값을 넘겨도 1이고, 소수 셋째 자리까지만 남기고 버리므로 `short`가 `true`인 축은 1이 되지 않는다.
+- `shortages`의 `how`는 무엇으로 채우는지 적은 글, `parts`는 영역마다의 진행, `courses`는 남은 필수 과목, `action`은 `actions`의 `key`이거나 `null`이다. 졸업논문은 양이 없어 `progress_text`와 `missing_text`가 `null`이다.
+- `courses`의 `status`는 [과목별 진단](#과목별-진단)의 `retake`·`behind`·`upcoming`과, 전공필수 목록을 확인하지 못한 입학연도의 `open`이다. `next_term`은 다음 학기에 바로 신청할 수 있는지다(열리는 학기, 편성 학년, 선수과목을 본다).
+- `kind`는 `major_required`, `major_elective`, `general_required`, `msc`, `general_basic`, `general_foundation`, `general_elective`, `free_elective` 중 하나다. 골라 듣는 교양선택·일반선택은 과목 목록이 없어 `code`가 `null`이고 이름 자리에 구분을 적는다.
+- `credits_taken`은 그 학기에 신청한 학점, `credits_earned`는 F와 재수강으로 취소된 과목을 뺀 학점이다. `credits_earned`를 모두 더하면 `summary.earned_credits`와 같다.
+- `retake`는 앞에 들은 과목을 다시 들은 기록, `replaced`는 재수강으로 취소된 성적이다. 취소된 성적은 전체 평점평균에서 빠지고 그 학기의 `gpa`에는 남는다.
+- `warning.status`는 `current`(마지막 학기에 받음), `past`(예전에 받음), `none` 중 하나다. `total`은 통산, `consecutive`는 마지막 학기까지 이어진 횟수다. `threshold`보다 낮은 학기가 `warned`다. `credit_cap`은 다음 학기 수강신청이 제한될 수 있을 때만 숫자이고, `steps`는 해야 할 일과 알아 둘 일이다.
+- `actions`의 `key`는 `biskit`, `department_notices`, `counseling_center` 중 하나다. 주소는 [공식 출처 목록](OFFICIAL_SOURCES.md)에 있는 것만 쓴다.
 
 ---
 
@@ -630,7 +772,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ## 화면 언어 (lang)
 
-화면 언어 설정(#116)에 맞춰 서버가 쓴 글을 영어나 중국어로 받는다. 아래 일곱 주소가 조회 조건 `lang`을 받는다.
+화면 언어 설정(#116)에 맞춰 서버가 쓴 글을 영어나 중국어로 받는다. 아래 여덟 주소가 조회 조건 `lang`을 받는다.
 응답의 모양(필드 이름·순서·`null` 자리)과 `id`·숫자·상태 값·주소·날짜는 언어와 상관없이 같고, 한국어 글이 있던 자리의 글만 바뀐다.
 
 | `lang` | 응답 |
@@ -645,6 +787,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `GET /demo-students` | `label`(예: `Fictional student D02`, `虚拟学生 D02`), `scenario` |
 | `POST /demo-login` | 돌려주는 `student`의 `label`, `scenario`. 주소에 붙인 `lang`만 읽는다 |
 | `GET /graduation-demo` | `profile`의 글, 행의 `label`·`current`·`required`·`shortfall`·`reason`, 근거의 `applied_rule`·`source_title`, 과목별 진단의 과목 이름·학기·묶음·요건 이름. 단위는 credits/学分, courses/门课, pts/分로 적는다 |
+| `GET /student-record` | `profile`의 글, `headline`·`how`·`reason`·`steps` 같은 문장, `label`·`kind_label`·`unit`과 `_text`로 끝나는 글, 과목 이름, 학기, 근거의 `applied_rule`·`source_title` |
 | `GET /academic-calendar/{year}/{term}` | `audience`, 출처 `title` |
 | `GET /campus-guide` | 장소의 `name`·`purpose`·`location`·`hours` 같은 글, 출처 `title` |
 | `GET /campus-map` | 위와 같고, 핀의 `building`도 바뀐다 |

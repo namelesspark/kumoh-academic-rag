@@ -1,0 +1,250 @@
+"""학적 기록과, 그 기록으로 만드는 채팅 답에 쓰는 글을 한곳에 모은 표.
+
+한국어 원문이 열쇠이고 영어·중국어는 모두 팀이 옮긴 글이다. 언어를 더할 때는 이 파일의 두 표만 채우면 된다.
+중괄호 자리(`{courses}` 같은 것)는 `say`가 채운다. 세 언어의 자리 이름은 같아야 한다(api/tests/test_student_record.py가 견준다).
+
+한국어 문장은 받침에 따라 바뀌는 조사를 과목 이름 바로 뒤에 두지 않는다. 학점·과목·학기처럼 끝 글자가 정해진 단위 뒤에만 둔다.
+"""
+
+from collections.abc import Iterable
+
+from app.services.graduation_rules import WORDS as GRADUATION_WORDS
+from app.services.localize import Lang, Phrasebook
+
+
+# 이름표: 축·요건·과목 구분·버튼.
+LABELS = Phrasebook({
+    **GRADUATION_WORDS.entries(),
+    "교양": ("General education", "通识"),
+    "교양·MSC": ("General education & MSC", "通识·MSC"),
+    "취업진로": ("Career guidance", "就业指导"),
+    "평점평균": ("GPA", "平均绩点"),
+    "비교과 마일리지": ("Extracurricular mileage", "非学科里程"),
+    "총 전공": ("Major credits in total", "专业总学分"),
+    "전공선택": ("Elective major", "专业选修"),
+    "교양선택": ("General education elective", "通识选修"),
+    "MSC": ("MSC", "MSC"),
+    "일반선택": ("Free elective", "自由选修"),
+    "졸업논문": ("Graduation thesis", "毕业论文"),
+    "취업진로교육·진로상담": ("Career education and counseling", "就业教育与职业咨询"),
+    "사회봉사1": ("Community Service 1", "社会服务1"),
+    "학사경고": ("Academic warning", "学业警告"),
+    "필수 교양": ("Required general education", "必修通识课"),
+    "BISKIT에서 비교과 찾기": ("Find activities on BISKIT", "在BISKIT查找非学科活动"),
+    "컴퓨터공학전공 공지 보기": ("See Computer Engineering notices", "查看计算机工程专业公告"),
+    "학생상담센터 열기": ("Open the Student Counseling Center", "打开学生咨询中心"),
+    # 근거 이름. 학교 문서를 가리키는 짧은 이름이라 팀이 옮겼다. 조 번호는 student_record.py가 뒤에 붙인다.
+    "국립금오공과대학교 학칙": (
+        "Kumoh National Institute of Technology, Academic Regulations", "国立金乌工科大学 学则",
+    ),
+    "국립금오공과대학교 학사운영 규정": (
+        "Kumoh National Institute of Technology, Academic Affairs Regulations", "国立金乌工科大学 学务运营规定",
+    ),
+    "학사 공통 기준": ("Rules for all undergraduates", "本科通用标准"),
+    "2025학년도 이후 입학자 기준": ("Rules for students admitted in 2025 or later", "2025学年及以后入学者标准"),
+})
+
+# 문장. 열쇠의 {자리}는 say가 채운다.
+SENTENCES = Phrasebook({
+    # --- 짧은 꼴 ---
+    "{label}: {text}": ("{label}: {text}", "{label}：{text}"),
+    "제{number}조": ("Article {number}", "第{number}条"),
+    "제{number}조의{branch}": ("Article {number}-{branch}", "第{number}条之{branch}"),
+    "{year}학년": ("year {year}", "{year}年级"),
+    "{progress}, {missing} 부족": ("{progress}, {missing} short", "{progress}，还差{missing}"),
+    "{label} {missing}": ("{label} ({missing})", "{label}（差{missing}）"),
+    "{label} {progress}": ("{label} {progress}", "{label} {progress}"),
+    "{term} {gpa}": ("{term} ({gpa})", "{term}（{gpa}）"),
+    "{course}, {term}": ("{course}, {term}", "{course}，{term}"),
+    # --- 졸업 요건 전체 ---
+    "확인한 졸업 요건을 모두 채웠습니다.": ("All the graduation requirements checked here are met.", "此处核对的毕业要求已全部满足。"),
+    "졸업까지 {count}가지가 부족합니다: {list}.": (
+        "Still short for graduation ({count}): {list}.", "距离毕业还有{count}项不足：{list}。",
+    ),
+    "이미 채운 요건: {list}.": ("Already met: {list}.", "已满足：{list}。"),
+    "이 기록만으로 판정하지 않은 요건: {list}. 학과에 확인하세요.": (
+        "Not checked from this record: {list}. Please ask your department.", "仅凭本记录无法判定：{list}。请向院系确认。",
+    ),
+    "학점 말고도 남은 요건: {list}.": ("Besides credits, still short: {list}.", "除学分外仍不足：{list}。"),
+    # --- 학점 ---
+    "졸업까지 {missing}이 남았습니다({progress}).": (
+        "You have {missing} left to graduate ({progress}).", "距离毕业还差{missing}（{progress}）。",
+    ),
+    "졸업에 필요한 {required}을 모두 채웠습니다.": (
+        "You have earned all {required} needed to graduate.", "已修满毕业所需的{required}。",
+    ),
+    "{missing} 남았습니다({progress}).": ("{missing} left ({progress}).", "还差{missing}（{progress}）。"),
+    "모두 채웠습니다({progress}).": ("Done ({progress}).", "已全部完成（{progress}）。"),
+    "{label} 학점은 {missing} 남았습니다({progress}).": (
+        "{label}: {missing} left ({progress}).", "{label}学分还差{missing}（{progress}）。",
+    ),
+    "{label} 학점은 모두 채웠습니다({progress}).": ("{label}: done ({progress}).", "{label}学分已修满（{progress}）。"),
+    "이 가운데 {parts}은 영역이 정해져 있고, 나머지 {rest}은 일반선택 등 어떤 과목으로 채워도 됩니다.": (
+        "Set by area: {parts}. The other {rest} can be any courses.",
+        "其中{parts}须在指定领域修读，其余{rest}可自由选修。",
+    ),
+    "정규학기에 최대 {limit}씩 들으면 적어도 {semesters}가 더 필요합니다.": (
+        "At up to {limit} per regular semester, this takes at least {semesters}.",
+        "正规学期每学期最多修{limit}，至少还需要{semesters}。",
+    ),
+    "학사경고로 다음 학기가 {cap}으로 제한되면 적어도 {semesters}가 더 필요합니다.": (
+        "If the academic warning limits next semester to {cap}, this takes at least {semesters}.",
+        "如果因学业警告下学期限修{cap}，至少还需要{semesters}。",
+    ),
+    # --- 전공 ---
+    "총 전공 {total}을 채우거나 심화전공 하나를 채우면 됩니다. 어느 쪽이든 기본전공 {basic}이 함께 필요합니다.": (
+        "Earn {total} of major courses in total, or finish one advanced major. Either way you also need {basic} of the core major.",
+        "修满专业总学分{total}，或完成一个深化专业即可。无论哪种方式都须同时修满基本专业{basic}。",
+    ),
+    "아직 듣지 않은 전공 과목 가운데 {courses}부터 확인하세요. 2026학년도 편성표에 전공필수로 표시된 과목입니다.": (
+        "Among the major courses you have not taken, check {courses} first. The 2026 course table marks them as required major courses.",
+        "在尚未修读的专业课中，请先确认{courses}。2026学年编排表将其标为专业必修。",
+    ),
+    # --- 필수 과목 ---
+    "남은 필수 과목은 {courses}입니다.": ("Required courses left: {courses}.", "剩余必修课：{courses}。"),
+    "전공필수는 {missing}이 남았습니다({progress}).": (
+        "Required major: {missing} left ({progress}).", "专业必修还剩{missing}（{progress}）。",
+    ),
+    "전공필수 {required}을 모두 이수했습니다.": ("Required major: all {required} completed.", "专业必修{required}已全部修完。"),
+    "다음 학기({term})에는 {courses}부터 신청하세요.": (
+        "Next semester ({term}), register for {courses} first.", "下学期（{term}）请先选{courses}。",
+    ),
+    "듣지 않았거나 F를 받은 필수 과목은 수강신청에서 먼저 신청해야 합니다.": (
+        "Required courses you have missed or failed must be registered first.", "未修或不及格的必修课须优先选课。",
+    ),
+    "재수강": ("Retake", "需重修"),
+    "편성 학기가 지난 과목": ("Past their planned semester", "已过编排学期"),
+    "앞으로 들을 과목": ("Coming up", "之后修读"),
+    "다음 학기({term})에 바로 신청할 수 있는 남은 필수 과목이 없습니다.": (
+        "None of your remaining required courses can be taken next semester ({term}).", "剩余必修课中没有下学期（{term}）可以直接选的课程。",
+    ),
+    "다시 들어야 하는 필수 과목은 {courses}입니다.": ("Required courses to retake: {courses}.", "需要重修的必修课：{courses}。"),
+    "다시 들어야 하는 필수 과목은 없습니다.": ("You have no required course to retake.", "没有需要重修的必修课。"),
+    "C+ 이하인 과목은 다음과 같습니다.": ("Your courses graded C+ or lower:", "成绩为C+及以下的课程如下："),
+    "F를 받았던 과목은 모두 다시 이수했습니다: {courses}.": (
+        "You have already retaken and passed every course you failed: {courses}.", "曾不及格的课程均已重修通过：{courses}。",
+    ),
+    "재수강은 종전 성적이 C+ 이하인 과목만 할 수 있고, 성적은 A0까지 받을 수 있습니다.": (
+        "Only courses graded C+ or lower can be retaken, and a retaken course is graded A0 at most.",
+        "只有原成绩为C+及以下的课程可以重修，重修成绩最高为A0。",
+    ),
+    # --- 교양 ---
+    "교양선택은 {credits}을 더 고르면 됩니다.": (
+        "Take another {credits} of general education electives.", "通识选修还需选{credits}。",
+    ),
+    # --- 취업진로 ---
+    "{years} 진로상담 기록이 없습니다.": ("There is no career counseling record for {years}.", "没有{years}的职业咨询记录。"),
+    "취업진로교육 기록이 없는 학기: {terms}.": ("Semesters without career education: {terms}.", "没有就业教育记录的学期：{terms}。"),
+    "신청 방법은 학과에 확인하세요.": ("Ask your department how to apply.", "申请方法请向院系确认。"),
+    # --- 비교과 ---
+    "비교과 마일리지가 {missing} 부족합니다({progress}).": (
+        "You are {missing} short of the extracurricular mileage ({progress}).", "非学科里程还差{missing}（{progress}）。",
+    ),
+    "비교과 마일리지 {required}을 모두 채웠습니다.": (
+        "You have met the extracurricular mileage of {required}.", "非学科里程{required}已满足。",
+    ),
+    "2024학년도까지 입학한 학생의 기준은 2025년 3월 1일에 남아 있던 {semesters}에 학기마다 {points}입니다.": (
+        "For students admitted by 2024, the requirement is {points} for each of the {semesters} left on March 1, 2025.",
+        "2024学年及以前入学者的标准为：以2025年3月1日剩余的{semesters}计，每学期{points}。",
+    ),
+    "BISKIT에서 비교과 프로그램을 이수하거나 자기주도활동을 인정받아 채웁니다.": (
+        "Complete programs on BISKIT or have self-directed activities approved.", "可在BISKIT完成非学科项目，或申请认定自主活动。",
+    ),
+    "남은 {semesters} 동안 학기마다 {points}씩 모으면 됩니다.": (
+        "That is {points} each semester over the {semesters} left.", "在剩余{semesters}内，每学期需积累{points}。",
+    ),
+    "비교과 기준을 채우지 못하면 졸업이 아니라 수료로 처리됩니다.": (
+        "Without it, you receive a certificate of completion instead of graduating.", "未达到非学科标准时按结业处理，不能毕业。",
+    ),
+    # --- 평점평균 ---
+    "전체 평점평균은 {gpa}입니다({scale} 만점).": (
+        "Your cumulative GPA is {gpa} (out of {scale}).", "总平均绩点为{gpa}（满分{scale}）。",
+    ),
+    "졸업 기준({required} 이상)을 채웠습니다.": ("That meets the graduation minimum of {required}.", "已达到毕业标准（不低于{required}）。"),
+    "졸업 기준 {required}보다 {missing} 낮습니다.": (
+        "That is {missing} below the graduation minimum of {required}.", "比毕业标准{required}低{missing}。",
+    ),
+    "졸업하려면 전 학년 평점평균이 {required} 이상이어야 합니다.": (
+        "You need a cumulative GPA of at least {required} to graduate.", "毕业要求总平均绩点不低于{required}。",
+    ),
+    "F를 받은 {courses}에서 {grade}를 받으면 전체 평점평균이 {after}까지 오릅니다(다른 성적이 그대로일 때).": (
+        "If you retake {courses} and earn {grade}, your cumulative GPA rises to {after} (other grades unchanged).",
+        "重修{courses}并取得{grade}，总平均绩点可升至{after}（其他成绩不变时）。",
+    ),
+    "F로 남은 과목: {courses}.": ("Courses left at F: {courses}.", "仍为F的课程：{courses}。"),
+    "재수강하면 종전 성적을 취소할 수 있습니다.": ("When you retake a course, its old grade can be cancelled.", "重修后可以取消原成绩。"),
+    "{value} ({credits})": ("{value} ({credits})", "{value}（{credits}）"),
+    "{value} ({credits}) · 학사경고": ("{value} ({credits}) · academic warning", "{value}（{credits}）· 学业警告"),
+    "{value} ({credits}) · 재수강": ("{value} ({credits}) · retake", "{value}（{credits}）· 重修"),
+    "{value} ({credits}) · 재수강으로 취소됨": ("{value} ({credits}) · replaced by a retake", "{value}（{credits}）· 已因重修取消"),
+    "{term} 평점평균은 {gpa}입니다.": ("{term}: your GPA is {gpa}.", "{term}的平均绩点为{gpa}。"),
+    "기준 {threshold}보다 낮아 학사경고를 받은 학기입니다.": (
+        "That is below {threshold}, so you received an academic warning.", "低于标准{threshold}，该学期受到学业警告。",
+    ),
+    "{term}에 들은 과목이 이 기록에 없습니다.": ("{term}: no courses in this record.", "本记录中没有{term}的课程。"),
+    "{course} 성적은 {grade}입니다({term}).": ("Your grade for {course} is {grade} ({term}).", "{course}的成绩为{grade}（{term}）。"),
+    # --- 졸업논문 ---
+    "졸업논문이나 졸업과제에 합격해야 합니다. 심사 일정은 학과 공지에서 확인하세요.": (
+        "You must pass a graduation thesis or project. Check the department notices for the review schedule.",
+        "须通过毕业论文或毕业设计。审查日程请查看院系公告。",
+    ),
+    # --- 학사경고 ---
+    "지금 학사경고 상태입니다. 통산 {total}회, 연속 {streak}회입니다.": (
+        "You are on academic warning now (total {total}, in a row {streak}).", "目前处于学业警告状态：累计{total}次，连续{streak}次。",
+    ),
+    "지금은 학사경고 상태가 아닙니다. 앞서 통산 {total}회 받았습니다.": (
+        "You are not on academic warning now, but you have {total} on record.", "目前不处于学业警告状态，此前累计{total}次。",
+    ),
+    "학사경고를 받은 학기가 없습니다.": ("You have no academic warning on record.", "没有学业警告记录。"),
+    "받은 학기: {terms}. 한 학기 평점평균이 {threshold} 미만이면 받습니다.": (
+        "Given for: {terms}. A semester GPA below {threshold} brings a warning.", "所在学期：{terms}。单学期平均绩点低于{threshold}即受警告。",
+    ),
+    "학기별 평점평균이 모두 기준 {threshold} 이상입니다. 가장 낮은 학기는 {term}, {gpa}입니다.": (
+        "Every semester GPA is at or above {threshold}. The lowest is {gpa} ({term}).",
+        "各学期平均绩点均不低于{threshold}，最低的是{term}，为{gpa}。",
+    ),
+    "학사경고가 연속 {streak}회라서 다음 학기({term}) 수강신청이 최대 {cap}으로 제한될 수 있습니다.": (
+        "With {streak} academic warnings in a row, registration for next semester ({term}) can be limited to {cap}.",
+        "因连续{streak}次学业警告，下学期（{term}）选课可能被限制为最多{cap}。",
+    ),
+    "학사경고를 {left}회 더 받으면 통산 {limit}회가 되어 제적됩니다.": (
+        "At {limit} warnings in total you are dismissed, {left} more than now.", "再受{left}次学业警告，累计达到{limit}次将被除籍。",
+    ),
+    "한 학기 평점평균이 {threshold} 이상이면 학사경고가 늘지 않습니다.": (
+        "A semester GPA of {threshold} or higher adds no new warning.", "单学期平均绩点达到{threshold}及以上，就不会再增加学业警告。",
+    ),
+    "성적 확정일부터 수강신청 전날까지 학생상담센터(학생회관 202호)나 교수학습개발센터에서 한 번 이상 상담받아야 합니다.": (
+        "Between the day grades are finalized and the day before course registration, you must attend at least one session at the "
+        "Student Counseling Center (Student Union, Room 202) or the Center for Teaching and Learning.",
+        "自成绩确定之日起至选课前一天，须在学生咨询中心（学生会馆202室）或教学学习开发中心接受至少一次咨询。",
+    ),
+    "재수강으로 성적을 올려도 이미 받은 학사경고는 취소되지 않습니다.": (
+        "Raising your grades by retaking courses does not cancel a warning already given.", "重修提高成绩后，已受的学业警告也不会取消。",
+    ),
+    # --- 판정하지 않은 요건 ---
+    "2023학년도 입학자의 전공필수 전체 목록을 확인하지 못해 판정하지 않았습니다. 학과에 확인하세요.": (
+        "Not checked, because the full list of required major courses for 2023 entrants has not been confirmed. Ask your department.",
+        "因尚未确认2023学年入学者的专业必修完整清单，未作判定。请向院系确认。",
+    ),
+    "학사운영 규정 제195조에 있지만 2023학년도 입학자에게 적용되는지 확인하지 못했습니다. 학과에 확인하세요.": (
+        "It is listed in Article 195 of the Academic Affairs Regulations, but whether it applies to 2023 entrants has not been confirmed. "
+        "Ask your department.",
+        "学务运营规定第195条列有此项，但尚未确认是否适用于2023学年入学者。请向院系确认。",
+    ),
+    "이 기록에 결과가 없습니다. 학과에 확인하세요.": ("This record has no result for it. Ask your department.", "本记录中没有相关结果。请向院系确认。"),
+})
+
+
+def say(template: str, lang: Lang, **slots: object) -> str:
+    """문장 하나를 화면 언어로 고른 뒤 자리를 채운다."""
+    return SENTENCES(template, lang).format(**slots)
+
+
+def listed(items: Iterable[str], lang: Lang) -> str:
+    """여러 개를 한 줄로 잇는다. 중국어는 모점(、)을 쓴다."""
+    return ("、" if lang == "zh" else ", ").join(items)
+
+
+def sentences(parts: Iterable[str | None], lang: Lang) -> str:
+    """문장을 잇는다. 없는 문장(None)은 빼고, 중국어는 띄우지 않는다."""
+    return ("" if lang == "zh" else " ").join(part for part in parts if part)

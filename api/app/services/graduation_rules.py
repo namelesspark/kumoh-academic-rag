@@ -253,7 +253,7 @@ def _summarize(details: list[GraduationDetail], lang: Lang = "ko") -> dict:
     return dict(status="met")
 
 
-def _basis_in(basis: GraduationBasis, lang: Lang) -> GraduationBasis:
+def basis_in(basis: GraduationBasis, lang: Lang) -> GraduationBasis:
     """근거 한 줄의 적용 기준과 출처 이름을 화면 언어로 옮긴다. 주소와 확인일은 그대로다."""
     if lang == "ko":
         return basis
@@ -280,7 +280,7 @@ def evaluate_graduation(
         details = [
             GraduationDetail(
                 id=key, label=WORDS(detail_label, lang),
-                basis=_basis_in(rules.basis[key], lang) if key in rules.basis else basis,
+                basis=basis_in(rules.basis[key], lang) if key in rules.basis else basis,
                 **results.get(key, out_of_scope),
             )
             for key, detail_label in entries
@@ -388,7 +388,7 @@ DEFAULT_DEMO_STUDENT_ID = "demo-d02"
 UNKNOWN_STUDENT_MESSAGE = "가상 학생을 찾을 수 없습니다."
 
 
-def _demo_records() -> tuple[CompletionRecord, ...]:
+def demo_records() -> tuple[CompletionRecord, ...]:
     # 부를 때마다 모듈 값을 읽는다. 테스트가 DEMO_RECORD를 바꿔 끼우면 그 기록을 쓴다.
     return (DEMO_RECORD, DEMO_D03_RECORD, DEMO_D04_RECORD)
 
@@ -400,7 +400,7 @@ async def get_demo_students(lang: Lang = "ko") -> DemoStudentsResponse:
             id=record.student_id, label=student_label(record.label, lang),
             scenario=WORDS(DEMO_SCENARIOS[record.student_id], lang), is_fictional=True,
         )
-        for record in _demo_records()
+        for record in demo_records()
     ] + [
         # 과목별 이수 내역이 있는 가상 학생(course_diagnosis.py).
         DemoStudent(
@@ -420,7 +420,7 @@ async def get_graduation_demo(student_id: str = DEFAULT_DEMO_STUDENT_ID, lang: L
     if history is not None:
         # 과목별 이수 내역이 있는 학생은 교육과정표와 과목 단위로 견준다.
         return diagnose(history, lang)
-    record = next((record for record in _demo_records() if record.student_id == student_id), None)
+    record = next((record for record in demo_records() if record.student_id == student_id), None)
     if record is None:
         # 받은 값을 문구에 넣지 않는다. 다른 학생으로 바꿔 답하지도 않는다.
         raise HTTPException(status_code=404, detail=UNKNOWN_STUDENT_MESSAGE)

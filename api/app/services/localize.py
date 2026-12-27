@@ -48,16 +48,18 @@ UNITS: dict[str, tuple[str, str, str]] = {
     "과목": ("course", "courses", "门课"),
     "회": ("session", "sessions", "次"),
     "점": ("pt", "pts", "分"),
+    "학기": ("semester", "semesters", "个学期"),
 }
 
 
 def amount(count: int, unit: str, lang: Lang) -> str:
-    """숫자와 단위. 한국어는 원래 꼴(f"{count}{unit}") 그대로다. 단위가 빈 글자면 숫자만 쓴다."""
+    """숫자와 단위. 한국어는 숫자 바로 뒤에 단위를 붙인다(1,000점). 단위가 빈 글자면 숫자만 쓴다."""
 
+    number = f"{count:,}"
     if lang == "ko" or not unit:
-        return f"{count}{unit}"
+        return f"{number}{unit}"
     one, many, zh = UNITS[unit]
-    return f"{count} {one if count == 1 else many}" if lang == "en" else f"{count}{zh}"
+    return f"{number} {one if count == 1 else many}" if lang == "en" else f"{number}{zh}"
 
 
 def shortfall(text: str, lang: Lang) -> str:

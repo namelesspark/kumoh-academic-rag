@@ -625,8 +625,9 @@ def meta_event(result: dict) -> dict:
         "session_id": result["session_id"],
         "personalized": result["personalized"],
     }
-    if "understood_question" in result:
-        event["understood_question"] = result["understood_question"]
+    for optional in ("understood_question", "record"):
+        if optional in result:
+            event[optional] = result[optional]
     return event
 
 

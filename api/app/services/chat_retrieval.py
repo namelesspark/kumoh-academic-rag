@@ -1,5 +1,6 @@
 """앱에 전달한 검색 함수와 원문으로 채팅 인용을 만든다."""
 
+import re
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -11,6 +12,7 @@ from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
 
 # AI에 보낼 후보 수의 상한. 본문 합계 제한(3000자)에 걸리면 낮은 순위부터 더 뺀다.
 AI_CANDIDATE_LIMIT = 5
+_ARTICLE_NUMBER = re.compile(r"제\d+조(?:의\d+)?")
 
 
 class _SkipSearch:
@@ -68,6 +70,44 @@ class ChatRetrieval:
 
     raw_search: Callable[[str], Sequence[SearchHit]] | None = field(default=None, kw_only=True)
 
+    def _citation(self, chunk: SearchChunk) -> dict:
+        document = (
+            self.document_for_chunk(chunk)
+            if self.document_for_chunk is not None
+            else RegulationDocument(
+                source=self.source,
+                document_title=self.document_title,
+                effective_date=self.effective_date,
+                source_url=self.source_url,
+            )
+        )
+        return {
+            "article_path": chunk.article_path,
+            "document": document["document_title"],
+            "effective_date": document["effective_date"],
+            "snippet": document["source"][chunk.start:chunk.end],
+            "source_url": document["source_url"],
+        }
+
+    def find_article(self, document: str, article: str, title: str, paragraph: str = "") -> dict | None:
+        """번호를 아는 조문 하나를 인용으로 만든다. 색인에 없으면 None이다.
+
+        document는 문서 이름의 끝(학칙), article은 조 번호(제57조), title은 검색에 함께 쓰는 조 제목, paragraph는 항(⑤)이다.
+        학칙과 학사운영 규정에는 번호가 같은 다른 조가 있어서 문서와 번호가 모두 맞는 조각만 쓴다. 긴 조는 항마다 나뉘어 있으므로
+        바라는 항이 있으면 그 조각을, 없으면 그 조의 첫 조각을 쓴다.
+        """
+
+        found = []
+        for hit in (self.raw_search or self.search)(f"{article} {title}"):
+            number = _ARTICLE_NUMBER.match(hit.chunk.article_path)
+            if number is None or number.group() != article:
+                continue
+            citation = self._citation(hit.chunk)
+            if citation["document"].endswith(document):
+                found.append(citation)
+        exact = [citation for citation in found if paragraph and citation["article_path"].endswith(paragraph)]
+        return next(iter(exact or sorted(found, key=lambda citation: len(citation["article_path"]))), None)
+
     def build_result(self, message: str, session_id: str | None, *, relaxed: bool = False, lang: str = "ko") -> dict:
         """엄격한 검사는 첫 조각을 인용하고 AI 후보는 순위와 본문 길이로 제한한다."""
 
@@ -81,27 +121,10 @@ class ChatRetrieval:
         answer = refusal_text(lang)
         citations = []
         for hit in hits:
-            chunk = hit.chunk
-            document = (
-                self.document_for_chunk(chunk)
-                if self.document_for_chunk is not None
-                else RegulationDocument(
-                    source=self.source,
-                    document_title=self.document_title,
-                    effective_date=self.effective_date,
-                    source_url=self.source_url,
-                )
-            )
-            snippet = document["source"][chunk.start:chunk.end]
+            citation = self._citation(hit.chunk)
             if not citations:
-                answer = snippet
-            citations.append({
-                "article_path": chunk.article_path,
-                "document": document["document_title"],
-                "effective_date": document["effective_date"],
-                "snippet": snippet,
-                "source_url": document["source_url"],
-            })
+                answer = citation["snippet"]
+            citations.append(citation)
 
         while relaxed and len(citations) > 1 and sum(len(c["snippet"]) for c in citations) > 3000:
             citations.pop()

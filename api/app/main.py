@@ -13,8 +13,8 @@
      JSON은 중괄호와 따옴표로 값을 적는 텍스트 형식이다 (JavaScript Object Notation).
      이 문구도 그대로 내보내지 않고 같은 고정 문구로 바꾼다.
    두 경우 모두 값 검사 라이브러리(pydantic)의 상세 메시지나 내부 예외 문자열은 밖으로 내지 않는다.
-3. 채팅과 시연 로그인 주소의 자동 생성 설명서(OpenAPI 문서)에서 422를 뺀다. OpenAPI는 서버가 받는
-   주소와 형식을 기계가 읽을 수 있게 적는 표준이다. 위 처리 때문에 두 주소는 422를 내지 않는다.
+3. 채팅·시연 로그인·학적 기록 주소의 자동 생성 설명서(OpenAPI 문서)에서 422를 뺀다. OpenAPI는 서버가 받는
+   주소와 형식을 기계가 읽을 수 있게 적는 표준이다. 위 처리 때문에 이 주소들은 422를 내지 않는다.
 
 앱용 출처 허용(CORS)은 `install_cors`로 따로 단다. 배포 진입점(api/serve.py)이 환경 변수를
 읽어 앱을 만든 뒤 부르고, 모듈 수준 `app`에는 달지 않는다.
@@ -85,7 +85,7 @@ CHAT_WEB_MEDIA_TYPES = {
 }
 # 요청 형식 오류를 400으로만 내는 주소들. 자동 설명서에서 422를 지운다.
 # 사진 주소들은 실제로 422를 내므로 여기에 넣지 않는다.
-PATHS_WITHOUT_422 = ("/api/v1/chat", "/api/v1/chat/stream", "/api/v1/demo-login")
+PATHS_WITHOUT_422 = ("/api/v1/chat", "/api/v1/chat/stream", "/api/v1/demo-login", "/api/v1/student-record")
 # 주소에 내용 지문을 붙이는 그림. 배포 준비 때 생기므로 없을 수 있다.
 FINGERPRINTED_IMAGES = (
     "main-lettering.png", "kumoh-signature-light.png",
@@ -355,10 +355,11 @@ def create_app(
     default_openapi = application.openapi
 
     def openapi_without_422() -> dict:
-        """채팅과 시연 로그인 설명서에서 이 앱이 내지 않는 422를 지운다."""
+        """`PATHS_WITHOUT_422`의 설명서에서 이 앱이 내지 않는 422를 지운다."""
         schema = default_openapi()
         for path in PATHS_WITHOUT_422:
-            schema["paths"][path]["post"]["responses"].pop("422", None)
+            for operation in schema["paths"][path].values():
+                operation["responses"].pop("422", None)
         return schema
 
     application.openapi = openapi_without_422
