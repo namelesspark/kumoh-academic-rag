@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from unicodedata import normalize
 
 from app.schemas.student_record import RecordTopic
+from app.services.hindi import one_spelling
 
 
 MAX_QUESTION_CHARS = 300  # 이보다 긴 글은 사정을 길게 적은 상담이라 짧은 기록 답이 맞지 않는다. 규정 검색으로 보낸다.
@@ -160,23 +161,24 @@ _EN = _Rules(
         ("extracurricular", _any(r"\bextra ?-?curricul\w*", r"\bnon ?-?curricul\w*", r"\bco ?-?curricul\w*", r"\bmileage\b", r"\bbiskit\b", r"\bcareer (?:counsel\w*|educat\w*|consult\w*)")),
         ("required_courses", _any(
             rf"\b(?:required|mandatory|compulsory|core)(?: major| general education| gen ed)? {_EN_COURSES}", r"\brequired majors?\b", r"\brequired (?:major )?ones\b", r"\bre-?tak(?:e|es|ing|en)\b", rf"\bfail(?:ed|ing)?\b.*\b{_EN_COURSES}", rf"\b{_EN_COURSES}.*\bfail(?:ed|ing)?\b",
-            r"\bdid i fail\b", r"\bf'?s\b", r"\bnext (?:semester|term|year)\b", rf"\b(?:which|what|recommend|suggest)(?: \w+)? {_EN_COURSES}", rf"\b{_EN_COURSES} (?:should|do|must|have|am|left|remaining|to take|that i|i )", rf"\b(?:missing|remaining|left) {_EN_COURSES}", r"\bwhat (?:should|do) i (?:have to |need to )?take\b",
+            r"\bdid i fail\b", r"\bf'?s\b", r"(?<!graduate )(?<!graduate in )(?<!graduate by )\bnext (?:semester|sem|term|year)\b", rf"\b(?:which|what|recommend|suggest)(?: \w+)? {_EN_COURSES}", rf"\b{_EN_COURSES} (?:should|do|must|have|am|left|remaining|to take|that i|i )", rf"\b(?:missing|remaining|left) {_EN_COURSES}", r"\bwhat (?:should|do) i (?:have to |need to )?take\b",
         )),
-        ("grades", _any(r"\bgpa\b", r"\bgrades?\b", r"\bmarks\b", r"\btranscripts?\b", r"\bgrade point\b", r"\bscores?\b")),
+        ("grades", _any(r"\bc?gpa\b", r"\bgrades?\b", r"\bmarks\b", r"\btranscripts?\b", r"\bgrade point\b", r"\bscores?\b")),
         ("credits", _any(r"\bcredits?\b", r"\bcredit hours?\b")),
         ("graduation", _any(r"\bgraduat\w*", r"\bmy degree\b", r"\brequirements?\b.*\b(?:missing|short|left|remaining|met|meet|fulfil\w*|complete\w*|lack\w*)\b", r"\b(?:missing|short|left|remaining|meet|met|fulfil\w*|lack\w*)\b.*\brequirements?\b", r"\bacademic record\b")),
     ),
     blocked=_any(
-        r"\bif\b", r"\bunless\b", r"\bsuppose\b", r"\bin case\b", r"\bwhen\b(?! (?:can|will|do|could|might) i (?:be able to |finally )?graduate)", r"\bdeadline\b", r"\bperiod\b", r"\bhow (?:is|are|was|does|do you)\b(?! (?:my|i))", r"\bcalculat\w*", r"\bconvert\w*", r"\bappeal\w*", r"\bdisput\w*", r"\bobject(?:ion|ing)?\b",
+        r"\bif\b", r"\bagar\b", r"\byadi\b", r"\bchh?utt?i\b", r"\bunless\b", r"\bsuppose\b", r"\bin case\b", r"\bwhen\b(?! (?:can|will|do|could|might) i (?:be able to |finally )?graduate)", r"\bdeadline\b", r"\bperiod\b", r"\bhow (?:is|are|was|does|do you)\b(?! (?:my|i))", r"\bcalculat\w*", r"\bconvert\w*", r"\bappeal\w*", r"\bdisput\w*", r"\bobject(?:ion|ing)?\b",
         r"\bhow (?:do|can|should|could|would|to)(?: i| we)? (?:\w+ )?(?:apply|register|enrol\w*|re-?take|check|view|see|access|find|get|obtain|change|drop|withdraw|request|submit|contact|improve|raise|increase|boost|correct|cancel|print|download)\b", r"\bsubmit\w*",
         r"\bcertificat\w*", r"\bdiploma\b", r"\bscholarship\w*", r"\btuition\b", r"\bleave of absence\b", r"\bleave\b", r"\btransfer\w*", r"\bexchange\b", r"\bgraduate (?:school|student|program|course)\w*", r"\bmaster'?s\b", r"\bphd\b", r"\bdoctor\w*", r"\bdouble major", r"\bminor\b",
-        r"\bfriends?\b", r"\broommates?\b", r"\bearly\b", r"\bwithout\b", r"\bwith (?:a |an )?\d", r"\bceremony\b", r"\bpostpon\w*", r"\bdefer\w*", r"\bpolic(?:y|ies)\b", r"\bregulations?\b", r"\brules?\b", r"\barticle \d", r"\bstudents?\b", r"\bfreshm[ae]n\b", r"\bsummer\b", r"\bwinter\b", r"\bdorm\w*", r"\bprofessors?\b",
+        r"\bfriends?\b", r"\broommates?\b", r"\b(?:mer|apn)[aei] (?:\w+ )?(?:bhai|behe?n|bahan|dost|cousin|senior|junior)\b", r"\bus(?:ko|ka|ke|ki)\b", r"\bearly\b", r"\bwithout\b", r"\bwith (?:a |an )?\d", r"\bceremony\b", r"\bpostpon\w*", r"\bdefer\w*", r"\bpolic(?:y|ies)\b", r"\bregulations?\b", r"\brules?\b", r"\barticle \d", r"\bstudents?\b", r"\bfreshm[ae]n\b", r"\bsummer\b", r"\bwinter\b", r"\bdorm\w*", r"\bprofessors?\b",
         r"\bcan i (?:still )?re-?take\b", r"\bam i allowed\b", r"\bcan i take (?:up|more|at most|\d+)\b", r"\bcredits? can i (?:take|register|enrol)", r"\bper semester\b", r"\bmaximum\b", r"\bmax\b", r"\bis it possible\b", r"\bdo(?:es)? .* count\b", r"\bafter (?:i )?graduat\w*", r"\bjobs?\b", r"\bemploy\w*", r"\binternships?\b", r"\bexams?\b", r"\bthesis (?:format|topic|length)\b",
     ),
     own=_any(
-        r"\b(?:my|mine|i'm|im|i've|ive|me|myself)\b", r"\b(?:am|have|did|will|would|was) i\b", r"\bi (?:am|have|had|still|got|failed|need|earned|took|passed|completed)\b", r"\bdo i (?:still |already )?(?:have|need|meet|qualify)\b",
+        r"\b(?:my|mine|i'm|im|i've|ive|me|myself)\b", r"\b(?:mera|meri|mere|mujhe|mujhko|maine)\b", r"\b(?:hoon|pa{1,2}ung[ai]|ja{1,2}ung[ai]|karun?|lun?|loon)\b",  # 로마자로 쓴 힌디어 「나의·나에게」와 「내가 ~하다」
+        r"\b(?:am|have|did|will|would|was) i\b", r"\bi (?:am|have|had|still|got|failed|need|earned|took|passed|completed)\b", r"\bdo i (?:still |already )?(?:have|need|meet|qualify)\b",
     ),
-    state=_any(r"\bleft\b", r"\bremain(?:ing|s)?\b", r"\bmissing\b", r"\bshort\b", r"\black(?:ing)?\b", r"\bstill need\w*\b", r"\bso far\b", r"\bmore credits?\b", r"\bfulfilled\b", r"\bnot (?:yet )?(?:taken|completed|met)\b",
+    state=_any(r"\bleft\b", r"\bbaa?ki\b", r"\bremain(?:ing|s)?\b", r"\bmissing\b", r"\bshort\b", r"\black(?:ing)?\b", r"\bstill need\w*\b", r"\bso far\b", r"\bmore credits?\b", r"\bfulfilled\b", r"\bnot (?:yet )?(?:taken|completed|met)\b",
         r"\b(?:have|did|am) i (?:\w+ )?(?:finish\w*|complet\w*|fulfil\w*|done)\b", r"\bi (?:still )?need more\b", r"\bdo i (?:still )?need (?:any )?more\b", r"\bi have enough\b", r"\bis my (?:\w+ ){1,2}(?:complete|completed|finished|done)\b"),
     hint=_any(
         r"\bi\b", r"^(?:please )?(?:show|see|view|display|give|tell|list|check)(?: me)?(?: the| all)? (?:\w+ )?(?:grades?|transcript|gpa|credits?)\b", r"\bgraduation (?:check|status|progress|audit)\b", r"^(?:gpa|grades|transcript|current gpa|cumulative gpa|academic record)\??$",
@@ -203,7 +205,7 @@ _ZH = _Rules(
     topics=(
         ("warning", _any(r"学业警告", r"学事警告", r"学业预警", r"学警", r"警告", r"开除", r"除籍", r"劝退", r"被退学")),
         ("extracurricular", _any(r"非学科", r"课外", r"里程", r"第二课堂", r"非教科", r"职业咨询", r"就业(?:教育|咨询|指导)", r"biskit")),
-        ("required_courses", _any(r"必修", r"重修", r"挂科", r"挂了", r"不及格", r"(?:下|明年)(?:个|一)?学期", r"(?:什么|哪些|哪几门|几门|哪门)课", r"课(?:程)?(?:没|还没|未)(?:修|上|学)", r"(?:没|未)(?:修|上|学)(?:完)?的课", r"推荐.*课", r"选课推荐")),
+        ("required_courses", _any(r"必修", r"重修", r"挂科", r"挂了", r"不及格", r"(?:下|明年)(?:个|一)?学期(?!(?:我|就|能|不|可以|否|够|顺利|正常)*毕业)", r"(?:什么|哪些|哪几门|几门|哪门)课", r"课(?:程)?(?:没|还没|未)(?:修|上|学)", r"(?:没|未)(?:修|上|学)(?:完)?的课", r"推荐.*课", r"选课推荐")),
         ("grades", _any(r"成绩", r"绩点", r"平均分", r"均分", r"gpa")),
         ("credits", _any(r"学分")),
         ("graduation", _any(r"毕业", r"毕得了业", r"学籍(?:信息|记录)")),
@@ -231,6 +233,66 @@ _ZH = _Rules(
     """.split()),
 )
 
+# ---------------------------------------------------------------------------
+# 힌디어: 띄어 쓴 낱말로 찾는다. 파이썬의 \b와 \w는 모음 기호(मेरा의 े, ा)를 글자로 보지 않아 낱말 한가운데를
+# 경계로 잡으므로 쓰지 않는다. 대신 앞뒤가 빈칸인지 본다. 표와 질문은 `one_spelling`으로 같은 꼴로 맞춘 뒤 견준다.
+# ---------------------------------------------------------------------------
+
+_HI_COURSES = r"(?:कोर्स(?:ेस|ों|ेज)?|विषय(?:ों)?|क्लास(?:ेस|ें)?|सब्जेक्ट(?:्स|स)?|पेपर(?:्स|स)?)"
+_HI_GRADUATE = r"ग्र[ेै]जु[एऐ](?:शन|सन|ट)"  # 「졸업·졸업하다」를 적는 여러 꼴
+_HI_WARNING = r"व[ॉाो]र्निंग"
+_HI_KIN = r"(?:भाई|बहन|दोस्त|कजिन|सीनियर|जूनियर|साथी|क्लासमेट|रूममेट)\S*"
+
+
+def _whole(*patterns: str) -> str:
+    """낱말 단위로 찾는 힌디어 규칙. 앞뒤가 빈칸이거나 글의 처음·끝이어야 한다."""
+    return rf"(?<!\S)(?:{'|'.join(map(one_spelling, patterns))})(?!\S)"
+
+
+def _words(*patterns: str) -> re.Pattern:
+    return re.compile(_whole(*patterns))
+
+
+_HI = _Rules(
+    topics=(
+        ("warning", _words(r"चेता?वनी", r"चेता?वनियां", _HI_WARNING, r"warning", r"प्रोबेशन", r"निष्कासन", r"निष्कासित", r"नाम (?:कट|काट)\S*")),
+        ("extracurricular", _words(r"पाठ्येतर", r"पाठ्येत्तर", r"एक्स्ट्रा ?-?करिकुलर", r"माइलेज", r"biskit", r"बिस्किट", r"करियर (?:शिक्षा|परामर्श|काउंसलिंग|काउंसिलिंग)")),
+        ("required_courses", _words(
+            rf"(?:अनिवार्य|जर[ुू]री|क(?:ं|म्)पल्?सरी|मैंडेटरी)(?: \S+)? {_HI_COURSES}", r"क(?:ं|म्)पल्?सरी (?:में|वाले|वाली)", rf"{_HI_COURSES} (?:अनिवार्य|जर[ुू]री)", r"मेजर अनिवार्य", r"रीटेक", r"री-टेक", r"दोबारा", r"फिर से (?:ले|लेना|लेने|पढ)\S*", r"फेल", r"f",
+            rf"अगले (?:सेमेस्टर|सेम|साल|सत्र)(?!(?: (?!क्या|कौन|ले|लू)\S+){{0,3}} {_HI_GRADUATE})", rf"(?:कौन|कौनसे|कौनसा|कौन-सा|कौन-से|कौन सा|कौन से|कौन सी|क्या|कितने|बाकी|बचे|बचे हुए|छूटे|छूटे हुए) {_HI_COURSES}", rf"{_HI_COURSES} (?:बाकी|बचे|बचा|बची|छूट\S*|लेने|लेना|लूं|चुनूं)",
+        )),
+        ("grades", _words(r"ग्रेड(?:्स|स|ों)?", r"gpa", r"cgpa", r"जीपीए", r"सीजीपीए", r"अंकपत्र", r"मार्क्स", r"मार्कशीट", r"ट्रांसक्रिप्ट", r"रिजल्ट", r"परिणाम", r"औसत", r"[एऐ]वरेज", r"(?:कितने|कम|ज्यादा|अच्छे|खराब) नंबर", r"नंबर (?:मिले|मिला|आए|आये|आया)")),
+        ("credits", _words(r"क्रेडिट(?:्स|स|ों)?", r"credits?")),
+        ("graduation", _words(_HI_GRADUATE, r"पास ?-?आउट", r"स्नातक", r"डिग्री", r"graduat\S*", r"(?:मेरा|अपना) (?:छात्र |शैक्षणिक |स्टूडेंट )?रिकॉर्ड")),
+    ),
+    blocked=_words(
+        r"अगर", r"यदि", r"मान लो", r"मान लीजिए", rf"(?<!शन )(?<!ट )(?<!आउट )कब(?! (?:तक )?(?:मैं |मेरा |मेरी )?(?:{_HI_GRADUATE}|पास ?-?आउट|स्नातक|डिग्री))", r"तारीख", r"आखिरी तारीख", r"अंतिम तिथि", r"समय सीमा", r"डेडलाइन", r"अवधि", r"कैसे (?:गिन|निकाल|कैलकुलेट|बदल|जोड)\S*", r"गणना", r"(?<!के )(?<!मेरे )हिसाब", r"कैलकुलेट", r"गिन\S* (?:जा|हो)\S*", r"जुड़\S*", r"शामिल", r"अपील", r"आपत्ति", r"शिकायत",
+        r"आवेदन", r"अप्लाई", r"रजिस्टर", r"रजिस्ट्रेशन", r"पंजीकरण", r"जमा (?:कर\S*|किया|की|होना|होने|होगा|होगी)", r"सर्टिफिकेट", r"प्रमाण ?पत्र", r"प्रमाण-पत्र", r"छात्रवृत्ति", r"स्कॉलरशिप", r"फीस", r"शुल्क", r"छुट्टी", r"ट्रांसफर", r"एक्सचेंज", r"मास्टर्स?", r"पीएचडी", r"phd", r"स्नातकोत्तर", r"डबल मेजर", r"दोहरा मेजर", r"माइनर",
+        rf"(?:मेर[ाेी]|अपन[ाेी]|उसका|उसके|उसकी) (?:\S+ )?{_HI_KIN}", r"दोस्त\S*", r"रूममेट", r"जल्दी", r"बिना", r"समारोह", r"टालना", r"नीति", r"नियम(?:ों|ावली)?", r"विनियम", r"अनुच्छेद", r"धारा", r"छात्र(?:ों|ा|ाओं)?(?! रिकॉर्ड)", r"विद्यार्थी\S*", r"फ्रेशर\S*", r"समर", r"विंटर", r"गर्मी", r"सर्दी", r"छात्रावास", r"हॉस्टल", r"प्रोफेसर\S*", r"शिक्षक\S*",
+        r"अधिकतम", r"ज्यादा से ज्यादा", r"प्रति सेमेस्टर", r"हर सेमेस्टर", r"नौकरी", r"जॉब", r"इंटर्नशिप", r"परीक्षा\S*", r"एग्जाम\S*", r"(?<!इस सेमेस्टर )के बाद", r"(?:ले|कर|मिल) सकता है क्या", r"मान्य", r"क्या होगा", r"(?:हो|मिल|जा)त[ाीे] (?:है|हैं)", r"ऐसे में", r"ऐसी (?:हालत|स्थिति) में", r"\S+ने पर",
+        rf"(?!हूं)\S+[ूऊ]ं तो(?!(?: \S+){{0,2}} {_HI_GRADUATE})",  # 「내가 ~하면」
+    ),
+    own=_words(r"मैं", r"मैंने", r"मैने", r"मेरा", r"मेरी", r"मेरे", r"मेरेको", r"हमर[ाीे]", r"मन्नै", r"मुझे", r"मुझको", r"मुझसे", r"मुझपर", r"मुझ", r"अपना", r"अपनी", r"अपने", r"हूं", r"my", r"mera", r"meri", r"mere", r"mujhe"),
+    state=_words(
+        r"बाकी", r"बचा", r"बचे", r"बची", r"बच", r"(?<!से )कम(?! से कम)", r"कमी", r"अधूरा", r"अधूरे", r"अधूरी", r"छूटा", r"छूटे", r"छूटी", r"छूट", r"अब तक", r"अभी तक", r"पूरा (?:हुआ|हो|किया|कर)", r"पूरे (?:हुए|हो|किए|कर)", r"पूरी (?:हुई|हो|की|कर)", r"और (?:कितना|कितने|कितनी|क्या|चाहिए|लेना|लेने)",
+        r"(?:कितना|कितने|कितनी) और", r"नहीं (?:लिया|लिए|ली|किया|किए|की|हुआ|हुई|हुए)", r"मिली है", r"मिल चुकी", r"मिला है", r"मिले हैं",
+    ),
+    hint=_words(
+        r"सकता", r"सकती", r"सकते", r"पाऊंगा", r"पाऊंगी", r"लूं", r"करूं", r"चुनूं", r"जाऊंगा", r"जाऊंगी", r"दिखाओ", r"दिखाइए", r"दिखाएं", r"दिखा", r"बताओ", r"बताइए", r"बताएं", r"बता", r"देखना", r"देखें", r"सुझाव", r"सुझाओ", r"सुझाइए",
+        r"(?:पिछले|इस|आखिरी|अंतिम) सेमेस्टर", rf"{_HI_GRADUATE} (?:जांच|चेक|स्थिति|स्टेटस)", r"स्थिति",
+    ),
+    rule=_words(
+        r"क्या (?:है|हैं|होता|होती|होते)", r"मतलब", r"अर्थ", r"परिभाषा", r"समझा\S*", r"न्यूनतम", r"कम से कम", r"मानदंड", r"मापदंड", r"शर्त(?:ें|ों)?", r"मानक", r"अंतर", r"फर्क", r"क्यों", r"जरूरत", r"कितने (?:क्रेडिट|अंक) (?:चाहिए|जरूरी|लगते|होते)", r"योग्यता", r"पात्रता", r"अनिवार्य है", r"जरूरी है",
+    ),
+    place=_words(r"कहां", r"वेबसाइट", r"साइट", r"लिंक"),
+    filler=frozenset([" ", *one_spelling("""
+        और तो फिर अब अच्छा ठीक है हैं हूँ था थे थी हो होगा होगी होंगे हुआ हुई हुए क्या कौन सा से सी कौन-सा कौन-से कितना कितने कितनी कैसे कहाँ कब यह ये वह वो वे उस उसे उसका उसकी उसके इस इसे इसका इसकी इसके उन इन
+        का की के को में पर से तक ही भी मैं मेरा मेरी मेरे मुझे अपना अपनी अपने मैंने बाकी बचा बचे बची बच कम कमी अधूरा अधूरे अधूरी और-भी ज़्यादा थोड़ा सब सभी कुछ एक दो
+        पूरा पूरे पूरी करना करने करूँ कर किया किए की-है करें लेना लेने लूँ लिया लिए लें ले चाहिए पड़ेगा पड़ेंगे सकता सकती सकते बताओ बताइए बताएँ बता दिखाओ दिखाइए दिखाएँ विस्तार ज़रा कृपया प्लीज़ पहले शुरू शुरुआत तरीका
+        नहीं अभी चुका चुके चुकी गया गए गई रहा रहे रही भरूँ भरें भरना कोर्स विषय क्लास वाले वाला वाली हाँ जी
+    """).split()]),
+)
+
 _TRADITIONAL = str.maketrans(
     "學畢業還點績專選課幾個門嗎夠總應該餘標準規則開沒過這補習請計為麼會從條論優終續問說時間辦當後聽讓給數裡裏擔職諮詢導師獎轉復齊滿認證書預備進達別歷單號實驗級務處對離齣歸與關係並樣麽誰將無錯換報讀雙輔獲領從務廳",
     "学毕业还点绩专选课几个门吗够总应该余标准规则开没过这补习请计为么会从条论优终续问说时间办当后听让给数里里担职咨询导师奖转复齐满认证书预备进达别历单号实验级务处对离出归与关系并样么谁将无错换报读双辅获领从务厅",
@@ -238,9 +300,11 @@ _TRADITIONAL = str.maketrans(
 # 대화에서 흔한 받침 실수(남앗어 → 남았어). 「무엇」은 맞는 말이라 둔다.
 _TYPO = str.maketrans("앗햇웟왓잇됬됫렷졋쳣셧겟떳땃찻", "았했웠왔있됐됐렸졌쳤셨겠떴땄찼")
 _TYPO_EOT = re.compile(r"(?<!무)엇")
-_DECORATION = re.compile(r"[^\w\s']|[\u1100-\u11ff\u3130-\u318f]")  # 그림 글자, ㅠㅠ·ㅋㅋ(NFKC가 다른 낱자 영역으로 바꾼다)
+# 그림 글자, ㅠㅠ·ㅋㅋ(NFKC가 다른 낱자 영역으로 바꾼다). 힌디어 모음 기호는 \w가 아니어도 글자라 남긴다.
+_DECORATION = re.compile(r"[^\w\s'\u0900-\u097f]|[\u1100-\u11ff\u3130-\u318f]")
 _HANGUL = re.compile(r"[가-힣ㄱ-ㅎㅏ-ㅣ]")
 _HAN = re.compile(r"[㐀-鿿]")
+_DEVANAGARI = re.compile(r"[\u0900-\u097f]")
 # 「~면」으로 끝나지만 가정이 아닌 말. 지금 상태를 묻거나(이대로 가면), 할 일을 묻는다(뭐 들으면 돼?, 얼마나 더 채우면 졸업해?).
 _KO_AS_IS = re.compile(
     r"이대로(?:만)?(?:가면|면|라면|간다면|가다간|가도|하면)|(?:지금|현재)(?:이|의)?(?:상태|성적|평점|학점)?(?:로|이)?면|(?:내|제)(?:상태|성적|평점|학점|gpa)(?:로|이)?면|언제쯤?이면|아니면|(?:마치|끝나|끝내|다니|지나)면(?=졸업)"
@@ -278,6 +342,9 @@ def _read(message: str) -> _Read:
     if _HAN.search(spaced):
         text = re.sub(r"\s", "", _SENTENCE_END.sub("", spaced.translate(_TRADITIONAL)))
         return _Read(_ZH, text, text, text)
+    if _DEVANAGARI.search(spaced):
+        text = " ".join(re.sub(r"[?!.,;:\"()\[\]…।‘’“”]+", " ", one_spelling(spaced)).split())
+        return _Read(_HI, text, text, text)
     text = re.sub(r"\s+", " ", re.sub(r"[?!.,;:\"()\[\]…]+", " ", spaced)).strip()
     return _Read(_EN, text, text, _EN_ONE_MORE.sub("so far", _EN_CHECK_IF.sub(r"\1", text)))
 
@@ -288,24 +355,28 @@ def _topic(read: _Read) -> RecordTopic | None:
 
 # --- 콕 집어 물은 것 ---
 
-_RETAKE = _any(r"재수강", r"낙제", r"(?<![a-z])f(?![a-z])", r"\bre-?tak", r"\bfail", r"重修", r"挂", r"不及格")
-_NEXT_TERM = _any(r"다음(?:번)?(?:[12])?학기", r"내년(?:[12])?학기", r"돌아오는학기", r"\bnext (?:semester|term|year)\b", r"(?:下|明年)(?:个|一)?学期")
+_RETAKE = _any(r"재수강", r"낙제", r"(?<![a-z])f(?![a-z])", r"\bre-?tak", r"\bfail", r"重修", r"挂", r"不及格", _whole(r"रीटेक", r"री-टेक", r"दोबारा", r"फिर से", r"फेल"))
+_NEXT_TERM = _any(r"다음(?:번)?(?:[12])?학기", r"내년(?:[12])?학기", r"돌아오는학기", r"\bnext (?:semester|sem|term|year)\b", r"(?:下|明年)(?:个|一)?学期", _whole(r"अगले (?:सेमेस्टर|सेम|साल|सत्र)"))
 _LATEST = _any(
     r"(?:이번|지난|저번|직전|최근|마지막)학기", r"\b(?:last|this|previous|latest|current|most recent) (?:semester|term)\b", r"(?:上|这|本|最近|最后)(?:个|一)?学期",
+    _whole(r"(?:पिछले|इस|आखिरी|अंतिम) सेमेस्टर"),
 )
 _YEAR_TERM = _any(
     r"(?P<a>20\d\d)(?:학년도|년도|년|-)?(?P<b>[12])(?:학기|$|\D)", r"\b(?P<c>20\d\d)[ -]?(?:semester|term|s)? ?(?P<d>[12])\b", r"\b(?:semester|term) (?P<f>[12])(?: of| in)? (?P<e>20\d\d)\b", r"(?P<g>20\d\d)(?:学年|年)?第?(?P<h>[12一二])学期",
+    _whole(r"(?P<i>20\d\d)(?: (?:के|का|में))? सेमेस्टर (?P<j>[12])"),
 )
-_GRADE_TERM = _any(r"(?P<a>[1-4])학년(?P<b>[12])학기", r"\byear (?P<c>[1-4]) (?:semester|term) (?P<d>[12])\b", r"大(?P<e>[一二三四])(?P<f>上|下)", r"(?P<g>[1-4一二三四])年级第?(?P<h>[12一二])学期")
+_GRADE_TERM = _any(r"(?P<a>[1-4])학년(?P<b>[12])학기", r"\byear (?P<c>[1-4]) (?:semester|term) (?P<d>[12])\b", r"大(?P<e>[一二三四])(?P<f>上|下)", r"(?P<g>[1-4一二三四])年级第?(?P<h>[12一二])学期",
+                    _whole(r"(?:वर्ष|साल|ईयर) (?P<i>[1-4])(?: (?:के|का|में))? सेमेस्टर (?P<j>[12])"))
 _SCHOOL_YEAR = _any(
     r"[1-4]학년", r"\b(?:freshman|sophomore|junior|senior|first|second|third|fourth) year\b", r"\byear [1-4]\b", r"大[一二三四]", r"[1-4一二三四]年级",
+    _whole(r"(?:वर्ष|साल|ईयर) [1-4]", r"(?:पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)"),
 )
 _DIGIT = {"一": 1, "二": 2, "三": 3, "四": 4, "上": 1, "下": 2}
 _AREA = (
-    ("major", _any(r"전공", r"\bmajor\b", r"专业")),
-    ("general", _any(r"교양", r"교선", r"msc", r"학문기초", r"\bgeneral education\b", r"\bgen ?ed\b", r"\bliberal arts\b", r"通识", r"公共课", r"教养")),
+    ("major", _any(r"전공", r"\bmajor\b", r"专业", _whole(r"मेजर", r"मुख्य विषय"))),
+    ("general", _any(r"교양", r"교선", r"msc", r"학문기초", r"\bgeneral education\b", r"\bgen ?ed\b", r"\bliberal arts\b", r"通识", r"公共课", r"教养", _whole(r"सामान्य शिक्षा", r"जनरल एजुकेशन"))),
 )
-_FREE_ELECTIVE = _any(r"일반선택", r"일선", r"\bfree electives?\b", r"自由选修")
+_FREE_ELECTIVE = _any(r"일반선택", r"일선", r"\bfree electives?\b", r"自由选修", _whole(r"मुक्त ऐच्छिक", r"फ्री इलेक्टिव"))
 
 
 def _numbers(match: re.Match) -> tuple[int, int]:

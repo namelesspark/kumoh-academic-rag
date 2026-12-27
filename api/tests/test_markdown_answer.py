@@ -70,7 +70,7 @@ class PromptTests(unittest.TestCase):
         self.assertNotIn("글자 그대로 보여 줍니다", ai_chat.MARKDOWN_SYSTEM_PROMPT)
 
     def test_messages_without_the_choice_are_exactly_the_old_ones(self):
-        for lang in ("ko", "en", "zh"):
+        for lang in ("ko", "en", "zh", "hi"):
             with self.subTest(lang=lang):
                 self.assertEqual(
                     ai_chat.build_messages(RESULT, QUESTION, lang=lang, markdown=False),
@@ -85,7 +85,7 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(system["content"], ai_chat.MARKDOWN_SYSTEM_PROMPT)
         self.assertEqual(user["content"].splitlines()[-1], ai_chat.MARKDOWN_ANSWER_FORMAT)
         self.assertIn("「- 」 목록", ai_chat.MARKDOWN_ANSWER_FORMAT)
-        for lang, language in (("en", "영어"), ("zh", "중국어")):
+        for lang, language in (("en", "영어"), ("zh", "중국어"), ("hi", "힌디어")):
             with self.subTest(lang=lang):
                 system, user = ai_chat.build_messages(RESULT, QUESTION, lang=lang, markdown=True)
                 self.assertEqual(system["content"], ai_chat.language_prompt(ai_chat.MARKDOWN_SYSTEM_PROMPT, lang))
@@ -97,10 +97,12 @@ class PromptTests(unittest.TestCase):
         self.assertIn('"- " bullets', ai_chat.MARKDOWN_FOREIGN_ANSWER_FORMATS["en"])
         self.assertTrue(ai_chat.MARKDOWN_FOREIGN_ANSWER_FORMATS["zh"].startswith("回答格式："))
         self.assertIn("「- 」列表", ai_chat.MARKDOWN_FOREIGN_ANSWER_FORMATS["zh"])
+        self.assertIn("हिंदी में", ai_chat.MARKDOWN_FOREIGN_ANSWER_FORMATS["hi"])
+        self.assertIn('"- " वाली सूची', ai_chat.MARKDOWN_FOREIGN_ANSWER_FORMATS["hi"])
 
     def test_guidance_messages_ignore_the_choice(self):
         held = {**RESULT, "answered": False, "citations": []}
-        for lang in ("ko", "en", "zh"):
+        for lang in ("ko", "en", "zh", "hi"):
             with self.subTest(lang=lang):
                 self.assertEqual(
                     ai_chat.build_messages(held, QUESTION, lang=lang, markdown=True),
@@ -353,7 +355,7 @@ class RequestAndRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["citations"], [CITATION])
 
     def test_foreign_language_routes_pass_the_choice_too(self):
-        for lang in ("en", "zh"):
+        for lang in ("en", "zh", "hi"):
             expected = ai_chat.language_prompt(ai_chat.MARKDOWN_SYSTEM_PROMPT, lang)
             body = {"message": ROUTE_QUESTION, "lang": lang, "answer_format": "markdown"}
             with self.subTest(route="stream", lang=lang):

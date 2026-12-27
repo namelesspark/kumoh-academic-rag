@@ -658,6 +658,7 @@ class RelatedNoticesEndpointTest(unittest.TestCase):
             "from dataclasses import dataclass", "from itertools import islice, zip_longest",
             "from unicodedata import normalize",
             "from app.schemas.campus_notices import CampusNotice",
+            "from app.services.hindi import one_spelling",
         ])
 
 

@@ -41,7 +41,7 @@ ELECTIVE_NAME = "교양선택"
 TOTAL_MAJOR_CREDITS = 70
 OTHER_REASON = "졸업논문과 비교과는 이 표에서 판정하지 않습니다. 비교과 점수는 학적 정보에서 따로 셉니다."
 
-# 화면 언어가 영어·중국어일 때 쓰는 이름과 문장(#116). 한국어 원문이 열쇠이고, 모두 팀이 옮긴 글이다.
+# 화면 언어가 영어·중국어일 때 쓰는 이름과 문장(#116). 한국어 원문이 열쇠이고, 모두 팀이 옮긴 글이다. 힌디어는 hindi.py에 있다.
 # 과목 이름은 curriculum_ce.py의 COURSE_NAMES에, 심화전공 이름은 TRACK_NAMES에 있다.
 WORDS = Phrasebook({
     ELECTIVE_NAME: ("General education elective", "通识选修"),
@@ -72,10 +72,10 @@ WORDS = Phrasebook({
     "일반 신입학": ("Regular freshman admission", "普通新生入学"),
     "주전공 단일": ("Single major", "单一主修"),
     # 가상 학생의 이수 상황(로그인 화면의 시연 계정 설명과 같은 말이다).
-    "2학년 · 계획대로": ("Year 2 · on track", "二年级 · 按计划"),
-    "2학년 · 재수강 필요": ("Year 2 · retake", "二年级 · 需重修"),
-    "2학년 · 필수 밀림": ("Year 2 · behind", "二年级 · 必修滞后"),
-    "2학년 · 학사경고": ("Year 2 · warning", "二年级 · 学业警告"),
+    "2학년 · 계획대로": ("Year 2 · on track", "大二 · 按计划"),
+    "2학년 · 재수강 필요": ("Year 2 · retake", "大二 · 需重修"),
+    "2학년 · 필수 밀림": ("Year 2 · behind", "大二 · 必修滞后"),
+    "2학년 · 학사경고": ("Year 2 · warning", "大二 · 学业警告"),
 })
 
 
@@ -84,7 +84,7 @@ def student_label(label: str, lang: Lang) -> str:
     match = re.fullmatch(r"가상 학생 (\S+)", label)
     if lang == "ko" or match is None:
         return label
-    return pick(lang, label, f"Fictional student {match[1]}", f"虚拟学生 {match[1]}")
+    return pick(lang, label, f"Fictional student {match[1]}", f"虚拟学生 {match[1]}", f"काल्पनिक छात्र {match[1]}")
 
 
 @dataclass(frozen=True)
@@ -114,7 +114,10 @@ class CourseHistory:
 
 def term_label(term: tuple[int, int], lang: Lang = "ko") -> str:
     year, semester = term
-    return pick(lang, f"{year}학년도 {semester}학기", f"Academic year {year}, semester {semester}", f"{year}学年 第{semester}学期")
+    return pick(
+        lang, f"{year}학년도 {semester}학기", f"Academic year {year}, semester {semester}", f"{year}学年 第{semester}学期",
+        f"शैक्षणिक वर्ष {year}, सेमेस्टर {semester}",
+    )
 
 
 def term_after(term: tuple[int, int]) -> tuple[int, int]:
@@ -124,7 +127,9 @@ def term_after(term: tuple[int, int]) -> tuple[int, int]:
 
 
 def planned_label(year: int, semester: int, lang: Lang) -> str:
-    return pick(lang, f"{year}학년 {semester}학기", f"Year {year}, semester {semester}", f"{year}年级 第{semester}学期")
+    return pick(
+        lang, f"{year}학년 {semester}학기", f"Year {year}, semester {semester}", f"{year}年级 第{semester}学期", f"वर्ष {year}, सेमेस्टर {semester}",
+    )
 
 
 def _name(code: str, lang: Lang) -> str:
@@ -193,6 +198,7 @@ def standing_label(position: tuple[int, int], lang: Lang) -> str:
     return pick(
         lang, f"{year}학년 {semester}학기까지 이수",
         f"Completed through year {year}, semester {semester}", f"已修完{year}年级 第{semester}学期",
+        f"वर्ष {year}, सेमेस्टर {semester} तक पूरा",
     )
 
 
@@ -250,7 +256,7 @@ def _detail(
 
 def details_short(count: int, lang: Lang) -> str:
     """묶음 줄의 부족 표시. 세부 항목 몇 건이 모자란지 적는다."""
-    return pick(lang, f"세부 {count}건 부족", f"{count} item{'' if count == 1 else 's'} short", f"{count}项未满足")
+    return pick(lang, f"세부 {count}건 부족", f"{count} item{'' if count == 1 else 's'} short", f"{count}项未满足", f"{count} {'शर्त' if count == 1 else 'शर्तें'} पूरी नहीं")
 
 
 def _group(key: str, label: str, details: list[GraduationDetail], basis: GraduationBasis, lang: Lang) -> GraduationItem:
@@ -309,7 +315,7 @@ def diagnose(history: CourseHistory, lang: Lang = "ko") -> GraduationDemoRespons
     course_details = [
         _detail(
             f"{section.id}_courses",
-            pick(lang, f"{section.label} 과목", f"{section.label} courses", f"{section.label}课程"),
+            pick(lang, f"{section.label} 과목", f"{section.label} courses", f"{section.label}课程", f"{section.label}: कोर्स"),
             section.done, section.total, "과목", section.basis,
             missing=[course_ref(row.name, row.code, lang) for row in section.courses if row.status != "done"], lang=lang,
         )
@@ -320,7 +326,7 @@ def diagnose(history: CourseHistory, lang: Lang = "ko") -> GraduationDemoRespons
     paths = [MajorPath(
         id="total_major",
         label=pick(lang, f"총 전공 {TOTAL_MAJOR_CREDITS}학점", f"{TOTAL_MAJOR_CREDITS} major credits in total",
-                   f"专业总学分{TOTAL_MAJOR_CREDITS}"),
+                   f"专业总学分{TOTAL_MAJOR_CREDITS}", f"मेजर के कुल {TOTAL_MAJOR_CREDITS} क्रेडिट"),
         status="met" if major >= TOTAL_MAJOR_CREDITS else "short",
         credits_earned=major, credits_required=TOTAL_MAJOR_CREDITS, courses=[], basis=requirement,
     )]
@@ -341,10 +347,14 @@ def diagnose(history: CourseHistory, lang: Lang = "ko") -> GraduationDemoRespons
         if path.choice_required is not None:
             lacking = path.choice_required - path.choice_done
             done, need = path.choice_done, path.choice_required
-            note = pick(lang, f"선택필수 {done}/{need}과목", f"Required electives {done}/{need}", f"限选课 {done}/{need}门")
+            note = pick(
+                lang, f"선택필수 {done}/{need}과목", f"Required electives {done}/{need}", f"限选课 {done}/{need}门",
+                f"अनिवार्य ऐच्छिक {done}/{need} कोर्स",
+            )
             lack = pick(
                 lang, f"선택필수 {lacking}과목 부족",
                 f"{lacking} required elective{'' if lacking == 1 else 's'} short", f"限选课还差{lacking}门",
+                f"अनिवार्य ऐच्छिक {lacking} कोर्स कम",
             )
             detail = detail.model_copy(update={
                 "status": path.status,

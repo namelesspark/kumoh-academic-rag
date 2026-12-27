@@ -72,6 +72,9 @@ OWN = (
     ("Which required courses do I still need to take?", "required_courses", None),
     ("Which courses did I fail?", "required_courses", "retake"),
     ("What should I take next semester?", "required_courses", "next_term"),
+    ("What should I take next semester to graduate?", "required_courses", "next_term"),
+    ("Can I graduate next semester?", "graduation", None),  # 「다음 학기」가 있어도 들을 과목이 아니라 졸업 이야기다
+    ("What is my CGPA?", "grades", None),
     ("Am I short on extracurricular points?", "extracurricular", None),
     ("What is my GPA?", "grades", None),
     ("Show my grades for semester 1 of 2026", "grades", "2026-1"),
@@ -81,6 +84,8 @@ OWN = (
     ("我能毕业吗？", "graduation", None),
     ("我还有哪些必修课没修？", "required_courses", None),
     ("下学期我该选什么课？", "required_courses", "next_term"),
+    ("下学期我要修什么才能毕业？", "required_courses", "next_term"),
+    ("我下学期能毕业吗？", "graduation", None),
     ("我的非学科里程还差多少？", "extracurricular", None),
     ("我的绩点是多少？", "grades", None),
     ("我受到学业警告了吗？", "warning", None),

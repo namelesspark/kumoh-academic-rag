@@ -501,6 +501,9 @@ test("JSON 재질문도 실패하면 추가 요청 없이 실패한다", async (
 // 가상 화면 요소·저장소로 언어 선택기를 확인한다. 실제 학생 데이터나 서버는 쓰지 않는다.
 const html = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
 const langKey = "kumoh-chat-lang:v1";
+// 힌디어 글은 chat.js보다 먼저 받는 파일에 있다. 화면은 그 파일을 받았을 때만 힌디어를 고를 수 있다.
+const hindi = readFileSync(new URL("../../app/chat_web/assets/lang-hi.js", import.meta.url), "utf8");
+const langWithHindi = `${hindi}\n${langBlock}`;
 
 function codeBetween(from, until) {
   const start = script.indexOf(from);
@@ -514,7 +517,7 @@ function memoryStorage(initial = {}) {
   return { values, getItem: key => values.get(key) ?? null, setItem(key, value) { values.set(key, String(value)); } };
 }
 
-function langPage({ storage = memoryStorage(), language } = {}) {
+function langPage({ storage = memoryStorage(), language, withHindi = true } = {}) {
   let focused = null, nextTimer = 0;
   const timers = new Map(), calls = [];
   class Text {
@@ -624,7 +627,7 @@ function langPage({ storage = memoryStorage(), language } = {}) {
     labelConversationMenu() { calls.push("menu"); }, labelConfirm() { calls.push("confirm"); }, renderConversations() { calls.push("list"); },
   };
   // 실제 초기화 순서와 같다. 첫 문구를 그리기 전에 언어를 정하고, 끝에서 선택기를 붙인다.
-  runInNewContext(langBlock + codeBetween("function toastLine(", "function dismissConversationToast(") +
+  runInNewContext((withHindi ? langWithHindi : langBlock) + codeBetween("function toastLine(", "function dismissConversationToast(") +
     codeBetween("const aiModeKey =", "async function readChatStream(") +
     "\nuiLang = detectLang(historyStorage(), window.navigator?.language);\nsetupLang();\n", context);
   const page = {
@@ -640,15 +643,18 @@ function langPage({ storage = memoryStorage(), language } = {}) {
   return page;
 }
 
-test("첫 방문은 브라우저 언어의 en·zh 접두사를 따르고 저장값·읽기 실패·없는 저장소는 그 규칙을 지킨다", () => {
-  const detect = runInNewContext(langBlock + "\ndetectLang", {});
+test("첫 방문은 브라우저 언어(en·zh 접두사, 힌디어 hi)를 따르고 저장값·읽기 실패·없는 저장소는 그 규칙을 지킨다", () => {
+  const detect = runInNewContext(langWithHindi + "\ndetectLang", {});
   const empty = memoryStorage();
   assert.equal(detect(empty, "en-US"), "en");
   assert.equal(detect(empty, "EN"), "en");
   assert.equal(detect(empty, "zh-TW"), "zh");
   assert.equal(detect(empty, "zh-Hans-CN"), "zh");
-  for (const other of ["ko-KR", "fr-FR", "", undefined, 42]) assert.equal(detect(empty, other), "ko");
+  for (const tag of ["hi", "hi-IN", "HI-in"]) assert.equal(detect(empty, tag), "hi", tag);
+  // hi로 시작하지만 다른 언어인 태그(힐리가이논어 hil, 피지 힌디어 hif)는 힌디어로 보지 않는다.
+  for (const other of ["ko-KR", "fr-FR", "hil-PH", "hif-FJ", "", undefined, 42]) assert.equal(detect(empty, other), "ko");
   assert.equal(detect(memoryStorage({ [langKey]: "zh" }), "en-US"), "zh");
+  assert.equal(detect(memoryStorage({ [langKey]: "hi" }), "en-US"), "hi");
   assert.equal(detect(memoryStorage({ [langKey]: "ko" }), "en-US"), "ko");
   assert.equal(detect(memoryStorage({ [langKey]: "fictional" }), "en-US"), "ko");
   assert.equal(detect({ getItem() { throw Error("가상 읽기 실패"); } }, "en-US"), "ko");
@@ -656,18 +662,18 @@ test("첫 방문은 브라우저 언어의 en·zh 접두사를 따르고 저장�
   assert.equal(detect(undefined, "zh-CN"), "ko");
 });
 
-test("세 언어 사전은 같은 열쇠를 갖고, 자리 이름을 지키며, 채운 값은 다시 해석하지 않는다", () => {
-  const { en, zh } = runInNewContext(langBlock + "\nuiText", {});
-  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+test("영어·중국어·힌디어 사전은 같은 열쇠를 갖고, 자리 이름을 지키며, 채운 값은 다시 해석하지 않는다", () => {
+  const { en, zh, hi } = runInNewContext(langWithHindi + "\nuiText", {});
+  for (const table of [zh, hi]) assert.deepEqual(Object.keys(table).sort(), Object.keys(en).sort());
   const holes = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
-  for (const table of [en, zh]) {
+  for (const table of [en, zh, hi]) {
     for (const [source, text] of Object.entries(table)) {
       assert.ok(text.trim() && text !== source, source);
       assert.deepEqual(holes(text), holes(source), source);
     }
   }
   const context = {};
-  runInNewContext(langBlock, context);
+  runInNewContext(langWithHindi, context);
   const t = (code) => runInNewContext(code, context);
   assert.equal(t('t("‘{title}’ 대화에 아이오의 답변이 왔어요", { title: "{count}" })'), "‘{count}’ 대화에 아이오의 답변이 왔어요");
   assert.equal(t('t("사전에 없는 가상 문구")'), "사전에 없는 가상 문구");
@@ -678,9 +684,12 @@ test("세 언어 사전은 같은 열쇠를 갖고, 자리 이름을 지키며, 
   t('uiLang = "zh"');
   assert.equal(t('t("보내기")'), "发送");
   assert.equal(t('tr(["안녕하세요, {label} 님", { label: "가상 학생" }])'), "你好，가상 학생");
+  t('uiLang = "hi"');
+  assert.equal(t('t("보내기")'), "भेजें");
+  assert.equal(t('t("보관함 ({count})", { count: 3 })'), "संग्रह (3)");
 });
 
-test("세 언어에서 화자는 아이오, 떠 있는 그림은 테크모로 표시한다", () => {
+test("네 언어에서 화자는 아이오, 떠 있는 그림은 테크모로 표시한다", () => {
   const p = langPage();
   const aiPhrases = [
     "아이오", "아이오와 새 대화",
@@ -689,9 +698,9 @@ test("세 언어에서 화자는 아이오, 떠 있는 그림은 테크모로 �
     "‘{title}’ 대화에 아이오의 답변이 왔어요",
   ];
   // 질문 칸의 안내 글은 「질문하기」뿐이다. 화자 이름도, 사진 안내도 적지 않는다(저장소 소유자 요청 2026-12-21).
-  const prompts = { en: "Ask a question", zh: "提问", ko: "질문하기" };
+  const prompts = { en: "Ask a question", zh: "提问", hi: "सवाल पूछें", ko: "질문하기" };
   assert.match(html, /<textarea id="question"[^>]* placeholder="질문하기"><\/textarea>/);
-  for (const [language, ai, character] of [["en", "AIO", "Techmo"], ["zh", "AIO", "Techmo"], ["ko", "아이오", "테크모"]]) {
+  for (const [language, ai, character] of [["en", "AIO", "Techmo"], ["zh", "AIO", "Techmo"], ["hi", "AIO", "टेकमो"], ["ko", "아이오", "테크모"]]) {
     p.choose(p.headerButton, language);
     assert.equal(p.run('t("아이오")'), ai);
     // 답한 쪽의 이름은 화면에 보이지 않는 글(.sr-only)이어도 언어를 따라 바뀐다.
@@ -733,10 +742,10 @@ test("언어 메뉴는 머리글을 고정하고 각 언어 이름·보조 이�
   assert.equal(menu.children[0].textContent, "언어 / Language");
   assert.equal(p.headerButton.getAttribute("aria-expanded"), "true");
   const items = p.items();
-  assert.deepEqual(items.map(item => item.children[1].textContent), ["한국어", "English", "中文(简体)"]);
-  assert.deepEqual(items.map(item => item.children[1].getAttribute("lang")), ["ko", "en", "zh-Hans"]);
-  assert.deepEqual(items.map(item => item.children[2].textContent), ["Korean", "영어", "Chinese (Simplified)"]);
-  assert.deepEqual(items.map(item => item.getAttribute("aria-checked")), ["true", "false", "false"]);
+  assert.deepEqual(items.map(item => item.children[1].textContent), ["한국어", "English", "中文(简体)", "हिन्दी"]);
+  assert.deepEqual(items.map(item => item.children[1].getAttribute("lang")), ["ko", "en", "zh-Hans", "hi"]);
+  assert.deepEqual(items.map(item => item.children[2].textContent), ["Korean", "영어", "Chinese (Simplified)", "Hindi"]);
+  assert.deepEqual(items.map(item => item.getAttribute("aria-checked")), ["true", "false", "false", "false"]);
   assert.equal(p.focus(), items[0]);
   // 버튼 아래(50px) + 8px. 위쪽에는 메뉴가 들어갈 자리가 없다.
   assert.equal(menu.getAttribute("--choice-menu-y"), "58px");
@@ -760,8 +769,10 @@ test("방향키는 끝에서 돌고 Enter·Space로 고르며 Esc는 버튼으�
   const opened = p.loginButton.fire("keydown", { key: "ArrowDown" });
   assert.equal(opened.prevented, true);
   assert.equal(p.focus(), p.items()[1]);
-  assert.deepEqual(p.items().map(item => item.getAttribute("aria-checked")), ["false", "true", "false"]);
+  assert.deepEqual(p.items().map(item => item.getAttribute("aria-checked")), ["false", "true", "false", "false"]);
   p.menu().fire("keydown", { key: "ArrowUp" });
+  p.menu().fire("keydown", { key: "ArrowUp" });
+  assert.equal(p.focus(), p.items()[3]);
   p.menu().fire("keydown", { key: "ArrowUp" });
   assert.equal(p.focus(), p.items()[2]);
   p.menu().fire("keydown", { key: " " });
@@ -831,6 +842,18 @@ test("고르면 새로고침 없이 html lang·탭 제목·두 버튼·고정 �
   assert.equal(p.headerButton.querySelector(".lang-pill-label").textContent, "中文");
   assert.equal(p.get("#pet-line").textContent, "有什么问题尽管问吧");
 
+  p.choose(p.headerButton, "hi");
+  assert.equal(p.root.getAttribute("lang"), "hi");
+  assert.equal(p.document.title, "(2) Kumoh Tech का शैक्षणिक AI · AIO");
+  assert.equal(text(".title-fallback"), "ग्रेजुएशन तक, AIO के साथ");
+  assert.equal(text(".main-title-fallback"), "AIO से पूछिए");
+  assert.equal(text("#send"), "भेजें");
+  assert.equal(p.get("#student-number").getAttribute("placeholder"), "उदा. 20990002");
+  assert.equal(p.headerButton.getAttribute("aria-label"), "भाषा / Language: हिन्दी");
+  assert.equal(p.headerButton.querySelector(".lang-pill-label").textContent, "हिन्दी");
+  assert.equal(p.storage.values.get(langKey), "hi");
+  assert.equal(text(".fictional-message"), "보내기");
+
   p.choose(p.headerButton, "ko");
   assert.equal(p.root.getAttribute("lang"), "ko");
   assert.equal(p.document.title, "(2) 금오공대 학사 행정 AI 아이오");
@@ -889,7 +912,7 @@ test("저장에 실패하면 고른 언어 대신 한국어로 돌아가고 읽�
   assert.equal(unreadable.get("#send").text, "보내기");
 });
 
-test("처음부터 영어·중국어면 첫 화면을 그 언어로 그리고 한국어면 문서를 건드리지 않는다", () => {
+test("처음부터 다른 언어면 첫 화면을 그 언어로 그리고 한국어면 문서를 건드리지 않는다", () => {
   const english = langPage({ language: "en-GB" });
   assert.equal(english.root.getAttribute("lang"), "en");
   assert.equal(english.get("#send").text, "Send");
@@ -898,8 +921,26 @@ test("처음부터 영어·중국어면 첫 화면을 그 언어로 그리고 �
   const chinese = langPage({ language: "zh-TW" });
   assert.equal(chinese.root.getAttribute("lang"), "zh-Hans");
   assert.equal(chinese.get("#login-submit").text, "登录");
+  const indian = langPage({ language: "hi-IN" });
+  assert.equal(indian.root.getAttribute("lang"), "hi");
+  assert.equal(indian.get("#login-submit").text, "लॉग इन");
   const korean = langPage({ language: "ko-KR" });
   assert.equal(korean.root.getAttribute("lang"), "ko");
   assert.equal(korean.get(".title-fallback").text, "졸업까지, 아이오와 함께");
   assert.deepEqual(korean.calls, []);
+});
+
+test("힌디어 파일을 받지 못한 화면은 언어 메뉴에 힌디어를 넣지 않고, 전에 힌디어를 골랐어도 한국어로 연다", () => {
+  const p = langPage({ withHindi: false, storage: memoryStorage({ [langKey]: "hi" }), language: "hi-IN" });
+  assert.equal(p.run("uiLang"), "ko");
+  assert.equal(p.root.getAttribute("lang"), "ko");
+  assert.equal(p.get("#send").text, "보내기");
+  p.headerButton.click();
+  assert.deepEqual(p.items().map(item => item.children[1].textContent), ["한국어", "English", "中文(简体)"]);
+  p.headerButton.click();
+  // 처음 온 힌디어 브라우저도 마찬가지다. 다른 언어를 고르는 데에는 지장이 없다.
+  const first = langPage({ withHindi: false, language: "hi-IN" });
+  assert.equal(first.run("uiLang"), "ko");
+  first.choose(first.headerButton, "en");
+  assert.equal(first.get("#send").text, "Send");
 });

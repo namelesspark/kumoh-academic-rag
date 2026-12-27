@@ -146,7 +146,7 @@ class HandwritingTests(unittest.TestCase):
         self.assertEqual(self.transport.requests, [])
 
     def test_transcription_payload_and_no_logs(self):
-        for lang in ("ko", "en", "zh"):
+        for lang in ("ko", "en", "zh", "hi"):
             with self.subTest(lang=lang), self.assertNoLogs(level="INFO"):
                 response = self.post(multipart(("image", self.image), ("lang", lang.encode("ascii"))))
                 self.assertEqual(response.status, 200)

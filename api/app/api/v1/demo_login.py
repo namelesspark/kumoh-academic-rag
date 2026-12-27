@@ -26,7 +26,7 @@ NO_STORE = {"Cache-Control": "no-store"}
 async def post_demo_login(request: DemoLoginRequest, response: Response, lang: LangQuery = "ko") -> DemoLoginResponse:
     """학번·비밀번호를 본문으로만 받는다. 쿠키를 만들지 않고 받은 값을 되돌려 적지 않는다.
 
-    주소의 ?lang=ko|en|zh는 돌려줄 학생 이름표·설명의 언어다(빠지면 ko). 실패 문구는 언어와 상관없이 같다.
+    주소의 ?lang=ko|en|zh|hi는 돌려줄 학생 이름표·설명의 언어다(빠지면 ko). 실패 문구는 언어와 상관없이 같다.
     """
 
     student_id = match_demo_account(request.student_number, request.password)

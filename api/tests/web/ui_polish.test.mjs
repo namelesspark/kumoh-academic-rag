@@ -372,6 +372,6 @@ test("오래된 브라우저에 없는 두 가지(Object.hasOwn, AbortSignal.tim
   assert.deepEqual([...runInNewContext(`const kept = [Object.hasOwn, AbortSignal.timeout];\n${first}\n[kept[0] === Object.hasOwn, kept[1] === AbortSignal.timeout]`, now)], [true, true]);
   // chat.js보다 먼저 실행되는 스크립트는 읽히는 동안 이 기능을 쓰지 않는다.
   const before = [...html.slice(0, html.indexOf("/chat-assets/chat.js")).matchAll(/<script src="\/chat-assets\/([\w.-]+\.js)"/g)].map(match => match[1]);
-  assert.deepEqual(before, ["rich-text.js", "related-notices.js", "student-record.js"]);
+  assert.deepEqual(before, ["rich-text.js", "related-notices.js", "student-record.js", "lang-hi.js"]);
   for (const name of before) runInNewContext(`delete Object.hasOwn;\n${read(`../../app/chat_web/assets/${name}`)}`, { document: {}, window: {} });
 });

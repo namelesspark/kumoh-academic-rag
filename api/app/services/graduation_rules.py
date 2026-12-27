@@ -95,6 +95,7 @@ class Cohort:
             lang, self.label,
             f"Rules for {department} ({self.admission_year} entrants · {admission_type} · {track})",
             f"{department} {self.admission_year}学年 {admission_type}·{track} 标准",
+            f"{department} के नियम ({self.admission_year} में प्रवेश · {admission_type} · {track})",
         )
 
 
@@ -414,7 +415,7 @@ async def get_demo_students(lang: Lang = "ko") -> DemoStudentsResponse:
 async def get_graduation_demo(student_id: str = DEFAULT_DEMO_STUDENT_ID, lang: LangQuery = "ko") -> GraduationDemoResponse:
     """고른 가상 학생을 판정한다. 서버는 누가 무엇을 골랐는지 저장하지 않는다.
 
-    lang은 결과 글의 언어다(ko·en·zh, 빠지면 ko). 판정 값은 언어와 상관없이 같다.
+    lang은 결과 글의 언어다(ko·en·zh·hi, 빠지면 ko). 판정 값은 언어와 상관없이 같다.
     """
     history = next((history for history in COURSE_HISTORIES if history.student_id == student_id), None)
     if history is not None:

@@ -29,7 +29,7 @@ router = APIRouter()
 async def read_student_record(student_id: str, response: Response, lang: LangQuery = "ko") -> StudentRecordResponse:
     """학기별 성적, 평점평균, 학사경고, 졸업 요건 여섯 축, 부족한 것과 채우는 법.
 
-    lang은 글의 언어다(ko·en·zh, 빠지면 ko). 숫자와 판정은 언어와 상관없이 같다.
+    lang은 글의 언어다(ko·en·zh·hi, 빠지면 ko). 숫자와 판정은 언어와 상관없이 같다.
     """
 
     if not is_student(student_id):

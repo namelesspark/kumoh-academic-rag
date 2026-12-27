@@ -58,6 +58,7 @@ def refusal_text(lang: str = "ko") -> str:
     return {
         "en": "This information could not be found in the available regulations. Please contact the responsible office.",
         "zh": "现有规章文件中未找到相关内容。请咨询负责部门。",
+        "hi": "यह जानकारी उपलब्ध नियमों में नहीं मिली। कृपया संबंधित कार्यालय से पूछें।",
     }.get(lang, UNANSWERABLE_TEXT)
 
 
@@ -90,6 +91,7 @@ def build_stub_chat_result(
             "answer": {
                 "en": "Under Article 1 of the fictional space station regulations (가상 우주정거장 운영규정 제1조), the fictional caretaker cleans the lunar base at fictional intervals.",
                 "zh": "根据虚构空间站运营规定第1条（가상 우주정거장 운영규정 제1조），虚构负责人按虚构周期清理月球基地。",
+                "hi": "काल्पनिक अंतरिक्ष स्टेशन नियमों के अनुच्छेद 1 (가상 우주정거장 운영규정 제1조) के अनुसार, काल्पनिक प्रभारी काल्पनिक अंतराल पर चंद्र बेस की सफ़ाई करते हैं।",
             }.get(lang, ANSWERED_TEXT),
             "citations": [FICTIONAL_CITATION],
             "answered": True,

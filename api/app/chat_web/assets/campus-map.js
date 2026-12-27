@@ -45,10 +45,10 @@
   // 화면 문구는 chat.js의 사전(t)을 쓴다. 장소 이름과 설명은 서버가 화면 언어로 준 글 그대로 둔다.
   const fill = (text, values) => (values ? text.replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(values, name) ? String(values[name]) : match)) : text);
   const say = (source, values) => (typeof t === "function" ? t(source, values) : fill(source, values));
-  // 화면 언어는 chat.js가 <html lang>에 적는다(ko · en · zh-Hans).
+  // 화면 언어는 chat.js가 <html lang>에 적는다(ko · en · zh-Hans · hi).
   const screenLang = () => {
     const tag = String(doc.documentElement?.getAttribute?.("lang") || "ko").toLowerCase();
-    return tag.startsWith("en") ? "en" : tag.startsWith("zh") ? "zh" : "ko";
+    return tag.startsWith("en") ? "en" : tag.startsWith("zh") ? "zh" : tag === "hi" ? "hi" : "ko";
   };
   const koreanScreen = () => screenLang() === "ko";
   const withLang = (url, lang) => (lang === "ko" ? url : `${url}?lang=${lang}`);
@@ -69,17 +69,17 @@
   };
 
   // ----- 건물 이름 -----
-  // 건물 이름표는 지도 자료의 names 하나다({ 한국어 이름: { en, zh } }). 말풍선·이름표·건물 안내 제목·글 목록·낭독 이름이
-  // 모두 여기서 이름을 얻는다. buildingKey는 받은 이름(한국어·영어·중국어)을 한국어 이름으로 되돌리고, buildingName은
+  // 건물 이름표는 지도 자료의 names 하나다({ 한국어 이름: { en, zh, hi } }). 말풍선·이름표·건물 안내 제목·글 목록·낭독 이름이
+  // 모두 여기서 이름을 얻는다. buildingKey는 받은 이름(네 언어 가운데 하나)을 한국어 이름으로 되돌리고, buildingName은
   // 그 이름을 지금 화면 언어로 적는다. 표에 없는 이름과 모양이 어긋난 줄은 받은 글자 그대로 쓴다.
   const nameTable = new Map(), nameKeys = new Map();
   function learnNames(data) {
     const names = data?.names;
     if (!names || typeof names !== "object") return;
     for (const [ko, entry] of Object.entries(names)) {
-      if (!filled(ko) || !filled(entry?.en) || !filled(entry?.zh)) continue;
-      nameTable.set(ko, { ko, en: entry.en, zh: entry.zh });
-      for (const name of [ko, entry.en, entry.zh]) if (!nameKeys.has(name)) nameKeys.set(name, ko);
+      if (![ko, entry?.en, entry?.zh, entry?.hi].every(filled)) continue;
+      nameTable.set(ko, { ko, en: entry.en, zh: entry.zh, hi: entry.hi });
+      for (const name of [ko, entry.en, entry.zh, entry.hi]) if (!nameKeys.has(name)) nameKeys.set(name, ko);
     }
   }
   const buildingKey = name => nameKeys.get(name) ?? name;

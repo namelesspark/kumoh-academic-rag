@@ -41,10 +41,11 @@ test("시연 계정 일곱 개와 비밀번호 입력란, 둘러보기 진입을
 });
 
 test("문서 안 실행 코드와 스타일, 외부 라이브러리를 추가하지 않는다", () => {
-  // 스크립트는 답변 서식 묶음, 관련 공지 묶음, 학생 기록 묶음, chat.js, 그 뒤의 + 메뉴(#137), 학적 정보 판과 프로필 원형 메뉴, 캠퍼스 지도 넷(CPU로 그리기, 말풍선 자리 고르기, 식단, 지도)이다.
+  // 스크립트는 답변 서식 묶음, 관련 공지 묶음, 학생 기록 묶음, 힌디어 화면 글, chat.js, 그 뒤의 + 메뉴(#137), 학적 정보 판과 프로필 원형 메뉴, 캠퍼스 지도 넷(CPU로 그리기, 말풍선 자리 고르기, 식단, 지도)이다.
   // 모두 같은 출처 파일이고 순서대로 실행된다(defer).
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]), [
     '<script src="/chat-assets/rich-text.js" defer>', '<script src="/chat-assets/related-notices.js" defer>', '<script src="/chat-assets/student-record.js" defer>',
+    '<script src="/chat-assets/lang-hi.js" defer>',
     '<script src="/chat-assets/chat.js" defer>', '<script src="/chat-assets/quick-actions.js" defer>',
     '<script src="/chat-assets/student-panel.js" defer>', '<script src="/chat-assets/student-ring.js" defer>',
     '<script src="/chat-assets/campus-map-soft.js" defer>', '<script src="/chat-assets/campus-map-seats.js" defer>', '<script src="/chat-assets/campus-map-menus.js" defer>', '<script src="/chat-assets/campus-map.js" defer>',

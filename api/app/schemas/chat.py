@@ -35,7 +35,7 @@ class ChatRequest(BaseModel):
     @field_validator("lang", mode="before")
     @classmethod
     def _language(cls, value: object) -> str:
-        return value if isinstance(value, str) and value in ("ko", "en", "zh") else "ko"
+        return value if isinstance(value, str) and value in ("ko", "en", "zh", "hi") else "ko"
 
     # 답의 서식. "markdown"이면 AI가 목록과 굵은 글씨를 쓴다(Markdown을 그리는 화면용).
     # 생략하거나 다른 값이면 오류 없이 "plain"으로 처리해, 답을 글자 그대로 보이는 화면은 지금처럼 문장만 받는다.

@@ -2125,6 +2125,23 @@ for (const [kind, attributes, englishAlt] of [
   });
 }
 
+test("힌디어 화면은 제목 그림이 없어 그림을 요청하지 않고 글자 제목을 보이며, 다른 언어로 돌아오면 그 그림을 다시 쓴다", () => {
+  const page = letteringPage(titleWithFictionalZh);
+  page.switchTo("hi");
+  assert.equal(page.probes.length, 0);
+  assert.equal(page.ready(), false);
+  page.switchTo("en");
+  page.probes[0].answer(true);
+  assert.equal(page.ready(), true);
+  // 영어 그림을 받은 뒤에도 힌디어 화면에 영어 제목 그림이 남지 않는다.
+  page.switchTo("hi");
+  assert.equal(page.ready(), false);
+  assert.equal(page.probes.length, 1);
+  page.switchTo("ko");
+  assert.equal(page.ready(), true);
+  assert.equal(page.image.getAttribute("src"), titleWithFictionalZh.src);
+});
+
 // 서버가 두 그림을 내주는지는 test_web.py가 본다. 여기서는 화면 쪽 주소만 본다.
 test("세 제목 그림은 영어·중국어 주소를 data 속성으로 갖고, 화면은 두 언어 그림을 쓴다", () => {
   for (const kind of ["title", "main", "brand"]) {

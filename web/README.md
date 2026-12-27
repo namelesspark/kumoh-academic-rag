@@ -13,6 +13,7 @@
 |---|---|
 | `index.html` | 화면의 뼈대 |
 | `assets/chat.js`, `assets/chat.css` | 로그인, 첫 화면, 대화, 지난 대화, 여섯 가지 기능, 언어, 밝고 어두운 화면, 사용법 안내 |
+| `assets/lang-hi.js` | 화면 글의 힌디어 번역 표 |
 | `assets/quick-actions.js`, `assets/quick-actions.css` | 질문 칸 앞의 + 메뉴 |
 | `assets/rich-text.js` | 답의 굵은 글씨와 목록을 그리고, 규정 조문을 항과 호로 나눠 보여 주기 |
 | `assets/related-notices.js` | 답 아래에 붙는 관련 공지 |
@@ -23,7 +24,7 @@
 | `assets/campus-map-seats.js` | 지도의 말풍선이 서로 겹치지 않게 자리를 고르는 계산 |
 | `assets/campus-map-soft.js` | 그래픽 기능을 쓸 수 없는 기기에서 지도를 대신 그리는 코드 |
 | `assets/campus-map-menus.js` | 지도에서 여는 식단 표 |
-| `assets/campus-map-data.json` | 지도에 그릴 건물과 길, 건물 이름의 영어와 중국어 |
+| `assets/campus-map-data.json` | 지도에 그릴 건물과 길, 건물 이름의 영어, 중국어, 힌디어 |
 | `assets/favicon.svg` | 브라우저 탭에 보이는 작은 그림 |
 | `art/` | 로고, 캐릭터, 배경 사진의 원본 |
 | `techmo_layout.json` | 캐릭터 테크모의 움직임 그림을 자르는 자리 |
@@ -36,7 +37,7 @@
 
 1. [맨 앞 안내](../README.md)의 순서대로 서버를 켜고 <http://127.0.0.1:8000/>을 엽니다.
 2. 파일을 고친 뒤 서버를 껐다 켜고 화면을 새로 고칩니다.
-3. 화면에 새 글을 넣으면 `chat.js` 맨 앞의 번역 표에 영어와 중국어를 함께 적습니다. 번역이 없으면 그 글만 한국어로 남습니다.
+3. 화면에 새 글을 넣으면 `chat.js` 맨 앞의 번역 표에 영어와 중국어를, `lang-hi.js`에 힌디어를 함께 적습니다. 번역이 없으면 그 글만 한국어로 남습니다.
 4. 저장소 맨 위 폴더에서 화면 검사를 실행합니다. 자바스크립트를 실행하는 프로그램인 Node.js가 필요합니다.
 
 ```powershell

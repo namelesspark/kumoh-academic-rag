@@ -220,7 +220,7 @@ CAMPUS_PLACES: tuple[CampusPlace, ...] = (
 # 영어·중국어 (#116 화면 언어 설정)
 # ---------------------------------------------------------------------------
 
-# 장소 안내의 영어·중국어는 모두 팀이 옮긴 글이다. 건물 이름은 지도 자료의 이름 표(building_names.py)에서 가져오고,
+# 장소 안내의 영어·중국어는 모두 팀이 옮긴 글이다(힌디어는 hindi.py). 건물 이름은 지도 자료의 이름 표(building_names.py)에서 가져오고,
 # 여기에는 그 밖의 이름·설명·위치·출처 이름만 적는다. 한국어 원문이 열쇠이고, 표에 없는 글은 그대로 나간다.
 def _b(name: str) -> tuple[str, str]:
     return building_name(name, "en"), building_name(name, "zh")

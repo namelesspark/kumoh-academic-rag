@@ -107,6 +107,9 @@
 .campus-map-labels.short .campus-map-bubble-only { font-size: 11px; }
 .campus-map-labels.short .campus-map-bubble-menu { padding: 1px 4px; font-size: 11px; }
 .campus-map-labels.short .campus-map-bubble-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 3px; border-radius: var(--corner); background: var(--accent); color: var(--popup); font-size: 12px; }
+/* 힌디어 글자는 위아래로 붙는 획이 많다. 두 줄 이름의 획이 서로 닿거나 테두리에 닿지 않게 줄 사이와 위아래 여백을 준다. */
+.campus-map-labels .campus-map-bubble:lang(hi) { padding-block: 3px; }
+.campus-map-labels .campus-map-bubble-words:lang(hi) { line-height: 1.35; }
 
 /* 가장 최근 공지가 올라온 건물 셋은 네온처럼 빛난다(저장소 소유자 요청, 2026-12-27). 가장 새 공지(1)가 가장 진하고 2, 3으로 갈수록 옅다.
    빛은 ::after에만 있고 투명도로만 숨 쉬므로 지도를 다시 그리지 않는다. 동작 줄이기에서는 켜진 채 멈춘다. 색(--fresh-*)은 chat.css에 있다. */

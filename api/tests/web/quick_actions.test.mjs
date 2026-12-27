@@ -14,6 +14,7 @@ const source = read("assets/quick-actions.js");
 const styles = read("assets/quick-actions.css");
 const html = read("index.html");
 const chat = read("assets/chat.js");
+const hindi = read("assets/lang-hi.js");
 const code = source.replace(/^\s*\/\/.*$/gm, "");
 const strip = text => text.replace(/\/\*[\s\S]*?\*\//g, "");
 const css = strip(styles);
@@ -1141,31 +1142,33 @@ test("문구는 스크립트의 세 언어 사전에서 고르고 <html lang>이
     ko: ["첨부·바로가기", "사진 첨부", "졸업 요건 진단", "비교과 추천", "학사 일정"],
     en: ["Attach and shortcuts", "Attach photo", "Graduation check", "Extracurricular picks", "Academic calendar"],
     zh: ["附件与快捷方式", "附加照片", "毕业检查", "非学科活动推荐", "学年日程"],
+    hi: ["अटैचमेंट और शॉर्टकट", "फ़ोटो जोड़ें", "ग्रेजुएशन जाँच", "पाठ्येतर सुझाव", "शैक्षणिक कैलेंडर"],
   };
   const written = page => [page.toggle.getAttribute("aria-label"), page.menu.getAttribute("aria-label"), ...page.names()];
   const page = menuPage({ lang: "en-US" });
   assert.deepEqual(written(page), [expected.en[0], ...expected.en]);
   // 열려 있는 메뉴의 글자도 바로 바뀐다. 모르는 언어와 빈 값은 한국어로 쓴다.
   page.toggle.click();
-  for (const [lang, key] of [["zh-Hans", "zh"], ["ko", "ko"], ["EN", "en"], ["ja", "ko"], ["zh", "zh"], ["", "ko"]]) {
+  for (const [lang, key] of [["zh-Hans", "zh"], ["ko", "ko"], ["EN", "en"], ["ja", "ko"], ["hi", "hi"], ["hil", "ko"], ["zh", "zh"], ["", "ko"]]) {
     page.root.setAttribute("lang", lang);
     assert.equal(page.flush(), 1, lang);
     assert.deepEqual(written(page), [expected[key][0], ...expected[key]], lang);
   }
   assert.equal(page.opened(), true);
-  // 세 사전은 같은 열쇠를 갖고 빈 문구가 없다.
+  // 네 사전은 같은 열쇠를 갖고 빈 문구가 없다.
   const tables = runInNewContext(`(${/const text = (\{[\s\S]*?\n {2}\});/.exec(source)[1]})`, {});
-  assert.deepEqual(Object.keys(tables), ["ko", "en", "zh"]);
+  assert.deepEqual(Object.keys(tables), ["ko", "en", "zh", "hi"]);
   for (const [lang, table] of Object.entries(tables)) {
     assert.deepEqual(Object.keys(table), ["toggle", ...order], lang);
     assert.deepEqual(Object.values(table), expected[lang], lang);
   }
-  // 학사 기능의 이름은 첫 화면 카드의 제목과 같고, 영어·중국어 이름도 chat.js가 그 카드에 쓰는 번역과 같다.
+  // 학사 기능의 이름은 첫 화면 카드의 제목과 같고, 영어·중국어 이름도 chat.js가, 힌디어 이름도 lang-hi.js가 그 카드에 쓰는 번역과 같다.
   for (const feature of features) {
     const title = new RegExp(`data-feature="${feature}"[^>]*>[\\s\\S]*?<span class="card-title">([^<]+)</span>`).exec(html)[1];
     assert.equal(tables.ko[feature], title, feature);
     // 카드의 번역에는 좁은 칸에서 줄을 바꿀 자리(보이지 않는 붙임표 \\u00ad)가 들어 있을 수 있다. 읽히는 글은 같다.
     for (const lang of ["en", "zh"]) assert.ok(chat.replaceAll("\\u00ad", "").includes(`"${title}": "${tables[lang][feature]}"`), `${feature}/${lang}`);
+    assert.ok(hindi.includes(`"${title}": "${tables.hi[feature]}"`), `${feature}/hi`);
   }
   // chat.js의 고정 문구 번역은 + 버튼과 메뉴를 건너뛴다. 두 곳의 글자는 이 스크립트만 쓴다.
   assert.match(chat, /const staticSkip = \[[^;]*"\.quick-menu", "\.quick-toggle"[^;]*\]\.join\(", "\);/);

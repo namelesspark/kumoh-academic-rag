@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
 const script = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
+const hindi = readFileSync(new URL("../../app/chat_web/assets/lang-hi.js", import.meta.url), "utf8");  // chat.js보다 먼저 받는 힌디어 사전
 const styles = readFileSync(new URL("../../app/chat_web/assets/chat.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
 // 로그인 화면의 시연 계정 버튼. 실제 index.html에 적힌 순서 그대로 [학번, 설명 글]을 읽는다.
@@ -193,6 +194,7 @@ function loadChat(fetch, language = "ko", { student = d02Student, login, labels 
       return Promise.resolve({ ok: true, json: async () => ({ students: [named] }) });
     },
   };
+  runInNewContext(hindi, context, { filename: "lang-hi.js" });
   runInNewContext(script, context, { filename: "chat.js" });
 
   const page = {
@@ -1970,10 +1972,10 @@ const demoLabels = {
   "졸업 요건에 가까움": ["Nearly done", "接近毕业要求"],
   "학점이 많이 남음": ["Many credits left", "剩余学分较多"],
   "비교과 점수 부족": ["Few activities", "非学科积分不足"],
-  "2학년 · 계획대로": ["Year 2 · on track", "二年级 · 按计划"],
-  "2학년 · 재수강 필요": ["Year 2 · retake", "二年级 · 需重修"],
-  "2학년 · 필수 밀림": ["Year 2 · behind", "二年级 · 必修滞后"],
-  "2학년 · 학사경고": ["Year 2 · warning", "二年级 · 学业警告"],
+  "2학년 · 계획대로": ["Year 2 · on track", "大二 · 按计划"],
+  "2학년 · 재수강 필요": ["Year 2 · retake", "大二 · 需重修"],
+  "2학년 · 필수 밀림": ["Year 2 · behind", "大二 · 必修滞后"],
+  "2학년 · 학사경고": ["Year 2 · warning", "大二 · 学业警告"],
 };
 const allowedIds = ["demo-d02", "demo-d03", "demo-d04", "demo-d05", "demo-d06", "demo-d07", "demo-d08"];
 const refusedIds = ["demo-d01", "demo-d00", "demo-d09", "demo-d10", "demo-d055", "demo-d5", "DEMO-D05", " demo-d05", "demo-d05 ", "demo-d05\n", "browse", "", null, undefined, 5];
@@ -2078,13 +2080,13 @@ test("시연 계정 일곱 개의 설명 글은 영어·중국어 사전에 모�
 });
 
 // ── 화면 언어(#116) ────────────────────────────────────────────────────────────────────────
-// 영어·중국어 화면은 학생 목록·로그인·졸업 요건 진단을 ?lang=으로 받는다. 서버가 그 언어로 쓴 글을 흉내 내려고
-// 가상 응답의 한글 글을 모두 「Fictional N」으로 바꾸고, 점수는 서버처럼 480 pts · 480分으로 적는다.
+// 한국어가 아닌 화면은 학생 목록·로그인·졸업 요건 진단을 ?lang=으로 받는다. 서버가 그 언어로 쓴 글을 흉내 내려고
+// 가상 응답의 한글 글을 모두 「Fictional N」으로 바꾸고, 점수는 서버처럼 480 pts · 480分 · 480 अंक으로 적는다.
 const hangul = /[\uac00-\ud7a3]/;
 function latinOnly(value, lang, names = new Map()) {
   if (typeof value === "string") {
     const points = /^(\d+)점$/.exec(value);
-    if (points) return lang === "zh" ? `${points[1]}分` : `${points[1]} pts`;
+    if (points) return { en: `${points[1]} pts`, zh: `${points[1]}分`, hi: `${points[1]} अंक` }[lang];
     if (!hangul.test(value)) return value;
     if (!names.has(value)) names.set(value, `Fictional ${names.size + 1}`);
     return names.get(value);
@@ -2103,9 +2105,9 @@ function shownWords(node) {
     ...node.children.flatMap(shownWords)].filter(word => typeof word === "string" && word);
 }
 
-const translatedLabels = { ko: "가상 학생 D05", en: "Fictional student D05", zh: "虚拟学生 D05" };
+const translatedLabels = { ko: "가상 학생 D05", en: "Fictional student D05", zh: "虚拟学生 D05", hi: "काल्पनिक छात्र D05" };
 
-for (const [language, lang] of [["en-US", "en"], ["zh-CN", "zh"]]) {
+for (const [language, lang] of [["en-US", "en"], ["zh-CN", "zh"], ["hi-IN", "hi"]]) {
   test(`${language} 화면은 학생 목록·로그인·졸업 요건 진단을 그 언어로 받고, 과목별 진단과 추천 카드까지 한글 없이 그린다`, async () => {
     const payload = latinOnly({
       ...diagnosed(courseExample),
@@ -2122,7 +2124,7 @@ for (const [language, lang] of [["en-US", "en"], ["zh-CN", "zh"]]) {
     assert.equal(page.greeting.textContent.includes(translatedLabels[lang]), true);
     assertNoError(page);
     assert.deepEqual(replyParts(page), [...courseOrder, "section.biskit"]);
-    // 서버 점수 글(480 pts · 480分)도 읽어 BISKIT 제목에 숫자를 적는다.
+    // 서버 점수 글(480 pts · 480分 · 480 अंक)도 읽어 BISKIT 제목에 숫자를 적는다.
     assert.match(readBiskit(page).heading, /480\/500/);
     const words = shownWords(page.transcript);
     assert.ok(words.length > 50, "검사할 글이 충분해야 한다");

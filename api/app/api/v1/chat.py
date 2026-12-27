@@ -100,7 +100,7 @@ async def encode_events(events: AsyncIterator[Event], *, lang: str = "ko") -> As
             async for name, data in events:
                 yield format_event(name, data)
         except Exception:
-            error = {"en": "Could not receive the answer.", "zh": "未能收到回答。"}.get(lang)
+            error = {"en": "Could not receive the answer.", "zh": "未能收到回答。", "hi": "जवाब नहीं मिल सका।"}.get(lang)
             yield format_event("error", {**ERROR_EVENT, "message": error} if error else ERROR_EVENT)
 
 
@@ -125,6 +125,7 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
         result["answer"] += {
             "en": " Asking in Korean helps find regulations more accurately.",
             "zh": " 使用韩语提问能更准确地查找规章。",
+            "hi": " कोरियाई में पूछने पर नियम ज़्यादा सटीक मिलते हैं।",
         }[request.lang]
     return result, chat_retrieval is not None
 

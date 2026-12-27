@@ -74,8 +74,8 @@ test("두 파일이 쓰는 chat.js의 이름은 chat.js의 맨 바깥에 정말 
     assert.match(code, new RegExp(`\\b${name}\\b`), name);
     assert.match(chat, new RegExp(`^(?:async )?(?:function ${name}\\(|(?:let|const) ${name} =)`, "m"), name);
   }
-  // 불리는 차례: 기록 묶음 → chat.js → 판 → 둥근 메뉴 → 지도.
-  const order = ["student-record.js", "chat.js", "student.css", "student-panel.js", "student-ring.js", "campus-map.js"].map(name => html.indexOf(`/chat-assets/${name}`));
+  // 불리는 차례: 기록 묶음 → 힌디어 글 → chat.js → 판 → 둥근 메뉴 → 지도.
+  const order = ["student-record.js", "lang-hi.js", "chat.js", "student.css", "student-panel.js", "student-ring.js", "campus-map.js"].map(name => html.indexOf(`/chat-assets/${name}`));
   assert.ok(order[0] > 0);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.doesNotMatch(`${panelScript}${ringScript}`, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);

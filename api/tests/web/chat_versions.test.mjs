@@ -24,8 +24,10 @@ function section(from, to) {
   return source.slice(start, end);
 }
 
+// 힌디어 사전은 chat.js보다 먼저 받는 파일이다. 화면과 같은 순서로 읽는다.
+const hindi = readFileSync(new URL("../../app/chat_web/assets/lang-hi.js", import.meta.url), "utf8");
 const controller = [
-  section(null, "const transcript ="),
+  hindi, section(null, "const transcript ="),
   section("const sidebar =", "function storedStudentId("),
   section("function updateSend(", "function setBusy("),
   section("function isSafeSourceUrl(", "function citationCard("),
@@ -1417,6 +1419,7 @@ const pointerText = {
   ko: "해당 내용은 보유한 규정 문서에서 확인할 수 없습니다. 아래 관련 공지를 먼저 확인해 보시고, 더 필요한 내용은 담당 부서에 문의해 주세요.",
   en: "This information could not be found in the available regulations. Please check the related notices below first, and contact the responsible office if you need more.",
   zh: "现有规章文件中未找到相关内容。请先查看下方的相关公告，如需了解更多，请咨询负责部门。",
+  hi: "यह जानकारी उपलब्ध नियमों में नहीं मिली। कृपया पहले नीचे दिए गए संबंधित नोटिस देखें, और ज़्यादा जानकारी के लिए संबंधित कार्यालय से पूछें।",
 };
 const serverHeld = "가상 보류 문구입니다. 가상 부서에 문의해 주세요.";
 // meta는 답함이라고 하고 done이 보류로 뒤집는 흐름이다. text가 null이면 서버가 글을 보내지 않은 보류다.
@@ -1507,9 +1510,9 @@ test("규정으로 답했거나 안내한 답은 관련 공지가 있어도 글�
   }
 });
 
-test("서버가 글을 보내지 않은 보류와 영어·중국어 화면에서도 공지가 있으면 그 화면 언어로 공지를 가리킨다", async () => {
-  const fixed = { ko: "이 질문은 규정에서 근거를 찾지 못했어요.", en: "No basis for this question was found in the regulations.", zh: "在规定中未找到此问题的依据。" };
-  for (const lang of ["ko", "en", "zh"]) {
+test("서버가 글을 보내지 않은 보류와 다른 언어 화면에서도 공지가 있으면 그 화면 언어로 공지를 가리킨다", async () => {
+  const fixed = { ko: "이 질문은 규정에서 근거를 찾지 못했어요.", en: "No basis for this question was found in the regulations.", zh: "在规定中未找到此问题的依据。", hi: "इस सवाल के जवाब का आधार नियमों में नहीं मिला।" };
+  for (const lang of ["ko", "en", "zh", "hi"]) {
     const p = noticePage();
     p.run(`applyLang(${JSON.stringify(lang)})`);
     const answering = await heldStream(submitQuestion(p, "가상 그건요?"), null);

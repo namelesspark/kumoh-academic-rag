@@ -1027,6 +1027,8 @@ body[data-conversation-drawer="open"] #guide-button, body:has(#conversation-toas
 @keyframes login-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
 .login-brand img { display: block; width: auto; height: 30px; max-width: 100%; }
 .login-card h2 { margin: 14px 0 7px; font-size: 22px; }
+/* 중국어와 힌디어 글꼴은 정해진 줄 높이가 더 크다. 로그인 카드가 길어져 한 화면을 넘지 않게 한 줄짜리 제목과 이름표의 줄 높이를 맞춘다. */
+.login-card :is(h2, label):is(:lang(zh), :lang(hi)) { line-height: 1.2; }
 .login-help { margin: 0 0 12px; color: var(--muted); font-size: .86rem; line-height: 1.5; }
 #login-form { display: grid; gap: 4px; }
 #login-form label { font-size: .85rem; font-weight: 700; }
@@ -1860,6 +1862,9 @@ body:has(.lang-pill[aria-haspopup="menu"][aria-expanded="true"]) > .choice-menu 
 /* 언어 선택(#116). 메인 머리글과 로그인 머리글 오른쪽의 버튼이다. 메뉴는 답변 모드와 같은 .choice-menu를 쓴다.
    중국어 화면에서는 같은 한자도 간체 글꼴로 그리도록 중국어 글꼴을 앞에 둔다. 외부 글꼴은 쓰지 않는다. */
 html:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
+/* 힌디어 화면은 기기에 있는 데바나가리 글꼴을 앞에 둔다. 힌디어 글자는 위쪽 가로줄로 이어지므로, 자간을 좁힌 제목에서는 그 줄이 끊기지 않게 자간을 되돌린다. */
+html:lang(hi) { font-family: "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
+:is(.brand, .hero h2, .login-intro h1):lang(hi) { letter-spacing: normal; }
 /* 언어·테마 버튼(.lang-pill, .theme-pill)은 머리글 띠 위에 있다(저장소 소유자 요청, 2026-12-20). 사용법 버튼은 2026-12-22부터 머리글 밖 구석이다(#guide-button).
    모양은 파일 뒤쪽의 「머리글 띠 위 버튼」 묶음(.band-button)이 정한다. 이 이름들은 버튼의 종류를 가리키는 표식으로만 남는다. */
 

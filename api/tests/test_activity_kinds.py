@@ -90,12 +90,12 @@ class TableTest(unittest.TestCase):
         self.assertEqual([kind.key for kind in service.KINDS], ORDER)
         self.assertEqual([kind.label for kind in service.KINDS[:3]], ["전공 역량", "진로 탐색", "심리 안정"])
 
-    def test_every_name_has_both_translations(self):
+    def test_every_name_has_every_translation(self):
         for kind in service.KINDS:
             for text in (kind.label, *([kind.office[0]] if kind.office else [])):
                 with self.subTest(text=text):
                     self.assertIn(text, service.WORDS)
-                    for lang in ("en", "zh"):
+                    for lang in ("en", "zh", "hi"):
                         self.assertNotEqual(service.WORDS(text, lang), text)
 
     def test_words_are_written_the_way_titles_are_compared(self):
@@ -170,7 +170,7 @@ class EndpointTest(unittest.TestCase):
 
     def test_names_follow_the_language_and_titles_stay_korean(self):
         self.use(notice(7, "가상 집단 상담 프로그램 신청", writer="가상 상담실"))
-        for lang, label, board in (("en", "Mental well-being", "Events"), ("zh", "心理健康", "活动公告")):
+        for lang, label, board in (("en", "Mental well-being", "Events"), ("zh", "心理健康", "活动公告"), ("hi", "मानसिक स्वास्थ्य", "कार्यक्रम")):
             with self.subTest(lang=lang):
                 mind = self.get(f"lang={lang}").json()["kinds"][2]
                 self.assertEqual((mind["label"], mind["notices"][0]["board"]), (label, board))

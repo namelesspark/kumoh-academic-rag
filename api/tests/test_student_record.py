@@ -25,6 +25,7 @@ from app.services.course_diagnosis import COURSE_HISTORIES, diagnose
 from app.services.demo_login import DEMO_ACCOUNTS
 from app.services.demo_transcripts import APPROVED_MILEAGE, TRANSCRIPTS, Enrollment
 from app.services.elective_courses import CHANGED_COURSES, ELECTIVES
+from app.services.hindi import HINDI
 from app.services.localize import Lang
 from app.services.record_phrases import LABELS, SENTENCES
 from app.services.student_record import ACTIONS, Attempt, Progress, build_student_record, read_progress, same_course
@@ -167,7 +168,7 @@ class TranscriptTest(unittest.TestCase):
                 # 화면에는 코드와 이름이 함께 간다. 「교양선택」이라고만 적힌 줄은 없다.
                 for lang in LANGS:
                     rows = [row for term in build_student_record(student_id, lang).terms for row in term.courses if row.code in ELECTIVES]
-                    names = {"ko": "name", "en": "en", "zh": "zh"}
+                    names = {"ko": "name", "en": "en", "zh": "zh", "hi": "en"}  # 과목 이름은 힌디어로 옮기지 않는다
                     self.assertEqual(
                         [(row.code, row.name) for row in rows],
                         [(code, getattr(ELECTIVES[code], names[lang])) for code in chosen],
@@ -229,7 +230,7 @@ class TranscriptTest(unittest.TestCase):
                 self.assertIn(new, curriculum.COURSES)
                 if former.COURSES[old].name == curriculum.COURSES[new].name:
                     # 이름이 같은 과목은 영어·중국어 이름도 같다.
-                    for lang in ("en", "zh"):
+                    for lang in ("en", "zh", "hi"):
                         self.assertEqual(former.course_name(old, lang), curriculum.course_name(new, lang))
         # 코드도 이름도 같은 교양·MSC 과목도 마찬가지다. LA0365는 같은 코드로 이름이 바뀐 과목이라 다르다.
         shared = {code for code in former.COURSES if code in curriculum.COURSES}
@@ -434,7 +435,7 @@ class RecordTest(unittest.TestCase):
     def test_other_languages_change_only_the_text(self):
         for student_id in STUDENT_IDS:
             korean = without_text(self.records[student_id]["ko"])
-            for lang in ("en", "zh"):
+            for lang in ("en", "zh", "hi"):
                 with self.subTest(student_id=student_id, lang=lang):
                     record = self.records[student_id][lang]
                     self.assertIsNone(HANGUL.search(json.dumps(record, ensure_ascii=False)))
@@ -518,7 +519,8 @@ class PhraseTableTest(unittest.TestCase):
 
     def test_every_language_has_the_same_slots(self):
         for table in (LABELS, SENTENCES):
-            for korean, translations in table.entries().items():
+            for korean, (english, chinese) in table.entries().items():
+                translations = (english, chinese, HINDI[korean])
                 with self.subTest(korean=korean):
                     self.assertEqual(len(translations), len(LANGS) - 1)
                     for text in translations:

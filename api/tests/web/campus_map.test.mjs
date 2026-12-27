@@ -14,7 +14,9 @@ const chat = asset("chat.js"), script = asset("campus-map.js"), css = asset("cam
 const mapData = JSON.parse(asset("campus-map-data.json"));
 const language = chat.slice(0, chat.indexOf("// 교내 주요 사이트 퀵링크"));
 const section = html.match(/<section class="campus-map" id="campus-map"[\s\S]*?<p class="campus-map-credit"[\s\S]*?<\/p>\s*<\/section>/)?.[0] ?? "";
-const tables = runInNewContext(`${language}\n({ en: uiText.en, zh: uiText.zh })`, { document: {}, window: {} });
+// 힌디어 사전은 chat.js보다 먼저 받는 파일이다. 화면을 만들 때도 같은 순서로 읽는다.
+const hindi = asset("lang-hi.js"), languages = ["en", "zh", "hi"];
+const tables = runInNewContext(`${hindi}\n${language}\n({ en: uiText.en, zh: uiText.zh, hi: uiText.hi })`, { document: {}, window: {} });
 
 const source = (title, path, checked = "2026-11-12") => ({ title, url: `https://campus.example.invalid/${path}`, checked_on: checked });
 const place = (id, name, location, extra = {}) => ({ id, category: "facility", name, purpose: `${name} 가상 설명`, location, sources: [source(`${name} 가상 안내`, id)], ...extra });
@@ -163,7 +165,7 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
       fetched.push(url);
       // 공지 주소는 따로 답한다. 정해 주지 않으면 서버에 그 주소가 없는 것(404)으로 답한다. 그래서 공지를 다루지 않는 검사는
       // 공지를 받지 못해도 지도와 장소가 전과 같다는 것을 함께 확인한다. 답을 Promise로 주면 그것이 풀릴 때까지 기다린다.
-      // 영어·중국어 화면은 주소 끝에 ?lang=을 붙인다(#116). 장소·공지의 답을 함수로 주면 그 언어(ko · en · zh)로 불러 답을 얻는다.
+      // 한국어가 아닌 화면은 주소 끝에 ?lang=을 붙인다(#116). 장소·공지의 답을 함수로 주면 그 언어(ko · en · zh · hi)로 불러 답을 얻는다.
       const [path, query = ""] = url.split("?");
       const lang = /(?:^|&)lang=(\w+)/.exec(query)?.[1] ?? "ko";
       const pick = route => (typeof route === "function" ? route(lang) : route);
@@ -174,7 +176,7 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
     addEventListener(type, listener) { this.listeners.set(type, listener); },
   };
   const context = { document, window, URL, onSeat, performance: { now: () => state.clock }, ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height, drawn: true }); } }, ...(painter ? { createMapPainter: painter } : {}), ...("menus" in routes ? { Date: class extends Date { static now() { return 4070908800000 + state.clock; } } } : {}), ...(observers ? { MutationObserver: observer("mutation"), ResizeObserver: observer("resize"), IntersectionObserver: observer("intersection") } : {}) };
-  runInNewContext(`${language}\nuiLang = ${JSON.stringify(lang)};\nglobalThis.changeLanguage = value => { uiLang = value; for (const listener of langListeners) listener(); };\n${seats}\nif (onSeat) { const plain = seatBubbles; seatBubbles = (...values) => { onSeat(values); return plain(...values); }; }\n${"menus" in routes ? menuScript : ""}\n${script}`, context);
+  runInNewContext(`${hindi}\n${language}\nuiLang = ${JSON.stringify(lang)};\nglobalThis.changeLanguage = value => { uiLang = value; for (const listener of langListeners) listener(); };\n${seats}\nif (onSeat) { const plain = seatBubbles; seatBubbles = (...values) => { onSeat(values); return plain(...values); }; }\n${"menus" in routes ? menuScript : ""}\n${script}`, context);
   const pass = ms => { state.clock += ms; for (const timer of [...timers]) if (timer.callback && timer.at <= state.clock) { const run = timer.callback; timer.callback = null; run(); } };
   const settle = async () => { for (let round = 0; round < 2; round++) { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); if (!round) pass(1300); } };
   let clock = 0;
@@ -320,7 +322,7 @@ test("지도 스타일과 스크립트는 새 파일에 있고 chat.js 다음에
   assert.equal(/\bimport\s*[({"']|\brequire\(|https?:\/\/[a-z0-9]/i.test(script), false);
 });
 
-test("지도에 보이는 화면 문구는 영어와 중국어 사전에 모두 있다", () => {
+test("지도에 보이는 화면 문구는 영어·중국어·힌디어 사전에 모두 있다", () => {
   const visible = section.replace(/<!--[\s\S]*?-->/g, "");
   const texts = [...visible.matchAll(/>([^<>]*[가-힣][^<>]*)</g)].map(match => match[1].trim());
   const labels = [...visible.matchAll(/aria-label="([^"]+)"/g)].map(match => match[1]);
@@ -330,9 +332,9 @@ test("지도에 보이는 화면 문구는 영어와 중국어 사전에 모두 
   const keys = new Set([...texts, ...labels, ...said, ...fields]);
   assert.ok(keys.size >= 43, `열쇠 ${keys.size}개`);
   for (const key of ["공지 지도", "공지 {notices}건", "상단 고정", "부서 위치", "{time} 기준", "학교 공지를 불러오지 못했어요.", "건물을 확인하지 못한 공지 {count}건"]) assert.ok(keys.has(key), key);
-  assert.deepEqual([tables.en["공지 지도"], tables.zh["공지 지도"]], ["Notice map", "公告地图"]);
+  assert.deepEqual([tables.en["공지 지도"], tables.zh["공지 지도"], tables.hi["공지 지도"]], ["Notice map", "公告地图", "नोटिस मैप"]);
   for (const key of keys) {
-    for (const lang of ["en", "zh"]) {
+    for (const lang of languages) {
       assert.ok(Object.hasOwn(tables[lang], key), `${lang} 사전에 없음: ${key}`);
       assert.doesNotMatch(tables[lang][key], /[가-힣]/, `${lang} 번역에 한글이 남음: ${key}`);
       assert.deepEqual((tables[lang][key].match(/\{\w+\}/g) ?? []).sort(), (key.match(/\{\w+\}/g) ?? []).sort(), `채울 자리: ${key}`);
@@ -422,7 +424,7 @@ test("말풍선을 누르면 지도 아래에 그 건물의 장소와 출처가 
   assert.deepEqual(app.node("sheet-body").children.map(child => child.className), ["campus-map-place", "campus-map-place"]);
   assert.doesNotMatch(app.node("sheet-body").textContent, /다시 확인해 주세요/);
   assert.doesNotMatch(script, /recheckLine|공식 페이지에서 다시 확인해 주세요/);
-  for (const lang of ["en", "zh"]) assert.equal(Object.hasOwn(tables[lang], "공식 페이지에서 다시 확인해 주세요."), false, lang);
+  for (const lang of languages) assert.equal(Object.hasOwn(tables[lang], "공식 페이지에서 다시 확인해 주세요."), false, lang);
   // 다른 말풍선을 누르면 내용이 바뀐다.
   app.bubble("도서관").click();
   assert.equal(title.textContent, "도서관");
@@ -1710,20 +1712,20 @@ const placesIn = lang => (lang === "ko" ? fictionalPins() : {
 const placesAsked = app => app.fetched.filter(url => url.split("?")[0] === PLACES_URL);
 const PLACES_URL = "/api/v1/campus-map";
 
-test("건물 이름은 지도 자료의 names 한 곳에 있고, 지도에 이름이 있는 건물은 모두 영어·중국어 이름을 갖는다", () => {
+test("건물 이름은 지도 자료의 names 한 곳에 있고, 지도에 이름이 있는 건물은 모두 영어·중국어·힌디어 이름을 갖는다", () => {
   const onMap = mapData.buildings.map(building => building.name).filter(name => typeof name === "string" && name.trim());
   assert.ok(onMap.length > 20);
   for (const name of onMap) {
     assert.ok(Object.hasOwn(mapData.names, name), name);
-    assert.deepEqual(Object.keys(mapData.names[name]), ["en", "zh"], name);
-    for (const lang of ["en", "zh"]) assert.doesNotMatch(mapData.names[name][lang], hangul, `${name} ${lang}`);
+    assert.deepEqual(Object.keys(mapData.names[name]), languages, name);
+    for (const lang of languages) assert.doesNotMatch(mapData.names[name][lang], hangul, `${name} ${lang}`);
   }
   // 지도에 없는 이름은 관리동(부서 위치 「생활관(관리동)」에 쓰는 이름)뿐이다. 지도의 그 건물은 학생이 찾는 이름인 생활관으로 부른다(저장소 소유자 요청, 2026-12-27).
   assert.ok(onMap.includes("생활관"));
   assert.deepEqual(Object.keys(mapData.names).filter(name => !onMap.includes(name)), ["관리동"]);
   // 화면은 이 표를 지도 자료에서 읽는다. 건물 이름을 스크립트나 사전에 따로 적지 않는다.
   assert.match(script, /data\?\.names/);
-  assert.doesNotMatch(script, /Student Union|学生会馆/);
+  assert.doesNotMatch(script, /Student Union|学生会馆|छात्र केंद्र/);
 });
 
 test("화면 언어를 바꾸면 지도 문구와 건물 이름은 바로 바뀌고, 장소 글은 그 언어로 다시 받아 바꾼다", async () => {
@@ -1772,12 +1774,20 @@ test("화면 언어를 바꾸면 지도 문구와 건물 이름은 바로 바뀌
   app.bubble("学生会馆").click();
   assert.equal(app.node("sheet-title").textContent, "学生会馆");
   assert.match(app.node("sheet-body").textContent, /Fictional cafeteria zh/);
+  app.html.setAttribute("lang", "hi");
+  app.language("hi");
+  assert.equal(app.bubble("पुस्तकालय").getAttribute("aria-label"), "पुस्तकालय, जगहें: 1");
+  assert.equal(app.node("sheet-title").textContent, "छात्र केंद्र");
+  await app.settle();
+  assert.match(app.node("sheet-body").textContent, /Fictional cafeteria hi/);
+  assert.match(app.node("sheet-body").textContent, /छात्र केंद्र B1/);
+  assert.doesNotMatch(app.node("labels").textContent, hangul);
   app.html.setAttribute("lang", "ko");
   app.language("ko");
   assert.equal(app.bubble("도서관").getAttribute("aria-label"), "도서관, 장소 안내 1곳");
   assert.equal(app.bubble("도서관").all("campus-map-bubble-name")[0].getAttribute("lang"), null);
   await app.settle();
-  assert.deepEqual(placesAsked(app), [PLACES_URL, `${PLACES_URL}?lang=en`, `${PLACES_URL}?lang=zh`, PLACES_URL]);
+  assert.deepEqual(placesAsked(app), [PLACES_URL, `${PLACES_URL}?lang=en`, `${PLACES_URL}?lang=zh`, `${PLACES_URL}?lang=hi`, PLACES_URL]);
   assert.match(app.node("sheet-body").textContent, /가상 식당/);
 
   // 글 목록과 알림 줄도 언어를 따라간다. 영어 화면에서 처음 받을 때부터 영어로 받는다.
@@ -2822,14 +2832,14 @@ test("화면 언어를 바꾸면 식단도 그 언어로 다시 받고, 학교�
   turn("ko"); await app.settle();
   const late = fictionalMenus(); late.places[0].name = "늦게 온 가상 식당"; arrive(late); await app.settle();
   assert.deepEqual(rowOf(app, "places").map(button => button.textContent), ["가상 정찬", "가상 일품", "가상 분식"]);
-  // 요일 일곱과 화면 문구는 두 언어의 사전에 있다.
+  // 요일 일곱과 화면 문구는 세 언어의 사전에 있다.
   const said = [...menuScript.matchAll(/\b(?:say|line)\((?:failed \? )?"((?:[^"\\]|\\.)+)"(?: : "((?:[^"\\]|\\.)+)")?/g)].flatMap(match => [match[1], match[2]]).filter(Boolean);
-  for (const key of new Set([...said, "이번 주", "다음 주", "위치", "운영 시간"])) for (const lang of ["en", "zh"]) {
+  for (const key of new Set([...said, "이번 주", "다음 주", "위치", "운영 시간"])) for (const lang of languages) {
     assert.ok(Object.hasOwn(tables[lang], key), `${lang} 사전에 없음: ${key}`);
     assert.doesNotMatch(tables[lang][key], /[가-힣]/, key);
   }
   assert.ok(said.length >= 14, `찾은 문구 ${said.length}개`);
-  for (const lang of ["en", "zh"]) assert.equal(tables[lang]["월 화 수 목 금 토 일"].split(" ").length, 7);
+  for (const lang of languages) assert.equal(tables[lang]["월 화 수 목 금 토 일"].split(" ").length, 7);
 });
 
 test("지도를 그릴 수 없는 화면의 글 목록에도 식당이 있는 두 건물의 식단이 놓인다", async () => {

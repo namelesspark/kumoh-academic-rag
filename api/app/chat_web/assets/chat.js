@@ -3,7 +3,7 @@
 Object.hasOwn ??= (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 if (typeof AbortSignal === "function") AbortSignal.timeout ??= ms => { const end = new AbortController(); setTimeout(() => end.abort(), ms); return end.signal; };
 
-// 화면 언어(#116). 한국어 원문을 열쇠로 쓰는 사전이다. 한국어는 원문을 그대로 쓰고, 영어·중국어 표에 없는 문구도
+// 화면 언어(#116). 한국어 원문을 열쇠로 쓰는 사전이다. 한국어는 원문을 그대로 쓰고, 다른 언어의 표에 없는 문구도
 // 한국어로 남는다. 그래서 한국어 화면의 글자는 사전이 생기기 전과 같다. 이 묶음은 화면 요소를 건드리지 않는다.
 // 서버가 만든 답(answer·notice)과 인용 원문, 저장한 예전 답은 여기를 거치지 않는다.
 const langKey = "kumoh-chat-lang:v1";
@@ -476,9 +476,9 @@ const uiText = {
     "졸업 요건에 가까움": "接近毕业要求",
     "학점이 많이 남음": "剩余学分较多",
     "비교과 점수 부족": "非学科积分不足",
-    "2학년 · 계획대로": "二年级 · 按计划",
-    "2학년 · 재수강 필요": "二年级 · 需重修",
-    "2학년 · 필수 밀림": "二年级 · 必修滞后",
+    "2학년 · 계획대로": "大二 · 按计划",
+    "2학년 · 재수강 필요": "大二 · 需重修",
+    "2학년 · 필수 밀림": "大二 · 必修滞后",
     "로그인 없이 둘러보기": "不登录先看看",
     "화면을 준비하고 있어요…": "正在准备页面…",
     "첫 화면을 여는 중이에요…": "正在打开主页…",
@@ -779,7 +779,7 @@ const uiText = {
     "서버 안내의 형식이 맞지 않아요.": "服务器指南数据格式不正确。",
     // 학생 기록 화면(student-record.js, student-panel.js, student-ring.js)과 뒤로 버튼.
     "뒤로": "返回",
-    "2학년 · 학사경고": "二年级 · 学业警告",
+    "2학년 · 학사경고": "大二 · 学业警告",
     "비교과 추천을 불러오는 중…": "正在加载非学科活动推荐…",
     "비교과 추천을 받지 못했어요.": "未能加载非学科活动推荐。",
     "학교 사이트": "学校网站",
@@ -821,6 +821,12 @@ const uiText = {
     "학적 정보를 불러오지 못했어요.": "未能加载学籍信息。",
   },
 };
+// 힌디어 사전은 따로 받는 파일(lang-hi.js)이다. 그 파일을 받은 화면에서만 언어 메뉴에 힌디어를 넣는다.
+if (globalThis.HindiWords) {
+  uiText.hi = globalThis.HindiWords;
+  langTags.hi = "hi";
+  langChoices.push({ value: "hi", name: "हिन्दी", label: "हिन्दी", description: "Hindi" });
+}
 let uiLang = "ko";
 const langListeners = [];
 // 문구 하나를 지금 언어로 바꾼다. {이름} 자리는 values로 채우며, 채운 값은 다시 해석하지 않는다.
@@ -838,7 +844,7 @@ function tr(message) {
 function onLangChange(listener) {
   langListeners.push(listener);
 }
-// 서버 주소에 화면 언어를 붙인다(#116). 한국어는 붙이지 않아 주소가 전과 같다. 서버는 ko·en·zh 밖의 값을 400으로 거절한다.
+// 서버 주소에 화면 언어를 붙인다(#116). 한국어는 붙이지 않아 주소가 전과 같다. 서버는 ko·en·zh·hi 밖의 값을 400으로 거절한다.
 function withLang(path, lang = uiLang) {
   return lang === "ko" ? path : `${path}${path.includes("?") ? "&" : "?"}lang=${lang}`;
 }
@@ -910,7 +916,7 @@ function resay() {
 function knownLang(value) {
   return typeof value === "string" && Object.hasOwn(langTags, value) ? value : null;
 }
-// 저장한 값이 있으면 그 값을, 처음 방문이면 브라우저 언어(en·zh로 시작)를 따른다.
+// 저장한 값이 있으면 그 값을, 처음 방문이면 브라우저 언어(en·zh로 시작, 또는 힌디어 hi)를 따른다.
 // 저장소가 없거나 읽기에 실패하면, 그리고 알 수 없는 값이 저장돼 있으면 한국어다.
 function detectLang(storage, language) {
   let saved;
@@ -920,7 +926,7 @@ function detectLang(storage, language) {
   } catch { return "ko"; }
   if (saved !== null && saved !== undefined) return knownLang(saved) ?? "ko";
   const tag = typeof language === "string" ? language.toLowerCase() : "";
-  return tag.startsWith("en") ? "en" : tag.startsWith("zh") ? "zh" : "ko";
+  return tag.startsWith("en") ? "en" : tag.startsWith("zh") ? "zh" : /^hi(?:-|$)/.test(tag) ? knownLang("hi") ?? "ko" : "ko";
 }
 
 function limitChatMessages(messages, protectedQuestion) {
@@ -1477,7 +1483,7 @@ function conversationItem(record, visible) {
   const chars = Array.from(title);
   const date = new Date(record.time);
   const today = date.toDateString() === new Date().toDateString();
-  const locale = { ko: "ko-KR", en: "en-US", zh: "zh-CN" }[uiLang];
+  const locale = { ko: "ko-KR", en: "en-US", zh: "zh-CN", hi: "hi-IN" }[uiLang];
   open.append(element("span", "conversation-title", chars.slice(0, 28).join("") + (chars.length > 28 ? "…" : "")),
     element("span", "conversation-time", today ? date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false }) : `${date.getMonth() + 1}/${date.getDate()}`));
   // 길게 눌러 메뉴를 연 뒤 손을 떼면 클릭이 한 번 따라온다. 그 클릭은 대화를 열지 않는다.
@@ -2937,9 +2943,9 @@ function biskitRecommendations(recommendation, items) {
     const section = element("section", "biskit");
     const details = Array.isArray(items) ? items.find(item => item?.id === "extracurricular")?.details : null;
     const row = Array.isArray(details) ? details.find(item => item?.id === "mileage") : null;
-    // 서버는 점수를 화면 언어로 적는다(480점 · 480 pts · 480分). 숫자 뒤 단위가 그 셋 가운데 하나일 때만 읽는다(#116).
+    // 서버는 점수를 화면 언어로 적는다(480점 · 480 pts · 480分 · 480 अंक). 숫자 뒤 단위가 그 넷 가운데 하나일 때만 읽는다(#116).
     const points = value => {
-      const match = typeof value === "string" ? /^(\d+)(?:점| pts?|分)$/.exec(value) : null;
+      const match = typeof value === "string" ? /^(\d+)(?:점| pts?|分| अंक)$/.exec(value) : null;
       return match ? Number(match[1]) : NaN;
     };
     const current = points(row?.current), required = points(row?.required);
@@ -4014,6 +4020,7 @@ function renderTitles() {
     ko: [["졸업까지, ", span(em("아이오"), "와 함께")], ["물어봐요, ", em("아이오")]],
     en: [["To graduation, ", span("with ", em("AIO"))], ["Ask ", em("AIO")]],
     zh: [["直到毕业，", span("与 ", em("AIO"), " 同行")], ["问问 ", em("AIO")]],
+    hi: [["ग्रेजुएशन तक, ", span(em("AIO"), " के साथ")], [em("AIO"), " से पूछिए"]],
   }[uiLang];
   document.querySelector(".title-fallback")?.replaceChildren?.(...login);
   document.querySelector(".main-title-fallback")?.replaceChildren?.(...main);
@@ -5125,6 +5132,7 @@ for (const slot of document.querySelectorAll?.("[data-brand-slot]") ?? []) {
 // 언어를 빠르게 바꾸면 요청 번호가 앞서 나가므로 늦게 도착한 이전 언어 그림은 버린다.
 function letteringSwitcher(image) {
   // 그림이 있는 언어는 영어와 중국어다. 중국어 그림은 글꼴 ZCOOL KuaiLe의 지문을 고정한 뒤 더했다(2026-12-22).
+  // 힌디어는 그림이 없어 글자 제목을 그대로 보인다.
   const letteringLangs = ["en", "zh"];
   const read = name => typeof image.getAttribute === "function" ? image.getAttribute(name) : null;
   const original = { src: read("src"), alt: read("alt") };
@@ -5403,12 +5411,12 @@ function panelSources(sources, onLink) {
 const calendarDayMs = 86_400_000;
 const calendarMonthNames = "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월";
 const calendarOfficialSourceUrl = "https://www.kumoh.ac.kr/ko/schedule_reg.do";
-// 서버는 대상 글을 화면 언어로 준다(#116). 영어·중국어 대상 글에서도 같은 분류가 나오도록 그 말을 함께 찾는다.
+// 서버는 대상 글을 화면 언어로 준다(#116). 다른 언어의 대상 글에서도 같은 분류가 나오도록 그 말을 함께 찾는다.
 const calendarKinds = [
-  ["enroll", /수강\s*신청|course registration|选课/i],
-  ["exam", /시험|exam|考试/i],
-  ["holiday", /휴일|holiday|假日/i],
-  ["register", /등록|registration|注册/i],
+  ["enroll", /수강\s*신청|course registration|选课|कोर्स\S* का पंजीकरण/i],
+  ["exam", /시험|exam|考试|परीक्षा/i],
+  ["holiday", /휴일|holiday|假日|अवकाश|छुट्टी/i],
+  ["register", /등록|registration|注册|पंजीकरण/i],
 ];
 
 function calendarEventKind(event) {

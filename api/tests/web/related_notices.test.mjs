@@ -8,6 +8,7 @@ import { runInNewContext } from "node:vm";
 const asset = name => readFileSync(new URL(`../../app/chat_web/assets/${name}`, import.meta.url), "utf8");
 const script = asset("related-notices.js"), chat = asset("chat.js"), css = asset("chat.css");
 const index = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
+const hindi = asset("lang-hi.js");  // 힌디어 사전. 화면은 chat.js보다 먼저 받는다.
 const ADDRESS = "/api/v1/notices/related";
 
 const notice = (number, changes = {}) => ({
@@ -184,10 +185,10 @@ test("다른 언어 화면에서는 문구와 게시판 이름만 옮기고, 학
     [["Academic notices", undefined], ["가상 학사팀", "ko"], ["2099-01-04", undefined]]);
 });
 
-test("화면 문구와 세 게시판 이름은 영어·중국어 사전에 있다", () => {
+test("화면 문구와 세 게시판 이름은 영어·중국어·힌디어 사전에 있다", () => {
   const context = { window: {} };
-  runInNewContext(chat.slice(0, chat.indexOf("function trimConversations(")) + "\nglobalThis.words = uiText;", context);
-  for (const lang of ["en", "zh"]) {
+  runInNewContext(`${hindi}\n${chat.slice(0, chat.indexOf("function trimConversations("))}\nglobalThis.words = uiText;`, context);
+  for (const lang of ["en", "zh", "hi"]) {
     for (const source of ["관련 공지", "학교 공지", "학사안내", "행사안내", "일반소식", " ({context}, 새 탭에서 열림)"]) {
       assert.ok(Object.hasOwn(context.words[lang], source), `${lang} ${source}`);
       assert.notEqual(context.words[lang][source], source);
@@ -228,20 +229,22 @@ test("공지 칸은 근거 상자와 같은 오목한 면이되 왼쪽 띠가 �
   assert.match(rule(".related-notices .notice-facts"), /color: var\(--muted\);/);
 });
 
-test("보류한 답이 공지를 가리키는 글은 세 언어 모두 서버 보류 문구의 첫 문장으로 시작하고, 공지 칸을 그 칸의 이름으로 부른다", () => {
+test("보류한 답이 공지를 가리키는 글은 네 언어 모두 서버 보류 문구의 첫 문장으로 시작하고, 공지 칸을 그 칸의 이름으로 부른다", () => {
   const stub = readFileSync(new URL("../../app/services/chat_stub.py", import.meta.url), "utf8");
   const context = { window: {} };
-  runInNewContext(chat.slice(0, chat.indexOf("function trimConversations(")) + "\nglobalThis.words = uiText;", context);
+  runInNewContext(`${hindi}\n${chat.slice(0, chat.indexOf("function trimConversations("))}\nglobalThis.words = uiText;`, context);
   const source = chat.match(/\nconst HELD_WITH_NOTICES = "([^"\n]+)";\n/)[1];
   const refusal = {
     ko: stub.match(/\nUNANSWERABLE_TEXT = \(\n    "([^"\n]+)"\n\)/)[1],
     en: stub.match(/\n        "en": "([^"\n]+)",\n/)[1],
     zh: stub.match(/\n        "zh": "([^"\n]+)",\n/)[1],
+    hi: stub.match(/\n        "hi": "([^"\n]+)",\n/)[1],
   };
-  const shown = { ko: source, en: context.words.en[source], zh: context.words.zh[source] };
-  const heading = { ko: "관련 공지", en: context.words.en["관련 공지"], zh: context.words.zh["관련 공지"] };
-  for (const lang of ["ko", "en", "zh"]) {
-    const first = refusal[lang].slice(0, refusal[lang].search(/[.。]/) + 1);
+  const { en, zh, hi } = context.words;
+  const shown = { ko: source, en: en[source], zh: zh[source], hi: hi[source] };
+  const heading = { ko: "관련 공지", en: en["관련 공지"], zh: zh["관련 공지"], hi: hi["관련 공지"] };
+  for (const lang of ["ko", "en", "zh", "hi"]) {
+    const first = refusal[lang].slice(0, refusal[lang].search(/[.。।]/) + 1);
     assert.ok(first.length > 10 && first.length < refusal[lang].length, lang);
     assert.equal(typeof shown[lang], "string", lang);
     assert.ok(shown[lang].startsWith(first), `${lang}: 첫 문장`);

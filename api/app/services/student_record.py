@@ -52,7 +52,7 @@ from app.services.course_diagnosis import (
 )
 from app.services.demo_transcripts import APPROVED_MILEAGE, TRANSCRIPTS
 from app.services.graduation_rules import CompletionRecord
-from app.services.localize import UNITS, Lang, amount, course_ref
+from app.services.localize import UNITS, Lang, amount, course_ref, pick
 from app.services.record_phrases import LABELS, listed, say, sentences
 
 
@@ -285,10 +285,10 @@ class Requirement:
 
 
 def unit_name(unit: str, lang: Lang) -> str:
-    if lang == "ko" or not unit:
+    if not unit:
         return unit
-    _, many, zh = UNITS[unit]
-    return many if lang == "en" else zh
+    _, many, zh, hi = UNITS[unit]
+    return pick(lang, unit, many, zh, hi)
 
 
 def _gpa(progress: Progress) -> Requirement:

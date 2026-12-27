@@ -1,4 +1,4 @@
-"""영어·중국어 일반 답의 보류를 네트워크 없이 확인한다.
+"""영어·중국어·힌디어 일반 답의 보류를 네트워크 없이 확인한다.
 
 조문은 찾았지만 그 조문이 질문에 답하지 못할 때, 실제 모델은 한국어 보류 문구를 반쯤 옮겨 적었다
 (「规定文档에서 근거를 찾지 못했어요」). 서버가 그 글을 보류로 알아보지 못해 무관한 조문 상자가 답에 붙었다.
@@ -17,11 +17,12 @@ from app.services.chat_stub import refusal_text
 
 
 PHRASES = ai_chat.FOREIGN_REFUSALS
-FOREIGN = {"en": "who hands out the fictional moon permit?", "zh": "虚构的月光阅览证由谁发放？"}
+FOREIGN = {"en": "who hands out the fictional moon permit?", "zh": "虚构的月光阅览证由谁发放？", "hi": "काल्पनिक चाँदनी कार्ड कौन देता है?"}
 # 조 번호를 밝힌 가상 답. 서식 답에서도 그대로 남는 한 문장이다.
 ANSWERS = {
     "en": "According to Article 3 (제3조), the fictional keeper hands it out.",
     "zh": "根据第3条（제3조），由虚构的管理员发放。",
+    "hi": "अनुच्छेद 3 (제3조) के अनुसार, इसे काल्पनिक प्रबंधक देता है।",
 }
 
 
@@ -43,7 +44,7 @@ def both(parts, lang, *, markdown=False, question=None):
 
 class HoldPhraseTests(unittest.TestCase):
     def test_phrase_is_the_first_sentence_of_the_fixed_refusal_shown_on_screen(self):
-        self.assertEqual(sorted(PHRASES), ["en", "zh"])
+        self.assertEqual(sorted(PHRASES), ["en", "hi", "zh"])
         for lang, phrase in PHRASES.items():
             with self.subTest(lang=lang):
                 self.assertTrue(refusal_text(lang).startswith(phrase))
@@ -56,7 +57,7 @@ class HoldPhraseTests(unittest.TestCase):
             rule = [line for line in korean if line.startswith("4. ")]
             self.assertEqual(len(rule), 1)
             self.assertIn(f"정확히 이 문장만 씁니다: {ai_chat.REFUSAL_PREFIX}. ", rule[0])
-            for lang, name in (("en", "영어"), ("zh", "중국어")):
+            for lang, name in (("en", "영어"), ("zh", "중국어"), ("hi", "힌디어")):
                 with self.subTest(lang=lang, markdown=prompt is ai_chat.MARKDOWN_SYSTEM_PROMPT):
                     sent = ai_chat.language_prompt(prompt, lang).split("\n")
                     self.assertNotIn(ai_chat.REFUSAL_PREFIX, "\n".join(sent))
@@ -98,15 +99,18 @@ class HoldForeignTests(unittest.TestCase):
         for lang, answer in ANSWERS.items():
             self.assertIs(hold_foreign(answer, lang), answer)
         for lang in ("ko", "de", ""):
-            text = PHRASES["en"] + " " + PHRASES["zh"]
+            text = " ".join(PHRASES.values())
             self.assertIs(hold_foreign(text, lang), text)
         # 다른 언어의 문구는 바꾸지 않는다.
         self.assertIs(hold_foreign(PHRASES["zh"], "en"), PHRASES["zh"])
         self.assertIs(hold_foreign(PHRASES["en"], "zh"), PHRASES["en"])
+        self.assertIs(hold_foreign(PHRASES["en"], "hi"), PHRASES["en"])
+        self.assertIs(hold_foreign(PHRASES["hi"], "en"), PHRASES["hi"])
 
     def test_phrase_alone_becomes_the_korean_hold_phrase(self):
         for lang, phrase in PHRASES.items():
-            bare = phrase.rstrip(".。")
+            bare = phrase.rstrip(".。।")
+            self.assertNotEqual(bare, phrase)
             for text in (phrase, bare, phrase.upper(), f"  {phrase}\n"):
                 with self.subTest(lang=lang, text=text):
                     self.assertEqual(hold_foreign(text, lang).strip(), self.HOLD)
@@ -118,6 +122,31 @@ class HoldForeignTests(unittest.TestCase):
             hold_foreign("According to Article 141 (제141조), this information could not be found in the available regulations.", "en"),
             self.HOLD,
         )
+        self.assertEqual(hold_foreign("अनुच्छेद 141 (제141조) के अनुसार, यह जानकारी उपलब्ध नियमों में नहीं मिली।", "hi"), self.HOLD)
+        # 힌디어로 답하던 모델은 문구의 첫 낱말 「यह(이)」를 「कोई(어떤)」로 바꿔 적었다.
+        self.assertEqual(hold_foreign("अनुच्छेद 88 (제88조) के अनुसार, काल्पनिक दफ़्तर से जुड़ी कोई जानकारी उपलब्ध नियमों में नहीं मिली।", "hi"), self.HOLD)
+
+    def test_hindi_answer_that_opens_with_its_own_words_for_nothing_found_is_a_hold(self):
+        for text in (
+            "अनुच्छेद 147 (제147조) के अनुसार, काल्पनिक समयसीमा से संबंधित कोई जानकारी उपलब्ध नहीं है।",
+            "काल्पनिक दफ़्तर की जानकारी नियमों में नहीं मिलती।",
+            "इस बारे में जानकारी नहीं दी गई है",
+            "अनुच्छेद 147 (제147조) के अनुसार, काल्पनिक समय इस नियमावली में निर्धारित नहीं है।",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(hold_foreign(text, "hi"), self.HOLD)
+                self.assertIs(hold_foreign(text, "en"), text)
+                # 제 말로 적은 뒤에 정해 둔 문구를 한 번 더 적기도 했다.
+                self.assertEqual(hold_foreign(f"{text.rstrip('।')}। {PHRASES['hi']}", "hi"), self.HOLD * 2)
+        # 조문으로 답한 뒤에 덧붙인 말이면 답을 그대로 둔다. 무엇을 찾지 못했는지 학생이 알 수 있다.
+        for text in (
+            "अनुच्छेद 3 (제3조) के अनुसार, काल्पनिक सीमा 2.5 अंक है। फ़ीस की जानकारी उपलब्ध नहीं है।",
+            "अनुच्छेद 3 (제3조) के अनुसार, काल्पनिक सीमा 2.5 अंक है।\n\n- फ़ीस की जानकारी उपलब्ध नहीं है।",
+            "अनुच्छेद 3 (제3조) के अनुसार, काल्पनिक बार की सीमा नियमों में निर्धारित नहीं है। हर बार 2 अंक कटते हैं।",
+            "अनुच्छेद 3 (제3조) के अनुसार, काल्पनिक छुट्टी मान्य नहीं है।",
+        ):
+            with self.subTest(text=text):
+                self.assertIs(hold_foreign(text, "hi"), text)
 
     def test_other_sentences_lines_and_decimals_are_kept(self):
         answer = (
@@ -130,6 +159,8 @@ class HoldForeignTests(unittest.TestCase):
         )
         answer = f"根据第3条（제3条），虚构上限为2.5分。{PHRASES['zh']}其余照旧。"
         self.assertEqual(hold_foreign(answer, "zh"), f"根据第3条（제3条），虚构上限为2.5分。{self.HOLD}其余照旧。")
+        answer = f"अनुच्छेद 3 (제3조) के अनुसार, काल्पनिक सीमा 2.5 अंक है। {PHRASES['hi']} बाकी वैसा ही है।"
+        self.assertEqual(hold_foreign(answer, "hi"), f"अनुच्छेद 3 (제3조) के अनुसार, काल्पनिक सीमा 2.5 अंक है।{self.HOLD} बाकी वैसा ही है।")
 
 
 class ForeignHoldJudgmentTests(unittest.TestCase):
@@ -158,7 +189,7 @@ class ForeignHoldJudgmentTests(unittest.TestCase):
             cases = (
                 (phrase,),
                 (phrase[:9], phrase[9:]),
-                (phrase.rstrip(".。"),),
+                (phrase.rstrip(".。।"),),
                 (phrase + " ", "Please ask the fictional office."),
             )
             for markdown in (False, True):
@@ -170,6 +201,7 @@ class ForeignHoldJudgmentTests(unittest.TestCase):
         cases = (
             ("zh", "根据 제141조（제141조），现有规章文件中未找到相关内容。"),
             ("en", "According to Article 141 (제141조), this information could not be found in the available regulations."),
+            ("hi", "अनुच्छेद 141 (제141조) के अनुसार, यह जानकारी उपलब्ध नियमों में नहीं मिली।"),
         )
         for lang, answer in cases:
             for markdown in (False, True):
@@ -183,6 +215,7 @@ class ForeignHoldJudgmentTests(unittest.TestCase):
             ("en", "I could not find the basis in the regulation document."),
             ("en", "The fictional regulations do not say how to join a club."),
             ("zh", "在提供的条款中找不到关于虚构社团的规定。"),
+            ("hi", "काल्पनिक नियमों में क्लब के बारे में कुछ नहीं लिखा है।"),
         )
         for lang, answer in cases:
             for markdown in (False, True):
@@ -202,19 +235,23 @@ class ForeignHoldJudgmentTests(unittest.TestCase):
             ("zh", "根据第3조의2(가상 열람)的规定，由虚构的管理员发放。"),
             ("zh", "根据第 3 條，由虚构的管理员发放。"),
             ("en", "Under Articles 3 and 4, the fictional keeper hands it out."),
+            ("hi", "इसे काल्पनिक प्रबंधक 제3조 के तहत देता है।"),
+            ("hi", "अनुच्छेद ३ के अनुसार, इसे काल्पनिक प्रबंधक देता है।"),
+            ("hi", "अनुच्छेदों 3 और 4 के अनुसार, इसे काल्पनिक प्रबंधक देता है।"),
+            ("hi", "धारा 3 के अनुसार, इसे काल्पनिक प्रबंधक देता है।"),
         ):
             for markdown in (False, True):
                 with self.subTest(lang=lang, markdown=markdown, answer=answer):
                     self.assert_kept((answer,), lang, markdown, answer)
 
     def test_article_number_shapes_of_foreign_answers_do_not_change_the_korean_judgment(self):
-        # 넓힌 조 번호 모양은 영어·중국어 답에만 쓴다. 한국어 답에서 보류 문구 뒤에 남은 글은 전과 같은 식으로 본다.
+        # 넓힌 조 번호 모양은 한국어가 아닌 답에만 쓴다. 한국어 답에서 보류 문구 뒤에 남은 글은 전과 같은 식으로 본다.
         for mark in ("제3조", "Article 3", "第3条"):
             self.assertTrue(ai_chat._EVIDENCE.search(mark) and ai_chat._FOREIGN_EVIDENCE.search(mark))
-        for mark in ("第3조의2", "第 3 條", "Articles 3"):
+        for mark in ("第3조의2", "第 3 條", "Articles 3", "अनुच्छेद 3", "अनुच्छेद ३", "अनुच्छेदों 3", "धारा 3"):
             self.assertIsNone(ai_chat._EVIDENCE.search(mark))
             self.assertTrue(ai_chat._FOREIGN_EVIDENCE.search(mark))
-        for text in ("3 credits", "2.5", "the fictional article", "条", "Article"):
+        for text in ("3 credits", "2.5", "the fictional article", "条", "Article", "3 क्रेडिट", "अनुच्छेद", "नियमों की धारा"):
             self.assertIsNone(ai_chat._FOREIGN_EVIDENCE.search(text))
         mixed = f"가상 문서 第3조의2에는 그런 내용이 없습니다. {ai_chat.REFUSAL_PREFIX}."
         self.assert_held((mixed,), "ko", False)
@@ -223,7 +260,7 @@ class ForeignHoldJudgmentTests(unittest.TestCase):
         for lang, answer in ANSWERS.items():
             for markdown in (False, True):
                 with self.subTest(lang=lang, markdown=markdown):
-                    gap = " " if lang == "en" else ""
+                    gap = "" if lang == "zh" else " "
                     self.assert_kept((answer + gap, PHRASES[lang]), lang, markdown, answer)
         listed = f"{ANSWERS['en']}\n\n- fictional item one\n- {PHRASES['en']}"
         self.assert_kept((listed,), "en", True, f"{ANSWERS['en']}\n\n- fictional item one")
@@ -235,9 +272,9 @@ class ForeignHoldJudgmentTests(unittest.TestCase):
                     self.assert_held((ai_chat.REFUSAL_PREFIX + ".",), lang, markdown)
 
     def test_korean_judgment_is_unchanged(self):
-        # 한국어 답은 조 번호가 없어도 그대로 보인다. 영어·중국어 보류 문장도 한국어 요청에서는 보류 표시가 아니다.
+        # 한국어 답은 조 번호가 없어도 그대로 보인다. 다른 언어의 보류 문장도 한국어 요청에서는 보류 표시가 아니다.
         for markdown in (False, True):
-            for answer in ("가상의 별지기가 내줍니다.", PHRASES["en"], PHRASES["zh"]):
+            for answer in ("가상의 별지기가 내줍니다.", *PHRASES.values()):
                 with self.subTest(markdown=markdown, answer=answer):
                     events, body = both((answer,), "ko", markdown=markdown)
                     self.assertEqual(answer_text(events), answer)
@@ -248,7 +285,7 @@ class ForeignHoldJudgmentTests(unittest.TestCase):
 
     def test_guidance_answers_are_not_judged_by_article_numbers(self):
         held = {**RESULT, "answered": False, "citations": []}
-        for lang, reply in (("en", "Hello! Ask me about graduation."), ("zh", "你好！可以问我毕业要求。")):
+        for lang, reply in (("en", "Hello! Ask me about graduation."), ("zh", "你好！可以问我毕业要求。"), ("hi", "नमस्ते! ग्रेजुएशन के बारे में पूछिए।")):
             with self.subTest(lang=lang):
                 stream = sse(delta(content=reply))
 

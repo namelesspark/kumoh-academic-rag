@@ -1,14 +1,14 @@
-"""화면 언어(#116)에 맞춰 서버가 영어·중국어 글을 주는지 확인한다.
+"""화면 언어(#116)에 맞춰 서버가 영어·중국어·힌디어 글을 주는지 확인한다.
 
-화면이 영어나 중국어일 때 졸업 요건 진단, 시연 학생 이름, 캠퍼스 지도·장소 안내, 공지 지도의 부서, 학사 일정 대상에
-한국어가 남지 않아야 한다(2026-12-22 요청). 서버 주소마다 `?lang=ko|en|zh`를 받는다.
+화면이 한국어가 아닐 때 졸업 요건 진단, 시연 학생 이름, 캠퍼스 지도·장소 안내, 공지 지도의 부서, 학사 일정 대상에
+한국어가 남지 않아야 한다(2026-12-22 요청). 서버 주소마다 `?lang=ko|en|zh|hi`를 받는다.
 
 여기서는 여섯 가지를 본다.
 
-- 주소마다 en·zh 응답에 한글이 없다. 학교가 쓴 글(공지 제목·분류·글쓴이, BISKIT 프로그램 제목·대상)만 예외다.
+- 주소마다 en·zh·hi 응답에 한글이 없다. 학교가 쓴 글(공지 제목·분류·글쓴이, BISKIT 프로그램 제목·대상)만 예외다.
 - lang을 빼거나 ko로 주면 응답이 바이트까지 같다. 한국어 글자 자체는 기존 테스트들이 지킨다.
 - 언어가 달라도 id·숫자·상태·주소·날짜는 같고, 한국어 글이 있던 자리에서만 글이 바뀐다.
-- 세 값 밖의 lang(대문자, 지역 붙은 값, 빈 값 등)은 400과 고정 문구다.
+- 네 값 밖의 lang(대문자, 지역 붙은 값, 빈 값 등)은 400과 고정 문구다.
 - 건물 이름 표는 지도 자료 파일 하나뿐이고, 과목 이름 표는 교육과정 과목 표와 맞는다.
 - 출처 문서(api/docs/OFFICIAL_SOURCES.md)의 이름 목록이 두 표와 글자까지 같고, 학교 이름과 팀이 옮긴 이름을 나눠 적는다.
 
@@ -40,10 +40,10 @@ from app.services.demo_login import DEMO_ACCOUNTS
 from test_campus_notices import START, Clock, FakeSite, page, row
 
 HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]")
-LANGS = ("en", "zh")
+LANGS = ("en", "zh", "hi")
 BAD_REQUEST = {"detail": VALIDATION_ERROR_MESSAGE}
-# 세 값 밖의 lang. 대소문자와 지역 표기를 받지 않는 것도 약속이다(화면은 ko·en·zh만 보낸다).
-REFUSED_LANGS = ("fr", "EN", "Zh", "ko-KR", "zh-Hans", "", "en,zh")
+# 네 값 밖의 lang. 대소문자와 지역 표기를 받지 않는 것도 약속이다(화면은 ko·en·zh·hi만 보낸다).
+REFUSED_LANGS = ("fr", "ar", "EN", "Zh", "HI", "ko-KR", "zh-Hans", "hi-IN", "", "en,zh")
 
 # 학교가 쓴 글이라 옮기지 않는 자리. 경로의 [n]은 아무 번호나 된다.
 SCHOOL_TEXT = (
@@ -225,10 +225,12 @@ class ScreenLanguageEndpointTest(unittest.TestCase):
                     for lang in LANGS}
         self.assertEqual(students["en"]["demo-d07"]["label"], "Fictional student D07")
         self.assertEqual(students["zh"]["demo-d07"]["label"], "虚拟学生 D07")
+        self.assertEqual(students["hi"]["demo-d07"]["label"], "काल्पनिक छात्र D07")
 
         d07 = {lang: request("GET", f"/api/v1/graduation-demo?student_id=demo-d07&lang={lang}").json() for lang in LANGS}
         self.assertEqual(d07["en"]["profile"]["department"], "Computer Engineering")
         self.assertEqual(d07["zh"]["profile"]["department"], "计算机工程专业")
+        self.assertEqual(d07["hi"]["profile"]["department"], "कंप्यूटर इंजीनियरिंग")
         en_courses = {row["code"]: row["name"] for section in d07["en"]["courses"]["sections"] for row in section["courses"]}
         self.assertEqual(en_courses.get("GA3006"), "Data Structure")
 
@@ -236,6 +238,7 @@ class ScreenLanguageEndpointTest(unittest.TestCase):
                 for lang in LANGS}
         self.assertIn("Student Union", pins["en"])
         self.assertIn("学生会馆", pins["zh"])
+        self.assertIn("छात्र केंद्र", pins["hi"])
 
         calendar = request("GET", "/api/v1/academic-calendar/2027/1?lang=en").json()["events"]
         self.assertIn("Freshmen and transfer students", [event["audience"] for event in calendar])
@@ -250,9 +253,9 @@ class BuildingNameTableTest(unittest.TestCase):
     def test_the_server_reads_the_file_the_page_downloads(self):
         served = TESTS_DIR.parent / "app" / "chat_web" / "assets" / "campus-map-data.json"
         self.assertEqual(MAP_DATA_FILE.resolve(), served.resolve())
-        self.assertEqual(BUILDING_NAMES, {ko: (entry["en"], entry["zh"]) for ko, entry in self.data["names"].items()})
+        self.assertEqual(BUILDING_NAMES, {ko: (entry["en"], entry["zh"], entry["hi"]) for ko, entry in self.data["names"].items()})
 
-    def test_every_building_on_the_map_has_both_names(self):
+    def test_every_building_on_the_map_has_a_name_in_every_language(self):
         drawn = {building["name"] for building in self.data["buildings"] if building["name"]}
         self.assertEqual(drawn - set(BUILDING_NAMES), set())
         self.assertEqual(set(MAP_BUILDING_NAMES) - set(BUILDING_NAMES), set())
@@ -260,7 +263,7 @@ class BuildingNameTableTest(unittest.TestCase):
         self.assertEqual(set(BUILDING_NAMES) - drawn - set(MAP_BUILDING_NAMES), {"관리동"})
         for ko, entry in self.data["names"].items():
             with self.subTest(building=ko):
-                self.assertEqual(set(entry), {"en", "zh"})
+                self.assertEqual(set(entry), set(LANGS))
                 for text in entry.values():
                     self.assertTrue(text.strip())
                     self.assertEqual(text, text.strip())
@@ -270,29 +273,32 @@ class BuildingNameTableTest(unittest.TestCase):
         """화면은 받은 이름으로 건물을 되찾는다. 두 건물이 한 이름을 쓰면 말풍선이 엉뚱한 건물에 붙는다."""
 
         for column, lang in enumerate(LANGS):
-            names = [pair[column] for pair in BUILDING_NAMES.values()]
+            names = [entry[column] for entry in BUILDING_NAMES.values()]
             self.assertEqual(len(names), len(set(names)), lang)
             self.assertEqual(set(names) & set(BUILDING_NAMES), set(), lang)
 
     def test_rooms_and_parts_follow_the_building_name(self):
         cases = {
-            "학생회관 202호": ("Student Union, Room 202", "学生会馆 202室"),
-            "본관 303호": ("Main Office, Room 303", "本馆 303室"),
-            "학생회관 B104": ("Student Union, Room B104", "学生会馆 B104室"),
-            "학생회관 202-8호": ("Student Union, Room 202-8", "学生会馆 202-8室"),
-            "도서관 4층": ("Library, Floor 4", "图书馆 4层"),
-            "생활관(관리동)": ("Dormitory (Dormitory Admin Bldg.)", "学生宿舍（宿舍管理楼）"),
-            "도서관": ("Library", "图书馆"),
+            "학생회관 202호": ("Student Union, Room 202", "学生会馆 202室", "छात्र केंद्र, कमरा 202"),
+            "본관 303호": ("Main Office, Room 303", "本馆 303室", "मुख्य भवन, कमरा 303"),
+            "학생회관 B104": ("Student Union, Room B104", "学生会馆 B104室", "छात्र केंद्र, कमरा B104"),
+            "학생회관 202-8호": ("Student Union, Room 202-8", "学生会馆 202-8室", "छात्र केंद्र, कमरा 202-8"),
+            "도서관 4층": ("Library, Floor 4", "图书馆 4层", "पुस्तकालय, मंज़िल 4"),
+            "생활관(관리동)": ("Dormitory (Dormitory Admin Bldg.)", "学生宿舍（宿舍管理楼）", "छात्रावास (छात्रावास प्रशासन भवन)"),
+            "도서관": ("Library", "图书馆", "पुस्तकालय"),
         }
-        for text, (en, zh) in cases.items():
+        for text, (en, zh, hi) in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(place_in_building(text, "en"), en)
                 self.assertEqual(place_in_building(text, "zh"), zh)
+                self.assertEqual(place_in_building(text, "hi"), hi)
                 self.assertEqual(place_in_building(text, "ko"), text)
         # 표에 없는 건물과 다른 꼴의 글은 손대지 않는다.
         for text in ("가상 분화구관 1층", "가상관 101호", "학생회관 지하", "도서관 1·2층 복사실"):
-            self.assertEqual(place_in_building(text, "en"), text)
-        self.assertEqual(building_name("가상관", "zh"), "가상관")
+            for lang in LANGS:
+                self.assertEqual(place_in_building(text, lang), text)
+        for lang in LANGS:
+            self.assertEqual(building_name("가상관", lang), "가상관")
 
 
 class ServerWordTablesTest(unittest.TestCase):
@@ -304,6 +310,8 @@ class ServerWordTablesTest(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertEqual(ko, COURSES[code].name)
                 self.assertEqual(course_name(code, "ko"), COURSES[code].name)
+                # 과목 이름은 힌디어로 옮기지 않는다. 수강신청 화면에서 찾을 수 있게 영어 이름을 쓴다.
+                self.assertEqual((course_name(code, "en"), course_name(code, "zh"), course_name(code, "hi")), (en, zh, en))
                 for text in (en, zh):
                     self.assertTrue(text.strip())
                     self.assertIsNone(HANGUL.search(text))
@@ -333,7 +341,7 @@ class ServerWordTablesTest(unittest.TestCase):
 
 
 SOURCES_DOC = TESTS_DIR.parent / "docs" / "OFFICIAL_SOURCES.md"
-NAME_LINE = re.compile(r"^- (?P<ko>.+) — (?P<en>.+) · (?P<zh>.+)$")
+NAME_LINE = re.compile(r"^- (?P<ko>.+) — (?P<en>.+) · (?P<zh>.+) · (?P<hi>.+)$")
 
 
 class NameSourceDocTest(unittest.TestCase):
@@ -342,9 +350,9 @@ class NameSourceDocTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         text = SOURCES_DOC.read_text(encoding="utf-8")
-        start = text.index("### 캠퍼스 건물 이름의 영어·중국어")
-        cls.buildings = text[start:text.index("### 과목 이름의 영어·중국어")]
-        cls.courses = text[text.index("### 과목 이름의 영어·중국어"):text.index("## 쓸 때 주의할 점")]
+        start = text.index("### 캠퍼스 건물 이름의 영어·중국어·힌디어")
+        cls.buildings = text[start:text.index("### 과목 이름의 영어·중국어·힌디어")]
+        cls.courses = text[text.index("### 과목 이름의 영어·중국어·힌디어"):text.index("## 쓸 때 주의할 점")]
         cls.official, _, cls.team = cls.buildings.partition("아래는 영문 캠퍼스 맵에 없는 건물이다.")
 
     @staticmethod
@@ -353,15 +361,15 @@ class NameSourceDocTest(unittest.TestCase):
 
     def test_the_building_list_is_the_names_file_letter_for_letter(self):
         listed = self.name_lines(self.official) + self.name_lines(self.team)
-        self.assertEqual(listed, [(ko, en, zh) for ko, (en, zh) in BUILDING_NAMES.items()])
+        self.assertEqual(listed, [(ko, *names) for ko, names in BUILDING_NAMES.items()])
 
     def test_the_list_says_which_english_names_are_the_schools(self):
-        # 학교 영어 이름은 영문 누리집 캠퍼스 맵의 17개이고, 나머지 영어와 중국어 전부는 팀이 옮겼다.
+        # 학교 영어 이름은 영문 누리집 캠퍼스 맵의 17개이고, 나머지 영어와 중국어·힌디어 전부는 팀이 옮겼다.
         self.assertEqual(len(self.name_lines(self.official)), 17)
         self.assertIn("영문 누리집 캠퍼스 맵", self.official)
-        self.assertIn("중국어는 팀이 옮겼다.", self.official)
-        self.assertIn("영어와 중국어 모두 팀이 옮겼다.", self.team)
-        self.assertIn("중국어 이름은 모두 팀이 옮겼다.", self.team)
+        self.assertIn("중국어와 힌디어는 팀이 옮겼다.", self.official)
+        self.assertIn("영어와 중국어, 힌디어 모두 팀이 옮겼다.", self.team)
+        self.assertIn("중국어와 힌디어 이름은 모두 팀이 옮겼다.", self.team)
 
     def test_the_course_list_names_every_team_english_course(self):
         self.assertIn("418~431쪽", self.courses)
@@ -375,6 +383,7 @@ class NameSourceDocTest(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertIn(f"{course.name}({code}) {course.en}", self.courses)
         self.assertIn("중국어 과목 이름은 모두 팀이 옮겼다.", self.courses)
+        self.assertIn("힌디어 화면의 과목 이름은 영어 이름 그대로다.", self.courses)
 
 
 if __name__ == "__main__":

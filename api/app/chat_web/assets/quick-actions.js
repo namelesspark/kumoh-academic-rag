@@ -18,6 +18,7 @@
     ko: { toggle: "첨부·바로가기", photo: "사진 첨부", graduation: "졸업 요건 진단", biskit: "비교과 추천", calendar: "학사 일정" },
     en: { toggle: "Attach and shortcuts", photo: "Attach photo", graduation: "Graduation check", biskit: "Extracurricular picks", calendar: "Academic calendar" },
     zh: { toggle: "附件与快捷方式", photo: "附加照片", graduation: "毕业检查", biskit: "非学科活动推荐", calendar: "学年日程" },
+    hi: { toggle: "अटैचमेंट और शॉर्टकट", photo: "फ़ोटो जोड़ें", graduation: "ग्रेजुएशन जाँच", biskit: "पाठ्येतर सुझाव", calendar: "शैक्षणिक कैलेंडर" },
   };
   const svgNs = "http://www.w3.org/2000/svg";
   // 아이콘은 24칸 선 그림이다. 졸업 요건 진단·비교과 추천은 화면의 카드와 같은 그림을 쓴다.
@@ -36,7 +37,7 @@
 
   const lang = () => {
     const value = String(doc.documentElement?.getAttribute?.("lang") || "").toLowerCase();
-    return value.startsWith("en") ? "en" : value.startsWith("zh") ? "zh" : "ko";
+    return value.startsWith("en") ? "en" : value.startsWith("zh") ? "zh" : value === "hi" ? "hi" : "ko";
   };
   const say = key => text[lang()][key];
   const nextFrame = callback => (typeof window.requestAnimationFrame === "function"

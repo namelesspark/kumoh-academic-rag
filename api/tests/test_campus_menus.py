@@ -775,16 +775,17 @@ class CampusMenusEndpointTest(unittest.TestCase):
         self.assertEqual(ahead["days"][0], {"date": "2099-01-05", "meals": [{"name": "중식", "note": None, "closed": False, "items": ["가상 다음 해죽"]}]})
 
     def test_a_menu_without_marks_says_so_instead_of_saying_there_is_no_pork(self):
-        notes = {lang: {place["id"]: place["pork_note"] for place in self.ask(f"lang={lang}").json()["places"]} for lang in ("ko", "en", "zh")}
+        notes = {lang: {place["id"]: place["pork_note"] for place in self.ask(f"lang={lang}").json()["places"]} for lang in ("ko", "en", "zh", "hi")}
 
-        self.assertEqual([notes[lang]["union-set-meal"] for lang in ("ko", "en", "zh")], ["* 돼지고기가 든 메뉴", "* contains pork", "* 含猪肉"])
-        self.assertEqual([notes[lang]["dorm-pureum"] for lang in ("ko", "en", "zh")], [
+        self.assertEqual([notes[lang]["union-set-meal"] for lang in ("ko", "en", "zh", "hi")], ["* 돼지고기가 든 메뉴", "* contains pork", "* 含猪肉", "* सूअर के मांस वाला व्यंजन"])
+        self.assertEqual([notes[lang]["dorm-pureum"] for lang in ("ko", "en", "zh", "hi")], [
             "돼지고기 표시가 없는 식단(들어 있지 않다는 뜻은 아님)",
             "No pork marks on this menu (it may still contain pork)",
             "此菜单没有猪肉标记（不代表不含猪肉）",
+            "इस मेन्यू में सूअर के मांस का निशान नहीं लगाया जाता (फिर भी किसी व्यंजन में वह हो सकता है)",
         ])
 
-    def test_english_and_chinese_change_only_the_words_and_keep_dishes_and_the_building_key(self):
+    def test_other_languages_change_only_the_words_and_keep_dishes_and_the_building_key(self):
         korean = self.ask().body
         self.assertEqual(self.ask("lang=ko").body, korean)
 
@@ -803,7 +804,7 @@ class CampusMenusEndpointTest(unittest.TestCase):
             else:
                 self.assertEqual(after, before, path)
 
-        for lang in ("en", "zh"):
+        for lang in ("en", "zh", "hi"):
             with self.subTest(lang=lang):
                 compare(json.loads(korean), self.ask(f"lang={lang}").json())
 
@@ -853,7 +854,7 @@ class CafeteriaTableTest(unittest.TestCase):
     def test_dormitory_names_use_the_building_names_of_the_map(self):
         for place_id, hall in (("dorm-oreum-1", "오름관 1동"), ("dorm-oreum-3", "오름관 3동")):
             (place,) = [place for place in menus.CAFETERIAS if place.id == place_id]
-            for lang in ("ko", "en", "zh"):
+            for lang in ("ko", "en", "zh", "hi"):
                 for text in (place.name, place.source.title):
                     self.assertTrue(menus.MENU_WORDS(text, lang).startswith(building_name(hall, lang)))
                 self.assertTrue(place_in_building(place.room, lang).startswith(building_name(hall, lang)))

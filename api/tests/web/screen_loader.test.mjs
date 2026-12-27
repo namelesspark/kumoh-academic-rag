@@ -8,6 +8,7 @@ import { runInNewContext } from "node:vm";
 
 const read = path => readFileSync(new URL(`../../app/chat_web/${path}`, import.meta.url), "utf8");
 const script = read("assets/chat.js");
+const hindi = read("assets/lang-hi.js");  // chat.js보다 먼저 받는 힌디어 사전
 const html = read("index.html");
 const styles = read("assets/chat.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const notes = readFileSync(new URL("../../../web/docs/UI_NOTES.md", import.meta.url), "utf8");
@@ -21,6 +22,7 @@ const lines = {
   ko: { boot: "화면을 준비하고 있어요…", main: "첫 화면을 여는 중이에요…", login: "로그인 화면을 여는 중이에요…" },
   en: { boot: "Getting things ready…", main: "Opening the home screen…", login: "Opening the sign-in screen…" },
   zh: { boot: "正在准备页面…", main: "正在打开主页…", login: "正在打开登录页面…" },
+  hi: { boot: "स्क्रीन तैयार हो रही है…", main: "होम स्क्रीन खुल रही है…", login: "लॉग इन स्क्रीन खुल रही है…" },
 };
 const ok = payload => ({ ok: true, status: 200, json: async () => payload });
 const flush = () => setImmediate();
@@ -152,6 +154,7 @@ function loadPage({ endsAt = 120, saved = null, lang = null, reduced = false, me
     context.setTimeout = (callback, delay) => { const id = ++nextTimer; timers.set(id, { callback, delay, due: clock + delay }); return id; };
     context.clearTimeout = id => { timers.delete(id); };
   }
+  runInNewContext(hindi, context, { filename: "lang-hi.js" });
   runInNewContext(script, context, { filename: "chat.js" });
   get("#transcript").append(get("#empty"));
   const page = {
@@ -516,8 +519,8 @@ test("보이는 화면이 그대로면 덮지 않고, 첫 화면↔채팅 전환
   assert.ok(page.loaderTimers().every(timer => timer.delay !== 600 && timer.delay !== 200));
 });
 
-test("영어와 중국어 화면에서는 그 언어의 글로 덮는다", async () => {
-  for (const lang of ["en", "zh"]) {
+test("영어·중국어·힌디어 화면에서는 그 언어의 글로 덮는다", async () => {
+  for (const lang of ["en", "zh", "hi"]) {
     const page = await settledPage({ lang });
     page.click("#browse-main");
     assert.equal(page.line.textContent, lines[lang].main, lang);
@@ -526,8 +529,8 @@ test("영어와 중국어 화면에서는 그 언어의 글로 덮는다", async
     assert.equal(page.line.textContent, lines[lang].login, lang);
   }
   // 첫 로딩 글은 문서에 한국어로 적혀 있고, 고정 문구 번역이 사전에서 찾아 바꾼다.
-  const tables = runInNewContext(`${script.slice(0, script.indexOf("function trimConversations("))}\nuiText`, {});
-  for (const lang of ["en", "zh"]) {
+  const tables = runInNewContext(`${hindi}\n${script.slice(0, script.indexOf("function trimConversations("))}\nuiText`, {});
+  for (const lang of ["en", "zh", "hi"]) {
     for (const name of ["boot", "main", "login"]) assert.equal(tables[lang][lines.ko[name]], lines[lang][name], `${lang} ${name}`);
   }
   // 로딩 화면은 고정 문구 번역에서 빼지 않는다. 뺐다면 첫 로딩 글이 한국어로 남는다.
