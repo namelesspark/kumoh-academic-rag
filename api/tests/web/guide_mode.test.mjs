@@ -16,6 +16,7 @@ const box = (left, top, width, height) => ({ left, top, width, height, right: le
 // + 버튼처럼 뺐고, 손잡이가 있는 화면은 「지금 화면에 보이지 않는 요소의 단계는 건너뛴다」에서 따로 본다.
 // 구석의 사용법 버튼(#guide-button, 2026-12-22부터 머리글 밖)을 가리키는 마지막 단계도 같은 까닭으로 기본 화면에서 뺐다.
 // 버튼 자리가 있는 화면은 「사용법 버튼이 보이면 마지막 단계가 그 버튼을 가리킨다」에서 따로 본다.
+// 공지 지도(.campus-map-body), 채팅 화면의 홈 버튼(#home-button), 테크모(#pet)의 단계도 기본 화면에서 빼고 「공지 지도를 보는 법과」에서 따로 본다.
 const homeBoxes = {
   ".composer-row": box(300, 200, 700, 62), "#photo-attach": box(352, 209, 44, 44),
   "#ai-mode-button": box(820, 209, 110, 44), "#feature-cards": box(100, 330, 1000, 200),
@@ -48,7 +49,7 @@ function page({ boxes = homeBoxes, width = 1280, height = 800, card = [360, 200]
   tour.hidden = true;
   for (const name of ["spot", "card", "step", "title", "text", "skip", "prev", "next"]) make(`#guide-${name}`);
   [nodes.get("#guide-card").offsetWidth, nodes.get("#guide-card").offsetHeight] = card;
-  for (const selector of [...Object.keys(homeBoxes), "#conversation-edge", "#conversation-toggle", ".quick-toggle"]) make(selector).rect = boxes[selector] ?? null;
+  for (const selector of [...Object.keys(homeBoxes), "#conversation-edge", "#conversation-toggle", ".quick-toggle", ".campus-map-body", "#home-button", "#pet"]) make(selector).rect = boxes[selector] ?? null;
   // 안내 층의 형제는 머리글·본문·바닥이다. 이미 inert인 형제(닫힌 판)는 안내가 건드리지 않아야 한다.
   const siblings = [new Node(), new Node(), new Node()];
   siblings[2].inert = true;
@@ -252,6 +253,35 @@ test("지금 화면에 보이지 않는 요소의 단계는 건너뛴다", () =>
   assert.deepEqual(none.siblings.map(node => node.inert), [false, false, true]);
 });
 
+test("공지 지도를 보는 법과 움직이는 법, 테크모를 옮기는 법을 알려 준다", () => {
+  // 저장소 소유자 지적(2026-12-27): 안내에 테크모를 옮길 수 있다는 말도, 공지 지도를 보고 돌리는 법도 없었다.
+  const map = box(120, 90, 1036, 480), pet = box(1130, 640, 110, 120);
+  const home = page({ boxes: { ...homeBoxes, ".campus-map-body": map, "#pet": pet, "#guide-button": box(28, 88, 44, 44) } });
+  assert.deepEqual(walk(home), [...homeTitles.slice(0, 4), "공지 지도", "지도 움직이기", ...homeTitles.slice(4), "테크모", "사용법 다시 보기"]);
+  home.button.click();
+  for (let count = 0; count < 4; count += 1) home.next();
+  assert.deepEqual([home.step(), home.title()], ["5 / 11", "공지 지도"]);
+  // 말풍선을 누르면 무엇이 열리는지, 빛나는 말풍선과 별이 무엇인지, 식단이 어디 있는지 적는다.
+  for (const word of [/말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고/, /학생회관과 생활관에서는 식단도/, /새 공지일수록 말풍선이 밝게/, /별을 누르면 즐겨찾기에/]) assert.match(home.text(), word);
+  home.next();
+  assert.deepEqual([home.step(), home.title()], ["6 / 11", "지도 움직이기"]);
+  for (const word of [/옆으로 끌면 돌아가요/, /\+, − 버튼을 누르거나 두 손가락으로 벌리면/, /처음 모습으로 돌아가요/]) assert.match(home.text(), word);
+  // 두 단계 모두 지도 자리를 밝힌다.
+  assert.deepEqual([home.vars()["--guide-spot-left"], home.vars()["--guide-spot-top"], home.vars()["--guide-spot-width"], home.vars()["--guide-spot-height"]], ["112px", "82px", "1052px", "496px"]);
+  for (let count = 0; count < 4; count += 1) home.next();
+  assert.deepEqual([home.step(), home.title(), home.text()], ["10 / 11", "테크모", "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요."]);
+  assert.equal(home.vars()["--guide-spot-left"], "1122px");
+  // 지도 대신 글 목록이 나온 화면에서는 지도 자리의 높이가 0이다. 지도 단계는 나오지 않는다.
+  assert.deepEqual(walk(page({ boxes: { ...homeBoxes, ".campus-map-body": box(120, 90, 1036, 0) } })), homeTitles);
+  // 채팅 화면에는 지도가 없다. 홈 버튼을 가리키며 지도가 첫 화면에 있다고 알려 준다.
+  const { "#feature-cards": cards, "#main-site-footer": footer, ...chat } = homeBoxes;
+  const talk = page({ boxes: { ...chat, "#home-button": box(24, 18, 44, 44), "#pet": pet } });
+  assert.deepEqual(walk(talk), ["질문 입력", "사진으로 묻기", "답변 모드", "홈", "화면 설정", "새 대화·로그인", "테크모"]);
+  talk.button.click();
+  for (let count = 0; count < 3; count += 1) talk.next();
+  assert.equal(talk.text(), "첫 화면으로 돌아가요. 기능 카드와 공지 지도는 첫 화면에 있어요.");
+});
+
 test("+ 버튼이 있으면 첨부·바로가기 단계가 생기고, 줄에서 숨은 클립 버튼의 단계는 + 버튼을 가리킨다", () => {
   // + 메뉴가 켜진 줄에서는 화면 폭과 상관없이 클립 버튼이 줄에서 숨는다(quick-actions.css). 사진 단계는 건너뛰지 않고 + 버튼을 가리키며 그대로 나온다.
   // 펜 버튼은 2026-12-22에 없앴으므로 숨기는 규칙에도 없다.
@@ -410,7 +440,7 @@ test("버튼 이름과 열려 있는 단계의 글은 언어를 따라 바뀐다
 
 test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전에 모두 있다", () => {
   const app = page();
-  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1, 4), "지난 대화", "지난 대화", ...homeTitles.slice(4), "사용법 다시 보기"]);
+  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1, 4), "공지 지도", "지도 움직이기", "지난 대화", "지난 대화", "홈", ...homeTitles.slice(4), "테크모", "사용법 다시 보기"]);
   // + 버튼 단계는 + 버튼만 가리키고, 사진 단계는 클립 버튼이 줄에서 숨으면 + 버튼으로 물러난다.
   const targets = title => [...app.steps.find(step => step.title === title).target];
   assert.deepEqual(["첨부·바로가기", "사진으로 묻기"].map(targets), [[".quick-toggle"], ["#photo-attach", ".quick-toggle"]]);
@@ -429,6 +459,7 @@ test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전�
     for (const word of words) {
       assert.ok(Object.hasOwn(app.texts[lang], word), `${lang}: ${word}`);
       assert.notEqual(app.texts[lang][word], word, `${lang}: ${word}`);
+      assert.doesNotMatch(app.texts[lang][word], /[가-힣]/, `${lang}: ${word}`);
     }
   }
   // 설명의 숫자는 답변 모드 메뉴의 설명과 같다.

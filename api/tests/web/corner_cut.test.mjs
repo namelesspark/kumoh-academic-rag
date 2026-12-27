@@ -118,7 +118,9 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
     ["chat", '.acal-day[aria-current="date"]::before', "50%"],
     ["chat", ".acal-dot", "50%"],
     ["map", ".campus-map-bubble-dot", "50%"],
-    ["map", ".campus-map-bubble-point", "50%"],
+    ["map", ".campus-map-line-point", "50%"],
+    // 건물을 확인하지 못한 공지 줄 앞의 지도 핀 그림
+    ["map", ".campus-map-drawer.unpinned .campus-map-drawer-mark", "50% 50% 50% 0"],
   ];
   const square = value => value === "inherit" || value.split(" ").every(part => part === "0" || part === "var(--corner)");
   const round = [];

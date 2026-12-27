@@ -56,7 +56,7 @@ CHAT_WEB_MEDIA_TYPES = {
     "favicon.svg": "image/svg+xml",
     # 첫 화면 카드 아래의 캠퍼스 지도. JSON은 건물·길 윤곽(OpenStreetMap)과 땅 높이(SRTM)를 담은 지도 자료다.
     # 말풍선에 넣는 장소는 이 파일이 아니라 `/api/v1/campus-map`이 준다.
-    "campus-map.css": "text/css", "campus-map.js": "text/javascript", "campus-map-data.json": "application/json",
+    "campus-map.css": "text/css", "campus-map-soft.js": "text/javascript", "campus-map-seats.js": "text/javascript", "campus-map-menus.js": "text/javascript", "campus-map.js": "text/javascript", "campus-map-data.json": "application/json",
     "kumoh-signature.png": "image/png",
     # 남색 띠 위에 판 없이 올리는 밝은 로고. 같은 공식 로고로 배포 준비 때 만든다.
     "kumoh-signature-light.png": "image/png",
@@ -95,7 +95,7 @@ FINGERPRINTED_IMAGES = (
     "title-lettering-zh.png", "main-lettering-zh.png", "brand-lettering-zh.png",
 )
 # 캠퍼스 지도 파일. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
-CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map.js", "campus-map-data.json")
+CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map-soft.js", "campus-map-seats.js", "campus-map-menus.js", "campus-map.js", "campus-map-data.json")
 # 서식 묶음, 관련 공지 묶음, 탭 그림. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
 PAGE_EXTRA_ASSETS = ("rich-text.js", "related-notices.js", "favicon.svg")
 # 테크모 그림 묶음의 칸 배치를 화면에 넘기는 자리. `index.html`에 정확히 한 번 있어야 한다.

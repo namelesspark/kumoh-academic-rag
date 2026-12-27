@@ -1,99 +1,87 @@
-# core — 검색 엔진
+# core — 규정에서 조문을 찾는 코드
 
-금오공대 학사 행정 RAG 챗봇의 **검색 코어 라이브러리**.
-학칙·규정 문서를 파싱해 인덱스를 만들고, 질의에 대해 근거 문단을 반환하는 것까지가 이 리포의 책임 범위다.
-
-LLM 호출, 사용자 인증, 학적 API 연동은 **하지 않는다**. → [`api/`](../api) 담당.
+이 폴더는 규정 글을 조문으로 나누고, 질문에 맞는 조문을 순위대로 돌려줍니다.
+답을 쓰는 AI와 웹 화면은 여기에 없습니다. 그 일은 [`api/`](../api/README.md)가 합니다.
 
 ---
 
-## 책임 경계
+## 하는 일
 
-| 하는 일 | 하지 않는 일 |
-|---|---|
-| PDF/HWP 계층적 파싱 (조·항·목, 표 보존) | LLM 프롬프팅 / 답변 생성 |
-| 청킹 + 임베딩 + Vector DB 구축 | HTTP 서버 / 인증 |
-| BM25 + Dense 하이브리드 검색 | 학적 API 호출 |
-| Re-ranker 기반 우선순위 정렬 | 프론트엔드 |
-| Retrieval Recall 평가 | 대화 세션 관리 |
+책에 찾아보기표를 만들어 두고, 물어본 낱말이 있는 쪽을 펴 주는 것과 같습니다.
 
-`retrieve(query, top_k) -> list[RetrievedChunk]` 하나가 이 리포의 공개 계약이다.
+| 순서 | 위치 | 하는 일 |
+|---|---|---|
+| 1 | `src/kumoh_rag_core/parsing/` | 줄 맨 앞에 있는 `제1조(제목)`, `①`, `1.` 같은 표시를 찾아 규정 글을 조, 항, 호로 나눕니다. |
+| 2 | `src/kumoh_rag_core/chunking/` | 검색에 쓸 조각을 만듭니다. 조 하나가 조각 하나입니다. 1,000자를 넘는 조는 항마다 나눕니다. |
+| 3 | `src/kumoh_rag_core/retrieval/` | 질문과 낱말이 많이 겹치는 조각을 순위대로 돌려줍니다. |
 
----
+조각마다 원래 글의 몇 번째 글자에서 시작하고 끝나는지 적어 둡니다. 그래서 화면에 규정 글을 고치지 않고 그대로 보여 줄 수 있습니다.
 
-## 디렉토리 구조
+## 순위를 정하는 방법
+
+낱말이 겹치는 정도로 점수를 매깁니다. 이 방식의 이름은 BM25입니다.
+
+- 여러 조문에 흔히 나오는 낱말보다 드문 낱말이 겹칠 때 점수가 높습니다.
+- 낱말을 두 글자씩 나눈 조각으로도 견줍니다. 그래서 「휴학은」이라고 물어도 「휴학」이 든 조문을 찾습니다.
+- 조문의 제목과 겹치면 점수를 더합니다.
+- 질문에 `제30조`처럼 번호가 있으면 그 조문을 맨 앞에 둡니다.
+- 대학원을 묻지 않으면 대학원 조문의 점수를 낮춥니다.
+
+뜻이 비슷한 문장을 찾는 기능은 없습니다. 그래서 규정에 없는 낱말로 물으면 못 찾을 수 있습니다.
+서버가 질문에 비슷한말을 더해 이 점을 조금 메웁니다. 그 목록은 [`api/docs/PROMPTING.md`](../api/docs/PROMPTING.md)의 「동의어 표」에 있습니다.
+
+## 써 보기
+
+저장소 맨 위 폴더에서 아래 내용을 파이썬으로 실행합니다. 규정은 지어낸 것입니다.
+
+```python
+import sys
+
+sys.path.insert(0, "core/src")
+
+from kumoh_rag_core.chunking import chunk_articles
+from kumoh_rag_core.retrieval import BM25Retriever
+
+source = """제1조(달빛 열람) 달빛열람증은 구름사서가 내준다.
+제2조(구름 대출) 구름책은 이레 동안 빌린다.
+"""
+
+chunks = chunk_articles(source)
+best = BM25Retriever(chunks).retrieve("구름책은 며칠 동안 빌리나요", top_k=1)[0]
+
+print(best.chunk.article_path)
+print(source[best.chunk.start:best.chunk.end])
+```
+
+결과는 두 줄입니다.
 
 ```
-core/
-├── src/kumoh_rag_core/
-│   ├── parsing/        # PDF/HWP → 구조화 텍스트 (조·항·목 계층, 표)
-│   ├── chunking/       # 계층 구조를 보존하는 청킹 전략
-│   ├── embedding/      # 임베딩 모델 래퍼 (교체 가능하게 인터페이스로)
-│   ├── indexing/       # Chroma / FAISS 인덱스 빌드·로드
-│   ├── retrieval/      # BM25, Dense, Hybrid 검색기
-│   ├── reranking/      # Cross-encoder 리랭커
-│   └── schemas/        # Document, Chunk, RetrievedChunk 등 공통 타입
-├── data/
-│   ├── raw/            # 학칙 원문 PDF/HWP  ← git 추적 안 함
-│   ├── interim/        # 파싱 중간 산출물   ← git 추적 안 함
-│   ├── processed/      # 임베딩용 최종 JSON/Parquet ← git 추적 안 함
-│   └── eval/           # 평가용 질문셋 (익명·개인정보 없음) ← 일부만 추적
-├── configs/            # 파싱·청킹·검색 파라미터 YAML
-├── scripts/            # build_index.py, run_eval.py 등 실행 진입점
-├── notebooks/          # 탐색적 분석 (커밋 전 output 클리어)
-└── tests/
+제2조(구름 대출)
+제2조(구름 대출) 구름책은 이레 동안 빌린다.
 ```
 
-설계·평가 문서는 리포 루트 [`docs/`](../docs) 에 있다.
-core 단독 문서가 아니라 api와 공유하는 내용이라 위로 뺐다.
+## 검사하기
 
----
+저장소 맨 위 폴더에서 실행합니다. 파이썬만 있으면 되고, 따로 설치할 것은 없습니다.
 
-## 왜 이렇게 나눴나
+```powershell
+python -B -m unittest discover -s core/tests
+```
 
-**`parsing` / `chunking` 분리** — 학칙 파싱은 이 프로젝트에서 가장 오래 붙잡게 될 부분이다.
-"제12조 ②항 3목"의 계층이 청크에 살아남아야 답변에 조문 번호를 인용할 수 있고, 그래야 환각 통제가 된다.
-파싱 결과가 흔들리면 청킹 전략도 다시 짜야 하므로, 두 단계를 각각 독립적으로 테스트할 수 있게 떼어놨다.
+실제 규정에서 맞는 조문을 찾는지 세는 도구는 `api/scripts/eval_retrieval.py`입니다. 질문 목록은
+[`api/docs/retrieval_questions.json`](../api/docs/retrieval_questions.json)에 있습니다.
 
-**`retrieval` / `reranking` 분리** — 하이브리드 검색과 리랭커는 각각 따로 켜고 끄면서
-Recall 변화를 측정해야 한다. 한 모듈에 섞으면 "리랭커가 실제로 기여했는가"를 수치로 못 만든다.
+## 아직 없는 것
 
-**`embedding`을 인터페이스로** — 초기엔 API 임베딩으로 빠르게 검증하고, 이후 학내 인프라용
-오픈소스 모델로 교체하는 시나리오다. 호출부가 구현체에 직접 묶이면 그때 전면 수정이 된다.
+- PDF나 한글(HWP) 파일을 읽는 기능은 없습니다. 글자만 담은 텍스트 파일을 받습니다.
+- 표는 따로 나누지 않고 글자 그대로 둡니다. `가.`, `나.` 같은 목도 나누지 않고 호 안에 함께 둡니다.
+- `embedding`, `indexing`, `reranking`, `schemas`, `configs`, `scripts`, `notebooks`, `data` 폴더는 비어 있습니다.
+  처음 계획할 때 만들어 둔 자리입니다. 계획은 [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)와
+  [`docs/EVALUATION.md`](../docs/EVALUATION.md)에 있습니다.
 
-**`data/` 4단계** — raw → interim → processed 를 나누면 파싱 로직을 고쳤을 때
-어디부터 다시 돌려야 하는지가 분명해진다. 전체 재빌드 비용이 큰 파이프라인에서 중요하다.
+## 자료를 다루는 규칙
 
----
-
-## 데이터 반입 규칙 (중요)
-
-`data/raw/`, `data/interim/`, `data/processed/` 는 `.gitignore` 로 막혀 있다.
-
-- 학칙·규정 원문은 학교 저작물이다. 공개 리포에 올리지 않는다.
-- 학적 데이터(학번, 이수 학점, 성적)는 **어떤 형태로도** 커밋하지 않는다. 테스트 픽스처도 반드시 가상 데이터로.
-- 평가 질문셋은 개인 식별 정보를 제거한 뒤 `data/eval/` 에만 둔다.
-
-자세한 내용은 [`docs/DATA_POLICY.md`](../docs/DATA_POLICY.md).
-
----
-
-## 개발 예정 순서
-
-1. `parsing` — 학칙 PDF 1건으로 조·항·목 추출 검증
-2. `chunking` + `schemas` — 청크에 조문 메타데이터 부착
-3. `indexing` + `embedding` — Chroma 인덱스 빌드
-4. `retrieval` — BM25 / Dense 각각 단독 Recall 측정 → 하이브리드 결합
-5. `reranking` — 리랭커 적용 전후 비교
-6. [`docs/EVALUATION.md`](../docs/EVALUATION.md) 기준 빈출 질문 50~100개 정량 평가
-
----
-
-## 관련 리포
-
-- [`api/`](../api) — FastAPI 서버, Agent 루프, 학적 연동
-- [`web/`](../web) — React 채팅 클라이언트
-
-## 라이선스
-
-2026학년도 AX 기반 역량 강화 프로젝트 산출물. 저작재산권 귀속 관계는 [`docs/DATA_POLICY.md`](../docs/DATA_POLICY.md) 3절 참고.
+- 규정 원문은 학교의 저작물입니다. 저장소에 올리지 않습니다. `data` 안의 `raw`, `interim`, `processed` 폴더는
+  실수로 파일을 넣어도 올라가지 않게 막아 두었습니다.
+- 학번, 이수 학점, 성적 같은 학적 자료는 어떤 모양으로도 올리지 않습니다. 검사에는 지어낸 자료만 씁니다.
+- 자세한 내용은 [`docs/DATA_POLICY.md`](../docs/DATA_POLICY.md)에 있습니다.

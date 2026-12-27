@@ -2138,6 +2138,7 @@ test("세 제목 그림은 영어·중국어 주소를 data 속성으로 갖고,
 // 운영자가 2026-11-17 학교 누리집에서 확인한 주소다. chat.js의 목록과 따로 적어 서로 견준다.
 // 카드에는 아이콘과 이름만 적는다. 이름 아래의 설명 글은 뺐다(저장소 소유자 요청 2026-12-21).
 // 순서는 제 로고가 있는 사이트 넷이 앞이다(같은 요청: 로고가 위주가 되어 한눈에 들어오게). 그 뒤는 예전 순서 그대로다.
+// 「식당 메뉴」 한 장은 2026-12-28에 학생식당과 기숙사 두 장으로 나눴다. 두 곳의 식단이 다르다는 저장소 소유자의 지적(2026-12-27)이다.
 const campusQuickLinks = [
   ["학교 홈페이지", "https://www.kumoh.ac.kr/ko/index.do"],
   ["포털(Onekit)", "https://onekit.kumoh.ac.kr/"],
@@ -2146,7 +2147,8 @@ const campusQuickLinks = [
   ["학습관리시스템(LMS)", "https://lms.kumoh.ac.kr/"],
   ["생활관(기숙사)", "https://dorm.kumoh.ac.kr/"],
   ["학사일정", "https://www.kumoh.ac.kr/ko/schedule.do"],
-  ["식당 메뉴", "https://www.kumoh.ac.kr/ko/restaurant02.do"],
+  ["학생식당 식단", "https://www.kumoh.ac.kr/ko/restaurant02.do"],
+  ["기숙사 식단", "https://dorm.kumoh.ac.kr/dorm/restaurant_menu01.do"],
   ["웹메일", "https://mail.kumoh.ac.kr/"],
   ["학생상담센터", "https://consult.kumoh.ac.kr/"],
   ["국제교류·어학교육", "https://iplec.kumoh.ac.kr/"],
@@ -2392,16 +2394,16 @@ for (const gesture of ["pointerdown", "touchstart", "wheel"]) {
   });
 }
 
-test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 13장을 순서대로 그리고 새 창·외부 서비스 표시를 붙인다", () => {
+test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 14장을 순서대로 그리고 새 창·외부 서비스 표시를 붙인다", () => {
   const page = carouselPage();
   for (const carousel of page.roots) {
     const cards = cardsOf(carousel);
-    assert.equal(carousel.track.children.length, 13);
+    assert.equal(carousel.track.children.length, 14);
     assert.ok(carousel.track.children.every(item => item.tag === "li" && item.className === "quicklink-item"));
     assert.deepEqual(cards.map(card => [cardPart(card, "quicklink-name"), card.getAttribute("href")]), campusQuickLinks);
     // 글 묶음에는 이름만 있다(에브리타임만 외부 서비스 표시가 더 붙는다). 설명 글(.quicklink-desc)은 만들지 않는다.
     assert.deepEqual(cards.map(card => card.all("quicklink-text")[0].children.map(child => child.className)),
-      [...Array(12).fill(["quicklink-name"]), ["quicklink-name", "quicklink-badge"]]);
+      [...Array(13).fill(["quicklink-name"]), ["quicklink-name", "quicklink-badge"]]);
     assert.equal(carousel.root.all("quicklink-desc").length, 0);
     for (const gone of removedQuickLinkDescriptions) assert.equal(carousel.root.text.includes(gone), false, gone);
     for (const card of cards) {
@@ -2423,7 +2425,7 @@ test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 13장을 순
     }
     // 학교 공식 사이트가 아닌 에브리타임에만 외부 서비스 표시가 붙는다.
     assert.deepEqual(cards.map(card => cardPart(card, "quicklink-badge") ?? null),
-      [...Array(12).fill(null), "외부 서비스"]);
+      [...Array(13).fill(null), "외부 서비스"]);
   }
   // 두 바닥은 같은 카드를 그리지만 요소는 따로다.
   assert.notEqual(page.roots[0].track.children[0], page.roots[1].track.children[0]);
@@ -2436,13 +2438,13 @@ test("퀵링크 캐러셀: 언어를 바꾸면 이름·표시·(새 창)을 사�
   assert.deepEqual([cardPart(cards[0], "quicklink-name"), cardPart(cards[0], "sr-only")], ["University website", " (new window)"]);
   assert.equal(cards[0].text, "University website (new window)");
   assert.equal(cardPart(cards[2], "quicklink-name"), "BISKIT");
-  assert.equal(cardPart(cards[12], "quicklink-badge"), "External service");
+  assert.equal(cardPart(cards[13], "quicklink-badge"), "External service");
   page.switchTo("zh");
   cards = cardsOf(page.roots[0]);
   assert.equal(cardPart(cards[3], "quicklink-name"), "图书馆");
   assert.equal(cards[3].text, "图书馆 （新窗口）");
-  assert.equal(cardPart(cards[12], "quicklink-badge"), "外部服务");
-  assert.equal(cardPart(cards[12], "sr-only"), " （新窗口）");
+  assert.equal(cardPart(cards[13], "quicklink-badge"), "外部服务");
+  assert.equal(cardPart(cards[13], "sr-only"), " （新窗口）");
   page.switchTo("ko");
   assert.deepEqual(cardsOf(page.roots[0]).map(card => cardPart(card, "quicklink-name")), campusQuickLinks.map(([name]) => name));
   // 모든 이름·버튼 이름·표시는 영어·중국어 사전에 있다. BISKIT은 고유 이름이라 그대로 쓴다.
@@ -2493,8 +2495,8 @@ function cardLook(card) {
   return "logo";
 }
 const looksOf = carousel => cardsOf(carousel).map(cardLook);
-const allNameCards = Array(13).fill("name");
-const fourLogoCards = [...Array(4).fill("logo"), ...Array(9).fill("name")];
+const allNameCards = Array(14).fill("name");
+const fourLogoCards = [...Array(4).fill("logo"), ...Array(10).fill("name")];
 
 test("퀵링크 로고 카드: 제 로고가 있는 네 사이트가 맨 앞에 순서대로 오고, 나머지는 LMS부터 예전 순서 그대로다", () => {
   const links = JSON.parse(runInNewContext(langCode + "\nJSON.stringify(quickLinks)", {}));
@@ -2505,11 +2507,11 @@ test("퀵링크 로고 카드: 제 로고가 있는 네 사이트가 맨 앞에 
   assert.deepEqual(links.slice(0, 4).map(link => Object.keys(link.logo)),
     tallMarks.map(mark => ["original", "reversed", "width", "height", ...(mark ? ["tall"] : [])]));
   assert.deepEqual(links.filter(link => link.logo && "tall" in link.logo).map(link => [link.name, link.logo.tall]), [["BISKIT", true]]);
-  // 나머지 아홉 장에는 로고가 없다. 학습관리시스템(LMS)은 제 로고가 없어 그 가운데 맨 앞이다.
-  assert.deepEqual(links.slice(4).map(link => "logo" in link), Array(9).fill(false));
+  // 나머지 열 장에는 로고가 없다. 학습관리시스템(LMS)은 제 로고가 없어 그 가운데 맨 앞이다.
+  assert.deepEqual(links.slice(4).map(link => "logo" in link), Array(10).fill(false));
   assert.equal(links[4].name, "학습관리시스템(LMS)");
   // 로고 카드를 앞으로 옮기기 전의 순서(2026-11-17). 옮긴 것은 도서관 한 장이고, 로고가 없는 카드끼리의 앞뒤는 그대로다.
-  const before = ["학교 홈페이지", "포털(Onekit)", "BISKIT", "학습관리시스템(LMS)", "도서관", "생활관(기숙사)", "학사일정", "식당 메뉴", "웹메일",
+  const before = ["학교 홈페이지", "포털(Onekit)", "BISKIT", "학습관리시스템(LMS)", "도서관", "생활관(기숙사)", "학사일정", "학생식당 식단", "기숙사 식단", "웹메일",
     "학생상담센터", "국제교류·어학교육", "교내 전화번호", "에브리타임"];
   const withLogo = logoSites.map(([name]) => name);
   const names = links.map(link => link.name);
@@ -2521,7 +2523,7 @@ test("퀵링크 로고 카드: 제 로고가 있는 네 사이트가 맨 앞에 
   assert.deepEqual(logoSites[0].slice(1, 3), ["/chat-assets/kumoh-signature.png", "/chat-assets/kumoh-signature-light.png"]);
 });
 
-test("퀵링크 로고 카드: 그림을 받기 전에는 열세 장 모두 아이콘과 이름 카드이고, 로고 자리는 숨긴 그림 두 장을 담는다", () => {
+test("퀵링크 로고 카드: 그림을 받기 전에는 열네 장 모두 아이콘과 이름 카드이고, 로고 자리는 숨긴 그림 두 장을 담는다", () => {
   const page = carouselPage();
   for (const carousel of page.roots) {
     assert.deepEqual(looksOf(carousel), allNameCards);
@@ -2611,16 +2613,16 @@ test("퀵링크 로고 카드: 두 장 가운데 한 장이라도 받지 못한 
     // 실패가 먼저 와도 마지막 그림이 끝나기 전에는 아무 카드도 바꾸지 않는다.
     assert.deepEqual(looksOf(login), allNameCards);
     images[7].fire("load");
-    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(9).fill("name")]);
+    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(10).fill("name")]);
     // 남은 카드는 그림을 받기 전과 같다: 숨긴 그림 자리, 아이콘, 보이는 이름.
     const biskit = cardsOf(login)[2];
     assert.deepEqual(cardParts(biskit), ["quicklink-icon", "quicklink-text", "quicklink-logo", "sr-only", "external-link-icon"]);
     assert.equal(biskit.text, "BISKIT (새 창)");
     // 받지 못한 그림에 늦게 load가 와도 결과를 뒤집지 않는다.
     images[failedAt].fire("load");
-    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(9).fill("name")]);
+    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(10).fill("name")]);
   }
-  // 그림을 준비하지 않은 체크아웃처럼 모두 없으면(404) 두 바닥의 열세 장이 모두 아이콘과 이름 카드다.
+  // 그림을 준비하지 않은 체크아웃처럼 모두 없으면(404) 두 바닥의 열네 장이 모두 아이콘과 이름 카드다.
   const none = carouselPage();
   const untouched = carouselPage();
   for (const [index, carousel] of none.roots.entries()) {

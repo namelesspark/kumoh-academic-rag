@@ -1,3 +1,8 @@
+// 오래된 브라우저(iOS 15, 몇 해 갱신하지 않은 크롬·엣지·파이어폭스)에 없는 두 가지를 채운다. 없으면 로그인 화면에서 멈추거나 질문을 보내지 못한다.
+// 뒤에 실행되는 다른 스크립트(quick-actions.js, campus-map.js)도 함께 쓴다.
+Object.hasOwn ??= (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+if (typeof AbortSignal === "function") AbortSignal.timeout ??= ms => { const end = new AbortController(); setTimeout(() => end.abort(), ms); return end.signal; };
+
 // 화면 언어(#116). 한국어 원문을 열쇠로 쓰는 사전이다. 한국어는 원문을 그대로 쓰고, 영어·중국어 표에 없는 문구도
 // 한국어로 남는다. 그래서 한국어 화면의 글자는 사전이 생기기 전과 같다. 이 묶음은 화면 요소를 건드리지 않는다.
 // 서버가 만든 답(answer·notice)과 인용 원문, 저장한 예전 답은 여기를 거치지 않는다.
@@ -35,6 +40,11 @@ const uiText = {
     "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "New chat starts a fresh question from the beginning. Log in to check graduation requirements against your course record. Never enter a real student ID or password.",
     "사용법 다시 보기": "Open the guide again",
     "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "Press this button to open this guide again any time.",
+    "공지를 올린 부서가 있는 건물에 말풍선이 떠요. 말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고, 학생회관과 생활관에서는 식단도 볼 수 있어요. 새 공지일수록 말풍선이 밝게 빛나요. 공지 옆의 별을 누르면 즐겨찾기에 담겨요.": "A bubble stands on each building whose offices have posted notices. Press a bubble to open that building's notices and place guide. The Student Union and Dormitory also show cafeteria menus. The newer the notice, the brighter its bubble glows. Press the star next to a notice to add it to your favorites.",
+    "지도 움직이기": "Move the map",
+    "지도를 옆으로 끌면 돌아가요. +, − 버튼을 누르거나 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요.": "Drag the map sideways to turn it. Press + or −, or pinch with two fingers, to zoom. Press the bottom button to go back to the first view.",
+    "첫 화면으로 돌아가요. 기능 카드와 공지 지도는 첫 화면에 있어요.": "Go back to the first screen. The feature cards and the notice map are there.",
+    "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요.": "Drag Techmo to move it wherever you like. Press it without dragging to open a new chat.",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
     "첨부·바로가기": "Attach and shortcuts",
     "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "Press + to attach a photo or open the graduation check, extracurricular picks and the academic calendar.",
@@ -79,7 +89,8 @@ const uiText = {
     "도서관": "Library",
     "생활관(기숙사)": "Dormitory",
     "학사일정": "Academic calendar",
-    "식당 메뉴": "Cafeteria menu",
+    "학생식당 식단": "Student cafeteria menu",
+    "기숙사 식단": "Dormitory menu",
     "웹메일": "Webmail",
     "학생상담센터": "Counseling",
     "국제교류·어학교육": "International",
@@ -159,7 +170,6 @@ const uiText = {
     "지도 처음 보기": "Reset the map view",
     "건물·길 윤곽": "Building and road outlines",
     "(ODbL) · 표고·등고선 SRTM 30 m (opentopodata) · 건물 높이·지붕·창은 가정값": "(ODbL) · Elevation and contours: SRTM 30 m (opentopodata) · Building heights, roofs and windows are assumptions",
-    "안내 {count}곳": "{count} listed",
     "{building}, 장소 안내 {count}곳": "{building}, places listed: {count}",
     "위치": "Location",
     "지도 번호": "Map number",
@@ -174,10 +184,32 @@ const uiText = {
     "지도를 불러오지 못했어요.": "Could not load the map.",
     "장소 안내를 불러오지 못했어요.": "Could not load the place guide.",
     "이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요.": "This device cannot draw the 3D map, so the places are shown as a list.",
+    "지도를 불러오지 못해 목록으로 보여 드려요.": "The map could not be loaded, so the places are shown as a list.",
     "공지 지도": "Notice map",
     "공지 {notices}건": "Notices {notices}",
     "{building}, 공지 {notices}건, 장소 안내 {count}곳": "{building}, notices: {notices}, places listed: {count}",
     "{building}, 공지 {notices}건": "{building}, notices: {notices}",
+    "{label}, 가장 새 공지": "{label}, newest notice",
+    "{label}, 두 번째로 새 공지": "{label}, second newest notice",
+    "{label}, 세 번째로 새 공지": "{label}, third newest notice",
+    "즐겨찾기": "Favorite",
+    "즐겨찾기한 공지 {count}건": "Favorite notices: {count}",
+    // 학생회관과 생활관 식당의 식단(campus-map-menus.js). 음식 이름은 학교가 적은 한국어 그대로다.
+    "식단": "Menu",
+    "{label}, 식단": "{label}, cafeteria menu",
+    "식단을 불러오는 중이에요…": "Loading the menu…",
+    "식단을 불러오지 못했어요.": "The menu could not be loaded.",
+    "식당": "Cafeteria",
+    "주": "Week",
+    "이번 주": "This week",
+    "다음 주": "Next week",
+    "날짜": "Date",
+    "오늘": "Today",
+    "월 화 수 목 금 토 일": "Mon Tue Wed Thu Fri Sat Sun",
+    "운영하지 않아요": "Closed",
+    "이날은 식단이 없어요.": "There is no menu for this day.",
+    "학교가 이번 주 식단을 올리지 않았어요.": "The university has not posted a menu for this week.",
+    "학교 식단 보기": "Official menu page",
     "공지": "Notices",
     "장소 안내": "Place guide",
     "이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요.": "These notices were posted by offices located in this building. Check each notice for where an event or application actually takes place.",
@@ -368,6 +400,11 @@ const uiText = {
     "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요.": "“新对话”会从头开始一个新问题。登录后可按修读记录检查毕业条件。请勿输入真实的学号和密码。",
     "사용법 다시 보기": "再次查看指南",
     "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "随时按这个按钮即可再次查看本指南。",
+    "공지를 올린 부서가 있는 건물에 말풍선이 떠요. 말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고, 학생회관과 생활관에서는 식단도 볼 수 있어요. 새 공지일수록 말풍선이 밝게 빛나요. 공지 옆의 별을 누르면 즐겨찾기에 담겨요.": "发布公告的部门所在的楼上会出现气泡。点气泡可以打开这栋楼的公告和地点指南，学生会馆和学生宿舍还能看到食堂菜单。公告越新，气泡越亮。点公告旁边的星星即可收藏。",
+    "지도 움직이기": "移动地图",
+    "지도를 옆으로 끌면 돌아가요. +, − 버튼을 누르거나 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요.": "向左右拖动地图可以旋转。按 +、− 按钮或用两指张合可以缩放。按最下面的按钮可以回到最初的视角。",
+    "첫 화면으로 돌아가요. 기능 카드와 공지 지도는 첫 화면에 있어요.": "返回首页。功能卡片和公告地图都在首页。",
+    "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요.": "拖动 Techmo 可以把它移到你喜欢的位置。不拖动直接点按，会打开新对话。",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
     "첨부·바로가기": "附件与快捷方式",
     "+ 버튼을 누르면 사진 첨부, 졸업 체크, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "点击 + 按钮，可附加照片，或直接打开毕业检查、非学科活动推荐和学年日程。",
@@ -412,7 +449,8 @@ const uiText = {
     "도서관": "图书馆",
     "생활관(기숙사)": "宿舍",
     "학사일정": "学年日程",
-    "식당 메뉴": "食堂菜单",
+    "학생식당 식단": "学生食堂菜单",
+    "기숙사 식단": "宿舍食堂菜单",
     "웹메일": "网页邮箱",
     "학생상담센터": "学生咨询中心",
     "국제교류·어학교육": "国际交流·语言教育",
@@ -492,7 +530,6 @@ const uiText = {
     "지도 처음 보기": "恢复地图初始视角",
     "건물·길 윤곽": "建筑与道路轮廓",
     "(ODbL) · 표고·등고선 SRTM 30 m (opentopodata) · 건물 높이·지붕·창은 가정값": "(ODbL) · 高程与等高线 SRTM 30 m (opentopodata) · 建筑高度、屋顶和窗户为假设值",
-    "안내 {count}곳": "{count} 处",
     "{building}, 장소 안내 {count}곳": "{building}，地点指南 {count} 处",
     "위치": "位置",
     "지도 번호": "地图编号",
@@ -507,10 +544,31 @@ const uiText = {
     "지도를 불러오지 못했어요.": "无法加载地图。",
     "장소 안내를 불러오지 못했어요.": "无法加载地点指南。",
     "이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요.": "此设备无法绘制 3D 地图，改为以列表显示。",
+    "지도를 불러오지 못해 목록으로 보여 드려요.": "无法加载地图，改为以列表显示。",
     "공지 지도": "公告地图",
     "공지 {notices}건": "公告 {notices} 条",
     "{building}, 공지 {notices}건, 장소 안내 {count}곳": "{building}，公告 {notices} 条，地点指南 {count} 处",
     "{building}, 공지 {notices}건": "{building}，公告 {notices} 条",
+    "{label}, 가장 새 공지": "{label}，最新公告",
+    "{label}, 두 번째로 새 공지": "{label}，第二新公告",
+    "{label}, 세 번째로 새 공지": "{label}，第三新公告",
+    "즐겨찾기": "收藏",
+    "즐겨찾기한 공지 {count}건": "收藏的公告 {count} 条",
+    "식단": "菜单",
+    "{label}, 식단": "{label}，食堂菜单",
+    "식단을 불러오는 중이에요…": "正在加载菜单…",
+    "식단을 불러오지 못했어요.": "未能加载菜单。",
+    "식당": "食堂",
+    "주": "周",
+    "이번 주": "本周",
+    "다음 주": "下周",
+    "날짜": "日期",
+    "오늘": "今天",
+    "월 화 수 목 금 토 일": "周一 周二 周三 周四 周五 周六 周日",
+    "운영하지 않아요": "不营业",
+    "이날은 식단이 없어요.": "当天没有菜单。",
+    "학교가 이번 주 식단을 올리지 않았어요.": "学校还没有发布本周的菜单。",
+    "학교 식단 보기": "学校菜单页面",
     "공지": "公告",
     "장소 안내": "地点指南",
     "이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요.": "这些是位于本建筑的部门发布的公告。活动或受理地点请以公告原文为准。",
@@ -719,7 +777,9 @@ const quickLinks = [
   { name: "학습관리시스템(LMS)", href: "https://lms.kumoh.ac.kr/", icon: "lms" },
   { name: "생활관(기숙사)", href: "https://dorm.kumoh.ac.kr/", icon: "dorm" },
   { name: "학사일정", href: "https://www.kumoh.ac.kr/ko/schedule.do", icon: "calendar" },
-  { name: "식당 메뉴", href: "https://www.kumoh.ac.kr/ko/restaurant02.do", icon: "meal" },
+  // 학생식당과 기숙사 식당은 식단이 다르다(저장소 소유자 지적, 2026-12-27). 한 장씩 따로 둔다.
+  { name: "학생식당 식단", href: "https://www.kumoh.ac.kr/ko/restaurant02.do", icon: "meal" },
+  { name: "기숙사 식단", href: "https://dorm.kumoh.ac.kr/dorm/restaurant_menu01.do", icon: "meal" },
   { name: "웹메일", href: "https://mail.kumoh.ac.kr/", icon: "mail" },
   { name: "학생상담센터", href: "https://consult.kumoh.ac.kr/", icon: "counsel" },
   { name: "국제교류·어학교육", href: "https://iplec.kumoh.ac.kr/", icon: "globe" },
@@ -3534,12 +3594,19 @@ const guideSteps = [
   { target: ["#photo-attach", ".quick-toggle"], title: "사진으로 묻기", text: "글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
   { target: ["#ai-mode-button"], title: "답변 모드", text: "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요." },
   { target: ["#feature-cards"], title: "기능 바로가기", text: "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요." },
+  // 공지 지도는 보는 법과 움직이는 법을 두 단계로 나눠 알려 준다(저장소 소유자 요청, 2026-12-27). 첫 화면에만 있고, 지도 대신 글 목록이 나온 화면에서는 건너뛴다.
+  { target: [".campus-map-body"], title: "공지 지도", text: "공지를 올린 부서가 있는 건물에 말풍선이 떠요. 말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고, 학생회관과 생활관에서는 식단도 볼 수 있어요. 새 공지일수록 말풍선이 밝게 빛나요. 공지 옆의 별을 누르면 즐겨찾기에 담겨요." },
+  { target: [".campus-map-body"], title: "지도 움직이기", text: "지도를 옆으로 끌면 돌아가요. +, − 버튼을 누르거나 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요." },
   // 지난 대화는 넓은 화면에서는 왼쪽 끝의 손잡이를, 좁은 화면의 채팅 화면에서는 머리글의 대화 목록 버튼을 가리킨다. 둘 중 보이는 하나만 나온다.
   { target: ["#conversation-edge"], title: "지난 대화", text: "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
+  // 채팅 화면에는 지도가 없다. 홈 버튼을 가리키며 지도가 어디 있는지 알려 준다.
+  { target: ["#home-button"], title: "홈", text: "첫 화면으로 돌아가요. 기능 카드와 공지 지도는 첫 화면에 있어요." },
   { target: ["#main-display-settings"], title: "화면 설정", text: "언어와 라이트·다크 테마를 바꿔요." },
   { target: [".masthead-actions"], title: "새 대화·로그인", text: "새 대화는 새 질문을 처음부터 시작해요. 로그인하면 이수 내역으로 졸업 조건을 확인해요. 실제 학번과 비밀번호는 입력하지 마세요." },
   { target: ["#main-site-footer"], title: "교내 주요 사이트", text: "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요." },
+  // 테크모는 끌어서 옮길 수 있다(저장소 소유자 요청, 2026-12-27: 안내에 그 말이 없었다).
+  { target: ["#pet"], title: "테크모", text: "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요." },
   // 마지막은 이 안내를 여는 버튼 자신이다. 버튼이 머리글 밖 구석(넓은 화면 왼쪽 위, 좁은 채팅 화면 아래 펫 줄)으로 옮겨 가 자리를 짚어 준다.
   { target: ["#guide-button"], title: "사용법 다시 보기", text: "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요." },
 ];
@@ -3552,7 +3619,8 @@ function setupGuide() {
   if (![spot, card, count, title, text, skip, prev, next].every(Boolean)) return;
   let steps = [], index = -1, frozen = [];
   const isOpen = () => index >= 0;
-  const shown = node => Boolean(node) && (node.getClientRects?.().length ?? 0) > 0;
+  // 자리를 차지하지 않는 요소는 보이지 않는 것으로 친다. 지도 자리는 글 목록으로 바뀌면 안이 비어 높이가 0이 된다.
+  const shown = node => Boolean(node) && (node.getClientRects?.().length ?? 0) > 0 && node.getBoundingClientRect().height > 0;
   const targetOf = step => step.target.map(selector => document.querySelector(selector)).find(shown) ?? null;
   // 밝게 남길 자리는 요소보다 8px 넓게 잡고 화면 안으로 자른다. 카드는 자리 아래, 모자라면 위, 그것도 모자라면 오른쪽이나 왼쪽 옆에 둔다.
   // 어디에도 자리가 없으면 위아래 가운데 넓은 쪽 화면 끝에 붙인다.

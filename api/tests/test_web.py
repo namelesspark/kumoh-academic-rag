@@ -1295,7 +1295,7 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(len(entries), block.count("{ name:"))
         self.assertEqual([name for name, *_ in entries], [
             "학교 홈페이지", "포털(Onekit)", "BISKIT", "도서관", "학습관리시스템(LMS)", "생활관(기숙사)", "학사일정",
-            "식당 메뉴", "웹메일", "학생상담센터", "국제교류·어학교육", "교내 전화번호", "에브리타임"])
+            "학생식당 식단", "기숙사 식단", "웹메일", "학생상담센터", "국제교류·어학교육", "교내 전화번호", "에브리타임"])
         # 사이드바의 작은 링크 세 개와 이름·주소·순서가 같은 앞의 세 장.
         self.assertEqual(tuple((name, href) for name, href, *_ in entries[:3]), CAMPUS_SITES)
         self.assertEqual([(name, original, light) for name, _, original, light, _ in entries if original], [
@@ -1310,8 +1310,8 @@ class TestChatWeb(unittest.TestCase):
                 served = [web_main.CHAT_WEB_MEDIA_TYPES.get(address.removeprefix("/chat-assets/"))
                           for address in (original, light)]
                 self.assertIn(served, (["image/png"] * 2, ["image/svg+xml"] * 2))
-        # 로고가 없는 아홉 장은 그림을 요청하지 않는다.
-        self.assertEqual([original for _, _, original, _, _ in entries[4:]], [""] * 9)
+        # 로고가 없는 열 장은 그림을 요청하지 않는다.
+        self.assertEqual([original for _, _, original, _, _ in entries[4:]], [""] * 10)
         # 다른 로고보다 크게 그리라는 표시(tall: true)는 BISKIT 한 장에만 있다. 표어와 시스템 이름이 함께 든 그림이다.
         self.assertEqual([name for name, *_, tall in entries if tall], ["BISKIT"])
         self.assertEqual(block.count("tall:"), 1)
@@ -1354,8 +1354,11 @@ class TestChatWeb(unittest.TestCase):
                     f'"/chat-assets/{name}" "/chat-assets/{name}?v=old"', web_main.PAGE_EXTRA_ASSETS)
 
     def test_campus_map_assets_are_served_and_fingerprinted_once_each(self):
-        # 캠퍼스 지도는 스타일·스크립트·지도 자료 세 파일이다. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
-        media_types = {"campus-map.css": "text/css", "campus-map.js": "text/javascript",
+        # 캠퍼스 지도는 스타일, 스크립트 넷(CPU로 그리기, 말풍선 자리 고르기, 식단, 지도), 지도 자료 여섯 파일이다.
+        # 화면의 주소마다 그 파일 내용의 지문이 붙는다.
+        media_types = {"campus-map.css": "text/css", "campus-map-soft.js": "text/javascript",
+                       "campus-map-seats.js": "text/javascript", "campus-map-menus.js": "text/javascript",
+                       "campus-map.js": "text/javascript",
                        "campus-map-data.json": "application/json"}
         self.assertEqual(web_main.CAMPUS_MAP_ASSETS, tuple(media_types))
         raw = read_index()

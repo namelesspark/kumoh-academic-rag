@@ -71,6 +71,9 @@ REQUIRED_PLACES = {
     "print-copy": ("facility", "인쇄·복사"),
 }
 
+# 공식 조감도에서 번호를 확인하지 못해 지도 번호를 비워 둔 건물. 번호를 확인하면 여기서 뺀다.
+UNNUMBERED_BUILDINGS = {"edison-hall", "venture-hall"}
+
 # 이슈가 가이드에서 먼저 다루기로 한 일곱 장소의 이름.
 SEVEN_GUIDE_PLACE_NAMES = (
     "글로벌관",
@@ -327,7 +330,12 @@ class CampusGuideEndpointTest(CampusGuideTestCase):
                     self.assertTrue(host == "kumoh.ac.kr" or host.endswith(".kumoh.ac.kr"), source["url"])
 
                 # 건물은 공식 지도 번호가 있고, 건물 안 시설은 번호 대신 위치에 건물·호실을 적는다.
-                if place["category"] == "building":
+                # 번호를 확인하지 못한 건물은 비워 두고, 위치에도 번호를 적지 않는다.
+                if place["id"] in UNNUMBERED_BUILDINGS:
+                    self.assertEqual(place["category"], "building")
+                    self.assertIsNone(place["map_number"])
+                    self.assertNotRegex(place["location"], r"\d+번")
+                elif place["category"] == "building":
                     self.assertRegex(place["map_number"] or "", r"^\d+$")
                 else:
                     self.assertIsNone(place["map_number"])
@@ -357,7 +365,8 @@ class CampusGuideEndpointTest(CampusGuideTestCase):
         """분류 기준을 고정한다: 공식 지도에 자기 번호가 있으면 건물, 건물 안에 있으면 시설.
 
         이슈가 "건물 7곳"으로 부른 장소 가운데 학생식당은 학생회관 지하에 있어 시설이다.
-        그래서 기본 목록의 건물은 6곳이고, 일곱 장소는 모두 응답에 있다.
+        그래서 이슈가 부른 건물은 6곳이고, 일곱 장소는 모두 응답에 있다. 에디슨관과 벤처창업관은 번호를
+        확인하지 못했지만 공식 캠퍼스 맵에 건물로 적혀 있어 건물이다(저장소 소유자 요청, 2026-12-27).
         """
 
         by_id = {place.id: place for place in CAMPUS_PLACES}
@@ -365,7 +374,8 @@ class CampusGuideEndpointTest(CampusGuideTestCase):
         buildings = {place.id for place in CAMPUS_PLACES if place.category == "building"}
         self.assertEqual(
             buildings,
-            {"techno-hall", "digital-hall", "global-hall", "student-union", "main-hall", "industry-academic-hall"},
+            {"techno-hall", "digital-hall", "global-hall", "student-union", "main-hall", "industry-academic-hall",
+             "edison-hall", "venture-hall"},
         )
 
         cafeteria = by_id["student-cafeteria"]
@@ -373,8 +383,32 @@ class CampusGuideEndpointTest(CampusGuideTestCase):
         self.assertIn(by_id["student-union"].name, cafeteria.location)
 
         # 지도 번호는 건물마다 다르다.
-        numbers = [by_id[place_id].map_number for place_id in buildings]
+        numbers = [by_id[place_id].map_number for place_id in buildings - UNNUMBERED_BUILDINGS]
         self.assertEqual(len(numbers), len(set(numbers)))
+
+    def test_edison_hall_carries_only_what_the_official_pages_say(self):
+        """에디슨관은 공식 두 페이지에서 확인한 사실과 그 확인일만 갖는다."""
+
+        place = {place.id: place for place in CAMPUS_PLACES}["edison-hall"]
+
+        self.assertEqual((place.name, place.category, place.location), ("에디슨관", "building", "양호동 캠퍼스"))
+        self.assertEqual(place.purpose, "자율전공·첨단산업융합 학사지원실이 있는 건물")
+        self.assertEqual(
+            [(source.url, source.checked_on.isoformat()) for source in place.sources],
+            [("https://www.kumoh.ac.kr/ko/campusMap.do", "2026-12-27"),
+             ("https://www.kumoh.ac.kr/ko/campusTel02.do", "2026-12-27")],
+        )
+        # 같은 날 더한 두 곳도 확인한 페이지와 그 확인일만 갖는다. 공학교육혁신센터는 건물이 아니라 건물 안 시설이다.
+        for place_id, category, location, url in (
+            ("venture-hall", "building", "양호동 캠퍼스", "https://www.kumoh.ac.kr/ko/campusMap.do"),
+            ("engineering-education-center", "facility", "공동실험실습관 313호", "https://www.kumoh.ac.kr/ko/sub01_03_06_01.do"),
+        ):
+            added = {place.id: place for place in CAMPUS_PLACES}[place_id]
+            self.assertEqual((added.category, added.location), (category, location))
+            self.assertEqual([(source.url, source.checked_on.isoformat()) for source in added.sources], [(url, "2026-12-27")])
+        # 같은 주소를 쓰는 다른 장소의 확인일은 그대로다. 다시 대조하지 않은 것을 대조했다고 적지 않는다.
+        techno = {place.id: place for place in CAMPUS_PLACES}["techno-hall"]
+        self.assertEqual({source.checked_on.isoformat() for source in techno.sources}, {"2026-11-12"})
 
     def test_shipped_list_leaves_unverified_values_empty(self):
         """실제 목록에서 대조하지 못한 시간·대상·비용·찾아가는 길은 비어 있어야 한다.

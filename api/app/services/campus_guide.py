@@ -31,13 +31,13 @@ from app.services.localize import Lang, Phrasebook
 CHECKED_ON = date(2026, 11, 12)
 
 
-def _source(title: str, url: str) -> GuideSource:
-    """`CHECKED_ON`에 대조한 출처 하나를 만든다.
+def _source(title: str, url: str, checked_on: date = CHECKED_ON) -> GuideSource:
+    """출처 하나를 만든다. 확인일을 따로 주지 않으면 `CHECKED_ON`이다.
 
     `title`은 그 페이지를 가리키는 짧은 이름이다. 페이지 제목을 글자 그대로 옮긴 것은 아니다.
     """
 
-    return GuideSource(title=title, url=url, checked_on=CHECKED_ON)
+    return GuideSource(title=title, url=url, checked_on=checked_on)
 
 
 CAMPUS_MAP = _source("캠퍼스 맵", "https://www.kumoh.ac.kr/ko/campusMap.do")
@@ -58,6 +58,20 @@ TUMBLER_WASHER = _source(
     "https://www.kumoh.ac.kr/ko/sub06_01_01_03.do?articleNo=580781&mode=view",
 )
 
+# 에디슨관은 2026-12-27에 두 페이지를 열어 대조했다. 그날 확인한 것은 에디슨관 내용뿐이라, 같은 주소를 쓰는
+# 다른 장소의 확인일은 그대로 두고 에디슨관 출처만 새 날짜로 따로 만든다.
+#   - 캠퍼스 맵: "에디슨관"이 있고, 그 좌표(36.14909, 128.39432)가 지도 자료의 에디슨관 윤곽 안에 든다.
+#   - 교내 전화번호: "에디슨관학사지원실" 줄에 자율전공학부와 첨단산업융합학부가 적혀 있다.
+EDISON_CHECKED_ON = date(2026, 12, 27)
+CAMPUS_MAP_EDISON = _source(CAMPUS_MAP.title, CAMPUS_MAP.url, EDISON_CHECKED_ON)
+CAMPUS_TEL_EDISON = _source(CAMPUS_TEL.title, CAMPUS_TEL.url, EDISON_CHECKED_ON)
+
+# 벤처창업관과 공학교육혁신센터(저장소 소유자 요청, 2026-12-27)도 같은 날 두 페이지를 열어 대조했다.
+#   - 캠퍼스 맵: "벤처창업관"에 창업진흥센터와 교수학습개발센터가 적혀 있다.
+#   - 미래교육혁신본부 소개: "공학교육혁신센터 : 공동실험실습관 313호"와 그 센터가 하는 일이 적혀 있다.
+EDUCATION_INNOVATION = _source(
+    "미래교육혁신본부 소개", "https://www.kumoh.ac.kr/ko/sub01_03_06_01.do", EDISON_CHECKED_ON)
+
 # 이슈에 주소가 적혀 있지만 본문 대조 결과가 아직 없는 공지성 자료. 응답에는 나가지 않는다.
 # 대조한 뒤에 `CAMPUS_PLACES`로 옮기고, 기간이 정해진 공지는 `valid_period`를 적는다.
 PENDING_OFFICIAL_PAGES: dict[str, str] = {
@@ -73,7 +87,8 @@ PENDING_OFFICIAL_PAGES: dict[str, str] = {
 
 # 대조 결과에 없는 값은 적지 않았다. 운영 시간·이용 대상·비용·찾아가는 길은 모든 항목에서
 # 비어 있다. 식당 운영 시간은 자주 바뀌므로 값을 옮기지 않고 운영시간 페이지를 출처로만 붙였다.
-# 지도 번호는 건물에만 적는다. 건물 안 시설은 `location`에 건물 이름과 호실을 적는다.
+# 지도 번호는 건물에만 적고, 조감도에서 번호를 확인한 건물만 적는다(에디슨관과 벤처창업관은 확인하지 못해 비웠다).
+# 건물 안 시설은 `location`에 건물 이름과 호실을 적는다.
 CAMPUS_PLACES: tuple[CampusPlace, ...] = (
     # --- 건물 ---------------------------------------------------------------
     CampusPlace(
@@ -130,6 +145,23 @@ CAMPUS_PLACES: tuple[CampusPlace, ...] = (
         map_number="29",
         sources=[CAMPUS_MAP, CAMPUS_MAP_2026, MEETING_ROOMS],
     ),
+    # 조감도에서 에디슨관의 번호를 확인하지 못했다. 번호를 짐작해 적지 않고 비워 둔다.
+    CampusPlace(
+        id="edison-hall",
+        name="에디슨관",
+        category="building",
+        purpose="자율전공·첨단산업융합 학사지원실이 있는 건물",
+        location="양호동 캠퍼스",
+        sources=[CAMPUS_MAP_EDISON, CAMPUS_TEL_EDISON],
+    ),
+    CampusPlace(
+        id="venture-hall",
+        name="벤처창업관",
+        category="building",
+        purpose="창업진흥센터와 교수학습개발센터가 있는 건물",
+        location="양호동 캠퍼스",
+        sources=[CAMPUS_MAP_EDISON],
+    ),
     # --- 건물 안 시설 ---------------------------------------------------------
     # 학생식당은 이슈가 "건물 7곳"으로 묶어 부르지만, 학교 복지시설 표(`CAFETERIA` 출처)에
     # 일품식당 B104, 정찬식당 B106, 분식당 B101이 학생회관으로 적혀 있다. 공식 지도에 자기
@@ -149,6 +181,14 @@ CAMPUS_PLACES: tuple[CampusPlace, ...] = (
         purpose="의료 지원",
         location="학생회관 103호",
         sources=[MEDICAL_SUPPORT, STUDENT_UNION_OFFICES],
+    ),
+    CampusPlace(
+        id="engineering-education-center",
+        name="공학교육혁신센터",
+        category="facility",
+        purpose="공학교육인증 프로그램 운영과 창의융합형공학인재양성지원사업",
+        location="공동실험실습관 313호",
+        sources=[EDUCATION_INNOVATION],
     ),
     CampusPlace(
         id="print-copy",
@@ -204,10 +244,12 @@ PLACE_WORDS = Phrasebook({
     CAFETERIA_HOURS.title: ("Co-op cafeteria hours", "生活协同组合食堂营业时间"),
     PRINT_COPY.title: ("Printing and copying", "打印·复印指南"),
     TUMBLER_WASHER.title: ("Tumbler washer notice", "保温杯清洗机公告"),
+    EDUCATION_INNOVATION.title: ("About the Future Education Innovation Headquarters", "未来教育创新本部介绍"),
     # 이름
     "본관(대학본부 및 강당)": (f"{_b('본관')[0]} (university headquarters and auditorium)", f"{_b('본관')[1]}（大学本部及礼堂）"),
     "학생식당": ("Student cafeteria", "学生食堂"),
     "의료지원실": ("Medical support room", "医疗支援室"),
+    "공학교육혁신센터": ("Innovation Center for Engineering Education", "工程教育创新中心"),
     "인쇄·복사": ("Printing and copying", "打印·复印"),
     "텀블러 세척기": ("Tumbler washer", "保温杯清洗机"),
     # 하는 일
@@ -225,6 +267,15 @@ PLACE_WORDS = Phrasebook({
         "University headquarters and auditorium, with the Student Support Team (Room 101) "
         "and the Academic Management Team (Room 303)", "大学本部和礼堂。设有学生支援组（101室）和学务管理组（303室）"),
     "대회의실(104호)이 있는 건물": ("Building with the main conference room (Room 104)", "设有大会议室（104室）的建筑"),
+    # 자율전공학부의 영어 이름은 학교 영문 누리집의 "School of Liberal Studies"를 따랐다(2026-12-27 확인).
+    "자율전공·첨단산업융합 학사지원실이 있는 건물": (
+        "Building with the academic support office for liberal studies and advanced industry convergence",
+        "设有自律专业·尖端产业融合学务支援室的建筑"),
+    "창업진흥센터와 교수학습개발센터가 있는 건물": (
+        "Building with the startup promotion center and the center for teaching and learning", "设有创业振兴中心和教学学习开发中心的建筑"),
+    "공학교육인증 프로그램 운영과 창의융합형공학인재양성지원사업": (
+        "Engineering education accreditation programs and the creative convergence engineering talent project",
+        "工程教育认证项目运营及创意融合型工程人才培养支援事业"),
     "일품식당, 정찬식당, 분식당으로 나뉜 학생 식당": (
         "Student cafeteria made up of an à la carte restaurant, a set-meal restaurant and a snack bar",
         "由单品餐厅、正餐餐厅和小吃店组成的学生食堂"),
@@ -234,6 +285,7 @@ PLACE_WORDS = Phrasebook({
         "文件打印和复印。可用手机上传文件后凭PIN码打印"),
     "텀블러 세척": ("Washing tumblers", "清洗保温杯"),
     # 위치
+    "양호동 캠퍼스": ("Yangho-dong campus", "Yangho-dong 校区"),
     **dict(_campus_spot(number) for number in ("1", "2", "3", "5", "6", "29")),
     "학생회관 지하. 일품식당 B104, 정찬식당 B106, 분식당 B101": (
         f"Basement of the {_b('학생회관')[0]}: à la carte restaurant B104, set-meal restaurant B106, snack bar B101",

@@ -241,10 +241,12 @@ PC나 LM Studio, ngrok 중 하나라도 꺼져 있으면 연결 실패나 시간
 한국에 있는 PC가 읽어 이 저장소의 `notice-data` 브랜치에 올려 두고, 서버는 그 파일을 읽는다.
 
 - 올리는 스크립트: `api/scripts/publish_campus_notices.py`. 서버와 같은 코드로 게시판 세 곳을 읽어
-  `campus-notices.json`을 만들고, 바뀌었거나 55분이 지났을 때만 커밋해 올린다.
+  `campus-notices.json`을 만들고, 바뀌었거나 55분이 지났을 때만 커밋해 올린다. 식당 여섯 곳의 식단도 읽어
+  `campus-menus.json`으로 올린다(아래 「식단」).
 - 서버가 읽는 주소: `https://raw.githubusercontent.com/namelesspark/kumoh-academic-rag/notice-data/campus-notices.json`
-  (`app/services/campus_notices.py`의 `RELAY_URL`). 환경 변수는 없다.
-- `notice-data` 브랜치는 이 파일과 안내문만 있는 따로 떨어진 브랜치다. `main`이 아니라서 올려도 Render가 다시
+  (`app/services/campus_notices.py`의 `RELAY_URL`). 식단은 같은 브랜치의 `campus-menus.json`이다
+  (`app/services/campus_menus.py`의 `RELAY_URL`). 환경 변수는 없다.
+- `notice-data` 브랜치는 이 두 파일과 안내문만 있는 따로 떨어진 브랜치다. `main`이 아니라서 올려도 Render가 다시
   배포하지 않는다. 이 브랜치를 `main`에 합치지 않는다.
 
 ### PC에 준비하기
@@ -255,7 +257,7 @@ PC나 LM Studio, ngrok 중 하나라도 꺼져 있으면 연결 실패나 시간
 git clone https://github.com/namelesspark/kumoh-academic-rag.git repo
 git clone --single-branch --branch notice-data https://github.com/namelesspark/kumoh-academic-rag.git data
 python -m venv venv
-venv\Scripts\python -m pip install httpx==0.28.1 pydantic==2.14.3
+venv\Scripts\python -m pip install httpx==0.28.1 pydantic==2.14.3 fastapi==0.112.2
 venv\Scripts\python -B repo\api\scripts\publish_campus_notices.py --data-dir data --log-file publish.log
 ```
 
@@ -263,8 +265,11 @@ venv\Scripts\python -B repo\api\scripts\publish_campus_notices.py --data-dir dat
   `--dry-run`을 붙이면 읽고 비교만 한다.
 - 올릴 때는 이 PC에 저장된 GitHub 로그인을 쓴다. 스크립트는 비밀번호나 토큰을 다루지 않는다. 이 저장소에
   올릴 권한이 있는 계정이어야 한다.
-- 라이브러리 버전은 `api/requirements.txt`와 같게 둔다. 스크립트는 이 둘만 쓴다.
-- `repo` 폴더의 코드는 저절로 바뀌지 않는다. 게시판 읽는 코드를 고쳤으면 `git -C repo pull`로 받아 온다.
+- 라이브러리 버전은 `api/requirements.txt`와 같게 둔다. 스크립트는 이 셋만 쓴다. `fastapi`는 화면 언어 코드
+  (`app/services/localize.py`)를 불러올 때 필요하다.
+- `repo` 폴더의 코드는 저절로 바뀌지 않는다. 게시판이나 식단을 읽는 코드를 고쳤으면 `git -C repo pull`로 받아 온다.
+- `httpx`와 `pydantic`만 넣어 둔 예전 폴더는 코드를 받기 전에 `fastapi`부터 넣는다. 없으면 스크립트가 시작하자마자
+  `ModuleNotFoundError`로 멈춰 공지도 올라가지 않고, 창 없이 돌 때는 기록 파일에도 아무 줄이 남지 않는다.
 
 ### 30분마다 돌리기
 
@@ -284,14 +289,31 @@ Register-ScheduledTask -TaskName "KumohNoticePublisher" -Action $action -Trigger
 - 끄기: `Unregister-ScheduledTask -TaskName "KumohNoticePublisher" -Confirm:$false`
 - 지금 한 번 돌리기: `Start-ScheduledTask -TaskName "KumohNoticePublisher"`
 
+### 식단
+
+같은 스크립트가 공지 다음에 식단을 본다. 명령과 예약 작업은 위와 같다. 공지와 식단은 파일도 커밋도 따로라서 한쪽이
+실패해도 다른 쪽은 올라가고, 실패한 쪽은 앞서 올린 것이 남는다.
+
+- 식단은 세 시간에 한 번만 읽는다. 이번 주 식단이 없는 식당(주가 바뀐 월요일, 앞에서 읽지 못한 식당)은 다음 차례에
+  바로 읽는다. 금요일부터는 다음 주 식단도 읽어 둔다. 주말에 PC가 꺼져 있어도 월요일 식단이 나오게 하기 위해서다.
+- 학교 사이트에는 쪽마다 1초씩 쉬며 하나씩 묻는다. 오류로 답한 쪽은 3초 뒤에 한 번만 더 묻고, 닿지 않으면 거기서 멈춘다.
+- 읽을 때마다 올린다(하루 여덟 번쯤). 식단이 그대로여도 읽은 시각을 새로 알리기 위해서다. 서버는 읽은 지 하루가 넘은
+  식단을 `stale`로 친다.
+- 기록 파일에는 식단을 읽은 차례에만 한 줄이 더 적힌다. `올림: 식단 6곳, 읽은 시각 …`이 정상이다. 읽지 못한 식당이 있으면
+  줄 끝에 식당 이름과 까닭이 붙는다(`(읽지 못함: 오름관 3동 식당 status 500)`). 음식 이름은 적히지 않는다.
+- `notice-data` 브랜치는 누구나 볼 수 있다. 학교가 공개한 식단이 이 브랜치와 그 커밋 기록에 남는다.
+
 ### 확인하기와 멈췄을 때
 
-- `publish.log`의 마지막 줄이 가장 최근 결과다. 공지 제목은 적히지 않고 건수와 시각만 적힌다.
+- `publish.log`의 마지막 줄들이 가장 최근 결과다. 공지 제목은 적히지 않고 건수와 시각만 적힌다.
 - 운영 주소의 `GET /api/v1/campus-map/notices` 응답에서 `status`가 `ok`이고 `fetched_at`이 두 시간 안이면 정상이다.
 - PC가 멈추면 두 시간 뒤부터 `stale`(화면에는 "앞서 받아 둔 목록" 안내), 하루 뒤부터 `unavailable`(게시판 링크만)이 된다.
+- 식단은 `GET /api/v1/campus-map/menus` 응답의 `status`가 `live`이면 정상이다. PC가 멈추면 하루 뒤부터 `stale`이고, 올려 둔 주가
+  끝나면 `unavailable`(학교 식단 쪽의 주소만)이 된다.
 - 채팅 답 아래의 「관련 공지」도 같은 목록에서 고른다(`POST /api/v1/notices/related`). `stale`일 때는 앞서 받아 둔 목록에서 고르고,
   `unavailable`이면 공지 칸이 나오지 않는다. 채팅 답은 어느 경우에도 그대로다.
-- `올리지 않음: 게시판을 다 읽지 못함`이 이어지면 PC에서 학교 사이트가 열리는지 본다. `그만둠: 올리지 못함`이면
+- `올리지 않음: 게시판을 다 읽지 못함`이나 `올리지 않음: 식단을 한 곳도 읽지 못함`이 이어지면 PC에서 학교 사이트가 열리는지 본다.
+  식단에만 `no menu table`이나 `unknown menu rows`가 이어지면 학교가 식단 쪽의 모양을 바꾼 것이라 읽는 코드를 고쳐야 한다. `그만둠: 올리지 못함`이면
   `git -C data push`를 직접 쳐서 로그인이 살아 있는지 본다.
 
 ## 앱용 출처 허용 (CORS)
