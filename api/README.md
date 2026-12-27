@@ -17,7 +17,7 @@
 | `demo_regulation.py` | 연습용으로 지어낸 「가상 구름 도서관 규정」 |
 | `app/main.py` | 서버 본체. 주소마다 담당 함수를 연결합니다. |
 | `app/api/v1/` | 주소별로 요청을 받는 코드 |
-| `app/services/` | 실제 일을 하는 코드. 조문 고르기, AI 부르기, 졸업 체크, 공지 읽기, 사진 읽기 등 |
+| `app/services/` | 실제 일을 하는 코드. 조문 고르기, AI 부르기, 졸업 체크, 공지와 식단 읽기, 사진 읽기 등 |
 | `app/schemas/` | 요청과 응답에 어떤 값이 들어가는지 정한 틀 |
 | `app/chat_web/` | 웹 화면. 자세한 설명은 [`web/README.md`](../web/README.md)에 있습니다. |
 | `scripts/` | 사람이 직접 실행하는 도구 |
@@ -66,7 +66,7 @@ AI가 쓴 문장을 조문과 다시 대조하는 단계는 아직 없습니다.
 | `GET /graduation-demo` | 지어낸 학생의 졸업 체크와 비교과 추천 |
 | `GET /academic-calendar/{year}/{term}` | 학사 일정 |
 | `GET /campus-guide` | 캠퍼스 안내의 장소 목록 |
-| `GET /campus-map`, `GET /campus-map/notices` | 지도의 건물에 올릴 장소와 공지 |
+| `GET /campus-map`, `GET /campus-map/notices`, `GET /campus-map/menus` | 지도의 건물에 올릴 장소, 공지, 식단 |
 | `POST /handwriting` | 손글씨 그림을 글자로 옮깁니다. 앱이 쓰고, 웹 화면은 쓰지 않습니다. |
 
 웹 화면은 맨 앞 주소(`/`)에서 열립니다. 화면에 필요한 파일은 `/chat-assets/`로 시작하는 주소에서 받습니다.
@@ -216,7 +216,7 @@ python -B -m unittest api.tests.test_local_manifest -v
 | `python -B api/scripts/prepare_brand_assets.py` | 로고, 캐릭터, 배경 사진을 화면에 쓸 수 있게 준비합니다. |
 | `python -B api/scripts/prepare_poster_ocr.py` | 사진 속 글자를 읽는 데 필요한 파일을 내려받습니다. 없으면 QR만 읽습니다. |
 | `python -B api/scripts/eval_retrieval.py` | 정해 둔 질문마다 맞는 조문을 찾는지 셉니다. 실제 규정 목록이 있어야 돌아가고, 없으면 건너뜁니다. |
-| `python -B api/scripts/publish_campus_notices.py` | 학교 공지 제목 목록을 읽어 `notice-data` 브랜치에 올립니다. 운영자가 준비한 컴퓨터에서만 씁니다. |
+| `python -B api/scripts/publish_campus_notices.py` | 학교 공지 제목 목록과 식단을 읽어 `notice-data` 브랜치에 올립니다. 운영자가 준비한 컴퓨터에서만 씁니다. |
 
 마지막 도구를 준비하는 방법은 [`docs/RENDER_DEPLOY.md`](docs/RENDER_DEPLOY.md)의 「학교 공지 목록 올리기」에 있습니다.
 

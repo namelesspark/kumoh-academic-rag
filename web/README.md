@@ -17,6 +17,9 @@
 | `assets/rich-text.js` | 답의 굵은 글씨와 목록을 그리고, 규정 조문을 항과 호로 나눠 보여 주기 |
 | `assets/related-notices.js` | 답 아래에 붙는 관련 공지 |
 | `assets/campus-map.js`, `assets/campus-map.css` | 첫 화면 아래의 캠퍼스 지도와 공지 |
+| `assets/campus-map-seats.js` | 지도의 말풍선이 서로 겹치지 않게 자리를 고르는 계산 |
+| `assets/campus-map-soft.js` | 그래픽 기능을 쓸 수 없는 기기에서 지도를 대신 그리는 코드 |
+| `assets/campus-map-menus.js` | 지도에서 여는 식단 표 |
 | `assets/campus-map-data.json` | 지도에 그릴 건물과 길, 건물 이름의 영어와 중국어 |
 | `assets/favicon.svg` | 브라우저 탭에 보이는 작은 그림 |
 | `art/` | 로고, 캐릭터, 배경 사진의 원본 |
