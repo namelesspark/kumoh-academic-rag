@@ -18,8 +18,9 @@
 // 지도 자료(약 52KB)와 그리기 준비는 지도가 화면 가까이 올 때까지 미룬다. 그림은 바뀔 때만 한 장씩 그리고,
 // 지도가 화면 밖에 있거나 탭이 가려지면 멈춘다. WebGL을 쓸 수 없으면 같은 지도를 CPU로 계산해 그리고(campus-map-soft.js),
 // 그것도 할 수 없을 때만 같은 장소를 글 목록으로 보여 준다.
-// 방향키·더하기·빼기·0 키는 지도에 초점이 있을 때만 받고, 휠 확대는 지도에 초점이 있거나 Ctrl을 누른 때만 한다.
-// 그 밖의 휠과 세로로 미는 손가락은 페이지 스크롤로 남긴다. 처음 한 번 도는 움직임은 동작 줄이기 설정에서 하지 않는다.
+// 방향키·더하기·빼기·0 키는 지도에 초점이 있을 때만 받는다. 휠은 마우스가 지도 상자(말풍선과 확대 버튼도 포함) 위에 있을 때 지도를 키우고 줄인다.
+// 페이지를 내리다가 지도가 마우스 밑으로 들어온 때의 휠과 세로로 미는 손가락은 페이지 스크롤로 남긴다(아래 aim).
+// 처음 한 번 도는 움직임은 동작 줄이기 설정에서 하지 않는다.
 // 말풍선이 있는 건물은 지도에서 건물을 직접 눌러도 같은 안내가 열린다. 마우스를 올리면 그 건물이 옅게 강조된다.
 // 그래픽 가속 없이 CPU로 그리는 브라우저(원격·가상 PC, 가속을 끈 브라우저)에서는 화소를 줄이고 처음 도는 움직임을 하지 않는다.
 (() => {
@@ -1537,9 +1538,28 @@ void main() {
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(type, event => { pointers.delete(event.pointerId); if (type !== "pointerup") press = null; });
   canvas.addEventListener("pointerleave", () => { if (pointers.size === 0) point(-1); });
   canvas.addEventListener("contextmenu", event => event.preventDefault());
-  // 휠은 지도에 초점이 있거나 Ctrl(맥은 Command)을 누른 때만 확대로 쓴다. 그 밖에는 손대지 않아 페이지가 스크롤된다.
-  canvas.addEventListener("wheel", event => {
-    if (!ready() || !(event.ctrlKey || event.metaKey || doc.activeElement === canvas)) return;
+  // 휠은 지도 어디에서 굴려도(말풍선과 단추 위도) 확대·축소다(저장소 소유자 요청, 2026-12-28. 전에는 말풍선 위의 휠이 페이지를 움직였다).
+  // 페이지를 내리는 중에 마우스 밑으로 들어온 지도까지 휠을 받으면 페이지가 지도에 걸린다. 그래서 마우스를 지도에 직접 댄 뒤의 휠만 받는다(aim.on).
+  // 페이지가 밀려서 생긴 이동은 마우스의 화면 좌표가 그대로이고, 굴리는 손에 떨린 이동은 짧다. 둘 다 댄 것으로 치지 않는다.
+  // 더 다가가거나 물러날 수 없는 끝에서는, 잠깐 쉬었다가 다시 굴린 휠부터 페이지에 넘긴다. Ctrl(맥은 Command)을 누른 휠과 트랙패드 오므리기는 늘 받는다.
+  const WHEEL_REST = 350, AIM_SLACK = 8;
+  const aim = { on: false, x: null, y: null, moved: 0, page: -Infinity, map: -Infinity };
+  const aimAt = event => {
+    if (event.pointerType === "touch") return;
+    const moved = aim.x === null ? 0 : Math.hypot(event.screenX - aim.x, event.screenY - aim.y);
+    aim.x = event.screenX; aim.y = event.screenY;
+    aim.moved = event.timeStamp - aim.page < WHEEL_REST ? 0 : aim.moved + moved;
+    if (event.type === "pointerdown" || aim.moved > AIM_SLACK) aim.on = true;
+  };
+  for (const type of ["pointermove", "pointerdown"]) stage.addEventListener(type, aimAt);
+  stage.addEventListener("pointerleave", () => { aim.on = false; aim.x = null; aim.moved = 0; });
+  stage.addEventListener("wheel", event => {
+    if (!ready() || !event.deltaY) return;
+    if (!event.ctrlKey && !event.metaKey) {
+      const dist = tween?.to?.dist ?? camera.dist, atEnd = near(dist * (event.deltaY > 0 ? 1.01 : 0.99)) === dist;
+      if (!aim.on || (atEnd && event.timeStamp - aim.map > WHEEL_REST)) { aim.on = false; aim.moved = 0; aim.page = event.timeStamp; return; }
+      aim.map = event.timeStamp;
+    }
     event.preventDefault(); stopIntro();
     step(to => { to.dist = near(to.dist * Math.exp(event.deltaY * 0.0012)); });
   }, { passive: false });
