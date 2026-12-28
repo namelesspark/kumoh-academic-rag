@@ -1293,6 +1293,8 @@ html[data-render="software"] .layout::before { background: var(--glass-plate-sol
      줄 바탕에 그리면 줄 안 버튼의 밝은 그림자가 그 위를 덮어 사선 가운데가 지워진다(라이트 테마에서 확인).
    - clip-path는 줄 모양이 아니라 "잘라 낸 두 귀"만 도려낸다(evenodd). 줄 밖으로 뜨는 이름표와 초점 고리는 그대로 보이고,
      줄 안 버튼의 그림자가 잘린 귀 밖으로 번지지 않는다.
+     바깥 사각형은 줄에서 120px까지만 잡는다. 화면이 바뀔 때 브라우저는 이 줄을 그림 한 장으로 떠 두는데(view-transition-name),
+     그 그림의 크기가 이 사각형을 따라간다. 9999px로 두었을 때는 가로세로 약 2만 픽셀을 떠서 화면이 0.3~0.6초 멈췄다(2026-12-28).
    - 바깥 그림자는 줄 뒤의 그림자 층(.composer::before)이 그린다. 줄과 같은 격자 칸에 놓여 크기가 같고, 줄 모양의 면에 drop-shadow를 건 다음
      줄 모양만큼 구멍을 내어 그림자만 남긴다. box-shadow는 네모만 따라가서 잘린 귀에 맞지 않는다.
    - 두 층은 줄과 같은 격자 칸이라 줄의 테두리 상자와 크기가 같다. 줄 안에 절대 위치로 두면 테두리 굵기(1.5px)가 화면 배율에 따라
@@ -1303,8 +1305,8 @@ html[data-render="software"] .layout::before { background: var(--glass-plate-sol
   border: 1.5px solid var(--composer-edge);
   background: var(--relief-surface);
   color: var(--composer-ink);
-  clip-path: polygon(evenodd, -9999px -9999px, 9999px -9999px, 9999px 9999px, -9999px 9999px, -9999px -9999px,
-    0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -9999px -9999px,
+  clip-path: polygon(evenodd, -120px -120px, calc(100% + 120px) -120px, calc(100% + 120px) calc(100% + 120px), -120px calc(100% + 120px), -120px -120px,
+    0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -120px -120px,
     100% 100%, calc(100% - var(--cut-row)) 100%, 100% calc(100% - var(--cut-row)), 100% 100%);
 }
 .composer { isolation: isolate; --row-edge-a: var(--composer-edge); --row-edge-b: var(--composer-edge); --row-edge-width: 1.5px; }

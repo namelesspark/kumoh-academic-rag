@@ -158,14 +158,14 @@
     if (view && view.width > 0 && view.height > 0) return { left: view.offsetLeft || 0, top: view.offsetTop || 0, width: view.width, height: view.height };
     return { left: 0, top: 0, width: window.innerWidth || 360, height: window.innerHeight || 640 };
   }
-  // 목록 자리. 왼쪽 선은 입력 줄에 맞추고, 입력 줄보다 넓어지지 않는다. 줄 위에 다 들어갈 자리가 있으면 위로, 없으면 아래로 연다. 둘 다 모자라면 넓은 쪽으로 연다.
+  // 목록 자리. 왼쪽 선은 입력 줄에 맞추고, 입력 줄보다 넓어지지 않는다. 줄 아래에 다 들어갈 자리가 있으면 아래로, 없으면 위로 연다. 둘 다 모자라면 넓은 쪽으로 연다.
   // 그래서 줄이 아래쪽에 있는 채팅 화면에서는 위로, 위쪽에 있는 첫 화면에서는 아래로 열린다. 목록이 화면보다 크면 CSS가 줄이고 안에서 굴린다.
   function place() {
     const anchor = row.getBoundingClientRect(), view = viewport();
     menu.style.setProperty("--question-picks-width", `${Math.floor(anchor.width)}px`);
     const box = menu.getBoundingClientRect();
     const above = anchor.top - view.top - gap - edge, below = view.top + view.height - anchor.bottom - gap - edge;
-    const up = box.height <= above || (box.height > below && above >= below);
+    const up = box.height > below && (box.height <= above || above >= below);
     const top = up ? anchor.top - box.height - gap : anchor.bottom + gap;
     const x = Math.max(view.left + edge, Math.min(anchor.left, view.left + view.width - box.width - edge));
     const y = Math.max(view.top + edge, Math.min(top, view.top + view.height - box.height - edge));

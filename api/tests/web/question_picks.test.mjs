@@ -404,13 +404,17 @@ test("받지 못했거나 모양이 틀린 답이면 까닭을 꾸미지 않고 
   assert.deepEqual(mixed.items().map(item => [item.dataset.pick, mixed.part(item, "text"), mixed.part(item, "why")]), [["a", "물어볼 것", null], ["", "이름 없는 것", "까닭"]]);
 });
 
-test("목록의 왼쪽 선은 입력 줄에 맞추고, 줄 위에 자리가 있으면 위로, 없으면 아래로 8px 떼어 연다", async () => {
+test("목록의 왼쪽 선은 입력 줄에 맞추고, 줄 아래에 자리가 있으면 아래로, 없으면 위로 8px 떼어 연다", async () => {
   const chatView = picksPage();
   await chatView.open();
   assert.deepEqual(chatView.spot(), { x: "352px", y: `${804 - 255 - 8}px`, side: "above" });
   const home = picksPage({ view: "home", rowRect: { left: 180, top: 253, width: 1080, height: 62 } });
   await home.open();
   assert.deepEqual(home.spot(), { x: "180px", y: `${253 + 62 + 8}px`, side: "below" });
+  // 짧은 목록은 줄 위에도 들어가지만 첫 화면에서는 아래로 연다. 위로 열면 제목과 머리글을 덮는다.
+  const short = picksPage({ view: "home", rowRect: { left: 180, top: 253, width: 1080, height: 62 }, menuHeight: 194 });
+  await short.open();
+  assert.deepEqual(short.spot(), { x: "180px", y: `${253 + 62 + 8}px`, side: "below" });
   // 좁은 화면에서는 줄보다 넓어지지 않아 두 선이 줄과 맞는다.
   const phone = picksPage({ width: 390, height: 844, rowRect: { left: 20, top: 609, width: 350, height: 105 } });
   await phone.open();

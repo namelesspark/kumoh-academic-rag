@@ -202,9 +202,9 @@ test("유리 판은 오른쪽 위 귀를 사선으로 자르고, 채팅 화면�
 });
 
 test("입력 줄은 왼쪽 위와 오른쪽 아래 귀를 자른다: 줄에서 두 귀만 도려내고, 사선 테두리는 줄 위 층이, 그림자는 줄 뒤 층이 맡는다", () => {
-  // 줄 자체를 줄 모양으로 자르면 줄 밖으로 뜨는 이름표와 초점 고리가 같이 잘린다. 그래서 아주 큰 바깥 사각형에서 두 귀만 뺀다(evenodd).
-  assert.equal(top(".composer-row", "clip-path"), "polygon(evenodd, -9999px -9999px, 9999px -9999px, 9999px 9999px, -9999px 9999px, -9999px -9999px, "
-    + "0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -9999px -9999px, "
+  // 줄 자체를 줄 모양으로 자르면 줄 밖으로 뜨는 이름표와 초점 고리가 같이 잘린다. 그래서 줄보다 120px 큰 바깥 사각형에서 두 귀만 뺀다(evenodd).
+  assert.equal(top(".composer-row", "clip-path"), "polygon(evenodd, -120px -120px, calc(100% + 120px) -120px, calc(100% + 120px) calc(100% + 120px), -120px calc(100% + 120px), -120px -120px, "
+    + "0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -120px -120px, "
     + "100% 100%, calc(100% - var(--cut-row)) 100%, 100% calc(100% - var(--cut-row)), 100% 100%)");
   // 바탕은 불투명 한 색이다(음양각 면). 사선 테두리는 바탕에 그리지 않는다: 줄 안 버튼의 밝은 그림자가 바탕 위에 그려져 사선 가운데를 지운다.
   assert.equal(top(".composer-row", "background"), "var(--relief-surface)");
@@ -248,6 +248,15 @@ test("입력 줄은 왼쪽 위와 오른쪽 아래 귀를 자른다: 줄에서 �
   // 첫 버튼의 이름표는 줄의 위쪽 선보다 위에 떠서 잘린 귀에 걸리지 않는다(버튼 위 여백 = 안쪽 여백 + 테두리보다 많이 올린다).
   const lift = /^calc\(100% \+ ([\d.]+)px\)$/.exec(top(".composer-row .attach-button[aria-label]::after", "bottom"));
   assert.ok(lift && Number(lift[1]) > px(top(".composer-row", "padding")) + 1.5, String(lift));
+});
+
+test("화면이 바뀔 때 그림으로 뜨는 조각은 상자 밖 120px 안에서만 그린다: 큰 사각형으로 자르면 화면이 멈춘다", () => {
+  // 전환 이름(view-transition-name)이 붙은 조각은 브라우저가 칠하는 범위만큼 그림을 뜬다. 9999px 사각형으로 두었을 때 약 2만 픽셀 그림을 떠서 0.3~0.6초 멈췄다.
+  const reach = value => [...value.matchAll(/(?<![\w.])-?(\d+(?:\.\d+)?)px/g)].map(found => Number(found[1]));
+  assert.deepEqual(reach("polygon(evenodd, -9999px 0, calc(100% + 120px) 2px)"), [9999, 120, 2]);
+  const cuts = Object.values(rules).flat().flatMap(rule => rule.declarations.filter(([name]) => /(^|-)(clip-path|mask|inset|top|right|bottom|left|text-indent)$/.test(name)).map(([, value]) => [rule.selector, value]));
+  assert.ok(cuts.some(([selector]) => selector === ".composer-row"));
+  for (const [selector, value] of cuts.filter(([, text]) => /polygon|inset\(/.test(text))) assert.ok(reach(value).every(size => size <= 120), `${selector}: ${value}`);
 });
 
 test("기능 카드는 둥근 심볼 아이콘을 그대로 두고 위에 얇은 파란 평행사변형 장식을 얹는다", () => {
