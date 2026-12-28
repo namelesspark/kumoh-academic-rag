@@ -420,6 +420,23 @@ test("메뉴 좌표는 버튼 위와 화면 가장자리 16px 안으로 보정�
   assert.equal(p.menu().attributes.get("--choice-menu-y"), "16px");
 });
 
+test("메뉴는 버튼 아래에 자리가 있으면 아래로, 바닥에 붙은 버튼에서는 위로 8px 떼어 연다", () => {
+  const spot = (top, bottom) => {
+    const p = modePage({ getItem: () => null, setItem() {} });
+    p.window.innerWidth = 1440;
+    p.window.innerHeight = 900;
+    p.button.getBoundingClientRect = () => ({ left: 1100, right: 1210, top, bottom });
+    p.button.click();
+    return [p.menu().attributes.get("--choice-menu-y"), p.menu().getBoundingClientRect().height];
+  };
+  // 첫 화면: 입력 줄이 위쪽에 있다. 위로 열면 인사와 제목을 덮는다.
+  assert.equal(spot(262, 306)[0], "314px");
+  // 채팅 화면: 입력 줄이 바닥에 있다.
+  const [y, height] = spot(820, 864);
+  assert.ok(height > 0);
+  assert.equal(y, `${820 - height - 8}px`);
+});
+
 function requester(fetch, timeouts = []) {
   const start = script.indexOf("async function readChatStream(");
   const end = script.indexOf("async function ask(", start);

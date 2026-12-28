@@ -9,7 +9,7 @@ import { runInNewContext } from "node:vm";
 
 const read = path => readFileSync(new URL(`../../app/chat_web/${path}`, import.meta.url), "utf8");
 const script = read("assets/chat.js");
-const styles = read("assets/quick-actions.css");
+const styles = read("assets/composer.css");
 const chatStyles = read("assets/chat.css");
 const langBlock = script.slice(0, script.indexOf("function trimConversations("));
 test("화면 전환을 마친 뒤 건너뛰고 패널 전환도 정리한다", () => {

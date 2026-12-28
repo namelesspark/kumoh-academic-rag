@@ -1811,7 +1811,7 @@ test("「사진으로 묻기」 카드는 기존 사진 선택을 열고, 「규
   shown.card("사진으로 묻기").fire("click");
   assert.equal(shown.file.clicked, 1);
   assert.equal(shown.input.focused, 0);
-  // 숨긴 파일 입력은 초점을 받지 못한다. 클립 버튼이 줄에 보이면 초점은 클립 버튼에 둔다.
+  // 숨긴 파일 입력은 초점을 받지 못한다. 초점은 입력 줄의 사진 버튼에 둔다.
   assert.equal(shown.get("#photo-attach").focused, 1);
 
   shown.card("규정 질문").fire("click");
@@ -1824,13 +1824,6 @@ test("「사진으로 묻기」 카드는 기존 사진 선택을 열고, 「규
   assert.deepEqual(shown.locked(), Array(6).fill(false));
   // 펼침 표시는 패널을 가진 두 카드에만 남는다. 바로 기능을 부르는 카드에 적으면 읽기 도구가 펼쳐지지 않는 버튼을 「접힘」이라고 읽는다.
   assert.deepEqual(shown.expanded(), [null, null, null, null, "false", "false"]);
-
-  // + 메뉴(quick-actions.js)가 켜진 줄에서는 클립 버튼이 줄에서 숨어 초점을 받지 못한다. 그때는 초점을 + 버튼에 둔다.
-  const hidden = loadLanding();
-  hidden.get("#photo-attach").getClientRects = () => [];
-  hidden.card("사진으로 묻기").fire("click");
-  assert.equal(hidden.file.clicked, 1);
-  assert.deepEqual([hidden.get("#photo-attach").focused, hidden.get(".quick-toggle").focused], [0, 1]);
 });
 
 test("대화 요청 중에도 홈 기능의 입력 초점과 사진 선택은 사용할 수 있다", async () => {

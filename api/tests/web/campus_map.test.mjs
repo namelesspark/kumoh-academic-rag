@@ -691,20 +691,63 @@ test("WebGL을 쓸 수 없으면 지도 자리를 숨기고 같은 장소를 글
   assert.equal(app.gl.draws, 0);
 });
 
-test("휠은 지도에 초점이 있거나 Ctrl을 누른 때만 확대로 쓰고 그 밖에는 페이지 스크롤로 남긴다", async () => {
+// 마우스를 지도 위에서 실제로 움직인다. 화면 좌표가 바뀌는 이동이다.
+const aimAtMap = (app, at) => { for (const [i, x] of [100, 120].entries()) app.node("stage").fire("pointermove", { pointerType: "mouse", screenX: x, screenY: 100, timeStamp: at + i }); };
+const roll = (app, deltaY, timeStamp, more = {}) => app.node("stage").fire("wheel", { deltaY, timeStamp, ...more }).defaultPrevented;
+
+test("휠은 말풍선과 단추 위까지 지도 어디에서나 확대·축소이고, 마우스를 지도에 댄 뒤에만 그렇다", async () => {
+  // 저장소 소유자 요청(2026-12-28): 말풍선 위에서 휠을 굴리면 페이지가 내려갔다. 지도가 확대·축소되어야 한다.
   const app = await mapPage({ reduced: true });
-  const canvas = app.node("canvas");
-  assert.equal(JSON.stringify(canvas.listeners.get("wheel").map(entry => entry.options)), '[{"passive":false}]');
-  assert.equal(canvas.fire("wheel", { deltaY: 120 }).defaultPrevented, false);
+  const stage = app.node("stage"), canvas = app.node("canvas");
+  // 캔버스가 아니라 캔버스·말풍선·단추를 모두 담은 칸이 받는다. 그래서 마우스가 말풍선 위에 있어도 같다.
+  assert.equal(JSON.stringify(stage.listeners.get("wheel").map(entry => entry.options)), '[{"passive":false}]');
+  assert.equal(canvas.listeners.has("wheel"), false);
+  assert.equal(roll(app, 120, 1000), false, "마우스를 대지 않았으면 페이지의 것이다");
   assert.equal(app.frames.length, 0, "카메라가 움직이지 않아 그리기도 없다");
-  assert.equal(canvas.fire("wheel", { deltaY: 120, ctrlKey: true }).defaultPrevented, true);
-  assert.equal(app.frame(), 1);
-  assert.equal(canvas.fire("wheel", { deltaY: 120, metaKey: true }).defaultPrevented, true);
-  app.frame();
-  app.document.activeElement = canvas;
-  assert.equal(canvas.fire("wheel", { deltaY: -120 }).defaultPrevented, true);
-  app.document.activeElement = app.node("zoom-in");
-  assert.equal(canvas.fire("wheel", { deltaY: -120 }).defaultPrevented, false);
+  aimAtMap(app, 2000);
+  assert.equal(roll(app, 120, 2100), true); assert.equal(app.frame(), 1);
+  assert.equal(roll(app, -120, 2200), true); app.frame();
+  assert.equal(roll(app, 0, 2300, { deltaX: 60 }), false, "옆으로 미는 휠은 건드리지 않는다");
+  stage.fire("pointerleave");
+  assert.equal(roll(app, 120, 2400), false, "지도 밖으로 나갔다 오면 다시 대야 한다");
+  stage.fire("pointerdown", { pointerType: "mouse", screenX: 100, screenY: 100, timeStamp: 2500 });
+  assert.equal(roll(app, 120, 2510), true, "누른 것은 댄 것이다");
+});
+
+test("페이지를 내리다가 마우스 밑으로 들어온 지도는 휠을 붙잡지 않는다", async () => {
+  const app = await mapPage({ reduced: true }), stage = app.node("stage");
+  const move = (screenX, timeStamp, pointerType = "mouse") => stage.fire("pointermove", { pointerType, screenX, screenY: 100, timeStamp });
+  // 페이지가 밀리면 브라우저는 화면 좌표가 그대로인 이동을 만든다.
+  for (const at of [1000, 1100, 1200, 1300]) { move(100, at); assert.equal(roll(app, 120, at + 10), false); }
+  // 굴리는 동안과 멈춘 직후의 이동은 손이 떨린 것으로 본다. 그 뒤에도 8px까지는 그렇다.
+  move(140, 1500); assert.equal(roll(app, 120, 1510), false);
+  move(141, 1900); move(148, 1910); assert.equal(roll(app, 120, 1920), false);
+  // 손가락으로 민 것은 마우스를 댄 것이 아니다.
+  move(148, 3000); move(400, 3010, "touch"); assert.equal(roll(app, 120, 3020), false);
+  assert.equal(app.frames.length, 0);
+  // 멈춘 뒤 마우스를 직접 움직이면 지도의 것이 된다.
+  move(148, 4000); move(160, 4010); assert.equal(roll(app, 120, 4020), true);
+});
+
+test("더 물러나거나 다가갈 수 없는 끝에서는 쉬었다가 다시 굴린 휠을 페이지에 넘긴다", async () => {
+  for (const deltaY of [120, -120]) {
+    const app = await mapPage({ reduced: true });
+    aimAtMap(app, 1000);
+    let at = 1100;
+    for (let i = 0; i < 60; i += 1, at += 50) assert.equal(roll(app, deltaY, at), true, "한 번에 이어 굴린 휠은 끝에 닿아도 지도의 것이다");
+    app.frame();
+    assert.equal(roll(app, deltaY, at + 400), false, "쉬었다가 같은 쪽으로 굴리면 페이지가 움직인다");
+    assert.equal(roll(app, -deltaY, at + 420), false, "페이지로 넘어간 뒤에는 반대쪽도 페이지의 것이다");
+    aimAtMap(app, at + 1000);
+    assert.equal(roll(app, -deltaY, at + 1100), true, "다시 대면 끝에서 돌아온다");
+  }
+});
+
+test("Ctrl(맥은 Command)을 누른 휠과 트랙패드 오므리기는 늘 지도의 것이다", async () => {
+  const app = await mapPage({ reduced: true });
+  assert.equal(roll(app, 120, 1000, { ctrlKey: true }), true); assert.equal(app.frame(), 1);
+  assert.equal(roll(app, 120, 1100, { metaKey: true }), true); app.frame();
+  for (let i = 0; i < 40; i += 1) assert.equal(roll(app, 120, 2000 + i * 500, { ctrlKey: true }), true, "끝에서도 브라우저의 글자 확대로 새지 않는다");
 });
 
 test("처음 보기는 저장소 소유자가 고른 각도이고, 돌리거나 확대한 뒤 처음 보기 버튼이나 0 키를 누르면 그 자리로 돌아간다", async () => {
@@ -1044,17 +1087,17 @@ test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크�
     "건물 안내를 닫고 돌아오는 길에 방향키를 누른 뒤": app => { app.bubbles().find(button => !button.classes.has("off")).click(); rest(app); app.root.fire("keydown", { key: "Escape" }); app.frame(1 / 60); key(app, "ArrowRight"); },
     // 돌아오는 길에는 확대 단추와 휠도 카메라를 붙잡지 못한다.
     "반 바퀴 넘게 돌렸다가 돌아오는 길에 확대 단추를 누른 뒤": app => { far(app); app.node("reset").click(); app.frame(1 / 60); app.frame(1 / 60); app.node("zoom-in").click(); },
-    "반 바퀴 넘게 돌렸다가 돌아오는 길에 휠을 굴린 뒤": app => { far(app); app.node("reset").click(); app.frame(1 / 60); app.frame(1 / 60); app.node("canvas").fire("wheel", { deltaY: -120, ctrlKey: true }); },
+    "반 바퀴 넘게 돌렸다가 돌아오는 길에 휠을 굴린 뒤": app => { far(app); app.node("reset").click(); app.frame(1 / 60); app.frame(1 / 60); app.node("stage").fire("wheel", { deltaY: -120, ctrlKey: true }); },
     // 방향키로 돌렸다가 같은 만큼 되돌린 지도도 처음 보기에 선 지도다(더했다가 뺀 값도 계산 끝자리가 어긋날 수 있다).
     "방향키로 열 번 돌렸다가 열 번 되돌린 뒤": app => { for (const name of [...Array(10).fill("ArrowLeft"), ...Array(10).fill("ArrowRight"), "ArrowUp", "ArrowDown"]) key(app, name); },
     "키로 두 번 확대했다가 두 번 축소한 뒤": app => { for (const name of ["+", "+", "-", "-"]) key(app, name); },
     // = 키도 + 키와 같은 만큼 확대한다(Shift 없이 누른 + 자리).
     "= 키로 확대했다가 - 키로 축소한 뒤": app => { for (const name of ["=", "-"]) key(app, name); },
-    "휠로 확대했다가 같은 만큼 축소한 뒤": app => { for (const deltaY of [-120, -120, 120, 120]) app.node("canvas").fire("wheel", { deltaY, ctrlKey: true }); },
+    "휠로 확대했다가 같은 만큼 축소한 뒤": app => { for (const deltaY of [-120, -120, 120, 120]) app.node("stage").fire("wheel", { deltaY, ctrlKey: true }); },
     "단추로 확대했다가 축소한 뒤": app => { app.node("zoom-in").click(); app.node("zoom-out").click(); },
     "단추로 축소했다가 확대한 뒤": app => { app.node("zoom-out").click(); app.node("zoom-in").click(); },
     // 확대 단추는 거리를 4분의 3으로 줄인다. 한 번 누른 뒤 휠로 꼭 그만큼(3분의 4배) 물러나면 처음 보기다.
-    "확대 단추를 누르고 휠로 3분의 4배 물러난 뒤": app => { app.node("zoom-in").click(); app.node("canvas").fire("wheel", { deltaY: Math.log(4 / 3) / 0.0012, ctrlKey: true }); },
+    "확대 단추를 누르고 휠로 3분의 4배 물러난 뒤": app => { app.node("zoom-in").click(); app.node("stage").fire("wheel", { deltaY: Math.log(4 / 3) / 0.0012, ctrlKey: true }); },
     // 마우스로 끌어 여러 번에 나눠 기울였다가 같은 만큼 되돌린 지도도, 끌어 옮겼다가(Shift) 같은 만큼 되돌린 지도도 처음 보기에 선 지도다.
     // 나눠 더한 기울기는 합이 0이어도 계산 끝자리가 남고(1이 0.9999999999999999가 된다), 옮겼다 되돌린 '보는 곳'의 좌표도 그렇다(0에 가까운 좌표도 10억분의 1까지 같다고 본다).
     "끌어서 여러 번에 나눠 기울였다가 같은 만큼 되돌린 뒤": app => drag(app, [[0, 6], [0, -8], [0, 0], [0, -7], [0, -7], [0, 16]]),
@@ -1129,7 +1172,7 @@ test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크�
   }
   // 같다고 보는 것은 계산 끝자리의 차이까지다. 눈에 띄지 않을 만큼만 확대해 둔 지도(0.12%)도 처음 보기가 아니어서 보던 시점을 지킨다.
   const nudged = await mapPage({ routes: liveLike(), size: big, reduced: true });
-  nudged.node("canvas").fire("wheel", { deltaY: -1, ctrlKey: true }); rest(nudged);
+  nudged.node("stage").fire("wheel", { deltaY: -1, ctrlKey: true }); rest(nudged);
   shrink(nudged);
   assert.notDeepEqual(seating(nudged), want, "아주 조금 확대해 둔 지도");
 });
