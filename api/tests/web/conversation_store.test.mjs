@@ -97,7 +97,7 @@ function submission(storage) {
   runInNewContext(storageCode + safetyCode +
     section("function historyStorage()", "function switchHistoryAccount(") +
     section("async function ask(", 'input.addEventListener("input"') +
-    section('composer.addEventListener("submit"', '// 클립 버튼') + `
+    section('composer.addEventListener("submit"', '// 사진 버튼은') + `
     conversations = loadConversations(historyStorage(), historyAccount)
       .map(record => ({ ...record, saved: true, turns: [], committedMessages: record.messages.slice() }));
     activeConversation = conversations[0] ?? null;

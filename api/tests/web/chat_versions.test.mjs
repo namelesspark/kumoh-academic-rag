@@ -36,7 +36,7 @@ const controller = [
   section("async function readChatStream(", 'input.addEventListener("input"'),
   section("function stopActiveAnswer(", "// 보내기 버튼에 초점을 두고"),
   // #173: 입력창 제출 처리기를 그대로 돌려 새 질문을 보낸다. 사진 첨부 분기는 쓰지 않는다.
-  section('composer.addEventListener("submit"', "// 클립 버튼은"),
+  section('composer.addEventListener("submit"', "// 사진 버튼은"),
 ].join("\n");
 
 // notices를 켜면 관련 공지 묶음(related-notices.js)을 함께 싣는다. 끄면 그 묶음을 받지 못한 화면과 같다.

@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 UI_NOTES = ROOT / "web" / "docs" / "UI_NOTES.md"
 API_SPEC = ROOT / "api" / "docs" / "API_SPEC.md"
 CHAT_WEB = ROOT / "api" / "app" / "chat_web"
-CSS_FILES = ("chat.css", "quick-actions.css", "campus-map.css", "student.css")
+CSS_FILES = ("chat.css", "composer.css", "campus-map.css", "student.css")
 
 HEADING = "## 펜으로 입력 (2026-12-22)"
 OLD_HEADING = "## 손글씨 입력 필기 패드 (#134)"

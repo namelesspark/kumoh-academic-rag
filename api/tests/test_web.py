@@ -245,7 +245,7 @@ class TestChatWeb(unittest.TestCase):
 
         by_id = {attributes["id"]: (owner, tag, attributes) for owner, tag, attributes in composer.found if "id" in attributes}
 
-        # 밝은 상자 한 줄: 클립 버튼, 입력창, 답변 모드, 보내기. 펜 버튼과 필기 패드는 2026-12-22에 없앴다.
+        # 밝은 상자 한 줄: 사진 버튼, 입력창, 답변 모드, 보내기. 질문 추천 버튼은 question-picks.js가 맨 앞에 넣는다. 펜 버튼과 필기 패드는 2026-12-22에 없앴다.
         # 태블릿 펜 글씨는 기기가 질문 칸(진짜 textarea)에서 바로 글자로 바꾼다.
         self.assertEqual(ids("composer-row"), ["photo-attach", "question", "ai-mode-button", "send"])
         _, tag, question = by_id["question"]
@@ -957,15 +957,15 @@ class TestChatWeb(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     create_app()
 
-    def test_quick_action_fingerprints_require_both_address_and_file(self):
+    def test_composer_fingerprints_require_both_address_and_file(self):
         base_html = (
             '<link rel="stylesheet" href="/chat-assets/chat.css">'
             '<script src="/chat-assets/chat.js"></script>'
             f'<div data-techmo-layout="{web_main.TECHMO_LAYOUT_SLOT}"></div>'
         )
         tags = {
-            "quick-actions.css": '<link rel="stylesheet" href="/chat-assets/quick-actions.css">',
-            "quick-actions.js": '<script src="/chat-assets/quick-actions.js"></script>',
+            "composer.css": '<link rel="stylesheet" href="/chat-assets/composer.css">',
+            "question-picks.js": '<script src="/chat-assets/question-picks.js"></script>',
         }
         files = {name: f"fictional {name}".encode() for name in tags}
         index_path = CHAT_WEB_DIR / "index.html"
@@ -989,8 +989,8 @@ class TestChatWeb(unittest.TestCase):
             ("no addresses", "", files),
             ("missing files", "".join(tags.values()), {}),
             ("both files", "".join(tags.values()), files),
-            ("only CSS file", "".join(tags.values()), {"quick-actions.css": files["quick-actions.css"]}),
-            ("only JS file", "".join(tags.values()), {"quick-actions.js": files["quick-actions.js"]}),
+            ("only CSS file", "".join(tags.values()), {"composer.css": files["composer.css"]}),
+            ("only JS file", "".join(tags.values()), {"question-picks.js": files["question-picks.js"]}),
         )
         with (
             patch.object(Path, "read_text", autospec=True, side_effect=read_text),
@@ -1212,8 +1212,8 @@ class TestChatWeb(unittest.TestCase):
                 self.assertTrue(response.body)
                 self.assertEqual(response.headers['cache-control'], 'no-cache')
 
-    def test_quick_action_assets_have_media_types_and_missing_files_return_404(self):
-        media_types = {"quick-actions.css": "text/css", "quick-actions.js": "text/javascript"}
+    def test_composer_assets_have_media_types_and_missing_files_return_404(self):
+        media_types = {"composer.css": "text/css", "question-picks.js": "text/javascript"}
         for name, media_type in media_types.items():
             with self.subTest(name=name):
                 self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES[name], media_type)
@@ -1440,7 +1440,7 @@ class TestChatWeb(unittest.TestCase):
         # 저장소 소유자 지적(2026-12-22): 원한 것은 따로 여는 필기 패드가 아니라 질문 칸에 펜으로 바로 쓰는 입력이었다.
         # 웹 화면의 펜 버튼·필기 패드(#134~#194)를 없앴으므로, 화면 파일 어디에도 그 주소와 패드 이름이 없다.
         # 서버 주소 POST /api/v1/handwriting은 다른 클라이언트가 쓸 수 있게 그대로 둔다(test_handwriting.py가 계약을 본다).
-        for name in ("index.html", "assets/chat.js", "assets/chat.css", "assets/quick-actions.js", "assets/quick-actions.css",
+        for name in ("index.html", "assets/chat.js", "assets/chat.css", "assets/question-picks.js", "assets/composer.css",
                      "assets/student-record.js", "assets/student-panel.js", "assets/student-ring.js", "assets/student.css",
                      "assets/lang-hi.js"):
             with self.subTest(file=name):

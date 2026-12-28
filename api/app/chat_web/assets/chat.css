@@ -546,11 +546,11 @@ h1, h2, h3, p { margin-top: 0; }
   padding: 0;
   list-style: none;
 }
-.cards li { display: flex; min-width: 0; }
+.cards li { display: flex; min-width: 0; container: card / inline-size; }
 .card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 6px;
   width: 100%;
@@ -559,13 +559,13 @@ h1, h2, h3, p { margin-top: 0; }
   border-radius: var(--corner);
   background: var(--white);
   color: var(--ink);
-  text-align: left;
+  text-align: center;
   word-break: keep-all;
 }
 .card-title { color: var(--ink); font-size: 1rem; font-weight: 700; }
 /* 카드에는 아이콘과 이름만 둔다. 설명 글은 두지 않는다(저장소 소유자 요청 2026-12-21. 설명은 사용법 안내가 맡는다).
    카드 여섯 개는 모두 누르는 버튼이라 화살표가 붙는다. 준비 중 카드는 점선 테두리와 문구로 구분한다. */
-/* 화살표 앞의 이음 글자(U+2060)는 화살표만 다음 줄로 떨어지지 않게 한다. 중국어 이름은 빈칸이 없어, 글자 사이에서 줄을 바꾸되 두 줄의 길이를 고르게 한다. */
+/* 화살표 앞의 이음 글자(U+2060)는 화살표만 다음 줄로 떨어지지 않게 한다. 중국어 이름은 빈칸이 없어, 줄을 바꿔야 할 때 글자 사이에서 바꾸되 두 줄의 길이를 고르게 한다. */
 button.card .card-title::after { content: "\2060›"; margin-left: 6px; }
 button.card .card-title:lang(zh) { word-break: normal; text-wrap: balance; }
 button.card:hover { border-color: var(--link-ink); background: var(--tint); }
@@ -1081,14 +1081,14 @@ body[data-conversation-drawer="open"] #guide-button, body:has(#conversation-toas
 .transcript { padding: 28px 0; overflow: visible; }
 .cards { gap: 16px; }
 /* 기능 카드·패널·답변 말풍선은 큰 판과 같은 면에서 솟은 볼록이다. 선은 투명으로 남겨 크기를 지키고, 강제 색상 모드에서는 그 선이 경계가 된다. */
-.card { border: 1px solid transparent; border-radius: var(--corner); padding: 22px; background: var(--relief-surface); box-shadow: var(--emboss); }
+.card { border: 1px solid transparent; border-radius: var(--corner); padding: 22px 10px; background: var(--relief-surface); box-shadow: var(--emboss); }
 .feature-panel { border: 1px solid transparent; border-radius: var(--corner); background: var(--relief-surface); box-shadow: var(--emboss); }
 .reply { padding: 18px; border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss); }
 .graduation table { background: transparent; }
 /* 카드 위 끝의 파란 얇은 평행사변형(저장소 소유자 요청, 2026-12-21). 꾸밈이라 누를 수 없고 읽기 도구에 들리지 않는다.
-   왼쪽 끝은 카드 아이콘의 왼쪽 끝(카드 안쪽 여백)과 맞춘다. */
+   아이콘과 이름의 묶음이 카드 가운데에 있으므로 이것도 가운데에 둔다(2026-12-28. 전에는 셋 다 왼쪽이었다). */
 .card { position: relative; }
-.card::before { content: ""; position: absolute; top: 0; left: 22px; width: 54px; height: 6px; background: var(--card-mark); transform: skewX(-32deg); pointer-events: none; }
+.card::before { content: ""; position: absolute; top: 0; left: calc(50% - 27px); width: 54px; height: 6px; background: var(--card-mark); transform: skewX(-32deg); pointer-events: none; }
 button.card { transform: translateY(0); transition: transform .18s ease-out, background-color .18s ease-out, border-color .18s ease-out; }
 button.card:hover:not([data-restored]) { border-color: var(--focus-ink); background: var(--tint); transform: translateY(-4px); }
 .site-footer { flex: none; width: 100%; margin: 0; padding: 12px 24px 30px; }
@@ -1107,8 +1107,7 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   .chat { min-height: max(350px, calc(100dvh - 180px - var(--techmo-dock-height))); }
   .composer { padding: 0; }
   .transcript { padding: 22px 0; }
-  .card { padding: 14px; }
-  .card::before { left: 14px; }
+  .card { padding: 14px 10px; }
   /* 이 폭에서는 유리 판과 카드 사이가 좁아(옆 12px, 위 28px) 44px 컷이 첫 줄 오른쪽 카드의 모서리에 닿는다. 닿지 않는 28px로 줄인다. */
   .layout { --cut-plate: 28px; }
   .login-content { width: calc(100% - 32px); padding-top: 36px; padding-bottom: 80px; }
@@ -1245,6 +1244,20 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .feature-badge svg { width: 23px; height: 23px; fill: none; stroke: var(--white); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .feature-badge .a { stroke: var(--yellow); }
 .feature-badge .f { fill: var(--yellow); }
+/* 첫 화면의 카드는 아이콘 오른쪽에 이름을 한 줄로 두고, 그 묶음을 카드 가운데에 놓는다(저장소 소유자 요청, 2026-12-29. 하루 전에는 이름을 아이콘 아래에 두었다).
+   카드가 좁으면 줄을 바꾸지 않고 아이콘, 사이, 글자를 함께 줄인다. cqi는 카드 한 칸 폭의 100분의 1이다. 이름이 긴 영어는 더 일찍 줄인다. */
+.card-heading { --card-icon: 21cqi; --card-name: 8.6cqi; gap: clamp(6px,4.6cqi,12px); text-align: left; }
+.card-heading:lang(zh), .card-heading:lang(hi) { --card-icon: 19cqi; --card-name: 7.9cqi; }
+.card-heading:lang(en) { --card-icon: 16cqi; --card-name: 6.1cqi; }
+.card-heading .feature-badge { width: clamp(28px,var(--card-icon),42px); height: auto; aspect-ratio: 1; }
+.card-heading .feature-badge svg { width: 55%; height: 55%; }
+.card-heading .card-title { font-size: clamp(.8125rem,var(--card-name),1rem); }
+/* 두 칸으로 놓은 휴대전화에서 영어 이름은 가장 작게 해도 한 줄에 들어가지 않는다. 두 줄로 나누고, 글 상자를 가장 긴 낱말의 폭으로 줄여 묶음이 카드 가운데에 오게 한다. */
+@container card (max-width: 207.9px) {
+  .card-heading:lang(en) { --card-icon: 20cqi; --card-name: 8.2cqi; }
+  .card-heading .card-title:lang(en) { width: min-content; hyphens: none; overflow-wrap: break-word; }
+}
+@container card (max-width: 170px) { .card { padding-inline: 6px; } }
 /* 출처 링크는 문장 속 글자가 아니라 답 아래 따로 놓이는 조작 요소라 한 줄이어도 높이 44px다. */
 .source-link { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--link-ink); }
 .reading textarea { background: var(--well); color: var(--ink); }
@@ -1294,6 +1307,8 @@ html[data-render="software"] .layout::before { background: var(--glass-plate-sol
      줄 바탕에 그리면 줄 안 버튼의 밝은 그림자가 그 위를 덮어 사선 가운데가 지워진다(라이트 테마에서 확인).
    - clip-path는 줄 모양이 아니라 "잘라 낸 두 귀"만 도려낸다(evenodd). 줄 밖으로 뜨는 이름표와 초점 고리는 그대로 보이고,
      줄 안 버튼의 그림자가 잘린 귀 밖으로 번지지 않는다.
+     바깥 사각형은 줄에서 120px까지만 잡는다. 화면이 바뀔 때 브라우저는 이 줄을 그림 한 장으로 떠 두는데(view-transition-name),
+     그 그림의 크기가 이 사각형을 따라간다. 9999px로 두었을 때는 가로세로 약 2만 픽셀을 떠서 화면이 0.3~0.6초 멈췄다(2026-12-28).
    - 바깥 그림자는 줄 뒤의 그림자 층(.composer::before)이 그린다. 줄과 같은 격자 칸에 놓여 크기가 같고, 줄 모양의 면에 drop-shadow를 건 다음
      줄 모양만큼 구멍을 내어 그림자만 남긴다. box-shadow는 네모만 따라가서 잘린 귀에 맞지 않는다.
    - 두 층은 줄과 같은 격자 칸이라 줄의 테두리 상자와 크기가 같다. 줄 안에 절대 위치로 두면 테두리 굵기(1.5px)가 화면 배율에 따라
@@ -1304,8 +1319,8 @@ html[data-render="software"] .layout::before { background: var(--glass-plate-sol
   border: 1.5px solid var(--composer-edge);
   background: var(--relief-surface);
   color: var(--composer-ink);
-  clip-path: polygon(evenodd, -9999px -9999px, 9999px -9999px, 9999px 9999px, -9999px 9999px, -9999px -9999px,
-    0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -9999px -9999px,
+  clip-path: polygon(evenodd, -120px -120px, calc(100% + 120px) -120px, calc(100% + 120px) calc(100% + 120px), -120px calc(100% + 120px), -120px -120px,
+    0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -120px -120px,
     100% 100%, calc(100% - var(--cut-row)) 100%, 100% calc(100% - var(--cut-row)), 100% 100%);
 }
 .composer { isolation: isolate; --row-edge-a: var(--composer-edge); --row-edge-b: var(--composer-edge); --row-edge-width: 1.5px; }

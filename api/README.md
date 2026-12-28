@@ -71,6 +71,7 @@ AI가 쓴 문장을 조문과 다시 대조하는 단계는 아직 없습니다.
 | `GET /demo-students`, `POST /demo-login` | 지어낸 학생 일곱 명의 목록과 시연 계정 로그인 |
 | `GET /graduation-demo` | 지어낸 학생의 졸업 요건 진단과 비교과 추천 |
 | `GET /student-record` | 지어낸 학생의 학기별 성적, 부족한 졸업 요건, 학사경고 |
+| `GET /question-picks` | 지금 물어볼 만한 질문. 지어낸 학생의 기록을 보고 서버의 규칙이 고릅니다. AI를 부르지 않습니다. |
 | `GET /activity-kinds` | 비교과의 갈래마다 담당 부서와 관련 공지. 학생이 무엇을 골랐는지는 받지 않습니다. |
 | `GET /academic-calendar/{year}/{term}` | 학사 일정 |
 | `GET /campus-guide` | 캠퍼스 안내의 장소 목록 |

@@ -131,7 +131,7 @@ test("빈 대화 칸과 화면에 없는 대화 칸에서도 멈추지 않는다
 
 test("새 질문과 대화 열기만 자리를 다시 맞추고, 답을 받는 동안과 끝난 뒤에는 학생의 자리를 따른다", () => {
   assert.match(between("function renderActiveConversation(", "function openConversation("), /scrollToLatest\(true\);/);
-  assert.match(between('composer.addEventListener("submit"', "// 클립 버튼은"), /scrollToLatest\(true\);/);
+  assert.match(between('composer.addEventListener("submit"', "// 사진 버튼은"), /scrollToLatest\(true\);/);
   const ask = between("async function ask(", "function previousQuestions(");
   // 답을 받는 동안, 답 뒤에 관련 공지를 끼울 때, 끝난 뒤. 셋 다 학생이 옮긴 자리를 따른다.
   assert.deepEqual(ask.match(/scrollToLatest\([^)]*\)/g), ["scrollToLatest()", "scrollToLatest()", "scrollToLatest()"]);

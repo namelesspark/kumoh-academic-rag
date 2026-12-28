@@ -6,9 +6,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const read = name => readFileSync(new URL(`../../app/chat_web/assets/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const files = { chat: read("chat.css"), map: read("campus-map.css"), quick: read("quick-actions.css"), student: read("student.css") };
+const files = { chat: read("chat.css"), map: read("campus-map.css"), composer: read("composer.css"), student: read("student.css") };
 
-// 규칙마다 감싼 @media·@supports·@keyframes 머리말을 context로 기억한다.
+// 규칙마다 감싼 @media·@supports·@container·@keyframes 머리말을 context로 기억한다.
 function parse(text, context = []) {
   const found = [];
   let cursor = 0;
@@ -25,7 +25,7 @@ function parse(text, context = []) {
     }
     assert.equal(depth, 0, "CSS 중괄호 짝");
     const body = text.slice(open + 1, close - 1);
-    if (/^@(media|supports|keyframes)\b/.test(header)) found.push(...parse(body, [...context, header]));
+    if (/^@(media|supports|keyframes|container)\b/.test(header)) found.push(...parse(body, [...context, header]));
     else found.push({
       context,
       selector: header,
@@ -152,10 +152,9 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
   const sorted = list => list.map(item => item.join(" | ")).sort();
   assert.deepEqual(sorted(round), sorted(kept));
   assert.ok(squared > 90, String(squared));
-  // + 메뉴(quick-actions.css)에는 둥근 곳이 없다. 예전의 둥근 고리 항목(.quick-item)은 사라졌고, 메뉴와 그 항목은 --corner다.
-  assert.deepEqual(round.filter(([file]) => file === "quick"), []);
-  assert.equal(all.some(rule => /\.quick-(item|ring)\b/.test(rule.selector)), false);
-  for (const selector of [".quick-menu", ".quick-menu-item"]) assert.equal(top(selector, "border-radius", rules.quick), "var(--corner)", selector);
+  // 입력 줄(composer.css)에는 둥근 곳이 없다. 질문 추천 버튼과 목록, 그 항목은 --corner다.
+  assert.deepEqual(round.filter(([file]) => file === "composer"), []);
+  for (const selector of [".picks-button", ".question-picks", ".question-pick"]) assert.equal(top(selector, "border-radius", rules.composer), "var(--corner)", selector);
   // clip-path의 inset(... round ...)도 같은 값을 쓴다(대화 목록 서랍).
   const rounds = all.flatMap(rule => rule.declarations).filter(([name, value]) => name === "clip-path" && value.includes(" round "))
     .map(([, value]) => / round ([^)]+(?:\)[^)]*)*)\)$/.exec(value)[1]);
@@ -203,9 +202,9 @@ test("유리 판은 오른쪽 위 귀를 사선으로 자르고, 채팅 화면�
 });
 
 test("입력 줄은 왼쪽 위와 오른쪽 아래 귀를 자른다: 줄에서 두 귀만 도려내고, 사선 테두리는 줄 위 층이, 그림자는 줄 뒤 층이 맡는다", () => {
-  // 줄 자체를 줄 모양으로 자르면 줄 밖으로 뜨는 이름표와 초점 고리가 같이 잘린다. 그래서 아주 큰 바깥 사각형에서 두 귀만 뺀다(evenodd).
-  assert.equal(top(".composer-row", "clip-path"), "polygon(evenodd, -9999px -9999px, 9999px -9999px, 9999px 9999px, -9999px 9999px, -9999px -9999px, "
-    + "0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -9999px -9999px, "
+  // 줄 자체를 줄 모양으로 자르면 줄 밖으로 뜨는 이름표와 초점 고리가 같이 잘린다. 그래서 줄보다 120px 큰 바깥 사각형에서 두 귀만 뺀다(evenodd).
+  assert.equal(top(".composer-row", "clip-path"), "polygon(evenodd, -120px -120px, calc(100% + 120px) -120px, calc(100% + 120px) calc(100% + 120px), -120px calc(100% + 120px), -120px -120px, "
+    + "0 0, var(--cut-row) 0, 0 var(--cut-row), 0 0, -120px -120px, "
     + "100% 100%, calc(100% - var(--cut-row)) 100%, 100% calc(100% - var(--cut-row)), 100% 100%)");
   // 바탕은 불투명 한 색이다(음양각 면). 사선 테두리는 바탕에 그리지 않는다: 줄 안 버튼의 밝은 그림자가 바탕 위에 그려져 사선 가운데를 지운다.
   assert.equal(top(".composer-row", "background"), "var(--relief-surface)");
@@ -251,17 +250,44 @@ test("입력 줄은 왼쪽 위와 오른쪽 아래 귀를 자른다: 줄에서 �
   assert.ok(lift && Number(lift[1]) > px(top(".composer-row", "padding")) + 1.5, String(lift));
 });
 
+test("화면이 바뀔 때 그림으로 뜨는 조각은 상자 밖 120px 안에서만 그린다: 큰 사각형으로 자르면 화면이 멈춘다", () => {
+  // 전환 이름(view-transition-name)이 붙은 조각은 브라우저가 칠하는 범위만큼 그림을 뜬다. 9999px 사각형으로 두었을 때 약 2만 픽셀 그림을 떠서 0.3~0.6초 멈췄다.
+  const reach = value => [...value.matchAll(/(?<![\w.])-?(\d+(?:\.\d+)?)px/g)].map(found => Number(found[1]));
+  assert.deepEqual(reach("polygon(evenodd, -9999px 0, calc(100% + 120px) 2px)"), [9999, 120, 2]);
+  const cuts = Object.values(rules).flat().flatMap(rule => rule.declarations.filter(([name]) => /(^|-)(clip-path|mask|inset|top|right|bottom|left|text-indent)$/.test(name)).map(([, value]) => [rule.selector, value]));
+  assert.ok(cuts.some(([selector]) => selector === ".composer-row"));
+  for (const [selector, value] of cuts.filter(([, text]) => /polygon|inset\(/.test(text))) assert.ok(reach(value).every(size => size <= 120), `${selector}: ${value}`);
+});
+
 test("기능 카드는 둥근 심볼 아이콘을 그대로 두고 위에 얇은 파란 평행사변형 장식을 얹는다", () => {
   assert.equal(top(".feature-badge", "border-radius"), "6px 50% 50% 50%");
   assert.equal(top(".card", "border-radius"), "var(--corner)");
   assert.equal(top(".card", "position"), "relative");
   const mark = Object.fromEntries(rules.chat.filter(rule => rule.context.length === 0 && rule.selector === ".card::before").flatMap(rule => rule.declarations));
-  assert.deepEqual(mark, { content: '""', position: "absolute", top: "0", left: "22px", width: "54px", height: "6px",
+  assert.deepEqual(mark, { content: '""', position: "absolute", top: "0", left: "calc(50% - 27px)", width: "54px", height: "6px",
     background: "var(--card-mark)", transform: "skewX(-32deg)", "pointer-events": "none" });
-  // 왼쪽 자리는 카드의 안쪽 여백과 같아 아이콘의 왼쪽 선에 맞는다. 좁은 화면도 같다.
-  assert.equal(top(".card", "padding"), mark.left);
-  assert.equal(within(".card::before", "left", "max-width"), within(".card", "padding", "(max-width: 680px)"));
-  assert.equal(within(".card::before", "left", "max-width"), "14px");
+  // 아이콘, 이름, 장식이 모두 카드 가운데에 선다(저장소 소유자 요청, 2026-12-28). 장식의 자리는 카드 가운데에서 제 폭의 절반만큼 왼쪽이고, 어느 폭에서도 바꾸지 않는다.
+  assert.equal(px(mark.width) / 2, 27);
+  assert.ok(!rules.chat.some(rule => rule.context.length > 0 && rule.selector === ".card::before"));
+  // 카드의 양옆 안쪽 여백은 같다. 다르면 가운데가 어긋난다.
+  for (const rule of rules.chat.filter(rule => rule.selector === ".card")) for (const [name, value] of rule.declarations) if (name === "padding") assert.ok(value.split(" ").length <= 3, value);
+  // 같은 이름의 규칙이 여럿이면 뒤의 것이 이긴다. 끝까지 남는 값으로 본다.
+  const last = (selector, property) => rules.chat.filter(rule => rule.context.length === 0 && rule.selector.split(",").map(name => name.trim()).includes(selector)).flatMap(rule => rule.declarations).filter(([name]) => name === property).at(-1)?.[1];
+  assert.deepEqual(["align-items", "text-align"].map(name => last(".card", name)), ["center", "center"]);
+  // 이름은 아이콘의 오른쪽에 온다(저장소 소유자 요청, 2026-12-29). 세로로 쌓는 규칙이 어느 폭에도 없어야 한다.
+  assert.deepEqual(["display", "align-items"].map(name => last(".card-heading", name)), ["flex", "center"], "아이콘 오른쪽에 이름");
+  for (const rule of rules.chat.filter(rule => rule.selector.split(",").some(name => /^\.card-heading(?::lang\(\w+\))?$/.test(name.trim())))) {
+    assert.ok(!rule.declarations.some(([name, value]) => ["flex-direction", "flex-wrap", "flex-flow", "display"].includes(name) && value !== "flex"), rule.selector);
+  }
+  // 화살표도 묶음에 들어간다. 앞의 이음 글자가 화살표만 다음 줄로 떨어지지 않게 한다.
+  assert.deepEqual(["content", "margin-left", "display", "width"].map(name => last("button.card .card-title::after", name)), ['"\\2060›"', "6px", undefined, undefined]);
+  // 좁은 카드에서는 줄을 바꾸지 않고 아이콘, 사이, 글자를 카드 칸의 폭에 맞춰 줄인다. 가장 커도 42px와 1rem이고, 가장 작아도 28px와 .8125rem(13px)이다.
+  assert.equal(last(".cards li", "container"), "card / inline-size");
+  assert.equal(last(".card-heading .feature-badge", "width"), "clamp(28px,var(--card-icon),42px)");
+  assert.equal(last(".card-heading .card-title", "font-size"), "clamp(.8125rem,var(--card-name),1rem)");
+  // 휴대전화 폭의 영어만 두 줄이다. 글 상자가 가장 긴 낱말만큼 좁아져야 묶음이 가운데에 온다. 줄이 갈라질 자리는 이름마다 한 곳이다.
+  const english = rules.chat.filter(rule => rule.selector === ".card-heading .card-title:lang(en)");
+  assert.deepEqual(english.map(rule => [rule.context, Object.fromEntries(rule.declarations)]), [[["@container card (max-width: 207.9px)"], { width: "min-content", hyphens: "none", "overflow-wrap": "break-word" }]]);
   // 색은 라이트에서 학교 파랑, 다크에서 하늘색이다(어두운 카드 위의 파랑은 묻힌다).
   const marks = rules.chat.filter(rule => rule.declarations.some(([name]) => name === "--card-mark"))
     .map(rule => [rule.selector, rule.context.length, rule.declarations.find(([name]) => name === "--card-mark")[1]]);

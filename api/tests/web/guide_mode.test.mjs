@@ -11,9 +11,9 @@ const styles = readFileSync(new URL("../../app/chat_web/assets/chat.css", import
 
 const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 // 넓은 첫 화면(1280×800)에서 보이는 요소의 자리. 머리글의 대화 목록 버튼(#conversation-toggle)은 좁은 채팅 화면에만 있다.
-// + 메뉴의 + 버튼(.quick-toggle)은 다른 스크립트(quick-actions.js)가 만들므로 기본 화면에서는 뺐다. + 버튼이 있는 화면은 따로 본다.
+// 질문 추천 버튼(.picks-button)은 다른 스크립트(question-picks.js)가 만들므로 기본 화면에서는 뺐다. 그 버튼이 있는 화면은 따로 본다.
 // 지난 대화 서랍의 손잡이(#conversation-edge)는 넓은 화면의 첫 화면과 채팅 화면 모두에 있다. 단계 번호를 세는 기본 화면에서는
-// + 버튼처럼 뺐고, 손잡이가 있는 화면은 「지금 화면에 보이지 않는 요소의 단계는 건너뛴다」에서 따로 본다.
+// 질문 추천 버튼처럼 뺐고, 손잡이가 있는 화면은 「지금 화면에 보이지 않는 요소의 단계는 건너뛴다」에서 따로 본다.
 // 구석의 사용법 버튼(#guide-button, 2026-12-22부터 머리글 밖)을 가리키는 마지막 단계도 같은 까닭으로 기본 화면에서 뺐다.
 // 버튼 자리가 있는 화면은 「사용법 버튼이 보이면 마지막 단계가 그 버튼을 가리킨다」에서 따로 본다.
 // 공지 지도(.campus-map-body), 채팅 화면의 홈 버튼(#home-button), 테크모(#pet)의 단계도 기본 화면에서 빼고 「공지 지도를 보는 법과」에서 따로 본다.
@@ -49,7 +49,7 @@ function page({ boxes = homeBoxes, width = 1280, height = 800, card = [360, 200]
   tour.hidden = true;
   for (const name of ["spot", "card", "step", "title", "text", "skip", "prev", "next"]) make(`#guide-${name}`);
   [nodes.get("#guide-card").offsetWidth, nodes.get("#guide-card").offsetHeight] = card;
-  for (const selector of [...Object.keys(homeBoxes), "#conversation-edge", "#conversation-toggle", ".quick-toggle", ".campus-map-body", "#home-button", "#pet"]) make(selector).rect = boxes[selector] ?? null;
+  for (const selector of [...Object.keys(homeBoxes), "#conversation-edge", "#conversation-toggle", ".picks-button", ".campus-map-body", "#home-button", "#pet"]) make(selector).rect = boxes[selector] ?? null;
   // 안내 층의 형제는 머리글·본문·바닥이다. 이미 inert인 형제(닫힌 판)는 안내가 건드리지 않아야 한다.
   const siblings = [new Node(), new Node(), new Node()];
   siblings[2].inert = true;
@@ -122,7 +122,7 @@ test("사용법 안내는 숨긴 채 시작하고 밝게 남길 자리와 대화
     [["skip", "그만 보기"], ["prev", "이전"], ["next", "다음"]]);
 });
 
-test("사진·개인정보 안내문은 화면에 늘 숨어 있고 클립 버튼과 파일 입력의 설명으로는 계속 이어져 있다", () => {
+test("사진·개인정보 안내문은 화면에 늘 숨어 있고 사진 버튼과 파일 입력의 설명으로는 계속 이어져 있다", () => {
   assert.equal([...html.matchAll(/\bdata-guide\b/g)].length, 0);
   assert.match(html, /<p class="composer-hint" id="photo-hint" hidden>/);
   // 숨은 요소도 aria-describedby로는 읽힌다. 화면 낭독기 사용자는 가이드 모드를 열지 않아도 사진·개인정보 안내를 듣는다.
@@ -265,7 +265,7 @@ test("공지 지도를 보는 법과 움직이는 법, 테크모를 옮기는 �
   for (const word of [/말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고/, /학생회관과 생활관에서는 식단도/, /새 공지일수록 말풍선이 밝게/, /별을 누르면 즐겨찾기에/]) assert.match(home.text(), word);
   home.next();
   assert.deepEqual([home.step(), home.title()], ["6 / 11", "지도 움직이기"]);
-  for (const word of [/옆으로 끌면 돌아가요/, /\+, − 버튼을 누르거나 두 손가락으로 벌리면/, /처음 모습으로 돌아가요/]) assert.match(home.text(), word);
+  for (const word of [/옆으로 끌면 돌아가요/, /지도 위에서 휠을 굴리거나, \+, − 버튼을 누르거나, 두 손가락으로 벌리면/, /처음 모습으로 돌아가요/]) assert.match(home.text(), word);
   // 두 단계 모두 지도 자리를 밝힌다.
   assert.deepEqual([home.vars()["--guide-spot-left"], home.vars()["--guide-spot-top"], home.vars()["--guide-spot-width"], home.vars()["--guide-spot-height"]], ["112px", "82px", "1052px", "496px"]);
   for (let count = 0; count < 4; count += 1) home.next();
@@ -282,44 +282,31 @@ test("공지 지도를 보는 법과 움직이는 법, 테크모를 옮기는 �
   assert.equal(talk.text(), "첫 화면으로 돌아가요. 기능 카드와 공지 지도는 첫 화면에 있어요.");
 });
 
-test("+ 버튼이 있으면 첨부·바로가기 단계가 생기고, 줄에서 숨은 클립 버튼의 단계는 + 버튼을 가리킨다", () => {
-  // + 메뉴가 켜진 줄에서는 화면 폭과 상관없이 클립 버튼이 줄에서 숨는다(quick-actions.css). 사진 단계는 건너뛰지 않고 + 버튼을 가리키며 그대로 나온다.
-  // 펜 버튼은 2026-12-22에 없앴으므로 숨기는 규칙에도 없다.
-  const quickStyles = readFileSync(new URL("../../app/chat_web/assets/quick-actions.css", import.meta.url), "utf8").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(quickStyles, /\n\.composer-row\[data-quick-actions\] > #photo-attach \{ display: none; \}\n/);
-  assert.doesNotMatch(quickStyles, /handwriting/);
-  assert.doesNotMatch(quickStyles, /@media[^{]*(?:max|min)-width/);
-  const { "#photo-attach": clip, ...rest } = homeBoxes;
-  const wide = page({ boxes: { ...rest, ".quick-toggle": box(308, 209, 44, 44) } });
-  assert.deepEqual(walk(wide), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1)]);
-  wide.button.click();
-  wide.next();
-  assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["2 / 8", "첨부·바로가기", "300px"]);
-  // 설명은 + 메뉴에 실제로 있는 네 가지를 그 순서대로 적는다. 예전 이름(빠른 실행)과 예전 항목(사진 질문, BISKIT, 손글씨 입력)은 쓰지 않는다.
-  assert.equal(wide.text(), "+ 버튼을 누르면 사진 첨부, 졸업 요건 진단, 비교과 추천, 학사 일정을 바로 열 수 있어요.");
-  assert.equal(wide.steps.some(step => /빠른 실행|사진 질문|BISKIT을|손글씨/.test(step.title + step.text)), false);
-  wide.next();
-  assert.deepEqual([wide.step(), wide.title(), wide.vars()["--guide-spot-left"]], ["3 / 8", "사진으로 묻기", "300px"], "클립 버튼이 숨어 있으면 + 버튼을 가리킨다");
-  assert.match(wide.text(), /개인정보가 찍힌 사진은 올리지 마세요/);
-  wide.next();
-  assert.deepEqual([wide.step(), wide.title()], ["4 / 8", "답변 모드"]);
-  // 좁은 화면도 같다. 사진 단계를 건너뛰지 않는다.
-  const narrow = page({ boxes: { ...rest, ".quick-toggle": box(20, 209, 44, 44) }, width: 390, height: 844, card: [366, 240] });
-  assert.deepEqual(walk(narrow), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1)]);
-  narrow.button.click();
-  narrow.next();
-  narrow.next();
-  assert.deepEqual([narrow.step(), narrow.title(), narrow.vars()["--guide-spot-left"]], ["3 / 8", "사진으로 묻기", "12px"]);
-  assert.match(narrow.text(), /개인정보가 찍힌 사진은 올리지 마세요/);
-  narrow.next();
-  assert.deepEqual([narrow.step(), narrow.title()], ["4 / 8", "답변 모드"]);
-  // + 메뉴 스크립트가 돌지 않아 + 버튼이 없는 줄에서는 클립 버튼이 그대로 보인다. 그때는 사진 단계가 그 버튼을 가리킨다(후보의 첫째).
+test("질문 추천 버튼이 있으면 그 단계가 질문 입력 다음에 나오고, 사진 단계는 늘 줄의 사진 버튼을 가리킨다", () => {
+  // 넓은 화면의 자리와, 버튼이 아랫줄에 서는 좁은 화면의 자리.
+  const wide = { boxes: { ...homeBoxes, ".picks-button": box(308, 209, 101, 44), "#photo-attach": box(418, 209, 44, 44) } };
+  const narrow = { boxes: { ...homeBoxes, ".composer-row": box(12, 213, 366, 115), ".picks-button": box(21, 275, 101, 44), "#photo-attach": box(131, 275, 44, 44) }, width: 390, height: 844, card: [366, 240] };
+  for (const [options, spots] of [[wide, ["300px", "410px"]], [narrow, ["13px", "123px"]]]) {
+    const app = page(options);
+    assert.deepEqual(walk(app), [homeTitles[0], "질문 추천", ...homeTitles.slice(1)]);
+    app.button.click();
+    app.next();
+    assert.deepEqual([app.step(), app.title(), app.vars()["--guide-spot-left"]], ["2 / 8", "질문 추천", spots[0]]);
+    // 무엇을 보고 고르는지, 고르면 어떻게 되는지, 저절로 보내지 않는다는 것을 알린다. 서버의 규칙이 고르므로 AI가 골랐다고 적지 않는다.
+    for (const word of [/로그인하면 내 학적 기록을 보고/, /질문 칸에 적히고/, /보내기를 누르기 전까지는 보내지 않아요/]) assert.match(app.text(), word);
+    assert.doesNotMatch(app.text(), /AI|인공지능/);
+    app.next();
+    assert.deepEqual([app.step(), app.title(), app.vars()["--guide-spot-left"]], ["3 / 8", "사진으로 묻기", spots[1]]);
+    assert.match(app.text(), /개인정보가 찍힌 사진은 올리지 마세요/);
+  }
+  // 스크립트가 돌지 않아 버튼이 없는 줄에서는 그 단계만 빠진다.
   const plain = page();
+  assert.deepEqual(walk(plain), homeTitles);
   plain.button.click();
   plain.next();
   assert.deepEqual([plain.step(), plain.title(), plain.vars()["--guide-spot-left"]], ["2 / 7", "사진으로 묻기", "344px"]);
-  plain.next();
-  assert.deepEqual([plain.step(), plain.title()], ["3 / 7", "답변 모드"]);
+  // 없앤 + 메뉴의 이름과 항목은 어느 단계에도 남지 않는다.
+  assert.equal(plain.steps.some(step => /빠른 실행|바로가기 버튼|첨부·바로가기|\+ 버튼을 누르면/.test(step.title + step.text)), false);
 });
 
 test("카드는 자리 아래가 모자라면 위에 놓고 화면 밖으로 나가지 않는다", () => {
@@ -440,14 +427,14 @@ test("버튼 이름과 열려 있는 단계의 글은 언어를 따라 바뀐다
 
 test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전에 모두 있다", () => {
   const app = page();
-  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "첨부·바로가기", ...homeTitles.slice(1, 4), "공지 지도", "지도 움직이기", "지난 대화", "지난 대화", "홈", ...homeTitles.slice(4, 6), "내 정보", ...homeTitles.slice(6), "테크모", "사용법 다시 보기"]);
+  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "질문 추천", ...homeTitles.slice(1, 4), "공지 지도", "지도 움직이기", "지난 대화", "지난 대화", "홈", ...homeTitles.slice(4, 6), "내 정보", ...homeTitles.slice(6), "테크모", "사용법 다시 보기"]);
   // 로그인한 화면에만 있는 프로필 버튼을 가리킨다. 누르면 무엇을 볼 수 있는지와, 고른 것이 이 브라우저에만 남는다는 것을 알린다.
   const mine = app.steps.find(step => step.title === "내 정보");
   assert.deepEqual([...mine.target], ["#profile-button"]);
   for (const word of ["학적 정보", "성적", "졸업 요건", "비교과 성향", "즐겨찾기", "이 브라우저에만"]) assert.ok(mine.text.includes(word), word);
-  // + 버튼 단계는 + 버튼만 가리키고, 사진 단계는 클립 버튼이 줄에서 숨으면 + 버튼으로 물러난다.
+  // 두 버튼은 줄에 나란히 있고 단계마다 제 버튼만 가리킨다.
   const targets = title => [...app.steps.find(step => step.title === title).target];
-  assert.deepEqual(["첨부·바로가기", "사진으로 묻기"].map(targets), [[".quick-toggle"], ["#photo-attach", ".quick-toggle"]]);
+  assert.deepEqual(["질문 추천", "사진으로 묻기"].map(targets), [[".picks-button"], ["#photo-attach"]]);
   // 손글씨 단계와 펜 버튼은 2026-12-22에 없앴다. 어느 단계도 없는 버튼을 가리키지 않는다.
   assert.equal(app.steps.some(step => step.title === "손글씨로 입력" || step.target.some(selector => selector.includes("handwriting"))), false);
   // 기능 카드 단계: 카드를 누르면 그 기능이 열린다고만 적는다(네 카드는 바로 기능을 부르고, 두 카드만 그 자리에 패널을 편다).
