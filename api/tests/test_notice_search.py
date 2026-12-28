@@ -228,6 +228,15 @@ class NothingToShowTest(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertEqual(numbers(question, *self.NOTICES), [])
 
+    def test_questions_about_food_show_only_notices_about_cafeterias(self):
+        """식단은 채팅이 답한다. 기숙사 저녁을 물은 답에 입사 안내가 붙지 않게 한다."""
+        closing = notice(4, "가상 생활관 식당 운영 시간 변경 안내")
+        for question in ("내일 기숙사 저녁 뭐야?", "what's for dinner at the dorm", "明天宿舍晚饭是什么？", "कल हॉस्टल का डिनर क्या है", "12월 29일 · 기숙사 식당 · 저녁 · 식단"):
+            with self.subTest(question=question):
+                self.assertEqual(numbers(question, *self.NOTICES), [])
+                self.assertEqual(numbers(question, *self.NOTICES, closing), [4])
+        self.assertIn(2, numbers("기숙사 입사 신청 언제야?", *self.NOTICES, closing))  # 다른 질문은 전과 같다.
+
     def test_blank_questions_and_an_empty_list_show_nothing(self):
         self.assertEqual(numbers("", *self.NOTICES), [])
         self.assertEqual(numbers("   \n", *self.NOTICES), [])
@@ -659,6 +668,7 @@ class RelatedNoticesEndpointTest(unittest.TestCase):
             "from unicodedata import normalize",
             "from app.schemas.campus_notices import CampusNotice",
             "from app.services.hindi import one_spelling",
+            "from app.services.menu_questions import read_menu_question",  # 이 코드도 낱말만 본다.
         ])
 
 
