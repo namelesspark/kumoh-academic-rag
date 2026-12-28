@@ -21,6 +21,8 @@ from api.tests.asgi_harness import call_app
 from app.main import VALIDATION_ERROR_MESSAGE, create_app
 from app.schemas.student_record import StudentRecordResponse
 from app.services import curriculum_ce as curriculum, curriculum_ce_2023 as former, graduation_rules, student_record
+from app.services.campus_guide import CAMPUS_PLACES, localize_place
+from app.services.campus_notices import OFFICE_RULES, localize_office
 from app.services.course_diagnosis import COURSE_HISTORIES, diagnose
 from app.services.demo_login import DEMO_ACCOUNTS
 from app.services.demo_transcripts import APPROVED_MILEAGE, TRANSCRIPTS, Enrollment
@@ -479,6 +481,21 @@ class WarningTest(unittest.TestCase):
             with self.subTest(student_id=student_id):
                 none = self.warning(student_id)
                 self.assertEqual((none.status, none.total, none.consecutive, none.terms, none.steps), ("none", 0, 0, [], []))
+
+    def test_the_second_counseling_center_has_one_name_everywhere(self):
+        # 학사운영 규정 제178조의2가 정한 상담처다. 이름이 2026-12-24 개정(제81차)에서 바뀌었다. 내 기록, 지도의 장소 안내,
+        # 공지 지도의 부서가 다른 이름을 쓰면 학생은 서로 다른 곳으로 안다.
+        names = {
+            "ko": "AX교수학습센터", "en": "AX Center for Teaching and Learning", "zh": "AX 教学学习中心", "hi": "AX शिक्षण-अधिगम केंद्र",
+        }
+        self.assertEqual(set(names), set(LANGS))
+        building = next(place for place in CAMPUS_PLACES if place.id == "venture-hall")
+        office = next(rule.office for rule in OFFICE_RULES if rule.writer == names["ko"])
+        for lang, name in names.items():
+            with self.subTest(lang=lang):
+                self.assertIn(name, build_student_record("demo-d08", lang).warning.steps[0])
+                self.assertIn(name, localize_place(building, lang).purpose)
+                self.assertEqual(localize_office(office, lang).label, name)
 
     def test_no_warned_term_falls_under_the_exemption(self):
         # 졸업소요학점을 넘긴 학생과 졸업 최종학기 학생은 제외한다(제57조 ① 단서). 그런 학기에 경고를 매긴 기록이 없어야 한다.

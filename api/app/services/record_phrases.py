@@ -213,10 +213,10 @@ SENTENCES = Phrasebook({
     "한 학기 평점평균이 {threshold} 이상이면 학사경고가 늘지 않습니다.": (
         "A semester GPA of {threshold} or higher adds no new warning.", "单学期平均绩点达到{threshold}及以上，就不会再增加学业警告。",
     ),
-    "성적 확정일부터 수강신청 전날까지 학생상담센터(학생회관 202호)나 교수학습개발센터에서 한 번 이상 상담받아야 합니다.": (
+    "성적 확정일부터 수강신청 전날까지 학생상담센터(학생회관 202호)나 AX교수학습센터에서 한 번 이상 상담받아야 합니다.": (
         "Between the day grades are finalized and the day before course registration, you must attend at least one session at the "
-        "Student Counseling Center (Student Union, Room 202) or the Center for Teaching and Learning.",
-        "自成绩确定之日起至选课前一天，须在学生咨询中心（学生会馆202室）或教学学习开发中心接受至少一次咨询。",
+        "Student Counseling Center (Student Union, Room 202) or the AX Center for Teaching and Learning.",
+        "自成绩确定之日起至选课前一天，须在学生咨询中心（学生会馆202室）或 AX 教学学习中心接受至少一次咨询。",
     ),
     "재수강으로 성적을 올려도 이미 받은 학사경고는 취소되지 않습니다.": (
         "Raising your grades by retaking courses does not cancel a warning already given.", "重修提高成绩后，已受的学业警告也不会取消。",
