@@ -291,7 +291,7 @@
       button.setAttribute("aria-pressed", String(each.id === now));
     }
     if (now === "stars") { body.replaceChildren(...starred()); return; }
-    if (now === "kinds") { body.replaceChildren(kinds()); return; }
+    if (now === "kinds") { body.replaceChildren(kinds({ title: false })); return; }
     body.replaceChildren(make("p", "student-empty", t("불러오는 중…")));
     const record = await Records.load(student?.id, uiLang);
     if (turn !== drawing || view !== now || selectedStudent !== student) return;

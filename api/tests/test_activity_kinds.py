@@ -35,7 +35,9 @@ from app.services.campus_notices import BOARDS, NoticeSnapshot, get_notice_feed
 PATH = "/api/v1/activity-kinds"
 TODAY = date(2099, 3, 10)
 FETCHED = datetime(2099, 3, 10, 3, 0, tzinfo=timezone.utc)
-ORDER = ["major", "career", "mind", "learning", "startup", "global", "volunteer"]
+PURPOSES = ["major", "career", "mind", "learning", "startup", "global", "volunteer"]
+FIELDS = ["chip", "car", "robot", "vision", "ai", "energy", "material", "bio", "build", "defense"]
+ORDER = [*PURPOSES, *FIELDS]
 
 
 def notice(number, title, posted=TODAY, board="event", writer="가상 부서"):
@@ -81,6 +83,35 @@ class PickingTest(unittest.TestCase):
         self.assertEqual(picked("startup", notice(6, "가상 창업 캠프 모집", TODAY - timedelta(days=service.MAX_AGE_DAYS))), [6])
         self.assertEqual(picked("startup", rows[-1]), [])
 
+    def test_a_field_finds_its_own_notices(self):
+        """분야마다 제목 하나씩. 지어낸 제목이다."""
+
+        titles = {
+            "chip": "가상 반도체 공정 교육 신청", "car": "가상 자율주행 자작차 대회 참가", "robot": "가상 로봇 경진대회 모집",
+            "vision": "가상 머신 비전 특강 안내", "ai": "가상 AI 활용 공모전 접수", "energy": "가상 이차전지 캠프 모집",
+            "material": "가상 고분자 신소재 특강", "bio": "가상 의료기기 설계 교육 신청", "build": "가상 건축 설계 공모전", "defense": "가상 방위산업 설명회 개최",
+        }
+        self.assertEqual(list(titles), FIELDS)
+        for key, title in titles.items():
+            with self.subTest(key=key):
+                self.assertEqual([other for other in FIELDS if picked(other, notice(1, title))], [key])
+
+    def test_words_inside_other_words_do_not_make_a_field(self):
+        """띄어쓰기를 없애고 견주므로, 다른 말에 숨은 낱말에 걸리지 않아야 한다. 지어낸 제목이다."""
+
+        for number, title in enumerate((
+            "가상 비전공자 대상 글쓰기 특강 신청", "가상 대학 비전 공모", "가상 무료로 보는 영화제 참가 모집", "가상 접수 소식 안내 프로그램",
+            "가상 관광학과 교류 캠프 모집", "가상 본사 소재 기업 설명회", "가상 지방 산업 단지 설명회", "가상 전국 방문 봉사단 모집",
+            "Virtual training camp 모집", "Question and answer 특강", "가상 자동차 등록 신청 안내", "가상 화학물질 안전 교육 신청",
+            "가상 개인정보보호 교육 참여", "가상 에너지 절약 실천 공모", "가상 교내 건축물 점검 교육",
+        ), 1):
+            with self.subTest(title=title):
+                self.assertEqual([key for key in FIELDS if picked(key, notice(number, title))], [])
+
+    def test_gathering_students_for_a_class_is_not_course_registration(self):
+        self.assertEqual(picked("chip", notice(1, "가상 반도체 교육 수강생 모집")), [1])
+        self.assertEqual(picked("chip", notice(1, "가상 반도체 과목 수강 신청 안내")), [])
+
     def test_same_day_notices_keep_the_order_of_the_board(self):
         self.assertEqual(picked("volunteer", notice(9, "가상 봉사 모집"), notice(3, "가상 헌혈 참여")), [9, 3])
 
@@ -89,6 +120,22 @@ class TableTest(unittest.TestCase):
     def test_the_three_kinds_the_owner_named_come_first(self):
         self.assertEqual([kind.key for kind in service.KINDS], ORDER)
         self.assertEqual([kind.label for kind in service.KINDS[:3]], ["전공 역량", "진로 탐색", "심리 안정"])
+
+    def test_the_four_fields_named_in_the_feedback_lead_the_second_group(self):
+        self.assertEqual([kind.key for kind in service.KINDS if kind.group == "purpose"], PURPOSES)
+        fields = [kind for kind in service.KINDS if kind.group == "field"]
+        self.assertEqual([kind.key for kind in fields], FIELDS)
+        self.assertEqual([kind.label for kind in fields[:4]], ["반도체", "자동차·모빌리티", "로보틱스", "비전·영상"])
+
+    def test_every_field_has_a_department_to_visit(self):
+        """분야의 이름이 제목에 든 공지는 드물다. 맞는 공지가 없어도 갈 곳이 있어야 한다."""
+
+        for kind in service.KINDS:
+            if kind.group == "field":
+                with self.subTest(key=kind.key):
+                    name, url = kind.office
+                    self.assertRegex(name, "(전공|학과|학부)$")
+                    self.assertRegex(url, r"^https://[a-z]+\.kumoh\.ac\.kr/[a-z]+/[a-z0-9_]+\.do$")
 
     def test_every_name_has_every_translation(self):
         for kind in service.KINDS:
@@ -157,7 +204,7 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual([kind["key"] for kind in body["kinds"]], ORDER)
         mind = body["kinds"][2]
         self.assertEqual(mind, {
-            "key": "mind", "label": "심리 안정",
+            "key": "mind", "group": "purpose", "label": "심리 안정",
             "office": {"label": "학생상담센터", "url": "https://consult.kumoh.ac.kr/", "checked_on": "2026-12-28"},
             "notices": [{
                 "id": "academic-7", "title": "가상 집단 상담 프로그램 신청",
@@ -167,10 +214,14 @@ class EndpointTest(unittest.TestCase):
         })
         # 담당 부서의 누리집을 확인하지 못한 갈래는 비운다. 짐작한 주소를 넣지 않는다.
         self.assertIsNone(body["kinds"][1]["office"])
+        self.assertEqual(body["kinds"][7], {
+            "key": "chip", "group": "field", "label": "반도체",
+            "office": {"label": "반도체시스템전공", "url": "https://see.kumoh.ac.kr/see/index.do", "checked_on": "2026-12-28"}, "notices": [],
+        })
 
     def test_names_follow_the_language_and_titles_stay_korean(self):
         self.use(notice(7, "가상 집단 상담 프로그램 신청", writer="가상 상담실"))
-        for lang, label, board in (("en", "Mental well-being", "Events"), ("zh", "心理健康", "活动公告"), ("hi", "मानसिक स्वास्थ्य", "कार्यक्रम")):
+        for lang, label, board in (("en", "Mental health", "Events"), ("zh", "心理健康", "活动公告"), ("hi", "मानसिक स्वास्थ्य", "कार्यक्रम")):
             with self.subTest(lang=lang):
                 mind = self.get(f"lang={lang}").json()["kinds"][2]
                 self.assertEqual((mind["label"], mind["notices"][0]["board"]), (label, board))
@@ -185,7 +236,7 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual((body["status"], body["fetched_at"]), ("unavailable", None))
         self.assertEqual([kind["key"] for kind in body["kinds"]], ORDER)
         self.assertTrue(all(kind["notices"] == [] for kind in body["kinds"]))
-        self.assertEqual(sum(kind["office"] is not None for kind in body["kinds"]), 4)
+        self.assertEqual([kind["key"] for kind in body["kinds"] if kind["office"] is None], ["career", "startup", "volunteer"])
 
     def test_the_choice_of_a_student_has_no_place_in_the_address(self):
         """고른 갈래는 브라우저에만 남는다. 주소가 받는 값은 언어 하나뿐이다."""

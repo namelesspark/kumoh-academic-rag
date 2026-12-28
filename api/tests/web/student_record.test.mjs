@@ -14,13 +14,21 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const texts = nodes => nodes.map(node => node.textContent);
 const KIND_KEY = "kumoh-activity-kinds:v1";
 
-const kindNotice = number => ({ title: `가상 모집 공지 ${number}`, url: `https://www.kumoh.ac.kr/ko/sub06_01_01_01.do?mode=view&articleNo=${number}`, board: "학사안내", writer: "가상 부서", posted_on: "2099-01-04" });
+// 번호가 큰 공지가 더 새 공지다.
+const kindNotice = number => ({ title: `가상 모집 공지 ${number}`, url: `https://www.kumoh.ac.kr/ko/sub06_01_01_01.do?mode=view&articleNo=${number}`, board: "학사안내", writer: "가상 부서", posted_on: `2099-01-0${number}` });
+const mobility = { label: "가상 모빌리티 학과", url: "https://mobility.kumoh.ac.kr/" };
 const fakeKinds = () => ({ kinds: [
-  { key: "major", label: "전공 역량", office: { label: "가상 공학 부서", url: "https://abeek.kumoh.ac.kr/" }, notices: [kindNotice(1), kindNotice(2)] },
-  { key: "career", label: "진로 탐색", office: null, notices: [kindNotice(3)] },
-  { key: "mind", label: "심리 안정", office: { label: "학생상담센터", url: "https://consult.kumoh.ac.kr/" }, notices: [] },
-  { key: "volunteer", label: "봉사", office: null, notices: [] },
+  { key: "major", label: "전공 역량", group: "purpose", office: { label: "가상 공학 부서", url: "https://abeek.kumoh.ac.kr/" }, notices: [kindNotice(4), kindNotice(1)] },
+  { key: "career", label: "진로 탐색", group: "purpose", office: null, notices: [kindNotice(3)] },
+  { key: "mind", label: "심리 안정", group: "purpose", office: { label: "학생상담센터", url: "https://consult.kumoh.ac.kr/" }, notices: [] },
+  { key: "volunteer", label: "봉사", group: "purpose", office: null, notices: [] },
+  { key: "car", label: "자동차·모빌리티", group: "field", office: mobility, notices: [kindNotice(5), kindNotice(4)] },
+  { key: "robot", label: "로보틱스", group: "field", office: mobility, notices: [] },
 ] });
+const tile = (board, key) => board.querySelectorAll(".kind-tile").find(each => each.dataset.kind === key);
+const pressed = board => board.querySelectorAll(".kind-tile").filter(each => each.getAttribute("aria-pressed") === "true").map(each => each.dataset.kind);
+const found = board => board.querySelectorAll(".related-notices li").map(item => [item.querySelector(".notice-link").textContent.replace(/ \(.*$/, ""), texts(item.querySelectorAll(".notice-marks span"))]);
+const places = board => board.querySelectorAll(".kind-places .record-link").map(link => [link.textContent, link.getAttribute("href")]);
 
 // 묶음을 새 화면에 싣는다. 받은 요청은 적어 두고 serve가 돌려주는 값을 서버 답으로 쓴다. null이면 실패한 요청이다.
 function load({ serve = () => null, saved = {}, page = fakePage() } = {}) {
@@ -177,47 +185,112 @@ test("고른 비교과 갈래는 이 브라우저에만 적고 서버로 보내�
   const board = show(tools, tools.kit.kinds());
   assert.equal(board.querySelector(".kind-wait").textContent, "불러오는 중…");
   await settled();
-  const chips = board.querySelectorAll(".kind-chip");
-  assert.deepEqual(texts(chips), ["전공 역량", "진로 탐색", "심리 안정", "봉사"]);
-  assert.deepEqual(chips.map(chip => chip.getAttribute("aria-pressed")), ["false", "false", "false", "false"]);
-  assert.equal(board.querySelectorAll(".kind-result").length, 0);
-  chips[2].focus();
-  chips[2].click();
-  // 고르는 동안 버튼을 새로 만들지 않으므로 키보드 초점이 그대로 있다.
-  assert.equal(tools.page.document.activeElement, chips[2]);
-  chips[0].click();
-  assert.deepEqual(JSON.parse(tools.storage.get(KIND_KEY)), ["major", "mind"]);
-  // 고른 차례와 상관없이 정해진 차례로 놓인다. 맞는 공지가 없으면 담당 부서로 보낸다.
-  const [major, mind] = board.querySelectorAll(".kind-result");
-  assert.equal(major.querySelector("h4").textContent, "전공 역량");
-  assert.equal(major.querySelectorAll(".related-notices li").length, 2);
-  assert.equal(major.querySelector(".record-link").getAttribute("href"), "https://abeek.kumoh.ac.kr/");
-  assert.equal(mind.querySelectorAll(".related-notices").length, 0);
-  assert.equal(mind.querySelector(".record-link").getAttribute("href"), "https://consult.kumoh.ac.kr/");
-  chips[0].click();
-  assert.deepEqual(JSON.parse(tools.storage.get(KIND_KEY)), ["mind"]);
+  // 고르기 전에는 결과도 갈 곳도 없다.
+  assert.deepEqual([pressed(board), board.querySelector(".kind-results").children.length], [[], 0]);
+  const mind = tile(board, "mind");
+  mind.focus();
+  mind.click();
+  // 고르는 동안 칸을 새로 만들지 않으므로 키보드 초점이 그대로 있다.
+  assert.equal(tools.page.document.activeElement, mind);
+  assert.equal(tile(board, "mind"), mind);
+  tile(board, "car").click();
+  tile(board, "major").click();
+  // 고른 차례와 상관없이 정해진 차례로 적는다.
+  assert.deepEqual(JSON.parse(tools.storage.get(KIND_KEY)), ["major", "mind", "car"]);
+  assert.deepEqual(pressed(board), ["major", "mind", "car"]);
+  mind.click();
+  tile(board, "car").click();
+  assert.deepEqual(JSON.parse(tools.storage.get(KIND_KEY)), ["major"]);
   // 요청은 모든 갈래를 받는 주소 하나뿐이다. 주소에도 본문에도 고른 갈래가 없다.
   assert.deepEqual(tools.requests.map(each => [each.path, each.options.method, each.options.body]), [["/api/v1/activity-kinds", undefined, undefined]]);
 });
 
-test("담당 부서도 맞는 공지도 없는 갈래는 BISKIT으로 보내고, 공지가 있으면 공지만 보인다", async () => {
-  const tools = load({ serve: fakeKinds, saved: { [KIND_KEY]: JSON.stringify(["volunteer", "career", "없는 갈래"]) } });
+test("갈래의 이름은 어느 폭에서나 아이콘의 오른쪽에 온다", () => {
+  const css = read("../../app/chat_web/assets/student.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const base = /^\.kind-tile \{([\s\S]*?)\}/m.exec(css)[1];
+  for (const rule of ["display: flex", "align-items: center", "justify-content: center"]) assert.ok(base.includes(rule), rule);
+  // 세로로 쌓거나 다른 배치로 바꾸는 규칙이 없어야 한다(저장소 소유자 요청, 2026-12-29).
+  const tiles = [...css.matchAll(/([^{}]*\.kind-tile\b[^{}]*)\{([^{}]*)\}/g)];
+  assert.ok(tiles.length > 5);
+  for (const [, selector, body] of tiles) assert.doesNotMatch(body, /flex-(?:direction|flow|wrap)|(?:^|[\s;])grid|display: (?!flex)/, selector.trim());
+  // 칸 수는 판의 폭으로 정하고, 가장 좁을 때도 두 칸이다.
+  assert.match(css, /\.kind-tiles \{ --kind-columns: 2; display: grid; grid-template-columns: repeat\(var\(--kind-columns\), minmax\(0, 1fr\)\);/);
+});
+
+test("갈래는 목적과 분야 두 묶음으로 서고, 칸마다 그림과 이름이 있다", async () => {
+  const tools = load({ serve: fakeKinds });
   const board = show(tools, tools.kit.kinds());
   await settled();
-  const [career, volunteer] = board.querySelectorAll(".kind-result");
-  assert.equal(career.querySelector("h4").textContent, "진로 탐색");
-  assert.equal(career.querySelector(".record-link"), null);
-  assert.equal(volunteer.querySelector(".record-link").textContent, "BISKIT에서 찾기");
-  assert.deepEqual(board.querySelectorAll(".kind-chip").map(chip => chip.getAttribute("aria-pressed")), ["false", "true", "false", "true"]);
+  const groups = board.querySelectorAll(".kind-group");
+  assert.deepEqual(groups.map(group => [group.getAttribute("role"), group.getAttribute("aria-label"), group.querySelector("h4").textContent]), [["group", "목적", "목적"], ["group", "분야", "분야"]]);
+  assert.deepEqual(groups.map(group => texts(group.querySelectorAll(".kind-tile"))), [["전공 역량", "진로 탐색", "심리 안정", "봉사"], ["자동차·모빌리티", "로보틱스"]]);
+  for (const each of board.querySelectorAll(".kind-tile")) {
+    assert.equal(each.type, "button");
+    // 그림은 뜻을 되풀이할 뿐이라 낭독기에 들리지 않는다.
+    assert.equal(each.children[0].getAttribute("aria-hidden"), "true");
+    assert.ok(each.children[0].children.length > 1, each.dataset.kind);
+  }
+  // 가운뎃점 뒤에서만 줄이 바뀐다.
+  assert.deepEqual(tile(board, "car").querySelector(".kind-name").children.map(node => (typeof node === "string" ? node : node.tagName.toLowerCase())), ["자동차·", "wbr", "모빌리티"]);
+  // 중국어는 낱말 사이에 빈칸이 없어 与 앞을 줄바꿈 자리로 알려 준다. 영어는 빈칸이 있어 손대지 않는다.
+  const labels = { career: "人工智能与软件", mind: "建筑·土木·环境", volunteer: "Cars and mobility" };
+  const other = load({ serve: () => ({ kinds: fakeKinds().kinds.map(kind => ({ ...kind, label: labels[kind.key] ?? kind.label })) }) });
+  const foreign = show(other, other.kit.kinds());
+  await settled();
+  const parts = key => tile(foreign, key).querySelector(".kind-name").children.map(node => (typeof node === "string" ? node : `<${node.tagName.toLowerCase()}>`)).join("");
+  assert.deepEqual(Object.keys(labels).map(parts), ["人工智能<wbr>与软件", "建筑·<wbr>土木·<wbr>环境", "Cars and mobility"]);
+  // 묶음을 적지 않는 예전 서버의 답은 목적 하나로 그린다.
+  const old = load({ serve: () => ({ kinds: fakeKinds().kinds.map(({ group, ...kind }) => kind) }) });
+  const single = show(old, old.kit.kinds());
+  await settled();
+  assert.deepEqual(single.querySelectorAll(".kind-group").map(group => [group.getAttribute("aria-label"), group.querySelectorAll(".kind-tile").length]), [["목적", 6]]);
+});
+
+test("그림은 모든 갈래에 하나씩 있다", () => {
+  const drawn = [...script.matchAll(/^ {4}kind_(\w+): \[/gm)].map(match => match[1]);
+  const listed = [.../const KINDS = \[([^\]]*)\]/.exec(script)[1].matchAll(/"(\w+)"/g)].map(match => match[1]);
+  assert.deepEqual(drawn, listed);
+  // 선 하나하나가 서로 다른 그림이다.
+  const lines = [...script.matchAll(/^ {4}kind_\w+: (\[.*\]),$/gm)].map(match => match[1]);
+  assert.equal(new Set(lines).size, listed.length);
+});
+
+test("맞는 공지는 새것부터 한 목록이고, 두 갈래에 맞는 공지는 한 번만 적고 이름표를 둘 단다", async () => {
+  const tools = load({ serve: fakeKinds, saved: { [KIND_KEY]: JSON.stringify(["career", "major", "car", "없는 갈래"]) } });
+  const board = show(tools, tools.kit.kinds());
+  await settled();
+  assert.deepEqual(pressed(board), ["major", "career", "car"]);
+  assert.equal(board.querySelectorAll(".related-notices").length, 1);
+  assert.deepEqual(found(board), [["가상 모집 공지 5", ["자동차·모빌리티"]], ["가상 모집 공지 4", ["전공 역량", "자동차·모빌리티"]], ["가상 모집 공지 3", ["진로 탐색"]], ["가상 모집 공지 1", ["전공 역량"]]]);
+  // 맞는 공지가 모두 있으면 없다는 말은 없다.
+  assert.equal(board.querySelector(".kind-none"), null);
+  // 결과가 바뀌면 낭독기가 알린다.
+  assert.equal(board.querySelector(".kind-results").getAttribute("aria-live"), "polite");
+});
+
+test("맞는 공지가 없는 갈래는 이름을 적고, 갈 곳은 겹치지 않게 한 줄로 모은다", async () => {
+  const tools = load({ serve: fakeKinds, saved: { [KIND_KEY]: JSON.stringify(["mind", "volunteer", "car", "robot"]) } });
+  const board = show(tools, tools.kit.kinds());
+  await settled();
+  assert.equal(board.querySelector(".kind-none").textContent, "맞는 새 공지 없음: 심리 안정, 봉사, 로보틱스");
+  // 같은 학과가 가르치는 두 분야를 골라도 그 학과는 한 번만 나온다. BISKIT은 늘 마지막에 하나다.
+  assert.deepEqual(places(board), [["학생상담센터", "https://consult.kumoh.ac.kr/"], ["가상 모빌리티 학과", mobility.url], ["BISKIT에서 찾기", "https://biskit.kumoh.ac.kr/"]]);
+  // 담당 부서도 맞는 공지도 없는 갈래만 골라도 갈 곳은 있다.
+  for (const key of ["mind", "car", "robot"]) tile(board, key).click();
+  assert.deepEqual([board.querySelectorAll(".related-notices").length, places(board).map(([name]) => name)], [0, ["BISKIT에서 찾기"]]);
+  tile(board, "volunteer").click();
+  assert.equal(board.querySelector(".kind-results").children.length, 0);
 });
 
 test("두 화면에 함께 떠 있는 갈래 판은 한쪽에서 고르면 같이 바뀐다", async () => {
   const tools = load({ serve: fakeKinds });
-  const [screen, panel] = [show(tools, tools.kit.kinds()), show(tools, tools.kit.kinds())];
+  const [screen, panel] = [show(tools, tools.kit.kinds()), show(tools, tools.kit.kinds({ title: false }))];
   await settled();
-  panel.querySelectorAll(".kind-chip")[1].click();
-  for (const board of [screen, panel]) assert.deepEqual(texts(board.querySelectorAll(".kind-result h4")), ["진로 탐색"]);
+  tile(panel, "career").click();
+  for (const board of [screen, panel]) assert.deepEqual([pressed(board), found(board)], [["career"], [["가상 모집 공지 3", ["진로 탐색"]]]]);
   assert.equal(tools.requests.length, 1);
+  // 오른쪽 판에는 위에 이미 제목이 있어 제목을 되풀이하지 않는다.
+  assert.deepEqual([screen, panel].map(board => board.querySelectorAll("h3").length), [1, 0]);
 });
 
 test("갈래를 받지 못하면 다시 시도할 수 있고, 저장소를 못 쓰는 브라우저에서도 이 화면에서는 고를 수 있다", async () => {
@@ -231,8 +304,8 @@ test("갈래를 받지 못하면 다시 시도할 수 있고, 저장소를 못 �
   ready = true;
   board.querySelector(".retry").click();
   await settled();
-  board.querySelectorAll(".kind-chip")[3].click();
-  assert.deepEqual(texts(board.querySelectorAll(".kind-result h4")), ["봉사"]);
+  tile(board, "volunteer").click();
+  assert.deepEqual([pressed(board), board.querySelector(".kind-none").textContent], [["volunteer"], "맞는 새 공지 없음: 봉사"]);
 });
 
 test("화면 언어가 한국어가 아니면 갈래도 그 언어로 받고, 받은 공지는 5분이 지나면 다시 받는다", async () => {
