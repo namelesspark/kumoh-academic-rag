@@ -16,7 +16,7 @@ from api.tests.test_chat_stream import CHAT, CITATION, FIRST_ARTICLE, SIX_FIELDS
 from app.main import create_app
 from app.schemas.chat import MAX_PREVIOUS_CHARS, MAX_PREVIOUS_QUESTIONS, ChatRequest
 from app.services import ai_chat
-from app.services.ai_chat import AiChat, AiLimits, AiUnavailable, follow_up_messages, question_language, understood_question
+from app.services.ai_chat import AiChat, AiLimits, AiUnavailable, follow_up_messages, question_language, stands_alone, understood_question
 from app.services.chat_retrieval import SKIP_SEARCH
 
 
@@ -140,6 +140,74 @@ class PromptTests(unittest.TestCase):
         for mark in marks.replace("> <", ">|<").split("|"):
             with self.subTest(mark=mark):
                 self.assertEqual(content.count(mark), 1)
+
+
+class StandsAloneTests(unittest.TestCase):
+    """앞 질문에 없는 제도를 스스로 대고 물은 글은 고쳐 쓰지 않는다. 앞 질문의 조건(「학사경고 받으면」)이 붙는 일을 막는다."""
+
+    def test_question_that_names_a_new_school_matter_stands_alone(self):
+        last = "학사경고 받으면 어떻게 돼?"
+        for message, previous in (
+            ("휴학 더 연장할 수 있어?", last), ("복학 신청 언제 해?", last), ("재수강 또 할 수 있어?", "전과하려면 조건이 뭐야?"),
+            ("재학증명서 어떻게 떼?", "자퇴하고 싶은데 어떻게 해?"), ("재학증명서 어떻게 떼?", "성적증명서 언제 나와?"), ("조기졸업 조건 알려줘", "등록금 언제 내?"),
+            ("전과 몇 학년부터 돼?", last), ("혹시 휴학을 또 신청할 수 있어?", "졸업 미룰 수 있어?"), ("교환학생 하고 싶어요", last), ("복학 신청 언제까지?", last),
+            ("전과 자격이 뭐야", "졸업 미루고 싶은데 어떻게 해?"), ("휴학 사유 정리해 줘", last), ("재입학 절차?", last),
+        ):
+            with self.subTest(message=message, previous=previous):
+                self.assertTrue(stands_alone(message, [previous]))
+
+    def test_question_that_may_need_the_previous_one_does_not(self):
+        last = "학사경고 받으면 어떻게 돼?"
+        for message, previous in (
+            # 앞 질문과 같은 제도이거나 제도 이름이 없다.
+            ("휴학 연장 돼?", "휴학은 얼마나 돼?"), ("서류 뭐 내?", last), ("몇 번까지 돼?", last), ("고마워", last), ("", last),
+            # 앞을 가리키는 말, 은/는/도/면으로 끝난 낱말
+            ("그럼 휴학 돼?", last), ("그 휴학 언제 신청해?", last), ("휴학은 돼?", last), ("휴학 중에도 신청 가능해?", "전과하면 장학금 어떻게 돼?"),
+            ("휴학하면 어떻게 돼?", last), ("복학하는 학기에 해도 돼?", "전과 언제 신청해?"), ("재수강 과목은 안 돼?", "성적 이의신청 어떻게 해?"),
+            # 묻는 말이 빠졌다.
+            ("휴학은?", last), ("졸업유예", last), ("복학할 때는?", "휴학할 때 서류 뭐 내?"),
+            # 무엇이 궁금한지가 「되는지」뿐이다. 앞의 일 때문에 묻는 글일 수 있다.
+            ("수강신청 취소돼?", "등록금 안 내면 어떻게 돼?"), ("공결 가능해?", "예비군 훈련 가면 결석이야?"), ("휴학 연장할 수 있어?", last), ("졸업유예가 가능해요?", last),
+            ("수강신청 다시 해야 돼?", "폐강되면 어떻게 해?"), ("휴학 신청 전에 내야 해?", "등록금 언제 내?"), ("복수전공 신청 언제 같이 해?", "전과 언제 신청해?"),
+            # 제도 이름은 있지만 앞 질문에 덧붙여 묻는다.
+            ("계절학기 포함해서?", "재수강 몇 번까지 돼?"), ("휴학했을 때랑 같아?", "자퇴하면 등록금 돌려받아?"), ("재수강으로 처리돼?", "교환학생 학점 인정돼?"),
+            ("복학할 때 다시 받아?", "휴학하면 장학금 어떻게 돼?"), ("증명서 내야 돼?", "현장실습 하면 공결이야?"), ("돌아와서 재수강 언제 신청해?", "휴학 언제까지 할 수 있어?"), ("부전공 신청 기간 똑같아?", "전과 언제 신청해?"), ("계절학기 신청 따로 해?", "수강신청 언제야?"),
+            # 앞 질문의 처지에 따라 답이 달라질 수 있다.
+            ("휴학 신청 언제까지 해?", "군대 가는데 뭐부터 해?"), ("공결 며칠까지 돼?", "할머니가 돌아가셔서 장례식에 가야 해"), ("공결 서류 뭐 내?", "감기 때문에 결석했어"),
+            ("수강신청 몇 학점까지 돼?", "대학원생도 장학금 받을 수 있어?"), ("휴학 신청 언제 해?", "1학년인데 장학금 받을 수 있어?"),
+            ("조기졸업 할 수 있어?", "편입했는데 뭐부터 해야 해?"), ("재입학 할 수 있어?", "제적되면 어떻게 돼?"),
+            # 사람을 말한다.
+            ("휴학생 안 돼?", "계절학기 신청 언제야?"), ("재입학자 안 돼?", last),
+            # 어느 제도에나 딸리는 말
+            ("장학금 못 받아?", last), ("등록금 돌려받아?", "자퇴 절차 알려줘"), ("성적 제한 있어?", "복수전공 신청하려면 뭐가 필요해?"), ("졸업 늦어져?", last),
+            # 다른 말 속에 든 글자
+            ("경제적 이유로 안 돼?", "휴학 연장할 수 있어?"), ("오전과 오후 중에 언제 가?", last), ("전과목 다 돼?", last), ("시험 전과 후에 다 돼?", last),
+            # 한국어가 아닌 질문은 전처럼 모델에게 맡긴다.
+            ("Can I extend my leave?", "What happens after an academic warning?"),
+        ):
+            with self.subTest(message=message, previous=previous):
+                self.assertFalse(stands_alone(message, [previous]))
+
+    def test_what_the_student_said_earlier_still_counts(self):
+        # 사이에 「고마워」가 끼어도 앞에서 말한 처지는 남는다.
+        self.assertFalse(stands_alone("휴학 신청 언제까지 해?", ["군대 가는데 뭐부터 해?", "고마워"]))
+        self.assertTrue(stands_alone("휴학 신청 언제까지 해?", ["등록금 언제 내?", "고마워"]))
+
+    def test_only_the_last_question_is_compared_for_the_name(self):
+        transport = CallsTransport(said(FULL_QUESTION), said(ANSWER))
+        _, queried, _ = ask(transport, message="휴학 또 별빛처럼 늘릴 수 있어?", previous=["가상 달빛 질문", "휴학 별빛 질문"])
+        self.assertEqual(len(transport.calls), 2)
+        self.assertEqual(queried, [FULL_QUESTION])
+
+    def test_flow_answers_such_a_question_as_it_is_without_a_rewrite_call(self):
+        message = "휴학 또 별빛처럼 늘릴 수 있어?"
+        transport = CallsTransport(said(ANSWER))
+        events, queried, chat = ask(transport, message=message, previous=["휴학 별빛 질문", "가상 달빛 질문"])
+        self.assertEqual(queried, [message])
+        self.assertEqual([call["messages"] for call in transport.calls], [ai_chat.build_messages(RESULT, message)])
+        self.assertNotIn("understood_question", events[0][1])
+        self.assertEqual(answer_text(events), ANSWER)
+        self.assertEqual(chat.available_slots, 4)
 
 
 class UnderstoodQuestionTests(unittest.TestCase):
