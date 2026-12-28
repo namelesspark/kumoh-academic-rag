@@ -85,9 +85,46 @@ ASKED = (
     ("My friend is visiting on Wednesday and I want to take her to eat on campus, what will be served that day?", (), (Day("weekday", 2),), None, False),
     ("昨晚没吃饭 今天早上食堂有啥", (), day(0), "breakfast", False),
     ("मेरी तबीयत थोड़ी खराब है, आज कैंटीन में क्या बना है।", (), day(0), None, False),
+    # 묻는 마디가 제 날·끼니·식당을 말했으면 사정에 나온 것은 쓰지 않는다. 늘어놓은 것은 모두 묻는 것이다.
+    ("매일 돈까스만 먹어서 질렸어, 오늘 학식 뭐야?", UNION, day(0), None, False),
+    ("어제 저녁 굶었더니 배고프다 오늘 아침 기숙사 뭐 나와?", DORM, day(0), "breakfast", False),
+    ("오늘 학식은 별로라서, 기숙사 저녁은 뭐야?", DORM, day(0), "dinner", False),
+    ("i'm so tired of ramen every day. what's for dinner tonight at the dorm?", DORM, day(0), "dinner", False),
+    ("每天都吃一样的，今天食堂有什么菜？", (), day(0), None, False),
+    ("월요일, 화요일 학식 뭐야?", UNION, (Day("weekday", 0), Day("weekday", 1)), None, False),
+    # 묻는 마디가 말하지 않은 것은 사정에서 가져온다. 지난 일이나 거른 끼니는 아니다.
+    ("내일 시험인데 아침밥 뭐 나와?", (), day(1), "breakfast", False),
+    ("오름관 1동 사는데 기숙사 저녁 뭐야?", (OREUM_1,), (), "dinner", False),
+    ("오늘 점심 못 먹어서 배고픈데 학식 뭐 나와?", UNION, (), None, False),
+    ("학식은 질렸는데 다른 데는 오늘 뭐 나와?", DORM, day(0), None, False),
+    ("7시 반에 끝나는데 그때도 식당 열어?", (), (), None, True),
+    ("My roommate said one of the cafeterias has samgyetang this week, which day is it?", (), (Day("week"),), None, False),
+    ("오늘 점심, 내일 저녁 기숙사 뭐 나와?", DORM, (*day(0), *day(1)), None, False),
     # 모르는 말이 섞여도 어느 날 어느 식당의 음식인지가 뚜렷한 글
     ("오늘 학식 어마어마하게 뭐 나와?", UNION, day(0), None, False),
     ("오름관 1동 식당 어디 붙어있는 거야", (OREUM_1,), (), None, True),
+    # 빼 달라고 한 식당. 나란히 말한 것은 함께 뺀다.
+    ("푸름관만 빼고 오늘 식당 메뉴 알려줘", (SET, CARTE, SNACK, OREUM_1, OREUM_3), day(0), None, False),
+    ("일품이랑 분식 빼고 학식 메뉴", (SET,), (), None, False),
+    ("푸름관이랑 오름관 3동은 빼고 기숙사 저녁", (OREUM_1,), (), "dinner", False),
+    ("except pureum hall and oreum hall 1, what's at the dorm today", (OREUM_3,), day(0), None, False),
+    # 시각과 교시는 날짜가 아니다.
+    ("학식 12-1시에 열어?", UNION, (), None, True),
+    ("is the cafeteria open 12-1pm", (), (), None, True),
+    ("1-2교시 끝나고 학식 뭐 나와", UNION, (), None, False),
+    ("12/30 분식당 메뉴", (SNACK,), (Day("date", 30, month=12),), None, False),
+    # 끼니의 시간을 물었다. 「저녁까지 돼?」의 저녁과 다르다.
+    ("시험 끝났는데 점심 몇 시까지야?", (), (), "lunch", True),
+    ("기숙사 조식 몇 시에 열어?", DORM, (), "breakfast", True),
+    ("푸름관 저녁 몇 시에 열어?", (PUREUM,), (), "dinner", True),
+    # 흔한 말끝
+    ("이번 주 식단 올라왔어?", (), (Day("week", week=0),), None, False),
+    ("오늘 학식 안내해줘", UNION, day(0), None, False),
+    ("일일 식단표 보여줘", (), (), None, False),
+    ("학생식당 오픈 시간", UNION, (), None, True),
+    ("where can i find the snack bar", (SNACK,), (), None, True),
+    ("क्या आप आज का मेन्यू बता सकते हैं?", (), day(0), None, False),
+    ("आज कैंटीन में क्या खा सकते हैं?", (), day(0), None, False),
 )
 
 # 식단과 같은 낱말이 들어 있지만 다른 일을 묻는 글. 전과 같이 규정 검색으로 간다.
@@ -98,10 +135,15 @@ NOT_ASKED = (
     "학교 근처 맛집 추천해줘", "학식이 뭐야?", "메뉴 화면이 안 열려요", "아침에 일어나기 힘들어", "저녁 수업 있나요?",
     "How do I apply for a leave of absence?", "can i get a refund for my meal plan", "is the library open today", "where is the dormitory office",
     "what is on the final exam", "dinner with my professor tomorrow", "who runs the cafeteria", "good restaurants near campus",
-    "怎么申请休学？", "食堂可以用支付宝吗", "宿舍几点关门", "图书馆今天开门吗", "附近有什么好吃的餐厅", "食堂招兼职吗",
+    "怎么申请休学？", "今天晚上宿舍门禁有什么规定", "周五中午宿舍申请有什么？", "食堂可以用支付宝吗", "宿舍几点关门", "图书馆今天开门吗", "附近有什么好吃的餐厅", "食堂招兼职吗",
     # 날과 식당과 끼니가 다 있어도 음식이나 시간을 물은 것이 아니다.
     "오늘 저녁에 학생회관에서 특강 있다던데 신청 어떻게 해", "학식 먹다가 머리카락 나왔는데 어디에 신고해요", "is there a dinner for new students on friday",
     "where do i put the dishes after eating", "今晚学生会馆有什么活动", "आज रात के खाने के समय छात्र केंद्र में जो कार्यक्रम है उसमें कैसे भाग लें",
+    # 「저녁까지」, 「점심에도」의 끼니는 밥이 아니라 때이다. 사정에 다른 일이 적혀 있으면 그 일을 물은 것이다.
+    "등록금 아직 못 냈는데 오늘 저녁까지 가능해?", "휴학하려는데 점심에도 돼?", "i haven't paid tuition yet, can i do it by dinner tonight?", "学费还没交，今天晚饭前可以吗？",
+    "오늘 기숙사에서 라면 끓여도 돼?", "내일 기숙사 입사인데 뭐 주의해야 돼?", "기숙사 저녁 몇 시에 닫아?", "기숙사 아침 몇 시에 열어?", "can i cook ramen in the dorm tonight",
+    # 식당이나 음식과 같은 낱말
+    "푸름관 택배 끝나고 점심시간에 뭐 해?", "what happens at the student union meeting room at lunch?", "메인 캠퍼스 어디야?", "정식 개강 3월 2일 몇 시에 시작해?", "도서관 이용 시간", "성적 떴어?", "이번 금요일 뭐 해?", "학식 상담 주세요",
     "छुट्टी के लिए आवेदन कैसे करूँ?", "हॉस्टल की फीस कितनी है?", "लाइब्रेरी आज खुली है?", "canteen me job milegi kya",
 )
 
@@ -118,7 +160,19 @@ FOLLOWED = (
     (["今天食堂吃什么"], "那明天呢？", (), day(1), None, False),
     (["आज कैंटीन में क्या है?"], "और कल?", (), day(1), None, False),
     (["오늘 일품식당 메뉴"], "별로네 다른 데는?", (SET, SNACK, PUREUM, OREUM_1, OREUM_3), day(0), None, False),
+    (["오늘 학식 뭐야"], "점심은 먹었고 저녁은?", UNION, day(0), "dinner", False),
+    (["오늘 학식 뭐야"], "오늘은 됐고 내일은?", UNION, day(1), None, False),
     (["다음 주 월요일 학식 메뉴"], "그다음 날은?", UNION, (Day("weekday", 0, week=1, later=1),), None, False),
+    (["내일 저녁 학식 뭐야"], "기숙사는?", DORM, day(1), "dinner", False),
+    # 날까지 말한 온전한 질문은 앞의 끼니를 물려받지 않고, 자리만 물으면 날도 물려받지 않는다.
+    (["오늘 아침 메뉴 뭐야"], "오늘 학식 뭐야?", UNION, day(0), None, False),
+    (["토요일 저녁 학식 뭐야"], "학생식당 어디야?", UNION, (), None, True),
+    # 다른 일을 물은 뒤에도 음식이나 식당을 말하면 식단 질문이다. 알아보지 못한 밥 이야기 뒤에서는 끼니만 말해도 된다.
+    (["도서관 몇 시까지 해?"], "점심 뭐 나와?", (), (), "lunch", False),
+    (["how many credits do i need"], "what's for dinner", (), (), "dinner", False),
+    (["밥 괜찮아?"], "내일 점심은?", (), day(1), "lunch", False),
+    (["오늘 학식 뭐야"], "금요일 거도 보여줘", UNION, (Day("weekday", 4),), None, False),
+    (["student cafeteria menu today"], "ok and tomorrow?", UNION, day(1), None, False),
 )
 # 앞 질문이 식단이어도 다른 이야기로 넘어간 글.
 TURNED_AWAY = (
@@ -126,6 +180,10 @@ TURNED_AWAY = (
     (["오늘 학식 뭐야", "휴학은 어떻게 해?"], "내일은?"), (["휴학은 몇 학기까지 돼?"], "내일은?"), ([], "내일은?"), ([], "기숙사는?"),
     (["what's for lunch today"], "thanks"), (["what's for lunch today"], "how many credits do i need"), (["今天食堂吃什么"], "谢谢"),
     (["आज कैंटीन में क्या है?"], "धन्यवाद"),
+    (["오늘 학식 뭐야"], "학생식당에 물건 놓고 왔는데 어디로 가?"), (["오늘 학식 뭐야"], "어제 밥에서 머리카락 나왔는데 어디에 말해?"),
+    # 앞에서 물은 곳이나 일의 시간을 이어 물었다.
+    (["행정실 몇 시까지 해?"], "점심에도 해?"), (["수강신청 언제까지야?"], "내일 저녁까지야?"), (["what time does the office close"], "what about lunch"),
+    (["图书馆几点关门"], "晚饭以后呢"), (["오늘 학식 뭐야", "도서관은 몇 시까지야?"], "저녁에도 해?"),
 )
 
 
@@ -185,6 +243,8 @@ DATES = (
     ("1월 5일", ["2099-01-05"]), ("1월 5일 월요일", ["2099-01-05"]), ("5일", ["2099-01-05"]),
     ("12월 30일", ["2098-12-30"]), ("크리스마스", ["2098-12-25"]),  # 연도를 말하지 않으면 오늘에서 가까운 해다.
     ("2월 30일", []),
+    ("금일", ["2099-01-01"]), ("이틀 뒤", ["2099-01-03"]), ("2 days from now", ["2099-01-03"]),
+    ("이번 금요일", ["2099-01-02"]), ("다음 금요일", ["2099-01-09"]), ("지난 금요일", ["2098-12-26"]), ("다음 주말", ["2099-01-10", "2099-01-11"]),
 )
 
 
@@ -202,6 +262,15 @@ class AskedDatesTest(unittest.TestCase):
         for words in ("이번 주", "주말"):
             with self.subTest(words=words):
                 self.assertEqual(self.dates(f"{words} 학식 메뉴", today=sunday), ["2099-01-04"])
+
+    def test_this_friday_is_ahead_and_next_monday_is_not_today(self):
+        sunday, monday = THURSDAY + timedelta(days=3), THURSDAY + timedelta(days=4)
+        for words, today, expected in (
+            ("이번 금요일", sunday, "2099-01-09"), ("this friday", sunday, "2099-01-09"), ("this coming monday", THURSDAY, "2099-01-05"),
+            ("다음 월요일", sunday, "2099-01-05"), ("다음 월요일", monday, "2099-01-12"),
+        ):
+            with self.subTest(words=words, today=today):
+                self.assertEqual(self.dates(f"{words} 학식 메뉴", today=today), [expected])
 
     def test_the_day_after_is_counted_from_the_question_before(self):
         self.assertEqual(self.dates("그다음 날은?", ["다음 주 월요일 학식 메뉴"]), ["2099-01-06"])
@@ -348,6 +417,27 @@ class AnswerTest(unittest.TestCase):
             "· 오름관 1동 식당: 오름관 1동 1층 · 중식 (배식시간 12:00~13:00), 석식 (배식시간 17:00~18:00)",
             "모레(1월 3일 토요일) 운영하지 않는 식당: 정찬식당(신정), 일품식당(신정), 분식당(신정), 푸름관 식당.",
             NOT_POSTED, HOURS_TITLE, OREUM_3_HOURS, READ_AT,
+        )
+
+    def test_a_meal_that_rests_is_not_given_its_usual_hours_alone(self):
+        half = menus.MenuSnapshot("live", START, THURSDAY, WEEKS | {
+            PUREUM: week(MONDAY, [PUREUM_MEALS[0], *closed("석식")]), OREUM_1: week(MONDAY, [OREUM_MEALS[0], *closed("석식", note=None)]),
+        })
+        self.says(
+            "오늘 기숙사 식당 몇 시까지 해?",
+            "오늘(1월 1일 목요일) 운영하는 식당과 배식 시간입니다.",
+            f"{PUREUM_HOURS} · 석식: 운영하지 않습니다(신정).\n"
+            "· 오름관 1동 식당: 오름관 1동 1층 · 중식 (배식시간 12:00~13:00) · 석식: 운영하지 않습니다.",
+            NOT_POSTED, HOURS_TITLE, OREUM_3_HOURS, READ_AT,
+            snapshot=half,
+        )
+
+    def test_a_closed_day_still_tells_where_the_place_is(self):
+        self.says(
+            "내일 정찬식당 어디야?",
+            "내일(1월 2일 금요일) 운영하지 않는 식당: 정찬식당(신정).",
+            HOURS_TITLE, "· 정찬식당: 학생회관 B106 · 중식 11:30~13:30",
+            READ_AT,
         )
 
     def test_food_and_hours_asked_together_are_both_answered(self):

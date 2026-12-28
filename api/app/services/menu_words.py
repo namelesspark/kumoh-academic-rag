@@ -35,7 +35,7 @@ class Day:
     week: int | None = None
     month: int | None = None
     until: bool = False  # 「금요일까지」: 앞에 말한 날(없으면 오늘)부터 그날까지
-    later: int = 0  # 그날에서 며칠 뒤인지
+    later: int = 0  # 그날에서 며칠 뒤인지. 「지난 금요일」은 다음에 오는 금요일에서 -7이다.
 
 
 def _compile(pattern: str) -> re.Pattern:
@@ -81,12 +81,16 @@ _SPELLINGS: tuple[tuple[re.Pattern, str | Callable[[re.Match], str]], ...] = tup
     # 「별로네 다른 데는?」처럼 앞 답을 보고 먼저 하는 말
     (r"^(?:별로(?:네|다|야|임|인데)?|그렇구나|맛있겠다|맛없겠다|(?:ye |yeh |wo )?pasand nahi(?: aaya)?|not (?:great|good|my taste)|i dont like (?:it|that|this|those)|(?:不太|不)喜欢|一般般?|"
      rf"{one_spelling('(?:ये |यह )?पसंद नहीं(?: आया)?')})[\s,.!~，。！]+(?=\S)", ""),
+    # 시각: 11:30, 11:00~13:00, 12-1시, 12-1pm. 날짜(12-1)로 읽지 않게 먼저 바꾼다.
+    (r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)", r"\1시\2분"),
+    (rf"(?<![\d/.-])(\d{{1,2}}) ?[~∼～-] ?(\d{{1,2}})(?= ?(?:시(?!간)|[ap]m\b|点|baje|{one_spelling('बजे')}))", r"\1시 until \2"),
+    (r"(?<!\d)([1-4]) ?[~∼～/-] ?([1-4])(?= ?(?:동|호관))", r"\1동 \2"),  # 오름관 1-3동
     # 날과 날 사이: 29~31일, 월~금, mon-fri
-    (r"(\d{1,2}) ?[~∼～-] ?(\d{1,2})(?= ?([일日号]))", r"\1\3 until \2"),
+    (r"(\d{1,2}) ?[~∼～-] ?(\d{1,2})(?= ?(일(?!품)|[日号]))", r"\1\3 until \2"),
     (rf"(?<![가-힣])([{_WEEKDAY}]) ?[~∼～-] ?([{_WEEKDAY}])(?![가-힣])", r"\1요일 until \2요일"),
     (r"[~∼～]|(?<=[a-z])-(?=(?:mon|tue|wed|thu|fri|sat|sun))", " until "),
     (r"(?<=[a-z])-|-(?=[a-z])", " "),
-    (rf"(?<![가-힣])[{_WEEKDAY}](?:[ ,·]*[{_WEEKDAY}]){{1,4}}(?![가-힣])", _joined_weekdays),
+    (rf"(?<![가-힣])(?!금일|수일|일일)[{_WEEKDAY}](?:[ ,·]*[{_WEEKDAY}]){{1,4}}(?![가-힣])", _joined_weekdays),  # 금일은 오늘이다
     (r"周([一二三四五六])([二三四五六日天])(?![月号日点])", r"周\1周\2"),
     (r"([一二三四五六七八九十]{1,3})(?=[月号日])", _zh_number),
     # 줄여 쓴 말
@@ -94,6 +98,8 @@ _SPELLINGS: tuple[tuple[re.Pattern, str | Callable[[re.Match], str]], ...] = tup
     (r"즘심|졈심|점[씸싱신](?=$|[\s에은뭐메식])", "점심"), (r"저[녘넉녂]|져녁", "저녁"), (r"식딘|식담(?=표)", "식단"),
     (r"\b(?:im |i am )?new here\b", ""), (r"\br\b", "are"), (r"\bu\b", "you"), (r"\bur\b", "your"), (r"\bwa+t(s?)\b", r"what\1"), (r"\brn\b", "now"),
     (r"\bre?st[aeou]*r[aeou]*n*ts?\b", "restaurant"), (r"\bcaf\b|\bcaf+[aeiou]*t[aeiou]*r+[aeiou]*s?\b", "cafeteria"),
+    (rf"({one_spelling('क्या(?: क्या)?')}) {one_spelling('खा सक(?:ते|ता|ती)(?: हैं?| हूं| हो)?')}(?!\S)", rf"\1 {one_spelling('खाएं')}"), (r"\b(kya(?: kya)?) kha sak[a-z]+(?: (?:hai|hain|hu|hun|hoon|ho|h))?\b", r"\1 khaye"),
+    (rf"(?<!\S){one_spelling('(?:बता|दिखा|भेज)(?: दे)? सक(?:ते|ता|ती)(?: हैं?| हो)?')}(?!\S)", one_spelling("बताओ")), (r"\b(?:bata|dikha|bhej)(?: de)? sak[a-z]+(?: (?:hai|hain|ho|h))?\b", "batao"),
     (r"\bbje\b", "baje"), (r"\btk\b", "tak"), (r"\bkb\b", "kab"), (r"\bkl\b", "kal"), (r"\bnhi\b|\bnahin\b", "nahi"), (r"\bb(?:a)?t(?:a)?[ao]+\b", "batao"),
     (r"一下(?=[这本下上])", " "),  # 「看一下下周的菜单」은 다음 주(下周)이지 다다음 주(下下周)가 아니다
     (r"(?:[这本下]个?)?(?:周|星期|礼拜)几", "哪天"),
@@ -137,7 +143,7 @@ _HI_CAFETERIA = "(?:कैंटीन|कैन्टीन|केंटीन|
 PLACES: tuple[tuple[re.Pattern, tuple[str, ...], Name], ...] = (
     (_OREUM, ("dorm-oreum-1", "dorm-oreum-3"), "hall"),
     (words("푸[름룸]관?(?: [1-4]동)?", rf"p(?:u|oo)r(?:eu|ue|eo|oo|u)m{_HALL}", "蔚蓝馆", "प[ुूू]र[ेिु]?[यउऊ]?[ुू]?म(?: हॉल)?"), ("dorm-pureum",), "hall"),
-    (words("정찬|정식(?!으로|적)(?:당)?", "(?:korean )?set (?:meals?|menu)|jeongchan", "正餐(?=食堂|餐厅|店)|套餐(?=食堂|餐厅|店)|(?<=食堂的)套餐|定食", "सेट मील"),
+    (words("정찬|정식(?!으로|적| (?:개강|개교|등록|오픈|발표|명칭|이름|절차|서류|수업|일정|신청|입학|학기))(?:당)?", "(?:korean )?set (?:meals?|menu)|jeongchan", "正餐(?=食堂|餐厅|店)|套餐(?=食堂|餐厅|店)|(?<=食堂的)套餐|定食", "सेट मील"),
      ("union-set-meal",), "cafeteria"),
     (words("일품(?: 요리)?", "(?:a ?)?la carte|ilpum|one dish", "[单一]品(?=食堂|餐厅|店)", "(?:आ|अ|ए) ?ला कार्ट|आला कार्ट"), ("union-a-la-carte",), "cafeteria"),
     (words("분식[당집점]?", "snack ?(?:bars?|corner|shop)|bunsik(?:dang)?", "小吃店|粉食[店堂]?|分(?:食堂|식당)", "स्नैक (?:बार|कॉर्नर|शॉप)"), ("union-snack-bar",), "cafeteria"),
@@ -155,10 +161,12 @@ DONG = _compile(rf"(?<!\d)([1-4]) ?{_DONG}|(?:\b(?:building|hall)|(?<!\S){one_sp
 BARE_NUMBER = re.compile(rf"^(?:and |{one_spelling('और')} )?([13])$")  # 「and 3?」
 # 묻지 않은 것: 「푸름관 말고 오름관」, 「除了分食堂」, 「not oreum 1」. 날과 끼니에도 쓴다.
 LEFT_OUT_AFTER = words(
-    " (?:(?:식당|식단|메뉴|밥|추천) )*[은는]? (?:말고|빼고|빼면|제외|아니)", "(?:k[aei] |wala )?(?:nahi|chhod ?kar|ke alawa)", "(?:食堂)?(?:除外|以外|之外)",
+    " (?:(?:식당|식단|메뉴|밥|추천) )*(?:만은|만|은|는|을|를)? (?:말고|빼고|빼면|빼 [줘주]|제외|아니)", "(?:k[aei] |wala )?(?:nahi|chhod ?kar|ke alawa)", "(?:食堂)?(?:除外|以外|之外)",
     "(?:(?:कैंटीन|वाला|वाली|का|की|के) )*(?:नहीं|छोड़कर|अलावा)",
 )
 LEFT_OUT_BEFORE = _compile(r"(?:\b(?:not|except|excluding|besides|without|other than|instead of|rather than)(?: (?:for|the|at|in))*|除了|不去|不要|不想吃|不是) ?$")
+# 나란히 말한 것 사이에 오는 말. 「일품이랑 분식 빼고」, 「except pureum and oreum 1」은 둘 다 뺀 것이다.
+BETWEEN = _compile(rf"\s*(?:이랑|랑|하고|와|과|및|\band\b|\bor\b|\baur\b|[和跟与]|{one_spelling('और')})\s*")
 # 앞에서 물은 식당이 아닌 나머지
 OTHER_PLACES = words(
     "(?:다른|딴) (?:식당|데|곳|메뉴|거|건)|나머지|(?:거기|여기) (?=말고|빼고)", "(?:any |the |what |some )*others?(?: (?:one|place|cafeteria|canteen|menu)s?)?|(?:anywhere|what|anything) else",
@@ -187,6 +195,11 @@ def _week_of(match: re.Match) -> int | None:
 def _weekday(names: Sequence[str]) -> _ReadDay:
     """names는 월요일부터 일요일까지. 이름이 둘 이상인 날은 빈칸으로 이어 적는다."""
     return lambda match: (Day("weekday", next(i for i, name in enumerate(names) if match["day"] in name.split()), _week_of(match)),)
+
+
+def _last_weekday(match: re.Match) -> tuple[Day, ...]:
+    """「지난 금요일」: 다음에 오는 금요일의 한 주 앞"""
+    return (Day("weekday", _WEEKDAY.index(match["day"]), later=-7),)
 
 
 def _weeks(kind: Literal["weekend", "week"]) -> _ReadDay:
@@ -245,7 +258,11 @@ _HI_DAYS = tuple(one_spelling(each) for each in (
 ))
 _HI_MONTHS = one_spelling("जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सित अक्टूबर नव दिस").split()
 _HI_MONTH = rf"(?P<month>(?:{'|'.join(_HI_MONTHS)})\S*)"
-_KO_WEEK = "(?P<later>다다음 주|다담 주)|(?P<next>다음 주|담 주|차주|내주)|(?P<last>지난 주|저번 주|전주)|(?P<this>이번 주|요번 주|금주)"
+# 「보내주세요」의 내주, 「상담 주세요」의 담 주, 「전주비빔밥」의 전주는 주가 아니다.
+_KO_WEEK = (
+    "(?P<later>다다음 주|다담 주)|(?P<next>다음 주|(?<![가-힣])(?:담 주|차주|내주(?![세시실신고면는])))|"
+    "(?P<last>지난 주|저번 주|(?<![가-힣])전주(?! (?:식|비빔|콩나물|시(?:내|에)|역|한옥)))|(?P<this>이번 주|요번 주|(?<![가-힣])금주)"
+)
 _ZH_WEEK = "(?:(?P<later>下下个?)|(?P<next>下个?)|(?P<last>上个?)|(?P<this>[这本]个?))"
 _HI_WEEK = "(?:(?P<this>इस|is|iss)|(?P<next>अगले|अगला|agle|agla)|(?P<last>पिछले|पिछला|pichle)|पूरे|pure|poore) "
 
@@ -257,13 +274,16 @@ DAYS: tuple[tuple[re.Pattern, _ReadDay], ...] = (
         "考试周|考试期间|放?[寒暑]假(?:期间)?|放假(?:期间)?|节假日|假期|春节|中秋节?|除夕|过年|平时",
         "(?:सर्दी की |सर्दियों की |विंटर |गर्मी की |गर्मियों की )?(?:छुट्टियों|छुट्टी|वेकेशन|ब्रेक)(?: के दौरान)?|परीक्षा के (?:दिनों|दौरान|समय)",
     ), _always(SOME_TIME)),
-    # 요일
-    (words(f"(?:{_KO_WEEK}|다음|오는|돌아오는)?(?: 의)? (?P<day>[{_WEEKDAY}])(?:요일|욜)"), _weekday(tuple(_WEEKDAY))),
-    (words(en=rf"(?:(?:(?P<this>this)(?: coming)?|(?P<next>next|agle|agla)|(?P<last>last|pichle)|coming|every) )?(?P<day>{_names(_EN_DAYS)})"), _weekday(_EN_DAYS)),
+    # 요일. 「이번 금요일」은 오늘부터 세어 처음 오는 금요일이고 「다음 금요일」은 다음 주 금요일이다.
+    (words(f"(?:지난|저번) (?P<day>[{_WEEKDAY}])(?:요일|욜)"), _last_weekday),
+    (words(f"(?P<next>다음|(?<![가-힣])담) (?P<day>[{_WEEKDAY}])(?:요일|욜)"), _weekday(tuple(_WEEKDAY))),
+    (words(f"(?:{_KO_WEEK}|이번|요번|오는|돌아오는)?(?: 의)? (?P<day>[{_WEEKDAY}])(?:요일|욜)"), _weekday(tuple(_WEEKDAY))),
+    (words(en=rf"(?:(?:(?P<next>next|agle|agla)|(?P<last>last|pichle)|this(?: coming)?|coming|every) )?(?P<day>{_names(_EN_DAYS)})"), _weekday(_EN_DAYS)),
     (re.compile(rf"{_ZH_WEEK}?(?:周|星期|礼拜)(?P<day>[一二三四五六日天1-6])"), _weekday(("一 1", "二 2", "三 3", "四 4", "五 5", "六 6", "日 天"))),
-    (_hindi(f"(?:{_HI_WEEK})?(?P<day>{_names(_HI_DAYS)})"), _weekday(_HI_DAYS)),
+    (_hindi(f"(?:{_HI_WEEK.replace('(?P<this>', '(?:')})?(?P<day>{_names(_HI_DAYS)})"), _weekday(_HI_DAYS)),
     # 주말과 한 주
-    (words(f"(?:{_KO_WEEK}|이번|다음)? 주말"), _weeks("weekend")),
+    (words("(?:(?P<next>다음|(?<![가-힣])담)|(?P<last>지난|저번)) 주말"), _weeks("weekend")),
+    (words(f"(?:{_KO_WEEK}|이번)? 주말"), _weeks("weekend")),
     (words(en="(?:(?P<next>next)|(?P<last>last)|this|the)? ?weekends?"), _weeks("weekend")),
     (re.compile(f"{_ZH_WEEK}?周末"), _weeks("weekend")),
     (_hindi(f"(?:{_HI_WEEK})?(?:सप्ताहांत|वीकेंड|weekend)"), _weeks("weekend")),
@@ -280,7 +300,9 @@ DAYS: tuple[tuple[re.Pattern, _ReadDay], ...] = (
     (re.compile("(?:未来|接下来|这)(?P<days>[2-7两二三几])天"), _coming_days),
     (_hindi("(?:अगले|agle) (?P<days>[1-9]|दो|तीन|do|teen) (?:दिन|din)"), _coming_days),
     (words("(?P<days>[1-9](?= ?일)|이틀|사흘)(?: 일)? (?:뒤|후)"), _days_later),
-    (words(en="in (?P<days>[1-9]|two|three|a) days?"), _days_later),
+    (words(en="(?:in|after) (?P<days>[1-9]|two|three|a) days?"), _days_later),
+    (words(en="(?P<days>[1-9]|two|three|a) days? (?:from (?:now|today)|later)"), _days_later),
+    (_hindi("(?P<days>[1-9]|दो|तीन|do|teen) (?:दिन|din) (?:(?:के|ke) )?(?:बाद|baa?d)"), _days_later),
     (re.compile("(?P<days>[1-7两二三])天(?:以?后|之后)"), _days_later),
     (words("글피", zh="大后天"), _always(Day("offset", 3))),
     (words("(?:내일|낼) 모레|모레", "(?:the )?day after tomorrow|parson?", "后天", "परसों"), _always(Day("offset", 2))),
@@ -289,7 +311,7 @@ DAYS: tuple[tuple[re.Pattern, _ReadDay], ...] = (
     (words("엊그제|그저께|그제", "(?:the )?day before yesterday", "前天"), _always(Day("offset", -2))),
     # 힌디어 कल은 내일이기도 하고 어제이기도 하다. 「था(이었다)」가 함께 있을 때만 어제로 읽는다.
     (words("어제|어저께", "yesterdays?|beete kal|kal(?=.* (?:tha|thi))", "昨[天日]", r"बीते कल|कल(?=.* (?:था|थी|थे)(?!\S))"), _always(Day("offset", -1))),
-    (words("내일|(?<![가-힣])낼|명일", "tomorrow|kal", "明[天日]", "कल"), _always(Day("offset", 1))),
+    (words("내일|(?<![가-힣])낼|명일|익일", "tomorrow|kal", "明[天日]", "कल"), _always(Day("offset", 1))),
     (words("오늘|금일", "today|aa?j", "今[天日]|当天", "आज"), _always(Day("offset", 0))),
     # 날짜가 정해진 날
     (words("크리스마스 이브", "(?:christmas|xmas) eve", "平安夜|圣诞前夜"), _always(Day("date", 24, month=12))),
@@ -305,7 +327,7 @@ DAYS: tuple[tuple[re.Pattern, _ReadDay], ...] = (
     # 날짜
     (words(r"(?P<month>\d{1,2})월 (?P<date>\d{1,2})일?"), _date()),
     (re.compile(r"(?P<month>\d{1,2})月 ?(?P<date>\d{1,2})[日号]?"), _date()),
-    (re.compile(r"(?<![\d/.-])(?P<month>\d{1,2})[/.-](?P<date>\d{1,2})(?![\d/.-])"), _date()),
+    (re.compile(r"(?<![\d/.-])(?P<month>\d{1,2})[/.-](?P<date>\d{1,2})(?![\d/.-]| ?(?:교시|층|호|학년|학기|차시|명(?![절일])|인분|개(?!교)|곳|군데|가지|분(?!식)|시간|번|节|楼|层|个|人|次|people|classes|periods?|hours?))"), _date()),
     (words(en=rf"{_EN_MONTH} (?P<date>\d{{1,2}})(?:st|nd|rd|th)?"), _date(_EN_MONTHS)),
     (words(en=rf"(?P<date>\d{{1,2}})(?:st|nd|rd|th)? (?:of )?{_EN_MONTH}"), _date(_EN_MONTHS)),
     (words(en=r"(?:the )?(?P<date>\d{1,2})(?:st|nd|rd|th)(?! floor)"), _date()),
@@ -351,12 +373,12 @@ SIGNS: dict[Sign, re.Pattern] = {
     ),
     # 학교 밖 식당을 부르는 말이기도 하다. 학교나 「메뉴」 이야기가 함께 있을 때만 학교 식당으로 본다.
     "restaurant": words(en="restaurants?", zh="餐厅", hi="रेस्टोरेंट|रेस्टोरंट|रेस्तरां"),
-    "campus": words("학교|교내|구내|캠퍼스|금오공(?:과 ?)?대|금공", "campus|school|university|uni|college|kumoh|kit", "学校|校内|校园|校区|金乌工大|金乌", "कैंपस|स्कूल|यूनिवर्सिटी|विश्वविद्यालय|कॉलेज|कुमोह"),
+    "campus": words("학교|교내|구내|(?:메인 )?캠퍼스|금오공(?:과 ?)?대|금공", "campus|school|university|uni|college|kumoh|kit", "学校|校内|校园|校区|金乌工大|金乌", "कैंपस|स्कूल|यूनिवर्सिटी|विश्वविद्यालय|कॉलेज|कुमोह"),
     "menu_table": words("식단표?|급식표|차림표", zh="伙食表"),
     "menu": words("메뉴판?|매뉴|라인업", "menus?|menue|(?:food|meal) (?:list|schedule)|khane ki list", "菜单|菜谱|食谱|餐单", "मेन्यू|मेनू|मीनू|मेन्यु|खाने की लिस्ट"),
     # 음식을 묻는 말. 시간이나 위치를 함께 물었어도 이 말이 있으면 식단으로 답한다.
     "served": words(
-        "(?:뭐|뭘|머|모|뭔|뭐가|무슨 ?(?:메뉴|밥|음식|반찬|요리|국)) ?(?:나[오와옴온왔올]|먹|줘|줌|주|팔|파)|맛있는|먹을 (?:거리|만한 (?:거|것|게|메뉴)?|[거것게])",
+        "(?:뭐|뭘|머|모|뭔|뭐가|무슨 ?(?:메뉴|밥|음식|반찬|요리|국)) ?(?:나[오와옴온왔올]|먹|줘|줌|준|주(?![의변차제])|팔|파(?![일악]))|맛있는|먹을 (?:거리|만한 (?:거|것|게|메뉴)?|[거것게])",
         r"whats? (?:is |are |will be |was )?(?:for|cooking|cooked|served|being)|what (?:food|(?:do|does|did|will|are|is) .{0,40}?\b(?:serv\w+|sell|cook(?:ing|ed)?)|(?:can|should|to|do) (?:i |we )?(?:eat|get|have|order)|(?:do|does|did|will) [^|]{0,12}\|[| ]*(?:\w+ ){0,2}(?:have|offer))|"
         r"kya (?:(?:bana?|bna|mileg\w+|pak\w+) ?(?:raha|hai|he|h)?|khau|khaye|khana)",
         r"(?:吃|供应|提供|卖|有|做)(?:点|些|了)?(?:什么|啥|哪些)(?!时候|时间|地方|\|)|(?:什么|啥)好?[菜饭吃]", r"क्या(?: क्या)? (?:बना|बनेगा|मिलेग\S*|मिल रह\S*|पका|परोस\S*|सर्व|खा\S*|खिला\S*)|खाने (?:में|को) क्या",
@@ -367,13 +389,13 @@ SIGNS: dict[Sign, re.Pattern] = {
     ),
     # 식당이 여닫는지
     "open": words(
-        "문 (?:여|열|닫|연)|여[나는냐니]|열[어었려리]|닫|쉬[어는나]|쉴|휴무일?|휴업|(?<!공)휴일|운영|영업|브레이크 타임",
+        "문 (?:여|열|닫[히혔]?|연)|오픈(?! ?(?:채팅|소스|랩|북|강의))|여[나는냐니]|열[어었려리]|닫[히혔]?|쉬[어는나]|쉴|휴무일?|휴업|(?<!공)휴일|운영|영업|브레이크 타임",
         r"open(?:s|ed|ing|ings)?|clos(?:e|es|ed|ing)|stop(?:s|ped)?|run(?:s|ning)?|operat(?:e|es|ing|ion)|business|working(?= (?:hours|days))|khul\w*(?: r[ae]h\w+)?|chalu(?: r[ae]h\w+)?|band",
         "开不开|开没开|还开|开门|开放|开[着吗到了没]|开(?=$|[呀啊 ])|关门|关[着了吗没]|营业|休息|下班",
         r"खुल\S*(?: रह\S+)?|बंद(?: रह\S+)?|चालू(?: रह\S+)?|ओपन(?:िंग)?|क्लोज़|चल(?:ती|ता|ते|ेगी|ेगा)",
     ),
     "when": words(
-        "몇시|언제|시간(?!표)|시작|끝(?!나고|나면|내고)|마감|라스트 오더", r"time ?table|(?:what |service |serving )*(?:hours?|times?|timings?)|when|start(?:s|ing)?|ends?|how (?:late|long)|last order|over|kab|(?:kitne )?baje",
+        "몇시|언제|시간(?!표)|시작|끝(?!나고|나면|내고)|마감|라스트 오더|마지막 주문", r"time ?table|(?:what |service |serving )*(?:hours?|times?|timings?)|when|start(?:s|ing)?|ends?|how (?:late|long)|last order|over|kab|(?:kitne )?baje",
         "几点|(?:什么)?时间|什么时候|啥时候|何时|结束|开始|最晚|来得及|赶得上", r"कब|कितने बजे|समय|टाइम(?:िंग)?(?: टेबल)?|घंटे|बजे|शुरू|खत्म",
     ),
     "where": words(
@@ -381,7 +403,7 @@ SIGNS: dict[Sign, re.Pattern] = {
         r"where(?:s|re)?(?! to (?:have|get|grab|go))|locat(?:ed|ion|ions)|address|map|floor|how (?:do|can|to)(?: i| we)? (?:get|go|find|reach)(?= (?:to )?(?:the|there|any|\|))|(?:which|what|kis|kaun ?si|same|ek hi) (?:building|floor)|"
         r"how (?:many|far)|(?:any|some)where(?= to eat| \||$)|places?(?= to eat)|list of|(?:nearest|closest)|sabse (?:paas|nazdeek)|kahan?(?! ja)|kidhar|ra+sta|kaise ja\w+|kha(?= h(?:ai)?$)|kitni(?= \|)",
         r"(?:(?<!现)在)?哪(?:里|儿|些?地方)|(?<!现)在哪|位置|地址|几楼|几层|哪层|几号楼|几栋|哪栋|哪个楼|什么地方|什么位置|同一?个?地方|最近的(?=\|)|怎么[去走]|几个食堂",
-        r"कहां?(?! जाना)|किधर|सबसे (?:पास|नज़दीक)|लोकेशन|फ्लोर|मंज़िल|(?:किस|कौन सी|एक ही) बिल्डिंग|रास्ता|कैसे (?:जाऊं|जाएं|जाए|जाना|पहुंच\S*)|जाऊं|लिस्ट|कितनी(?= \|)",
+        r"कहां?(?! जाना)|किधर|सबसे (?:पास|नज़दीक)|लोकेशन|फ्लोर|मंज़िल|(?:किस|कौन सी|एक ही) बिल्डिंग|रास्ता|कैसे (?:जाऊं|जाएं|जाए|जाना|पहुंच\S*)|जाऊं|(?<=का )पता(?! (?:है|नहीं|चल))|लिस्ट|कितनी(?= \|)",
     ),
     "dish": words(
         "국물|[가-힣]{0,3}(?:찌개|볶이|볶음밥|비빔밥|덮밥|국밥|김밥|초밥|전골|튀김|[까가]스|카츠|커틀[릿렛]|스테이크|불고기|국수|냉면|짬뽕|우동|파스타|스파게티|샐러드|샌드위치|버거|탕수육|제육|"
@@ -398,7 +420,7 @@ SIGNS: dict[Sign, re.Pattern] = {
         "वेज|वेजिटेरियन|नॉन ?वेज|शाकाहारी|मांसाहारी|हलाल|बिबिमबाप|बुलगोगी|टोंकात्सु",
     ),
     "food": words(
-        "밥|식사|음식|반찬|메인|특식|디저트|후식|(?<![가-힣])국(?![가-힣])|(?:삼시 )?세끼", "foods?|meals?|dish(?:es)?|khaa?n[ae]", "开饭|三餐|早中晚|[饭餐]|菜[品式色]?|能?吃的|主食|伙食",
+        "밥|식사|음식|반찬|메인(?! (?:건물|정문|화면|페이지|도서관|게이트|사이트|홀|무대|행사))|특식|디저트|후식|(?<![가-힣])국(?![가-힣])|(?:삼시 )?세끼", "foods?|meals?|dish(?:es)?|khaa?n[ae]", "开饭|三餐|早中晚|[饭餐]|菜[品式色]?|能?吃的|主食|伙食",
         "खाना|खाने|भोजन|व्यंजन|डिश",
     ),
     # 음식을 내놓는다는 말. 다른 것을 주고받는 말이기도 하다(「뭐 나와?」, 「क्या मिलता है?」).
@@ -422,6 +444,14 @@ SIGNS: dict[Sign, re.Pattern] = {
 # 식당을 물은 뒤의 「뭐 있어?」, 「what do they have?」는 음식을 묻는 말이다.
 THERE_IS = words("있", "have|has|got|there")
 # 음식과 함께 시간도 물었는지. 「돈까스 언제 나와?」의 언제는 날을 묻는 말이라 여기 없다.
+# 끼니를 때로 쓴 말. 「저녁까지 가능해?」, 「점심에도 해?」는 밥이 아니라 하루의 어느 때를 말한다.
+MEAL_AS_TIME = words(
+    "(?:아침|점심|저녁|조식|중식|석식) (?:때|(?:시간|먹기|먹고|먹은)? (?:에|까지|부터|전|후|이후|이전|쯤|즈음|지나))", "(?:at|by|before|after|until|till|til|during|around|over|than) (?:breakfast|lunch|dinner|supper)|(?:lunch|dinner|breakfast) (?:ke|se|tak|me|mein)",
+    "[早午晚中][餐饭](?:时|前|后|之|的时候)|(?:到|在)[早午晚中][餐饭]", "(?:नाश्ते|लंच|डिनर) (?:तक|से|के|में)",
+)
+# 건물 이름과 함께 있으면 끼니가 아니라 때로 읽는 말. 「기숙사 저녁 몇 시에 닫아?」는 통금을, 「close for lunch」는 점심시간에 비우는지를 물었다.
+MEAL_OR_TIME = words("저녁(?! (?:밥|식사)).* 닫|아침(?! (?:밥|식사)).* (?:열|여)", r"clos\w* for")
+MEAL_AS_FOOD = _compile("(?:아침|점심|저녁) ?(?:밥|식사)")
 HOURS = words("몇시|까지|시간", "what time|hours?|timings?|until when|how late|kitne baje|kab tak", "几点|时间", "कितने बजे|टाइम(?:िंग)?|समय|कब तक")
 # 음식은 짧게 말하고 시간을 잇달아 물은 글(「저녁 뭐고 몇 시까지 해?」)
 FOOD_AND_HOURS = words(
@@ -431,7 +461,7 @@ FOOD_AND_HOURS = words(
 # 「분식당 지금 하나요?」, 「일요일에도 학식 해?」: 여는지를 묻는 말. 「뭐 해?」는 아니다.
 RUNS = re.compile("(?<![가-힣])(?:하나요?|하냐|하니|하는지요?|해요?|합니까|한가요?|함)$")
 # 「푸름관 이번 주 거 보여줘」: 식당 이름과 날만 말하고 보여 달라고 한 글
-SHOW = words("보여|알려", r"show|tell|give|dikha\w*|batao", "给我|发|看", r"दिखा\S*|बता\S*")
+SHOW = words("보여|알려|안내|보내", r"show|tell|give|dikha\w*|batao", "给我|发|看", r"दिखा\S*|बता\S*")
 # 식단이나 식당 이야기를 하고 있다고 볼 수 있는 말
 ANCHORS: frozenset[Sign] = frozenset({"cafeteria", "menu_table", "menu", "served", "dish", "food"})
 # 학교 밖에서도 찾는 것. 「चावल कहां मिलेगा?」는 식단을 묻는 말이 아니다.
@@ -440,7 +470,7 @@ SOUGHT_ANYWHERE = words(
     "फल|सब्ज़ी|चावल|अंडा|अंडे|चिकन|मांस|हलाल",
 )
 # 식단을 「어디서 보는지」 물으면 자리가 아니라 식단이 답이다.
-SEE_WHERE = words("어디 (?:에?서|가면) (?:봐|볼|보|확인)", "where (?:can|do|to) (?:i |we )?(?:see|find|check|view|look)", "(?:在?哪(?:里|儿)?|怎么)(?:可以|能)?(?:看|查)", "कहां (?:देखूं|देखें|दिखेगा)")
+SEE_WHERE = words("어디 (?:에?서|가면) (?:봐|볼|보|확인)", r"where (?:can|do|to) (?:i |we )?(?:see|check|view|look|find(?=.*\bmenu))", "(?:在?哪(?:里|儿)?|怎么)(?:可以|能)?(?:看|查)", "कहां (?:देखूं|देखें|दिखेगा)")
 
 
 # ---------------------------------------------------------------------------
@@ -449,9 +479,9 @@ SEE_WHERE = words("어디 (?:에?서|가면) (?:봐|볼|보|확인)", "where (?:
 
 NEVER = words(
     # 해도 되는지, 이미 먹었다는 말, 음식에서 나온 것
-    "[어아해가와봐써]도 (?:돼|되|될|됨|괜찮)|먹었|먹은|먹고(?! ?싶)|먹으면|먹다|안 먹|못 먹|먹지 (?:말|마)|어떻게 먹|더 (?:줘|주|받)|안 (?:보|떠)|학식 데이|식단 (?:을|좀)? (?:짜|관리)|대여|아니어도|아니라도|벌레|이물질|머리카락|좋은 (?:아침|저녁)|운영하는 (?:데|곳|회사)|대학로",
+    "[어아해가와봐써여려져켜겨셔쳐]도 (?:돼|되|될|됨|괜찮)|먹었|먹은|먹고(?! ?싶)|먹으면|먹다|안 먹|못 먹|먹지 (?:말|마)|어떻게 먹|더 (?:줘|주|받)|안 (?:보|떠)|학식 데이|식단 (?:을|좀)? (?:짜|관리)|대여|아니어도|아니라도|벌레|이물질|머리카락|좋은 (?:아침|저녁)|운영하는 (?:데|곳|회사)|대학로",
     r"(?:have|has|need|want) to (?!see|know|check|eat|grab|have|get|find|order|buy|try|go)|do i (?:have|need) to|must|i (?:sell|serve|suggest)|(?:did|have) (?:you|u)|(?:do|are) (?:you|u) (?:eat|like|want|have (?:lunch|dinner|breakfast)$)|about (?:you|u)|"
-    r"(?:where|who) (?:are|r) (?:you|u)|you do|(?:do|should|can) i do|to do|how do (?:i|you|we) (?:eat|use)|how (?:do|can|to)(?: i| you| we)? (?:open|cook|make)|a mess|good (?:morning|evening|night|afternoon)|"
+    r"(?:where|who) (?:are|r) (?:you|u)|you do|(?:do|should|can) i do|to do|how do (?:i|you|we) (?:eat|use)|how (?:do|can|to)(?: i| you| we)? (?:open|cook|make)|(?:can|could|may) (?:i|we) cook|order .*\bto (?:the |my |our )?(?:dorm\w*|hostel|rooms?)|a mess|good (?:morning|evening|night|afternoon)|"
     r"see (?:you|u|ya)|lunch kitne|kitn[aei] (?:ka|ki|ke|me|time)|(?:how|it) was|was (?:so |really |very )?(?:good|nice|tasty|delicious)|milte hai|nahi mil\w+|this menu(?! (?:for|at))|menu (?:for|do)$|"
     r"with(?:out)? (?:meals?|food|the (?:mess|cafeteria|canteen))|mess ke bina|(?<!winter )(?<!summer )(?<!spring )(?<!semester )break(?! ?fast)|(?:near|outside|off|around) (?:the )?(?:campus|school|university)|(?:thanks?|thank you) for|"
     r"(?:accha|acha) (?:nahi|tha)|(?:enough|have|any|get) time|how many meals|meals? (?:a|per) day|where .* from$|(?:my|a|the) order",
@@ -463,17 +493,17 @@ OTHER_BUSINESS = words(
     "환불|결제|카드|페이(?!지)|현금|계좌|식권|쿠폰|가격|얼마|비싸|비싼|저렴|비용|요금|식비|급식비|할인|무료|공짜|천 원|신청|접수|등록|취소|변경|바꾸|바꿀|연장|면제|의무|규정|규칙|허용|허가|금지|"
     "알바|근로|채용|일자리|봉사|업체|담당|부서|문의|건의|불만|민원|신고|의견|평가|설문|만족도|누구|누가|누굴|외부|부모|손님|졸업생|휴학생|(?:같이|함께) 먹|혼밥|친구[랑도]|만[나날]|사람 (?:많|적)|(?<![가-힣])왜|이유|"
     "분실|잃어|두고 [왔온]|놓고 [왔온]|주[웠운]|맡[겨기]|지갑|우산|가방|노트북|핸드폰|충전|학생증|화장실|세탁|헬스장|정수기|자판기|편의점|매점|카페(?!테리아)|테이블|좌석|자리 [있없잡]|(?<![가-힣])줄 (?:이|서|길)|대기|혼잡|붐비|콘센트|와이파이|전자레인지|주차|식판|식기|반납|"
-    "배달|시켜|포장|테이크|도시락|가져|반입|보관|공사|리모델링|개선|생겼|올라|업데이트|틀[렸린]|잘못|오류|버그|원산지|국산|재료|칼로리|영양|위생|식중독|배탈|병원|(?<![진가])짜(?![장파])|싱거|맛 없|"
-    "(?<![가-힣])별로|최악|이딴|청소|점검|통금|외박|벌점|점호|회의|모임|회식|약속|행사|이벤트|프로그램|참가|참여|대회|박람회|설명회|간담회|특강|세미나|부스|축제|공연|파티|엠티|예비군|견학|동아리|옆|도서관|열람실|체육관|보건[소실]|은행|우체국|버스|정류장|학과|교수|수강|학점|성적|졸업|휴학|복학|"
+    "배달|시켜|포장|테이크|도시락|가져|반입|보관|공사|리모델링|개선|생겼|올라(?![왔온와오])|틀[렸린]|잘못|오류|버그|원산지|국산|재료|칼로리|영양|위생|머리카락|벌레|이물질|곰팡이|식중독|배탈|병원|(?<![진가])짜(?![장파])|싱거|맛 없|"
+    "(?<![가-힣])별로|최악|이딴|청소|점검|통금|외박|벌점|점호|회의|모임|회식|약속|행사|이벤트|프로그램|참가|참여|대회|박람회|설명회|간담회|특강|세미나|부스|축제|공연|파티|엠티|예비군|견학|동아리|옆|입사|입실|퇴사|퇴실|도서관|열람실|체육관|보건[소실]|은행|우체국|택배|버스|정류장|학과|교수|수강|학점|성적|졸업|휴학|복학|"
     "장학|등록금|증명서|상담|공지|셔틀|날씨|다이어트|레시피",
     r"why|cancel\w*|refund\w*|pay\w*|paid|pric\w+|costs?|cheap\w*|expensive|fees?|won|cash|cards?|id|vouchers?|coupons?|tickets?|discounts?|free (?:meals?|food|breakfast|lunch|dinner)|for free|deliver\w*|"
     r"reserv\w*|jobs?|hir(?:e|ing)|part time|volunteer\w*|complain\w*|report|feedback|survey|bad|terrible|awful|worst|disgusting|hate|sucks?|crowded|lines?|queues?|seats?|tables?|study\w*|wifi|toilets?|"
     r"\w+rooms?|atm|vending|microwave|fridge|cookers?|kitchen|parents?|family|visitors?|guests?|outsiders?|public|(?<!getting )(?<!get )(?<!got )lost|left my|forgot|wallet|umbrella|bag|laptop|charge|mobile|purse|phone|numbers?|email|contact|who|whose|upload\w*|updat\w*|wrong|errors?|programs?|programmes?|performances?|attend|participat\w*|take part|kar?yakram|"
     r"broken|calories?|nutrition\w*|certif\w*|allowed|permission|rules?|polic(?:y|ies)|mandatory|required?|exempt\w*|wear|part(?:y|ies)|meetings|events?|festival|concert|seminars?|lectures?|workshops?|clubs?|talk|fair|box|bring|take ?out|tray|hair|sick|poison\w*|"
-    r"bugs?|clean\w*|library|gym|office|clinic|doctor|medicine|laundry|next to|beside|opposite|across|appl(?:y|ying|ication)|deadline|meal plans?|professors?|credits?|gpa|grades?|scholarships?|tuition|on leave|absence|graduat\w*|enrol\w*|regist\w*|(?<!main )cours\w*|visa|insurance|shuttle|bus|weather|recipes?|"
+    r"bugs?|clean\w*|library|gym|office|clinic|doctor|medicine|laundry|next to|beside|opposite|across|curfew|meeting rooms?|parcels?|packages?|appl(?:y|ying|ication)|deadline|meal plans?|professors?|credits?|gpa|grades?|scholarships?|tuition|on leave|absence|graduat\w*|enrol\w*|regist\w*|(?<!main )cours\w*|visa|insurance|shuttle|bus|weather|recipes?|"
     r"kyu\w*|kyon|pais[ea]|rate|me?he?ng[ai]|sast[ai]|bill|kaam|naukri|shikayat|bakwas|bekar|kharab|gand[ai]|baal|keeda|bimar|bheed|padhai|ijazat|[jz]aruri|bahar|mehman|bhu?oo?l\w*|kho gaya|chori|saamne|bagal|upar|neeche|duk[a]+n|dawai|badal\w*|(?!mil )\w+ sak(?:t[aei]|e)",
-    "为什么|为啥|怎么[算办弄]|退|取消|付|刷卡|饭卡|充值|钱|价格|贵|便宜|费|优惠|券|点餐机|订餐|预[订定约]|外卖|打包|活动|演出|节目|晚会|比赛|参加|带[回走]|自己[带做]|兼职|招[聘人]|打工|志愿|投诉|反映|反馈|意见|满意度|调查|咸|难吃|没熟|"
-    "新鲜|不舒服|拉肚子|虫|头发|丢|捡|落在|钱包|书包|雨伞|手机|电脑|充电|旁边|对面|超市|便利店|商店|快递|医[院务生]|洗衣|社团|讲座|洗手间|厕所|空调|座位|排队|人[多少]|拥挤|父母|家长|家人|校外|外[人校]|更新|打不开|按不了|错|翻译|中文版|规定|必须|允许|禁止|煮|锅|冰箱|微波炉|活动|集合|开会|会议|"
+    "为什么|为啥|怎么[算办弄]|退|取消|付|刷卡|饭卡|充值|钱|价格|贵|便宜|费|优惠|券|点餐机|订餐|预[订定约]|外卖|打包|申请|报名|门禁|活动|演出|节目|晚会|比赛|参加|带[回走]|自己[带做]|兼职|招[聘人]|打工|志愿|投诉|反映|反馈|意见|满意度|调查|咸|难吃|没熟|"
+    "新鲜|不舒服|拉肚子|虫|头发|丢|捡|落在|钱包|书包|雨伞|手机|电脑|充电|旁边|对面|超市|便利店|商店|快递|医[院务生]|洗衣|社团|讲座|洗手间|厕所|空调|座位|排队|人[多少]|拥挤|父母|家长|家人|校外|外[人校]|打不开|按不了|错|翻译|中文版|规定|必须|允许|禁止|煮|锅|冰箱|微波炉|活动|集合|开会|会议|"
     "课程|选课|学分|成绩|毕业|休学|奖学金|学费|教授|导师|图书馆|办公室|谁|电话|邮箱|联系|负责|卫生|热量|营养|减肥|食谱|穿|聚餐",
     r"क्यों|पैस[ेा]|रेट|कीमत|दाम|महंग[ाी]|सस्त[ाी]|फीस|बिल|रिफंड|कैंसिल|कार्ड|कैश|पेमेंट|कूपन|फ्री|मुफ्त|जॉब|काम|नौकरी|शिकायत|फीडबैक|सुझाव|बकवास|बेकार|खराब|गंद[ाी]|बाल|कीड़ा|बीमार|भीड़|सीट|लाइन|वॉशरूम|"
     r"टॉयलेट|बाथरूम|एसी|प्रिंटर|पढ़ाई|परमिशन|अनुमति|इजाज़त|नियम|बदल\S*|अपडेट|नोटिस|टेंडर|पंजीयन|रजिस्ट्रेशन|आवेदन|अप्लाई|कंपल्सरी|अनिवार्य|ज़रूरी|पैक|टेकआउट|डिलीवरी|मेहमान|भूल|चोरी|छाता|बैग|फोन|मोबाइल|लैपटॉप|सामने|बगल|ऊपर|नीचे|दुकान|डॉक्टर|दवाई|क्लिनिक|क्लब|सेमिनार|लेक्चर|पार्टी|मैच|प्रोफेसर|"
@@ -504,12 +534,24 @@ APP_MENU = words("메인 메뉴로|메뉴 (?:버튼|창|화면)", "(?:main|side|
 # 있는지만 묻는 글(「is there ramen in the dorm」). 날을 말하지 않았으면 매점이나 규칙을 물은 것일 수 있다.
 YES_OR_NO = _compile(r"^(?:is|are|do|does|did|can|has|have)\b")
 
+def _with_final(final: int) -> str:
+    """받침이 같은 글자 모두. 4는 ㄴ(「추운데」, 「바쁜데」), 20은 ㅆ이다."""
+    return "".join(map(chr, range(0xAC00 + final, 0xD7A4, 28)))
+
+
+_WAS = re.sub("[있겠]", "", _with_final(20))  # 지난 일을 말하는 글자(먹었, 갔, 했)
 # 같은 글에 붙은 사정(「시험 끝나고 배고픈데 …」, 「i have class until 6, …」). 물음도 부탁도 아닌 글만 사정으로 본다.
-CLAUSE = re.compile(r"[.!?;,।。！？；，\n…]+(?!\d)|(?<=[인는은한픈건던]데)\s|(?<=니까)\s|(?<=끝나고)\s|(?<=라서)\s|(?<=[아어해]서)\s|(?<=[一-鿿])\s+(?=[一-鿿])|\s(?:and|but|so)\s(?=(?:i|we)\b)", re.I)
+CLAUSE = re.compile(rf"[.!?;,।。！？；，\n…]+(?!\d)|(?<=[{_with_final(4)}]데)\s|(?<=니까)\s|(?<=끝나고)\s|(?<=[{_WAS}]고)\s|(?<=더니)\s|(?<=라서)\s|(?<=[아어해돼와져려]서)\s|(?<=[一-鿿])\s+(?=[一-鿿])|\s(?:and|but|so)\s(?=(?:i|we)\b)", re.I)
 ASKS = words(
     "뭐|뭘|무슨|무엇|어디|언제|어떻게|어케|왜|누구|누가|몇|얼마|어느|(?:나요|까요|가요|습니까|합니까|인지|는지)$|(?:줘|주세요|줄래|부탁)",
     r"wh(?:at|ats|ere|en|ich|o|y)|how|tell|show|give|help|need|want(?! to (?:take|bring|eat|go|try|have|get))|^(?:is|are|am|do|does|did|can|could|will|would|should|may|has|have)",
     "什么|怎么|哪|谁|几|多少|吗|呢|为什么|告诉|请问|帮|想问|能不能|可以", r"क्या|कब|कहां|कैसे|कौन|क्यों|कितन\S+|बताओ|बताइए|चाहिए|kya|kab|kaha|kahan|kaise|kaun|kyu\w*|kitn\w+|batao|chahiye",
+)
+# 「오늘 점심으로 먹을 거랑, 내일 …」처럼 다음 마디와 나란히 이어지는 끝
+JOINED = words("(?:랑|하고|와|과)$", "and$|aur$", "[和跟]$", "और$")
+# 지난 일이나 거른 끼니를 적은 마디
+PAST = words(
+    f"[{_WAS}]|굶|못 먹|안 먹|거르", r"skipp\w*|missed|ate|had|was|were|did|didnt|yesterday|last", "没|了|昨", r"नहीं|था|थी|थे|खाया|nahi|tha|thi|khaya",
 )
 REMARK = words(
     "(?:데|고|서|니까|다|어|아|해|야|요|음|임|파|ㅠ|ㅜ|ㅋ|ㅎ)$", r"i|im|ive|id|my|we|sorry|thanks|thank|thx|ok|okay|hi|hello|hey|lol|starving|hungry", "我|想|了$|[啊呀吧饿好没]$|谢谢|你好",
@@ -536,6 +578,7 @@ ENDINGS = _known("""
 """)
 # 앞 질문에 이어 「그럼 내일은?」, 「and tomorrow?」처럼 바뀐 것만 말할 때 곁에 오는 말
 LINKS = _known("""
+    거도 것도 거랑 꺼도 ok okay
     그럼 그러면 그리고 그 근데 아니 아 음 오 또 거 꺼 것 건 걸 게 거는 좀 다 말고 빼고 제외 제외하고 알려 알려줘 보여 보여줘 줘 주세요 바꿔서 다시 있어 있나 있냐 있니 있을까 있는 없어 없나 없냐 해 해요 하나 하나요 했어
     요일 날 때 쪽 중 중에 중에서 거기 여기 똑같아 똑같아요 똑같나 똑같나요 똑같은 같아 같아요 같나 같나요
     and or then so how what about bout is are there it that this one ones the a at in on for of to from until till through between only just pls please plz no not i mean meant instead same also too me tell show give can do does they
@@ -548,7 +591,7 @@ LINKS = _known("""
 COMMON = LINKS | _known("""
     그때 그때도 그날 그날은 있을까요 있는거 거야 거예요 거임 건가 건가요 kahi kahin kisi din tab कहीं किसी दिन तब हल्का halka
     그런데 그래서 그냥 와 헐 야 저 저기 혹시 제발 어떻게 어케 어떤지 안 안해 안하 못 더 싹 한번 한눈에 각 각각 제일 가장 젤 데 곳 날짜 수 번 분 사이 하루 종일 매번 두 세 네 여섯 군데 가지 있음 있지 있으면 있습니까 있는데 있던 있더라 있는지
-    없는 없음 없니 없이 없지 하는 하는지 하니 하냐 할 할까 함 하고 하는데 돼 돼요 되나 되나요 되는 되는지 됩니까 됨 주라 주실 줄래 줄 알 알아 알고 아는 알아봐 보고 볼 봐 보는 보면 보자 볼래 가르쳐 말해 찾아 확인 추천 궁금 궁금해 부탁 부탁해
+    없는 없음 없니 없이 없지 하는 하는지 하니 하냐 할 할까 함 하고 하는데 돼 돼요 되나 되나요 되는 되는지 됩니까 됨 주라 주실 줄래 줄 알 알아 알고 아는 알아봐 보고 볼 봐 보는 보면 보자 볼래 가르쳐 말해 보내 안내 올라왔 올라온 올라와 올라오 떴어 떴나 떴는지 떴음 떴니 업데이트 됐어 됐나 됐는지 이용 정상 찾아 확인 맞아 맞나 맞지 맞죠 일일 추천 궁금 궁금해 부탁 부탁해
     문의합니다 문의드립니다 문의드려요 달라 다른지 차이 표 표로 늦었 매주 비교 비교해 정리 정리해 요약 요약해 목록 리스트 구성 싶어 싶은데 싶은 싶습니다 가 가면 가야 가요 가고 가는 이제 요즘 벌써 당장 바로 이따 이따가 여기 거기 어느 이 이런 그런 아이오 아이오야 안녕 안녕하세요
     남은 남 새로운 실시간 최신 해당 내 내가 나 나는 난 제가 저는 우리 저희 대신 포함 포함해서 빨리 간단히 자세히 자세하게 정확히 가능 가능해 가능한 가능한가요 안에 안에서 들어간 들어가는 들어있는 들어있어
     ㅋㅋ ㅋㅋㅋ ㅎㅎ ㅎㅎㅎ ㅠㅠ ㅜㅜ ㄱㄱ
@@ -564,7 +607,7 @@ COMMON = LINKS | _known("""
     sabse paas nazdeek aa aaya gaya gayi bhej bhejna dena dijiye mera mere meri layak kisi bataiye bataye batana jayega jayegi rehta rehti rahe der tab jab lekin dono ya ek suna pata tarikh wapas bas thoda
     请 请问 麻烦 你好 您好 谢谢 帮我 告诉我 能告诉我 让我 我想知道 我想看 想知道 想看 想问 想查 我要 我想 我 你知道 您知道 知道 查询 查看 查一下 查 介绍 介绍一下 列出 列 发 给 看到 比较 对比
     可以 能 能不能 可不可以 是不是 会不会 会有 会 想 去 再 与 只有 那个 这 这个 里面 内 上 个 一 两 二 三 四 五 六 两个 三个 几个 哪 不 不带 不含 带 含 最 最近 附近 大概 一般 一天 全天 整天 完整 详细 具体 分别 各 得 着 今日 肚子
-    出来 出来了 出 店 馆 呐 哦 嘛 么 啦 来 种 份 下次 回 次 选
+    出来 出来了 出 供 更新 店 馆 呐 哦 嘛 么 啦 来 种 份 下次 回 次 选
     了解 听说 特别 的话 一共 总共 同一个 地方 怕 赶不上 来不及 之类 或者 还是 或 又 合适 比较 刚 刚刚 下课 才 那时候 那时 这时候 中间 第一次 值得 值不值得 先 确认 来着 叫 做 特 死 早点 晚点 平常 通常 大家 同学 兄弟 您 用 今 顿 用餐 放
     हूं या वह वो इस उस मुझे मुझको हमें मैं हम आप कृपया प्लीज़ प्लीज ज़रा यार भाई भैया जी ना सा सी सब सभी सारे दोनों तीनों एक साथ कोई कहीं किसी बताएं बताना दीजिए दे दिखाएं दिखा भेजो करो करना करनी चाहिए जानना चाहता चाहती
     हो होता होती होने रहा रही रहे रहेगा रहेगी होगा होगी गया लगी लगा बिना बहुत बड़ी ज़ोर अब सबसे ज़्यादा कौन कौनसा किस किसमें कैसे ऑप्शन विकल्प स्पेशल सेंड खास नमस्ते फिर बाद पहले दिन दिनों पूरा पूरी पूरे ठीक तुलना कंपेयर मिल

@@ -53,6 +53,22 @@ def _is_left_out(text: str, match: re.Match) -> bool:
     return bool(w.LEFT_OUT_BEFORE.search(text[:match.start()]) or w.LEFT_OUT_AFTER.match(text[match.end():].lstrip()))
 
 
+def _left_out(text: str, places: Sequence[tuple[re.Match, tuple[str, ...]]]) -> set[int]:
+    """빼 달라고 한 식당이 적힌 자리들. 「일품이랑 분식 빼고」처럼 나란히 말한 것은 함께 뺀다."""
+    spans = sorted((match.start(), match.end(), ids) for match, ids in places)
+    before = {start for start, _, _ in spans if w.LEFT_OUT_BEFORE.search(text[:start])}
+    after = {start for start, end, _ in spans if w.LEFT_OUT_AFTER.match(text[end:].lstrip())}
+    joined = [(a[0], b[0], text[a[1]:b[0]], a[2]) for a, b in zip(spans, spans[1:])]
+    for first, second, between, _ in joined:
+        if first in before and w.BETWEEN.fullmatch(between):
+            before.add(second)
+    for first, second, between, ids in reversed(joined):
+        # 쉼표만 있던 자리는 빈칸이 되어 있다. 「학식 분식 말고」의 학식처럼 묶음을 말한 것은 뺀 것이 아니다.
+        if second in after and (w.BETWEEN.fullmatch(between) or not between.strip() and len(ids) == 1):
+            after.add(first)
+    return before | after
+
+
 def _take_days(text: str) -> tuple[list[Day], str] | None:
     """날을 말한 차례대로 떼어 낸다. 달력에 없는 날(13월 40일)이 있으면 None."""
     found: list[tuple[re.Match, tuple[Day, ...]]] = []
@@ -132,6 +148,13 @@ class _Reading:
     def asks_hours_too(self) -> bool:
         return not self.is_info and (self.asks_when and w.HOURS.search(self.whole) or w.FOOD_AND_HOURS.search(self.whole)) is not None
 
+    @property
+    def names_only_a_meal(self) -> bool:
+        """「오늘 저녁까지 돼?」, 「점심은?」처럼 끼니 말고는 식당도 음식도 말하지 않은 글인지. 「점심 몇 시까지야?」는 밥의 시간을 물었다."""
+        if w.MEAL_AS_FOOD.search(self.whole) or self.has("when") and self.meal_named and not w.MEAL_AS_TIME.search(self.whole):
+            return False
+        return not (self.said or self.cafeteria or self.has(*w.ANCHORS) or self.has("what", "serve", "eat", "hungry"))
+
     def is_known(self, words: frozenset[str]) -> bool:
         return _is_known(self.rest, words)
 
@@ -145,19 +168,22 @@ def _read(message: str) -> _Reading | None:
     in_season = w.SOME_TIME in days
     if set(days) != {w.SOME_TIME}:
         days = _with_week([day for day in days if day != w.SOME_TIME])  # 「방학인데 내일 학식 뭐야?」
-    said: list[str] = []
-    left_out: list[str] = []
     names: set[w.Name] = set()
+    places: list[tuple[re.Match, tuple[str, ...]]] = []
     for pattern, ids, name in w.PLACES:
         for match in pattern.finditer(rest):
             numbers = [number for number in "13" if number in "".join(filter(None, match.groupdict().values()))]
-            here = tuple(f"dorm-oreum-{number}" for number in numbers) or ids
+            places.append((match, tuple(f"dorm-oreum-{number}" for number in numbers) or ids))
             names.add(name)
-            if _is_left_out(whole, match):
-                left_out += here
-            elif len(here) == 1 or not set(here) & set(said):  # 「학관 분식당」은 분식당 하나다.
-                said += here
         rest = _blank(pattern, rest)
+    not_asked = _left_out(whole, places)
+    said: list[str] = []
+    left_out: list[str] = []
+    for match, here in places:
+        if match.start() in not_asked:
+            left_out += here
+        elif len(here) == 1 or not set(here) & set(said):  # 「학관 분식당」은 분식당 하나다.
+            said += here
     dong = w.DONG.search(rest)
     rest = _blank(w.DONG, rest)
     meals: list[MealTime] = []
@@ -259,8 +285,8 @@ def _stands_alone(r: _Reading) -> bool:
         return True
     if r.has("menu"):
         return r.is_dated or bool(r.said) or r.has("dish") or not (r.has("where") or r.asks_when or w.APP_MENU.search(r.whole))
-    if r.has("open") and "building" in r.names:
-        return False  # 「학생회관 점심에 열어?」는 건물을 물은 것이다.
+    if r.has("open") and "building" in r.names and (not r.meal_named or w.MEAL_AS_TIME.search(r.whole) or w.MEAL_OR_TIME.search(r.whole)):
+        return False  # 「학생회관 점심에 열어?」는 건물을 물은 것이다. 「기숙사 조식 몇 시에 열어?」는 식당을 물었다.
     if r.meal_named:
         return True
     if r.has("dish", "food"):
@@ -308,7 +334,10 @@ def _continues(r: _Reading, before: MenuQuestion) -> bool:
 
 
 def _question(r: _Reading, before: MenuQuestion | None) -> MenuQuestion:
-    """말하지 않은 것은 앞 질문의 것을 쓴다."""
+    """말하지 않은 것은 앞 질문의 것을 쓴다. 다만 혼자서도 뜻이 통하고 날까지 말한 글은 끼니를 물려받지 않는다.
+
+    「오늘 아침 메뉴 뭐야」 다음의 「오늘 학식 뭐야?」는 아침만 물은 것이 아니다. 자리만 물은 글은 날과 끼니를 물려받지 않는다.
+    """
     days, meal = r.days, r.meals[0] if len(r.meals) == 1 else None
     if not days and r.has("dish") and r.has("when", "which_day"):
         days = (w.THIS_WEEK, w.NEXT_WEEK)  # 「돈까스 언제 나와?」
@@ -328,10 +357,11 @@ def _question(r: _Reading, before: MenuQuestion | None) -> MenuQuestion:
         said = (f"dorm-oreum-{dong}",) if dong in "13" and set(before.places) & set(DORM) else DORM
     if not said and w.OTHER_PLACES.search(r.whole):
         said = tuple(each for each in EVERYWHERE if each not in before.places)
+    only_place = r.is_info and r.has("where") and not r.asks_when
     return MenuQuestion(
         places=() if everything else _places(said, r.left_out) or before.places,
-        days=days or before.days,
-        meal=meal if r.meals or everything or whole_day else before.meal,
+        days=days or (() if only_place else before.days),
+        meal=meal if r.meals or everything or whole_day or only_place or days and _stands_alone(r) else before.meal,
         info=r.is_info or before.info and not (r.asks_food or r.has("dish", "food", "what", "serve", "eat", "taste")),
         hours=r.asks_hours_too,
     )
@@ -350,39 +380,102 @@ def _places(said: Sequence[str], left_out: Sequence[str]) -> tuple[str, ...]:
     return tuple(each for each in EVERYWHERE if each in (said or EVERYWHERE) and each not in left_out) or tuple(dict.fromkeys(said))
 
 
-def _next(message: str, before: MenuQuestion | None) -> MenuQuestion | None:
-    """질문 하나를 본다. before는 바로 앞 질문의 결과다."""
+def _next(message: str, before: MenuQuestion | None, turned: bool = False) -> MenuQuestion | None:
+    """질문 하나를 본다. before는 바로 앞 질문의 결과이고, turned는 앞에서 식단이 아닌 일을 물었는지다."""
     reading = _read(message)
-    if reading is not None and (_stands_alone(reading) or before is not None and _continues(reading, before)):
-        return _question(reading, before)
-    return _after_remark(message)
+    if turned and reading is not None and reading.names_only_a_meal:
+        return None  # 「행정실 몇 시까지 해?」 다음의 「점심에도 해?」는 행정실을 물은 것이다.
+    if reading is not None and _is_about_menu(reading, before):
+        return _question(_without_circumstances(message, reading, before), before)
+    return _after_remark(message, before)
 
 
-def _after_remark(message: str) -> MenuQuestion | None:
+def _is_about_menu(r: _Reading, before: MenuQuestion | None) -> bool:
+    return _stands_alone(r) or before is not None and _continues(r, before)
+
+
+def _clauses(message: str) -> list[str]:
+    return [each.strip() for each in w.CLAUSE.split(message + " ") if each and each.strip()]
+
+
+def _asks(clause: str, message: str) -> bool:
+    return w.ASKS.search(w.plain(clause)) is not None or f"{clause}?" in message.replace("？", "?")
+
+
+def _without_circumstances(message: str, whole: _Reading, before: MenuQuestion | None) -> _Reading:
+    """사정에서 말한 날·끼니·식당이 묻는 것에 섞이지 않게 한다. 「매일 돈까스만 먹어서 질렸어, 오늘 학식 뭐야?」는 오늘을 물었다.
+
+    묻는 마디가 말하지 않은 것만 사정에서 가져온다. 「내일 시험인데 아침밥 뭐 나와?」의 내일이 그렇다.
+    지난 일을 적은 마디(「어제 저녁 굶었는데」)에서는 날도 끼니도 가져오지 않는다.
+    """
+    clauses = _clauses(message)
+    telling = [clause for clause in clauses if not _asks(clause, message) and not _is_listed(clause)]
+    asking = [clause for clause in clauses if clause not in telling]
+    if not telling or not any(_asks(clause, message) for clause in asking):
+        return whole
+    asked, told = _read(", ".join(asking)), _read(", ".join(telling))
+    ahead = _read(", ".join(clause for clause in telling if not w.PAST.search(w.plain(clause))))
+    if asked is None or told is None or ahead is None:
+        return whole
+    said, left_out = asked.said, asked.left_out
+    if w.OTHER_PLACES.search(asked.whole):
+        left_out += told.said  # 「학식은 질렸는데 다른 데는 뭐 나와?」
+    elif not left_out and set(told.said) <= set(said or told.said):
+        said = told.said or said  # 「오름관 1동 사는데 기숙사 저녁 뭐야?」는 오름관 1동을 물었다.
+    base = whole
+    if _is_about_menu(asked, before):
+        # 「7시 반에 끝나는데 그때도 식당 열어?」의 시각은 식당의 시간을 묻는다는 표시다.
+        base = asked if asked.has("what") else replace(asked, signs=asked.signs | told.signs & {"clock", "open", "when", "now"})
+    return replace(base, days=asked.days or ahead.days, meals=asked.meals or ahead.meals, said=said, left_out=left_out)
+
+
+def _is_listed(clause: str) -> bool:
+    """「월요일, 화요일 학식 뭐야?」의 월요일처럼 사정이 아니라 묻는 것을 늘어놓은 마디인지."""
+    reading = _read(clause)
+    return reading is not None and (w.JOINED.search(reading.whole) is not None or not reading.has("eat", "taste", "hungry") and reading.is_known(w.LINKS))
+
+
+def _after_remark(message: str, before: MenuQuestion | None) -> MenuQuestion | None:
     """「시험 끝나고 배고픈데 저녁 뭐 나와?」처럼 사정을 함께 적은 글. 식단을 물은 마디가 있고 나머지가 사정뿐일 때만 읽는다."""
-    clauses = [each.strip() for each in w.CLAUSE.split(message + " ") if each and each.strip()]
+    clauses = _clauses(message)
+    elsewhere = w.OTHER_BUSINESS.search(w.plain(message)) is not None  # 식단이 아닌 일을 적었거나, 앞에서 식단을 묻지도 않았는데 모르는 말이 있는지
+    if elsewhere:
+        before = None  # 「식당에 물건 놓고 왔는데 어디로 가?」는 앞의 식단 질문에 이어진 말이 아니다.
     asked: _Reading | None = None
     days: tuple[Day, ...] = ()
     for clause in clauses:
         reading = _read(clause)
-        if reading is not None and _stands_alone(reading):
+        if reading is not None and _is_about_menu(reading, before):
             asked = reading
             continue
         text = w.plain(clause)
-        if w.ASKS.search(text) or f"{clause}?" in message.replace("？", "?") or not w.REMARK.search(text) and w.OTHER_BUSINESS.search(text):
+        if _asks(clause, message) or not w.REMARK.search(text) and w.OTHER_BUSINESS.search(text):
             return None
+        elsewhere = elsewhere or before is None and (reading is None or not reading.is_known(w.COMMON | w.SETTING))
         if reading is not None:
             days = days or reading.days
-    if asked is None or len(clauses) < 2:
-        return None
+    if asked is None or len(clauses) < 2 or elsewhere and asked.names_only_a_meal:
+        return None  # 「등록금 아직 못 냈는데 오늘 저녁까지 가능해?」는 등록금을 물은 것이다.
     # 「내일 시험인데 아침밥 뭐 나와?」의 내일은 아침밥의 날이기도 하다. 지난날은 아니다.
-    coming = tuple(day for day in days if day.number >= 0 and day != w.SOME_TIME)
-    return _question(asked if asked.days else replace(asked, days=coming), None)
+    coming = tuple(day for day in days if day.number >= 0 and day.later >= 0 and day != w.SOME_TIME)
+    return _question(asked if asked.days else replace(asked, days=coming), before)
 
 
 def read_menu_question(message: str, previous: Sequence[str] = ()) -> MenuQuestion | None:
     """식단이나 식당을 묻는 질문이면 무엇을 물었는지를, 아니면 None을 돌려준다. previous는 앞 질문들(오래된 것부터)이다."""
-    found = None
+    found, turned = None, False
     for text in (*previous, message):
-        found = _next(text, found) if len(text) <= MAX_QUESTION_CHARS else None
+        found = _next(text, found, turned) if len(text) <= MAX_QUESTION_CHARS else None
+        turned = found is None and (turned or _turns_away(text))
     return found
+
+
+def _turns_away(message: str) -> bool:
+    """식단이 아닌 일을 물은 글인지. 식단 질문으로 알아보지 못했어도 밥 이야기(「밥 괜찮아?」)이면 아니다."""
+    text = w.plain(message)
+    if w.OTHER_BUSINESS.search(text):
+        return True
+    reading = _read(message)
+    if reading is not None and (reading.cafeteria or reading.has(*w.ANCHORS, "eat", "hungry")):
+        return False
+    return "?" in message or "？" in message or w.ASKS.search(text) is not None

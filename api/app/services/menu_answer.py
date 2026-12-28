@@ -425,17 +425,27 @@ def _where_and_when(desk: _Desk) -> list[Block]:
     else:
         blocks = []
     rest = [each for each in desk.places if each not in timed]
-    # 그날의 시간을 모르는 식당에는 늘 적혀 있는 시간을 알려 준다. 그 끼니가 없는 식당은 여는 곳이 하나도 없을 때만 넣는다.
-    usual = [each for each in rest if "open" in each.states() or each.is_unsure() and not (timed and each.states() == {"blank"})]
+    usual = rest
+    if any("open" in each.states() for each in desk.places):
+        # 그날의 시간을 모르는 식당에만 늘 적혀 있는 시간을 알려 준다. 여는 곳이 하나도 없으면 어디에 있고 언제 여는 곳인지 모두 알려 준다.
+        usual = [each for each in rest if "open" in each.states() or each.is_unsure() and each.states() != {"blank"}]
     return [*blocks, *desk.reasons(rest), *desk.usual_hours(usual), desk.read_at()]
 
 
 def _times(desk: _Desk, asked: AskedPlace) -> str:
-    """물은 날 하루의 자리와 시간. 시간이 적히지 않은 끼니가 있으면 늘 적혀 있는 운영 시간을 함께 적는다."""
-    meals = [meal for meal in asked.by_day[desk.days[0]].meals if not meal.closed]
+    """물은 날 하루의 자리와 시간. 시간이 적히지 않은 끼니가 있으면 늘 적혀 있는 운영 시간을 함께 적는다.
+
+    그날 쉬는 끼니가 있으면 밝힌다. 늘 적혀 있는 시간에는 그 끼니의 시간도 들어 있다.
+    """
+    served = asked.by_day[desk.days[0]].meals
+    meals, resting = [meal for meal in served if not meal.closed], [meal for meal in served if meal.closed]
     timed = [desk.bracketed(desk.written(meal.name), meal.note) for meal in meals if serving_times(meal)]
     usual = asked.place.hours if len(timed) < len(meals) else None
-    return " · ".join(filter(None, [asked.place.room, usual, desk.listed(timed)]))
+    closed = resting and desk.say(
+        "{label}: {text}", label=desk.listed(dict.fromkeys(desk.written(meal.name) for meal in resting)),
+        text=desk.closed(next((meal.note for meal in resting if meal.note), None)),
+    )
+    return " · ".join(filter(None, [asked.place.room, usual, desk.listed(timed), closed]))
 
 
 def _understood(desk: _Desk) -> str:
