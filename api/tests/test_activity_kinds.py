@@ -221,7 +221,7 @@ class EndpointTest(unittest.TestCase):
 
     def test_names_follow_the_language_and_titles_stay_korean(self):
         self.use(notice(7, "가상 집단 상담 프로그램 신청", writer="가상 상담실"))
-        for lang, label, board in (("en", "Mental well-being", "Events"), ("zh", "心理健康", "活动公告"), ("hi", "मानसिक स्वास्थ्य", "कार्यक्रम")):
+        for lang, label, board in (("en", "Mental health", "Events"), ("zh", "心理健康", "活动公告"), ("hi", "मानसिक स्वास्थ्य", "कार्यक्रम")):
             with self.subTest(lang=lang):
                 mind = self.get(f"lang={lang}").json()["kinds"][2]
                 self.assertEqual((mind["label"], mind["notices"][0]["board"]), (label, board))

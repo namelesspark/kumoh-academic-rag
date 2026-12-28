@@ -826,7 +826,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | 필드 | 설명 |
 |---|---|
 | `status`, `fetched_at` | 공지 목록의 상태와 읽은 시각. `ok`, `stale`(오래된 목록), `unavailable`(목록 없음). 공지를 받지 못해도 200이고, 이때도 갈래와 부서는 그대로 온다 |
-| `kinds[].key` | 갈래의 고정 이름. 목적은 `major`, `career`, `mind`, `learning`, `startup`, `global`, `volunteer`, 분야는 `chip`(반도체), `car`(자동차·모빌리티), `robot`(로보틱스), `vision`(비전·영상), `ai`(인공지능·소프트웨어), `energy`(이차전지·에너지), `material`(신소재·화학), `bio`(바이오·의료), `build`(건축·토목·환경), `defense`(방위산업). 순서도 이대로다 |
+| `kinds[].key` | 갈래의 고정 이름. 목적은 `major`, `career`, `mind`, `learning`, `startup`, `global`, `volunteer`, 분야는 `chip`(반도체), `car`(자동차·모빌리티), `robot`(로보틱스), `vision`(비전·영상), `ai`(AI·소프트웨어), `energy`(이차전지·에너지), `material`(신소재·화학), `bio`(바이오·의료), `build`(건축·토목·환경), `defense`(방위산업). 순서도 이대로다 |
 | `kinds[].group` | 묶음. `purpose`(목적) 또는 `field`(분야). 화면이 두 묶음으로 나누어 그린다 |
 | `kinds[].label` | 갈래 이름. 이 서비스가 정한 것이고 학교의 공식 분류가 아니다 |
 | `kinds[].office` | 목적은 그 일을 맡은 학교 부서, 분야는 그 분야를 가르치는 학과(건축·토목·환경은 세 전공을 함께 소개하는 학부 안내 쪽)와 그 누리집. `checked_on`은 누리집을 열어 이름을 확인한 날이다. 확인하지 못한 갈래(진로 탐색, 창업, 봉사)는 `null` |

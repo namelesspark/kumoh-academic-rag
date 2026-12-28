@@ -205,6 +205,18 @@ test("고른 비교과 갈래는 이 브라우저에만 적고 서버로 보내�
   assert.deepEqual(tools.requests.map(each => [each.path, each.options.method, each.options.body]), [["/api/v1/activity-kinds", undefined, undefined]]);
 });
 
+test("갈래의 이름은 어느 폭에서나 아이콘의 오른쪽에 온다", () => {
+  const css = read("../../app/chat_web/assets/student.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const base = /^\.kind-tile \{([\s\S]*?)\}/m.exec(css)[1];
+  for (const rule of ["display: flex", "align-items: center", "justify-content: center"]) assert.ok(base.includes(rule), rule);
+  // 세로로 쌓거나 다른 배치로 바꾸는 규칙이 없어야 한다(저장소 소유자 요청, 2026-12-29).
+  const tiles = [...css.matchAll(/([^{}]*\.kind-tile\b[^{}]*)\{([^{}]*)\}/g)];
+  assert.ok(tiles.length > 5);
+  for (const [, selector, body] of tiles) assert.doesNotMatch(body, /flex-(?:direction|flow|wrap)|(?:^|[\s;])grid|display: (?!flex)/, selector.trim());
+  // 칸 수는 판의 폭으로 정하고, 가장 좁을 때도 두 칸이다.
+  assert.match(css, /\.kind-tiles \{ --kind-columns: 2; display: grid; grid-template-columns: repeat\(var\(--kind-columns\), minmax\(0, 1fr\)\);/);
+});
+
 test("갈래는 목적과 분야 두 묶음으로 서고, 칸마다 그림과 이름이 있다", async () => {
   const tools = load({ serve: fakeKinds });
   const board = show(tools, tools.kit.kinds());
