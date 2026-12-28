@@ -8,7 +8,7 @@ import { test } from "node:test";
 const read = name => readFileSync(new URL(`../../app/chat_web/assets/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const files = { chat: read("chat.css"), map: read("campus-map.css"), composer: read("composer.css"), student: read("student.css") };
 
-// 규칙마다 감싼 @media·@supports·@keyframes 머리말을 context로 기억한다.
+// 규칙마다 감싼 @media·@supports·@container·@keyframes 머리말을 context로 기억한다.
 function parse(text, context = []) {
   const found = [];
   let cursor = 0;
@@ -25,7 +25,7 @@ function parse(text, context = []) {
     }
     assert.equal(depth, 0, "CSS 중괄호 짝");
     const body = text.slice(open + 1, close - 1);
-    if (/^@(media|supports|keyframes)\b/.test(header)) found.push(...parse(body, [...context, header]));
+    if (/^@(media|supports|keyframes|container)\b/.test(header)) found.push(...parse(body, [...context, header]));
     else found.push({
       context,
       selector: header,
@@ -274,9 +274,20 @@ test("기능 카드는 둥근 심볼 아이콘을 그대로 두고 위에 얇은
   // 같은 이름의 규칙이 여럿이면 뒤의 것이 이긴다. 끝까지 남는 값으로 본다.
   const last = (selector, property) => rules.chat.filter(rule => rule.context.length === 0 && rule.selector.split(",").map(name => name.trim()).includes(selector)).flatMap(rule => rule.declarations).filter(([name]) => name === property).at(-1)?.[1];
   assert.deepEqual(["align-items", "text-align"].map(name => last(".card", name)), ["center", "center"]);
-  assert.deepEqual(["flex-direction", "align-items"].map(name => last(".card-heading", name)), ["column", "center"], "아이콘 아래에 이름");
-  // 화살표가 자리를 차지하면 이름이 왼쪽으로 밀리고, 뒤 여백으로 되돌리면 넓은 카드에서도 이름이 두 줄로 갈라진다. 폭이 0인 상자에 담아 넘쳐 보이게 한다.
-  assert.deepEqual(["content", "display", "width", "text-indent", "margin"].map(name => last("button.card .card-title::after", name)), ['"›"', "inline-block", "0", "6px", undefined]);
+  // 이름은 아이콘의 오른쪽에 온다(저장소 소유자 요청, 2026-12-29). 세로로 쌓는 규칙이 어느 폭에도 없어야 한다.
+  assert.deepEqual(["display", "align-items"].map(name => last(".card-heading", name)), ["flex", "center"], "아이콘 오른쪽에 이름");
+  for (const rule of rules.chat.filter(rule => rule.selector.split(",").some(name => /^\.card-heading(?::lang\(\w+\))?$/.test(name.trim())))) {
+    assert.ok(!rule.declarations.some(([name, value]) => ["flex-direction", "flex-wrap", "flex-flow", "display"].includes(name) && value !== "flex"), rule.selector);
+  }
+  // 화살표도 묶음에 들어간다. 앞의 이음 글자가 화살표만 다음 줄로 떨어지지 않게 한다.
+  assert.deepEqual(["content", "margin-left", "display", "width"].map(name => last("button.card .card-title::after", name)), ['"\\2060›"', "6px", undefined, undefined]);
+  // 좁은 카드에서는 줄을 바꾸지 않고 아이콘, 사이, 글자를 카드 칸의 폭에 맞춰 줄인다. 가장 커도 42px와 1rem이고, 가장 작아도 28px와 .8125rem(13px)이다.
+  assert.equal(last(".cards li", "container"), "card / inline-size");
+  assert.equal(last(".card-heading .feature-badge", "width"), "clamp(28px,var(--card-icon),42px)");
+  assert.equal(last(".card-heading .card-title", "font-size"), "clamp(.8125rem,var(--card-name),1rem)");
+  // 휴대전화 폭의 영어만 두 줄이다. 글 상자가 가장 긴 낱말만큼 좁아져야 묶음이 가운데에 온다. 줄이 갈라질 자리는 이름마다 한 곳이다.
+  const english = rules.chat.filter(rule => rule.selector === ".card-heading .card-title:lang(en)");
+  assert.deepEqual(english.map(rule => [rule.context, Object.fromEntries(rule.declarations)]), [[["@container card (max-width: 207.9px)"], { width: "min-content", hyphens: "none", "overflow-wrap": "break-word" }]]);
   // 색은 라이트에서 학교 파랑, 다크에서 하늘색이다(어두운 카드 위의 파랑은 묻힌다).
   const marks = rules.chat.filter(rule => rule.declarations.some(([name]) => name === "--card-mark"))
     .map(rule => [rule.selector, rule.context.length, rule.declarations.find(([name]) => name === "--card-mark")[1]]);

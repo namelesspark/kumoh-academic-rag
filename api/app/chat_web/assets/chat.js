@@ -126,7 +126,7 @@ const uiText = {
     "졸업 요건 진단": "Graduation check",
     // 보이지 않는 붙임표(\u00ad)는 좁은 카드에서 긴 낱말이 아무 데서나 끊기지 않게 한다.
     "비교과 추천": "Extra\u00adcurricular picks",
-    "사진으로 묻기": "Ask with a photo",
+    "사진으로 묻기": "Ask\u00a0with a\u00a0photo",
     "규정 질문": "Regulation questions",
     "학사 일정": "Academic calendar",
     "{year}학년도 {semester}학기": "Academic year {year}, semester {semester}",
