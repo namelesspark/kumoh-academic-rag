@@ -129,15 +129,14 @@ class LinkCoverTests(unittest.TestCase):
             self.assertNotIn(web_main.LINK_COVER, (ASSETS / name).read_text(encoding="utf-8"), name)
 
     def test_the_source_files_of_the_cover_stay_in_the_repository_and_are_not_served(self):
-        # 글이나 그림을 다시 고칠 수 있게 원본을 남긴다. 지도에서 온 그림이므로 출처도 원본에 적혀 있다.
+        # 글이나 그림을 다시 고칠 수 있게 원본을 남긴다. 원본은 저장소와 배포 준비가 이미 만드는 그림만 쓴다.
         art = Path(web_main.CHAT_WEB_DIR) / "art"
         source = (art / "link-cover.html").read_text(encoding="utf-8")
-        self.assertIn("© OpenStreetMap contributors", source)
-        for name in ("link-cover-map.jpg", "../assets/title-lettering.png", "../assets/kumoh-signature-light.png"):
+        for name in ("campus-aerial.jpg", "../assets/title-lettering.png", "../assets/kumoh-signature-light.png"):
             self.assertIn(name, source)
-        self.assertTrue((art / "link-cover-map.jpg").is_file())
+        self.assertTrue((art / "campus-aerial.jpg").is_file())
         with patch.object(Path, "is_file", side_effect=AssertionError("읽으면 안 됨")):
-            for name in ("link-cover.html", "link-cover-map.jpg", "link-cover.png"):
+            for name in ("link-cover.html", "link-cover.png"):
                 self.assertEqual(call_app(web_main.app, "GET", f"/chat-assets/{name}", allow_wait=True).status, 404, name)
 
 
