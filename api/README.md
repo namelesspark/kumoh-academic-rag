@@ -220,8 +220,9 @@ python -B -m unittest api.tests.test_local_manifest -v
 | `python -B api/scripts/prepare_poster_ocr.py` | 사진 속 글자를 읽는 데 필요한 파일을 내려받습니다. 없으면 QR만 읽습니다. |
 | `python -B api/scripts/eval_retrieval.py` | 정해 둔 질문마다 맞는 조문을 찾는지 셉니다. 실제 규정 목록이 있어야 돌아가고, 없으면 건너뜁니다. |
 | `python -B api/scripts/publish_campus_notices.py` | 학교 공지 제목 목록과 식단을 읽어 `notice-data` 브랜치에 올립니다. 운영자가 준비한 컴퓨터에서만 씁니다. |
+| `python -B api/scripts/check_regulations.py` | 학교 규정집에 새 개정본이 올라왔는지 확인해 알려 줍니다. 규정 파일은 내려받지 않습니다. 운영자가 준비한 컴퓨터에서만 씁니다. |
 
-마지막 도구를 준비하는 방법은 [`docs/RENDER_DEPLOY.md`](docs/RENDER_DEPLOY.md)의 「학교 공지 목록 올리기」에 있습니다.
+마지막 두 도구를 준비하는 방법은 [`docs/RENDER_DEPLOY.md`](docs/RENDER_DEPLOY.md)의 「학교 공지 목록 올리기」와 「규정집에 새 개정본이 올라왔는지 확인하기」에 있습니다.
 
 ---
 

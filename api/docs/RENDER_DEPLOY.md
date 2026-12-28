@@ -178,12 +178,32 @@ python -m uvicorn api.serve:app --host 127.0.0.1 --port 8000
 
 ### 저장소 밖 파일을 서비스에 두기
 
-실제 규정은 저장소에 커밋하지 않는다. Render가 저장소 밖 파일을 서비스에 두는 방법으로 안내하는 문서는 아래 두 개다. 어느 방법으로 학교 자료를 공급할지는 아직 정하지 않았다.
+실제 규정은 저장소에 커밋하지 않는다. 운영 서비스는 규정 글과 목록 파일을 Render의
+[비밀 파일(Secret Files)](https://render.com/docs/configure-environment-variables#secret-files)로 읽는다. 대시보드에 붙여
+넣은 글을 Render가 서비스 안의 `/etc/secrets/<파일 이름>`에 파일로 놓아 주는 기능이다.
 
-- [비밀 파일 (Secret Files)](https://render.com/docs/configure-environment-variables#secret-files)
-- [영구 디스크 (Persistent Disks)](https://render.com/docs/disks)
+- 목록 파일도 비밀 파일로 둔다. `KUMOH_REGULATION_MANIFEST_PATH`에 `/etc/secrets/<목록 파일 이름>`을 넣는다.
+- 규정 글은 목록 파일과 같은 폴더에 놓이므로 목록 안의 `path`에는 파일 이름만 적는다.
+- 한 서비스에 넣은 비밀 파일을 모두 합쳐 1MB까지다. 규정 세 건의 글은 0.2MB쯤이다.
 
-확인일 2026-11-13. PR 검토자가 두 페이지를 열어 확인했다. 파일이 놓이는 경로와 플랜 조건은 바뀔 수 있으니 쓰기 전에 다시 본다.
+확인일 2026-12-28. 경로와 크기 제한은 바뀔 수 있으니 쓰기 전에 다시 본다.
+
+### 규정을 새 개정본으로 바꾸기
+
+1. 규정집에서 「전문」 파일을 받는다. 규정 글은 저장소 밖에 둔다.
+2. 글만 뽑아 UTF-8 텍스트 파일로 만든다. 조문은 줄 맨 앞이 `제1조(제목)` 모양이어야 검색기가 읽는다. 첫 「부칙」부터 뒤는
+   뺀다. 부칙마다 `제1조(시행일)`이 되풀이돼 검색을 흐린다.
+3. 지금 쓰는 글과 조 단위로 견줘 무엇이 바뀌었는지 본다. 부칙의 시행일과 경과조치(어느 학년도 입학자부터인지)도 읽는다.
+   `api/docs/GRADUATION_RULES.md`에 적은 기준이 바뀌었으면 코드와 검사를 같이 고친다.
+4. 목록 파일에서 그 규정의 `effective_date`를 새 시행일로 고친다.
+5. 자기 컴퓨터에서 `KUMOH_REGULATION_MANIFEST_PATH`로 새 목록 파일을 가리키고 `python -B api/scripts/eval_retrieval.py`를 돌려
+   적중률을 옛 글과 견준다. 서버도 띄워 `/api/v1/health`의 `chunk_count`를 적어 둔다.
+6. Render 대시보드에서 서비스를 고르고 **Environment**의 **Secret Files**에서 **Edit**를 누른다. 규정 글 파일 이름 옆의 눈 모양
+   버튼을 눌러 안의 글을 모두 지우고 새 글을 붙여 넣은 뒤 **Done**을 누른다. 목록 파일도 같은 방법으로 바꾼다. **파일 이름은 그대로 둔다.**
+7. 두 파일을 모두 바꾼 다음 저장 버튼 옆의 화살표에서 **Save and deploy**를 고른다. 한 파일만 바꾸고 저장하면 옛 시행일이
+   붙은 새 글로 답하게 된다.
+8. 배포가 끝나면 운영 주소의 `/api/v1/health`에서 `chunk_count`가 5번의 수와 같은지 보고, 바뀐 조를 하나 물어 근거 조문의
+   시행일이 새 날짜인지 본다. 서버가 뜨지 않으면 Render는 앞의 배포를 그대로 쓴다. 위의 「서버가 뜨지 않을 때」를 본다.
 
 ## AI 답변 연결 (선택)
 
@@ -315,6 +335,67 @@ Register-ScheduledTask -TaskName "KumohNoticePublisher" -Action $action -Trigger
 - `올리지 않음: 게시판을 다 읽지 못함`이나 `올리지 않음: 식단을 한 곳도 읽지 못함`이 이어지면 PC에서 학교 사이트가 열리는지 본다.
   식단에만 `no menu table`이나 `unknown menu rows`가 이어지면 학교가 식단 쪽의 모양을 바꾼 것이라 읽는 코드를 고쳐야 한다. `그만둠: 올리지 못함`이면
   `git -C data push`를 직접 쳐서 로그인이 살아 있는지 본다.
+
+## 규정집에 새 개정본이 올라왔는지 확인하기
+
+서비스의 답은 목록 파일에 적은 규정 글에서 나온다. 학교가 규정을 고쳐도 이 글은 저절로 바뀌지 않는다. 2026-12-28에 보니
+학사운영 규정이 12월에 두 번 바뀌었는데 서비스는 6월 시행본으로 답하고 있었다. 그래서 한국에 있는 PC가 4시간마다 학교
+규정집을 확인하고, 새것이 있으면 Windows 알림을 띄운다. 운영 서버는 학교 사이트에 연결하지 못해 서버에는 넣지 않았다.
+
+- 확인하는 스크립트: `api/scripts/check_regulations.py`. 표준 라이브러리만 쓴다.
+- 목록 파일의 `document_title`, `effective_date`, `source_url`을 규정집의 가장 새 「전문」 파일과 견준다. 규정 글은 열지 않는다.
+- 규정마다 두 쪽(목록, 글)을 읽고 쪽마다 2초씩 쉰다. 규정이 세 건이면 여섯 쪽이고 15초쯤 걸린다.
+- **규정 파일은 내려받지 않는다.** 학교는 자동 프로그램이 열지 말아야 할 주소를 적어 둔 파일(robots.txt)에 파일 내려받기 주소를
+  넣어 두었다. 파일은 알림을 본 사람이 규정집에서 눌러 받는다. 학교가 허락하기 전에는 이 동작을 바꾸지 않는다.
+- 요청마다 이 저장소의 주소를 밝힌다. 학교 방화벽이 막으면 그 차례는 거기서 멈추고, 브라우저인 척해서 다시 열지 않는다.
+
+### PC에 준비하고 4시간마다 돌리기
+
+폴더 하나에 `api/scripts/check_regulations.py`와 지금 서비스가 쓰는 목록 파일(`manifest.json`)을 복사해 둔다. 규정 글 파일은
+없어도 된다. 아래는 PowerShell에서 그 폴더 안에서 치는 명령이다.
+
+```powershell
+python -m venv venv
+venv\Scripts\python -B check_regulations.py --manifest manifest.json --state state.json --log-file check.log --notify
+```
+
+둘째 줄이 한 번 확인하는 명령이다. `새 개정본 없음: 규정 3건 확인`이나 `새 소식: …`이 나오면 된 것이다. 4시간마다 돌리려면
+Windows 작업 스케줄러에 작업을 하나 등록한다. `<폴더>`는 위에서 준비한 폴더의 전체 경로다.
+
+```powershell
+$folder = "<폴더>"
+$action = New-ScheduledTaskAction -Execute "$folder\venv\Scripts\pythonw.exe" -Argument "-B check_regulations.py --manifest manifest.json --state state.json --log-file check.log --notify" -WorkingDirectory $folder
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 4)
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName "KumohRegulationWatch" -Action $action -Trigger $trigger -Settings $settings -Description "학교 규정집에 새 개정본이 올라왔는지 4시간마다 확인해 알림"
+```
+
+- 공지를 올리는 작업처럼 등록한 사람이 Windows에 로그인해 있는 동안에만 돈다.
+- 끄기: `Unregister-ScheduledTask -TaskName "KumohRegulationWatch" -Confirm:$false`
+- 지금 한 번 돌리기: `Start-ScheduledTask -TaskName "KumohRegulationWatch"`
+
+### 알림이 뜨면
+
+- 알림을 누르면 규정집의 그 글이 열린다. 같은 소식은 하루에 한 번만 뜨고, 규정을 새것으로 바꿀 때까지 날마다 뜬다.
+- 바꾸는 방법은 위의 「규정을 새 개정본으로 바꾸기」에 있다. 다 바꾼 뒤에는 이 폴더의 `manifest.json`도 같은 것으로 바꾼다.
+  그래야 알림이 멈춘다.
+- `규정집의 전문 파일이 바뀌었습니다`는 날짜는 그대로인데 학교가 파일을 다시 올렸다는 뜻이다. 다시 받아 견줘 보고,
+  시행일을 바꾸지 않았으면 `state.json`을 지운다.
+- `규정집의 새 글로 옮겨졌습니다`가 붙으면 목록 파일의 `source_url`도 새 글의 주소로 고친다.
+
+### 기록 읽기와 멈췄을 때
+
+`check.log`의 마지막 줄들이 가장 최근 결과다.
+
+| 기록에 적힌 말 | 뜻 |
+| --- | --- |
+| `새 개정본 없음: 규정 3건 확인` | 정상이다. |
+| `확인하지 못함: … (status 503)`, `(URLError)`, `(TimeoutError)` | 학교 사이트가 답하지 않았다. 다음 차례에 다시 확인한다. |
+| `확인하지 못함: … (학교 방화벽이 막음)` | 학교가 이 요청을 막았다. 계속되면 학교에 묻는다. |
+| `확인하지 못함: … (목록에서 규정 이름을 찾지 못함)`, `(전문 파일을 찾지 못함)` | 규정 이름이나 규정집 쪽의 모양이 바뀌었다. 계속되면 읽는 코드를 고친다. |
+| `그만둠: 규정 목록 파일을 쓸 수 없음` | `manifest.json`의 모양이나 날짜, 주소가 틀렸다. |
+
+사흘 넘게 한 번도 모두 확인하지 못하면 그것도 알림으로 뜬다.
 
 ## 앱용 출처 허용 (CORS)
 
