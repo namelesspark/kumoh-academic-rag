@@ -3640,10 +3640,10 @@ function openChoiceMenu(button, title, choices, onSelect, { indicator = false } 
   document.body.append(menu); button.setAttribute("aria-expanded", "true");
   const anchor = button.getBoundingClientRect(), box = menu.getBoundingClientRect();
   const width = window.innerWidth || 360, height = window.innerHeight || 640;
-  // 버튼 위에 메뉴가 들어갈 자리가 있으면 위로 연다. 없으면 아래를 보고, 둘 다 모자라면 더 넓은 쪽으로 연다.
-  // 그래서 입력 상자처럼 아래쪽 버튼은 위로, 머리글처럼 위쪽 버튼은 아래로 열린다.
+  // 버튼 아래에 메뉴가 들어갈 자리가 있으면 아래로 연다. 없으면 위를 보고, 둘 다 모자라면 더 넓은 쪽으로 연다.
+  // 그래서 머리글과 첫 화면의 버튼은 아래로, 채팅 화면의 입력 상자처럼 바닥에 붙은 버튼은 위로 열린다.
   const above = anchor.top - 8 - 16, below = height - anchor.bottom - 8 - 16;
-  const up = box.height <= above || (box.height > below && above >= below);
+  const up = box.height > below && (box.height <= above || above >= below);
   const top = up ? anchor.top - box.height - 8 : anchor.bottom + 8;
   menu.style.setProperty("--choice-menu-x", `${Math.max(16, Math.min(anchor.right - box.width, width - box.width - 16))}px`);
   menu.style.setProperty("--choice-menu-y", `${Math.max(16, Math.min(top, height - box.height - 16))}px`);
