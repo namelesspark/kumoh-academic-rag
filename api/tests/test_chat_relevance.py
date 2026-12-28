@@ -7,7 +7,9 @@
 
 import unittest
 from datetime import date
+from time import perf_counter
 from types import SimpleNamespace
+from unicodedata import normalize
 from unittest import mock
 
 from api.demo_regulation import DOCUMENT_TITLE, EFFECTIVE_DATE, SOURCE
@@ -32,8 +34,10 @@ from app.services.chat_relevance import (
     SYNONYMS,
     cleaned_search,
     core_words,
+    drops_a_course,
     is_ai_candidate,
     is_supported,
+    keep_season,
     keep_supported,
     search_query,
     title_hints,
@@ -236,6 +240,11 @@ class TitleHintTests(unittest.TestCase):
             ("휴학은 어떻게 신청해?", ("절차", "방법", "제출")),
             ("복수전공 신청 자격이 뭐야?", ("자격", "대상", "요건")),
             ("전과는 언제 어떻게 해?", ("시기", "기간", "절차", "방법", "제출")),
+            ("성적이 틀렸는데 고칠 수 있어?", ("정정",)),
+            ("학적부 이름이 잘못됐어", ("정정",)),
+            # 「이상」은 「3.0 이상」의 말이기도 해서 넣지 않는다.
+            ("성적이 이상해", ("정정",)),
+            ("평점 3.0 이상이면 돼?", ()),
             ("휴학은 몇 학기까지 할 수 있나요?", ()),
         ):
             with self.subTest(question=question):
@@ -291,6 +300,24 @@ class SynonymTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertEqual(search_query(question), expected)
 
+    def test_two_words_written_apart_are_looked_up_as_one(self):
+        for question, expected in (
+            ("수강 취소는 언제까지 할 수 있어?", "수강 취소 변경 수강신청"),
+            # 영어·중국어·힌디어 질문은 AI가 이런 검색어로 바꾼다.
+            ("수강신청 취소", "수강신청 취소 변경"),
+            ("수강 정정 언제 해?", "수강 정정 수강신청 변경"),
+            ("과목 취소 기한", "과목 취소 기한 변경 수강신청"),
+            ("강의 취소 돼?", "강의 취소 변경 수강신청"),
+            ("수업 취소는 언제까지야?", "수업 취소 변경 수강신청"),
+            ("졸업 시험 과목", "졸업 시험 과목 졸업전공시험"),
+            # 붙인 말이 표에 없거나 차례가 다르면 그대로다.
+            ("취소 수강", "취소 수강"),
+            ("이의 제기와 장학금 신청", "이의 제기 장학금 신청"),
+            ("별빛 취소", "별빛 취소"),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(search_query(question), expected)
+
     def test_synonyms_of_synonyms_are_not_added(self):
         table = {"별빛학기": ("달빛수업",), "달빛수업": ("햇빛강좌",)}
         with mock.patch.dict(SYNONYMS, table, clear=True):
@@ -304,8 +331,10 @@ class SynonymTests(unittest.TestCase):
         self.assertTrue(is_ai_candidate("계절학기에 몇 학점까지 들을 수 있나요", self.SEASON_CLASS))
         self.assertFalse(is_supported("계절학기", self.SEASON_CLASS))
         self.assertFalse(keep_supported(lambda query: [SimpleNamespace(chunk=self.SEASON_CLASS)])("계절학기"))
+        cheating = chunk("가상의 부정행위는 보름날에 알린다.", "제1조")
+        self.assertTrue(is_ai_candidate("커닝", cheating))
         with mock.patch.dict(SYNONYMS, {}, clear=True):
-            self.assertFalse(is_ai_candidate("계절학기", self.SEASON_CLASS))
+            self.assertFalse(is_ai_candidate("커닝", cheating))
 
     def test_missed_question_form_query(self):
         # 코어 쪽 테스트가 이 리터럴을 쓴다.
@@ -315,6 +344,130 @@ class SynonymTests(unittest.TestCase):
         self.assertEqual(
             search_query("계절학기는 몇 학점까지 들을 수 있나요"), "계절학기 학점 들을 계절수업"
         )
+
+
+class DroppingTests(unittest.TestCase):
+    """학생이 신청한 과목을 빼는 일을 규정은 수강신청 '변경'이라고 적는다. 여러 말투를 알아보고 그 말로 찾는지 본다."""
+
+    ASKED = (
+        "수강 취소는 언제까지 할 수 있어?", "수강취소 언제까지 돼?", "수강신청 취소 기한", "수강신청한 과목 취소할 수 있어?",
+        "수강신청한 거 취소하려면?", "수강 철회 기간", "수강포기 하고 싶어", "과목을 하나 취소하고 싶어", "강좌 취소 기간",
+        "교과목 취소 기한", "듣던 과목 빼고 싶은데 언제까지 돼?", "수업 하나 빼도 돼?", "신청한 강의 뺄 수 있어?",
+        "과목 빼려면 어떻게 해?", "수업 그만 듣고 싶은데 어떡해?", "드랍 언제까지야?", "드롭하고 싶어",
+        # 힌디어 질문을 AI가 이렇게 옮긴 적이 있다.
+        "과정 취소 마감일",
+        # 몇 과목인지, 언제인지가 끼어든 말
+        "과목 두 개만 취소 돼?", "수업을 중간에 그만두고 싶어", "과목 3개 포기 돼?", "수업 중도 포기 돼?",
+        "신청한 과목들 전부 취소 돼?", "신청한 과목 중에서 하나 취소 돼?", "수강신청한 거 취소 언제까지야?",
+        # 까닭을 함께 적은 말
+        "이 수업 저랑 안 맞아서 취소하려고요", "한 번도 안 간 수업이 있는데 지금이라도 뺄 수 있어?", "수강신청했는데 취소하려면?",
+    )
+    NOT_ASKED = (
+        # 학교가 지우는 일
+        "수강신청이 취소되는 경우가 뭐야?",
+        # '빼고'가 '말고'라는 뜻
+        "교양 과목 빼고 전공 몇 학점 들어야 해?", "재수강한 과목 빼고 평점 계산해?",
+        "과목 성적 취소할 수 있어?", "수업 빠지면 결석이야?", "복수전공 포기하고 싶어", "휴학 취소할 수 있어?",
+        "석사과정 포기하고 싶어", "연계과정 취소하면 어떻게 돼?", "수강료는 얼마야?", "박사 과정 포기하고 싶어",
+        # 사이에 적힌 다른 일을 취소하는 말
+        "수업이 어려워서 복수전공 포기하고 싶어", "수업 끝나고 도서관 예약 취소하려면?", "수업을 듣고 있어. 가입 신청 취소하려면?",
+        "강의실 대여 취소하려면?", "강의평가 취소할 수 있어?", "수업료 낸 거 취소하면 어떻게 돼?",
+        # 교수가 수업을 한 번 쉬는 일
+        "교수님이 수업을 취소하셨어", "이번 주 수업 취소하면 보강은 언제 해?", "휴강이면 수업 취소야?",
+    )
+
+    def test_the_words_of_the_rules_are_added_to_the_search(self):
+        for question in self.ASKED:
+            with self.subTest(question=question):
+                self.assertTrue(drops_a_course(question))
+                self.assertLessEqual({"수강신청", "변경", "취소"}, set(search_query(question).split()))
+                self.assertTrue(is_ai_candidate(question, chunk("가상의 수강신청 변경은 보름날에 한다.", "제1조")))
+
+    def test_other_questions_keep_their_search_words(self):
+        for question in self.NOT_ASKED:
+            with self.subTest(question=question):
+                self.assertFalse(drops_a_course(question))
+                self.assertNotIn("변경", search_query(question).split())
+
+    def test_the_article_on_changing_goes_ahead_of_the_one_on_deleting(self):
+        self.assertIn("절차", title_hints("수강 취소는 언제까지 할 수 있어?"))
+        for question in ("수강신청 언제야?", "수강신청이 취소되는 경우가 뭐야?", "계절학기 수강 취소는 언제까지야?"):
+            with self.subTest(question=question):
+                self.assertNotIn("절차", title_hints(question))
+
+    def test_a_long_run_of_small_words_is_read_at_once(self):
+        # 같은 글자를 두 가지로 읽는 규칙이면 하나 늘 때마다 걸리는 시간이 두 배가 된다. 질문 하나가 서버를 멈춘다.
+        for head in ("수업 ", "수강신청한 과목 "):
+            for run in ("1", "중도", "도중에", "한 개 ", "두세 "):
+                with self.subTest(head=head, run=run):
+                    started = perf_counter()
+                    self.assertFalse(drops_a_course(f"{head}{run * 25}끝"))
+                    self.assertLess(perf_counter() - started, 0.5)
+
+    def test_a_season_question_is_searched_the_same_but_not_told_the_other_word(self):
+        # 계절학기에는 규정도 「수강 취소」라고 적는다. AI에게 「수강신청 변경」이라고 알려 주면 보통 학기의 조문으로 답한다.
+        for season in ("계절학기", "계절수업", "여름학기", "겨울 수업", "하계 계절학기", "동계학기"):
+            with self.subTest(season=season):
+                question = f"{season} 수강 취소는 언제까지야?"
+                self.assertFalse(drops_a_course(question))
+                self.assertIn("변경", search_query(question).split())
+
+
+class SeasonWordTests(unittest.TestCase):
+    """계절수업 절은 등록금을 수강료라고, 결석 이야기를 출석으로, 다시 듣는 일을 재수강이라고 적는다."""
+
+    def test_only_questions_about_the_season_get_the_words(self):
+        for term, questions in (
+            ("출석", ("결석하면 어떻게 돼?", "하루 빠지면?", "한 번 빠져도 돼?", "이틀 빠질 것 같아", "한 번 빠졌어", "빠진 날이 있어", "하루 빼먹으면?")),
+            ("재수강", ("에프 받은 과목 다시 들을 수 있어?", "다시 듣고 싶어", "다시 수강해도 돼?")),
+        ):
+            for question in questions:
+                for season, added in (("계절학기", True), ("겨울방학에 듣는 수업", True), ("이번 학기", False), ("여름방학", False)):
+                    with self.subTest(question=question, season=season):
+                        self.assertEqual(term in search_query(f"{season} {question}").split(), added)
+        self.assertNotIn("출석", search_query("계절학기 언제 시작해?"))
+
+    def test_a_foreign_question_keeps_the_season_its_search_words_lost(self):
+        for question in (
+            "Can I retake it in the Summer  Session?", "winter semester fee", "a seasonal course", "summer classes",
+            "之前的课能在暑期学期重修吗", "寒假的课怎么退", "冬季学期", "季节学期", "暑假修的课",
+            "समर सेमेस्टर की फ़ीस", "विंटर क्लास", "सीज़नल सेमेस्टर", "ग्रीष्मकालीन सत्र", "समर में कितने क्रेडिट",
+        ):
+            for written in (question, normalize("NFC", question), normalize("NFD", question)):
+                with self.subTest(question=written):
+                    self.assertEqual(keep_season(written, "재수강"), "계절학기 재수강")
+                    # 검색어에 이미 있으면 그대로 둔다.
+                    for words in ("계절수업 재수강", "여름학기 재수강", "겨울 재수강", "하계 재수강", "동계 재수강"):
+                        self.assertEqual(keep_season(written, words), words)
+        for question in (
+            "Can I retake it?", "Is the library open in summer?", "summer vacation", "a winter internship", "midsummer sessions",
+            "可以重修吗", "暑假图书馆开门吗", "冬天很冷", "क्या मैं दोबारा ले सकता हूँ?", "समर कैंप", "समर में लाइब्रेरी",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(keep_season(question, "재수강"), "재수강")
+
+    def test_the_season_is_searched_by_the_word_the_rules_use_however_it_is_written(self):
+        seasonal = chunk("가상의 계절수업은 달빛 아래에서 한다.", "제1조")
+        for question in (
+            "여름계절학기 언제야?", "동계계절학기 언제야?", "여름계절 신청돼?", "겨울계절로 가상 학점 채워도 돼?", "계절 듣고 싶어",
+            "하계학기에는 언제 시작해?", "겨울 수업 언제야?", "여름방학에 듣는 과목은?", "계절학기며칠듣다취소하면 얼마돌려받아요",
+        ):
+            with self.subTest(question=question):
+                self.assertIn("계절수업", search_query(question).split())
+                self.assertTrue(is_ai_candidate(question, seasonal))
+        for question in ("이번 학기 언제야?", "여름방학 언제야?", "겨울에 신청돼?"):
+            with self.subTest(question=question):
+                self.assertNotIn("계절수업", search_query(question).split())
+                self.assertFalse(is_ai_candidate(question, seasonal))
+
+    def test_only_questions_about_money_in_the_season_get_the_word(self):
+        for question, added in (
+            ("계절학기 등록금 얼마야?", True), ("여름학기 들으려면 돈 얼마 내?", True), ("겨울 수업 학비", True),
+            # '얼마'는 학점을 물을 때도 쓰고, 학기의 등록금은 그대로 등록금이다.
+            ("계절학기 학점 얼마나 들을 수 있어?", False), ("등록금 얼마야?", False), ("여름 방학에 등록금 내?", False),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual("수강료" in search_query(question).split(), added)
 
 
 class SupportTests(unittest.TestCase):

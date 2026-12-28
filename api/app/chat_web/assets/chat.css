@@ -676,6 +676,7 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 
 .evidence h3 { color: var(--link-ink); font-size: .81rem; margin-bottom: 7px; }
 .evidence p, .evidence blockquote { margin: 0; }
+.evidence .place { font-size: .9rem; }
 .evidence .date { color: var(--muted); font-size: .83rem; }
 .evidence blockquote { margin-top: 9px; }
 .evidence .source-link, .graduation .source-link, .poster-result .source-link {

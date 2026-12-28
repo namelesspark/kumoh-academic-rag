@@ -192,7 +192,7 @@ class PhotoInputTests(unittest.TestCase):
     def test_text_search_uses_existing_regulation_retrieval_and_explicit_question(self):
         answer = "가상 승인서를 제출합니다."
         search = Mock(return_value=[SimpleNamespace(
-            chunk=SimpleNamespace(article_path="가상 제1조", start=0, end=len(answer)),
+            chunk=SimpleNamespace(article_path="가상 제1조", start=0, end=len(answer), headings=()),
         )])
         self.app.state.chat_retrieval = ChatRetrieval(
             search=search,
@@ -247,7 +247,7 @@ class PhotoInputTests(unittest.TestCase):
     def test_recognized_places_take_priority_over_unrelated_regulation_hit(self):
         answer = "가상 승인서를 제출합니다."
         search = Mock(return_value=[SimpleNamespace(
-            chunk=SimpleNamespace(article_path="가상 제1조", start=0, end=len(answer)),
+            chunk=SimpleNamespace(article_path="가상 제1조", start=0, end=len(answer), headings=()),
         )])
         self.app.state.chat_retrieval = ChatRetrieval(
             search=search,
@@ -278,7 +278,7 @@ class PhotoInputTests(unittest.TestCase):
         """무엇을 물어도 무관한 가상 조문을 돌려주는 검색을 앱에 끼운다."""
         answer = "제112조(바람 열람) 가상의 바람 열람실은 정오에 닫는다."
         search = Mock(return_value=[SimpleNamespace(
-            chunk=SimpleNamespace(article_path="가상 제112조", start=0, end=len(answer)),
+            chunk=SimpleNamespace(article_path="가상 제112조", start=0, end=len(answer), headings=()),
         )])
         self.app.state.chat_retrieval = ChatRetrieval(
             search=search,

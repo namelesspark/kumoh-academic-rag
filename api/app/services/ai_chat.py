@@ -31,6 +31,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 
 from app.schemas.chat import Citation
+from app.services.chat_relevance import drops_a_course, keep_season
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
 
@@ -598,11 +599,78 @@ def _clean(text: str) -> str:
     return text
 
 
+# 절 이름에서 번호를 뺀 첫 낱말. 「제13장 제2절 계절수업」은 「계절수업」, 「제3장 제3절 대학원 학사운영」은 「대학원」이다.
+_SECTION_WORD = re.compile(r"(?:제\d+[장절]\s*)*([가-힣]{2,})")
+
+
+def _names_its_section(citation: Mapping) -> bool:
+    """조문의 제목이나 본문에 절 이름의 첫 낱말이 이미 있는지."""
+
+    word = _SECTION_WORD.match(citation["section"])
+    return word is not None and word[1] in citation["article_path"] + citation["snippet"]
+
+
+def _article_order(citation: Mapping) -> tuple:
+    """<조문> 구획에서 조문을 놓는 차례. 규정마다 모아 조 번호 순서로 놓는다. 근거 카드는 검색 순위 그대로다.
+
+    모델은 같은 조문도 놓인 순서가 바뀌면 다르게 읽는다. 이 순서라야 검색 순위를 고쳐도 같은 조문이면 같은 글이 간다.
+    질문 347개로 견주니 순위대로 놓았을 때와 맞힌 수가 거의 같았다(2026-12-29 실제 모델).
+    """
+
+    number = re.match(r"제(\d+)조(?:의(\d+))?", citation["article_path"])
+    numbers = (int(number[1]), int(number[2] or 0)) if number else (0, 0)
+    return (citation["document"], *numbers, citation["article_path"])
+
+
+def _article_text(citation: Mapping) -> str:
+    """<조문> 구획에 적는 조문 하나.
+
+    글만 읽어서는 어느 절의 조인지 알 수 없는 조에만 장·절을 적는다. 계절수업 절의 「수강신청 및 변경」은 글에 계절수업이라는
+    말이 없어서, 모델이 보통 학기의 「수강 취소는 언제까지」에 그 조의 기한으로 답했다(2026-12-28 실제 모델, 네 언어로 스무 번
+    가운데 스무 번).
+    """
+
+    lines = [f"규정명: {_clean(citation['document'])}"]
+    if citation.get("section") and not _names_its_section(citation):
+        lines.append(f"장·절: {_clean(citation['section'])}")
+    lines += [f"조 번호: {_clean(citation['article_path'])}", f"본문:\n{_clean(citation['snippet'])}"]
+    return "\n".join(lines)
+
+
+# 과목을 빼는 일을 물은 질문에 붙이는 낱말 풀이. 규정은 그 일을 「수강신청 변경」이라고 적고, 「취소」는 학교가 지우는 일에 쓴다.
+# 이 풀이가 없으면 모델은 「수강 취소는 언제까지」를 보류하거나, 휴학한 학생의 수강신청을 지우는 조문의 기간을 취소 기한으로
+# 읽었다(2026-12-28 실제 모델).
+_DROPPING_TITLE = "수강신청 변경"
+_DROPPING_NOTE = (
+    f"학생이 신청한 과목을 빼는 일을 규정은 「{_DROPPING_TITLE}」이라고 적는다. "
+    "언제까지인지 물으면 날짜가 없어도 변경기간을 적은 조문으로 답한다."
+)
+
+
+# 휴학생이 되는지 물은 질문에 붙이는 낱말 풀이. 규정은 계절수업을 들을 수 있는 학생을 「재적생」이라고만 적는다.
+# 이 풀이가 없으면 모델은 그 말에 휴학생이 드는지 몰라, 휴학생은 들을 수 없다고 거꾸로 답하기도 했다(2026-12-28 실제 모델).
+_ENROLLED_TERM = "재적생으로"
+_ENROLLED_NOTE = "휴학생도 학적이 있는 「재적생」이다. 조문이 재적생에게 허락한 일은 휴학생도 할 수 있다."
+
+
+def _word_notes(result: Mapping, message: str) -> str:
+    """질문이 그 낱말에 걸리고 그 낱말을 적은 조문이 함께 갈 때만 풀이를 돌려준다. 외국어 질문은 한국어 검색어로 가린다."""
+
+    question, citations = result.get("search_words") or message, result["citations"]
+    notes = []
+    if drops_a_course(question) and any(_DROPPING_TITLE in citation["article_path"] for citation in citations):
+        notes.append(_DROPPING_NOTE)
+    if re.search("휴학|복학", question) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
+        notes.append(_ENROLLED_NOTE)
+    return "".join(f"{note}\n\n" for note in notes)
+
+
 def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bool = False) -> list[dict]:
     """시스템 지시, 그리고 조문과 질문을 나눈 사용자 글 하나. 이전 대화와 학적 정보는 넣지 않는다.
 
     `markdown`은 일반 답의 지침과 답 형식 줄만 바꾼다. 안내 모드는 늘 서식 없는 한두 문장이다.
     `result`에 검색어(`search_words`)가 있으면 힌디어 답에는 그것을 질문 아래에 적고, 조문이 그 주제가 아니면 보류하라고 한 줄 더 적는다.
+    규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)에는 낱말 풀이를 한 줄 적는다(`_word_notes`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
     """
@@ -615,12 +683,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
             {"role": "system", "content": language_prompt(GUIDANCE_PROMPT, lang, guidance=True)},
             {"role": "user", "content": user},
         ]
-    articles = "\n\n".join(
-        f"규정명: {_clean(citation['document'])}\n"
-        f"조 번호: {_clean(citation['article_path'])}\n"
-        f"본문:\n{_clean(citation['snippet'])}"
-        for citation in result["citations"]
-    )
+    articles = "\n\n".join(_article_text(citation) for citation in sorted(result["citations"], key=_article_order))
     if lang in LANGUAGE_NAMES:
         articles = _percent_fractions(articles)
     question, topic = _clean(message), ""
@@ -633,7 +696,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
         topic = f"조문이 「{words}」에 관한 것이 아니면 규칙 4의 보류 문장만 쓴다.\n\n"
     user = (
         f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n"
-        f"{topic}{answer_format(lang, markdown=markdown)}"
+        f"{topic}{_word_notes(result, message)}{answer_format(lang, markdown=markdown)}"
     )
     system = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
@@ -902,8 +965,8 @@ def without_echo(text: str, source: str) -> str:
     return "".join(lines).strip() if changed else text
 
 
-# 답 끝에 붙는 근거 줄의 표식. 이 자리부터 끝까지 자른다.
-BASIS_MARKS = ("근거:", "규정명:")
+# 답 끝에 붙는 근거 줄의 표식. 이 자리부터 끝까지 자른다. 모델이 받은 조문을 통째로 옮겨 적으면 「<조문>」부터 시작한다.
+BASIS_MARKS = ("근거:", "규정명:", "<조문>")
 # 줄 앞에 오는 서식 기호와 공백.
 _LINE_MARKS = " \t*#>_-"
 
@@ -915,7 +978,7 @@ class ShownText:
     문구로 바꾸므로, 먼저 내보내면 화면에 떴다가 사라진다. 모델은 문구 뒤에 지침 문장을 따라 적기도 했다
     (「…찾지 못했어요. 질문에 맞는 조문이 하나라도 있으면 …」). 붙든 글은 `events`가 끝에서 한 번에 정리한다.
 
-    「근거:」「규정명:」 표식도 같다. `_cut_markers`가 그 자리부터 끝까지 자르므로 내보내지 않는다.
+    「근거:」 같은 표식(`BASIS_MARKS`)도 같다. `_cut_markers`가 그 자리부터 끝까지 자르므로 내보내지 않는다.
     줄 앞의 서식 기호(`- `, `**`)는 뒤따르는 글과 함께 낸다. 「**근거:**」 줄은 그 줄 처음부터 잘리기 때문이다.
     """
 
@@ -964,6 +1027,20 @@ def _hindi_own_hold(answer: str) -> str:
     if _HINDI_NOTHING_FOUND.search(first) or (len(pieces) == 1 and _HINDI_NOT_IN_RULES.search(first)):
         return first
     return ""
+
+
+# 한국어가 아닌 답이 조 번호를 두 표기로 나란히 적은 자리. 「第207条（제207조）」, 「Article 207 (제207조)」.
+_TWO_NUMBERS = re.compile(r"((?:第|Article|अनुच्छेद)\s*(\d+)\s*(?:条|條)?\s*[(（]\s*제)(\d+)(?=조(?!의))", re.IGNORECASE)
+
+
+def same_numbers(answer: str, citations: Sequence[Mapping]) -> str:
+    """괄호 안의 조 번호를 바로 앞에 적은 번호에 맞춘다. 앞 번호가 함께 보낸 조문의 것일 때만 고친다.
+
+    계절수업을 물은 중국어 답에서 모델이 「第207条（제204조）」처럼 괄호 안에 옆 조의 번호를 적었다(2026-12-28 실제 모델).
+    """
+
+    numbers = {match[1] for citation in citations if (match := re.match(r"제(\d+)조", citation["article_path"]))}
+    return _TWO_NUMBERS.sub(lambda match: match[1] + (match[2] if match[2] in numbers else match[3]), answer)
 
 
 def hold_foreign(answer: str, lang: str) -> str:
@@ -1087,7 +1164,7 @@ def finish_markdown(answer: str, question: str) -> str:
 
 
 def _cut_markers(answer: str, *, markdown: bool = False) -> str:
-    """처음 나온 '근거:'·'규정명:'부터 끝까지 자른다. 앞부분이 비면 원문을 둔다.
+    """처음 나온 표식(`BASIS_MARKS`)부터 끝까지 자른다. 앞부분이 비면 원문을 둔다.
 
     서식 답은 「**근거:**」「- 근거:」처럼 표식 앞에 서식 기호만 있으면 그 줄 처음부터 자른다.
     """
@@ -1295,13 +1372,13 @@ class AiChat:
                         candidate and len(candidate) <= 80 and len(candidate.splitlines()) == 1
                         and any(is_hangul(c) for c in candidate)
                     ):
-                        query = candidate
+                        query = keep_season(message, candidate)
                 except AiUnavailable:
                     pass
             # 검색어가 없으면 검색 생략 표지를 넘긴다. 요청을 아는 쪽(build_result)이 대화 번호를 담는다.
             result = search(SKIP_SEARCH if query is None else query)
             if query is not None and query != message:
-                result = {**result, "search_words": query}  # 힌디어 답에만 쓴다(build_messages). 화면에는 보내지 않는다.
+                result = {**result, "search_words": query}  # AI에게 보내는 글에만 쓴다(build_messages). 화면에는 보내지 않는다.
             if understood is not None:
                 result = {**result, "understood_question": understood}
             async with aclosing(self.events(
@@ -1362,7 +1439,7 @@ class AiChat:
                 held = not final.strip() or (refused and judgment.startswith(REFUSAL_PREFIX))
             else:
                 # 한국어가 아닌 답은 그 언어의 보류 문구를 한국어 문구로 바꿔 같은 판정에 넣는다.
-                judged = without_echo(hold_foreign(answer, lang), source)
+                judged = without_echo(hold_foreign(same_numbers(answer, result["citations"]), lang), source)
                 refused = REFUSAL_PREFIX in judged
                 if markdown:
                     final = finish_markdown(_cut_markers(judged, markdown=True), message)
