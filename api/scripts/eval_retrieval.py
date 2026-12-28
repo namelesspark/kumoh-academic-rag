@@ -13,6 +13,10 @@
 출력에는 질문, 기대 문서·조, 상위 `TOP_K`개 문서·조, 적중 여부, 적중률만 싣는다. 규정 원문,
 파일 경로, 예외 내용, 오류 추적 정보(traceback)는 싣지 않는다.
 
+학사운영 규정이 목록에 있으면 맨 아래에 한 줄을 더한다. 누구부터 적용되는지 적어 둔 쪽지
+(`app/services/applies_to.py`) 가운데 이 규정 글에 자리가 없는 것을 알린다. 규정을 새 개정본으로
+바꾼 뒤 그 목록에서 무엇을 고칠지 여기서 본다.
+
 실행:
     python -B api/scripts/eval_retrieval.py
 """
@@ -38,6 +42,7 @@ if str(REPO_ROOT / "api") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "api"))
 
 from api.local_serve import MANIFEST_ENV, create_local_manifest_app
+from app.services import applies_to
 from app.services.chat_retrieval import AI_CANDIDATE_LIMIT
 
 
@@ -185,6 +190,18 @@ def summary(hits: int, total: int) -> str:
     return f"적중률: {hits}/{total} ({hits / total:.1%})"
 
 
+def applies_to_line(documents: Sequence[Mapping]) -> str | None:
+    """적용 대상 쪽지가 규정 글과 맞는지 알리는 한 줄. 그 규정이 목록에 없으면 None이다."""
+
+    source = next((d["source"] for d in documents if d["document_title"].endswith(applies_to.DOCUMENT)), None)
+    if source is None:
+        return None
+    total, gone = len(applies_to.SCOPES), applies_to.out_of_date(source)
+    if not gone:
+        return f"적용 대상 쪽지: {total}개 모두 규정 글에 자리가 있음"
+    return f"적용 대상 쪽지: {total}개 가운데 {len(gone)}개는 규정 글에 자리가 없어 붙지 않음 - {'; '.join(gone)}"
+
+
 def main(
     environ: Mapping[str, str] | None = None,
     *,
@@ -215,8 +232,13 @@ def main(
     try:
         from api.regulation_app import build_regulations_retrieval
 
-        built = create_local_manifest_app(environ, build_app=build_regulations_retrieval)
-        retrieval = built.chat_retrieval
+        documents = []
+
+        def build(entries):
+            documents.extend(entries)
+            return build_regulations_retrieval(entries)
+
+        retrieval = create_local_manifest_app(environ, build_app=build).chat_retrieval
     except Exception:
         print(BUILD_FAILED_TEXT, file=out)
         return 1
@@ -230,6 +252,8 @@ def main(
     for line in lines:
         print(line, file=out)
     print(summary(hits, len(questions)), file=out)
+    if (line := applies_to_line(documents)) is not None:
+        print(line, file=out)
     return 0
 
 

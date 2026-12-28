@@ -263,6 +263,7 @@ const uiText = {
     "먼저 로그인해 주세요": "Please log in first",
     "서버에 질문을 보내는 중…": "Sending your question…",
     "시행일 ": "Effective ",
+    "적용 대상(부칙)": "Who this applies to (addenda)",
     "답변 근거": "Answer basis",
     "공식 원문 보기": "View the official original",
     " ({context}, 새 탭에서 열림)": " ({context}, opens in a new tab)",
@@ -665,6 +666,7 @@ const uiText = {
     "먼저 로그인해 주세요": "请先登录",
     "서버에 질문을 보내는 중…": "正在发送问题…",
     "시행일 ": "施行日期 ",
+    "적용 대상(부칙)": "适用对象（附则）",
     "답변 근거": "回答依据",
     "공식 원문 보기": "查看官方原文",
     " ({context}, 새 탭에서 열림)": "（{context}，在新标签页打开）",
@@ -2558,6 +2560,18 @@ function isSafeSourceUrl(value) {
   }
 }
 
+// 인용한 기준이 누구부터 적용되는지(services/applies_to.py). 조문에는 없고 규정 뒤의 부칙에 있는 것이라 원문과 따로 적는다.
+// 서버가 화면 언어로 보낸 글이고, 붙일 글이 없는 조문에는 오지 않는다. 그때는 null을 돌려준다.
+function appliesBlock(notes) {
+  const texts = Array.isArray(notes) ? notes.map(shownText).filter(Boolean) : [];
+  if (!texts.length) return null;
+  const block = element("div", "applies-to");
+  const list = element("ul");
+  list.append(...texts.map(text => element("li", null, text)));
+  block.append(element("p", "applies-label", t("적용 대상(부칙)")), list);
+  return block;
+}
+
 function citationCard(citation) {
   const card = element("section", "evidence");
   const reference = citation.document + " · " + citation.article_path;
@@ -2580,6 +2594,8 @@ function citationCard(citation) {
     card.append(line);
   }
   card.append(dateLine);
+  const applies = appliesBlock(citation.applies_to);
+  if (applies) card.append(applies);
   if (uiLang !== "ko") {
     snippet.setAttribute("lang", "ko");
     card.append(element("p", "original-lang", t("원문(한국어)")));
@@ -3331,6 +3347,8 @@ function textAnswer(result) {
   const body = element("p", null, answer);
   globalThis.RichText?.paint(body, "answer", answer);
   section.append(element("h3", null, t(textAnswerKinds[kind])), body);
+  const applies = appliesBlock(result.applies_to);
+  if (applies) section.append(applies);
   const sources = sourceList(result.sources);
   if (sources) section.append(sources);
   return [section, () => t("{kind}에서 답을 찾았어요.", { kind: t(textAnswerKinds[kind]) })];

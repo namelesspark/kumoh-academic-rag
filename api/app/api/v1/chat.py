@@ -11,6 +11,7 @@ AI가 꺼져 있거나 보류인 질문은 기존 주소가 기다림 없이 지
 import asyncio
 from collections.abc import AsyncIterator, Awaitable
 from contextlib import aclosing
+from functools import partial
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -141,7 +142,8 @@ def _record_result(request: ChatRequest, state) -> dict | None:
     retrieval = state.chat_retrieval
     return build_record_answer(
         question, request.message, request.student_id, request.session_id, lang=request.lang,
-        find_article=retrieval.find_article if retrieval is not None else None, **_format_options(request),
+        find_article=partial(retrieval.find_article, lang=request.lang) if retrieval is not None else None,
+        **_format_options(request),
     )
 
 

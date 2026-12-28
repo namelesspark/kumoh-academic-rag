@@ -6,6 +6,7 @@
 
 import io
 import json
+import tempfile
 import unittest
 from contextlib import redirect_stderr
 from datetime import date
@@ -32,6 +33,7 @@ from api.scripts.eval_retrieval import (
     same_document,
 )
 from api.local_serve import MANIFEST_ENV
+from app.services import applies_to
 from app.services.chat_retrieval import AI_CANDIDATE_LIMIT
 
 
@@ -276,6 +278,31 @@ class MainTests(unittest.TestCase):
             for sentence in text.splitlines()[2:]:
                 with self.subTest(sentence=sentence):
                     self.assertNotIn(sentence, out)
+
+    def test_last_line_names_the_notes_that_no_longer_fit_the_regulation(self):
+        # 목록에 학사운영 규정이 있을 때만 한 줄을 더한다. 쪽지마다 그 기준이 적힌 줄이 글에 있는지 본다.
+        rows = [" ".join(scope.places[0][1]) for scope in applies_to.SCOPES]
+        questions = [Question("가상 별빛 훈련", (Expected("가상 학사운영 규정", "제1조"),))]
+
+        def last_line(kept):
+            with tempfile.TemporaryDirectory() as folder:
+                manifest = Path(folder) / "manifest.json"
+                manifest.write_text(json.dumps({"documents": [{
+                    "path": "rules.txt", "document_title": "가상 학사운영 규정", "effective_date": "2099-03-04",
+                    "source_url": "https://example.invalid/regulations/rules",
+                }]}), encoding="utf-8")
+                (manifest.parent / "rules.txt").write_text(
+                    "제1조(가상 별빛 훈련) 훈련은 밤에 한다.\n" + "\n".join(kept), encoding="utf-8"
+                )
+                code, out, _ = run_main(environ={MANIFEST_ENV: str(manifest)}, questions=questions)
+            self.assertEqual(code, 0)
+            return out.splitlines()[-1]
+
+        self.assertEqual(last_line(rows), f"적용 대상 쪽지: {len(rows)}개 모두 규정 글에 자리가 있음")
+        self.assertEqual(
+            last_line(rows[1:]),
+            f"적용 대상 쪽지: {len(rows)}개 가운데 1개는 규정 글에 자리가 없어 붙지 않음 - 제56조(인공지능공학전공, 43학점, 39학점)",
+        )
 
     def test_unreadable_manifest_prints_only_a_fixed_line(self):
         code, out, err = run_main(environ={MANIFEST_ENV: str(MISSING_MANIFEST)})

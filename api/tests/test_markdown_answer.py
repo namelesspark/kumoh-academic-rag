@@ -174,6 +174,36 @@ class FinishMarkdownTests(unittest.TestCase):
         )
         self.assertEqual(ai_chat.MAX_STRUCTURE_LINES, 24)
 
+    def test_list_without_marks_is_kept_whole(self):
+        # 모델이 졸업요건 아홉 개를 「- 」 없이 줄만 바꿔 적으면, 항목을 문장으로 세어 두 개에서 잘렸다.
+        items = ["가상 평점 2.0 이상인 자", "**가상 논문**에 합격한 자", "가상 봉사 3시간. 다만, 별지기는 제외 가상 봉사는 2098학년도부터 적용됩니다.",
+                 "가상 면담 2회", "가상 시험에 합격한 자(2098학년도부터 적용됩니다.)"]
+        expected = INTRO + "\n\n" + "\n".join(f"- {item}" for item in items)
+        for gap in ("\n", "\n\n", "\n \n  "):
+            with self.subTest(gap=gap):
+                self.assertEqual(ai_chat.finish_markdown(INTRO + "\n\n" + gap.join(items), QUESTION), expected)
+        # 항목으로 보므로 보류 문구를 지우는 일과 줄 수의 상한도 목록과 같다.
+        self.assertEqual(ai_chat.finish_markdown(expected.replace("- ", "") + f"\n{ai_chat.REFUSAL_PREFIX}", QUESTION), expected)
+        three = [INTRO, "가상 평점 2.0 이상인 자", "가상 논문에 합격한 자", "가상 면담 2회"]
+        self.assertEqual(ai_chat.finish_markdown("\n".join(three), QUESTION), "\n- ".join(three))
+        many = [f"가상 항목 {number}" for number in range(ai_chat.MAX_STRUCTURE_LINES + 6)]
+        self.assertEqual(ai_chat.finish_markdown("\n".join([INTRO, *many]), QUESTION).count("\n"), ai_chat.MAX_STRUCTURE_LINES)
+
+    def test_lines_that_are_not_a_list_get_no_marks(self):
+        sentences = ["가상 하나입니다.", "가상 둘입니다.", "가상 셋입니다.", "가상 넷입니다."]
+        self.assertEqual(ai_chat.finish_markdown("\n".join([INTRO, *sentences]), QUESTION), "\n".join([INTRO, *sentences[:2]]))
+        for answer in (
+            INTRO + "\n\n가상 평점 2.0 이상인 자\n가상 논문에 합격한 자",  # 두 줄은 세 문장 안에 든다
+            INTRO + "\n\n가상 덧말\n" + "\n".join(sentences[:3]),  # 마침표로 끝나는 줄이 더 많다
+            INTRO + "\n\n가상 덧말\n가상 풀이\n" + "\n".join(sentences[:2]),
+            INTRO + "\n\n**가상 하나입니다.**\n(가상 둘입니다.)\n가상 덧말",
+            INTRO + "\n\n- 가상 항목\n\n가상 덧말\n가상 풀이\n가상 보기",  # 표시가 있는 목록 뒤에 온 줄은 항목이 아니다
+            INTRO + "\n\n<질문>\n가상 훈련은 몇 번이야?\n</질문>",  # 받은 질문을 되풀이한 답
+            *(INTRO + f"\n\n{opened}\n가상 = 1\n{closed}" for opened, closed in (("$$", "$$"), ("\\[", "\\]"), ("```", "```"))),
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(ai_chat._with_item_marks(answer), answer)
+
     def test_period_is_added_before_an_article_number_and_decimals_are_not_ends(self):
         answer = "가상 평점은 1.75다 제38조의2에 따른다.\n\n- 가상 항목 1.5배. 가상 덧말. 가상 둘. 가상 셋. 가상 넷.\n- 가상 항목 둘"
         self.assertEqual(
@@ -251,6 +281,17 @@ class EventTests(unittest.TestCase):
         self.assertEqual(plain, ai_chat.finish_answer(NUMBERED_ANSWER, QUESTION))
         self.assertNotEqual(plain, NUMBERED_ANSWER)
         self.assertEqual(run_without_sockets(chat.complete(RESULT, QUESTION, "fast"))["answer"], plain)
+
+    def test_note_copied_with_its_line_starts_a_new_sentence(self):
+        note = "부칙에 따라 가상 훈련 3회는 2098학년도 신입생부터 적용됩니다. 그 전에 입학한 학생은 2회입니다."
+        for line in ("제3조에 따르면 가상 훈련을 3회 이수한 자", "제3조에 따르면 가상 별지기는 제외", "제3조에 따르면 가상 훈련 이수 여부", "제3조에 따르면 가상 훈련 3회를 이수"):
+            for options in ({}, {"markdown": True}):
+                with self.subTest(line=line, options=options):
+                    # 마침표를 넣어 네 문장이 되어도 마지막 문장까지 남는다.
+                    chat = AiChat(SETTINGS, transport=FakeTransport([chunks(f"{line} {note} 가상 덧말입니다.")]))
+                    self.assertEqual(answer_text(collect(chat, **options)), f"{line}. {note} 가상 덧말입니다.")
+        answer = "제3조에 따르면 2097학년도 입학자는 부칙에 따라 2회입니다. 다만, 부칙에 따라 가상 지원자 부칙에 따라 적습니다."
+        self.assertEqual(answer_text(collect(AiChat(SETTINGS, transport=FakeTransport([chunks(answer)])))), answer)
 
     def test_basis_line_is_never_sent_so_nothing_is_replaced(self):
         # 근거 줄은 서식 기호(**)까지 화면에 나간 적이 없으므로 답을 바꿔 보낼 것도 없다.
