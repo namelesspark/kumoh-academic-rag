@@ -123,6 +123,20 @@ class SearchWordPromptTests(unittest.TestCase):
                 _, queried, _ = localized(transport, FOREIGN["en"], "en")
                 self.assertEqual(queried, [word.strip()])
 
+    def test_a_season_the_search_words_lost_is_put_back(self):
+        # 모델은 계절학기를 물은 질문을 「재수강 가능 여부」처럼 옮기기도 한다. 그러면 보통 학기의 조문만 찾는다.
+        questions = {
+            "en": "Can I get a fictional moon permit in the summer session?",
+            "zh": "暑期学期能领虚构的月光阅览证吗？",
+            "hi": "क्या समर सेमेस्टर में काल्पनिक चाँदनी कार्ड मिलता है?",
+        }
+        for lang, message in questions.items():
+            for word, expected in (("가상 달빛열람증", "계절학기 가상 달빛열람증"), ("겨울학기 달빛열람증", "겨울학기 달빛열람증")):
+                with self.subTest(lang=lang, word=word):
+                    transport = CallsTransport(sse(delta(content=word)), sse(delta(content="A fictional answer.")))
+                    _, queried, _ = localized(transport, message, lang)
+                    self.assertEqual(queried, [expected])
+
     def test_only_a_hindi_answer_is_asked_with_the_korean_search_words(self):
         # 힌디어로 답하던 모델은 규정에 없는 신청을 수강신청 조문으로 답하곤 했다. 영어·중국어가 받는 글은 그대로다.
         def asked(message, lang, word):

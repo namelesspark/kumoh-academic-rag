@@ -113,13 +113,13 @@ class ChatRetrievalTests(unittest.TestCase):
 
 
 class RelaxedRetrievalTests(unittest.TestCase):
-    def retrieval(self, texts):
+    def retrieval(self, texts, sections=()):
         from types import SimpleNamespace
         from app.services.chat_relevance import keep_supported
         documents = []
         hits = []
         for index, text in enumerate(texts):
-            chunk = SimpleNamespace(text=text, start=0, end=len(text), article_path=f"제{index + 1}조")
+            chunk = SimpleNamespace(text=text, start=0, end=len(text), article_path=f"제{index + 1}조", headings=sections[index] if sections else ())
             document = dict(source=text, document_title=f"가상 문서 {index}", effective_date=date(2099, 1, index + 1), source_url=f"https://example.invalid/{index}")
             documents.append(document)
             chunk.document = document
@@ -165,6 +165,25 @@ class RelaxedRetrievalTests(unittest.TestCase):
         self.assertEqual([c["snippet"] for c in relaxed["citations"]], texts[:5])
         self.assertEqual([c["article_path"] for c in relaxed["citations"]][-1], "제5조")
         self.assertEqual([c["snippet"] for c in strict["citations"]], texts[:1])
+
+    def test_the_last_seat_goes_to_an_article_outside_the_seasonal_section(self):
+        season, other = ("제2장 가상", "제2절 계절 수업"), ("제1장 가상", "제1절 수강신청")
+        for sections, expected in (
+            ([season] * 7 + [other, other], [1, 2, 3, 4, 8]),
+            # 다른 절의 조가 이미 있거나, 더 없거나, 자리가 남으면 순위 그대로다.
+            ([season, other] + [season] * 5 + [other], [1, 2, 3, 4, 5]),
+            ([season] * 7, [1, 2, 3, 4, 5]),
+            ([season] * 3 + [other], [1, 2, 3, 4]),
+            # 계절수업이 아닌 절은 다섯 자리를 다 채워도 그대로 둔다. 장의 이름은 보지 않는다.
+            ([other] * 6 + [season], [1, 2, 3, 4, 5]),
+            ([("제2장 시간제등록 및 계절수업", "제1절 시간제등록")] * 6 + [()], [1, 2, 3, 4, 5]),
+        ):
+            with self.subTest(sections=sections):
+                texts = [f"가상 후보 {rank}위" for rank in range(1, len(sections) + 1)]
+                retrieval = self.retrieval(texts, sections)
+                body = retrieval.build_result("가상", None, relaxed=True)
+                self.assertEqual([c["snippet"] for c in body["citations"]], [texts[rank - 1] for rank in expected])
+                self.assertEqual([c["snippet"] for c in retrieval.build_result("가상", None)["citations"]], texts[:1])
 
     def test_budget_drops_the_lowest_ranks_among_five(self):
         cases = (

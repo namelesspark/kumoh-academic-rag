@@ -444,6 +444,7 @@ class Chunk:
     end: int
     document: str
     text: str
+    headings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -493,7 +494,7 @@ class FindArticleTest(unittest.TestCase):
         retrieval = fictional_retrieval(calls)
         star = retrieval.find_article("별빛 규정", "제3조", "별빛 등급")
         self.assertEqual(star, {
-            "article_path": "제3조(별빛 등급)", "document": "가상 별빛 규정", "effective_date": date(2099, 1, 1),
+            "article_path": "제3조(별빛 등급)", "section": None, "document": "가상 별빛 규정", "effective_date": date(2099, 1, 1),
             "snippet": "제3조(별빛 등급) 별빛은 다섯 등급이다.", "source_url": "https://example.invalid/fictional",
         })
         self.assertEqual(retrieval.find_article("구름 규정", "제3조", "구름 이름")["snippet"], CLOUD)

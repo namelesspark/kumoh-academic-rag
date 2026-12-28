@@ -62,8 +62,9 @@ def _searches(retriever: BM25Retriever) -> dict:
 
     return {
         "search": supported_search,
-        # AI 후보는 핵심 낱말이 없는 조각을 한 번 더 걸러 내므로 넉넉히 받는다.
-        "raw_search": cleaned_search(partial(retrieve, top_k=AI_CANDIDATE_LIMIT * 2)),
+        # AI 후보는 핵심 낱말이 없는 조각을 한 번 더 걸러 내므로 넉넉히 받는다. 계절학기를 물으면 계절수업 절의
+        # 조각(지금 규정에서 열두 개)이 모두 앞에 올 때가 많으므로, 그 밖의 조까지 닿게 더 받는다.
+        "raw_search": cleaned_search(partial(retrieve, top_k=AI_CANDIDATE_LIMIT * 6)),
     }
 
 
@@ -81,7 +82,7 @@ def build_regulations_retrieval(
         if not chunks:
             raise ValueError(f"documents[{index}]: 검색할 조각을 찾지 못했습니다.")
         indexed_chunks.extend(
-            _DocumentChunk(chunk.text, chunk.article_path, chunk.start, chunk.end, document)
+            _DocumentChunk(chunk.text, chunk.article_path, chunk.start, chunk.end, document, headings=chunk.headings)
             for chunk in chunks
         )
 

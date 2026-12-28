@@ -111,6 +111,31 @@ function assertCitationContent(card, expected) {
   assert.equal(snippet.textContent, expected.snippet);
 }
 
+// 조가 놓인 장·절. 제목이 같은 조가 두 절에 있을 때 어느 절의 조인지 학생이 볼 수 있어야 한다.
+// 힌디어 사전(lang-hi.js)은 이 가짜 화면이 불러오지 않아 여기서는 세 언어로 본다.
+test("the card names the section between the article and the effective date, in Korean on every screen", async () => {
+  const section = "제13장 제2절 가상 계절수업";
+  for (const [lang, shown] of [["ko", 5], ["en", 6], ["zh", 6]]) {
+    const [card] = await submitQuestion([{ ...citation, section }], { lang });
+    const [, reference, place, dateLine] = card.children;
+    assert.equal(card.children.length, shown, lang);
+    assert.equal(reference.textContent, `${citation.document} · ${citation.article_path}`);
+    assert.equal(place.className, "place");
+    // 규정에 적힌 이름이라 번역하지 않는다. 화면 낭독기가 한국어로 읽도록 언어를 적는다.
+    assert.equal(place.textContent, section);
+    assert.equal(place.attributes.get("lang"), "ko");
+    assert.equal(dateLine.className, "date");
+  }
+});
+
+test("a citation without a section name keeps the card it had", async () => {
+  for (const section of [undefined, null, "", "  "]) {
+    const [card] = await submitQuestion([{ ...citation, section }]);
+    assertCitationContent(card, citation);
+    assert.equal(card.children.length, 4);
+  }
+});
+
 test("only the citation with a valid HTTPS address links to the original source", async () => {
   const sourceUrl = "HTTPS://Example.invalid:443/규정?ref=%2f#제3조";
   const otherCitation = {

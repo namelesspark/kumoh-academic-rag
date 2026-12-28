@@ -2570,7 +2570,16 @@ function citationCard(citation) {
   // 서식 묶음을 받지 못했거나 그리다 실패하면 넣어 둔 글자가 그대로 남는다. 답변 글도 같은 방식이다.
   const snippet = element("blockquote", null, citation.snippet);
   globalThis.RichText?.paint(snippet, "regulation", citation.snippet);
-  card.append(element("h3", null, t("답변 근거")), element("p", null, reference), dateLine);
+  card.append(element("h3", null, t("답변 근거")), element("p", null, reference));
+  // 조가 놓인 장·절. 「수강신청 및 변경」이 계절수업의 조인지 보통 학기의 조인지는 조문만 봐서는 알 수 없다.
+  // 장·절이 없는 문서에는 줄을 두지 않는다. 문서명과 같은 원문이라 번역하지 않는다.
+  const section = shownText(citation.section);
+  if (section) {
+    const line = element("p", "place", section);
+    line.setAttribute("lang", "ko");
+    card.append(line);
+  }
+  card.append(dateLine);
   if (uiLang !== "ko") {
     snippet.setAttribute("lang", "ko");
     card.append(element("p", "original-lang", t("원문(한국어)")));
