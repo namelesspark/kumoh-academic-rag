@@ -678,6 +678,11 @@ html:has(body[data-feature-direction="back"])::view-transition-new(feature-morph
 .evidence p, .evidence blockquote { margin: 0; }
 .evidence .place { font-size: .9rem; }
 .evidence .date { color: var(--muted); font-size: .83rem; }
+/* 누구부터 적용되는지(부칙). 조문 원문과 섞여 보이지 않게 옅은 바탕을 깐다. */
+.applies-to { margin-top: 10px; padding: 9px 12px; border-radius: var(--corner); background: var(--tint); font-size: .92rem; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.applies-to .applies-label { margin: 0 0 3px; color: var(--link-ink); font-size: .76rem; font-weight: 700; }
+.applies-to ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.evidence .applies-to + .original-lang { margin-top: 10px; }
 .evidence blockquote { margin-top: 9px; }
 .evidence .source-link, .graduation .source-link, .poster-result .source-link {
   /* 링크 안의 화면 낭독용 글자(.sr-only)는 절대 위치라, 기준을 링크에 두어야 표의 가로 스크롤 밖으로 뻗지 않는다. */
@@ -1888,7 +1893,7 @@ html:lang(hi) { font-family: "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Dev
 .guide-title { margin: 0 0 6px; color: var(--ink); font-size: 1.08rem; line-height: 1.4; }
 .guide-text { margin: 0; color: var(--ink); font-size: .92rem; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
 /* 중국어는 낱말 사이에 빈칸이 없어 글자 사이에서 줄을 바꾼다. */
-:is(.guide-text, .login-safety):lang(zh) { word-break: normal; }
+:is(.guide-text, .login-safety, .applies-to):lang(zh) { word-break: normal; }
 .guide-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 .guide-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--corner); background: transparent; color: var(--ink); font-weight: 700; }
 .guide-actions .guide-skip { margin-right: auto; padding: 8px; border-color: transparent; color: var(--muted); }

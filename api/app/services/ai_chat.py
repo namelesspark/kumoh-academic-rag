@@ -32,6 +32,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 
 from app.schemas.chat import Citation
+from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import drops_a_course, keep_season
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
@@ -684,6 +685,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     """시스템 지시, 그리고 조문과 질문을 나눈 사용자 글 하나. 이전 대화와 학적 정보는 넣지 않는다.
 
     `markdown`은 일반 답의 지침과 답 형식 줄만 바꾼다. 안내 모드는 늘 서식 없는 한두 문장이다.
+    누구부터 적용되는지 정해진 기준을 물었으면 그 줄 끝에 쪽지를 적고, 답에 함께 쓰라고 한 줄 더 적는다(`applies_to`).
     `result`에 검색어(`search_words`)가 있으면 힌디어 답에는 그것을 질문 아래에 적고, 조문이 그 주제가 아니면 보류하라고 한 줄 더 적는다.
     예, 아니요로 답할 것을 물었는데 조문이 넓게만 적었으면(`is_open_case`) 지침과 답 형식 줄에 `OPEN_CASE_…` 글을 더한다. 다른 질문이 받는 글은 그대로다.
     규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)에는 낱말 풀이를 한 줄 적는다(`_word_notes`).
@@ -699,7 +701,10 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
             {"role": "system", "content": language_prompt(GUIDANCE_PROMPT, lang, guidance=True)},
             {"role": "user", "content": user},
         ]
-    articles = "\n\n".join(_article_text(citation) for citation in result["citations"])
+    notes = ai_notes(result["citations"], result.get("search_words") or message, message)
+    articles = "\n\n".join(
+        _article_text({**citation, "snippet": snippet}) for citation, snippet in zip(result["citations"], notes.snippets)
+    )
     if lang in LANGUAGE_NAMES:
         articles = _percent_fractions(articles)
     question, topic = _clean(message), ""
@@ -710,6 +715,8 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
         words = _clean(result["search_words"])
         question += f"\n(한국어 검색어: {words})"
         topic = f"조문이 「{words}」에 관한 것이 아니면 규칙 4의 보류 문장만 쓴다.\n\n"
+    if notes.instruction:
+        topic += f"{notes.instruction}\n"
     system, form = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT, answer_format(lang, markdown=markdown)
     if is_open_case(message, result["citations"], result.get("search_words", "")):
         system, form = open_case_prompt(system), form + OPEN_CASE_FORMATS.get(lang, OPEN_CASE_FORMATS["ko"])
@@ -888,6 +895,8 @@ _FOREIGN_EVIDENCE = re.compile(
 )
 # '…입니다 제38조에 따르면'처럼 '다' 뒤에 마침표 없이 이어진 조 번호.
 _PERIOD_GAP = re.compile(r"다(\s*)(?=제[0-9]+조)")
+# 조문의 줄은 「…이수한 자」, 「…은 제외」처럼 마침표 없이 끝난다. 모델이 줄 끝의 쪽지(`applies_to`)까지 그대로 옮긴 자리다.
+_NOTE_GAP = re.compile(rf"(?<= 자|제외|여부|이수) (?={SOURCE_WORDS} )")
 # 문장 끝. 1.75처럼 마침표 뒤에 공백이 없으면 끝으로 보지 않는다. 「।」는 힌디어 마침표다.
 _SENTENCE_END = re.compile(r"[.!?](?=\s|$)|[。！？।]")
 # 묻지 않은 대학원 문장 가운데 지울 근거 부족 표현.
@@ -1198,15 +1207,35 @@ def _unasked_graduate(piece: str, question: str) -> bool:
     return "대학원" not in question and "대학원" in piece and any(word in piece for word in _LACKING)
 
 
+def _with_item_marks(text: str) -> str:
+    """「- 」 없이 줄만 바꿔 쓴 목록에 「- 」를 붙인다. 두면 항목을 문장으로 세어, 졸업요건 아홉 개가 두 개에서 잘렸다.
+
+    첫 줄 뒤에 줄이 셋 이상이고 그 절반 넘게 마침표로 끝나지 않을 때만 목록으로 본다. 한 줄에 한 문장씩 쓴 답은 그대로 두어
+    앞 세 문장만 남는다. 표시가 하나라도 있는 답, 여러 줄에 걸친 수식이나 코드, 「<질문>」처럼 받은 글을 되풀이한 답도 그대로 둔다.
+    """
+
+    lines = text.splitlines(keepends=True)
+    rows = [index for index, line in enumerate(lines) if line.strip()][1:]
+    ended = sum(lines[index].rstrip(_CLOSING_MARKS).endswith((".", "!", "?", *"。！？।")) for index in rows)
+    if len(rows) < MAX_SENTENCES or ended * 2 >= len(rows) or any(map(_STRUCTURE_LINE.match, lines)):
+        return text
+    if any(block in text for block in ("$$", "\\[", "```", "\n<")):
+        return text
+    for index in rows:
+        lines[index] = f"- {lines[index].lstrip()}"
+    # 항목 사이의 빈 줄은 지운다. 화면이 항목마다 따로 떨어진 목록으로 그리기 때문이다.
+    return "".join(line for index, line in enumerate(lines) if line.strip() or not rows[0] < index < rows[-1])
+
+
 def finish_markdown(answer: str, question: str) -> str:
     """합친 서식 답(Markdown)을 줄 단위로 한 번 다듬는다. 바꿀 것이 없으면 원문 그대로 돌려준다.
 
     `finish_answer`와 같은 것을 지운다. 다만 목록 항목과 표의 행은 줄 하나를 통째로 다루고,
     그 밖의 줄만 문장으로 나눠 답 전체에서 앞 세 문장을 남긴다. 목록 번호 「1. 」을 문장 끝으로
-    세면 목록이 세 항목에서 잘리기 때문이다.
+    세면 목록이 세 항목에서 잘리기 때문이다. 표시 없이 줄만 바꾼 목록에는 표시를 붙인다(`_with_item_marks`).
     """
 
-    text = _PERIOD_GAP.sub(lambda m: "다." + (m.group(1) or " "), answer)
+    text = _with_item_marks(_PERIOD_GAP.sub(lambda m: "다." + (m.group(1) or " "), answer))
     kept: list[str] = []
     sentences = structures = 0
     changed = False
@@ -1543,6 +1572,7 @@ class AiChat:
                     final = finish_answer(_cut_markers(judged), message)
                 if open_case:
                     final = fill_blank_article(final)
+                final = _NOTE_GAP.sub(". ", final)  # 문장을 세고 난 뒤에 넣는다. 먼저 넣으면 문장이 늘어 쪽지가 잘린다.
                 evidence = (_FOREIGN_EVIDENCE if foreign else _EVIDENCE).search(beside_refusal(final))
                 held = not final.strip() or (refused and (judged.strip().startswith(REFUSAL_PREFIX) or not evidence))
                 # 한국어가 아닌 답에 조 번호가 하나도 없으면 근거를 대지 못한 답이다. 모델이 보류 문구를
