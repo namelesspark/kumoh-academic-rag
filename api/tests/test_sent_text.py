@@ -28,27 +28,13 @@ def user_text(result, message, **options):
 
 
 class ArticleOrderTests(unittest.TestCase):
-    def sent(self, *articles):
+    def test_articles_go_in_the_order_of_the_search(self):
+        # 조 번호 순서로 고쳐 놓으면 순위가 그대로인 질문에도 다른 글이 가서, 멀쩡하던 답이 바뀐다.
+        ranked = [("가상 학칙", "제10조(달)"), ("가상 규정", "제9조의2(별)"), ("가상 학칙", "제2조(눈)"), ("가상 규정", "제9조(해) ②"), ("가상 규정", "제9조(해) ①")]
         base = RESULT["citations"][0]
-        citations = [{**base, "document": document, "article_path": path} for document, path in articles]
+        citations = [{**base, "document": document, "article_path": path} for document, path in ranked]
         text = user_text({**RESULT, "citations": citations}, OTHER)
-        return re.findall(r"규정명: (.+)\n조 번호: (.+)\n", text), citations
-
-    def test_articles_go_in_the_order_of_the_rules_not_of_the_search(self):
-        ranked = [("가상 규정", path) for path in ("제10조(달)", "제9조의10(비)", "제9조의2(별)", "제9조(해)", "제2조(눈)")]
-        sent, _ = self.sent(*ranked)
-        self.assertEqual([path for _, path in sent], ["제2조(눈)", "제9조(해)", "제9조의2(별)", "제9조의10(비)", "제10조(달)"])
-
-    def test_articles_of_one_document_stay_together(self):
-        ranked = [("가상 학칙", "제3조(달)"), ("가상 규정", "제5조(별)"), ("가상 학칙", "제1조(해)"), ("가상 규정", "제4조(비)")]
-        sent, citations = self.sent(*ranked)
-        self.assertEqual(sent, [("가상 규정", "제4조(비)"), ("가상 규정", "제5조(별)"), ("가상 학칙", "제1조(해)"), ("가상 학칙", "제3조(달)")])
-        # 근거 카드로 가는 목록은 검색 순위 그대로 둔다.
-        self.assertEqual([citation["article_path"] for citation in citations], [path for _, path in ranked])
-
-    def test_paragraphs_of_one_article_stay_in_order(self):
-        sent, _ = self.sent(*[("가상 규정", f"제7조(달) {mark}") for mark in ("③", "①", "②")])
-        self.assertEqual([path[-1] for _, path in sent], ["①", "②", "③"])
+        self.assertEqual(re.findall(r"규정명: (.+)\n조 번호: (.+)\n", text), ranked)
 
 
 class DroppingNoteTests(unittest.TestCase):

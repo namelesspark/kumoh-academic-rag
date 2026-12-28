@@ -599,27 +599,23 @@ def _clean(text: str) -> str:
     return text
 
 
-# 절 이름에서 번호를 뺀 첫 낱말. 「제13장 제2절 계절수업」은 「계절수업」, 「제3장 제3절 대학원 학사운영」은 「대학원」이다.
-_SECTION_WORD = re.compile(r"(?:제\d+[장절]\s*)*([가-힣]{2,})")
+# 절 이름에서 낱말을 뽑을 때 버리는 것. 번호, 그리고 무엇에 관한 절인지 알려 주지 않는 말이다. 「제3장 제3절 대학원 학사운영」은
+# 「대학원」만 남고, 「학사운영 일반」, 「대학 학사운영」, 「총칙」은 아무것도 남지 않는다.
+_SECTION_NUMBER = re.compile(r"제\d+[장절]")
+_PLAIN_WORDS = ("학사운영", "일반", "대학", "총칙")
 
 
-def _names_its_section(citation: Mapping) -> bool:
-    """조문의 제목이나 본문에 절 이름의 첫 낱말이 이미 있는지."""
+def _needs_section(citation: Mapping) -> bool:
+    """조문의 제목과 본문만 읽어서는 어느 절의 조인지 알 수 없는지.
 
-    word = _SECTION_WORD.match(citation["section"])
-    return word is not None and word[1] in citation["article_path"] + citation["snippet"]
-
-
-def _article_order(citation: Mapping) -> tuple:
-    """<조문> 구획에서 조문을 놓는 차례. 규정마다 모아 조 번호 순서로 놓는다. 근거 카드는 검색 순위 그대로다.
-
-    모델은 같은 조문도 놓인 순서가 바뀌면 다르게 읽는다. 이 순서라야 검색 순위를 고쳐도 같은 조문이면 같은 글이 간다.
-    질문 347개로 견주니 순위대로 놓았을 때와 맞힌 수가 거의 같았다(2026-12-29 실제 모델).
+    절 이름의 낱말이 글에 하나라도 있으면 알 수 있다고 본다. 네 글자 이상인 이름은 두 낱말을 붙인 말이라 앞 두 글자로 견준다.
+    「출석관리」 절의 조에는 「출석관리」는 없어도 「출석」이 있다.
     """
 
-    number = re.match(r"제(\d+)조(?:의(\d+))?", citation["article_path"])
-    numbers = (int(number[1]), int(number[2] or 0)) if number else (0, 0)
-    return (citation["document"], *numbers, citation["article_path"])
+    name = _SECTION_NUMBER.sub(" ", citation.get("section") or "")
+    words = [word for word in re.findall("[가-힣]{2,}", name) if word not in _PLAIN_WORDS]
+    text = citation["article_path"] + citation["snippet"]
+    return bool(words) and not any((word if len(word) < 4 else word[:2]) in text for word in words)
 
 
 def _article_text(citation: Mapping) -> str:
@@ -627,11 +623,11 @@ def _article_text(citation: Mapping) -> str:
 
     글만 읽어서는 어느 절의 조인지 알 수 없는 조에만 장·절을 적는다. 계절수업 절의 「수강신청 및 변경」은 글에 계절수업이라는
     말이 없어서, 모델이 보통 학기의 「수강 취소는 언제까지」에 그 조의 기한으로 답했다(2026-12-28 실제 모델, 네 언어로 스무 번
-    가운데 스무 번).
+    가운데 스무 번). 다른 조에는 적지 않는다. 필요 없는 줄도 답을 바꾸기 때문이다.
     """
 
     lines = [f"규정명: {_clean(citation['document'])}"]
-    if citation.get("section") and not _names_its_section(citation):
+    if _needs_section(citation):
         lines.append(f"장·절: {_clean(citation['section'])}")
     lines += [f"조 번호: {_clean(citation['article_path'])}", f"본문:\n{_clean(citation['snippet'])}"]
     return "\n".join(lines)
@@ -683,7 +679,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
             {"role": "system", "content": language_prompt(GUIDANCE_PROMPT, lang, guidance=True)},
             {"role": "user", "content": user},
         ]
-    articles = "\n\n".join(_article_text(citation) for citation in sorted(result["citations"], key=_article_order))
+    articles = "\n\n".join(_article_text(citation) for citation in result["citations"])
     if lang in LANGUAGE_NAMES:
         articles = _percent_fractions(articles)
     question, topic = _clean(message), ""
@@ -965,8 +961,9 @@ def without_echo(text: str, source: str) -> str:
     return "".join(lines).strip() if changed else text
 
 
-# 답 끝에 붙는 근거 줄의 표식. 이 자리부터 끝까지 자른다. 모델이 받은 조문을 통째로 옮겨 적으면 「<조문>」부터 시작한다.
-BASIS_MARKS = ("근거:", "규정명:", "<조문>")
+# 답 끝에 붙는 근거 줄의 표식. 이 자리부터 끝까지 자른다. 모델이 받은 조문을 통째로 옮겨 적으면 새 줄이 「<조문>」으로
+# 시작한다. 문장 가운데의 「<조문>에 따르면」은 답이므로 자르지 않는다.
+BASIS_MARKS = ("근거:", "규정명:", "\n<조문>")
 # 줄 앞에 오는 서식 기호와 공백.
 _LINE_MARKS = " \t*#>_-"
 
@@ -1029,8 +1026,11 @@ def _hindi_own_hold(answer: str) -> str:
     return ""
 
 
-# 한국어가 아닌 답이 조 번호를 두 표기로 나란히 적은 자리. 「第207条（제207조）」, 「Article 207 (제207조)」.
-_TWO_NUMBERS = re.compile(r"((?:第|Article|अनुच्छेद)\s*(\d+)\s*(?:条|條)?\s*[(（]\s*제)(\d+)(?=조(?!의))", re.IGNORECASE)
+# 한국어가 아닌 답이 조 번호를 두 표기로 나란히 적은 자리. 「第207条（제207조）」, 「Article 207 (제207조)」. 괄호 안에 조가
+# 둘 이상이면(「第206条和第207条（제206조、제207조）」) 바로 앞의 번호와 짝이 아니므로 고르지 않는다.
+_TWO_NUMBERS = re.compile(
+    r"((?:第|Article|अनुच्छेद)\s*(\d+)\s*(?:条|條)?\s*[(（]\s*제)(\d+)(?=조(?!의)(?:(?!제\d)[^()（）])*[)）])", re.IGNORECASE
+)
 
 
 def same_numbers(answer: str, citations: Sequence[Mapping]) -> str:

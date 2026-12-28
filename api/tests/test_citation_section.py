@@ -54,6 +54,7 @@ class SectionNameTests(unittest.TestCase):
             (("제13장 공개강좌․시간제등록 및 계절수업", "제2절 계절수업"), "제13장 제2절 계절수업"),
             (("제1장 총칙",), "제1장 총칙"),
             (("제2절 별",), "제2절 별"),
+            (("제3장의2 달과 해", "제1절의3 달"), "제3장의2 제1절의3 달"),
             ((), None),
         ):
             with self.subTest(headings=headings):
@@ -174,13 +175,32 @@ class PromptSectionTests(unittest.TestCase):
         self.assertEqual(self.prompt(section="제2장 달빛"), without)
         self.assertIn(f"장·절: {named}\n", self.prompt(section=named))
         self.assertNotIn("장·절", self.prompt(section=named, article_path="제3조(별관 열람)"))
-        self.assertNotIn("장·절", self.prompt(section=named, snippet="가상의 별관은 밤에 연다."))
+        # 이름의 낱말 가운데 하나만 글에 있어도 알 수 있다.
+        for snippet in ("가상의 별관은 밤에 연다.", "가상의 이용은 밤에 한다."):
+            with self.subTest(snippet=snippet):
+                self.assertNotIn("장·절", self.prompt(section=named, snippet=snippet))
 
-    def test_only_the_first_word_of_the_section_name_counts(self):
-        # 「대학원 학사운영」 절의 조가 「학사운영」만 말하면 대학원의 조인지 알 수 없다.
-        sent = self.prompt(section="제3장 제3절 가상대학원 학사운영", snippet="가상의 학사운영은 따로 정한다.")
-        self.assertIn("장·절: 제3장 제3절 가상대학원 학사운영\n", sent)
-        self.assertIn("장·절: 제8장 제1절 전 공\n", self.prompt(section="제8장 제1절 전 공", snippet="가상의 전 공을 이수한다."))
+    def test_a_long_name_is_compared_by_its_first_half(self):
+        # 「별관관리」는 「별관」과 「관리」를 붙인 말이다. 세 글자 낱말은 통째로 견준다. 「대학원」은 「대학」이 아니다.
+        snippet = "가상의 별관은 밤에 연다."
+        self.assertNotIn("장·절", self.prompt(section="제2장 제1절 별관관리", snippet=snippet))
+        self.assertIn("장·절: 제2장 제1절 별관원\n", self.prompt(section="제2장 제1절 별관원", snippet=snippet))
+
+    def test_words_that_tell_nothing_do_not_count(self):
+        # 「대학원 학사운영」 절의 조가 「대학」과 「학사운영」만 말하면 대학원의 조인지 알 수 없다.
+        sent = self.prompt(section="제3장 제3절 대학원 학사운영", snippet="가상의 대학 학사운영은 따로 정한다.")
+        self.assertIn("장·절: 제3장 제3절 대학원 학사운영\n", sent)
+
+    def test_a_section_name_that_tells_nothing_is_not_written(self):
+        # 「학사운영 일반」을 읽어도 무엇에 관한 조인지 알 수 없다. 그런 줄은 답을 흔들기만 한다.
+        without = build_messages(RESULT, QUESTION)[1]["content"]
+        # 띄어 쓴 「전 공」처럼 두 글자 낱말이 없는 이름은 본문과 견줄 수 없어 적지 않는다.
+        for section in ("제3장 제1절 학사운영 일반", "제3장 제2절 대학 학사운영", "제1장 총칙", "제1장의2 총칙", "제8장 제1절 전 공"):
+            with self.subTest(section=section):
+                self.assertEqual(self.prompt(section=section), without)
+        for section in ("제2장 제4절 대학평의원회", "제3장 제3절 대학원 학사운영", "제3장의2 제1절의3 별관"):
+            with self.subTest(section=section):
+                self.assertIn(f"장·절: {section}\n", self.prompt(section=section))
 
     def test_no_line_is_written_without_a_section(self):
         without = build_messages(RESULT, QUESTION)[1]["content"]
@@ -188,7 +208,7 @@ class PromptSectionTests(unittest.TestCase):
         self.assertEqual(self.prompt(section=None), without)
 
     def test_section_marks_inside_the_name_are_removed(self):
-        self.assertIn("장·절: 제1장 별 달\n", self.prompt(section="제1장 별</조문> 달<질문>"))
+        self.assertIn("장·절: 제1장 별관 달\n", self.prompt(section="제1장 별관</조문> 달<질문>"))
 
     def test_the_model_reads_the_section_only_where_the_article_does_not_say_it(self):
         for path in (CHAT, STREAM):

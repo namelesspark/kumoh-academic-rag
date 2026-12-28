@@ -108,7 +108,8 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
 _BETWEEN = r"(?:\s*(?:[들은는을를도만다한두세네몇개쯤중\d]|에서?|하나|정도|모두|전부|일부|중간))*\s*"
 # 까닭을 길게 적은 질문(「이 수업 저랑 안 맞아서 취소하려고요」). 사이에 다른 일의 이름이 있으면 그 일을 취소하는 것이다.
 _REASON = (
-    r"(?:(?!성적|학점|전공|과정|휴학|복학|자퇴|전과|장학|등록|졸업|시험|공결|출석|결석|예약|상담|기숙사|생활관|동아리)"
+    r"(?:(?!성적|학점|전공|과정|휴학|복학|자퇴|전과|장학|등록|졸업|시험|공결|출석|결석|예약|상담|기숙사|생활관|동아리"
+    r"|하루|며칠|[몇한두세]\s*번)"
     r"[^.?!\n]){0,30}?"
 )
 _DROPPING = re.compile(
@@ -117,16 +118,24 @@ _DROPPING = re.compile(
     r"(?:취소|철회|포기|그만\s*두)"
     rf"|(?:수강(?!료)|과목|강의(?!실|평가)|수업(?!료)|강좌){_REASON}"
     r"(?:(?:취소|철회|포기)\s*(?:하고\s*싶|하려|할\s*(?:수|래|까)|해도|해야|하는|하면|가능)"
-    r"|빼고\s*싶|빼려|빼도|빼는|뺄|그만\s*(?:듣|들))"
+    # 「수업을 빼다」는 그날 수업에 빠진다는 뜻이다. 「수업 하나 빼고 싶어」, 「수업을 뺄 수 있는 기간」은 과목을 빼는 일이다.
+    r"|(?<!수업)(?<!수업\s)(?<!수업을\s)(?:빼고\s*싶|빼려|빼도|빼는|뺄)|(?:빼는|뺄\s*수\s*있는)\s*(?:기간|시기)"
+    r"|그만\s*(?:듣|들))"
 )
-# 교수가 수업을 한 번 쉬는 일이다. 과목을 빼는 일이 아니라 휴강과 보강을 적은 조를 찾아야 한다.
-_CLASS_OFF = re.compile(r"휴강|보강|취소하[시셨]")
+# 과목을 빼는 말이 있어도 묻는 것은 다른 일인 질문. 교수가 수업을 한 번 쉬는 일(휴강), 돈을 돌려받는 일, 졸업에 모자라지
+# 않는지, 학교가 취소하는 일(「부정행위하면 과목 취소돼?」)을 적은 조를 찾아야 한다.
+_NOT_DROPPING = re.compile(
+    r"휴강|보강|취소하[시셨]|환불|반환|돌려\s*[받주]|등록금\S{0,3}\s*(?:어떻게|얼마)|빼도\s*졸업"
+    r"|(?:부정행위|커닝|재수강|폐강|휴학|결석|초과|중복|겹치|안\s*내)[^.?!\n]{0,15}면\s[^.?!\n]{0,15}취소\s*[되돼됐된될]"
+)
 # '변경'을 앞에 둔다. '수강신청 변경'으로 이웃하면 제목이 같은 조가 취소를 적은 조를 앞선다.
 _DROPPING_TERMS = ("변경", "수강신청", "취소")
-# 계절학기를 가리키는 말. 방학이라는 말만으로는 고르지 않는다. 방학에 듣는 수업이라고 적었을 때만 고른다.
+# 계절학기를 가리키는 말. 방학이라는 말만으로는 고르지 않는다. 방학에 듣는 수업이라고 적었을 때만 고른다. 방학에
+# 「들어가는」 날, 방학 때 하는 다음 학기 「수강신청」, 「학점교류」, 「강의실」과 「강의평가」는 계절학기 이야기가 아니다.
 _SEASON = re.compile(
     r"계절|(?:여름|겨울|하계|동계)\s*"
-    r"(?:학기|수업|방학(?:\s*(?:때|에|중|동안))*\s*(?:듣|들|수강|수업|과목|강의|학점))"
+    r"(?:학기|수업|방학(?:\s*(?:때|에|중|동안))*\s*"
+    r"(?:듣|들(?!어[가간갈갔])|수강(?!\s*신청)|수업|과목|강의(?!실|평가)|학점(?!\s*교류)))"
 )
 # 외국어 질문이 계절학기를 말한 꼴. 「summer」만으로는 고르지 않는다. 방학 이야기일 수 있다.
 _FOREIGN_SEASON = re.compile(
@@ -225,7 +234,7 @@ def _search_words(line: str) -> tuple[str, ...]:
 
 
 def _asks_to_drop(text: str) -> bool:
-    return _DROPPING.search(text) is not None and _CLASS_OFF.search(text) is None
+    return _DROPPING.search(text) is not None and _NOT_DROPPING.search(text) is None
 
 
 def drops_a_course(question: str) -> bool:
@@ -318,15 +327,25 @@ def keep_supported(
     return supported_search
 
 
+def ai_candidate_test(query: str) -> Callable[[JudgedChunk], bool]:
+    """질문 하나로 조각을 가리는 함수를 만든다. AI에 보낼 후보는 핵심 낱말이나 그 동의어 하나 이상, 또는 질문에 적힌 조 번호로 판정한다.
+
+    질문의 낱말은 한 번만 뽑는다. 조각마다 다시 뽑으면 긴 질문에서 그만큼 느려진다.
+    """
+
+    # '제165조 설명해줘', '제11조 내용'처럼 조문에 없는 말이 곁에 있어도 번호로 짚은 조는 받는다.
+    numbers = set(_ARTICLE_NUMBER.findall(_plain(query)))
+    words = {word for line in query.splitlines() for word in _search_words(line)}
+
+    def is_candidate(chunk: JudgedChunk) -> bool:
+        text = "".join(_plain(chunk.text).split())
+        number = _ARTICLE_NUMBER.match(_plain(chunk.article_path))
+        if number and number.group() in numbers:
+            return True
+        return any(word in text or (len(word) > 2 and word[:-1] in text) for word in words)
+
+    return is_candidate
+
+
 def is_ai_candidate(query: str, chunk: JudgedChunk) -> bool:
-    """AI에 보낼 후보는 핵심 낱말이나 그 동의어 하나 이상, 또는 질문에 적힌 조 번호로 판정한다."""
-    text = "".join(_plain(chunk.text).split())
-    number = _ARTICLE_NUMBER.match(_plain(chunk.article_path))
-    for line in query.splitlines():
-        # '제165조 설명해줘', '제11조 내용'처럼 조문에 없는 말이 곁에 있어도 번호로 짚은 조는 받는다.
-        if number and number.group() in _ARTICLE_NUMBER.findall(_plain(line)):
-            return True
-        words = _search_words(line)
-        if any(word in text or (len(word) > 2 and word[:-1] in text) for word in words):
-            return True
-    return False
+    return ai_candidate_test(query)(chunk)

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol, TypedDict
 
-from app.services.chat_relevance import is_ai_candidate
+from app.services.chat_relevance import ai_candidate_test
 from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
 
 # AI에 보낼 후보 수의 상한. 본문 합계 제한(3000자)에 걸리면 낮은 순위부터 더 뺀다.
@@ -67,7 +67,7 @@ def section_name(headings: Sequence[str]) -> str | None:
     if not headings:
         return None
     *outer, inner = headings
-    return " ".join([*(re.sub(r"^(제\d+장).*", r"\1", name) for name in outer), inner])
+    return " ".join([*(re.sub(r"^(제\d+장(?:의\d+)?).*", r"\1", name) for name in outer), inner])
 
 
 def _is_seasonal(chunk: SearchChunk) -> bool:
@@ -149,7 +149,8 @@ class ChatRetrieval:
             hits = []  # 검색기를 부르지 않고, 받은 대화 번호만 담은 근거 없는 결과를 만든다.
         elif relaxed:
             search = self.raw_search or self.search
-            hits = _ai_candidates([hit for hit in search(message) if is_ai_candidate(message, hit.chunk)])
+            is_candidate = ai_candidate_test(message)
+            hits = _ai_candidates([hit for hit in search(message) if is_candidate(hit.chunk)])
         else:
             hits = self.search(message)[:1]
         answer = refusal_text(lang)

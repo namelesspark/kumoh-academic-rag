@@ -1,4 +1,4 @@
-"""조가 놓인 장·절의 이름을 잃지 않고, 그 이름으로 조를 찾는지 확인한다.
+"""조가 놓인 장·절의 이름을 잃지 않고, 계절수업과 대학원의 조를 그 이름으로 가리는지 확인한다.
 
 장과 절은 서랍장의 이름표와 같다. 「신청 및 변경」이라는 종이는 어느 서랍에 들어 있는지 알아야 무슨
 신청인지 안다. 모든 입력은 가상의 규정 문장이다.
@@ -68,6 +68,10 @@ class SectionNamesTests(unittest.TestCase):
     def test_a_new_chapter_closes_the_section_before_it(self):
         self.assertEqual(names("제1장 밤\n제1절 별\n제1조(별) 접는다.\n제2장 낮\n제2조(해) 접는다.")[-1], ("제2조", ("제2장 낮",)))
 
+    def test_a_chapter_or_section_added_between_two_others_is_read_too(self):
+        source = "제1장 밤\n제1절 별\n제1조(별) 접는다.\n제1절의2 달\n제2조(달) 접는다.\n제1장의2 낮 <신설 2099.1.1.>\n제3조(해) 접는다."
+        self.assertEqual(names(source), [("제1조", ("제1장 밤", "제1절 별")), ("제2조", ("제1장 밤", "제1절의2 달")), ("제3조", ("제1장의2 낮",))])
+
     def test_a_section_without_a_chapter_is_kept(self):
         self.assertEqual(names("제1절 별\n제1조(별) 접는다.\n제2절 달\n제2조(달) 접는다."),
                          [("제1조", ("제1절 별",)), ("제2조", ("제2절 달",))])
@@ -117,7 +121,7 @@ class SectionNameSearchTests(unittest.TestCase):
     def paths(self, query, top_k=3, **options):
         return [hit.chunk.article_path.split("(")[0] for hit in self.search.retrieve(query, top_k, **options)]
 
-    def test_an_article_is_found_by_the_name_of_its_section(self):
+    def test_a_seasonal_or_graduate_article_is_known_by_the_name_of_its_section(self):
         # 제7조의 글에는 「계절수업」이, 제8조의 글에는 「대학원」이 없다.
         self.assertNotIn("계절", self.search._chunks[6].text)
         self.assertNotIn("대학원", self.search._chunks[7].text)
@@ -127,7 +131,7 @@ class SectionNameSearchTests(unittest.TestCase):
     def test_an_ordinary_question_gets_the_ordinary_article_first(self):
         # 계절수업 절과 대학원 절의 조는 글이 짧거나 낱말이 더 겹쳐도 앞서지 않는다.
         for query, expected in (
-            ("놀이 신청 취소", "제3조"), ("놀이 신청 취소는 언제까지", "제3조"),
+            ("놀이 신청 취소", "제3조"), ("놀이 신청 변경 취소", "제3조"),
             ("성적 평가는 별 몇 개", "제4조"), ("성적 평가 별 세 개 이상", "제4조"),
         ):
             with self.subTest(query=query):
@@ -145,18 +149,17 @@ class SectionNameSearchTests(unittest.TestCase):
                 self.assertEqual(self.search.retrieve(f"{word} 신청 취소는 언제까지", 9),
                                  self.search.retrieve("계절학기 신청 취소는 언제까지", 9))
 
-    def test_a_vacation_is_not_a_season_but_a_class_in_it_is(self):
-        for word, expected in (
-            ("여름방학", "제3조"), ("겨울 방학", "제3조"), ("하계휴가", "제3조"), ("동계", "제3조"),
-            ("여름방학 수업", "제6조"), ("겨울방학에 듣는 과목", "제6조"), ("하계 방학 중에 들은 강의", "제6조"), ("여름방학 학점", "제6조"),
-        ):
+    def test_a_vacation_alone_is_not_a_season(self):
+        # 방학에 듣는 수업인지는 질문을 다듬는 쪽(api)이 가려 「계절수업」을 붙여 보낸다.
+        for word in ("여름방학", "겨울 방학", "하계휴가", "동계", "여름방학 들어", "겨울방학에 듣는 과목"):
             with self.subTest(word=word):
-                self.assertEqual(self.paths(f"{word} 놀이 신청 취소", 1), [expected])
+                self.assertEqual(self.paths(f"{word} 놀이 신청 취소", 1), ["제3조"])
+                self.assertEqual(self.paths(f"{word} 놀이 신청 취소 계절수업", 1), ["제6조"])
 
     def test_an_article_elsewhere_that_names_the_season_goes_ahead_of_its_neighbours(self):
         source = """제1장 수업
 제1조(세 번) 벌점은 세 번까지 받는다.
-제2조(기록) 한 번 받은 벌점은 계절수업에서 별을 많이 모으더라도 학기가 끝날 때까지 지우지 않고 남긴다.
+제2조(기록) 한 번 받은 벌점은 계절수업에서 별을 모아도 지우지 않는다.
 제3조(날짜) 계절수업의 날짜는 따로 정한다.
 제2장 계절수업
 제4조(놀이) 하루에 두 번 논다.
@@ -183,6 +186,36 @@ class SectionNameSearchTests(unittest.TestCase):
             with self.subTest(word=word):
                 self.assertEqual(found(f"{word} 별은 몇 개"), ["제3조", "제1조"])
 
+    def test_a_graduate_article_that_only_says_graduate_school_does_not_go_ahead(self):
+        source = """제1장 학사
+제1조(달의 이름) 달이 지는 날에 달의 이름을 지운다.
+제2장 대학원
+제2조(가상대학원위원회) 가상의 대학원위원회를 둔다. 과정은 둘이다.
+제3조(별의 수) 별은 열 개를 모은다.
+"""
+        retriever = BM25Retriever(chunk_articles(source))
+        plain = BM25Retriever(chunk_articles(source))
+        plain._graduate = [False] * 3
+        for word in ("대학원", "대학원생", "석사과정"):
+            with self.subTest(word=word):
+                score = {hit.chunk.start: hit.score for hit in retriever.retrieve(f"{word} 달의 이름")}
+                base = {hit.chunk.start: hit.score for hit in plain.retrieve(f"{word} 달의 이름")}
+                self.assertEqual(len(base), 2)
+                # 대학원이라는 말만 맞은 제2조는 앞당기지도 낮추지도 않는다.
+                self.assertEqual(score, base)
+
+    def test_a_seasonal_question_about_graduate_school_still_gets_the_season_first(self):
+        source = """제1장 대학원
+제1조(대학원) 가상의 대학원을 둔다.
+제2조(대학원의 달) 가상의 대학원은 달을 센다.
+제2장 계절수업
+제3조(놀이) 하루에 두 번 논다.
+제4조(놀이비) 놀이비를 낸다.
+"""
+        retriever = BM25Retriever(chunk_articles(source))
+        found = [hit.chunk.article_path.split("(")[0] for hit in retriever.retrieve("대학원 계절학기", 3)]
+        self.assertEqual(found, ["제3조", "제4조", "제1조"])
+
     def test_a_seasonal_word_alone_lists_that_section(self):
         self.assertEqual(self.paths("계절학기", 2), ["제6조", "제7조"])
 
@@ -192,34 +225,22 @@ class SectionNameSearchTests(unittest.TestCase):
         search = BM25Retriever(chunk_articles("제1조(별) 별을 접는다.\n제2조(달) 달을 접는다."))
         self.assertEqual(search.retrieve("계절학기 놀이"), [])
 
-    def test_a_name_lifts_an_article_that_hardly_says_the_word_and_no_other(self):
-        def hits(text):
-            search = BM25Retriever(chunk_articles(f"제1조(별) {text}\n제1장 종이\n제2조(달) {text}\n제2장 해\n제3조(꽃) 풀."))
-            return [(hit.chunk.article_path, hit.score) for hit in search.retrieve("종이")]
+    def test_the_names_are_not_counted_as_words_of_the_articles(self):
+        # 세면 이름이 「휴학」인 절의 짧은 조들이 한꺼번에 올라와, 휴학을 자세히 적은 다른 절의 조를 밀어낸다.
+        articles = [f"제{n}조({title}) 정한 날에 한다." for n, title in enumerate(("시기", "절차", "변경", "제한", "취소"), 2)]
+        named = "제1장 별\n제1조(별놀이) 별놀이는 한 해에 두 번까지 하고 처음 온 사람은 하지 못한다.\n제2장 별놀이\n" + "\n".join(articles)
+        unnamed = named.replace("제1장 별\n", "").replace("제2장 별놀이\n", "")
+        for query in ("별놀이", "별놀이 시기", "별놀이 두 번"):
+            with self.subTest(query=query):
+                hits = [[(hit.chunk.article_path, hit.score) for hit in BM25Retriever(chunk_articles(source)).retrieve(query)] for source in (named, unnamed)]
+                self.assertEqual(hits[0], hits[1])
+        self.assertEqual([hit.chunk.article_path for hit in BM25Retriever(chunk_articles(named)).retrieve("별놀이")], ["제1조(별놀이)"])
 
-        first, second = hits("종이 접기.")
-        self.assertEqual((first[0], second[0]), ("제2조(달)", "제1조(별)"))
-        self.assertGreater(first[1], second[1])
-        # 종이를 이미 여러 번 말하는 조는 이름이 있든 없든 점수가 같다.
-        first, second = hits("종이 접기, 종이 자르기, 종이 붙이기.")
-        self.assertEqual((first[0], second[0]), ("제1조(별)", "제2조(달)"))
-        self.assertEqual(first[1], second[1])
-
-    def test_a_chapter_name_is_used_only_where_there_is_no_section(self):
-        # 제3장의 이름에는 옆 절의 주제인 「시간제등록」도 있다. 그 말로 공개놀이와 계절수업의 조를 찾으면 안 된다.
-        self.assertEqual(self.paths("시간제등록"), [])
-        self.assertEqual(self.paths("총칙"), ["제1조"])
-
-    def test_joined_names_are_searched_word_by_word(self):
-        def scores(joiner):
-            search = BM25Retriever(chunk_articles(
-                f"제1장 별놀이{joiner}달놀이\n제1조(신청) 정한 날에 신청한다.\n제2장 구름\n제2조(신청) 정한 달에 신청한다."))
-            return [(hit.chunk.article_path, hit.score) for hit in search.retrieve("달놀이 신청")]
-
-        self.assertEqual(scores(" ")[0][0], "제1조(신청)")
-        for joiner in "․·ㆍ‧・,":
-            with self.subTest(joiner=joiner):
-                self.assertEqual(scores(joiner), scores(" "))
+    def test_the_name_of_the_outer_chapter_does_not_mark_the_other_sections(self):
+        # 제3장의 이름에는 「계절수업」이 있지만 공개놀이 절의 제5조는 계절수업의 조가 아니다.
+        self.assertEqual(self.paths("계절수업", 8), ["제6조", "제7조"])
+        self.assertEqual(self.paths("공개놀이 신청", 1), ["제5조"])
+        self.assertEqual(self.search._seasonal, [False] * 5 + [True, True, False])
 
     def test_an_article_number_in_the_question_still_comes_first(self):
         self.assertEqual(self.paths("제6조 놀이 신청", 1), ["제6조"])
