@@ -28,7 +28,7 @@ BUILDING_NAMES: dict[str, tuple[str, str, str]] = _read_names()
 
 # "학생회관 202호", "학생회관 B104", "학생회관 202-8호"처럼 건물 이름 뒤에 호실이 오는 자리.
 _ROOM = re.compile(r"(?P<building>.+?) (?P<room>B?\d+(?:-\d+)?)호?")
-# "도서관 4층"처럼 건물 이름 뒤에 층이 오는 자리.
+# "도서관 4층", "생활관(관리동) 1층"처럼 건물 이름 뒤에 층이 오는 자리.
 _FLOOR = re.compile(r"(?P<building>.+?) (?P<floor>\d+)층")
 # "생활관(관리동)"처럼 건물 이름 뒤 괄호에 그 안의 건물이 오는 자리.
 _PART = re.compile(r"(?P<outer>[^()]+)\((?P<inner>[^()]+)\)")
@@ -54,9 +54,9 @@ def place_in_building(text: str, lang: Lang) -> str:
         name = building_name(room["building"], lang)
         return pick(lang, text, f"{name}, Room {room['room']}", f"{name} {room['room']}室", f"{name}, कमरा {room['room']}")
     floor = _FLOOR.fullmatch(text)
-    if floor and floor["building"] in BUILDING_NAMES:
-        name = building_name(floor["building"], lang)
-        return pick(lang, text, f"{name}, Floor {floor['floor']}", f"{name} {floor['floor']}层", f"{name}, मंज़िल {floor['floor']}")
+    if floor and (name := place_in_building(floor["building"], lang)) != floor["building"]:
+        chinese = f"{name} {floor['floor']}层".replace("） ", "）")
+        return pick(lang, text, f"{name}, Floor {floor['floor']}", chinese, f"{name}, मंज़िल {floor['floor']}")
     part = _PART.fullmatch(text)
     if part and part["outer"] in BUILDING_NAMES and part["inner"] in BUILDING_NAMES:
         outer, inner = building_name(part["outer"], lang), building_name(part["inner"], lang)

@@ -107,7 +107,7 @@ CAFETERIAS: tuple[Cafeteria, ...] = (
         source=_menu_page("분식당 식단", "https://www.kumoh.ac.kr/ko/restaurant04.do"),
     ),
     Cafeteria(
-        id="dorm-pureum", building="생활관", name="푸름관 식당", room="관리동 1층", hours=_PUREUM_AND_OREUM_1_HOURS,
+        id="dorm-pureum", building="생활관", name="푸름관 식당", room="생활관(관리동) 1층", hours=_PUREUM_AND_OREUM_1_HOURS,
         source=_menu_page("푸름관 식단", "https://dorm.kumoh.ac.kr/dorm/restaurant_menu01.do"),
     ),
     Cafeteria(
@@ -352,6 +352,12 @@ def _spaced_time(found: re.Match[str]) -> str:
     before = " " if start and text[start - 1].isalnum() else ""
     after = " " if end < len(text) and text[end].isalnum() else ""
     return f"{before}{found[1]}~{found[2]}{after}"
+
+
+def serving_times(meal: Meal) -> list[tuple[str, str]]:
+    """끼니에 딸린 말에 적힌 시간들. 글자로 견줄 수 있게 「9:00」은 「09:00」으로 맞춘다."""
+
+    return [(start.zfill(5), end.zfill(5)) for start, end in _TIME_RANGE.findall(meal.note or "")]
 
 
 def _note_text(text: str) -> str:
