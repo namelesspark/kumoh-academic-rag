@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- 링크 표지(assets/link-cover.jpg)의 원본. 서버는 이 파일을 내보내지 않는다. 고치는 순서는 api/docs/BRAND_ASSETS.md의 「링크 표지」에 있다. -->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>링크 표지 원본</title>
+  <style>
+    html, body { width: 1200px; height: 600px; margin: 0; overflow: hidden; background: #0A1B30; }
+    body > * { position: absolute; }
+    .map { inset: 0; background: url(link-cover-map.jpg) 0 0 / 1200px 600px; filter: brightness(1.2) saturate(1.1); }
+    .shade {
+      inset: 0;
+      background:
+        linear-gradient(97deg, #0A1B30 40%, rgba(10, 27, 48, .6) 55%, rgba(10, 27, 48, 0) 67%),
+        linear-gradient(33deg, #0A1B30 43%, rgba(10, 27, 48, 0) 58%),
+        linear-gradient(0deg, rgba(10, 27, 48, .85), rgba(10, 27, 48, 0) 24%);
+    }
+    .mark { top: 87px; height: 17px; clip-path: polygon(13px 0, 100% 0, calc(100% - 13px) 100%, 0 100%); }
+    .mark-blue { left: 70px; width: 150px; background: linear-gradient(90deg, #00A3D9, #0071A4); }
+    .mark-yellow { left: 222px; width: 46px; background: #FFD100; }
+    .phrase { left: 60px; top: 141px; width: 676px; }
+    .logo { left: 70px; bottom: 60px; width: 372px; }
+    .credit { right: 26px; bottom: 22px; margin: 0; color: rgba(255, 255, 255, .5); font: 500 14px/1 Pretendard, "Malgun Gothic", sans-serif; }
+  </style>
+</head>
+<body>
+  <div class="map"></div>
+  <div class="shade"></div>
+  <div class="mark mark-blue"></div>
+  <div class="mark mark-yellow"></div>
+  <img class="phrase" src="../assets/title-lettering.png" alt="졸업까지, 아이오와 함께">
+  <img class="logo" src="../assets/kumoh-signature-light.png" alt="국립금오공과대학교">
+  <p class="credit">지도 © OpenStreetMap contributors · 표고 SRTM</p>
+</body>
+</html>

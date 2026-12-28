@@ -12,6 +12,8 @@
 | 안드로이드 앱 | [설치 파일 받기](https://github.com/kumoh-aio/aio-app/releases/latest/download/aio-release.apk) ([어떤 버전인지 보기](https://github.com/kumoh-aio/aio-app/releases/latest)). 구글 플레이에는 아직 없어서 파일을 받아 직접 설치합니다. |
 | 아이폰 | 설치하는 앱은 아직 없습니다. 사파리에서 위 주소를 열고, 공유 버튼에서 「홈 화면에 추가」를 누르면 아이콘으로 열 수 있습니다. |
 
+친구에게 위 웹 주소를 카카오톡으로 보내면, 캠퍼스 그림과 짧은 소개가 담긴 카드가 함께 뜹니다.
+
 ## 이렇게 물어보세요
 
 - 휴학은 몇 학기까지 할 수 있나요?

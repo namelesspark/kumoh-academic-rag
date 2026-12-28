@@ -1,8 +1,8 @@
-# 공식 로고·교내 사이트 로고·테크모·캠퍼스 사진·제목 그림 준비
+# 공식 로고·교내 사이트 로고·테크모·캠퍼스 사진·제목 그림·링크 표지 준비
 
 첫 화면에 쓸 그림은 배포 준비 때 준비한다. 저장소 루트에서 `python -B api/scripts/prepare_brand_assets.py`를 실행한다. 서버와 테스트는 그림을 내려받지 않는다.
 
-저장소의 `api/app/chat_web/art/`에 보관한 그림은 테크모 동작 시트(`techmo-sprite.png`), 공식 로고(`kumoh-signature.png`), 교내 사이트 로고 세 장(`site-onekit.png`, `site-biskit.png`, `site-library.svg`), 캠퍼스 사진 네 장(`campus-aerial.jpg`, `campus-hill.jpg`, `campus-gate.jpg`, `campus-field.jpg`)이다. 스크립트는 이 원본을 검사해 `api/app/chat_web/assets/`에 복사하거나 바꿔 그린다. `assets/` 아래에 생긴 PNG와 JPG, 그리고 도서관 로고 SVG 두 장(`site-library.svg`, `site-library-light.svg`)은 저장소에 넣지 않는다. 같은 폴더의 `favicon.svg`는 직접 그린 파일이라 저장소에 있다.
+저장소의 `api/app/chat_web/art/`에 보관한 그림은 테크모 동작 시트(`techmo-sprite.png`), 공식 로고(`kumoh-signature.png`), 교내 사이트 로고 세 장(`site-onekit.png`, `site-biskit.png`, `site-library.svg`), 캠퍼스 사진 네 장(`campus-aerial.jpg`, `campus-hill.jpg`, `campus-gate.jpg`, `campus-field.jpg`)이다. 스크립트는 이 원본을 검사해 `api/app/chat_web/assets/`에 복사하거나 바꿔 그린다. `assets/` 아래에 생긴 PNG와 JPG, 그리고 도서관 로고 SVG 두 장(`site-library.svg`, `site-library-light.svg`)은 저장소에 넣지 않는다. 같은 폴더의 `favicon.svg`와 `link-cover.jpg`는 직접 만든 완성본이라 저장소에 있다. `art/`의 `link-cover.html`과 `link-cover-map.jpg`는 링크 표지를 다시 만들 때 쓰는 원본이며, 스크립트는 읽지 않는다.
 
 로고와 사진은 2026-12-05부터 보관한다(저장소 소유자 결정). 그전에는 배포 준비 때마다 학교 서버에서 받았다. 그런데 운영 서버의 `/chat-assets/`가 로고와 사진 주소에 404로 답해 화면에 로고와 배경 사진이 나오지 않았다. 배포 준비 때 받기가 실패한 것으로 보이며, 빌드 로그의 사유는 확인하지 못했다. 보관한 파일은 학교 공식 홈페이지에 공개된 원본과 한 바이트도 다르지 않다. 그림의 권리는 학교에 있고 출처는 아래 각 절에 적었다. 보관한 파일이 없는 그림만 아래 주소에서 받는다.
 
@@ -199,6 +199,31 @@
 - **여백과 정렬** — 그림은 글자 둘레에 16px 여백을 남긴다. 화면은 그 여백만큼 그림을 왼쪽으로 당겨 글자의 왼쪽 끝을 다른 줄과 맞춘다. 이 값을 바꾸면 `chat.js`의 `letteringMargin`도 함께 바꾼다(`ui_polish.test.mjs`가 두 값을 견준다).
 
 이 라이선스는 글꼴로 만든 문서(여기서는 PNG)에는 같은 라이선스를 요구하지 않는다. 글꼴 파일을 함께 나눠 주지 않으므로 라이선스 사본을 저장소에 넣지 않고 위 표로 출처를 밝힌다.
+
+## 링크 표지
+
+카카오톡 같은 곳에 사이트 주소를 보내면 그림과 글이 든 카드가 뜬다. 책을 책장에 꽂으면 표지만 보이는 것과 같다. 카드에 넣을 제목, 소개, 그림은 `index.html` 앞부분의 `<meta property="og:…">` 줄에 적는다. 여러 메신저가 함께 읽는 이 약속의 이름은 오픈 그래프(Open Graph)다.
+
+2026-12-28까지는 이 줄들이 없었다. 카드에는 테크모가 바둑판처럼 떴다. 카카오톡이 화면에 있던 그림 가운데 테크모 동작 시트를 스스로 골라 온 것으로 보인다.
+
+| 카드에 뜨는 것 | 적는 줄 | 지금 값 |
+| --- | --- | --- |
+| 제목 | `og:title` | 「금오공대 학사 행정 AI 아이오」. 브라우저 탭 제목과 같다. |
+| 소개 | `og:description`, `description` | 「남은 학점부터 들을 과목까지, 규정을 근거로 답합니다.」 |
+| 그림 | `og:image` | `assets/link-cover.jpg`. 1200×600 JPEG |
+
+- **크기** — 카카오톡 카드의 그림 자리는 가로가 세로의 두 배다. [카카오 개발자 포럼의 점검 글](https://devtalk.kakao.com/t/scrap-url/116202)도 800×400에 맞춰져 있다고 적었다. 비율이 다르면 가장자리가 잘린다. 컴퓨터용 카카오톡에서는 폭이 230px쯤으로 줄어든다. 그래서 큰 글귀 하나와 로고만 넣는다.
+- **주소** — `og:url`과 `og:image`에는 사이트 이름까지 다 적는다. 사이트 주소가 바뀌면 두 줄을 함께 고친다.
+- **그림을 바꿨을 때** — 카카오톡은 한 번 읽은 그림을 주소로 기억한다. 서버가 그림 주소 끝에 내용 지문(`?v=`)을 붙이므로, 그림을 바꾸면 주소도 바뀌어 새 그림을 읽어 간다.
+- **예전 카드가 한동안 뜰 수 있다** — 카카오톡은 같은 주소의 카드를 [한 시간 넘게 기억한다](https://devtalk.kakao.com/t/scrap/33984). 바로 바꾸려면 [카카오 공유 디버거](https://developers.kakao.com/tool/debugger/sharing)에 로그인해 사이트 주소를 넣고 기억을 지운다.
+- **출처** — 배경은 이 사이트의 캠퍼스 지도를 어두운 화면에서 말풍선 없이 찍은 것이다. 지도는 OpenStreetMap과 SRTM 자료로 그렸으므로 그림 오른쪽 아래에 출처를 적었다. 로고는 위의 밝은 로고를 그대로 쓴다.
+
+표지를 고치는 순서:
+
+1. `python -B api/scripts/prepare_brand_assets.py`로 제목 글자 그림과 밝은 로고를 준비한다.
+2. `art/link-cover.html`을 고치고, 브라우저에서 열어 1200×600 크기로 찍는다. 두 배 크기로 찍은 뒤 절반으로 줄이면 글자가 더 또렷하다.
+3. `assets/link-cover.jpg`로 저장한다. 300KB를 넘기지 않는다.
+4. `python -B -m unittest api/tests/test_link_cover.py`를 실행한다. 크기, 주소, 지문이 맞는지 본다.
 
 ## 검증
 
