@@ -152,7 +152,8 @@ def asked_dates(days: Sequence[Day], today: date) -> list[date]:
             elif any(each.weekday() == day.number for each in found) and week is None and not day.until:
                 continue  # 「1월 5일 화요일」의 화요일은 앞에 말한 그날이다
             elif week is None or day.until:
-                last = start + ONE_DAY * ((day.number - start.weekday()) % DAYS_IN_WEEK)  # 그날부터 세어 처음 오는 그 요일
+                ahead = (day.number - start.weekday()) % DAYS_IN_WEEK
+                last = start + ONE_DAY * (ahead - DAYS_IN_WEEK if day.past and ahead else ahead)  # 그날부터 세어 처음 오는(지나온) 그 요일
             else:
                 last = monday + ONE_DAY * day.number
             last = last and last + ONE_DAY * day.later
