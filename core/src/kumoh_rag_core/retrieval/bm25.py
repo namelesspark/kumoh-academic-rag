@@ -16,6 +16,28 @@ _ARTICLE_NUMBER = re.compile(r"제[0-9]+조(?:의[0-9]+)?")
 _EXACT_TITLE_SHARE = 0.25
 # 주제가 겹치는 제목에 물음의 종류(시기, 절차 등)까지 나올 때 더하는 몫.
 _TITLE_HINT_SHARE = 0.3
+_HEADING_NUMBER = re.compile(r"^제[0-9]+[장절]\s*")
+# 장·절 이름에서 낱말을 잇는 부호. 띄어쓰기로 바꿔야 '복수전공․연계전공'이 두 낱말로 세어진다.
+_NAME_JOINERS = re.compile(r"[․·ㆍ‧・,]")
+# 절 이름의 낱말은 그 조에 적어도 이만큼 나온 것으로 센다. 이미 더 나온 낱말에는 보태지 않는다.
+# 보태면 절 하나의 조들이 후보를 다 차지해, 다른 절에 있는 답을 밀어낸다.
+_PLACE_COUNT = 2
+# 계절학기를 가리키는 말. 규정은 '계절수업'이라고만 적지만 학생은 '하계학기', '여름 수업', '여름방학에 듣는
+# 과목'이라고도 한다. 방학이라는 말만으로는 고르지 않는다.
+_SEASON_WORDS = re.compile(
+    r"(?:여름|겨울|하계|동계)?\s*계절(?:\s*(?:수업|학기))?"
+    r"|(?:여름|겨울|하계|동계)\s*"
+    r"(?:학기|수업|방학(?:\s*(?:때|에|중|동안))*\s*(?=듣|들|수강|수업|과목|강의|학점))"
+)
+# 계절학기를 물었을 때 계절수업 절의 모든 조에 더하는 몫(최고점 기준).
+_SEASON_SHARE = 1.5
+# 다른 절에 있으면서 본문에 계절수업을 적은 조에 더하는 몫. 질문의 나머지 낱말이 이미 걸린 조에만 더한다.
+# 순위를 매길 때 계절학기라는 말을 빼므로, 이 몫이 없으면 '겨울 계절을 들어 평점을 올리면 학사경고를 안 받나'의
+# 답을 적은 학사경고 조를 놓친다.
+_SEASON_MENTION_SHARE = 0.3
+# 대학원을 물었을 때 대학원의 조에 더하는 몫. 질문의 낱말이 하나라도 걸린 조에만 더한다. 이 몫이 없으면
+# '석사 졸업하려면 평점은 얼마 이상이어야 해'에 학사과정의 졸업 조들이 다섯 자리를 채운다.
+_GRADUATE_SHARE = 0.3
 
 
 @dataclass(frozen=True)
@@ -29,6 +51,16 @@ class RetrievedChunk:
 
 def _search_text(text: str) -> str:
     return normalize("NFKC", text).casefold()
+
+
+def _place_name(chunk: ArticleChunk) -> str:
+    """조가 놓인 절의 이름에서 번호를 뗀 검색용 글. 절이 없으면 장의 이름을 쓴다.
+
+    절이 있으면 장의 이름은 쓰지 않는다. '공개강좌․특별과정․시간제등록 및 계절수업'처럼 옆 절의 주제까지 들어 있다.
+    """
+    if not chunk.headings:
+        return ""
+    return _search_text(_NAME_JOINERS.sub(" ", _HEADING_NUMBER.sub("", chunk.headings[-1])))
 
 
 def _term_counts(text: str) -> Counter[tuple[int, str]]:
@@ -50,6 +82,8 @@ class BM25Retriever:
         self._title_units = []
         self._exact_titles = []
         self._graduate = []
+        self._seasonal = []
+        self._mentions_season = []
         self._articles = []
         self._lengths = []
         self._postings = defaultdict(list)
@@ -81,8 +115,14 @@ class BM25Retriever:
             if heading:
                 body = body[heading.end():].lstrip()
             first_sentence = re.split(r"[.!?。\n]", body, maxsplit=1)[0]
-            self._graduate.append("대학원" in title or "대학원" in first_sentence)
+            place = _place_name(chunk)
+            self._graduate.append(any("대학원" in part for part in (title, first_sentence, place)))
+            self._seasonal.append("계절수업" in "".join(place.split()))
+            self._mentions_season.append(_SEASON_WORDS.search(_search_text(chunk.text)) is not None)
             counts = _term_counts(_search_text(chunk.text))
+            # 절 이름도 조의 낱말로 센다. '수강신청 및 변경'은 계절수업 절에 있어도 본문에 그 말이 없다.
+            for term in _term_counts(place):
+                counts[term] = max(counts[term], _PLACE_COUNT)
             self._lengths.append(sum(counts.values()))
             for term, count in counts.items():
                 self._postings[term].append((index, count))
@@ -107,6 +147,11 @@ class BM25Retriever:
         조각이 하나면 겹치는 검색 단위만으로 찾는다. `title_hints`는 물음의 종류를 나타내는 두 글자
         낱말('시기', '절차')이다. 질문의 주제와 이미 겹치는 제목에만 조금 더한다. `per_article`을
         주면 한 조에서 나온 항 조각을 그 수까지만 싣는다. 질문이 번호로 짚은 조는 제한하지 않는다.
+
+        대학원과 계절수업의 조는 보통 학기의 학사과정과 제목이 같고 규칙이 다르다('성적평가', '수강신청
+        및 변경'). 질문이 그곳을 말하지 않으면 점수를 절반으로 낮추고, 대학원을 말하면 대학원의 조를
+        조금 앞당긴다. 계절학기를 물으면 그 말로는 계절수업 절을 고르기만 하고, 절 안의 순위는 나머지
+        낱말로 매긴다.
         """
         if top_k < 1:
             raise ValueError("top_k must be at least 1")
@@ -115,10 +160,14 @@ class BM25Retriever:
 
         text = _search_text(query)
         article_numbers = set(_ARTICLE_NUMBER.findall(text))
+        in_season = any(self._seasonal) and _SEASON_WORDS.search(text) is not None
+        if in_season:
+            text = _SEASON_WORDS.sub(" ", text)
         terms = _term_counts(text)
         size = len(self._chunks)
         if (
             size > 1
+            and not in_season
             and not any(0 < len(self._postings.get(term, ())) < size for term in terms)
             and article_numbers.isdisjoint(self._article_numbers)
         ):
@@ -139,6 +188,12 @@ class BM25Retriever:
         graduate_query = any(word in text for word in ("대학원", "석사", "박사"))
         # 이미 찾은 후보 안에서만 제목의 주제 일치도를 반영한다.
         score_scale = max(scores.values(), default=0.0)
+        if in_season:
+            for index, seasonal in enumerate(self._seasonal):
+                if seasonal:
+                    scores[index] += score_scale * _SEASON_SHARE
+                elif self._mentions_season[index] and index in scores:
+                    scores[index] += score_scale * _SEASON_MENTION_SHARE
         for index in scores:
             overlap = query_units & self._title_units[index]
             if overlap:
@@ -150,7 +205,9 @@ class BM25Retriever:
                     scores[index] += score_scale * _TITLE_HINT_SHARE
             if self._exact_titles[index] and self._exact_titles[index] in exact_queries:
                 scores[index] += score_scale * _EXACT_TITLE_SHARE
-            if self._graduate[index] and not graduate_query:
+            if self._graduate[index] and graduate_query:
+                scores[index] += score_scale * _GRADUATE_SHARE
+            elif self._graduate[index] or (self._seasonal[index] and not in_season):
                 scores[index] *= 0.5
 
         ranked = sorted(

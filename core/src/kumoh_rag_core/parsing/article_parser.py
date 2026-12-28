@@ -12,6 +12,8 @@ class ArticleNode:
     start: int
     end: int
     children: list["ArticleNode"] = field(default_factory=list)
+    # 조가 놓인 장과 절의 이름. 바깥 장부터 적는다. 장·절이 없는 문서와 부칙의 조는 비어 있다.
+    headings: tuple[str, ...] = ()
 
 
 _MARKER = re.compile(
@@ -30,12 +32,33 @@ _MARKER = re.compile(
     re.MULTILINE,
 )
 _DEPTH = {"heading": 0, "article": 1, "paragraph": 2, "item": 3}
+_LINE = re.compile(r"[^\r\n]*")
+# 장·절 제목 줄의 끝에 붙는 개정 표시. 이름이 아니므로 뗀다.
+_REVISION_MARKS = re.compile(r"(?:\s*(?:<[^<>]*>|\([^()]*[0-9]{4}\.[^()]*\)))+\s*$")
+
+
+def _headings_after(line: str, current: tuple[str, ...]) -> tuple[str, ...]:
+    """경계 줄 하나를 지난 뒤의 장·절 이름을 돌려준다.
+
+    장은 앞의 장과 절을 모두 바꾸고, 절은 같은 장 안에서 절만 바꾼다. 부칙은 장·절 밖이다.
+    삭제된 조의 줄과, 「제2절에 따른다.」처럼 마침표로 끝나는 본문 줄은 자리를 바꾸지 않는다.
+    """
+    name = " ".join(_REVISION_MARKS.sub("", line).split())
+    if name.startswith("부"):
+        return ()
+    kind = re.match(r"제[0-9]+([장절])", name)
+    if kind is None or name.endswith("."):
+        return current
+    if kind.group(1) == "장":
+        return (name,)
+    return (*(place for place in current if re.match(r"제[0-9]+장", place)), name)
 
 
 def parse_articles(text: str) -> list[ArticleNode]:
     """Return article trees whose spans are half-open character offsets."""
     articles: list[ArticleNode] = []
     opened: list[ArticleNode] = []
+    headings: tuple[str, ...] = ()
 
     def close_nodes(depth: int, boundary: int) -> None:
         if not opened or _DEPTH[opened[-1].level] < depth:
@@ -50,13 +73,16 @@ def parse_articles(text: str) -> list[ArticleNode]:
         level = marker.lastgroup
         start = marker.start(level)
         close_nodes(_DEPTH[level], start)
-        if level == "heading" or (level != "article" and not opened):
+        if level == "heading":
+            headings = _headings_after(_LINE.match(text, start).group(), headings)
+            continue
+        if level != "article" and not opened:
             continue
 
         label = marker.group(level)
         parent = opened[-1] if opened else None
         path = f"{parent.article_path} {label}" if parent else label
-        node = ArticleNode(level, label, path, start, start + len(label))
+        node = ArticleNode(level, label, path, start, start + len(label), headings=headings)
         (parent.children if parent else articles).append(node)
         opened.append(node)
 

@@ -154,7 +154,7 @@ class BM25RetrievalTests(unittest.TestCase):
         self.assertEqual(results[0].chunk.article_path, "제2조(졸업학점)")
         self.assertEqual(len(results), 3)
 
-    def test_graduate_penalty_is_disabled_by_explicit_course_query(self):
+    def test_a_question_about_graduate_school_lifts_only_the_graduate_article(self):
         source = "\n".join((
             "제1조(이수학점) 대학원 종이학교는 별빛 학점을 정한다.",
             "제2조(이수학점) 학사과정 종이학교는 별빛 학점을 정한다.",
@@ -163,12 +163,14 @@ class BM25RetrievalTests(unittest.TestCase):
         retriever = BM25Retriever(chunk_articles(source))
         ordinary = retriever.retrieve("학점")
         self.assertEqual(ordinary[0].chunk.article_path, "제2조(이수학점)")
-        unpenalized = BM25Retriever(chunk_articles(source))
-        unpenalized._graduate = [False] * len(unpenalized._chunks)
+        unmarked = BM25Retriever(chunk_articles(source))
+        unmarked._graduate = [False] * len(unmarked._chunks)
         for qualifier in ("대학원", "대학원생", "석사", "박사"):
             with self.subTest(qualifier=qualifier):
-                explicit = retriever.retrieve("학점 " + qualifier)
-                baseline = unpenalized.retrieve("학점 " + qualifier)
+                explicit = {hit.chunk.start: hit.score for hit in retriever.retrieve("학점 " + qualifier)}
+                baseline = {hit.chunk.start: hit.score for hit in unmarked.retrieve("학점 " + qualifier)}
+                # 점수를 낮추지 않고 조금 더한다. 다른 조의 점수는 그대로다.
+                self.assertGreater(explicit.pop(0), baseline.pop(0))
                 self.assertEqual(explicit, baseline)
         self.assertEqual(retriever.retrieve("제1조 학점")[0].chunk.start, 0)
 
