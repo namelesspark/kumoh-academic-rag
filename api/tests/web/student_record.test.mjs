@@ -220,6 +220,13 @@ test("갈래는 목적과 분야 두 묶음으로 서고, 칸마다 그림과 �
   }
   // 가운뎃점 뒤에서만 줄이 바뀐다.
   assert.deepEqual(tile(board, "car").querySelector(".kind-name").children.map(node => (typeof node === "string" ? node : node.tagName.toLowerCase())), ["자동차·", "wbr", "모빌리티"]);
+  // 중국어는 낱말 사이에 빈칸이 없어 与 앞을 줄바꿈 자리로 알려 준다. 영어는 빈칸이 있어 손대지 않는다.
+  const labels = { career: "人工智能与软件", mind: "建筑·土木·环境", volunteer: "Cars and mobility" };
+  const other = load({ serve: () => ({ kinds: fakeKinds().kinds.map(kind => ({ ...kind, label: labels[kind.key] ?? kind.label })) }) });
+  const foreign = show(other, other.kit.kinds());
+  await settled();
+  const parts = key => tile(foreign, key).querySelector(".kind-name").children.map(node => (typeof node === "string" ? node : `<${node.tagName.toLowerCase()}>`)).join("");
+  assert.deepEqual(Object.keys(labels).map(parts), ["人工智能<wbr>与软件", "建筑·<wbr>土木·<wbr>环境", "Cars and mobility"]);
   // 묶음을 적지 않는 예전 서버의 답은 목적 하나로 그린다.
   const old = load({ serve: () => ({ kinds: fakeKinds().kinds.map(({ group, ...kind }) => kind) }) });
   const single = show(old, old.kit.kinds());

@@ -341,9 +341,8 @@
         const button = make("button", "kind-tile"), name = make("span", "kind-name");
         button.type = "button";
         button.dataset.kind = kind.key;
-        // 가운뎃점 뒤에서 줄을 바꿀 수 있게 한다. 그러지 않으면 「인공지능·소프트웨어」가 낱말 가운데에서 갈라진다.
-        name.append(...kind.label.split("·").flatMap((part, at) => (at ? [make("wbr"), part] : [part])).map((part, at, all) =>
-          (typeof part === "string" && at < all.length - 1 ? `${part}·` : part)));
+        // 가운뎃점 뒤와 중국어의 与 앞에서 줄을 바꿀 수 있게 한다. 그러지 않으면 「인공지능·소프트웨어」가 낱말 가운데에서 갈라진다.
+        name.append(...(kind.label.match(/与?[^·与]+·?/g) ?? [kind.label]).flatMap((part, at) => (at ? [make("wbr"), part] : [part])));
         button.append(icon(`kind_${kind.key}`), name);
         button.addEventListener("click", () => {
           toggleKind(kind.key);

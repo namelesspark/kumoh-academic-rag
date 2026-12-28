@@ -173,9 +173,10 @@ section.record-need, .record-mileage { border-inline-start-color: var(--link-ink
 
 /* 관심 있는 비교과 고르기. 목적과 분야 두 묶음의 아이콘 칸이다. 고른 칸은 남색으로 차고 오른쪽 위 귀에 노란 세모가 선다.
    고른 표시가 이름을 밀지 않으므로 눌러도 칸의 크기와 자리가 그대로다. 칸 수는 화면이 아니라 이 판의 폭을 따른다(오른쪽 판에서도 같은 규칙). */
-.kind-board { container: kinds / inline-size; --kind-least: 72px; padding: 14px clamp(12px, 3%, 18px) 10px; border: 1px solid var(--content-line); border-inline-start: 3px solid var(--link-ink); border-radius: var(--corner); background: var(--paper); }
-/* 영어와 힌디어는 낱말이 길어 칸을 넓힌다. */
-.kind-board:is(:lang(en), :lang(hi)) { --kind-least: 96px; }
+.kind-board { container: kinds / inline-size; --kind-least: 72px; --kind-wide: 84px; --kind-field: 128px; padding: 14px clamp(12px, 3%, 18px) 10px; border: 1px solid var(--content-line); border-inline-start: 3px solid var(--link-ink); border-radius: var(--corner); background: var(--paper); }
+/* 영어와 힌디어는 낱말이 길어 칸을 넓힌다(Semiconductors가 한 줄에 들어가는 폭). 중국어는 与 앞에서만 줄을 바꾼다. */
+.kind-board:is(:lang(en), :lang(hi)) { --kind-least: 108px; --kind-wide: 132px; --kind-field: 166px; }
+.kind-name:lang(zh) { word-break: keep-all; }
 .graduation .kind-board > h3 { margin: 0 0 10px; }
 .kind-groups { display: grid; gap: 14px; }
 .kind-groups:empty { display: none; }
@@ -212,11 +213,18 @@ section.record-need, .record-mileage { border-inline-start-color: var(--link-ink
 .kind-places { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .kind-places .record-link, .graduation .kind-places .record-link { padding: 6px 0; border: 0; background: none; color: var(--link-ink); box-shadow: none; }
 @container kinds (min-width: 660px) {
-  .kind-tiles { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  /* 자리가 되면 한 줄에 일곱(분야는 다섯), 낱말이 길어 모자라면 덜 놓는다. */
+  .kind-tiles { grid-template-columns: repeat(auto-fill, minmax(max(var(--kind-wide), calc((100% - 48px) / 7 - .1px)), 1fr)); gap: 8px; }
   .kind-tile { gap: 6px; min-height: 80px; padding: 11px 8px 10px; font-size: .88rem; }
-  .kind-group + .kind-group .kind-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kind-group + .kind-group .kind-tiles { grid-template-columns: repeat(auto-fill, minmax(max(var(--kind-field), calc((100% - 32px) / 5 - .1px)), 1fr)); }
   /* 분야는 열 칸이라 두 줄로 선다. 아이콘과 이름을 옆으로 놓아 낮게 만든다. */
   .kind-group + .kind-group .kind-tile { grid-template-columns: auto auto; justify-content: center; justify-items: start; align-items: center; gap: 10px; min-height: 56px; text-align: start; }
+}
+/* 영어와 힌디어의 좁은 판. 칸이 넓어 두세 개씩 서므로 아이콘과 이름을 옆으로 놓아 낮게 만든다. */
+@container kinds (min-width: 304px) and (max-width: 659.9px) {
+  .kind-tiles:is(:lang(en), :lang(hi)) { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+  .kind-tile:is(:lang(en), :lang(hi)) { grid-template-columns: 24px minmax(0, 1fr); justify-items: start; align-items: center; gap: 8px; min-height: 52px; padding: 7px 8px; text-align: start; }
+  .kind-tile:is(:lang(en), :lang(hi)) .band-icon { width: 24px; height: 24px; }
 }
 
 /* 성적. 학기별 평점평균의 선 그래프와 학기마다 접었다 펴는 과목 표다. 점선은 학사경고 기준이고, 숫자는 마지막 학기와 경고를 받은 학기에만 적는다. */
