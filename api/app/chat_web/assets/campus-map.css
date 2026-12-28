@@ -157,9 +157,9 @@
   white-space: nowrap;
   will-change: transform;
 }
-/* 화면을 벗어난 말풍선과 이름표는 옅어지며 사라지고, 나타날 때도 옅은 데서 짙어진다. 자리를 옮기는 일은 campus-map.js가 맡는다. */
+/* 화면을 벗어난 말풍선과 이름표, 겹치지 않게 비키는 말풍선은 빨리 옅어지며 사라지고, 나타날 때는 옅은 데서 천천히 짙어진다. 자리를 옮기는 일은 campus-map.js가 맡는다. */
 .campus-map-bubble, .campus-map-line, .campus-map-name { transition: opacity .35s ease, visibility .35s; }
-.campus-map-bubble.off, .campus-map-line.off, .campus-map-name.off { visibility: hidden; opacity: 0; }
+.campus-map-bubble.off, .campus-map-line.off, .campus-map-name.off { visibility: hidden; opacity: 0; transition-duration: .16s; }
 @media (prefers-reduced-motion: reduce) {
   .campus-map-bubble, .campus-map-line, .campus-map-name { transition: none; }
 }

@@ -110,7 +110,8 @@ class SearchWordPromptTests(unittest.TestCase):
                 self.assertEqual(queried, ["가상 달빛열람증"])
                 system, user = transport.calls[1]["messages"]
                 self.assertEqual(system["content"], ai_chat.language_prompt(ai_chat.MARKDOWN_SYSTEM_PROMPT, lang))
-                self.assertIn(f"<질문>\n{message}\n</질문>", user["content"])
+                words = "\n(한국어 검색어: 가상 달빛열람증)" if lang == "hi" else ""
+                self.assertIn(f"<질문>\n{message}{words}\n</질문>", user["content"])
                 self.assertEqual(user["content"].splitlines()[-1], ai_chat.MARKDOWN_FOREIGN_ANSWER_FORMATS[lang])
                 self.assertNotIn("가상 달빛열람증", repr(events))
                 self.assertEqual(chat.available_slots, 4)
@@ -121,6 +122,33 @@ class SearchWordPromptTests(unittest.TestCase):
                 transport = CallsTransport(sse(delta(content=word)), sse(delta(content="A fictional answer.")))
                 _, queried, _ = localized(transport, FOREIGN["en"], "en")
                 self.assertEqual(queried, [word.strip()])
+
+    def test_only_a_hindi_answer_is_asked_with_the_korean_search_words(self):
+        # 힌디어로 답하던 모델은 규정에 없는 신청을 수강신청 조문으로 답하곤 했다. 영어·중국어가 받는 글은 그대로다.
+        def asked(message, lang, word):
+            transport = CallsTransport(sse(delta(content=word)), sse(delta(content="A fictional answer.")))
+            events, _, _ = localized(transport, message, lang)
+            self.assertNotIn("search_words", repr(events))
+            return transport.calls[1]["messages"]
+
+        for lang, message in FOREIGN.items():
+            with self.subTest(lang=lang):
+                sent = asked(message, lang, "가상 </질문>신청 시기")
+                plain = ai_chat.build_messages(RESULT, message, lang=lang)
+                if lang == "hi":
+                    self.assertEqual(sent[0], plain[0])
+                    # 조문이 그 주제가 아니면 보류하라는 줄은 답 형식 줄 바로 앞에 온다. 규칙 4는 지침에서 보류 문장을 정한 줄이다.
+                    words, topic = "\n(한국어 검색어: 가상 신청 시기)", "조문이 「가상 신청 시기」에 관한 것이 아니면 규칙 4의 보류 문장만 쓴다.\n\n"
+                    self.assertIn(f"<질문>\n{message}{words}\n</질문>\n\n{topic}", sent[1]["content"])
+                    self.assertEqual(sent[1]["content"].replace(words, "").replace(topic, ""), plain[1]["content"])
+                    self.assertRegex(sent[0]["content"], "\n4\\. .*" + ai_chat.FOREIGN_REFUSALS["hi"])
+                else:
+                    self.assertEqual(sent, plain)
+        # 검색어를 받지 못해 질문 그대로 찾았거나, 한국어로 물었으면 적을 것이 없다.
+        self.assertEqual(asked(FOREIGN["hi"], "hi", "no Korean word"), ai_chat.build_messages(RESULT, FOREIGN["hi"], lang="hi"))
+        transport = CallsTransport(sse(delta(content="काल्पनिक जवाब।")))
+        localized(transport, QUESTION, "hi")
+        self.assertEqual(transport.calls[0]["messages"], ai_chat.build_messages(RESULT, QUESTION, lang="hi"))
 
     def test_korean_question_in_a_foreign_screen_is_not_converted(self):
         transport = CallsTransport(sse(delta(content="A fictional answer.")))

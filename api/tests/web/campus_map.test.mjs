@@ -109,6 +109,8 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
     setPointerCapture() {}
     get offsetWidth() { return this.classes.has("campus-map-bubble") || this.classes.has("campus-map-name") ? 110 : 0; }
     get offsetHeight() { return this.classes.has("campus-map-bubble") || this.classes.has("campus-map-name") ? 36 : 0; }
+    // 움직임(transform)을 뺀 자리. 보이는 자리는 getBoundingClientRect가 준다.
+    get offsetLeft() { return rects[this.id]?.[0] ?? 0; }
     getBoundingClientRect() {
       // 실제 화면의 자리 값처럼 오른쪽·아래도 준다(건물 안내 판이 지도를 가린 폭을 잴 때 읽는다).
       const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
@@ -116,7 +118,7 @@ function page({ webgl = true, reduced = false, lang = "ko", theme = "light", rou
       if (this.id === "campus-map-canvas" || this.id === "campus-map-stage") return box(0, 0, this.isConnected ? state.size[0] : 0, this.isConnected ? state.size[1] : 0);
       // 검사가 정해 준 자리(rects: 지도 자리 기준 [왼쪽, 위, 폭, 높이]). 알림 줄이나 건물 안내 판처럼 보일 때만 자리를 차지하는 것에 쓴다.
       const rect = this.hidden ? null : rects[this.id];
-      return rect ? box(...rect) : box(0, 0, 0, 0);
+      return rect ? box(rect[0] + (rects.slide ?? 0), ...rect.slice(1)) : box(0, 0, 0, 0);
     }
     getContext(kind) {
       if (kind === "2d") {
@@ -548,6 +550,114 @@ test("지도를 돌리는 동안 말풍선은 이름을 보인 채 건물을 따
   }
 });
 
+// 보이는 말풍선끼리 겹친 곳: "이름/이름" → 겹친 깊이(px, 두 네모를 떼어 놓으려면 옮겨야 하는 가장 짧은 거리). 2px까지는 겹친 것으로 치지 않는다.
+const overlaps = app => {
+  const boxes = shownIn(app).map(button => [nameOf(button), [...numbers(button).slice(0, 2), 110, 36]]), found = new Map();
+  boxes.forEach(([a, first], index) => boxes.slice(index + 1).forEach(([b, second]) => { const deep = -between(first, second); if (deep > 2.2) found.set(`${a}/${b}`, deep); }));
+  return found;
+};
+
+test("공지가 늦게 오거나 지도 크기가 바뀌어 배치가 통째로 바뀌어도 말풍선은 서로를 지나가지 않고 새 자리에서 나타난다", async () => {
+  // 전에는 말풍선이 한꺼번에 새 자리로 미끄러지며 서로 겹치고 길을 막았다. 공지가 지도보다 0.3초만 늦게 와도 그랬다(실제 화면에서 길게는 5.7초).
+  const watch = (app, label) => {
+    let frames = 0;
+    do {
+      assert.deepEqual([...overlaps(app).keys()], [], `${label}: ${frames}번째 장에 겹친 말풍선`);
+      assert.equal(shownIn(app).length, 12, `${label}: ${frames}번째 장에 보이는 말풍선`);
+    } while (app.frame(1 / 60) && ++frames < 2000);
+  };
+  for (const size of [[1034, 480], [674, 452], [336, 420], [306, 420]]) for (const after of [6, 60, 150]) {
+    let release;
+    const routes = liveLike(), answer = routes.notices;
+    routes.notices = new Promise(resolve => { release = () => resolve(answer); });
+    const app = await mapPage({ routes, size }), label = `${size.join("×")}, 공지가 ${after}장 뒤에 옴`;
+    for (let turn = 0; turn < after; turn++) app.frame(1 / 60);
+    release(); await app.settle(); app.frame(1 / 60);
+    watch(app, label);
+    assertTidy(app, size, label);
+  }
+  // 처음 보기에 서 있던 지도와 아직 처음 도는 지도의 크기가 바뀐다(휴대전화를 돌리거나 창을 좁힌다).
+  for (const [from, to] of [[[1034, 480], [674, 452]], [[1034, 480], [336, 420]], [[336, 420], [866, 442]], [[674, 452], [306, 420]]]) for (const turning of [false, true]) {
+    const app = await mapPage({ routes: liveLike(), size: from }), label = `${from.join("×")}에서 ${to.join("×")}로${turning ? " (도는 도중)" : ""}`;
+    if (turning) for (let turn = 0; turn < 60; turn++) app.frame(1 / 60); else rest(app);
+    app.state.size = to;
+    for (const watcher of app.watchers.resize) watcher.callback([]);
+    app.frame(1 / 60);
+    watch(app, label);
+    assertTidy(app, to, label);
+  }
+});
+
+test("돌리다가 겹친 두 말풍선은 하나가 잠깐 비켰다가 제자리에서 다시 나타나고, 고른 말풍선과 초점이 있는 말풍선은 비키지 않는다", async () => {
+  // 밀어내는 힘만으로는 못 떼어 놓는 때가 있었다(전에는 이 끌기에서 35px까지, 0.4초 넘게 겹쳤다). 글자를 가릴 만큼(6px 넘게) 겹치면 바로 비키고, 테두리만 스치면 0.3초까지 봐준다.
+  // 아래 화면들에서는 돌리는 동안 건물이 모두 지도 안에 있으므로, 숨은 말풍선은 비킨 말풍선이다.
+  const turn = async (size, focused = null) => {
+    const app = await mapPage({ routes: liveLike(), size }), canvas = app.node("canvas"), at = step => `${size.join("×")}${focused ? `, ${focused}에 초점` : ""}: ${step}`;
+    rest(app);
+    if (focused) app.bubble(focused).focus();
+    const touching = new Map(), away = new Map(), gone = [];
+    let frame = 0;
+    const go = () => {
+      const more = app.frame(1 / 60), now = overlaps(app);
+      frame++;
+      for (const [pair, deep] of now) {
+        assert.ok(deep < 6.3, at(`${frame}번째 장에 ${pair}가 ${deep.toFixed(1)}px 겹친다`));
+        touching.set(pair, (touching.get(pair) ?? 0) + 1);
+        assert.ok(touching.get(pair) <= 20, at(`${pair}가 ${touching.get(pair)}장째 겹쳐 있다`));
+      }
+      for (const pair of [...touching.keys()]) if (!now.has(pair)) touching.delete(pair);
+      for (const button of app.bubbles()) {
+        const name = nameOf(button), off = button.classes.has("off");
+        if (off && !away.has(name)) away.set(name, frame);
+        else if (!off && away.has(name)) {
+          gone.push([name, frame - away.get(name)]); away.delete(name);
+          assert.ok(![...now.keys()].some(pair => pair.split("/").includes(name)), at(`${name}이 빈 자리에서 다시 나타난다`));
+        }
+      }
+      assert.ok(away.size <= 4, at(`${frame}번째 장에 ${away.size}개가 비켜 있다`));
+      return more;
+    };
+    canvas.fire("pointerdown", { pointerId: 1, pointerType: "mouse", clientX: 5, clientY: 5 });
+    for (let step = 1; step <= 100; step++) { canvas.fire("pointermove", { pointerId: 1, pointerType: "mouse", clientX: 5 + step * 7, clientY: 5 }); go(); }
+    canvas.fire("pointerup", { pointerId: 1, pointerType: "mouse", clientX: 705, clientY: 5 });
+    while (go() && frame < 1000);
+    assert.ok(frame < 400, at(`${frame}장 만에 선다`));
+    assert.equal(assertTidy(app, size, at("선 뒤")).length, 12, at("선 뒤에는 모두 보인다"));
+    assert.ok(gone.every(([, frames]) => frames >= 10 && frames < 90), at(`비켜 있던 시간 ${gone.map(([name, frames]) => `${name} ${(frames / 60).toFixed(2)}초`).join(", ")}`));
+    return gone.map(([name]) => name);
+  };
+  for (const size of [[726, 420], [674, 452]]) {
+    const gone = await turn(size);
+    assert.ok(gone.length > 0 && gone.length < 12, `${size.join("×")}: 비킨 말풍선 ${gone.length}번`);
+    // 비켰던 말풍선에 초점을 두고 똑같이 돌리면 그 말풍선은 비키지 않는다.
+    for (const name of new Set(gone)) assert.ok(!(await turn(size, name)).includes(name), `${size.join("×")}: 초점이 있는 ${name}`);
+  }
+  // 고른 건물의 말풍선은 지도가 그 건물로 다가가고 처음 보기로 돌아오는 내내 보인다.
+  for (const size of [[1034, 480], [674, 452], [336, 420]]) {
+    const names = (await mapPage({ routes: liveLike(), size, reduced: true })).bubbles().map(nameOf);
+    for (const name of names) {
+      const app = await mapPage({ routes: liveLike(), size });
+      rest(app); app.bubble(name).click();
+      for (let frames = 0; app.frame(1 / 60) && frames < 600; frames++) assert.ok(!app.bubble(name).classes.has("off"), `${size.join("×")}: 고른 ${name} 말풍선 (${frames}번째 장)`);
+    }
+  }
+  // 비켜 있을 때 동작 줄이기를 켜면 바로 다시 보인다.
+  const app = await mapPage({ routes: liveLike(), size: [674, 452] }), canvas = app.node("canvas");
+  rest(app);
+  canvas.fire("pointerdown", { pointerId: 1, pointerType: "mouse", clientX: 5, clientY: 5 });
+  for (let step = 1; shownIn(app).length === 12 && step <= 100; step++) { canvas.fire("pointermove", { pointerId: 1, pointerType: "mouse", clientX: 5 + step * 7, clientY: 5 }); app.frame(1 / 60); }
+  assert.ok(shownIn(app).length < 12, "비켜 있는 말풍선이 있다");
+  app.state.reduced = true;
+  for (const listener of app.media.get("(prefers-reduced-motion: reduce)").listeners) listener({ matches: true });
+  app.frame(1 / 60);
+  assert.equal(shownIn(app).length, 12);
+  // 나타나고 사라지는 데 걸리는 시간은 campus-map.css와 코드에 한 번씩 적혀 있다. 다 사라지기 전에 다시 나타나지 않는다.
+  const css = readFileSync(new URL("../../app/chat_web/assets/campus-map.css", import.meta.url), "utf8"), code = readFileSync(new URL("../../app/chat_web/assets/campus-map.js", import.meta.url), "utf8");
+  const inTime = Number(css.match(/^\.campus-map-bubble, [^{]*\{ transition: opacity \.(\d+)s/m)?.[1]) * 10, outTime = Number(css.match(/^\.campus-map-bubble\.off, [^{]*\{[^}]*transition-duration: \.(\d+)s/m)?.[1]) * 10;
+  assert.equal(Number(code.match(/FADE_IN = (\d+)/)[1]), inTime);
+  assert.ok(Number(code.match(/AWAY = (\d+)/)[1]) > outTime && outTime > 0, `사라지는 데 ${outTime}ms`);
+});
+
 test("안전하지 않은 주소나 확인일이 없는 출처는 링크로 만들지 않는다", async () => {
   const unsafe = ["http://campus.example.invalid/a", "javascript:alert(1)", "https://user@campus.example.invalid/", "https://campus.example.invalid/a b", "//campus.example.invalid/a", ""];
   const sources = [...unsafe.map((url, index) => ({ title: `가상 위험 출처 ${index}`, url, checked_on: "2026-11-12" })),
@@ -638,7 +748,7 @@ const oneEach = names => ({ places: { pins: names.map((building, index) => ({ bu
 const buildingNames = [...new Set(mapData.buildings.map(building => building.name))].filter(Boolean);
 const nameOf = button => button.all("campus-map-bubble-name")[0].textContent;
 const shownIn = app => app.bubbles().filter(button => !button.classes.has("off"));
-// 말풍선마다 놓인 자리. 건물 위의 점이 화면 밖에 있거나 건물 안내 판에 가린 말풍선만 숨는다.
+// 말풍선마다 놓인 자리. 멈춘 지도에서는 건물 위의 점이 화면 밖에 있거나, 건물 안내 판에 가리거나, 판 때문에 자리가 모자란 말풍선만 숨는다.
 const seating = app => app.bubbles().map(button => `${nameOf(button)}: ${button.classes.has("off") ? "숨김" : where(button)}`);
 // 더 그릴 것이 없을 때까지 장을 넘긴다.
 const rest = app => { let frames = 0; while (app.frame(1 / 60) && frames < 2000) frames++; return frames; };
@@ -971,7 +1081,7 @@ test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크�
     assert.equal(app.frames.length, 0);
   }
   // 처음 보기에 서 있던 지도는 크기가 바뀐 바로 다음 장에 새 크기의 처음 보기에 서 있다. 그리로 미끄러져 가지 않는다(창 크기를 끄는 동안 지도가 뒤따라오며 흔들리지 않게).
-  // 말풍선만 새 자리로 미끄러진다. 건물 위의 점은 카메라에만 달려 있으므로 그 점으로 견준다.
+  // 말풍선도 그 장에 벌써 새 자리에 있다(전에는 열두 개가 한꺼번에 새 자리로 미끄러지며 서로 겹쳤다). 아주 가까운 새 자리로만 미끄러진다. 건물 위의 점은 카메라에만 달려 있으므로 그 점으로 카메라를 견준다.
   const fresh = await mapPage({ routes: liveLike(), size: small, reduced: true }), snapped = await mapPage({ routes: liveLike(), size: big });
   rest(snapped);
   snapped.state.size = small;
@@ -979,7 +1089,8 @@ test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크�
   snapped.frame(1 / 60);
   const both = snapped.bubbles().map((button, index) => [button, fresh.bubbles()[index]]).filter(pair => pair.every(button => !button.classes.has("off")));
   assert.ok(both.length >= 6 && both.every(([now, there]) => apart(pointOf(now), pointOf(there)) < 0.5), `크기가 바뀐 다음 장에 카메라는 새 크기의 처음 보기에 서 있다 (견준 건물 ${both.length}곳)`);
-  assert.ok(rest(snapped) > 3, "말풍선은 새 자리로 미끄러져 간다");
+  assert.ok(both.every(([now, there]) => apart(numbers(now), numbers(there)) < 4.2), "말풍선도 새 자리에 서 있다");
+  rest(snapped);
   assert.deepEqual(seating(snapped), want);
   // 돌리거나, 기울이거나, 확대하거나, 옮겨 둔 지도는 전과 같이 보던 시점을 지킨다(처음 보기와 값이 하나만 달라도 처음 보기가 아니다).
   // 그 지도에서 처음 보기를 누르면 새 크기의 처음 보기로 간다.
@@ -1362,6 +1473,47 @@ test("건물 안내가 지도를 가리는 동안에는 말풍선이 그 판을 
   assert.notDeepEqual(seating(held), first);
   held.root.fire("keydown", { key: "Escape" }); rest(held);
   assert.deepEqual(seating(held), first, "판이 열린 채 처음 보기에 섰다가 닫은 뒤");
+});
+
+test("건물 안내가 열려 남은 자리가 모자라면 겹치는 말풍선은 세우지 않고, 닫으면 모두 다시 나온다", async () => {
+  // 태블릿과 작은 노트북에서는 판이 지도의 반을 가려, 영어나 힌디어처럼 긴 이름의 말풍선은 앉을 자리가 모자란다(전에는 멈춘 화면에서도 겹쳐 있었다).
+  // 가짜 화면의 말풍선은 짧으므로(110×36) 지도를 좁혀 자리를 모자라게 한다. 판 오른쪽에 남는 폭은 168px이다.
+  const size = [540, 420], sheet = [12, 12, 360, 396], rects = { "campus-map-sheet": sheet };
+  const first = seating(await mapPage({ routes: liveLike(), size, reduced: true, rects })), names = first.map(line => line.split(":")[0]);
+  let missing = 0;
+  for (const reduced of [true, false]) for (const name of names) {
+    const app = await mapPage({ routes: liveLike(), size, reduced, rects }), at = step => `${reduced ? "동작 줄이기, " : ""}${name}: ${step}`;
+    rest(app); app.bubble(name).click(); rest(app);
+    assert.equal(app.bubble(name).classes.has("off"), false, at("고른 건물의 말풍선은 보인다"));
+    const boxes = shownIn(app).map(button => [nameOf(button), [...numbers(button).slice(0, 2), 110, 36]]);
+    boxes.forEach(([one, box], index) => {
+      assert.ok(between(box, sheet) > -0.2, at(`${one}이 판을 덮는다`));
+      for (const [other, rect] of boxes.slice(index + 1)) assert.ok(between(box, rect) > -0.2, at(`${one}과 ${other}이 겹친다`));
+    });
+    // 건물이 판 밖의 화면 안에 있는데도 세우지 않은 말풍선.
+    missing += app.bubbles().filter(button => { const [x, y] = pointOf(button); return button.classes.has("off") && x > 380 && x < size[0] - 12 && y > 12 && y < size[1] - 12; }).length;
+    app.root.fire("keydown", { key: "Escape" }); rest(app);
+    assert.deepEqual(seating(app), first, at("닫은 뒤"));
+  }
+  assert.ok(missing > 0, "자리가 모자라 세우지 않은 말풍선이 있다");
+});
+
+test("안내 판이 밀려 들어오는 동안 연 건물에서도 말풍선이 판 밑에 앉지 않는다", async () => {
+  // 판은 18px 왼쪽에서 0.28초 동안 들어온다(slide). 전에는 막 열렸을 때 보이는 자리로 재서, 태블릿에서 말풍선 끝이 11px까지 판 밑에 있었다.
+  const size = [726, 420], sheet = [12, 12, 360, 396];
+  let near = 0;
+  for (const name of (await mapPage({ routes: liveLike(), size, reduced: true })).bubbles().map(nameOf)) {
+    const rects = { "campus-map-sheet": sheet }, app = await mapPage({ routes: liveLike(), size, rects });
+    rest(app); rects.slide = -18; app.bubble(name).click();
+    for (let turn = 0; turn < 17; turn++) { app.frame(1 / 60); rects.slide = -18 + 18 * (turn + 1) / 17; }
+    rest(app);
+    for (const button of shownIn(app)) {
+      const gap = between([...numbers(button).slice(0, 2), 110, 36], sheet);
+      assert.ok(gap > -0.2, `${name}: ${nameOf(button)}이 판 밑에 ${(-gap).toFixed(1)}px 들어간다`);
+      if (gap < 18) near++;
+    }
+  }
+  assert.ok(near > 0, "판 가까이 앉은 말풍선이 있다");
 });
 
 test("처음 도는 움직임 도중에 지도를 톡 누르면 말풍선이 멈춘 화면에 맞는 자리로 옮겨 앉고, 동작 줄이기를 켜면 바로 처음 보기에 선다", async () => {

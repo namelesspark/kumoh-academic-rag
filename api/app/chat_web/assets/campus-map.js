@@ -648,6 +648,8 @@ void main() {
   // seatedAt: 지도가 움직이는 동안 말풍선을 마지막으로 다시 앉힌 시각. restDue: 지도가 멈추면 한 번 고르게 다시 앉힐 차례인가. movedAt: 카메라가 마지막으로 움직인 시각.
   // drawnAt: 지금 그리는 장의 시각. 모두 requestAnimationFrame이 준 값(ms)이다.
   let seatedAt = -Infinity, restDue = false, movedAt = 0, drawnAt = 0;
+  // anew: 다음 배치가 앞의 배치와 통째로 다른가(말풍선을 새로 만들었거나 지도 크기가 바뀌었다). 그때는 새 자리로 미끄러져 가지 않고 거기서 나타난다(layoutLabels).
+  let anew = false;
   // 가장 최근 공지의 차례(1 · 2 · 3). 건물 이름 → 차례, 공지 id → 차례(rankFresh).
   let freshBuildings = new Map(), freshNotices = new Map();
   // hover: 마우스가 올라가 있는 건물(말풍선이 있는 건물만). press: 누르고 아직 떼지 않은 자리. frugal: 그래픽 가속 없이 CPU로 그리는 중.
@@ -681,6 +683,9 @@ void main() {
   // 말풍선이 새 자리로 옮겨 가는 빠르기. LABEL_SPEED는 스프링의 각속도(5면 1초 안에 거의 닿는다), LABEL_TOP은 건물에 대해 옮겨 가는 가장 빠른 빠르기(px/초)다.
   // 옮겨 가는 말풍선끼리 LABEL_ROOM(px)보다 가까워지면 LABEL_PUSH(1/초)의 빠르기로 서로 밀어낸다. 미는 힘은 지도가 멈추고 PUSH_HOLD(ms) 뒤부터 PUSH_FADE(ms) 동안 풀린다.
   const LABEL_SPEED = 5, LABEL_TOP = 260, LABEL_ROOM = 10, LABEL_PUSH = 40, PUSH_HOLD = 900, PUSH_FADE = 500;
+  // 밀어내도 겹치는 둘은 하나가 비킨다(giveWay): 겹침이 YIELD_AFTER(ms) 넘게 이어지거나 YIELD_DEEP(px)보다 깊으면 옅어져 사라졌다가, AWAY(ms)가 지나고 제자리가 비면 거기서 나타난다.
+  // FADE_IN(ms)은 나타나는 데 걸리는 시간이다(campus-map.css의 opacity와 같다). STAY(px)보다 가까운 새 자리로는 배치가 통째로 바뀐 때에도 그냥 옮겨 간다.
+  const YIELD_AFTER = 300, YIELD_DEEP = 6, AWAY = 180, FADE_IN = 350, STAY = 4;
   // 카메라가 건물이나 처음 보기로 옮겨 가는 시간, 단추와 키 한 번에 움직이는 시간(초).
   const GLIDE_SECONDS = 0.9, HOME_SECONDS = 1.1, STEP_SECONDS = 0.35;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -887,7 +892,7 @@ void main() {
     fitHome();
     // 처음 보기로 가던 길이면 새 크기의 처음 보기로 마저 간다. 처음 보기에서 지도 크기에 따라 달라지는 것은 거리뿐이다.
     if (intro) introPose(1 - Math.pow(1 - intro.t, 3)); else if (tween?.home) tween.to.dist = home.dist; else if (rested) goHome();
-    labelsStale = true; dirty = true;
+    labelsStale = true; anew = true; dirty = true;
     return true;
   }
 
@@ -1000,9 +1005,12 @@ void main() {
     freshBuildings = new Map(tops.map(({ building }, i) => [building, i + 1])); freshNotices = new Map(tops.map(({ item }, i) => [item.id, i + 1]));
   }
   // 말풍선은 공지나 장소가 붙은 건물에만 뜨는 버튼이다. 이름표는 가까이 봤을 때 나머지 건물 이름을 보여 주는 글자이고 낭독기에는 숨긴다.
-  // 다시 만들 때(공지가 늦게 왔거나 언어를 바꿨을 때) 같은 건물의 말풍선은 앞의 것이 서 있던 자리를 이어받아, 사라졌다가 나타나지 않는다.
+  // 다시 만들 때(공지가 늦게 왔거나 언어를 바꿨을 때) 같은 건물의 말풍선은 앞의 것이 서 있던 자리를 이어받는다. 새 배치에서도 그 자리면 사라졌다가 나타나지 않고,
+  // 자리가 달라지면 새 자리에서 짙어진다(layoutLabels).
   // 말풍선의 줄기와 건물 위의 점은 모든 말풍선 아래의 한 층(linesBox)에 모아 둔다. 줄기가 남의 말풍선 자리를 지나더라도 글자를 가리지 않는다.
   const linesBox = make("div", "campus-map-lines");
+  // 말풍선과 그 줄기를 함께 감추거나 보인다. 옅어지고 짙어지는 일은 campus-map.css가 맡는다(.off).
+  const veil = (label, off) => { for (const el of [label.el, label.line]) el?.classList.toggle("off", off); };
   function buildLabels() {
     const before = new Map(labels.map(label => [label.anchor.id, label]));
     linesBox.replaceChildren();
@@ -1017,7 +1025,8 @@ void main() {
     const noticeMap = shown.some(spot => spot.notices.length);
     const place = label => {
       const old = before.get(label.anchor.id);
-      if (old?.kind === label.kind && old.state === "on") { label.state = "on"; label.seat = old.seat; label.shown = old.shown; } else for (const el of [label.el, label.line]) el?.classList.add("off");
+      Object.assign(label, { state: "off", seat: null, shown: null, at: null, from: null, run: [0, 0], since: -Infinity, away: null, hit: null, w: 0, h: 0, z: 0 });
+      if (old?.kind === label.kind && old.state === "on" && old.away === null) for (const name of ["state", "seat", "shown", "from", "run", "since"]) label[name] = old[name]; else veil(label, true);
       labelsBox.append(label.el);
       labels.push(label);
     };
@@ -1040,7 +1049,7 @@ void main() {
       words.append(dataNode("span", "campus-map-bubble-name", buildingName(pin.building)), ...(only ? [dataNode("span", "campus-map-bubble-only", only)] : []));
       // 지도가 좁으면 "공지 N건" 대신 숫자(-n)만 이름 옆에 남는다.
       el.append(make("span", "campus-map-bubble-dot"), words, ...(posts ? [posts, make("span", "campus-map-bubble-n", String(pin.notices.length))] : []), ...(menuTag ? [menuTag] : []), make("span", "campus-map-bubble-star"));
-      const label = { kind: "bubble", anchor, pin, el, posts, menuTag, line, stem, rank, state: "off", seat: null, shown: null, at: null, from: null, run: [0, 0], w: 0, h: 0, z: 0 };
+      const label = { kind: "bubble", anchor, pin, el, posts, menuTag, line, stem, rank };
       el.addEventListener("click", event => {
         const view = menuTag && event?.target === menuTag ? "menu" : null;
         if (openLabel !== label) openSheet(label, view);
@@ -1054,8 +1063,9 @@ void main() {
       if (pinned.has(anchor.name) || anchor.small) continue;
       const el = dataNode("span", "campus-map-name", buildingName(anchor.name));
       el.setAttribute("aria-hidden", "true");
-      place({ kind: "name", anchor, el, state: "off", seat: null, shown: null, at: null, from: null, run: [0, 0], w: 0, h: 0, z: 0 });
+      place({ kind: "name", anchor, el });
     }
+    anew = true;
     wordLabels(); markStars();
   }
   function wordLabels() {
@@ -1081,6 +1091,8 @@ void main() {
       return !node.hidden && box[2] > 0 && box[3] > 0 && box[1] < cssH ? box : null;
     };
     covered = boxOf(sheet);
+    // 안내 판은 왼쪽에서 밀려 들어온다(campus-map.css). 막 열려 아직 왼쪽에 있는 판으로 재면 다 들어온 판 밑에 말풍선 끝이 앉는다. 다 들어온 자리(offsetLeft)로 잰다.
+    if (covered) covered[0] = sheet.offsetLeft - stage.offsetLeft;
     obstacles = [boxOf(controls), boxOf(notice), covered].filter(Boolean);
     labelsStale = false; homeSpots = null; seatedAt = -Infinity;
   }
@@ -1101,19 +1113,24 @@ void main() {
     // 점이 곧 가 있을 자리를 보고 앉힌다. held는 화면에 서 있는 말풍선(holding)에게 그동안 점이 옮겨 갈 거리다. 그만큼 빼고 더해 화면의 자리로 맞춘다.
     const spots = bubbles.map(({ label, x, y }) => {
       const at = [clamp(x + label.run[0] * ahead, 0, cssW), clamp(y + label.run[1] * ahead, 0, cssH)], held = holding() ? [at[0] - x, at[1] - y] : [0, 0];
-      return { x: at[0], y: at[1], w: label.w, h: label.h, now: plan.calm && label.seat ? { dx: label.seat.dx - held[0], dy: label.seat.dy - held[1] } : null, held };
+      return { x: at[0], y: at[1], w: label.w, h: label.h, now: plan.calm && label.seat && label.away === null ? { dx: label.seat.dx - held[0], dy: label.seat.dy - held[1] } : null, held };
     });
     const found = seatBubbles(spots, { w: cssW, h: cssH, edge: [EDGE, EDGE, EDGE, EDGE_BELOW], blocks: obstacles }, { ...plan, gap: (cssW < SHORT_BELOW ? GAP_SHORT : GAP) * plan.gap })
       .map(({ dx, dy }, i) => ({ dx: dx + spots[i].held[0], dy: dy + spots[i].held[1] }));
     const chosen = new Map(bubbles.map(({ label }, i) => [label, found[i]]));
-    // 지도 위에 열린 건물 안내 판 말고는 앉을 데가 없는 말풍선은 세우지 않는다. 판에 가려 보이지 않는 단추에 초점이 가면 안 된다.
-    if (covered) bubbles.forEach(({ label, x, y }, i) => {
-      const left = x + found[i].dx - label.w / 2, top = y + found[i].dy - label.h / 2, [cx, cy, cw, ch] = covered;
-      if (left < cx + cw && left + label.w > cx && top < cy + ch && top + label.h > cy) chosen.delete(label);
-    });
+    const boxes = bubbles.map(({ label, x, y }, i) => [x + found[i].dx - label.w / 2, y + found[i].dy - label.h / 2, label.w, label.h]);
+    // 건물 안내 판이 지도 위에 열려 자리가 모자랄 때가 있다. 판 말고는 앉을 데가 없는 말풍선은 세우지 않는다. 판에 가려 보이지 않는 단추에 초점이 가면 안 된다.
+    // 멈춘 지도에서는 먼저 고른 말풍선에 겹친 말풍선도 세우지 않는다. 겹치면 둘 다 읽기 어렵다. 판을 닫으면 모두 다시 나온다.
+    if (covered) {
+      const kept = [covered];
+      boxes.forEach((box, i) => {
+        if (kept.some(other => box[0] < other[0] + other[2] && box[0] + box[2] > other[0] && box[1] < other[1] + other[3] && box[1] + box[3] > other[1])) chosen.delete(bubbles[i].label);
+        else if (plan !== PLANS.moving) kept.push(box);
+      });
+    }
     if (plan === PLANS.home || !(camera.dist < home.dist * 0.72)) return chosen;
     // 가까이 봤을 때의 이름표는 말풍선이 자리를 잡은 뒤 남는 곳에만 놓는다.
-    const taken = [...obstacles, ...bubbles.map(({ label, x, y }, i) => [x + found[i].dx - label.w / 2, y + found[i].dy - label.h / 2, label.w, label.h])];
+    const taken = [...obstacles, ...boxes.filter((_, i) => chosen.has(bubbles[i].label))];
     for (const { label, x, y, inView } of items) {
       if (label.kind !== "name" || !inView) continue;
       const rect = [x - label.w / 2, y - label.h / 2, label.w, label.h];
@@ -1148,6 +1165,8 @@ void main() {
       }
       label.from = [x, y];
     }
+    const fresh = anew, stood = fresh ? new Map(labels.map(label => [label, label.seat])) : null;
+    anew = false;
     if (homing()) {
       if (!homeSpots) { const atHome = seen(matrix(home)), chosen = arrange(atHome, PLANS.home); homeSpots = new Map(atHome.filter(({ label }) => chosen.has(label)).map(({ label, x, y }) => [label, { x, y, ...chosen.get(label) }])); }
       // 화면에 서 있는 말풍선은 처음 보기에서 설 화면의 자리로 바로 간다.
@@ -1156,7 +1175,7 @@ void main() {
     } else {
       for (const { label, inView } of items) if (!inView) label.seat = null;
       // 동작 줄이기에서 단추나 키로 움직인 지도는 한 장 만에 새 시점에 선다. 그때는 멈춘 지도의 자리를 바로 고른다(두 번 옮겨 앉지 않게).
-      const stopped = rest || (reduced() && !pointers.size);
+      const stopped = rest || fresh || (reduced() && !pointers.size);
       // 새로 화면에 들어온 말풍선은 기다리지 않고 자리를 준다.
       if (stopped || now - seatedAt >= RESEAT || items.some(({ label, inView }) => inView && label.kind === "bubble" && !label.seat)) {
         const chosen = arrange(items, stopped ? PLANS.rest : PLANS.moving);
@@ -1166,11 +1185,17 @@ void main() {
       restDue = !stopped;
     }
     if (!rest) movedAt = now;
+    // 배치가 통째로 바뀌면(공지가 늦게 왔거나, 언어를 바꿨거나, 휴대전화를 돌린 때) 말풍선이 한꺼번에 새 자리를 받는다. 모두 그리로 미끄러지면 서로 지나가다
+    // 겹치고 길을 막으므로, 제자리를 지키는 말풍선만 그대로 두고 나머지는 새 자리에서 짙어진다. 아직 짙어지던 말풍선은 처음부터 다시 짙어진다.
+    for (const [label, was] of stood ?? []) if (label.state === "on" && was && label.seat && (Math.hypot(label.seat.dx - was.dx, label.seat.dy - was.dy) > STAY || now - label.since < FADE_IN)) {
+      label.shown = null; label.since = now;
+      if (!reduced()) for (const el of [label.el, label.line]) el?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN, easing: "ease" });
+    }
     for (const { label, x, y, inView } of items) {
       const seat = inView ? label.seat : null, state = seat ? "on" : "off";
       // 숨어 있다가 나타나는 말풍선은 미끄러지지 않고 제자리에서 나타난다.
       if (label.state === "off") label.shown = null;
-      if (state !== label.state) { for (const el of [label.el, label.line]) el?.classList.toggle("off", state === "off"); label.state = state; }
+      if (state !== label.state) { veil(label, state === "off"); Object.assign(label, { state, since: now, away: null, hit: null }); }
       label.at = seat ? { x, y, w: label.w, h: label.h, dx: seat.dx, dy: seat.dy } : null;
       if (label.kind === "bubble") label.el.classList.toggle("selected", label.anchor.id === selected);
     }
@@ -1178,7 +1203,7 @@ void main() {
     items.filter(item => item.label.kind === "bubble").sort((p, q) => q.depth - p.depth).forEach(({ label }, i) => {
       if (label.z !== i + 1) { label.z = i + 1; label.el.style.setProperty(`--map-z`, String(label.z)); }
     });
-    placeLabels();
+    placeLabels(fresh);
   }
   // 옮겨 가는 말풍선끼리 가까워지면 서로 밀어낸다. 두 말풍선이 자리에 앉았을 때의 틈보다 넓게는 밀지 않으므로, 제자리에 앉은 말풍선은 밀리지 않는다.
   // 지도가 멈추면 미는 힘이 차츰 풀려, 서로 길을 막고 있던 말풍선도 끝내 제자리에 닿는다.
@@ -1196,29 +1221,62 @@ void main() {
       a.shown[d] += by; b.shown[d] -= by;
     }
   }
+  // 밀어내도 겹치는 둘 가운데 제자리까지 더 남은 쪽이 비킨다. 옅어져 사라졌다가, 제자리가 비면 거기서 짙어진다. 고른 건물의 말풍선과, 초점이나 마우스가 올라가 있는 말풍선은 비키지 않는다.
+  // 앉을 자리부터 겹치는 둘(건물이 한데 몰린 아주 좁은 지도)은 지도가 멈추면 겹친 채 보인다. 이름이 없는 것보다 낫다.
+  function giveWay(bubbles) {
+    const resting = !restDue && drawnAt - movedAt >= REST, boxAt = ({ at }, { dx, dy }) => [...tucked(at.x + dx - at.w / 2, at.y + dy - at.h / 2, at.w, at.h), at.w, at.h];
+    // 두 네모가 겹친 깊이(px). 겹치지 않으면 0보다 작다.
+    const depth = (a, b) => Math.min(a[0] + a[2] - b[0], b[0] + b[2] - a[0], a[1] + a[3] - b[1], b[1] + b[3] - a[1]);
+    const stays = label => label.anchor.id === selected || label.el === doc.activeElement || label.el.matches?.(":hover"), left = ({ at, shown }) => Math.hypot(shown.dx - at.dx, shown.dy - at.dy);
+    const seats = new Map(bubbles.map(label => [label, boxAt(label, label.at)])), settled = (a, b) => resting && depth(seats.get(a), seats.get(b)) > 0;
+    const out = bubbles.filter(label => label.away !== null), seen = bubbles.filter(label => label.away === null), hit = new Set();
+    seen.forEach((a, i) => seen.slice(i + 1).forEach(b => {
+      if (a.away !== null || b.away !== null) return;
+      const deep = depth(boxAt(a, a.shown), boxAt(b, b.shown));
+      if (deep <= 2 || settled(a, b) || (stays(a) && stays(b))) return;
+      const one = stays(a) ? b : stays(b) || left(a) > left(b) + 1 ? a : b;
+      hit.add(one); one.hit ??= drawnAt;
+      if (deep > YIELD_DEEP || drawnAt - one.hit >= YIELD_AFTER) { one.away = drawnAt; veil(one, true); }
+    }));
+    for (const label of seen) if (!hit.has(label)) label.hit = null;
+    for (const label of out) {
+      if (drawnAt - label.away < AWAY && label.anchor.id !== selected) continue;
+      Object.assign(label.shown, { dx: label.at.dx, dy: label.at.dy, vx: 0, vy: 0 });
+      if (stays(label) || seen.every(other => other.away !== null || depth(seats.get(label), boxAt(other, other.shown)) <= 0 || settled(label, other))) { Object.assign(label, { away: null, hit: null, since: drawnAt }); veil(label, false); seen.push(label); }
+    }
+    if (bubbles.some(label => label.away !== null)) labelsMoving = true;
+  }
   // 말풍선을 가야 할 자리 쪽으로 한 걸음 옮긴다. 천천히 떠나 천천히 멈춰서(임계 감쇠 스프링) 눈으로 따라갈 수 있다. 가던 길에 자리가 또 바뀌어도
   // 빠르기가 이어진다. 줄기는 건물 위의 점에서 말풍선 가장자리까지 긋는다. 말풍선이 옆으로 비켜 앉으면 줄기는 비스듬하다.
   // 자리는 CSS 변수로만 넘긴다(--map-x, --map-y, --map-w, --map-a). 모양은 campus-map.css가 정한다.
-  function placeLabels() {
+  // fresh가 참이면 배치가 통째로 바뀐 장이다. 지도가 도는 도중에는 제자리끼리도 닿을 수 있으므로, 새로 나타나는 말풍선은 처음부터 떼어 놓고 시작한다.
+  function placeLabels(fresh = false) {
     const put = (node, values) => { for (const [name, value] of Object.entries(values)) node.style.setProperty(`--map-${name}`, `${value.toFixed(1)}px`); };
     // 쉬다가 다시 그리는 첫 장은 지난 시간을 모른다. 그때는 한 장(1/60초)만큼만 옮긴다.
     const dt = frameSeconds > 0 ? frameSeconds : 1 / 60, fade = Math.exp(-LABEL_SPEED * dt), still = reduced();
     labelsMoving = false;
-    const placed = labels.filter(label => label.at);
+    const placed = labels.filter(label => label.at), bubbles = placed.filter(label => label.kind === "bubble"), seen = bubbles.filter(label => label.away === null);
+    for (const label of placed) label.shown ??= { dx: label.at.dx, dy: label.at.dy, vx: 0, vy: 0 };
+    if (fresh && !still) for (let turn = 0; turn < 4; turn++) pushApart(seen, 1, 1);
     for (const label of placed) {
-      const at = label.at, shown = label.shown ??= { dx: at.dx, dy: at.dy, vx: 0, vy: 0 };
+      const { at, shown } = label;
       label.was = [shown.dx, shown.dy];
-      for (const [d, v] of [["dx", "vx"], ["dy", "vy"]]) {
+      if (label.away === null) for (const [d, v] of [["dx", "vx"], ["dy", "vy"]]) {
         const gap = shown[d] - at[d], push = (shown[v] + LABEL_SPEED * gap) * dt;
         shown[d] = at[d] + (gap + push) * fade; shown[v] = (shown[v] - LABEL_SPEED * push) * fade;
       }
     }
     const strength = clamp((PUSH_HOLD + PUSH_FADE - (drawnAt - movedAt)) / PUSH_FADE, 0, 1);
-    if (!still && strength > 0) pushApart(placed.filter(label => label.kind === "bubble"), dt, strength);
+    if (!still && strength > 0) pushApart(seen, dt, strength);
     for (const label of placed) {
+      if (label.away !== null && !still) continue;
       const { at, shown, was } = label, step = Math.hypot(shown.dx - was[0], shown.dy - was[1]), cut = step > LABEL_TOP * dt ? LABEL_TOP * dt / step : 1;
       if (cut < 1) Object.assign(shown, { dx: was[0] + (shown.dx - was[0]) * cut, dy: was[1] + (shown.dy - was[1]) * cut, vx: shown.vx * cut, vy: shown.vy * cut });
       if (still || (Math.hypot(shown.dx - at.dx, shown.dy - at.dy) < 0.3 && Math.hypot(shown.vx, shown.vy) < 4)) Object.assign(shown, { dx: at.dx, dy: at.dy, vx: 0, vy: 0 }); else labelsMoving = true;
+    }
+    if (!still) giveWay(bubbles); else for (const label of bubbles) if (label.away !== null) { Object.assign(label, { away: null, hit: null }); veil(label, false); }
+    for (const label of placed) {
+      const { at, shown } = label;
       // 말풍선은 건물을 따라가며 새 자리로 미끄러진다. 그 도중에(처음 보기로 가는 길이든 손으로 돌리는 동안이든) 지도 가장자리를 넘으면 가장자리 안쪽에 붙여 그려, 잘려 보이지 않게 한다.
       const [left, top] = tucked(at.x + shown.dx - at.w / 2, at.y + shown.dy - at.h / 2, at.w, at.h);
       put(label.el, { x: left, y: top });

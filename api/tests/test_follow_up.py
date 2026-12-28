@@ -231,7 +231,9 @@ class FollowUpFlowTests(unittest.TestCase):
                 events, queried, _ = ask(transport, message=message, previous=[previous], lang=lang)
                 self.assertEqual(transport.calls[1]["messages"], ai_chat.translation_messages(full))
                 self.assertEqual(queried, ["가상 달빛열람증 휴일"])
-                self.assertIn(f"<질문>\n{full}\n</질문>", transport.calls[2]["messages"][1]["content"])
+                # 힌디어 답에는 한국어 검색어도 함께 적는다(test_foreign_search).
+                words = "\n(한국어 검색어: 가상 달빛열람증 휴일)" if lang == "hi" else ""
+                self.assertIn(f"<질문>\n{full}{words}\n</질문>", transport.calls[2]["messages"][1]["content"])
                 self.assertEqual(events[0][1]["understood_question"], full)
 
 
