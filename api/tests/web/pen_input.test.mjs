@@ -10,8 +10,8 @@ import { runInNewContext } from "node:vm";
 const read = path => readFileSync(new URL(`../../app/chat_web/${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const html = read("index.html");
 const script = read("assets/chat.js");
-const quick = read("assets/quick-actions.js");
-const sheets = { "chat.css": read("assets/chat.css"), "quick-actions.css": read("assets/quick-actions.css"), "campus-map.css": read("assets/campus-map.css"), "student.css": read("assets/student.css") };
+const picks = read("assets/question-picks.js");
+const sheets = { "chat.css": read("assets/chat.css"), "composer.css": read("assets/composer.css"), "campus-map.css": read("assets/campus-map.css"), "student.css": read("assets/student.css") };
 const textarea = '<textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기">';
 const penSentence = "펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요.";
 
@@ -31,7 +31,7 @@ function balanced(text, from, open = "(", close = ")") {
   throw new Error(`짝이 맞는 ${close}가 없다`);
 }
 
-test("입력 줄은 클립 버튼·질문 칸·답변 모드·보내기 넷이고, 질문 칸은 펜 글씨를 막는 속성이 없는 진짜 textarea다", () => {
+test("문서에 적힌 입력 줄은 사진 버튼·질문 칸·답변 모드·보내기 넷이고, 질문 칸은 펜 글씨를 막는 속성이 없는 진짜 textarea다", () => {
   const row = /<div class="composer-row">([\s\S]*?)<\/div>\s*<input type="file"/.exec(html)?.[1] ?? "";
   // 줄의 바로 아래 요소 차례. 펜 버튼(#handwriting-button)은 2026-12-22에 필기 패드와 함께 없앴다.
   const ids = [...row.replace(/<svg\b[\s\S]*?<\/svg>/g, "").replace(/<span\b[\s\S]*?<\/span>/g, "").matchAll(/<(button|textarea)\b[^>]*\bid="([^"]+)"/g)]
@@ -61,9 +61,9 @@ test("chat.js는 질문 칸에 입력·Enter 처리기만 달고, 질문 칸을 
 });
 
 test("문서·창 단위의 포인터 처리기는 펜 누름의 기본 동작을 막지 않아 질문 칸 위의 펜 글씨가 그대로 간다", () => {
-  // 바깥 누르기로 서랍·대화 메뉴·답변 모드 메뉴·+ 메뉴·프로필의 둥근 메뉴를 닫는 처리기와 배경 물결 처리기가 있다. 모두 닫기만 하고 막지 않는다.
+  // 바깥 누르기로 서랍·대화 메뉴·답변 모드 메뉴·질문 추천 목록·프로필의 둥근 메뉴를 닫는 처리기와 배경 물결 처리기가 있다. 모두 닫기만 하고 막지 않는다.
   const found = [];
-  for (const [name, source] of [["chat.js", script], ["quick-actions.js", quick], ["student-ring.js", read("assets/student-ring.js")]]) {
+  for (const [name, source] of [["chat.js", script], ["question-picks.js", picks], ["student-ring.js", read("assets/student-ring.js")]]) {
     for (const match of source.matchAll(/\b(document|window|doc)\.addEventListener\??\.?\(\s*"(pointer\w*)"/g)) {
       const call = balanced(source, match.index + match[0].indexOf("("));
       // 이름만 넘긴 처리기(drawerPointerMoved, pointer)는 그 정의의 본문을 본다.
@@ -85,7 +85,7 @@ test("문서·창 단위의 포인터 처리기는 펜 누름의 기본 동작�
     "chat.js document pointerdown",
     "chat.js window pointermove pointer",
     "chat.js window pointerdown pointer",
-    "quick-actions.js doc pointerdown",
+    "question-picks.js doc pointerdown",
     "student-ring.js doc pointerdown",
   ]);
 });
@@ -117,15 +117,15 @@ test("CSS는 질문 칸과 그 조상에 touch-action·선택 막기·누름 통
   for (const [name, css] of Object.entries(sheets)) assert.doesNotMatch(css, /handwriting/, name);
 });
 
-// quick-actions.js를 돌리는 작은 가짜 화면. 입력 줄(클립 버튼·질문 칸·답변 모드·보내기)과 첫 화면 카드 셋만 둔다.
+// question-picks.js를 돌리는 작은 가짜 화면. 입력 줄(사진 버튼·질문 칸·답변 모드·보내기)만 두고, 서버는 가상 질문 둘을 준다.
 // 신호는 문서의 캡처 처리기가 먼저 받고, 누른 곳에서 위로 올라간다.
-function plusMenu() {
+async function picksRow() {
   const documentListeners = [];
   let focused = null;
   class El {
     constructor(tag) {
       Object.assign(this, { tag, children: [], attributes: new Map(), listeners: new Map(), dataset: {}, className: "", id: "", type: "",
-        tabIndex: 0, hidden: false, disabled: false, parent: null, textContent: "", isConnected: true, clicks: 0 });
+        tabIndex: 0, hidden: false, disabled: false, parent: null, textContent: "" });
       this.styleProps = new Map();
       this.style = { setProperty: (name, value) => this.styleProps.set(name, String(value)) };
     }
@@ -133,16 +133,16 @@ function plusMenu() {
     take(node) { if (node.parent) node.parent.children = node.parent.children.filter(child => child !== node); node.parent = this; }
     append(...nodes) { for (const node of nodes) { this.take(node); this.children.push(node); } }
     insertBefore(node, reference) { this.take(node); const at = this.children.indexOf(reference); this.children.splice(at < 0 ? this.children.length : at, 0, node); }
+    replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
     setAttribute(name, value) { this.attributes.set(name, String(value)); }
     getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
-    removeAttribute(name) { this.attributes.delete(name); }
     addEventListener(type, listener) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]); }
     contains(node) { for (let current = node; current; current = current.parent) if (current === this) return true; return false; }
     focus() { if (!this.disabled && !this.hidden) focused = this; }
-    click() { if (this.disabled) return; this.clicks++; send(this, "click"); }
+    click() { if (!this.disabled) fire(this, "click"); }
     getBoundingClientRect() { return { left: 300, top: 700, width: 44, height: 44, right: 344, bottom: 744 }; }
   }
-  function send(target, type, values = {}) {
+  function fire(target, type, values = {}) {
     const event = { type, target, defaultPrevented: false, stopped: false,
       preventDefault() { event.defaultPrevented = true; }, stopPropagation() { event.stopped = true; }, ...values };
     for (const each of documentListeners) if (each.type === type && each.capture && !event.stopped) each.listener(event);
@@ -150,67 +150,60 @@ function plusMenu() {
     return event;
   }
   const make = (tag, id = "") => Object.assign(new El(tag), { id });
-  const body = make("body"), root = make("html"), screen = make("div", "main-screen"), composer = make("form", "composer");
-  const row = make("div");
+  const body = make("body"), screen = make("div", "main-screen"), composer = make("form", "composer"), row = make("div"), question = Object.assign(make("textarea", "question"), { value: "" });
   row.className = "composer-row";
-  const photo = make("button", "photo-attach"), question = make("textarea", "question");
-  row.append(photo, question, make("button", "ai-mode-button"), make("button", "send"));
+  row.append(make("button", "photo-attach"), question, make("button", "ai-mode-button"), make("button", "send"));
   composer.append(row);
-  const cards = ["graduation", "biskit", "calendar"].map(feature => Object.assign(make("button"), { dataset: { feature } }));
-  screen.append(composer, ...cards);
+  screen.append(composer);
   body.append(screen);
   body.setAttribute("data-view", "home");
-  const nodes = { ".composer-row": row, "#photo-attach": photo, "#main-screen": screen, "#composer": composer,
-    ...Object.fromEntries(cards.map(card => [`[data-feature="${card.dataset.feature}"]`, card])) };
   const document = {
-    body, documentElement: root,
+    body,
     get activeElement() { return focused; },
-    querySelector: selector => nodes[selector] ?? null,
+    querySelector: selector => ({ ".composer-row": row, "#main-screen": screen })[selector] ?? null,
     createElement: tag => new El(tag),
     createElementNS: (ns, tag) => new El(tag),
     addEventListener: (type, listener, capture) => documentListeners.push({ type, listener, capture: capture === true }),
   };
-  const window = { innerWidth: 1280, innerHeight: 800, location: { hash: "" }, requestAnimationFrame: () => 0, addEventListener() {} };
   class Watcher { observe() {} }
-  runInNewContext(quick, { document, window, MutationObserver: Watcher, Date, setTimeout, clearTimeout }, { filename: "quick-actions.js" });
-  const toggle = row.children[0];
-  const menu = body.children.find(node => node.id === "quick-menu");
-  return { body, row, photo, question, toggle, menu, send, get focused() { return focused; } };
+  runInNewContext(picks, {
+    document, window: { innerWidth: 1280, innerHeight: 800, addEventListener() {} }, MutationObserver: Watcher, AbortSignal: { timeout: () => undefined },
+    input: question, send: row.children.at(-1), uiLang: "ko", selectedStudent: { id: "demo-d08" }, requestedChatView: false, activeConversation: null,
+    t: text => text, withLang: path => path, updateSend() {}, openStudents() {}, onStudentChange() {}, onLangChange() {},
+    fetch: async () => ({ ok: true, json: async () => ({ picks: [{ id: "a", question: "가상 질문 하나", reason: "가상 까닭" }, { id: "b", question: "가상 질문 둘", reason: null }] }) }),
+  }, { filename: "question-picks.js" });
+  for (let turn = 0; turn < 12; turn++) await Promise.resolve();
+  const button = row.children[0];
+  return { body, row, question, button, menu: body.children.find(node => node.id === "question-picks"), fire, get focused() { return focused; } };
 }
 
-test("+ 메뉴는 질문 칸 밖(body 아래)에 있고, 닫히면 숨어 질문 칸 위에 아무것도 남기지 않으며, 열린 채 펜을 대도 누름을 막지 않는다", () => {
-  const page = plusMenu();
-  // + 버튼은 줄 맨 앞에 들어가고 질문 칸은 줄의 바로 아래 자식으로 남는다. 메뉴는 body 바로 아래의 화면 고정 층이다.
-  assert.deepEqual(page.row.children.map(node => node.id || node.className), ["attach-button quick-toggle", "photo-attach", "question", "ai-mode-button", "send"]);
+test("질문 추천 목록은 질문 칸 밖(body 아래)에 있고, 닫히면 숨어 질문 칸 위에 아무것도 남기지 않으며, 열린 채 펜을 대도 누름을 막지 않는다", async () => {
+  const page = await picksRow();
+  // 버튼은 줄 맨 앞에 들어가고 질문 칸은 줄의 바로 아래 자식으로 남는다. 목록은 body 바로 아래의 화면 고정 층이다.
+  assert.deepEqual(page.row.children.map(node => node.id), ["question-picks-button", "photo-attach", "question", "ai-mode-button", "send"]);
   assert.equal(page.menu.parent, page.body);
   assert.equal(page.menu.contains(page.question) || page.row.contains(page.menu), false);
   assert.equal(page.menu.hidden, true);
-  // 메뉴 항목은 사진 첨부와 학사 기능 셋이다. 손글씨 항목은 없다.
-  assert.deepEqual(page.menu.children.map(node => node.dataset.quickAction ?? node.getAttribute("role")), ["photo", "separator", "graduation", "biskit", "calendar"]);
   for (let round = 0; round < 2; round++) {
-    page.toggle.click();
-    assert.equal(page.menu.hidden, false);
-    // 열린 채 질문 칸에 펜을 댄다. 메뉴만 닫히고, 누름은 막지도 멈추지도 않아 브라우저가 질문 칸에 초점과 펜 글씨를 넘긴다.
-    const pen = page.send(page.question, "pointerdown", { pointerType: "pen", pointerId: 2, pressure: 0.4 });
-    assert.deepEqual([pen.defaultPrevented, pen.stopped], [false, false]);
-    assert.equal(page.menu.hidden, true);
-    assert.equal(page.toggle.getAttribute("aria-expanded"), "false");
-    // 닫힌 메뉴에서는 펜 누름이 아무것도 바꾸지 않는다.
-    const again = page.send(page.question, "pointerdown", { pointerType: "pen", pointerId: 2 });
+    page.button.click();
+    assert.deepEqual([page.menu.hidden, page.menu.children.map(node => node.dataset.pick)], [false, ["a", "b"]]);
+    // 열린 채 질문 칸에 펜을 댄다. 목록만 닫히고, 누름은 막지도 멈추지도 않아 브라우저가 질문 칸에 초점과 펜 글씨를 넘긴다.
+    const pen = page.fire(page.question, "pointerdown", { pointerType: "pen", pointerId: 2, pressure: 0.4 });
+    assert.deepEqual([pen.defaultPrevented, pen.stopped, page.menu.hidden, page.button.getAttribute("aria-expanded")], [false, false, true, "false"]);
+    // 닫힌 목록에서는 펜 누름이 아무것도 바꾸지 않는다.
+    const again = page.fire(page.question, "pointerdown", { pointerType: "pen", pointerId: 2 });
     assert.deepEqual([again.defaultPrevented, again.stopped, page.menu.hidden], [false, false, true]);
   }
-  // Esc·+ 버튼으로 닫아도 같다. 닫힌 메뉴는 hidden이다.
-  page.toggle.click();
-  page.toggle.click();
-  assert.equal(page.menu.hidden, true);
-  // 여닫는 동안 질문 칸에는 속성·처리기·스타일이 하나도 붙지 않았다.
+  // 질문을 골라 적은 뒤에도 칸은 그대로다. 바뀌는 것은 적힌 글뿐이고 속성·처리기·스타일은 하나도 붙지 않는다.
+  page.button.click();
+  page.menu.children[0].click();
+  assert.deepEqual([page.question.value, page.menu.hidden, page.focused], ["가상 질문 하나", true, page.question]);
   assert.deepEqual([page.question.attributes.size, page.question.listeners.size, page.question.styleProps.size, page.question.children.length,
     page.question.hidden, page.question.disabled], [0, 0, 0, 0, false, false]);
-  // + 메뉴의 CSS는 닫힌 메뉴를 hidden으로 지우고, 클립 버튼만 줄에서 감춘다.
-  const quickRules = rulesOf(sheets["quick-actions.css"]);
-  assert.deepEqual(quickRules.filter(([selector]) => selector === ".quick-menu[hidden]").map(([, body]) => body.trim()), ["display: none;"]);
-  const hiding = quickRules.filter(([selector, body]) => selector.includes("composer-row") && /display:\s*none/.test(body)).map(([selector]) => selector);
-  assert.deepEqual(hiding, [".composer-row[data-quick-actions] > #photo-attach"]);
+  // 닫힌 목록은 hidden으로 지워지고, 줄에서 무엇을 감추는 규칙은 없다.
+  const rules = rulesOf(sheets["composer.css"]);
+  assert.deepEqual(rules.filter(([selector]) => selector === ".question-picks[hidden]").map(([, body]) => body.trim()), ["display: none;"]);
+  assert.deepEqual(rules.filter(([selector, body]) => selector.includes("composer-row") && /display:\s*none/.test(body)), []);
 });
 
 test("사용법 안내의 질문 입력 단계가 펜 글씨를 알리고, 영어·중국어 사전에도 그 설명이 있다", () => {

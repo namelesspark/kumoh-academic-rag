@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const read = name => readFileSync(new URL(`../../app/chat_web/assets/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const files = { chat: read("chat.css"), map: read("campus-map.css"), quick: read("quick-actions.css"), student: read("student.css") };
+const files = { chat: read("chat.css"), map: read("campus-map.css"), composer: read("composer.css"), student: read("student.css") };
 
 // 규칙마다 감싼 @media·@supports·@keyframes 머리말을 context로 기억한다.
 function parse(text, context = []) {
@@ -152,10 +152,9 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
   const sorted = list => list.map(item => item.join(" | ")).sort();
   assert.deepEqual(sorted(round), sorted(kept));
   assert.ok(squared > 90, String(squared));
-  // + 메뉴(quick-actions.css)에는 둥근 곳이 없다. 예전의 둥근 고리 항목(.quick-item)은 사라졌고, 메뉴와 그 항목은 --corner다.
-  assert.deepEqual(round.filter(([file]) => file === "quick"), []);
-  assert.equal(all.some(rule => /\.quick-(item|ring)\b/.test(rule.selector)), false);
-  for (const selector of [".quick-menu", ".quick-menu-item"]) assert.equal(top(selector, "border-radius", rules.quick), "var(--corner)", selector);
+  // 입력 줄(composer.css)에는 둥근 곳이 없다. 질문 추천 버튼과 목록, 그 항목은 --corner다.
+  assert.deepEqual(round.filter(([file]) => file === "composer"), []);
+  for (const selector of [".picks-button", ".question-picks", ".question-pick"]) assert.equal(top(selector, "border-radius", rules.composer), "var(--corner)", selector);
   // clip-path의 inset(... round ...)도 같은 값을 쓴다(대화 목록 서랍).
   const rounds = all.flatMap(rule => rule.declarations).filter(([name, value]) => name === "clip-path" && value.includes(" round "))
     .map(([, value]) => / round ([^)]+(?:\)[^)]*)*)\)$/.exec(value)[1]);

@@ -331,9 +331,9 @@ test("네 기능 카드는 패널과 화면 전환 없이 그 기능을 한 번�
   const photo = loadPage({ transition: queue.start });
   photo.cards[PHOTO].click();
   assertState(photo, null);
-  // 숨긴 파일 입력은 초점을 받지 못한다. 초점은 입력창 왼쪽의 클립 버튼에 둔다.
+  // 숨긴 파일 입력은 초점을 받지 못한다. 초점은 입력창 왼쪽의 사진 버튼에 둔다.
   assert.equal(photo.focus(), photo.get("#photo-attach"));
-  // 파일 창은 한 번만 연다. 클립 버튼을 대신 눌러 여는 방식이 아니라 파일 입력을 바로 부른다.
+  // 파일 창은 한 번만 연다. 사진 버튼을 대신 눌러 여는 방식이 아니라 파일 입력을 바로 부른다.
   assert.equal(photo.get("#photo-file").clicks, 1);
   assert.equal(photo.get("#photo-attach").clicks, 0);
 
@@ -658,7 +658,7 @@ test("패널을 여는 전환 중에 기능 카드를 눌러도 기능은 바로
   queue.pending[0].finish();
   await setImmediate();
   assertState(page, null);
-  // 숨긴 파일 입력은 초점을 받지 못한다. 초점은 입력창 왼쪽의 클립 버튼에 남는다.
+  // 숨긴 파일 입력은 초점을 받지 못한다. 초점은 입력창 왼쪽의 사진 버튼에 남는다.
   assert.equal(page.focus(), page.get("#photo-attach"));
   assert.equal(queue.pending.length, 1);
   assert.equal(page.requests.length, 1);
@@ -702,7 +702,7 @@ test("패널 안 Escape만 닫으며 다른 키와 숨은 패널의 Escape는 �
 });
 
 test("열린 패널은 기능 카드를 누르면 전환 없이 닫히고 초점은 그 기능이 정한 곳으로 간다", async () => {
-  // 패널이 열려 카드 목록이 숨은 동안에는 + 메뉴(quick-actions.js)가 같은 카드를 대신 누른다.
+  // 패널이 열리면 카드 목록이 숨는다. 다른 스크립트가 숨은 카드를 대신 눌러도 어긋나지 않는지 본다.
   for (const opened of panelCards) {
     for (const [index, target] of [[GRADUATION, null], [BISKIT, null], [PHOTO, "#photo-attach"], [ASK, "#question"]]) {
       const queue = transitions();
@@ -738,7 +738,7 @@ const submitQuestion = (page, question = "가상 규정 질문") => {
   page.get("#composer").listeners.get("submit")({ preventDefault() {} });
 };
 
-test("클립 버튼은 파일 창을 한 번 열고, 요청 중에는 파일 입력과 함께 잠겨 열지 않는다", async () => {
+test("사진 버튼은 파일 창을 한 번 열고, 요청 중에는 파일 입력과 함께 잠겨 열지 않는다", async () => {
   const page = loadPage();
   const attach = page.get("#photo-attach");
   const file = page.get("#photo-file");

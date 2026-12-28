@@ -11,8 +11,8 @@
   <script src="/chat-assets/student-record.js" defer></script>
   <script src="/chat-assets/lang-hi.js" defer></script>
   <script src="/chat-assets/chat.js" defer></script>
-  <link rel="stylesheet" href="/chat-assets/quick-actions.css">
-  <script src="/chat-assets/quick-actions.js" defer></script>
+  <link rel="stylesheet" href="/chat-assets/composer.css">
+  <script src="/chat-assets/question-picks.js" defer></script>
   <link rel="stylesheet" href="/chat-assets/student.css">
   <script src="/chat-assets/student-panel.js" defer></script>
   <script src="/chat-assets/student-ring.js" defer></script>
@@ -191,12 +191,13 @@
       <div class="chat-bar" id="chat-bar" hidden><button type="button" class="screen-back" id="chat-back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5.5M11 6l-6 6 6 6"/></svg>뒤로</button></div>
       <form id="composer" class="composer">
         <label for="question" class="sr-only">질문</label>
-        <!-- 언어·테마 버튼은 메인 머리글에 있다(#main-display-settings). 밝은 상자(.composer-row)에는 클립 버튼·입력창·답변 모드·보내기를 둔다. 파일 입력은 숨기고 클립 버튼이 대신 연다.
-             + 메뉴(quick-actions.js)가 켜지면 클립 버튼은 줄에서 숨고 메뉴가 대신 누른다. 요청 중 잠금은 chat.js가 클립 버튼과 파일 입력에 함께 건다.
+        <!-- 언어·테마 버튼은 메인 머리글에 있다(#main-display-settings). 밝은 상자(.composer-row)에는 사진 버튼·입력창·답변 모드·보내기를 둔다. 파일 입력은 숨기고 사진 버튼이 대신 연다.
+             질문 추천 버튼은 question-picks.js가 줄 맨 앞에 넣는다. 요청 중 잠금은 chat.js가 사진 버튼과 파일 입력에 함께 건다.
+             좁은 화면에서는 질문 칸이 윗줄을 혼자 쓰고 버튼들이 아랫줄에 선다(composer.css).
              질문 칸은 진짜 textarea 그대로 두고 덮개·포인터 처리기·touch-action을 붙이지 않는다. 태블릿에서 펜으로 이 칸에 쓰면
              운영체제(iPad Scribble, 안드로이드·갤럭시의 펜 입력)가 글자로 바꿔 넣는다. 따로 만든 필기 패드는 2026-12-22에 없앴다. -->
         <div class="composer-row">
-          <button type="button" class="attach-button" id="photo-attach" aria-label="사진 첨부" aria-describedby="photo-hint"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16.5 6.5v10a4.5 4.5 0 0 1-9 0V6a3 3 0 0 1 6 0v9.5a1.5 1.5 0 0 1-3 0V7"/></svg></button>
+          <button type="button" class="attach-button" id="photo-attach" aria-label="사진 첨부" aria-describedby="photo-hint"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5ZM15.2 13a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0Z"/></svg></button>
           <textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기"></textarea>
           <button type="button" id="ai-mode-button" class="mode-pill" data-mode="fast" aria-haspopup="menu" aria-expanded="false" aria-label="답변 모드: 빠르게">
             <svg class="mode-icon" data-icon="fast" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></svg>
@@ -211,7 +212,7 @@
           <button type="button" class="attach-clear" id="photo-clear" hidden>첨부 제거</button>
           <p class="photo-note" id="photo-note" role="status"></p>
           <!-- 안내문은 화면에 보이지 않는다. 같은 글이 가이드 모드(#guide-tour)의 사진 단계에 나온다(저장소 소유자 결정, 2026-12-07·12-08).
-               숨어 있어도 클립 버튼과 파일 입력의 aria-describedby로는 계속 읽힌다. -->
+               숨어 있어도 사진 버튼과 파일 입력의 aria-describedby로는 계속 읽힌다. -->
           <p class="composer-hint" id="photo-hint" hidden>글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요.</p>
         </div>
       </form>

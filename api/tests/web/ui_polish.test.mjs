@@ -34,8 +34,8 @@ test("기능을 풀어 설명하던 글은 화면과 사전에 없다: 카드·�
     "궁금한 점을 적으면 근거 조문과 함께 답해요", "확인한 수강신청 일정을 날짜순으로 보여 줘요", "장소를 고르면 용도와 위치를 볼 수 있어요", "종료일이 지나지 않은 수강신청 일정을 날짜순으로 보여 줘요",
     // 패널 안에 있던 시작 버튼
     "졸업 체크 시작", "졸업 체크와 추천 보기", "사진 선택", "질문 입력하기",
-    // 질문 칸의 예전 안내 글, 캠퍼스 안내 끝에 덧붙이던 줄, 입력 줄 + 버튼의 예전 이름
-    "아이오에게 물어보세요", "사진만 보내도 돼요", "공식 페이지에서 다시 확인해 주세요", "빠른 실행",
+    // 질문 칸의 예전 안내 글, 캠퍼스 안내 끝에 덧붙이던 줄, 입력 줄에 있던 메뉴의 예전 이름들
+    "아이오에게 물어보세요", "사진만 보내도 돼요", "공식 페이지에서 다시 확인해 주세요", "빠른 실행", "첨부·바로가기",
   ]) {
     assert.equal(html.includes(gone), false, `index.html: ${gone}`);
     assert.equal(script.includes(gone), false, `chat.js: ${gone}`);
@@ -220,8 +220,8 @@ test("안쪽 스크롤 막대는 화살표 없는 얇은 막대이고, 표준 �
   assert.match(section, /\n  body ::-webkit-scrollbar-thumb \{ border: 3px solid transparent; border-radius: var\(--corner\); background: var\(--line\); background-clip: content-box; \}\n/);
   assert.match(section, /\n@supports \(-moz-appearance: none\) \{\n  body \* \{ scrollbar-width: thin; scrollbar-color: var\(--line\) transparent; \}\n\}\n/);
   // 표준 속성으로 막대 모양을 정한 곳이 따로 있으면 Chromium이 그 요소에서 화살표 막대를 다시 그린다. 막대를 아예 감추는 none만 다른 곳에 있다.
-  const mapStyles = read("../../app/chat_web/assets/campus-map.css"), ringStyles = read("../../app/chat_web/assets/quick-actions.css"), studentStyles = read("../../app/chat_web/assets/student.css");
-  for (const sheet of [styles.replace(section, ""), mapStyles.replace(/\/\*[\s\S]*?\*\//g, ""), ringStyles, studentStyles]) {
+  const mapStyles = read("../../app/chat_web/assets/campus-map.css"), rowStyles = read("../../app/chat_web/assets/composer.css"), studentStyles = read("../../app/chat_web/assets/student.css");
+  for (const sheet of [styles.replace(section, ""), mapStyles.replace(/\/\*[\s\S]*?\*\//g, ""), rowStyles, studentStyles]) {
     assert.doesNotMatch(sheet, /scrollbar-width\s*:(?!\s*none)|scrollbar-color\s*:/);
   }
   // 막대를 감춘 곳은 더 구체적인 규칙이라 그대로 감춰진다.

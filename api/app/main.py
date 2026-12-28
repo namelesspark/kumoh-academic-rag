@@ -47,7 +47,8 @@ VALIDATION_ERROR_MESSAGE = "요청 형식이 올바르지 않습니다."
 CHAT_WEB_DIR = Path(__file__).with_name("chat_web")
 CHAT_WEB_MEDIA_TYPES = {
     "chat.css": "text/css", "chat.js": "text/javascript",
-    "quick-actions.css": "text/css", "quick-actions.js": "text/javascript",
+    # 입력 줄의 모양(composer.css)과 질문 추천 버튼(question-picks.js). 스크립트가 없으면 추천 버튼만 빠지고 질문은 그대로 할 수 있다.
+    "composer.css": "text/css", "question-picks.js": "text/javascript",
     # 답변의 Markdown·수식과 규정 조문의 항·호를 그리는 묶음. 없으면 화면은 글자를 그대로 보인다.
     "rich-text.js": "text/javascript",
     # 답 아래에 관련 공지를 보여 주는 묶음. 없으면 화면은 공지 없이 답만 보인다.
@@ -230,9 +231,9 @@ def fingerprint_chat_assets(html: str, css: bytes, script: bytes) -> str:
     return html
 
 
-def fingerprint_quick_actions(html: str) -> str:
-    """빠른 실행 링 파일이 준비되면 주소에 내용 지문을 붙임."""
-    return fingerprint_optional_assets(html, ("quick-actions.css", "quick-actions.js"))
+def fingerprint_composer(html: str) -> str:
+    """입력 줄의 스타일과 질문 추천 스크립트가 준비되면 주소에 내용 지문을 붙임."""
+    return fingerprint_optional_assets(html, ("composer.css", "question-picks.js"))
 
 
 def fingerprint_campus_map(html: str) -> str:
@@ -293,7 +294,7 @@ def create_app(
         (CHAT_WEB_DIR / "assets/chat.css").read_bytes(),
         (CHAT_WEB_DIR / "assets/chat.js").read_bytes(),
     )
-    chat_html = fingerprint_quick_actions(chat_html)
+    chat_html = fingerprint_composer(chat_html)
     chat_html = fingerprint_campus_map(chat_html)
     chat_html = fingerprint_optional_assets(chat_html, PAGE_EXTRA_ASSETS)
     chat_html = fingerprint_prepared_images(chat_html, read_prepared_images())

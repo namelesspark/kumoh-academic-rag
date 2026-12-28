@@ -756,6 +756,44 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 ---
 
+## GET /question-picks
+
+지금 물어볼 만한 질문을 급한 것부터 돌려준다(질문 추천, 저장소 소유자 요청 2026-12-28). 웹 화면의 입력 줄에 있는 「질문 추천」 버튼이 쓴다.
+요청 본문은 받지 않는다. 전체 주소는 `/api/v1/question-picks?student_id=demo-d08`처럼 쓰고, [화면 언어](#화면-언어-lang) `lang`도 받는다.
+
+병원 접수처가 접수지를 보고 「이것부터 여쭤 보세요」 하고 일러 주는 일과 같다. 답은 하지 않는다.
+고르는 것은 언어 모델이 아니라 서버의 규칙이다. 학생의 [학적 기록](#get-student-record)을 읽지만 기록을 서버 밖으로 보내지 않는다.
+
+| 요청 | 응답 |
+|---|---|
+| `student_id`가 목록에 있는 값 | `200`과 그 학생의 기록에 맞는 질문 3~7개 |
+| `student_id` 생략 | `200`과 누구에게나 맞는 규정 질문 3개. 로그인하지 않은 사람에게 보인다 |
+| 목록에 없는 값 (빈 값 포함) | `404`와 `{"detail": "가상 학생을 찾을 수 없습니다."}` |
+
+```json
+{
+  "picks": [
+    { "id": "warning", "question": "학사경고 받았는데 어떻게 해야 해?", "reason": "학사경고 2회 연속", "source": "record" },
+    { "id": "retake", "question": "내가 재수강해야 하는 과목 있어?", "reason": "F로 남은 필수 과목 2개", "source": "record" }
+  ]
+}
+```
+
+| 필드 | 설명 |
+|---|---|
+| `picks[].id` | 질문의 고정 이름. 언어가 바뀌어도 같다. 내 기록 질문은 `warning`, `retake`, `gpa`, `required`, `credits`, `next_term`, `mileage`, `graduation`, `grades`이고, 규정 질문은 `tuition`, `thesis`, `double_major`, `requirements`, `term_credits`다 |
+| `picks[].question` | 질문 칸에 그대로 적을 글. [POST /chat](#post-chat)에 이 글을 그대로 보내면 답이 나온다. 학생의 숫자는 넣지 않는다 |
+| `picks[].reason` | 고른 까닭. 학생의 숫자가 들어 있으므로 화면은 보이기만 하고 보내거나 저장하지 않는다. 로그인하지 않았으면 `null` |
+| `picks[].source` | `record`는 내 기록으로 답하는 질문, `rule`은 규정에서 찾는 질문 |
+
+- 수강신청 날짜는 시작하기 60일 전부터 끝나는 날까지만 까닭에 적는다. 그 밖의 때에는 졸업까지 남은 학기를 적는다.
+- 외국어로 물은 규정 질문은 AI가 검색할 말을 정하므로, AI가 꺼져 있으면 답이 나오지 않는다. 내 기록 질문은 AI가 꺼져 있어도 답이 나온다.
+
+`200`과 `404`에 `Cache-Control: no-store`를 붙이고, 쿠키는 내려보내지 않는다.
+`lang`이 `ko`·`en`·`zh`·`hi` 밖이면 `400`과 아래 [에러](#에러) 구역의 고정 문구를 돌려준다. 데이터를 보내는 요청(POST)은 `405`다.
+
+---
+
 ## GET /activity-kinds
 
 비교과 활동의 갈래 일곱 개와, 갈래마다 볼 곳을 돌려준다(저장소 소유자 요청 2026-12-27). 로그인과 요청 본문이 필요 없다. [화면 언어](#화면-언어-lang) `lang`을 받는다.
@@ -927,6 +965,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 | `POST /demo-login` | 돌려주는 `student`의 `label`, `scenario`. 주소에 붙인 `lang`만 읽는다 |
 | `GET /graduation-demo` | `profile`의 글, 행의 `label`·`current`·`required`·`shortfall`·`reason`, 근거의 `applied_rule`·`source_title`, 과목별 진단의 과목 이름·학기·묶음·요건 이름. 단위는 credits/学分/क्रेडिट, courses/门课/कोर्स, pts/分/अंक로 적는다 |
 | `GET /student-record` | `profile`의 글, `headline`·`how`·`reason`·`steps` 같은 문장, `label`·`kind_label`·`unit`과 `_text`로 끝나는 글, 과목 이름, 학기, 근거의 `applied_rule`·`source_title` |
+| `GET /question-picks` | `question`과 `reason` |
 | `GET /activity-kinds` | 갈래의 `label`, 부서 `office`의 `label`, 공지가 실린 게시판 이름 `board` |
 | `GET /academic-calendar/{year}/{term}` | `audience`, 출처 `title` |
 | `GET /campus-guide` | 장소의 `name`·`purpose`·`location`·`hours` 같은 글, 출처 `title` |

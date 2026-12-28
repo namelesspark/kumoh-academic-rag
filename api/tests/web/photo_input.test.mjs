@@ -295,7 +295,7 @@ test("입력창 안에 사진 첨부 칸이 있고, 별도의 현수막 칸과 �
   assert.match(composer, /<input type="file" id="photo-file" accept="image\/jpeg,image\/png"/);
   assert.match(composer, /<button type="button"[^>]*id="photo-clear" hidden>/);
   assert.match(composer, /<p[^>]*id="photo-note" role="status">/);
-  // 입력 줄에는 클립 버튼, 입력창, 답변 모드, 보내기 순서로 놓인다. 펜 버튼(#134)은 2026-12-22에 필기 패드와 함께 없앴다.
+  // 문서의 입력 줄에는 사진 버튼, 입력창, 답변 모드, 보내기 순서로 놓인다. 펜 버튼(#134)은 2026-12-22에 필기 패드와 함께 없앴다.
   assert.match(
     composer,
     /<div class="composer-row">\s*<button type="button" class="attach-button" id="photo-attach" aria-label="사진 첨부" aria-describedby="photo-hint"><svg\b[\s\S]*?<\/svg><\/button>\s*<textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기"><\/textarea>\s*<button type="button" id="ai-mode-button"[^>]*>[\s\S]*?<\/button>\s*<button type="submit" class="primary" id="send" disabled>보내기<\/button>\s*<\/div>/,
@@ -310,7 +310,7 @@ test("입력창 안에 사진 첨부 칸이 있고, 별도의 현수막 칸과 �
     [...meta.matchAll(/<(?:button|p)\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]),
     ["photo-clear", "photo-note", "photo-hint"],
   );
-  // 문단만 센다. 글자 그대로 "<p"를 세면 클립 아이콘의 <path>까지 잡힌다.
+  // 문단만 센다. 글자 그대로 "<p"를 세면 사진 아이콘의 <path>까지 잡힌다.
   const paragraphs = markup => [...markup.matchAll(/<p\b/g)].length;
   assert.equal(paragraphs(meta), 2);
   // 안내문은 화면에 늘 숨어 있다. 같은 글이 가이드 모드(사용법 안내)의 사진 단계에 나온다(저장소 소유자 결정, 2026-12-07·12-08).

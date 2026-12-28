@@ -1,5 +1,5 @@
 // 오래된 브라우저(iOS 15, 몇 해 갱신하지 않은 크롬·엣지·파이어폭스)에 없는 두 가지를 채운다. 없으면 로그인 화면에서 멈추거나 질문을 보내지 못한다.
-// 뒤에 실행되는 다른 스크립트(quick-actions.js, campus-map.js)도 함께 쓴다.
+// 뒤에 실행되는 다른 스크립트(question-picks.js, campus-map.js)도 함께 쓴다.
 Object.hasOwn ??= (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 if (typeof AbortSignal === "function") AbortSignal.timeout ??= ms => { const end = new AbortController(); setTimeout(() => end.abort(), ms); return end.signal; };
 
@@ -43,12 +43,16 @@ const uiText = {
     "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "Press this button to open this guide again any time.",
     "공지를 올린 부서가 있는 건물에 말풍선이 떠요. 말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고, 학생회관과 생활관에서는 식단도 볼 수 있어요. 새 공지일수록 말풍선이 밝게 빛나요. 공지 옆의 별을 누르면 즐겨찾기에 담겨요.": "A bubble stands on each building whose offices have posted notices. Press a bubble to open that building's notices and place guide. The Student Union and Dormitory also show cafeteria menus. The newer the notice, the brighter its bubble glows. Press the star next to a notice to add it to your favorites.",
     "지도 움직이기": "Move the map",
-    "지도를 옆으로 끌면 돌아가요. +, − 버튼을 누르거나 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요.": "Drag the map sideways to turn it. Press + or −, or pinch with two fingers, to zoom. Press the bottom button to go back to the first view.",
+    "지도를 옆으로 끌면 돌아가요. 지도 위에서 휠을 굴리거나, +, − 버튼을 누르거나, 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요.": "Drag the map sideways to turn it. Turn the wheel over the map, press + or −, or pinch with two fingers to zoom. Press the bottom button to go back to the first view.",
     "첫 화면으로 돌아가요. 기능 카드와 공지 지도는 첫 화면에 있어요.": "Go back to the first screen. The feature cards and the notice map are there.",
     "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요.": "Drag Techmo to move it wherever you like. Press it without dragging to open a new chat.",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "Open campus sites such as the university homepage, the portal and BISKIT in a new window.",
-    "첨부·바로가기": "Attach and shortcuts",
-    "+ 버튼을 누르면 사진 첨부, 졸업 요건 진단, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "Press + to attach a photo or open the graduation check, extracurricular picks and the academic calendar.",
+    "질문 추천": "Suggestions",
+    "로그인하고 내 기록으로 추천받기": "Log in for questions from my record",
+    "질문을 고르고 있어요…": "Picking questions…",
+    "추천 질문을 가져오지 못했어요": "Could not load suggested questions",
+    "쓰던 질문": "Your draft",
+    "무엇을 물어볼지 모르겠으면 눌러 보세요. 로그인하면 내 학적 기록을 보고 지금 필요한 질문을 골라 줘요. 하나를 고르면 질문 칸에 적히고, 보내기를 누르기 전까지는 보내지 않아요.": "Not sure what to ask? Press this. When you are logged in, it looks at your academic record and picks the questions you need now. Choose one and it is written in the box. Nothing is sent until you press Send.",
     "사용법 안내": "How-to guide",
     "그만 보기": "Skip",
     "이전": "Back",
@@ -447,12 +451,16 @@ const uiText = {
     "이 버튼을 누르면 언제든 이 안내를 다시 볼 수 있어요.": "随时按这个按钮即可再次查看本指南。",
     "공지를 올린 부서가 있는 건물에 말풍선이 떠요. 말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고, 학생회관과 생활관에서는 식단도 볼 수 있어요. 새 공지일수록 말풍선이 밝게 빛나요. 공지 옆의 별을 누르면 즐겨찾기에 담겨요.": "发布公告的部门所在的楼上会出现气泡。点气泡可以打开这栋楼的公告和地点指南，学生会馆和学生宿舍还能看到食堂菜单。公告越新，气泡越亮。点公告旁边的星星即可收藏。",
     "지도 움직이기": "移动地图",
-    "지도를 옆으로 끌면 돌아가요. +, − 버튼을 누르거나 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요.": "向左右拖动地图可以旋转。按 +、− 按钮或用两指张合可以缩放。按最下面的按钮可以回到最初的视角。",
+    "지도를 옆으로 끌면 돌아가요. 지도 위에서 휠을 굴리거나, +, − 버튼을 누르거나, 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요.": "向左右拖动地图可以旋转。在地图上滚动滚轮、按 +、− 按钮或用两指张合可以缩放。按最下面的按钮可以回到最初的视角。",
     "첫 화면으로 돌아가요. 기능 카드와 공지 지도는 첫 화면에 있어요.": "返回首页。功能卡片和公告地图都在首页。",
     "테크모를 끌면 원하는 자리로 옮길 수 있어요. 끌지 않고 누르면 새 대화가 열려요.": "拖动 Techmo 可以把它移到你喜欢的位置。不拖动直接点按，会打开新对话。",
     "학교 홈페이지, 포털, BISKIT 같은 교내 사이트를 새 창으로 열어요.": "在新窗口打开学校主页、门户、BISKIT 等校内网站。",
-    "첨부·바로가기": "附件与快捷方式",
-    "+ 버튼을 누르면 사진 첨부, 졸업 요건 진단, 비교과 추천, 학사 일정을 바로 열 수 있어요.": "点击 + 按钮，可附加照片，或直接打开毕业检查、非学科活动推荐和学年日程。",
+    "질문 추천": "推荐问题",
+    "로그인하고 내 기록으로 추천받기": "登录后按我的记录推荐",
+    "질문을 고르고 있어요…": "正在挑选问题…",
+    "추천 질문을 가져오지 못했어요": "未能获取推荐问题",
+    "쓰던 질문": "刚才写的内容",
+    "무엇을 물어볼지 모르겠으면 눌러 보세요. 로그인하면 내 학적 기록을 보고 지금 필요한 질문을 골라 줘요. 하나를 고르면 질문 칸에 적히고, 보내기를 누르기 전까지는 보내지 않아요.": "不知道问什么时，请点这里。登录后会根据你的学籍记录挑选现在需要的问题。选中后会写入输入框，在你点击发送之前不会发送。",
     "사용법 안내": "使用指南",
     "그만 보기": "跳过",
     "이전": "上一步",
@@ -1057,7 +1065,7 @@ const featureCards = [...(document.querySelectorAll?.("[data-feature]") ?? [])];
 const featurePanels = [...(document.querySelectorAll?.("[data-panel]") ?? [])];
 const featureList = document.querySelector("#feature-cards");
 const photoFile = document.querySelector("#photo-file");
-// 파일 입력은 화면에서 숨긴다. 입력창 왼쪽의 클립 버튼이 대신 파일 창을 열고 초점도 받는다.
+// 파일 입력은 화면에서 숨긴다. 입력 줄의 사진 버튼이 대신 파일 창을 열고 초점도 받는다.
 const photoAttach = document.querySelector("#photo-attach");
 const photoClear = document.querySelector("#photo-clear");
 const photoNote = document.querySelector("#photo-note");
@@ -2464,7 +2472,7 @@ function setBusy(pending, message = "서버에 질문을 보내는 중…") {
   busy = pending;
   say(statusLine, pending ? message : "");
   reset.disabled = pending;
-  // 바로 기능을 부르는 카드는 요청 중에 잠근다. + 메뉴(quick-actions.js)도 이 잠금을 보고 같은 항목을 잠근다.
+  // 바로 기능을 부르는 카드는 요청 중에 잠근다.
   for (const card of featureCards) if (Object.hasOwn(cardActions, card.dataset.feature)) card.disabled = pending;
   photoFile.disabled = pending;
   photoAttach.disabled = pending;
@@ -3529,7 +3537,7 @@ let aiMode = "fast";
 let chatRequestNumber = 0;
 let activeChoiceMenu = null;
 // indicator를 켜면 초점·마우스가 가리키는 항목 뒤로 선택 표시 한 장이 따라간다(#137). 옮길 때는 지금 자리와 목표를
-// 함께 덮도록 늘어났다가(stretch) 목표 자리에 안착한다(settle). 곡선과 시간은 quick-actions.css가 정한다.
+// 함께 덮도록 늘어났다가(stretch) 목표 자리에 안착한다(settle). 곡선과 시간은 composer.css가 정한다.
 function choiceIndicator(menu, items) {
   const indicator = element("span", "choice-menu-indicator");
   indicator.setAttribute("aria-hidden", "true");
@@ -3766,18 +3774,18 @@ function setupTheme() {
 // 물음표가 아니라 이런 따라가기 안내다). 사진·개인정보 안내문(#photo-hint)은 화면에 늘 숨어 있고 같은 글이 사진 단계에 나온다.
 // 단계마다 가리킬 요소를 차례로 찾아 지금 화면에 보이는 첫 요소를 쓴다. 보이는 요소가 없는 단계는 건너뛴다.
 // 그래서 첫 화면과 채팅 화면, 넓은 화면과 좁은 화면에서 단계 수가 다르다. 본 적이 있는지는 저장하지 않는다.
-// + 버튼(.quick-toggle)은 quick-actions.js가 만든다. 그 스크립트가 돌지 않은 화면에서는 + 메뉴 단계도 건너뛴다.
+// 질문 추천 버튼(.picks-button)은 question-picks.js가 만든다. 그 스크립트가 돌지 않은 화면에서는 그 단계도 건너뛴다.
 const guideSteps = [
   // 태블릿 펜 글씨는 기기(iPad Scribble, 안드로이드·갤럭시의 펜 입력)가 질문 칸 안에서 바로 글자로 바꾼다. 페이지는 칸을 진짜 textarea로 둘 뿐이다.
   { target: [".composer-row"], title: "질문 입력", text: "궁금한 학사 규정을 문장으로 물어보세요. 답에는 근거 조문이 함께 나와요. 학번, 이름 같은 개인정보는 입력하지 마세요. 펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요." },
-  { target: [".quick-toggle"], title: "첨부·바로가기", text: "+ 버튼을 누르면 사진 첨부, 졸업 요건 진단, 비교과 추천, 학사 일정을 바로 열 수 있어요." },
-  // 사진 단계의 클립 버튼은 + 메뉴 안에 있어 줄에서 숨는다(quick-actions.css). 그때는 + 버튼을 가리킨다.
-  { target: ["#photo-attach", ".quick-toggle"], title: "사진으로 묻기", text: "글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
+  // 고르는 일은 서버의 규칙이 한다. AI가 골랐다고 적지 않는다.
+  { target: [".picks-button"], title: "질문 추천", text: "무엇을 물어볼지 모르겠으면 눌러 보세요. 로그인하면 내 학적 기록을 보고 지금 필요한 질문을 골라 줘요. 하나를 고르면 질문 칸에 적히고, 보내기를 누르기 전까지는 보내지 않아요." },
+  { target: ["#photo-attach"], title: "사진으로 묻기", text: "글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
   { target: ["#ai-mode-button"], title: "답변 모드", text: "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요." },
   { target: ["#feature-cards"], title: "기능 바로가기", text: "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요." },
   // 공지 지도는 보는 법과 움직이는 법을 두 단계로 나눠 알려 준다(저장소 소유자 요청, 2026-12-27). 첫 화면에만 있고, 지도 대신 글 목록이 나온 화면에서는 건너뛴다.
   { target: [".campus-map-body"], title: "공지 지도", text: "공지를 올린 부서가 있는 건물에 말풍선이 떠요. 말풍선을 누르면 그 건물의 공지와 장소 안내가 열리고, 학생회관과 생활관에서는 식단도 볼 수 있어요. 새 공지일수록 말풍선이 밝게 빛나요. 공지 옆의 별을 누르면 즐겨찾기에 담겨요." },
-  { target: [".campus-map-body"], title: "지도 움직이기", text: "지도를 옆으로 끌면 돌아가요. +, − 버튼을 누르거나 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요." },
+  { target: [".campus-map-body"], title: "지도 움직이기", text: "지도를 옆으로 끌면 돌아가요. 지도 위에서 휠을 굴리거나, +, − 버튼을 누르거나, 두 손가락으로 벌리면 커지고 작아져요. 맨 아래 버튼을 누르면 처음 모습으로 돌아가요." },
   // 지난 대화는 넓은 화면에서는 왼쪽 끝의 손잡이를, 좁은 화면의 채팅 화면에서는 머리글의 대화 목록 버튼을 가리킨다. 둘 중 보이는 하나만 나온다.
   { target: ["#conversation-edge"], title: "지난 대화", text: "화면 왼쪽 끝에 마우스를 올리거나 이 손잡이를 누르면 지난 대화 목록이 열려요. 대화 기록은 이 브라우저에만 저장돼요." },
   { target: ["#conversation-toggle"], title: "지난 대화", text: "지난 대화를 다시 열어요. 대화 기록은 이 브라우저에만 저장돼요." },
@@ -3928,8 +3936,8 @@ const staticSkip = [".turn", "#conversation-list", "[data-panel-content]", ".tit
   "#demo-label", "#conversation-toast-open", "#conversation-announce", ".quicklink-track",
   // 프로필 버튼과 둥근 메뉴, 오른쪽 학적 정보 판은 student-ring.js와 student-panel.js가 그 언어로 다시 그린다.
   "#profile-button", "#profile-ring", "#student-panel",
-  // + 메뉴(#137)는 quick-actions.js가 자기 사전으로 <html lang>을 따라 다시 쓴다.
-  ".quick-menu", ".quick-toggle",
+  // 질문 추천 버튼과 목록은 question-picks.js가 그 언어로 다시 그린다.
+  "#question-picks-button", "#question-picks",
   // 캠퍼스 지도의 제목·말풍선·건물 안내·알림 줄·공지 줄은 campus-map.js가 쓴다. 건물 이름은 지도 자료의 표로, 장소 글은 서버에서 그 언어로 받는다(#116).
   "[data-map-live]"].join(", ");
 function langChoice(value) {
@@ -4708,7 +4716,7 @@ composer.addEventListener("submit", event => {
   void runPhotoRequest(record, photoMessages.reading, () => readPhoto(photo, type, question, reply, record));
 });
 
-// 클립 버튼은 숨긴 파일 입력의 창을 연다. 요청 중에는 버튼이 잠겨 있지만 한 번 더 막는다.
+// 사진 버튼은 숨긴 파일 입력의 창을 연다. 요청 중에는 버튼이 잠겨 있지만 한 번 더 막는다.
 photoAttach.addEventListener("click", () => {
   if (busy || (requestedChatView && activeConversation?.pending)) return;
   photoFile.click();
@@ -4753,11 +4761,9 @@ reset.addEventListener("click", () => {
 // 졸업 요건 진단은 checkGraduation이 요청 중 잠금을 직접 확인하므로 연달아 눌러도 요청은 하나만 나간다.
 const landingActions = {
   graduation: card => void checkGraduation(card),
-  // 숨긴 파일 입력은 초점을 받지 못하므로 초점은 클립 버튼에 둔다. + 메뉴(quick-actions.js)가 켜진 줄에서는 클립 버튼이
-  // 줄에서 숨어 초점을 받지 못하므로 + 버튼에 둔다. 파일 창은 여기서 한 번만 연다.
+  // 숨긴 파일 입력은 초점을 받지 못하므로 초점은 사진 버튼에 둔다. 파일 창은 여기서 한 번만 연다.
   photo: () => {
-    const shown = typeof photoAttach.getClientRects !== "function" || photoAttach.getClientRects().length > 0;
-    (shown ? photoAttach : document.querySelector?.(".quick-toggle") ?? photoAttach).focus();
+    photoAttach.focus();
     photoFile.click();
   },
   ask: () => input.focus(),
