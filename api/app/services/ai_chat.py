@@ -15,6 +15,7 @@
   다듬는다. 고르지 않은 요청(앱처럼 답을 글자 그대로 보이는 화면)의 지침과 답은 한 글자도 바뀌지 않는다.
 - 요청에 앞 질문(`previous_questions`)이 있으면 검색 앞에 한 번 더 불러, 주제가 빠진 새 질문을 온전한 질문으로
   고쳐 쓴다. 고친 질문은 `understood_question`으로 알려 학생이 잘못 이해한 것을 볼 수 있게 한다.
+  바로 앞 질문에 없는 제도를 스스로 대고 물은 질문은 부르지 않고 그대로 쓴다(`stands_alone`).
 """
 
 from __future__ import annotations
@@ -34,6 +35,10 @@ from app.schemas.chat import Citation
 from app.services.chat_relevance import drops_a_course, keep_season
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
+from app.services.open_case import (
+    ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
+    open_case_prompt,
+)
 
 
 BASE_URL_ENV = "AI_BASE_URL"
@@ -599,6 +604,20 @@ def _clean(text: str) -> str:
     return text
 
 
+def is_open_case(message: str, citations: Sequence[dict], search_words: str = "") -> bool:
+    """예, 아니요로 답할 것을 물었는데 찾은 조문이 넓게만 적었는지 본다. 그런 질문에만 `open_case.py`의 글을 더 보낸다.
+
+    숫자를 대고 물은 질문(「5번으로 나눠 낼 수 있어?」)은 조문의 숫자와 견주면 답이 나오므로 아니다. 물은 일이 조문에 나오지 않아도
+    아니다. 외국어 질문은 한국어 검색어(`search_words`)로 보고, 검색어가 없으면 이 확인은 건너뛴다.
+    """
+
+    asked = question_language(message)
+    return (
+        asks_whether(message, asked) and not compares_a_number(message, asked) and leaves_open(citations)
+        and names_the_matter(message, citations, asked, search_words)
+    )
+
+
 # 절 이름에서 낱말을 뽑을 때 버리는 것. 번호, 그리고 무엇에 관한 절인지 알려 주지 않는 말이다. 「제3장 제3절 대학원 학사운영」은
 # 「대학원」만 남고, 「학사운영 일반」, 「대학 학사운영」, 「총칙」은 아무것도 남지 않는다.
 _SECTION_NUMBER = re.compile(r"제\d+[장절]")
@@ -666,6 +685,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
 
     `markdown`은 일반 답의 지침과 답 형식 줄만 바꾼다. 안내 모드는 늘 서식 없는 한두 문장이다.
     `result`에 검색어(`search_words`)가 있으면 힌디어 답에는 그것을 질문 아래에 적고, 조문이 그 주제가 아니면 보류하라고 한 줄 더 적는다.
+    예, 아니요로 답할 것을 물었는데 조문이 넓게만 적었으면(`is_open_case`) 지침과 답 형식 줄에 `OPEN_CASE_…` 글을 더한다. 다른 질문이 받는 글은 그대로다.
     규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)에는 낱말 풀이를 한 줄 적는다(`_word_notes`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
@@ -690,11 +710,10 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
         words = _clean(result["search_words"])
         question += f"\n(한국어 검색어: {words})"
         topic = f"조문이 「{words}」에 관한 것이 아니면 규칙 4의 보류 문장만 쓴다.\n\n"
-    user = (
-        f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n"
-        f"{topic}{_word_notes(result, message)}{answer_format(lang, markdown=markdown)}"
-    )
-    system = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT
+    system, form = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT, answer_format(lang, markdown=markdown)
+    if is_open_case(message, result["citations"], result.get("search_words", "")):
+        system, form = open_case_prompt(system), form + OPEN_CASE_FORMATS.get(lang, OPEN_CASE_FORMATS["ko"])
+    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{_word_notes(result, message)}{form}"
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
 
 
@@ -723,6 +742,38 @@ def question_language(message: str, previous: Sequence[str] = ()) -> str:
     if previous and len(text.split()) < 2:
         return question_language(previous[-1], previous[:-1])
     return "en"
+
+
+# 어느 제도를 묻는지 스스로 밝힌 질문. 제도 이름으로 시작하고, 무엇이 궁금한지도 적혀 있다(「휴학 더 연장할 수 있어?」, 「복학 신청 언제 해?」, 「전과 조건 알려줘」).
+# 「계절학기 포함해서?」, 「공결 가능해?」는 이름이 있어도 앞 질문이 있어야 통하므로 잡지 않는다.
+_NAMES_MATTER = re.compile(
+    r"^\s*(?:(?:혹시|저|나|제가|내가|지금) )*"
+    r"(휴학|복학|자퇴|재입학|전과|부전공|복수전공|융합전공|재수강|수강신청|계절학기|계절수업|교환학생|공결|조기졸업|졸업유예|(?:재학|휴학|성적|졸업|졸업예정|수료|제적|재적)증명서)"
+    r"(?: ?(?:신청|연장|취소|철회|발급))?(?:을|를|이|가)? ?"
+    r"(?:더|또|다시|한 ?번 더|언제|어떻게|어디|몇|얼마|며칠|최대|최소|하고 ?싶"
+    r"|(?:조건|자격|요건|방법|절차|기준|서류|횟수|종류|사유|기간)(?:을|를|이|가)? ?(?:뭐|뭔|무엇|어떻|언제|얼마|알려|궁금|정리|[?？!.~]*\s*$))"
+)
+# 앞 질문에 기대는 글. 「그럼」, 「똑같아」, 「다시 해야 돼?」 같은 말이 있거나, 「서류는」, 「휴학 중에도」, 「휴학하면」처럼 은/는/도/면으로 끝난 낱말이 있다.
+_LEANS_BACK = re.compile(
+    r"그럼|그러면|그래도|그때|그건|그거|그게|이건|이거|이게|이때|거기|똑같|따로|포함|다르|다른|달라|해야|말고|같이|이랑|빼고|제외|겹|[전후뒤때]에? |(?<!\S)(?:그|같은) "
+    r"|[가-힣](?:[은는도]|면)요?(?=[\s?？!.,]|$)"
+)
+# 앞에서 말한 학생의 처지와 까닭. 규정이 따로 정하는 처지이거나 「…인데」, 「…해서」로 사정을 말했다(「군대 가는데 뭐부터 해?」 뒤의 「휴학 신청 언제까지 해?」).
+_OWN_CASE = re.compile(
+    r"군대|군인|군 ?휴학|입대|전역|편입|신입생|외국인|유학생|등록생|대학원|석사|박사|임신|출산|육아|창업|질병|아프|아파|아픈|다쳤|다쳐|입원|제적|징계|장애"
+    r"|(?<!싶은)데(?=[\s?？!.,~ㅠㅜ]|$)|[아어여해와워돼려셔라러]서(?=\s)|때문|느라|동안"
+)
+
+
+def stands_alone(message: str, previous: Sequence[str]) -> bool:
+    """바로 앞 질문에 없는 제도를 스스로 대고 물어, 앞 질문 없이도 뜻이 통하는 한국어 질문인지 본다.
+
+    이런 질문은 AI에게 고쳐 쓰게 하지 않는다. 학사경고를 묻고 「휴학 더 연장할 수 있어?」라고 물으면 모델이 「학사경고 받으면 휴학을 더
+    연장할 수 있어?」로 바꿔, 조문에 없는 조건을 붙였다(2026-12-28 실제 모델). 앞에서 학생이 제 처지를 말했으면 전처럼 모델에게 맡긴다.
+    """
+
+    found = _NAMES_MATTER.search(message)
+    return bool(found) and found[1] not in previous[-1] and not _LEANS_BACK.search(message) and not any(map(_OWN_CASE.search, previous))
 
 
 def follow_up_messages(previous: Sequence[str], message: str) -> list[dict]:
@@ -931,9 +982,13 @@ def echo_source(messages: Sequence[dict]) -> str:
     return _squeezed(rules + "\n" + answer_format_line)
 
 
+# 지침에 있어도 그대로 따라 쓰면 정상 답인 문장(「인정하는지는 총장이 정합니다」). 지우지 않는다.
+_ECHO_ALLOWED = _squeezed("\n".join(ANSWER_EXAMPLES))
+
+
 def _is_echo(piece: str, source: str) -> bool:
     core = _squeezed(piece).strip(".。।!！*_\"'“”「」")
-    return len(core) >= MIN_ECHO_CHARS and REFUSAL_PREFIX not in piece and core in source
+    return len(core) >= MIN_ECHO_CHARS and REFUSAL_PREFIX not in piece and core in source and core not in _ECHO_ALLOWED
 
 
 def without_echo(text: str, source: str) -> str:
@@ -966,6 +1021,26 @@ def without_echo(text: str, source: str) -> str:
 BASIS_MARKS = ("근거:", "규정명:", "\n<조문>")
 # 줄 앞에 오는 서식 기호와 공백.
 _LINE_MARKS = " \t*#>_-"
+# 지침의 답 예에 쓴 자리표시와 바꿔 넣을 말. 모델이 번호를 채우지 않고 「제N조에 적혀 있지 않고」라고 옮기는 일이 드물게 있다.
+_N = r"(?:\*\*[Nn]\*\*|[Nn])"
+_KO_TOO = rf"(?: ?[(（]제 ?{_N} ?조[)）]|[/,] ?제 ?{_N} ?조)?"  # 외국어 답이 뒤에 붙여 적은 한국어 조 이름
+_BLANK_ARTICLES = (
+    (re.compile(rf"(?<=[0-9조条]) ?[(（]제 ?{_N} ?조[)）]"), ""),  # 「Article 37 (제N조)」처럼 번호를 이미 쓴 자리
+    (re.compile(rf"第 ?{_N} ?[条條]{_KO_TOO}"), "该条"),
+    (re.compile(rf"(^|[.!?] |- |\*\*)(?i:articles?) {_N}(?![A-Za-z]){_KO_TOO}", re.MULTILINE), r"\1That article"),
+    (re.compile(rf"\b(?i:articles?) {_N}(?![A-Za-z]){_KO_TOO}"), "that article"),
+    (re.compile(rf"(?:अनुच्छेद|धारा) {_N}(?![A-Za-z]){_KO_TOO}"), "उस अनुच्छेद"),
+    (re.compile(rf"제 ?{_N} ?조"), "해당 조"),
+    (re.compile("△△"), "그 사정"), (re.compile("○○"), "해당 "),
+)
+# 화면에 먼저 나가지 않게 붙들 자리표시(소문자로 견준다). 영어는 「articles not」과 헷갈리지 않게 뒤따르는 글자까지 본다.
+_BLANK_MARKS = (
+    *(f"{left}제{gap}{blank}" for left in ("", "(", "（", " (") for gap in ("", " ") for blank in ("n조", "n 조", "**n")),
+    *(f"第{gap}{blank}" for gap in ("", " ") for blank in ("n条", "n 条", "n條", "**n")),
+    *(f"{word} {blank}" for word in ("अनुच्छेद", "धारा") for blank in ("n", "**n")),
+    *(f"{word} {blank}" for word in ("article", "articles") for blank in ("**n**", *(f"n{after}" for after in " ,.;:!?()（*'’\"”]-—/\n"))),
+    "△△", "○○",
+)
 
 
 class ShownText:
@@ -976,12 +1051,13 @@ class ShownText:
     (「…찾지 못했어요. 질문에 맞는 조문이 하나라도 있으면 …」). 붙든 글은 `events`가 끝에서 한 번에 정리한다.
 
     「근거:」 같은 표식(`BASIS_MARKS`)도 같다. `_cut_markers`가 그 자리부터 끝까지 자르므로 내보내지 않는다.
+    `blanks`면 「제N조」처럼 번호를 채우지 않은 조 이름도 끝에서 고치므로(`fill_blank_article`) 그 자리부터 붙든다.
     줄 앞의 서식 기호(`- `, `**`)는 뒤따르는 글과 함께 낸다. 「**근거:**」 줄은 그 줄 처음부터 잘리기 때문이다.
     """
 
-    def __init__(self, lang: str = "ko") -> None:
+    def __init__(self, lang: str = "ko", *, blanks: bool = False) -> None:
         foreign = FOREIGN_REFUSALS.get(lang, "").rstrip(_FULL_STOPS).lower()
-        self._phrases = (REFUSAL_PREFIX, *BASIS_MARKS, foreign) if foreign else (REFUSAL_PREFIX, *BASIS_MARKS)
+        self._phrases = (REFUSAL_PREFIX, *BASIS_MARKS, *((foreign,) if foreign else ()), *(_BLANK_MARKS if blanks else ()))
         self._text = ""
         self._closed = False
         self.shown = ""
@@ -1013,6 +1089,14 @@ class ShownText:
         out = self._text[len(self.shown):max(cut, len(self.shown))]
         self.shown += out
         return out
+
+
+def fill_blank_article(text: str) -> str:
+    """번호를 채우지 않은 조 이름(「제N조」)을 「해당 조」로 바꾼다. 없으면 원문 그대로다."""
+
+    for blank, name in _BLANK_ARTICLES:
+        text = blank.sub(name, text)
+    return text
 
 
 def _hindi_own_hold(answer: str) -> str:
@@ -1064,6 +1148,16 @@ def hold_foreign(answer: str, lang: str) -> str:
             + tail + line[len(body):]
         )
     return "".join(lines)
+
+
+def says_nothing(answer: str, lang: str = "ko") -> bool:
+    """조문의 내용은 하나도 없이 「적혀 있지 않습니다」만 있는 답인지 본다. 목록의 항목도 문장으로 센다."""
+
+    pieces = []
+    for line in answer.splitlines():
+        body = line[_STRUCTURE_MARK.match(line).end():] if _STRUCTURE_LINE.match(line) else line
+        pieces += [piece.replace("**", "").strip() for piece in _sentences(body)[0]]
+    return only_not_stated([piece for piece in pieces if piece], lang)
 
 
 def finish_answer(answer: str, question: str) -> str:
@@ -1352,7 +1446,7 @@ class AiChat:
                     yield event
                 return
             understood = None
-            if previous:
+            if previous and not stands_alone(message, previous):
                 try:
                     understood = understood_question(
                         await self._short_answer(message, started, MAX_UNDERSTOOD_CHARS + 2, previous=previous),
@@ -1378,7 +1472,7 @@ class AiChat:
             # 검색어가 없으면 검색 생략 표지를 넘긴다. 요청을 아는 쪽(build_result)이 대화 번호를 담는다.
             result = search(SKIP_SEARCH if query is None else query)
             if query is not None and query != message:
-                result = {**result, "search_words": query}  # AI에게 보내는 글에만 쓴다(build_messages). 화면에는 보내지 않는다.
+                result = {**result, "search_words": query}  # AI에게 보내는 글과, 지침을 더 보낼지 고르는 데만 쓴다(build_messages, is_open_case). 화면에는 보내지 않는다.
             if understood is not None:
                 result = {**result, "understood_question": understood}
             async with aclosing(self.events(
@@ -1404,7 +1498,9 @@ class AiChat:
         yield "meta", meta_event(result)
         sent_answer = False
         parts: list[str] = []
-        shown = ShownText(lang)
+        # 이 질문에 `open_case.py`의 글을 더 보냈는지. 그 글 때문에 생긴 것(빈칸, 「적혀 있지 않습니다」뿐인 답)은 이때만 다듬는다.
+        open_case = is_open_case(message, result["citations"], result.get("search_words", ""))
+        shown = ShownText(lang, blanks=open_case)
         guided = not result["answered"]
         done = {}
         try:
@@ -1445,11 +1541,15 @@ class AiChat:
                     final = finish_markdown(_cut_markers(judged, markdown=True), message)
                 else:
                     final = finish_answer(_cut_markers(judged), message)
+                if open_case:
+                    final = fill_blank_article(final)
                 evidence = (_FOREIGN_EVIDENCE if foreign else _EVIDENCE).search(beside_refusal(final))
                 held = not final.strip() or (refused and (judged.strip().startswith(REFUSAL_PREFIX) or not evidence))
                 # 한국어가 아닌 답에 조 번호가 하나도 없으면 근거를 대지 못한 답이다. 모델이 보류 문구를
                 # 제 말로 바꿔 써도 조문 상자를 붙이지 않게 보류한다. 한국어 답의 판정은 그대로다.
                 held = held or (foreign and not evidence)
+                # 적혀 있지 않다는 말뿐인 답은 보류한다. 그 조문은 답의 근거가 아니다. 「제한 있어?」에는 그 말이 곧 답이라 그대로 둔다.
+                held = held or (open_case and not asks_for_a_limit(message) and says_nothing(final, lang))
             if held:
                 yield "answer", {"text": refusal_text(lang), "replace": True}
                 done["answered"] = False
