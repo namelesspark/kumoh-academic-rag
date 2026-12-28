@@ -26,7 +26,8 @@
 | `assets/campus-map-menus.js` | 지도에서 여는 식단 표 |
 | `assets/campus-map-data.json` | 지도에 그릴 건물과 길, 건물 이름의 영어, 중국어, 힌디어 |
 | `assets/favicon.svg` | 브라우저 탭에 보이는 작은 그림 |
-| `art/` | 로고, 캐릭터, 배경 사진의 원본 |
+| `assets/link-cover.jpg` | 카카오톡 같은 곳에 사이트 주소를 보내면 카드에 뜨는 표지 그림 |
+| `art/` | 로고, 캐릭터, 배경 사진, 링크 표지의 원본 |
 | `techmo_layout.json` | 캐릭터 테크모의 움직임 그림을 자르는 자리 |
 
 지도의 건물과 길은 여러 사람이 함께 만드는 공개 지도 OpenStreetMap에서 가져왔습니다.
