@@ -33,6 +33,7 @@ from unicodedata import normalize
 
 from app.schemas.campus_notices import CampusNotice
 from app.services.hindi import one_spelling
+from app.services.menu_questions import read_menu_question
 
 
 MAX_RELATED = 3
@@ -40,6 +41,9 @@ MAX_RELATED = 3
 MAX_QUESTION_CHARS = 500
 # 표에 없는 낱말은 이 글자 수부터 제목과 맞춰 본다.
 MIN_LONG_WORD = 4
+
+# 식당 공지의 제목에 나오는 말
+_CAFETERIA = re.compile("식당|식단|학식|급식|배식|[조중석]식|아침밥")
 
 _TOKEN = re.compile(r"\w+")
 
@@ -612,6 +616,9 @@ def related_notices(
         return []
 
     found = list(notices)
+    if read_menu_question(question) is not None:
+        # 「내일 기숙사 저녁 뭐야?」의 기숙사는 식당을 가리킨다. 생활관생 선발 공지는 맞지 않는다.
+        found = [notice for notice in found if _CAFETERIA.search(notice.title)]
     titles = [_title(notice.title) for notice in found]
     # 열쇠가 달라도 제목에서 찾는 말이 같으면 한 주제다("기숙사 생활관"은 하나로 센다).
     by_topic = [_topic_hits(needles, titles) for needles in dict.fromkeys(TOPICS[key] for key in read.topics)]

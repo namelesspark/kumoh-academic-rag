@@ -5,7 +5,7 @@ AI가 꺼져 있거나 보류인 질문은 기존 주소가 기다림 없이 지
 외국어 화면의 질문과 앞 질문이 딸린 질문은 검색 앞에 AI를 먼저 불러 검색할 글을 정한다(`localized_events`).
 
 로그인한 가상 학생이 자기 기록을 물으면(`_record_result`) 이 과정을 모두 건너뛰고 기록에서 센 숫자로 답한다.
-학적 정보는 AI에 보내지 않는다.
+학적 정보는 AI에 보내지 않는다. 학교 식당의 식단이나 위치·시간을 물어도(`_menu_result`) 읽어 둔 식단으로 바로 답한다.
 """
 
 import asyncio
@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator, Awaitable
 from contextlib import aclosing
 from functools import partial
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import StreamingResponse
 
@@ -22,7 +22,10 @@ from app.schemas.error import ErrorResponse
 from app.services.ai_chat import (
     ERROR_EVENT, NOTICE_TEXT, Event, chat_events, format_event, is_foreign_question, static_events,
 )
+from app.services.campus_menus import MenuFeed, get_menu_feed
 from app.services.chat_stub import build_stub_chat_result
+from app.services.menu_answer import build_menu_answer
+from app.services.menu_questions import read_menu_question
 from app.services.record_answer import build_record_answer
 from app.services.record_questions import read_question
 from app.services.student_record import is_student
@@ -147,6 +150,18 @@ def _record_result(request: ChatRequest, state) -> dict | None:
     )
 
 
+async def _menu_result(request: ChatRequest, feed: MenuFeed) -> dict | None:
+    """학교 식당의 식단이나 위치·시간을 물었으면 읽어 둔 식단으로 만든 답을, 아니면 None을 돌려준다."""
+
+    question = read_menu_question(request.message, request.previous_questions)
+    if question is None:
+        return None
+    return build_menu_answer(
+        question, await feed.read(), request.session_id, lang=request.lang,
+        followed=question != read_menu_question(request.message), **_format_options(request),
+    )
+
+
 def _format_options(request: ChatRequest) -> dict:
     """서식 답을 고른 요청만 `markdown=True`를 넘긴다. 고르지 않은 요청은 예전과 똑같은 인자로 부른다."""
 
@@ -205,7 +220,7 @@ def _json_response(body: dict):
 
 
 @router.post("/chat", response_model=ChatResponse, responses=BAD_REQUEST)
-async def post_chat(request: ChatRequest, http_request: Request):
+async def post_chat(request: ChatRequest, http_request: Request, feed: MenuFeed = Depends(get_menu_feed)):
     """질문을 받아 완성된 답 하나를 돌려준다.
 
     요청 본문이 ChatRequest 검증을 통과하지 못하면 여기 들어오지 않고 main.py의 핸들러가
@@ -217,6 +232,8 @@ async def post_chat(request: ChatRequest, http_request: Request):
     state = http_request.app.state
     if (record := _record_result(request, state)) is not None:
         return _json_response(record)
+    if (menu := await _menu_result(request, feed)) is not None:
+        return _json_response(menu)
     if _asks_before_search(request, state):
         finished, body = await run_until_disconnect(http_request.receive, _localized_complete(request, state))
         if not finished:
@@ -262,12 +279,13 @@ async def post_chat(request: ChatRequest, http_request: Request):
         **BAD_REQUEST,
     },
 )
-async def post_chat_stream(request: ChatRequest, http_request: Request):
+async def post_chat_stream(request: ChatRequest, http_request: Request, feed: MenuFeed = Depends(get_menu_feed)):
     """질문을 받아 답을 조각 전송(SSE, Server-Sent Events)으로 흘려보낸다."""
 
     state = http_request.app.state
-    if (record := _record_result(request, state)) is not None:
-        return EventStreamResponse(encode_events(static_events(record, notice=False, lang=request.lang), lang=request.lang))
+    ready = _record_result(request, state) or await _menu_result(request, feed)
+    if ready is not None:
+        return EventStreamResponse(encode_events(static_events(ready, notice=False, lang=request.lang), lang=request.lang))
     if _asks_before_search(request, state):
         return EventStreamResponse(encode_events(_localized_events(request, state), lang=request.lang))
     result, searched = _search(request, state)

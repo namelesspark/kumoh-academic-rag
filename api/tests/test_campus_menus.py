@@ -859,6 +859,23 @@ class CafeteriaTableTest(unittest.TestCase):
                     self.assertTrue(menus.MENU_WORDS(text, lang).startswith(building_name(hall, lang)))
                 self.assertTrue(place_in_building(place.room, lang).startswith(building_name(hall, lang)))
 
+    def test_the_pureum_cafeteria_is_found_by_the_name_students_use(self):
+        """지도와 공지는 이 건물을 「생활관」이라고 부른다. 학교 문서의 이름 「관리동」은 괄호에 남긴다."""
+        (place,) = [place for place in menus.CAFETERIAS if place.id == "dorm-pureum"]
+        self.assertEqual({lang: place_in_building(place.room, lang) for lang in ("ko", "en", "zh", "hi")}, {
+            "ko": "생활관(관리동) 1층", "en": "Dormitory (Dormitory Admin Bldg.), Floor 1", "zh": "学生宿舍（宿舍管理楼）1层",
+            "hi": "छात्रावास (छात्रावास प्रशासन भवन), मंज़िल 1",
+        })
+
+    def test_serving_times_are_read_out_of_the_note(self):
+        """채팅은 이 시간으로 「일품요리」처럼 이름에 끼니가 없는 것이 점심인지 저녁인지 가른다."""
+        for note, expected in (
+            (None, []), ("신정", []), ("정식 6,000원 · 11:00~13:30", [("11:00", "13:30")]), ("배식시간 17:00~18:00", [("17:00", "18:00")]),
+            ("11:00~14:00 · 16:00~18:30", [("11:00", "14:00"), ("16:00", "18:30")]),
+        ):
+            with self.subTest(note=note):
+                self.assertEqual(menus.serving_times(meal("가상 달죽", note=note)), expected)
+
     def test_every_word_of_the_table_has_an_english_and_a_chinese_form(self):
         for place in menus.menu_places(menus.MenuSnapshot("unavailable", None, START.date(), {}), "ko"):
             for text in (place.name, place.hours, place.source.title):
