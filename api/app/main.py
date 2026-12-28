@@ -13,8 +13,8 @@
      JSON은 중괄호와 따옴표로 값을 적는 텍스트 형식이다 (JavaScript Object Notation).
      이 문구도 그대로 내보내지 않고 같은 고정 문구로 바꾼다.
    두 경우 모두 값 검사 라이브러리(pydantic)의 상세 메시지나 내부 예외 문자열은 밖으로 내지 않는다.
-3. 채팅과 시연 로그인 주소의 자동 생성 설명서(OpenAPI 문서)에서 422를 뺀다. OpenAPI는 서버가 받는
-   주소와 형식을 기계가 읽을 수 있게 적는 표준이다. 위 처리 때문에 두 주소는 422를 내지 않는다.
+3. 채팅·시연 로그인·학적 기록 주소의 자동 생성 설명서(OpenAPI 문서)에서 422를 뺀다. OpenAPI는 서버가 받는
+   주소와 형식을 기계가 읽을 수 있게 적는 표준이다. 위 처리 때문에 이 주소들은 422를 내지 않는다.
 
 앱용 출처 허용(CORS)은 `install_cors`로 따로 단다. 배포 진입점(api/serve.py)이 환경 변수를
 읽어 앱을 만든 뒤 부르고, 모듈 수준 `app`에는 달지 않는다.
@@ -52,11 +52,16 @@ CHAT_WEB_MEDIA_TYPES = {
     "rich-text.js": "text/javascript",
     # 답 아래에 관련 공지를 보여 주는 묶음. 없으면 화면은 공지 없이 답만 보인다.
     "related-notices.js": "text/javascript",
+    # 로그인한 학생의 기록 화면: 부족한 요건과 바로 가기 버튼(record), 오른쪽 학적 정보 판(panel), 프로필 버튼의 둥근 메뉴(ring).
+    # 없으면 화면은 졸업 요건 표와 답만 보인다.
+    "student-record.js": "text/javascript", "student.css": "text/css", "student-panel.js": "text/javascript", "student-ring.js": "text/javascript",
+    # 화면 언어의 힌디어 사전. chat.js가 읽는다.
+    "lang-hi.js": "text/javascript",
     # 브라우저 탭에 보이는 작은 그림. 대학 공식 상징이 아니라 이 서비스가 직접 그린 표시다.
     "favicon.svg": "image/svg+xml",
     # 첫 화면 카드 아래의 캠퍼스 지도. JSON은 건물·길 윤곽(OpenStreetMap)과 땅 높이(SRTM)를 담은 지도 자료다.
     # 말풍선에 넣는 장소는 이 파일이 아니라 `/api/v1/campus-map`이 준다.
-    "campus-map.css": "text/css", "campus-map.js": "text/javascript", "campus-map-data.json": "application/json",
+    "campus-map.css": "text/css", "campus-map-soft.js": "text/javascript", "campus-map-seats.js": "text/javascript", "campus-map-menus.js": "text/javascript", "campus-map.js": "text/javascript", "campus-map-data.json": "application/json",
     "kumoh-signature.png": "image/png",
     # 남색 띠 위에 판 없이 올리는 밝은 로고. 같은 공식 로고로 배포 준비 때 만든다.
     "kumoh-signature-light.png": "image/png",
@@ -85,7 +90,7 @@ CHAT_WEB_MEDIA_TYPES = {
 }
 # 요청 형식 오류를 400으로만 내는 주소들. 자동 설명서에서 422를 지운다.
 # 사진 주소들은 실제로 422를 내므로 여기에 넣지 않는다.
-PATHS_WITHOUT_422 = ("/api/v1/chat", "/api/v1/chat/stream", "/api/v1/demo-login")
+PATHS_WITHOUT_422 = ("/api/v1/chat", "/api/v1/chat/stream", "/api/v1/demo-login", "/api/v1/student-record")
 # 주소에 내용 지문을 붙이는 그림. 배포 준비 때 생기므로 없을 수 있다.
 FINGERPRINTED_IMAGES = (
     "main-lettering.png", "kumoh-signature-light.png",
@@ -95,9 +100,9 @@ FINGERPRINTED_IMAGES = (
     "title-lettering-zh.png", "main-lettering-zh.png", "brand-lettering-zh.png",
 )
 # 캠퍼스 지도 파일. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
-CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map.js", "campus-map-data.json")
-# 서식 묶음, 관련 공지 묶음, 탭 그림. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
-PAGE_EXTRA_ASSETS = ("rich-text.js", "related-notices.js", "favicon.svg")
+CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map-soft.js", "campus-map-seats.js", "campus-map-menus.js", "campus-map.js", "campus-map-data.json")
+# 서식 묶음, 관련 공지 묶음, 학생 기록 화면 묶음, 힌디어 사전, 탭 그림. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
+PAGE_EXTRA_ASSETS = ("rich-text.js", "related-notices.js", "student-record.js", "lang-hi.js", "student.css", "student-panel.js", "student-ring.js", "favicon.svg")
 # 테크모 그림 묶음의 칸 배치를 화면에 넘기는 자리. `index.html`에 정확히 한 번 있어야 한다.
 # 배치 파일은 서버가 읽어 화면에 넣을 뿐, `/chat-assets/` 주소로 내주지 않는다.
 TECHMO_LAYOUT_SLOT = "__TECHMO_LAYOUT__"
@@ -355,10 +360,11 @@ def create_app(
     default_openapi = application.openapi
 
     def openapi_without_422() -> dict:
-        """채팅과 시연 로그인 설명서에서 이 앱이 내지 않는 422를 지운다."""
+        """`PATHS_WITHOUT_422`의 설명서에서 이 앱이 내지 않는 422를 지운다."""
         schema = default_openapi()
         for path in PATHS_WITHOUT_422:
-            schema["paths"][path]["post"]["responses"].pop("422", None)
+            for operation in schema["paths"][path].values():
+                operation["responses"].pop("422", None)
         return schema
 
     application.openapi = openapi_without_422

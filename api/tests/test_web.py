@@ -398,9 +398,14 @@ class TestChatWeb(unittest.TestCase):
         self.assertIn("hidden", backdrop["attrs"])
         self.assertEqual((backdrop["children"], backdrop["text"].strip()), ([], ""))
 
-        # 대화 영역의 뼈대는 그대로다. 입력 폼 바로 뒤가 대화 내용이다.
+        # 대화 영역은 뒤로 버튼 줄(채팅 화면에서만 보인다), 입력 폼, 대화 내용 순서다.
         self.assertEqual(child_ids(by_class(page, "chat")),
-                         ["chat-heading", "composer", "transcript", None, "status"])
+                         ["chat-heading", "chat-bar", "composer", "transcript", None, "status"])
+        bar = by_id(page, "chat-bar")
+        self.assertIn("hidden", bar["attrs"])
+        (back,) = bar["children"]
+        self.assertEqual((back["tag"], back["attrs"]["id"], back["attrs"]["type"], back["text"].strip()),
+                         ("button", "chat-back", "button", "뒤로"))
         self.assertEqual(child_ids(by_id(page, "transcript")), ["empty"])
 
     def test_main_title_is_one_lettering_slot_with_a_text_fallback(self):
@@ -1295,7 +1300,7 @@ class TestChatWeb(unittest.TestCase):
         self.assertEqual(len(entries), block.count("{ name:"))
         self.assertEqual([name for name, *_ in entries], [
             "학교 홈페이지", "포털(Onekit)", "BISKIT", "도서관", "학습관리시스템(LMS)", "생활관(기숙사)", "학사일정",
-            "식당 메뉴", "웹메일", "학생상담센터", "국제교류·어학교육", "교내 전화번호", "에브리타임"])
+            "학생식당 식단", "기숙사 식단", "웹메일", "학생상담센터", "국제교류·어학교육", "교내 전화번호", "에브리타임"])
         # 사이드바의 작은 링크 세 개와 이름·주소·순서가 같은 앞의 세 장.
         self.assertEqual(tuple((name, href) for name, href, *_ in entries[:3]), CAMPUS_SITES)
         self.assertEqual([(name, original, light) for name, _, original, light, _ in entries if original], [
@@ -1310,15 +1315,18 @@ class TestChatWeb(unittest.TestCase):
                 served = [web_main.CHAT_WEB_MEDIA_TYPES.get(address.removeprefix("/chat-assets/"))
                           for address in (original, light)]
                 self.assertIn(served, (["image/png"] * 2, ["image/svg+xml"] * 2))
-        # 로고가 없는 아홉 장은 그림을 요청하지 않는다.
-        self.assertEqual([original for _, _, original, _, _ in entries[4:]], [""] * 9)
+        # 로고가 없는 열 장은 그림을 요청하지 않는다.
+        self.assertEqual([original for _, _, original, _, _ in entries[4:]], [""] * 10)
         # 다른 로고보다 크게 그리라는 표시(tall: true)는 BISKIT 한 장에만 있다. 표어와 시스템 이름이 함께 든 그림이다.
         self.assertEqual([name for name, *_, tall in entries if tall], ["BISKIT"])
         self.assertEqual(block.count("tall:"), 1)
 
     def test_rich_text_script_and_tab_icon_are_served_and_fingerprinted_once_each(self):
-        # 답변 서식 묶음, 관련 공지 묶음, 탭 그림. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
-        media_types = {"rich-text.js": "text/javascript", "related-notices.js": "text/javascript", "favicon.svg": "image/svg+xml"}
+        # 답변 서식 묶음, 관련 공지 묶음, 학생 기록 화면 네 파일, 힌디어 화면 글, 탭 그림. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
+        media_types = {"rich-text.js": "text/javascript", "related-notices.js": "text/javascript",
+                       "student-record.js": "text/javascript", "lang-hi.js": "text/javascript", "student.css": "text/css",
+                       "student-panel.js": "text/javascript", "student-ring.js": "text/javascript",
+                       "favicon.svg": "image/svg+xml"}
         self.assertEqual(web_main.PAGE_EXTRA_ASSETS, tuple(media_types))
         raw = read_index()
         page = call_app(app, "GET", "/", allow_wait=True).text()
@@ -1337,10 +1345,13 @@ class TestChatWeb(unittest.TestCase):
                 self.assertEqual(response.body, content)
                 with patch.object(Path, "is_file", return_value=False):
                     self.assertEqual(call_app(app, "GET", address, allow_wait=True).status, 404)
-        # 서식 묶음과 관련 공지 묶음은 chat.js보다 먼저 받는다. 탭 그림은 같은 출처의 SVG 하나다.
-        for name in ("rich-text.js", "related-notices.js"):
-            self.assertLess(raw.index(f'<script src="/chat-assets/{name}" defer></script>'),
-                            raw.index('<script src="/chat-assets/chat.js" defer></script>'))
+        # 서식, 관련 공지, 학생 기록 묶음은 chat.js보다 먼저 받는다. 저장한 대화를 읽을 때부터 쓰기 때문이다.
+        # 힌디어 글도 먼저 받는다. chat.js가 시작할 때 언어 목록에 넣는다.
+        # 오른쪽 판과 둥근 메뉴는 chat.js의 이름을 쓰므로 그 뒤에, 판이 먼저 오게 받는다. 탭 그림은 같은 출처의 SVG 하나다.
+        scripts = ["rich-text.js", "related-notices.js", "student-record.js", "lang-hi.js", "chat.js", "student-panel.js", "student-ring.js"]
+        order = [raw.index(f'<script src="/chat-assets/{name}" defer></script>') for name in scripts]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(raw.count('<link rel="stylesheet" href="/chat-assets/student.css">'), 1)
         self.assertEqual(raw.count('<link rel="icon" type="image/svg+xml" href="/chat-assets/favicon.svg">'), 1)
         # 탭 그림은 도형만 담는다. 스크립트·바깥 주소·글꼴·다른 그림을 넣지 않는다.
         icon = (CHAT_WEB_DIR / "assets" / "favicon.svg").read_text(encoding="utf-8")
@@ -1354,8 +1365,11 @@ class TestChatWeb(unittest.TestCase):
                     f'"/chat-assets/{name}" "/chat-assets/{name}?v=old"', web_main.PAGE_EXTRA_ASSETS)
 
     def test_campus_map_assets_are_served_and_fingerprinted_once_each(self):
-        # 캠퍼스 지도는 스타일·스크립트·지도 자료 세 파일이다. 화면의 주소마다 그 파일 내용의 지문이 붙는다.
-        media_types = {"campus-map.css": "text/css", "campus-map.js": "text/javascript",
+        # 캠퍼스 지도는 스타일, 스크립트 넷(CPU로 그리기, 말풍선 자리 고르기, 식단, 지도), 지도 자료 여섯 파일이다.
+        # 화면의 주소마다 그 파일 내용의 지문이 붙는다.
+        media_types = {"campus-map.css": "text/css", "campus-map-soft.js": "text/javascript",
+                       "campus-map-seats.js": "text/javascript", "campus-map-menus.js": "text/javascript",
+                       "campus-map.js": "text/javascript",
                        "campus-map-data.json": "application/json"}
         self.assertEqual(web_main.CAMPUS_MAP_ASSETS, tuple(media_types))
         raw = read_index()
@@ -1426,7 +1440,9 @@ class TestChatWeb(unittest.TestCase):
         # 저장소 소유자 지적(2026-12-22): 원한 것은 따로 여는 필기 패드가 아니라 질문 칸에 펜으로 바로 쓰는 입력이었다.
         # 웹 화면의 펜 버튼·필기 패드(#134~#194)를 없앴으므로, 화면 파일 어디에도 그 주소와 패드 이름이 없다.
         # 서버 주소 POST /api/v1/handwriting은 다른 클라이언트가 쓸 수 있게 그대로 둔다(test_handwriting.py가 계약을 본다).
-        for name in ("index.html", "assets/chat.js", "assets/chat.css", "assets/quick-actions.js", "assets/quick-actions.css"):
+        for name in ("index.html", "assets/chat.js", "assets/chat.css", "assets/quick-actions.js", "assets/quick-actions.css",
+                     "assets/student-record.js", "assets/student-panel.js", "assets/student-ring.js", "assets/student.css",
+                     "assets/lang-hi.js"):
             with self.subTest(file=name):
                 served = (CHAT_WEB_DIR / name).read_text(encoding="utf-8")
                 self.assertNotIn("/api/v1/handwriting", served)

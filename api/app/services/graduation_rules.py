@@ -71,9 +71,9 @@ WORDS = Phrasebook({
     "요건 없음": ("Not required", "无要求"),
     "졸업논문 또는 졸업과제 합격 필요": ("Pass a graduation thesis or project", "需通过毕业论文或毕业设计"),
     # 가상 학생의 이수 상황(로그인 화면의 시연 계정 설명과 같은 말이다).
-    "졸업 요건에 가까움": ("Close to graduating", "接近毕业要求"),
+    "졸업 요건에 가까움": ("Nearly done", "接近毕业要求"),
     "학점이 많이 남음": ("Many credits left", "剩余学分较多"),
-    "비교과 점수 부족": ("Low activity points", "非学科积分不足"),
+    "비교과 점수 부족": ("Few activities", "非学科积分不足"),
 })
 
 
@@ -95,6 +95,7 @@ class Cohort:
             lang, self.label,
             f"Rules for {department} ({self.admission_year} entrants · {admission_type} · {track})",
             f"{department} {self.admission_year}学年 {admission_type}·{track} 标准",
+            f"{department} के नियम ({self.admission_year} में प्रवेश · {admission_type} · {track})",
         )
 
 
@@ -253,7 +254,7 @@ def _summarize(details: list[GraduationDetail], lang: Lang = "ko") -> dict:
     return dict(status="met")
 
 
-def _basis_in(basis: GraduationBasis, lang: Lang) -> GraduationBasis:
+def basis_in(basis: GraduationBasis, lang: Lang) -> GraduationBasis:
     """근거 한 줄의 적용 기준과 출처 이름을 화면 언어로 옮긴다. 주소와 확인일은 그대로다."""
     if lang == "ko":
         return basis
@@ -280,7 +281,7 @@ def evaluate_graduation(
         details = [
             GraduationDetail(
                 id=key, label=WORDS(detail_label, lang),
-                basis=_basis_in(rules.basis[key], lang) if key in rules.basis else basis,
+                basis=basis_in(rules.basis[key], lang) if key in rules.basis else basis,
                 **results.get(key, out_of_scope),
             )
             for key, detail_label in entries
@@ -388,7 +389,7 @@ DEFAULT_DEMO_STUDENT_ID = "demo-d02"
 UNKNOWN_STUDENT_MESSAGE = "가상 학생을 찾을 수 없습니다."
 
 
-def _demo_records() -> tuple[CompletionRecord, ...]:
+def demo_records() -> tuple[CompletionRecord, ...]:
     # 부를 때마다 모듈 값을 읽는다. 테스트가 DEMO_RECORD를 바꿔 끼우면 그 기록을 쓴다.
     return (DEMO_RECORD, DEMO_D03_RECORD, DEMO_D04_RECORD)
 
@@ -400,7 +401,7 @@ async def get_demo_students(lang: Lang = "ko") -> DemoStudentsResponse:
             id=record.student_id, label=student_label(record.label, lang),
             scenario=WORDS(DEMO_SCENARIOS[record.student_id], lang), is_fictional=True,
         )
-        for record in _demo_records()
+        for record in demo_records()
     ] + [
         # 과목별 이수 내역이 있는 가상 학생(course_diagnosis.py).
         DemoStudent(
@@ -414,13 +415,13 @@ async def get_demo_students(lang: Lang = "ko") -> DemoStudentsResponse:
 async def get_graduation_demo(student_id: str = DEFAULT_DEMO_STUDENT_ID, lang: LangQuery = "ko") -> GraduationDemoResponse:
     """고른 가상 학생을 판정한다. 서버는 누가 무엇을 골랐는지 저장하지 않는다.
 
-    lang은 결과 글의 언어다(ko·en·zh, 빠지면 ko). 판정 값은 언어와 상관없이 같다.
+    lang은 결과 글의 언어다(ko·en·zh·hi, 빠지면 ko). 판정 값은 언어와 상관없이 같다.
     """
     history = next((history for history in COURSE_HISTORIES if history.student_id == student_id), None)
     if history is not None:
         # 과목별 이수 내역이 있는 학생은 교육과정표와 과목 단위로 견준다.
         return diagnose(history, lang)
-    record = next((record for record in _demo_records() if record.student_id == student_id), None)
+    record = next((record for record in demo_records() if record.student_id == student_id), None)
     if record is None:
         # 받은 값을 문구에 넣지 않는다. 다른 학생으로 바꿔 답하지도 않는다.
         raise HTTPException(status_code=404, detail=UNKNOWN_STUDENT_MESSAGE)

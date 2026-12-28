@@ -1,0 +1,600 @@
+"""로그인한 가상 학생이 자기 기록을 물었을 때의 채팅 답을 확인한다.
+
+세 부분이다. 첫째는 「내 기록」을 묻는 말과 규정을 묻는 말을 가려내는지, 둘째는 답의 숫자와 글이 학적 기록과 같은지,
+셋째는 질문 주소 두 개가 로그인한 학생에게만 이 답을 주고 나머지는 전과 똑같이 답하는지다. 학생·규정·AI는 모두 가상이다.
+"""
+
+import re
+import sys
+import time
+import unittest
+from dataclasses import dataclass, replace
+from datetime import date
+from pathlib import Path
+from typing import get_args
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from api.tests.asgi_harness import call_app, parse_events, stream_app
+from api.tests.test_ai_chat import SETTINGS, CallsTransport, delta, sse
+from app.main import create_app
+from app.schemas.student_record import ChatRecord, RecordTopic
+from app.services import graduation_rules
+from app.services.ai_chat import AiChat
+from app.services.chat_retrieval import ChatRetrieval
+from app.services.demo_login import DEMO_ACCOUNTS
+from app.services.localize import Lang
+from app.services.record_answer import TOPICS, build_record_answer
+from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, read_question
+from app.services.student_record import build_student_record
+
+
+CHAT, STREAM = "/api/v1/chat", "/api/v1/chat/stream"
+SIX_FIELDS = {"session_id", "answer", "citations", "answered", "personalized", "latency_ms"}
+STUDENT_IDS = tuple(account[2] for account in DEMO_ACCOUNTS)
+LANGS = get_args(Lang)
+HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]")
+SESSION = "00000000-0000-4000-8000-000000000001"
+
+# (질문, 주제, 콕 집어 물은 것). 로그인한 학생이 자기 이야기를 묻는 말이다.
+OWN = (
+    ("나 졸업학점 얼마나 남았어?", "credits", None),
+    ("졸업까지 몇 학점 남았어?", "credits", None),
+    ("나 전공 학점 얼마나 부족해?", "credits", "major"),
+    ("교양 몇 학점 더 들어야 돼?", "credits", "general"),
+    ("지금까지 몇 학점 들었어?", "credits", None),
+    ("내가 졸업을 하려면 뭘 해야할까? 나 졸업할 수 있을까?", "graduation", None),
+    ("저 졸업할 수 있나요?", "graduation", None),
+    ("졸업까지 뭐가 부족해?", "graduation", None),
+    ("나 이대로 가면 졸업할 수 있어?", "graduation", None),
+    ("졸업 체크 해줘", "graduation", None),
+    ("전공필수 뭐 남았어?", "required_courses", None),
+    ("나 전필 다 들었어?", "required_courses", None),
+    ("재수강해야 하는 과목 있어?", "required_courses", "retake"),
+    ("내가 F 받은 과목 뭐야?", "required_courses", "retake"),
+    ("다음 학기에 뭐 들어야 해?", "required_courses", "next_term"),
+    ("비교과 얼마나 부족해?", "extracurricular", None),
+    ("내 마일리지 몇 점이야?", "extracurricular", None),
+    ("비교과 프로그램 추천해줘", "extracurricular", None),
+    ("내 성적 알려줘", "grades", None),
+    ("지난 학기 평점 몇이야?", "grades", "latest"),
+    ("2025학년도 1학기 성적 보여줘", "grades", "2025-1"),
+    ("1학년 2학기 성적 알려줘", "grades", "y1-2"),
+    ("나 학사경고야?", "warning", None),
+    ("학사경고 받았는데 어떻게 해야 해?", "warning", None),
+    ("나 제적까지 몇 번 남았어?", "warning", None),
+    ("How many credits do I have left?", "credits", None),
+    ("How many major credits do I still need?", "credits", "major"),
+    ("Can I graduate?", "graduation", None),
+    ("What am I missing for graduation?", "graduation", None),
+    ("Can you check if I can graduate?", "graduation", None),
+    ("Which required courses do I still need to take?", "required_courses", None),
+    ("Which courses did I fail?", "required_courses", "retake"),
+    ("What should I take next semester?", "required_courses", "next_term"),
+    ("What should I take next semester to graduate?", "required_courses", "next_term"),
+    ("Can I graduate next semester?", "graduation", None),  # 「다음 학기」가 있어도 들을 과목이 아니라 졸업 이야기다
+    ("What is my CGPA?", "grades", None),
+    ("Am I short on extracurricular points?", "extracurricular", None),
+    ("What is my GPA?", "grades", None),
+    ("Show my grades for semester 1 of 2026", "grades", "2026-1"),
+    ("Am I on academic warning?", "warning", None),
+    ("我还差多少学分？", "credits", None),
+    ("我專業學分還差多少？", "credits", "major"),  # 번체
+    ("我能毕业吗？", "graduation", None),
+    ("我还有哪些必修课没修？", "required_courses", None),
+    ("下学期我该选什么课？", "required_courses", "next_term"),
+    ("下学期我要修什么才能毕业？", "required_courses", "next_term"),
+    ("我下学期能毕业吗？", "graduation", None),
+    ("我的非学科里程还差多少？", "extracurricular", None),
+    ("我的绩点是多少？", "grades", None),
+    ("我受到学业警告了吗？", "warning", None),
+)
+# 규정을 묻거나 기록으로 답할 수 없는 말. 로그인했어도 지금처럼 규정에서 찾는다.
+GENERAL = (
+    "졸업 요건이 뭐야?", "졸업 요건 알려줘", "졸업하려면 평점 몇 이상이어야 해?", "졸업에 필요한 학점은 몇 학점이야?",
+    "학사경고 기준이 뭐야?", "내가 학사경고를 받으면 어떻게 돼?", "학사경고 몇 번 받으면 제적이야?", "평점 1.7이면 학사경고야?",
+    "비교과가 뭐야?", "비교과 신청 방법 알려줘", "전공필수랑 전공선택 차이가 뭐야?", "재수강하면 학점 어떻게 돼?",
+    "B+도 재수강할 수 있어?", "내 성적 언제 나와?", "성적 이의신청 어떻게 해?", "한 학기에 몇 학점까지 들을 수 있어?",
+    "내 친구가 학사경고 받았는데 어떻게 돼?", "나 장학금 받을 수 있어?", "나 휴학할 수 있어?", "복수전공하면 졸업학점 몇 학점이야?",
+    "조기졸업하려면 어떻게 해야 해?", "다음 학기 수강신청 언제야?", "제57조 알려줘", "안녕", "오늘 날씨 어때?",
+    "What are the graduation requirements?", "What is academic warning?", "What happens if I get an academic warning?",
+    "How is GPA calculated?", "How do I appeal a grade?", "Can I graduate early?", "Hello",
+    "毕业要求是什么？", "如果我受到学业警告会怎样？", "绩点怎么算？", "我可以申请奖学金吗？", "你好",
+)
+# (앞 질문들, 지금 질문, 주제, 콕 집어 물은 것). 주제가 None이면 규정 질문이다.
+FOLLOW_UPS = (
+    (["나 졸업학점 얼마나 남았어?"], "그럼 전공은?", "credits", "major"),
+    (["나 졸업학점 얼마나 남았어?"], "비교과는?", "extracurricular", None),
+    (["비교과 얼마나 부족해?"], "어떻게 채워?", "extracurricular", None),
+    (["전공필수 뭐 남았어?"], "다음 학기에는?", "required_courses", "next_term"),
+    (["내 성적 알려줘"], "지난 학기는?", "grades", "latest"),
+    (["나 졸업할 수 있어?", "비교과는?"], "어떻게 채우지?", "extracurricular", None),
+    (["How many credits do I have left?"], "What about my major?", "credits", "major"),
+    (["我能毕业吗？"], "那怎么办？", "graduation", None),
+    (["졸업 요건이 뭐야?"], "그럼 비교과는?", None, None),  # 규정을 묻던 사람이다
+    (["나 졸업할 수 있어?"], "졸업 요건이 뭐야?", None, None),
+    (["나 졸업할 수 있어?"], "휴학은 어떻게 해?", None, None),
+    (["나 졸업학점 얼마나 남았어?"], "고마워", None, None),
+    (["What are the graduation requirements?"], "What about credits?", None, None),
+)
+QUESTIONS = tuple(
+    RecordQuestion(topic, focus) for topic, focuses in (
+        ("graduation", (None,)), ("credits", (None, "major", "general")), ("required_courses", (None, "retake", "next_term")),
+        ("extracurricular", (None,)), ("grades", (None, "latest", "2025-1", "y2-1", "2031-1", "y4-2")), ("warning", (None,)),
+    ) for focus in focuses
+)
+
+
+def answer(question, student_id, lang="ko", *, markdown=True, find_article=None):
+    """질문 하나의 답. 가려내기부터 답 쓰기까지 실제 순서 그대로 부른다."""
+    read = question if isinstance(question, RecordQuestion) else read_question(question)
+    message = "" if isinstance(question, RecordQuestion) else question
+    return build_record_answer(read, message, student_id, None, lang=lang, markdown=markdown, find_article=find_article)
+
+
+def text_of(question, student_id, lang="ko", **options):
+    return answer(question, student_id, lang, **options)["answer"]
+
+
+class QuestionTest(unittest.TestCase):
+    """「내 기록」을 묻는 말과 규정을 묻는 말을 가려낸다."""
+
+    def test_own_questions(self):
+        for message, topic, focus in OWN:
+            with self.subTest(message=message):
+                self.assertEqual(read_question(message), RecordQuestion(topic, focus))
+
+    def test_general_questions(self):
+        for message in GENERAL:
+            with self.subTest(message=message):
+                self.assertIsNone(read_question(message))
+
+    def test_follow_ups_continue_the_question_before(self):
+        for previous, message, topic, focus in FOLLOW_UPS:
+            with self.subTest(previous=previous, message=message):
+                self.assertEqual(read_question(message, previous), None if topic is None else RecordQuestion(topic, focus))
+        # 앞 질문이 없으면 무엇을 묻는지 모르는 말이다.
+        for message in ("그럼 전공은?", "어떻게 채워?", "다음 학기에는?", "What about my major?", "那怎么办？"):
+            with self.subTest(message=message):
+                self.assertIsNone(read_question(message))
+
+    def test_spacing_marks_and_width_do_not_matter(self):
+        for message in ("나졸업학점얼마나남았어", "나 졸업학점 얼마나 남았어", "  나 졸업학점\n얼마나 남았어??  "):
+            with self.subTest(message=message):
+                self.assertEqual(read_question(message), RecordQuestion("credits"))
+        self.assertEqual(read_question("ＨＯＷ　ＭＡＮＹ　ＣＲＥＤＩＴＳ　ＤＯ　Ｉ　ＨＡＶＥ　ＬＥＦＴ？"), RecordQuestion("credits"))
+
+    def test_areas_can_be_asked_without_the_word_credits(self):
+        for message, focus in (
+            ("교양 얼마나 남았어?", "general"), ("나 전공 다 채웠어?", "major"), ("전공 아직 부족해?", "major"), ("전공 다 채운 건지 봐줘", "major"),
+            ("전공이랑 교양 얼마나 남았어?", None), ("일반선택 얼마나 남았어?", None), ("Have I finished my major?", "major"),
+            ("What's left in my general education?", "general"), ("专业还差多少？", "major"), ("通识修满了吗？", "general"),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(read_question(message), RecordQuestion("credits", focus))
+        self.assertEqual(read_question("필수 남은 거 있어?"), RecordQuestion("required_courses"))
+        # 영역 이름이 있어도 다른 낱말이 섞이면 기록 이야기가 아니다.
+        for message in (
+            "내 전공 뭐야?", "내 전공 사무실 어디야?", "전공 책 남았어?", "교양 수업 자리 남았어?", "교양 종강 얼마나 남았어?", "전공 사물함 남은 거 있어?",
+            "What is a major?", "How many seats are left in general education classes?", "我的专业是什么？", "专业实验室还有几个位置？",
+        ):
+            with self.subTest(message=message):
+                self.assertIsNone(read_question(message))
+
+    def test_limits_are_rules_but_one_more_warning_is_mine(self):
+        for message in (
+            "학사경고는 평점 몇 점부터야?", "평점 얼마 미만이 학사경고야?", "학사경고 받는 평점이 얼마야?", "학사경고 몇 번 받아야 제적이야?",
+            "학사경고 두 번 받으면 제적이야?", "재수강은 몇 점부터 할 수 있어?", "How many warnings before dismissal?", "几次学业警告会被开除？",
+        ):
+            with self.subTest(message=message):
+                self.assertIsNone(read_question(message))
+        for message in ("학고 한번 더 맞으면 나 제적이야?", "나 학사경고 몇 번이야?", "경고 몇 번 받았지 나", "If I get one more warning, will I be dismissed?"):
+            with self.subTest(message=message):
+                self.assertEqual(read_question(message), RecordQuestion("warning"))
+        self.assertIsNone(read_question("화재 경고 떴어"))
+
+    def test_chat_style_does_not_matter(self):
+        for message, topic in (
+            ("나 졸업학점 얼마나 남앗어ㅠㅠ", "credits"), ("교양 다 채웟나??", "credits"), ("전공 얼마나 남았어 ㅋㅋ", "credits"),
+            ("비교과 다 했어?", "extracurricular"), ("졸업 요건 충족률 알려줘", "graduation"), ("다음 학기 시간표 뭐 넣어야 할까", "required_courses"),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(read_question(message).topic, topic)
+        self.assertEqual(read_question("그럼 교양은? \U0001f64f", ["나 졸업학점 얼마나 남았어?"]), RecordQuestion("credits", "general"))
+        # 학년만 말하면 학기별 성적을 모두 보여 준다.
+        self.assertEqual(read_question("2학년 때는?", ["지난 학기 평점 몇이야?"]), RecordQuestion("grades"))
+        self.assertIsNone(read_question("2학년 때는?", ["나 졸업학점 얼마나 남았어?"]))
+
+    def test_repeated_words_do_not_slow_it_down(self):
+        # 「나는」은 「나」와 「는」으로도 잘린다. 자르는 방법을 모두 해 보면 되풀이마다 시간이 두 배가 된다.
+        for unit in ("나는", "남은거", "is it ", "怎么样"):
+            started = time.perf_counter()
+            read_question(unit * 22 + "글", ["나 졸업학점 얼마나 남았어?"])
+            with self.subTest(unit=unit):
+                self.assertLess(time.perf_counter() - started, 1)
+
+    def test_long_stories_go_to_the_regulations(self):
+        self.assertEqual(MAX_QUESTION_CHARS, 300)  # API 명세에 적은 글자 수
+        question = "나 졸업학점 얼마나 남았어?"
+        self.assertIsNotNone(read_question(question.rjust(MAX_QUESTION_CHARS)))
+        self.assertIsNone(read_question(question.rjust(MAX_QUESTION_CHARS + 1)))
+
+
+class AnswerTest(unittest.TestCase):
+    """답의 글과 숫자."""
+
+    def test_every_answer_is_complete_in_every_language(self):
+        self.assertEqual({question.topic for question in QUESTIONS}, set(TOPICS))
+        self.assertEqual(set(TOPICS), set(get_args(RecordTopic)))
+        for student_id in STUDENT_IDS:
+            for question in QUESTIONS:
+                for lang in LANGS:
+                    with self.subTest(student_id=student_id, question=question, lang=lang):
+                        body = answer(question, student_id, lang)
+                        self.assertEqual(set(body), SIX_FIELDS | {"record"})
+                        self.assertEqual((body["answered"], body["personalized"], body["citations"]), (True, True, []))
+                        record = ChatRecord.model_validate(body["record"])
+                        self.assertEqual((record.student_id, record.topic), (student_id, question.topic))
+                        paragraphs = body["answer"].split("\n\n")
+                        # 첫 문단이 결론이고, 화면이 따로 쓸 수 있게 headline에도 담는다.
+                        self.assertEqual(paragraphs[0], record.headline)
+                        self.assertFalse(paragraphs[0].startswith("- "))
+                        self.assertTrue(all(paragraph.strip() for paragraph in paragraphs))
+                        self.assertNotRegex(body["answer"], r"[{}]|None|\*\*\*\*|  |: \n|undefined")
+                        if lang != "ko":
+                            self.assertIsNone(HANGUL.search(str(body)))
+                        # 앱은 Markdown을 그리지 않는다. 같은 글을 기호만 바꿔 준다.
+                        plain = text_of(question, student_id, lang, markdown=False)
+                        self.assertNotIn("**", plain)
+                        self.assertEqual(plain, re.sub(r"(?m)^- ", "· ", body["answer"]).replace("**", ""))
+
+    def test_cards_and_buttons_come_from_the_record(self):
+        for student_id in STUDENT_IDS:
+            for lang in LANGS:
+                record = build_student_record(student_id, lang).model_dump(mode="json")
+                shortages, unchecked = ({item["key"]: item for item in record[name]} for name in ("shortages", "unchecked"))
+                for question in QUESTIONS:
+                    with self.subTest(student_id=student_id, question=question, lang=lang):
+                        reply = answer(question, student_id, lang)["record"]
+                        for item in reply["shortages"]:
+                            self.assertEqual(item, shortages[item["key"]])
+                        for item in reply["unchecked"]:
+                            self.assertEqual(item, unchecked[item["key"]])
+                        for name in ("shortages", "unchecked", "actions"):
+                            keys = [item["key"] for item in reply[name]]
+                            self.assertEqual(len(keys), len(set(keys)))
+                        self.assertTrue(all(source["source_url"] for source in reply["basis"]))
+                with self.subTest(student_id=student_id, lang=lang):
+                    whole = answer(RecordQuestion("graduation"), student_id, lang)["record"]
+                    self.assertEqual(
+                        [whole[name] for name in ("headline", "shortages", "unchecked", "actions")],
+                        [record[name] for name in ("headline", "shortages", "unchecked", "actions")],
+                    )
+
+    def test_the_two_questions_of_the_report(self):
+        # 2026-12-27에 사용자가 화면을 보여 준 두 질문. 앞에서는 「규정 문서에서 확인할 수 없습니다」와 조문 이름만 나왔다.
+        self.assertEqual(text_of("나 졸업학점 얼마나 남았어?", "demo-d02"), (
+            "졸업에 필요한 130학점을 모두 채웠습니다.\n\n"
+            "- **전공**: 모두 채웠습니다(75/75학점).\n"
+            "- **교양·MSC**: 모두 채웠습니다(36/36학점).\n\n"
+            "학점 말고도 남은 요건: 취업진로 1회, 비교과 마일리지 20점."
+        ))
+        body = answer("내가 졸업을 하려면 뭘 해야할까? 나 졸업할 수 있을까?", "demo-d02")
+        self.assertEqual(body["answer"], (
+            "졸업까지 2가지가 부족합니다: 취업진로 1회, 비교과 마일리지 20점.\n\n"
+            "- **취업진로 11/12회**: 4학년 진로상담 기록이 없습니다. 신청 방법은 학과에 확인하세요.\n"
+            "- **비교과 마일리지 480/500점**: BISKIT에서 비교과 프로그램을 이수하거나 자기주도활동을 인정받아 채웁니다. "
+            "비교과 기준을 채우지 못하면 졸업이 아니라 수료로 처리됩니다. "
+            "2024학년도까지 입학한 학생의 기준은 2025년 3월 1일에 남아 있던 4학기에 학기마다 125점입니다.\n\n"
+            "이미 채운 요건: 총학점, 전공, 교양·MSC, 평점평균, 졸업논문.\n\n"
+            "이 기록만으로 판정하지 않은 요건: 전공필수 과목, 사회봉사1. 학과에 확인하세요."
+        ))
+        self.assertEqual([(action["key"], action["url"]) for action in body["record"]["actions"]], [("biskit", "https://biskit.kumoh.ac.kr/")])
+
+    def test_credits_say_how_much_and_where(self):
+        self.assertEqual(text_of("나 졸업학점 얼마나 남았어?", "demo-d05"), (
+            "졸업까지 60학점이 남았습니다(70/130학점).\n\n"
+            "이 가운데 전공 32학점, 교양 7학점은 영역이 정해져 있고, 나머지 21학점은 일반선택 등 어떤 과목으로 채워도 됩니다. "
+            "정규학기에 최대 18학점씩 들으면 적어도 4학기가 더 필요합니다.\n\n"
+            "- **전공**: 32학점 남았습니다(38/70학점). 총 전공 70학점을 채우거나 심화전공 하나를 채우면 됩니다. "
+            "어느 쪽이든 기본전공 40학점이 함께 필요합니다.\n"
+            "- **교양**: 7학점 남았습니다(32/39학점). 교양선택은 7학점을 더 고르면 됩니다.\n\n"
+            "학점 말고도 남은 요건: 전공필수 3과목, 비교과 마일리지 480점."
+        ))
+        self.assertEqual(text_of("전공 학점 얼마나 남았어?", "demo-d07"), (
+            "전공 학점은 28학점 남았습니다(42/70학점).\n\n"
+            "총 전공 70학점을 채우거나 심화전공 하나를 채우면 됩니다. 어느 쪽이든 기본전공 40학점이 함께 필요합니다.\n\n"
+            "- **기본전공**: 24/40학점, 16학점 부족\n"
+            "- **총 전공**: 42/70학점, 28학점 부족\n"
+            "- **시스템소프트웨어 심화전공**: 12/24학점, 12학점 부족\n"
+            "- **응용소프트웨어 심화전공**: 12/27학점, 15학점 부족\n\n"
+            "졸업까지 63학점이 남았습니다(67/130학점)."
+        ))
+        self.assertTrue(text_of("How many credits do I have left?", "demo-d08", "en").startswith("You have 72 credits left to graduate (58/130 credits)."))
+        self.assertTrue(text_of("我还差多少学分？", "demo-d08", "zh").startswith("距离毕业还差72学分（58/130学分）。"))
+
+    def test_required_courses_name_the_courses(self):
+        self.assertEqual(text_of("전공필수 뭐 남았어?", "demo-d07"), (
+            "전공필수는 6과목이 남았습니다(4/10과목).\n\n"
+            "- **편성 학기가 지난 과목**: 컴퓨터공학입문(GA3044, 1학년 2학기), 인공지능(GA3012, 2학년 2학기), 컴퓨터구조(GA3015, 2학년 2학기)\n"
+            "- **앞으로 들을 과목**: 운영체제(GA3020, 3학년 1학기), 오픈소스프로젝트(GA3028, 3학년 2학기), 창의설계프로젝트1(종합설계)(GA3033, 4학년 1학기)\n"
+            "- **필수 교양**: 디지털문해력(LA0366, 1학년 1학기), 선형대수학(LA0513, 1학년 2학기)\n\n"
+            "다음 학기(2027학년도 1학기)에는 운영체제(GA3020), 디지털문해력(LA0366)부터 신청하세요. "
+            "듣지 않았거나 F를 받은 필수 과목은 수강신청에서 먼저 신청해야 합니다."
+        ))
+        # 2023학년도 입학자는 목록을 확인하지 못했다. 다 들었다고도, 남았다고도 하지 않는다.
+        body = answer("전공필수 뭐 남았어?", "demo-d02")
+        self.assertTrue(body["answer"].startswith("전공필수 과목: 2023학년도 입학자의 전공필수 전체 목록을 확인하지 못해 판정하지 않았습니다."))
+        self.assertEqual([action["key"] for action in body["record"]["actions"]], ["department_notices"])
+        self.assertEqual([item["key"] for item in body["record"]["unchecked"]], ["required_courses"])
+
+        retake = text_of("재수강해야 하는 과목 있어?", "demo-d06")
+        self.assertTrue(retake.startswith("다시 들어야 하는 필수 과목은 자료구조(GA3006)입니다.\n\n다음 학기(2027학년도 1학기)에는 자료구조(GA3006)부터 신청하세요."))
+        self.assertIn("- **D+**: 이산수학, 컴퓨터구조\n- **C0**: 대학수학1, 선형대수학, C++프로그래밍, 인공지능\n", retake)
+        # 재수강할 수 있는 성적은 C+까지다(학사운영 규정 제142조 ⑤). B0 이상과 취소된 성적은 목록에 없다.
+        for student_id in STUDENT_IDS:
+            rows = dict(re.findall(r"^- \*\*([A-F][+0]?)\*\*: (.+)$", text_of("재수강해야 하는 과목 있어?", student_id), re.MULTILINE))
+            low = {}
+            for term in build_student_record(student_id).terms:
+                for course in term.courses:
+                    if course.code and not course.replaced and course.grade in ("D0", "D+", "C0", "C+"):
+                        low.setdefault(course.grade, []).append(course.name)
+            with self.subTest(student_id=student_id):
+                self.assertEqual({grade: names.split(", ") for grade, names in rows.items()}, low)
+        cleared = text_of("내가 F 받은 과목 뭐야?", "demo-d03")
+        self.assertTrue(cleared.startswith("다시 들어야 하는 필수 과목은 없습니다."))
+        self.assertRegex(cleared, r"F를 받았던 과목은 모두 다시 이수했습니다: 확률및통계\(\w+\), 자료구조\(\w+\), 컴퓨터구조\(\w+\), 운영체제\(\w+\)\.")
+
+    def test_grades_by_term_and_by_course(self):
+        self.assertEqual(text_of("내 성적 알려줘", "demo-d08"), (
+            "전체 평점평균은 1.87입니다(4.50 만점). 졸업 기준 2.00보다 0.13 낮습니다.\n\n"
+            "- **2025학년도 1학기**: 2.24 (17학점)\n"
+            "- **2025학년도 2학기**: 1.88 (17학점)\n"
+            "- **2026학년도 1학기**: 1.50 (18학점) · 학사경고\n"
+            "- **2026학년도 2학기**: 1.50 (15학점) · 학사경고\n\n"
+            "F를 받은 자료구조(GA3006), 인공지능(GA3012)에서 C+를 받으면 전체 평점평균이 2.10까지 오릅니다(다른 성적이 그대로일 때).\n\n"
+            "지금 학사경고 상태입니다. 통산 2회, 연속 2회입니다."
+        ))
+        latest = text_of("지난 학기 성적 알려줘", "demo-d08")
+        self.assertTrue(latest.startswith("2026학년도 2학기 평점평균은 1.50입니다. 기준 1.75보다 낮아 학사경고를 받은 학기입니다.\n\n- **선형대수학**: C0 (3학점) · 재수강\n"))
+        self.assertIn("- **선형대수학**: F (3학점) · 재수강으로 취소됨", text_of("1학년 2학기 성적 알려줘", "demo-d08"))
+        # 아직 다니지 않은 학기를 물으면 없다고 하고, 있는 학기를 보여 준다.
+        absent = text_of("4학년 2학기 성적 알려줘", "demo-d05")
+        self.assertTrue(absent.startswith("4학년 2학기에 들은 과목이 이 기록에 없습니다."))
+        self.assertIn("- **2026학년도 2학기**: 3.67 (18학점)", absent)
+
+        self.assertTrue(text_of("내 자료구조 성적 뭐야?", "demo-d06").startswith("자료구조(GA3006) 성적은 F입니다(2026학년도 1학기). 재수강하면 종전 성적을 취소할 수 있습니다."))
+        retaken = text_of("내 확률및통계 성적 알려줘", "demo-d06")
+        self.assertTrue(retaken.startswith("확률및통계(LA0515) 성적은 C+입니다(2026학년도 1학기).\n\n- **확률및통계, 2025학년도 2학기**: F (3학점) · 재수강으로 취소됨"))
+        # 「basic programming」의 끝에 「C Programming」이 들어 있지만 다른 과목이다.
+        named = text_of("What is my grade in basic programming?", "demo-d02", "en")
+        self.assertTrue(named.startswith("Your grade for Basic Programming (CD0059) is B0 (Academic year 2023, semester 1)."))
+        self.assertNotIn("CD0060", named)
+        self.assertEqual(named.count("Your grade for"), 1)
+
+    def test_warning_says_what_the_rules_say(self):
+        body = answer("학사경고 받았는데 어떻게 해야 해?", "demo-d08", markdown=False)
+        self.assertEqual(body["answer"], (
+            "지금 학사경고 상태입니다. 통산 2회, 연속 2회입니다.\n\n"
+            "받은 학기: 2026학년도 1학기 1.50, 2026학년도 2학기 1.50. 한 학기 평점평균이 1.75 미만이면 받습니다.\n\n"
+            "· 성적 확정일부터 수강신청 전날까지 학생상담센터(학생회관 202호)나 교수학습개발센터에서 한 번 이상 상담받아야 합니다.\n"
+            "· 학사경고가 연속 2회라서 다음 학기(2027학년도 1학기) 수강신청이 최대 15학점으로 제한될 수 있습니다.\n"
+            "· 학사경고를 2회 더 받으면 통산 4회가 되어 제적됩니다. 한 학기 평점평균이 1.75 이상이면 학사경고가 늘지 않습니다.\n"
+            "· 재수강으로 성적을 올려도 이미 받은 학사경고는 취소되지 않습니다."
+        ))
+        self.assertEqual([action["key"] for action in body["record"]["actions"]], ["counseling_center"])
+        past = answer("나 학사경고야?", "demo-d03")
+        self.assertTrue(past["answer"].startswith("지금은 학사경고 상태가 아닙니다. 앞서 통산 1회 받았습니다."))
+        self.assertEqual(past["record"]["actions"], [])
+        self.assertEqual(text_of("나 학사경고야?", "demo-d05"), (
+            "학사경고를 받은 학기가 없습니다.\n\n"
+            "학기별 평점평균이 모두 기준 1.75 이상입니다. 가장 낮은 학기는 2026학년도 2학기, 3.67입니다."
+        ))
+
+    def test_extracurricular_points_to_the_programme_site(self):
+        for student_id in STUDENT_IDS:
+            with self.subTest(student_id=student_id):
+                self.assertEqual([action["key"] for action in answer("비교과 뭐 들어야 해?", student_id)["record"]["actions"]], ["biskit"])
+        self.assertTrue(text_of("비교과 얼마나 부족해?", "demo-d04").startswith("비교과 마일리지가 120점 부족합니다(380/500점).\n\nBISKIT에서"))
+        done = answer("비교과 얼마나 부족해?", "demo-d03")
+        self.assertTrue(done["answer"].startswith("비교과 마일리지 500점을 모두 채웠습니다."))
+        self.assertEqual(done["record"]["shortages"], [])
+
+    def test_nothing_short_says_so(self):
+        record = replace(graduation_rules.DEMO_RECORD, mileage=500, counseling_years=(1, 2, 3, 4))
+        with patch.object(graduation_rules, "DEMO_RECORD", record):
+            body = answer("나 졸업할 수 있어?", "demo-d02")
+            credits = text_of("나 졸업학점 얼마나 남았어?", "demo-d02")
+        self.assertEqual(body["answer"], (
+            "확인한 졸업 요건을 모두 채웠습니다.\n\n"
+            "이미 채운 요건: 총학점, 전공, 교양·MSC, 취업진로, 비교과 마일리지, 평점평균, 졸업논문.\n\n"
+            "이 기록만으로 판정하지 않은 요건: 전공필수 과목, 사회봉사1. 학과에 확인하세요."
+        ))
+        self.assertEqual((body["record"]["shortages"], body["record"]["actions"]), ([], []))
+        self.assertNotIn("남은 요건", credits)
+
+    def test_only_matching_articles_are_cited(self):
+        """조문은 답에 쓴 것만 인용한다. 색인에 없는 조문은 빼고 답한다."""
+        def cited(question, student_id, missing=()):
+            asked = []
+
+            def find_article(document, article, title, paragraph=""):
+                asked.append(f"{document} {article}{paragraph}")
+                return None if article in missing else {"article_path": f"{article}({title}){paragraph}"}
+
+            citations = answer(question, student_id, find_article=find_article)["citations"]
+            self.assertEqual(len(citations), len([name for name in asked if name.split()[-1].rstrip("⑤") not in missing]))
+            return asked
+
+        self.assertEqual(cited("나 졸업할 수 있어?", "demo-d02"), ["학칙 제64조", "학사운영 규정 제195조"])
+        self.assertEqual(cited("나 졸업할 수 있어?", "demo-d08"), ["학칙 제64조", "학사운영 규정 제195조", "학칙 제57조"])
+        self.assertEqual(cited("나 졸업학점 얼마나 남았어?", "demo-d02"), ["학칙 제64조"])
+        self.assertEqual(cited("비교과 얼마나 부족해?", "demo-d02"), ["학사운영 규정 제195조"])
+        self.assertEqual(cited("재수강해야 하는 과목 있어?", "demo-d06"), ["학사운영 규정 제142조", "학사운영 규정 제177조", "학사운영 규정 제165조⑤"])
+        self.assertEqual(cited("내 성적 알려줘", "demo-d05"), ["학칙 제56조", "학칙 제64조"])
+        self.assertEqual(cited("나 학사경고야?", "demo-d05"), ["학칙 제57조"])
+        self.assertEqual(cited("나 학사경고야?", "demo-d08", missing=("제41조",)), ["학칙 제57조", "학사운영 규정 제178조의2", "학사운영 규정 제178조", "학칙 제41조"])
+
+
+@dataclass(frozen=True)
+class Chunk:
+    article_path: str
+    start: int
+    end: int
+    document: str
+    text: str
+
+
+@dataclass(frozen=True)
+class Hit:
+    chunk: Chunk
+
+
+# 가상 규정 두 권. 번호가 같은 조(제3조)가 두 권에 다 있고, 「가상 별빛 규정」의 제5조는 항마다 나뉘어 있다.
+STAR = "제3조(별빛 등급) 별빛은 다섯 등급이다.제5조(관측) 관측은 밤에 한다.① 맑은 날에 한다.② 흐린 날에는 쉰다.제5조의2(보관) 렌즈는 상자에 둔다."
+CLOUD = "제3조(구름 이름) 구름에는 이름을 붙인다."
+
+
+def chunks(document, source):
+    starts = [match.start() for match in re.finditer(r"제\d+조(?:의\d+)?\(|[①②] ", source)] + [len(source)]
+    found, article = [], ""
+    for start, end in zip(starts, starts[1:]):
+        head = re.match(r"제\d+조(?:의\d+)?\(.*?\)", source[start:end])
+        article = head.group() if head else article
+        found.append(Chunk(article if head else f"{article} {source[start]}", start, end, document, source[start:end]))
+    return found
+
+
+def fictional_retrieval(calls=None):
+    """검색기 자리에 끼우는 가짜. 어떤 말로 찾았는지 calls에 적고 모든 조각을 돌려준다(순위가 엉뚱해도 되는지 보려고 뒤집는다)."""
+    documents = {"가상 별빛 규정": STAR, "가상 구름 규정": CLOUD}
+    hits = [Hit(chunk) for name, source in documents.items() for chunk in chunks(name, source)][::-1]
+
+    def search(query):
+        if calls is not None:
+            calls.append(query)
+        return hits
+
+    return ChatRetrieval(
+        search=search, source="", document_title="", effective_date=date(2099, 1, 1), source_url=None,
+        document_for_chunk=lambda chunk: {
+            "source": documents[chunk.document], "document_title": chunk.document, "effective_date": date(2099, 1, 1),
+            "source_url": "https://example.invalid/fictional",
+        },
+    )
+
+
+class FindArticleTest(unittest.TestCase):
+    """번호를 아는 조문을 색인에서 꺼낸다."""
+
+    def test_document_number_and_paragraph_must_match(self):
+        calls = []
+        retrieval = fictional_retrieval(calls)
+        star = retrieval.find_article("별빛 규정", "제3조", "별빛 등급")
+        self.assertEqual(star, {
+            "article_path": "제3조(별빛 등급)", "document": "가상 별빛 규정", "effective_date": date(2099, 1, 1),
+            "snippet": "제3조(별빛 등급) 별빛은 다섯 등급이다.", "source_url": "https://example.invalid/fictional",
+        })
+        self.assertEqual(retrieval.find_article("구름 규정", "제3조", "구름 이름")["snippet"], CLOUD)
+        self.assertEqual(calls, ["제3조 별빛 등급", "제3조 구름 이름"])
+        # 제5조와 제5조의2를 섞지 않는다. 항을 말하지 않으면 조의 첫 조각이다.
+        self.assertEqual(retrieval.find_article("별빛 규정", "제5조", "관측")["snippet"], "제5조(관측) 관측은 밤에 한다.")
+        self.assertEqual(retrieval.find_article("별빛 규정", "제5조", "관측", "②")["snippet"], "② 흐린 날에는 쉰다.")
+        self.assertEqual(retrieval.find_article("별빛 규정", "제5조의2", "보관")["article_path"], "제5조의2(보관)")
+        # 바라는 항이 색인에 없으면 조의 첫 조각을 쓴다.
+        self.assertEqual(retrieval.find_article("별빛 규정", "제5조", "관측", "⑨")["article_path"], "제5조(관측)")
+
+    def test_missing_articles_are_left_out(self):
+        retrieval = fictional_retrieval()
+        for document, article in (("구름 규정", "제5조"), ("별빛 규정", "제50조"), ("별빛 규정", "제3조의2"), ("바람 규정", "제3조")):
+            with self.subTest(document=document, article=article):
+                self.assertIsNone(retrieval.find_article(document, article, "관측"))
+
+
+class RouteTest(unittest.TestCase):
+    """질문 주소 두 개. 로그인한 학생에게만 기록으로 답하고, 나머지 요청의 응답은 글자까지 전과 같다."""
+
+    OWN_QUESTION = "나 졸업학점 얼마나 남았어?"
+    SIGNED_IN = {"use_academic_data": True, "student_id": "demo-d02"}
+
+    def app(self, transport=None):
+        application = create_app(chat_retrieval=fictional_retrieval())
+        if transport is not None:
+            application.state.ai_chat = AiChat(SETTINGS, transport=transport)
+        return application
+
+    def ask(self, application, message=OWN_QUESTION, **fields):
+        response = call_app(application, "POST", CHAT, json_body={"message": message, "session_id": SESSION, **fields})
+        self.assertEqual(response.status, 200)
+        return response.json()
+
+    def test_both_addresses_answer_from_the_record_without_ai(self):
+        for lang in LANGS:
+            with self.subTest(lang=lang):
+                transport = CallsTransport()  # 부르면 꺼낼 응답이 없어 실패한다.
+                application = self.app(transport)
+                request = {**self.SIGNED_IN, "lang": lang, "answer_format": "markdown"}
+                body = self.ask(application, **request)
+                self.assertEqual(set(body), SIX_FIELDS | {"record"})
+                self.assertEqual((body["session_id"], body["answered"], body["personalized"]), (SESSION, True, True))
+                self.assertEqual(body["answer"], text_of(self.OWN_QUESTION, "demo-d02", lang))
+                self.assertEqual(body["record"], answer(self.OWN_QUESTION, "demo-d02", lang)["record"])
+                self.assertEqual(body["citations"], [])  # 가상 색인에는 학칙이 없다.
+
+                response = stream_app(application, STREAM, json_body={"message": self.OWN_QUESTION, "session_id": SESSION, **request})
+                events = parse_events(response.text())
+                self.assertEqual([name for name, _ in events], ["meta", "answer", "done"])
+                meta, text, done = (data for _, data in events)
+                self.assertEqual(meta["record"], body["record"])
+                self.assertEqual((meta["session_id"], meta["answered"], meta["personalized"], meta["citations"]), (SESSION, True, True, []))
+                self.assertEqual(text, {"text": body["answer"], "replace": False})
+                self.assertEqual(set(done["latency_ms"]), set(body["latency_ms"]))
+                self.assertEqual(transport.calls, [])
+
+    def test_plain_text_is_the_default(self):
+        body = self.ask(self.app(), **self.SIGNED_IN)
+        self.assertEqual(body["answer"], text_of(self.OWN_QUESTION, "demo-d02", markdown=False))
+        self.assertNotIn("**", body["answer"])
+
+    def test_it_works_without_a_regulation_index(self):
+        body = self.ask(create_app(), **self.SIGNED_IN)
+        self.assertEqual((body["answered"], body["personalized"], body["citations"]), (True, True, []))
+        self.assertIn("record", body)
+
+    def test_previous_questions_are_read(self):
+        body = self.ask(self.app(), "그럼 전공은?", previous_questions=[self.OWN_QUESTION], **self.SIGNED_IN)
+        self.assertEqual(body["record"]["headline"], "전공 학점은 모두 채웠습니다(75/75학점).")
+        self.assertNotIn("record", self.ask(self.app(), "그럼 전공은?", **self.SIGNED_IN))
+
+    def test_other_requests_keep_the_old_answer(self):
+        old = self.ask(self.app())
+        self.assertEqual(set(old), SIX_FIELDS)
+        self.assertIs(old["personalized"], False)
+        for fields in (
+            {"use_academic_data": True}, {"student_id": "demo-d02"}, {"use_academic_data": False, "student_id": "demo-d02"},
+            # 모르는 학생이거나 모양이 다른 값이면 로그인하지 않은 것과 같다. 400을 내지 않는다.
+            *({"use_academic_data": True, "student_id": value} for value in (
+                "demo-d01", "demo-d99", "DEMO-D02", " demo-d02", "", None, 20990002, True, ["demo-d02"], {"id": "demo-d02"}, "x" * 500,
+            )),
+        ):
+            with self.subTest(fields=fields):
+                self.assertEqual(self.ask(self.app(), **fields), old)
+        for message in ("졸업 요건이 뭐야?", "안녕"):
+            with self.subTest(message=message):
+                self.assertEqual(self.ask(self.app(), message, **self.SIGNED_IN), self.ask(self.app(), message))
+
+    def test_the_model_never_receives_the_record(self):
+        """규정 질문은 로그인했어도 전과 똑같은 글이 AI로 간다. 학생 번호도, 기록도 넣지 않는다."""
+        sent = []
+        for fields in ({}, self.SIGNED_IN):
+            transport = CallsTransport(sse(delta(content="제3조에 따르면 별빛은 다섯 등급입니다.")))
+            stream_app(self.app(transport), STREAM, json_body={"message": "별빛 등급이 뭐야?", "session_id": SESSION, **fields})
+            sent.append([call["messages"] for call in transport.calls])
+        self.assertEqual(len(sent[0]), 1)
+        self.assertEqual(sent[0], sent[1])
+        self.assertNotIn("demo-d02", str(sent[1]))
+
+
+if __name__ == "__main__":
+    unittest.main()

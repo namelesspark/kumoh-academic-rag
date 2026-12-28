@@ -1,4 +1,4 @@
-// 졸업 체크 화면 테스트. 브라우저와 서버를 띄우지 않고, 가짜 화면 객체와 가짜 서버 요청 함수(fetch)로
+// 졸업 요건 진단 화면 테스트. 브라우저와 서버를 띄우지 않고, 가짜 화면 객체와 가짜 서버 요청 함수(fetch)로
 // chat.js를 그대로 실행한다. 숫자·이름·주소는 모두 가상 값이다.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
 const script = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
+const hindi = readFileSync(new URL("../../app/chat_web/assets/lang-hi.js", import.meta.url), "utf8");  // chat.js보다 먼저 받는 힌디어 사전
 const styles = readFileSync(new URL("../../app/chat_web/assets/chat.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("../../app/chat_web/index.html", import.meta.url), "utf8");
 // 로그인 화면의 시연 계정 버튼. 실제 index.html에 적힌 순서 그대로 [학번, 설명 글]을 읽는다.
@@ -134,8 +135,8 @@ const d02Student = { id: "demo-d02", label: "가상 학생 D02", scenario: "졸�
 // labels를 주면 학생 목록과 로그인 응답의 이름표를 주소의 ?lang= 값(없으면 ko)에 맞춰 그 표에서 고른다.
 function loadChat(fetch, language = "ko", { student = d02Student, login, labels } = {}) {
   const elements = new Map();
-  // 첫 화면의 졸업 체크 카드와 비교과 추천 카드. 시작 버튼만 있던 패널은 없어졌고, 카드를 누르면 바로 졸업 체크를 부른다.
-  // 두 카드는 같은 요청을 보낸다(추천 프로그램은 졸업 체크 결과 아래에 나온다).
+  // 첫 화면의 졸업 요건 진단 카드와 비교과 추천 카드. 시작 버튼만 있던 패널은 없어졌고, 카드를 누르면 바로 졸업 요건 진단을 부른다.
+  // 두 카드는 같은 요청을 보낸다(추천 프로그램은 졸업 요건 진단 결과 아래에 나온다).
   const [card, biskit] = ["graduation", "biskit"].map(feature => {
     const node = new FakeElement("button");
     node.dataset = { feature };
@@ -193,6 +194,7 @@ function loadChat(fetch, language = "ko", { student = d02Student, login, labels 
       return Promise.resolve({ ok: true, json: async () => ({ students: [named] }) });
     },
   };
+  runInNewContext(hindi, context, { filename: "lang-hi.js" });
   runInNewContext(script, context, { filename: "chat.js" });
 
   const page = {
@@ -240,7 +242,7 @@ async function selectStudent(page) {
   page.selected = true;
 }
 
-// 졸업 체크 카드를 누른다. 비교과 추천 카드로 같은 흐름을 볼 때는 그 카드를 넘긴다.
+// 졸업 요건 진단 카드를 누른다. 비교과 추천 카드로 같은 흐름을 볼 때는 그 카드를 넘긴다.
 async function pressCheck(page, card = page.card) {
   await selectStudent(page);
   click(card);
@@ -283,7 +285,7 @@ function assertErrorInsteadOfTable(page) {
   assert.equal(byTag(page.transcript, "table").length, 0);
   const errors = page.transcript.querySelectorAll(".error");
   assert.equal(errors.length, 1);
-  assert.match(text(errors[0]), /졸업 체크 결과를 받지 못했어요\./);
+  assert.match(text(errors[0]), /졸업 요건 진단 결과를 받지 못했어요\./);
 }
 
 const fictionalBasis = {
@@ -382,7 +384,7 @@ const threeItems = {
   ],
 };
 
-test("졸업 체크 카드를 한 번 누르면 요청 한 번을 보내고, 이슈의 예시 응답을 상위 행과 세부 행으로 그린다", async () => {
+test("졸업 요건 진단 카드를 한 번 누르면 요청 한 번을 보내고, 이슈의 예시 응답을 상위 행과 세부 행으로 그린다", async () => {
   const requests = [];
   const page = loadChat(serving(issueExample, requests));
   await pressCheck(page);
@@ -575,7 +577,7 @@ for (const [label, payload] of [
   });
 }
 
-test("질문 요청의 잠금은 졸업 체크의 별도 잠금과 분리한다", async () => {
+test("질문 요청의 잠금은 졸업 요건 진단의 별도 잠금과 분리한다", async () => {
   let answer;
   const page = loadChat((path, options = {}) => path === "/api/v1/chat" ? new Promise(resolve => { answer = resolve; }) : serving(threeItems)(path, options));
   await selectStudent(page);
@@ -590,7 +592,7 @@ test("질문 요청의 잠금은 졸업 체크의 별도 잠금과 분리한다"
   assert.notEqual(page.biskit.disabled, true);
 });
 
-for (const [label, pick] of [["졸업 체크 카드", page => page.card], ["비교과 추천 카드", page => page.biskit]]) {
+for (const [label, pick, waiting] of [["졸업 요건 진단 카드", page => page.card, "졸업 요건 진단 결과를 불러오는 중…"], ["비교과 추천 카드", page => page.biskit, "비교과 추천을 불러오는 중…"]]) {
   test(`${label}로 부른 결과를 기다리는 동안 두 카드가 잠기고, 다시 눌러도 요청은 한 번이며 질문도 보내지 않는다`, async () => {
     const requests = [];
     let respond;
@@ -604,7 +606,7 @@ for (const [label, pick] of [["졸업 체크 카드", page => page.card], ["비�
     assert.equal(page.card.disabled, true);
     assert.equal(page.biskit.disabled, true);
     assert.equal(page.reset.disabled, true);
-    assert.equal(page.status.textContent, "졸업 체크 결과를 불러오는 중…");
+    assert.equal(page.status.textContent, waiting);
     // 가짜 카드는 잠겨도 눌린다. 잠금 표시와 별개로 동작도 막혀 있어야 한다.
     click(page.card);
     click(page.biskit);
@@ -720,7 +722,16 @@ function assertTableWithoutBiskit(page) {
   ]);
 }
 
-test("비교과 추천 카드도 졸업 체크 카드와 같은 요청 한 번으로 같은 졸업 표와 추천 카드를 보여 준다", async () => {
+// 화면의 제목(카드 이름). 카드로 연 화면에는 「내 요청: …」 말풍선이 없고, 뒤로 버튼과 제목이 있다.
+function screenTitle(page) {
+  const titles = page.transcript.querySelectorAll(".panel-title");
+  assert.equal(titles.length, 1);
+  assert.equal(page.transcript.querySelectorAll(".question").length, 0);
+  return text(titles[0]);
+}
+
+test("비교과 추천 카드도 졸업 요건 진단 카드와 같은 요청 한 번으로 같은 졸업 표와 추천 카드를 보여 주고, 화면 제목만 다르다", async () => {
+  // 학생 기록 묶음(student-record.js)을 받지 못한 화면이다. 기록이 있을 때의 두 화면은 student_record.test.mjs가 본다.
   const shownBy = async pick => {
     const requests = [];
     const page = loadChat(serving(d02(recommending(d02Programs)), requests));
@@ -732,11 +743,13 @@ test("비교과 추천 카드도 졸업 체크 카드와 같은 요청 한 번�
       heading: biskit.heading,
       programs: biskit.cards.map(card => [card.title, card.when]),
       turns: page.transcript.querySelectorAll(".turn").length,
-      question: text(page.transcript.querySelectorAll(".question")[0]),
+      title: screenTitle(page),
     };
   };
-  const viaBiskit = await shownBy(page => page.biskit);
-  assert.deepEqual(viaBiskit, await shownBy(page => page.card));
+  const { title: biskitTitle, ...viaBiskit } = await shownBy(page => page.biskit);
+  const { title: cardTitle, ...viaCard } = await shownBy(page => page.card);
+  assert.deepEqual([biskitTitle, cardTitle], ["비교과 추천", "졸업 요건 진단"]);
+  assert.deepEqual(viaBiskit, viaCard);
   assert.equal(viaBiskit.rows.length, 3);
   assert.equal(viaBiskit.heading, "내 BISKIT 480/500점 · 20점 부족");
   assert.equal(viaBiskit.programs.length, 3);
@@ -755,7 +768,7 @@ test("두 카드를 번갈아 눌러도 결과는 하나만 남고 요청은 누
   assert.equal(readRows(page).length, 3);
 });
 
-test("졸업 체크 카드를 한 번 누르면 요청 한 번으로 D02의 졸업 표와 추천 카드가 함께 나온다", async () => {
+test("졸업 요건 진단 카드를 한 번 누르면 요청 한 번으로 D02의 졸업 표와 추천 카드가 함께 나온다", async () => {
   const requests = [];
   const page = loadChat(serving(d02(recommending(d02Programs)), requests));
   await pressCheck(page);
@@ -1952,26 +1965,27 @@ test("응답의 학생이 로그인한 학생과 다르면 과목별 진단도 �
   }
 });
 
-// ── 시연 계정 여섯 개 (2026-12-22) ────────────────────────────────────────────────────────
-// 과목별 이수 내역이 있는 가상 학생 셋(D05~D07)이 늘어 시연 계정은 20990002~20990007의 여섯 개다.
+// ── 시연 계정 일곱 개 (2026-12-28) ────────────────────────────────────────────────────────
+// 과목별 이수 내역이 있는 가상 학생 넷(D05~D08)이 늘어 시연 계정은 20990002~20990008의 일곱 개다. D08은 학사경고를 받은 학생이다.
 
 const demoLabels = {
-  "졸업 요건에 가까움": ["Close to graduating", "接近毕业要求"],
+  "졸업 요건에 가까움": ["Nearly done", "接近毕业要求"],
   "학점이 많이 남음": ["Many credits left", "剩余学分较多"],
-  "비교과 점수 부족": ["Low activity points", "非学科积分不足"],
-  "2학년 · 계획대로": ["Year 2 · on track", "二年级 · 按计划"],
-  "2학년 · 재수강 필요": ["Year 2 · retake due", "二年级 · 需重修"],
-  "2학년 · 필수 밀림": ["Year 2 · behind", "二年级 · 必修滞后"],
+  "비교과 점수 부족": ["Few activities", "非学科积分不足"],
+  "2학년 · 계획대로": ["Year 2 · on track", "大二 · 按计划"],
+  "2학년 · 재수강 필요": ["Year 2 · retake", "大二 · 需重修"],
+  "2학년 · 필수 밀림": ["Year 2 · behind", "大二 · 必修滞后"],
+  "2학년 · 학사경고": ["Year 2 · warning", "大二 · 学业警告"],
 };
-const allowedIds = ["demo-d02", "demo-d03", "demo-d04", "demo-d05", "demo-d06", "demo-d07"];
-const refusedIds = ["demo-d01", "demo-d08", "demo-d00", "demo-d09", "demo-d10", "demo-d055", "demo-d5", "DEMO-D05", " demo-d05", "demo-d05 ", "demo-d05\n", "browse", "", null, undefined, 5];
+const allowedIds = ["demo-d02", "demo-d03", "demo-d04", "demo-d05", "demo-d06", "demo-d07", "demo-d08"];
+const refusedIds = ["demo-d01", "demo-d00", "demo-d09", "demo-d10", "demo-d055", "demo-d5", "DEMO-D05", " demo-d05", "demo-d05 ", "demo-d05\n", "browse", "", null, undefined, 5];
 
-test("시연 계정 버튼 여섯 개는 저마다 자기 학번과 비밀번호를 채우고 요청은 보내지 않는다", () => {
+test("시연 계정 버튼 일곱 개는 저마다 자기 학번과 비밀번호를 채우고 요청은 보내지 않는다", () => {
   const requests = [];
   const page = loadChat(serving(threeItems, requests));
 
-  assert.deepEqual(demoButtons.map(([number]) => number), ["20990002", "20990003", "20990004", "20990005", "20990006", "20990007"]);
-  assert.equal(page.accounts.length, 6);
+  assert.deepEqual(demoButtons.map(([number]) => number), ["20990002", "20990003", "20990004", "20990005", "20990006", "20990007", "20990008"]);
+  assert.equal(page.accounts.length, 7);
   for (const [index, account] of page.accounts.entries()) {
     const [number] = demoButtons[index];
     click(account);
@@ -1982,16 +1996,16 @@ test("시연 계정 버튼 여섯 개는 저마다 자기 학번과 비밀번호
   assert.deepEqual(requests, []);
 
   // 표에 없는 학번이 적힌 버튼은 두 칸을 건드리지 않는다.
-  for (const number of ["20990001", "20990008"]) {
+  for (const number of ["20990001", "20990009"]) {
     page.accounts[0].dataset.demoAccount = number;
     click(page.accounts[0]);
-    assert.equal(page.studentNumber.value, "20990007", number);
-    assert.equal(page.studentPassword.value, "demo-d07-pass", number);
+    assert.equal(page.studentNumber.value, "20990008", number);
+    assert.equal(page.studentPassword.value, "demo-d08-pass", number);
   }
 });
 
-for (const id of ["demo-d05", "demo-d06", "demo-d07"]) {
-  test(`가상 학생 ${id}로 로그인하면 그 학생의 대화 기록과 졸업 체크를 부른다`, async () => {
+for (const id of ["demo-d05", "demo-d06", "demo-d07", "demo-d08"]) {
+  test(`가상 학생 ${id}로 로그인하면 그 학생의 대화 기록과 졸업 요건 진단을 부른다`, async () => {
     const student = { id, label: `가상 학생 ${id.slice(-3).toUpperCase()}`, scenario: "가상 시나리오", is_fictional: true };
     const requests = [];
     const page = loadChat(serving(diagnosed(courseExample, { profile: { ...d05Profile, id } }), requests), "ko", { student });
@@ -2011,7 +2025,7 @@ for (const id of ["demo-d05", "demo-d06", "demo-d07"]) {
   });
 }
 
-test("서버가 여섯 가상 학생 밖의 ID를 돌려주면 로그인하지 않는다", async () => {
+test("서버가 일곱 가상 학생 밖의 ID를 돌려주면 로그인하지 않는다", async () => {
   for (const id of refusedIds) {
     const requests = [];
     const page = loadChat(serving(threeItems, requests), "ko", {
@@ -2023,14 +2037,14 @@ test("서버가 여섯 가상 학생 밖의 ID를 돌려주면 로그인하지 �
     assert.equal(page.loginError.textContent, "로그인하지 못했어요. 다시 시도해 주세요.", String(id));
     assert.equal(page.label.textContent, "", String(id));
     assert.equal(page.historyReads.some(key => key !== "kumoh-chat-history:v1:browse"), false, String(id));
-    // 로그인되지 않았으므로 졸업 체크 카드는 요청을 보내지 않는다.
+    // 로그인되지 않았으므로 졸업 요건 진단 카드는 요청을 보내지 않는다.
     click(page.card);
     await setImmediate();
     assert.deepEqual(requests, [], String(id));
   }
 });
 
-test("학생 확인과 대화 기록 열쇠는 demo-d02부터 demo-d07까지만 받는다", () => {
+test("학생 확인과 대화 기록 열쇠는 demo-d02부터 demo-d08까지만 받는다", () => {
   const page = loadChat(serving(threeItems));
   const valid = id => page.run(`validStudent(${JSON.stringify({ ...d05Student, id })})`);
   const key = id => page.run(`conversationKey(${id === undefined ? "undefined" : JSON.stringify(id)})`);
@@ -2050,7 +2064,7 @@ test("학생 확인과 대화 기록 열쇠는 demo-d02부터 demo-d07까지만 
   }
 });
 
-test("시연 계정 여섯 개의 설명 글은 영어·중국어 사전에 모두 있다", () => {
+test("시연 계정 일곱 개의 설명 글은 영어·중국어 사전에 모두 있다", () => {
   assert.deepEqual(demoButtons.map(([, label]) => label), Object.keys(demoLabels));
   const korean = loadChat(serving(threeItems));
   for (const [language, table, column] of [["en-US", "en", 0], ["zh-CN", "zh", 1]]) {
@@ -2066,13 +2080,13 @@ test("시연 계정 여섯 개의 설명 글은 영어·중국어 사전에 모�
 });
 
 // ── 화면 언어(#116) ────────────────────────────────────────────────────────────────────────
-// 영어·중국어 화면은 학생 목록·로그인·졸업 체크를 ?lang=으로 받는다. 서버가 그 언어로 쓴 글을 흉내 내려고
-// 가상 응답의 한글 글을 모두 「Fictional N」으로 바꾸고, 점수는 서버처럼 480 pts · 480分으로 적는다.
+// 한국어가 아닌 화면은 학생 목록·로그인·졸업 요건 진단을 ?lang=으로 받는다. 서버가 그 언어로 쓴 글을 흉내 내려고
+// 가상 응답의 한글 글을 모두 「Fictional N」으로 바꾸고, 점수는 서버처럼 480 pts · 480分 · 480 अंक으로 적는다.
 const hangul = /[\uac00-\ud7a3]/;
 function latinOnly(value, lang, names = new Map()) {
   if (typeof value === "string") {
     const points = /^(\d+)점$/.exec(value);
-    if (points) return lang === "zh" ? `${points[1]}分` : `${points[1]} pts`;
+    if (points) return { en: `${points[1]} pts`, zh: `${points[1]}分`, hi: `${points[1]} अंक` }[lang];
     if (!hangul.test(value)) return value;
     if (!names.has(value)) names.set(value, `Fictional ${names.size + 1}`);
     return names.get(value);
@@ -2091,10 +2105,10 @@ function shownWords(node) {
     ...node.children.flatMap(shownWords)].filter(word => typeof word === "string" && word);
 }
 
-const translatedLabels = { ko: "가상 학생 D05", en: "Fictional student D05", zh: "虚拟学生 D05" };
+const translatedLabels = { ko: "가상 학생 D05", en: "Fictional student D05", zh: "虚拟学生 D05", hi: "काल्पनिक छात्र D05" };
 
-for (const [language, lang] of [["en-US", "en"], ["zh-CN", "zh"]]) {
-  test(`${language} 화면은 학생 목록·로그인·졸업 체크를 그 언어로 받고, 과목별 진단과 추천 카드까지 한글 없이 그린다`, async () => {
+for (const [language, lang] of [["en-US", "en"], ["zh-CN", "zh"], ["hi-IN", "hi"]]) {
+  test(`${language} 화면은 학생 목록·로그인·졸업 요건 진단을 그 언어로 받고, 과목별 진단과 추천 카드까지 한글 없이 그린다`, async () => {
     const payload = latinOnly({
       ...diagnosed(courseExample),
       items: d02Items,
@@ -2110,7 +2124,7 @@ for (const [language, lang] of [["en-US", "en"], ["zh-CN", "zh"]]) {
     assert.equal(page.greeting.textContent.includes(translatedLabels[lang]), true);
     assertNoError(page);
     assert.deepEqual(replyParts(page), [...courseOrder, "section.biskit"]);
-    // 서버 점수 글(480 pts · 480分)도 읽어 BISKIT 제목에 숫자를 적는다.
+    // 서버 점수 글(480 pts · 480分 · 480 अंक)도 읽어 BISKIT 제목에 숫자를 적는다.
     assert.match(readBiskit(page).heading, /480\/500/);
     const words = shownWords(page.transcript);
     assert.ok(words.length > 50, "검사할 글이 충분해야 한다");
@@ -2127,7 +2141,7 @@ test("한국어 화면의 같은 응답에는 한글 화면 문구가 그대로 
   }
 });
 
-test("화면 언어를 바꾸면 보이는 졸업 체크 결과를 그 언어로 다시 받아 같은 말풍선 안에 다시 그린다", async () => {
+test("화면 언어를 바꾸면 보이는 졸업 요건 진단 결과를 그 언어로 다시 받아 같은 자리에 다시 그린다", async () => {
   const requests = [];
   const answers = { ko: threeItems, en: latinOnly(threeItems, "en"), zh: latinOnly(threeItems, "zh") };
   let failing = false;
@@ -2141,14 +2155,13 @@ test("화면 언어를 바꾸면 보이는 졸업 체크 결과를 그 언어로
   const [turn] = page.transcript.querySelectorAll(".turn");
   const [reply] = page.transcript.querySelectorAll(".reply");
   const headers = () => byTag(byTag(page.transcript, "thead")[0], "th").map(text);
-  const question = () => text(page.transcript.querySelectorAll(".question")[0]);
   assert.deepEqual(headers(), ["항목", "상태", "현재 / 기준", "부족·확인할 점", "적용 근거"]);
-  assert.equal(question(), "내 요청: 졸업 체크");
+  assert.equal(screenTitle(page), "졸업 요건 진단");
   assert.equal(readRows(page)[0].label, "학점");
 
   page.language("en");
-  // 내 요청 줄은 바로 바뀌고, 결과는 다시 받은 뒤에 바뀐다.
-  assert.equal(question(), "My request: Graduation check");
+  // 화면의 제목은 바로 바뀌고, 결과는 다시 받은 뒤에 바뀐다.
+  assert.equal(screenTitle(page), "Graduation check");
   assert.equal(readRows(page)[0].label, "학점");
   await setImmediate();
   await setImmediate();
@@ -2156,19 +2169,19 @@ test("화면 언어를 바꾸면 보이는 졸업 체크 결과를 그 언어로
   assert.deepEqual(headers(), ["Requirement", "Status", "Current / required", "Shortfall / to check", "Basis"]);
   assert.equal(readRows(page)[0].label, answers.en.items[0].label);
   assert.equal(readRows(page)[0].status, "Short");
-  // 새 말풍선을 만들지 않고 같은 자리에서 바꾼다. 학생 이름표도 그 언어로 다시 받는다.
+  // 새 화면을 만들지 않고 같은 자리에서 바꾼다. 학생 이름표도 그 언어로 다시 받는다.
   assert.equal(page.transcript.querySelectorAll(".turn")[0], turn);
   assert.equal(page.transcript.querySelectorAll(".reply")[0], reply);
   assert.equal(page.transcript.querySelectorAll(".turn").length, 1);
   assert.equal(page.label.textContent, "Fictional student D02");
   assert.equal(page.greeting.textContent, "Hello, Fictional student D02");
 
-  // 졸업 체크를 받지 못하면 앞서 그린 영어 결과를 그대로 두고 오류를 보이지 않는다. 이름표는 따로 받으므로 바뀐다.
+  // 졸업 요건 진단을 받지 못하면 앞서 그린 영어 결과를 그대로 두고 오류를 보이지 않는다. 이름표는 따로 받으므로 바뀐다.
   failing = true;
   page.language("zh");
   await setImmediate();
   await setImmediate();
-  assert.equal(question(), "我的请求：毕业检查");
+  assert.equal(screenTitle(page), "毕业检查");
   assert.equal(readRows(page)[0].label, answers.en.items[0].label);
   assertNoError(page);
   assert.equal(page.label.textContent, "虚拟学生 D02");
@@ -2229,12 +2242,12 @@ test("결과를 받기 전이나 받지 못했을 때 언어를 바꾸면 다시
     return { ok: false, status: 503, json: async () => ({}) };
   });
   await pressCheck(page);
-  assert.match(text(page.transcript.querySelectorAll(".error")[0]), /졸업 체크 결과를 받지 못했어요\./);
+  assert.match(text(page.transcript.querySelectorAll(".error")[0]), /졸업 요건 진단 결과를 받지 못했어요\./);
   page.language("en");
   await setImmediate();
   assert.deepEqual(requests, ["/api/v1/graduation-demo?student_id=demo-d02"]);
   assert.equal(text(page.transcript.querySelectorAll(".error")[0]), "Could not get the graduation check.Try again");
-  assert.equal(text(page.transcript.querySelectorAll(".question")[0]), "My request: Graduation check");
+  assert.equal(screenTitle(page), "Graduation check");
 });
 
 test("영어·중국어 화면의 단수와 학점·과목 단위는 사전을 따른다", () => {

@@ -203,7 +203,7 @@ const parents = {
   "#login-form input":".login-card", "#login-form input:focus":".login-card", "#demo-student-list button":".login-card", "#demo-student-list button:hover":".login-card", ".login-safety":".login-card", ".login-submit":".login-card",
   ".card":".layout::before", "button.card:hover:not([data-restored])":".layout::before", ".feature-panel":".layout::before", ".chat":".layout::before", ".composer":".layout::before", "textarea":".composer", ".primary":".composer", ".primary:not(:disabled):hover":".composer", ".reply":".layout::before", ".question":".layout::before",
   ".band-button":".masthead", ".band-button:not(:disabled):hover":".masthead", ".band-button.login":".masthead", ".band-button.login:not(:disabled):hover":".masthead",
-  '.band-button[aria-expanded="true"]':".masthead", ".panel-close":".feature-panel", ".panel-close:hover":".feature-panel", ".check":".reply", ".check:not(:disabled):hover":".reply", ".evidence":".reply", ".graduation table":".reply", ".error":".reply", ".badge.met":".reply", ".badge.short":".reply", ".badge.needs-check":".reply", ".reading":".reply", ".reading textarea":".reading", ".biskit .program":".reply", ".poster-result":".reply",
+  '.band-button[aria-expanded="true"]':".masthead", ".panel-close":".feature-panel", ".panel-close:hover":".feature-panel", ".feature-screen":".layout::before", ".screen-back":".feature-screen", ".screen-back:hover":".feature-screen", ".check":".reply", ".check:not(:disabled):hover":".reply", ".evidence":".reply", ".graduation table":".reply", ".error":".reply", ".badge.met":".reply", ".badge.short":".reply", ".badge.needs-check":".reply", ".reading":".reply", ".reading textarea":".reading", ".biskit .program":".reply", ".poster-result":".reply",
 };
 // 채팅 화면에서는 큰 판 대신 대화 영역이 말풍선·상태 줄·안내 줄 뒤의 큰 면이다.
 const chatParents = { ...parents, ".reply": chatSurface, ".question": chatSurface, ".status:not(:empty)": chatSurface, ".composer-meta": chatSurface };
@@ -296,7 +296,7 @@ test("라이트·다크와 밝고 어두운 사진 양쪽에서 글자 대비가
     [".band-button.login:not(:disabled):hover",".band-button.login:not(:disabled):hover"],['.band-button[aria-expanded="true"]','.band-button[aria-expanded="true"]'],
     [".login-card",".login-card"],[".login-help",".login-card"],["#login-form label",".login-card"],["#login-form input","#login-form input"],["#login-form input::placeholder","#login-form input"],["#login-form input::placeholder","#login-form input:focus"],["#login-error",".login-card"],[".browse-main",".login-card"],
     [".login-safety",".login-safety"],["#demo-student-list strong","#demo-student-list button"],["#demo-student-list button","#demo-student-list button"],["#demo-student-list strong","#demo-student-list button:hover"],["#demo-student-list button","#demo-student-list button:hover"],
-    [".card-title",".card"],[".card-title","button.card:hover:not([data-restored])"],[".panel-title",".feature-panel"],[".panel-close",".panel-close"],[".panel-close:hover",".panel-close:hover"],[".status",".status:not(:empty)"],
+    [".card-title",".card"],[".card-title","button.card:hover:not([data-restored])"],[".panel-title",".feature-panel"],[".panel-close",".panel-close"],[".panel-close:hover",".panel-close:hover"],[".screen-back",".screen-back"],[".screen-back",".screen-back:hover"],[".panel-title",".feature-screen"],[".status",".status:not(:empty)"],
     [".reply",".reply"],[".evidence h3",".evidence"],[".evidence .date",".evidence"],[".evidence .source-link",".evidence"],[".graduation caption",".graduation table"],[".graduation .source",".graduation table"],[".graduation .shortfall",".graduation table"],
     [".badge.met",".badge.met"],[".badge.short",".badge.short"],[".badge.needs-check",".badge.needs-check"],[".error",".error"],[".retry",".error"],
     [".reading textarea",".reading textarea"],[".reading textarea::placeholder",".reading textarea"],[".source-link",".reply"],[".source-link",".biskit .program"],[".source-link",".feature-panel"],[".source-link",".poster-result"],
@@ -322,7 +322,7 @@ test("라이트·다크와 밝고 어두운 사진 양쪽에서 글자 대비가
 test("테두리와 초점 고리는 네 테마에서 바탕과 3 이상이고, 초점은 어디서나 2px 실선 고리 하나다", () => {
   // 선으로 경계를 그리는 면이다. 음양각 버튼·카드(.card, .feature-panel, .panel-close 등)는 평소 선이 투명이라
   // 아래 relief 목록에서 따로 본다. 그 버튼들이 hover·열림 때 채우는 선은 이 목록에서 3:1을 계산한다.
-  const selectors=[".login-card","button.card:hover:not([data-restored])","#demo-student-list button:hover","#login-form input","#login-form input:focus",".band-button",".band-button:not(:disabled):hover",".panel-close:hover",".login-submit",".primary",".primary:not(:disabled):hover",".login-safety",".attach-button:hover","textarea",".composer textarea",".composer textarea:hover",".composer-row",".mode-pill",'.mode-pill[aria-expanded="true"]',".choice-menu",'.choice-menu-item[aria-checked="true"]',".quicklink-nav",".pet-says","#campus-motion-toggle",
+  const selectors=[".login-card","button.card:hover:not([data-restored])","#demo-student-list button:hover","#login-form input","#login-form input:focus",".band-button",".band-button:not(:disabled):hover",".panel-close:hover",".screen-back",".screen-back:hover",".login-submit",".primary",".primary:not(:disabled):hover",".login-safety",".attach-button:hover","textarea",".composer textarea",".composer textarea:hover",".composer-row",".mode-pill",'.mode-pill[aria-expanded="true"]',".choice-menu",'.choice-menu-item[aria-checked="true"]',".quicklink-nav",".pet-says","#campus-motion-toggle",
     ".quicklink-card","[data-panel-content] > .panel-action:hover"];
   const edgeParents = { ...parents, '.mode-pill[aria-expanded="true"]': ".composer-row", '.choice-menu-item[aria-checked="true"]': ".choice-menu", ".quicklink-nav": ".site-footer",
     ".quicklink-card": ".site-footer" };
@@ -424,8 +424,8 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
   // 이름이 겹치지 않게 닫는 괄호까지 본다(var(--emboss)는 var(--emboss-low)와 다르다). 순서는 파일 안 위치라 비교 전에 정렬한다.
   const users = token => [...new Set(rules.filter(rule => rule.declarations.some(([name, value]) => name === "box-shadow" && value.includes(`var(--${token})`)))
     .flatMap(rule => rule.selectors))].sort();
-  // 볼록: 카드·기능 패널·답변 말풍선.
-  assert.deepEqual(users("emboss"), [".card", ".feature-panel", ".reply"].sort());
+  // 볼록: 카드·기능 패널·카드가 여는 졸업/비교과 화면·답변 말풍선.
+  assert.deepEqual(users("emboss"), [".card", ".feature-panel", ".feature-screen", ".reply"].sort());
   // 낮은 볼록: 누르는 버튼과 입력 줄.
   assert.deepEqual(users("emboss-low"), [".login-submit", ".primary", "#demo-student-list button", ".check", ".panel-close", ".attach-button",
     "[data-panel-content] > .panel-action", "#conversation-sidebar > button", ".conversation-item", "#conversation-toast button", ".confirm-actions button",
@@ -687,11 +687,11 @@ test("글이 많은 영역과 예시 질문은 밝고 어두운 사진에서 4.5
   ]);
 });
 
-// 과목별 진단(2026-12-22)의 규칙들. 졸업 체크 답(.graduation) 안의 제목·과목 수와 .course-·.path- 로 시작하는 이름, 「예정·선택 가능」 이름표다.
+// 과목별 진단(2026-12-22)의 규칙들. 졸업 요건 진단 답(.graduation) 안의 제목·과목 수와 .course-·.path- 로 시작하는 이름, 「예정·선택 가능」 이름표다.
 const courseRule = selector => /^\.course|^\.path-|^\.badge\.plain$|^\.graduation (?:h3|h4|\.count)$/.test(selector);
 
 test("과목별 진단의 글자는 네 테마에서 4.5 이상이고, 색을 정한 선택자는 빠짐없이 대비 목록에 있다", () => {
-  // 과목별 진단(2026-12-22)은 졸업 체크 답 안에 놓인다. 과목 줄(.course)과 요건 카드(.course-path)는 면을 칠하지 않아 답변 말풍선(.reply)이 바탕이고,
+  // 과목별 진단(2026-12-22)은 졸업 요건 진단 답 안에 놓인다. 과목 줄(.course)과 요건 카드(.course-path)는 면을 칠하지 않아 답변 말풍선(.reply)이 바탕이고,
   // 요약 칸(.course-tile)과 「예정·선택 가능」 이름표(.badge.plain)는 말풍선 위에 한 단계 다른 색(--tint)을 칠한다.
   const surfaces = { ".course-tile": ".reply", ".badge.plain": ".reply" };
   const pairs = [
@@ -761,12 +761,13 @@ test("과목별 진단의 상자는 내용 구분선과 --corner를 쓰고, 낱�
   }
 });
 
-test("시연 계정 여섯 개는 세 칸 두 줄로 놓이고, 버튼은 줄어든 높이에서도 44px 누름 영역을 지킨다", () => {
-  // 과목별 이수 내역이 있는 가상 학생 셋이 늘어 버튼은 여섯 개다(2026-12-22). 한 줄에 셋씩이라 두 줄이 된다.
+test("시연 계정 일곱 개는 두 줄(좁은 화면은 세 줄)로 놓이고, 버튼은 줄어든 높이에서도 44px 누름 영역을 지킨다", () => {
+  // 학사경고를 받은 가상 학생이 늘어 버튼은 일곱 개다(2026-12-28). 넓은 화면은 네 칸이고, 2학년 넷(20990005부터)이 둘째 줄에 모인다. 아주 좁은 화면은 세 칸이다.
   const list = /<div id="demo-student-list">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
-  assert.equal(list.split("<button ").length - 1, 6);
-  for (const width of [1440, 1280, 680, 390]) {
-    assert.equal(declared("#demo-student-list", ["grid-template-columns"], undefined, { width }), "repeat(3,minmax(0,1fr))", `${width}px`);
+  assert.equal(list.split("<button ").length - 1, 7);
+  assert.equal(declared('#demo-student-list button[data-demo-account="20990005"]', ["grid-column-start"]), "1");
+  for (const width of [1440, 1280, 680, 441, 440, 390]) {
+    assert.equal(declared("#demo-student-list", ["grid-template-columns"], undefined, { width }), `repeat(${width > 440 ? 4 : 3},minmax(0,1fr))`, `${width}px`);
     // 두 줄이 되면서 버튼 높이를 줄였다. 손가락으로 누를 최소 높이(44px) 아래로는 줄이지 않는다.
     assert.equal(declared("#demo-student-list button", ["min-height"], undefined, { width }), "44px", `${width}px`);
     assert.equal(declared(".browse-main", ["min-height"], undefined, { width }), "44px", `${width}px`);
@@ -774,7 +775,7 @@ test("시연 계정 여섯 개는 세 칸 두 줄로 놓이고, 버튼은 줄어
   // 로그인 카드가 길어져 화면 스크롤이 생기지 않게 시연 계정 묶음의 위아래 여백과 둘러보기 버튼의 위 여백을 줄였다.
   assert.equal(declared("#demo-students", ["margin-top"]), "4px");
   assert.equal(declared("#demo-students", ["padding"]), "8px 0 0");
-  assert.equal(declared("#demo-student-list button", ["padding"]), "4px 5px");
+  assert.equal(declared("#demo-student-list button", ["padding"]), "4px 2px");
   assert.equal(declared("#demo-student-list button span", ["margin-top"]), "2px");
   assert.equal(declared(".browse-main", ["margin"]), "4px auto -8px");
 });
@@ -1401,7 +1402,7 @@ test("기능 배지는 42px의 금오 구슬 꼴이고 선 아이콘은 23px이�
 const landing = /<div id="empty"[\s\S]*?(?=<noscript>)/.exec(html)?.[0] ?? "";
 
 test("기능 카드 여섯 개·패널·질문과 보안 문서 약속을 유지한다",()=>{
-  assert.deepEqual([...landing.matchAll(/<span class="card-title">([^<]+)<\/span>/g)].map(m=>m[1]),["졸업 체크","비교과 추천","사진으로 묻기","규정 질문","학사 일정","캠퍼스 안내"]);
+  assert.deepEqual([...landing.matchAll(/<span class="card-title">([^<]+)<\/span>/g)].map(m=>m[1]),["졸업 요건 진단","비교과 추천","사진으로 묻기","규정 질문","학사 일정","캠퍼스 안내"]);
   const cards=[...landing.matchAll(/<button type="button" class="card"[^>]*>[\s\S]*?<\/button>/g)]; assert.equal(cards.length,6);
   for(const [card]of cards) assert.doesNotMatch(card,/data-action/);
   // 카드에는 아이콘과 이름만 있다. 설명 글(.card-text)은 두지 않는다(저장소 소유자 요청 2026-12-21).
@@ -1529,7 +1530,7 @@ const drawn = width => ({ complete: true, naturalWidth: width });
 const broken = () => ({ complete: true, naturalWidth: 0 });
 
 // 실제 index.html에 적힌 기능 카드 여섯 장을 그대로 가짜 요소로 옮긴다. [이름, data-feature] 순서쌍이다.
-// 졸업 체크·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 기능을 부른다(chat.js의 runFeature). 기능을 부르던 패널 안 시작 버튼(data-action)은 없다.
+// 졸업 요건 진단·비교과 추천·사진으로 묻기·규정 질문 카드는 누르면 바로 기능을 부른다(chat.js의 runFeature). 기능을 부르던 패널 안 시작 버튼(data-action)은 없다.
 // 학사 일정·캠퍼스 안내 카드가 패널을 여닫는 동작은 feature_panels.test.mjs가 본다.
 const cardTags = [...landing.matchAll(
   /<button type="button" class="card" data-feature="([^"]+)"([^>]*)>[\s\S]*?<span class="card-title">([^<]+)<\/span>/g,
@@ -1541,7 +1542,7 @@ const cardAttributes = new Map(cardTags.map(match => [match[1], [...match[2].mat
 const chatPath = "/api/v1/chat";
 const graduationPath = "/api/v1/graduation-demo?student_id=demo-d02";
 
-// 가짜 서버. 받은 주소를 적어 두고, 질문에는 근거 없음으로, 졸업 체크에는 실패로 답한다.
+// 가짜 서버. 받은 주소를 적어 두고, 질문에는 근거 없음으로, 졸업 요건 진단에는 실패로 답한다.
 function serving(requests) {
   return async path => {
     requests.push(path);
@@ -1744,14 +1745,14 @@ test("그림이 실패한 뒤에도 질문을 보낼 수 있고, 새 대화가 �
 
 test("첫 화면의 카드 여섯 장 가운데 넷은 화면에 이미 있는 기능을 바로 부르고, 기능을 부르는 다른 버튼은 없다", () => {
   assert.deepEqual(cardsInPage, [
-    ["졸업 체크", "graduation"],
+    ["졸업 요건 진단", "graduation"],
     ["비교과 추천", "biskit"],
     ["사진으로 묻기", "photo"],
     ["규정 질문", "ask"],
     ["학사 일정", "calendar"],
     ["캠퍼스 안내", "campus"],
   ]);
-  // 바로 부르는 카드와 그 기능의 짝이다. 비교과 추천은 졸업 체크와 같은 요청이고, 학사 일정·캠퍼스 안내는 여기에 없어 패널을 연다.
+  // 바로 부르는 카드와 그 기능의 짝이다. 비교과 추천은 졸업 요건 진단과 같은 요청이고, 학사 일정·캠퍼스 안내는 여기에 없어 패널을 연다.
   assert.match(script, /const cardActions = \{ graduation: "graduation", biskit: "graduation", photo: "photo", ask: "ask" \};/);
   assert.match(script, /card\.addEventListener\("click", \(\) => runFeature\(card\)\);/);
   // 패널 안의 시작 버튼(data-action)과 그 버튼을 모으던 코드는 없앴다. 예전 버튼 글도 화면과 사전에 남아 있지 않다.
@@ -1768,8 +1769,8 @@ test("첫 화면의 카드 여섯 장 가운데 넷은 화면에 이미 있는 �
   assert.equal(styles.includes("secondary"), false);
 });
 
-for (const label of ["졸업 체크", "비교과 추천"]) {
-  test(`「${label}」 카드를 연달아 눌러도 졸업 체크 요청은 하나만 나가고, 끝난 뒤에는 다시 부를 수 있다`, async () => {
+for (const label of ["졸업 요건 진단", "비교과 추천"]) {
+  test(`「${label}」 카드를 연달아 눌러도 졸업 요건 진단 요청은 하나만 나가고, 끝난 뒤에는 다시 부를 수 있다`, async () => {
     const shown = loadLanding();
     await shown.selectStudent();
     shown.card(label).fire("click");
@@ -1789,8 +1790,8 @@ for (const label of ["졸업 체크", "비교과 추천"]) {
   });
 }
 
-test("로그인하기 전의 「졸업 체크」·「비교과 추천」 카드는 요청을 보내지 않고 로그인 화면의 학번 칸으로 보낸다", async () => {
-  for (const label of ["졸업 체크", "비교과 추천"]) {
+test("로그인하기 전의 「졸업 요건 진단」·「비교과 추천」 카드는 요청을 보내지 않고 로그인 화면의 학번 칸으로 보낸다", async () => {
+  for (const label of ["졸업 요건 진단", "비교과 추천"]) {
     const shown = loadLanding();
     shown.card(label).fire("click");
     await setImmediate();
@@ -1848,12 +1849,12 @@ test("대화 요청 중에도 홈 기능의 입력 초점과 사진 선택은 �
 
   shown.input.value = "가상 질문";
   shown.composer.fire("submit");
-  // 글 답을 기다리는 동안에는 카드를 잠그지 않는다(잠금은 졸업 체크·사진 요청처럼 화면 전체를 잠그는 요청에만 건다).
+  // 글 답을 기다리는 동안에는 카드를 잠그지 않는다(잠금은 졸업 요건 진단·사진 요청처럼 화면 전체를 잠그는 요청에만 건다).
   assert.deepEqual(shown.locked(), Array(6).fill(false));
   for (const card of shown.cards) card.fire("click");
   assert.deepEqual(requests, ["/api/v1/chat/stream"]);
   assert.equal(shown.file.clicked, 1);
-  // 로그인하지 않았으므로 졸업 체크·비교과 추천 카드는 입력창이 아니라 로그인 화면으로 보낸다. 입력창 초점은 「규정 질문」 카드의 한 번이다.
+  // 로그인하지 않았으므로 졸업 요건 진단·비교과 추천 카드는 입력창이 아니라 로그인 화면으로 보낸다. 입력창 초점은 「규정 질문」 카드의 한 번이다.
   assert.equal(shown.input.focused, 1);
 
   release();
@@ -2124,6 +2125,23 @@ for (const [kind, attributes, englishAlt] of [
   });
 }
 
+test("힌디어 화면은 제목 그림이 없어 그림을 요청하지 않고 글자 제목을 보이며, 다른 언어로 돌아오면 그 그림을 다시 쓴다", () => {
+  const page = letteringPage(titleWithFictionalZh);
+  page.switchTo("hi");
+  assert.equal(page.probes.length, 0);
+  assert.equal(page.ready(), false);
+  page.switchTo("en");
+  page.probes[0].answer(true);
+  assert.equal(page.ready(), true);
+  // 영어 그림을 받은 뒤에도 힌디어 화면에 영어 제목 그림이 남지 않는다.
+  page.switchTo("hi");
+  assert.equal(page.ready(), false);
+  assert.equal(page.probes.length, 1);
+  page.switchTo("ko");
+  assert.equal(page.ready(), true);
+  assert.equal(page.image.getAttribute("src"), titleWithFictionalZh.src);
+});
+
 // 서버가 두 그림을 내주는지는 test_web.py가 본다. 여기서는 화면 쪽 주소만 본다.
 test("세 제목 그림은 영어·중국어 주소를 data 속성으로 갖고, 화면은 두 언어 그림을 쓴다", () => {
   for (const kind of ["title", "main", "brand"]) {
@@ -2138,6 +2156,7 @@ test("세 제목 그림은 영어·중국어 주소를 data 속성으로 갖고,
 // 운영자가 2026-11-17 학교 누리집에서 확인한 주소다. chat.js의 목록과 따로 적어 서로 견준다.
 // 카드에는 아이콘과 이름만 적는다. 이름 아래의 설명 글은 뺐다(저장소 소유자 요청 2026-12-21).
 // 순서는 제 로고가 있는 사이트 넷이 앞이다(같은 요청: 로고가 위주가 되어 한눈에 들어오게). 그 뒤는 예전 순서 그대로다.
+// 「식당 메뉴」 한 장은 2026-12-28에 학생식당과 기숙사 두 장으로 나눴다. 두 곳의 식단이 다르다는 저장소 소유자의 지적(2026-12-27)이다.
 const campusQuickLinks = [
   ["학교 홈페이지", "https://www.kumoh.ac.kr/ko/index.do"],
   ["포털(Onekit)", "https://onekit.kumoh.ac.kr/"],
@@ -2146,7 +2165,8 @@ const campusQuickLinks = [
   ["학습관리시스템(LMS)", "https://lms.kumoh.ac.kr/"],
   ["생활관(기숙사)", "https://dorm.kumoh.ac.kr/"],
   ["학사일정", "https://www.kumoh.ac.kr/ko/schedule.do"],
-  ["식당 메뉴", "https://www.kumoh.ac.kr/ko/restaurant02.do"],
+  ["학생식당 식단", "https://www.kumoh.ac.kr/ko/restaurant02.do"],
+  ["기숙사 식단", "https://dorm.kumoh.ac.kr/dorm/restaurant_menu01.do"],
   ["웹메일", "https://mail.kumoh.ac.kr/"],
   ["학생상담센터", "https://consult.kumoh.ac.kr/"],
   ["국제교류·어학교육", "https://iplec.kumoh.ac.kr/"],
@@ -2392,16 +2412,16 @@ for (const gesture of ["pointerdown", "touchstart", "wheel"]) {
   });
 }
 
-test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 13장을 순서대로 그리고 새 창·외부 서비스 표시를 붙인다", () => {
+test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 14장을 순서대로 그리고 새 창·외부 서비스 표시를 붙인다", () => {
   const page = carouselPage();
   for (const carousel of page.roots) {
     const cards = cardsOf(carousel);
-    assert.equal(carousel.track.children.length, 13);
+    assert.equal(carousel.track.children.length, 14);
     assert.ok(carousel.track.children.every(item => item.tag === "li" && item.className === "quicklink-item"));
     assert.deepEqual(cards.map(card => [cardPart(card, "quicklink-name"), card.getAttribute("href")]), campusQuickLinks);
     // 글 묶음에는 이름만 있다(에브리타임만 외부 서비스 표시가 더 붙는다). 설명 글(.quicklink-desc)은 만들지 않는다.
     assert.deepEqual(cards.map(card => card.all("quicklink-text")[0].children.map(child => child.className)),
-      [...Array(12).fill(["quicklink-name"]), ["quicklink-name", "quicklink-badge"]]);
+      [...Array(13).fill(["quicklink-name"]), ["quicklink-name", "quicklink-badge"]]);
     assert.equal(carousel.root.all("quicklink-desc").length, 0);
     for (const gone of removedQuickLinkDescriptions) assert.equal(carousel.root.text.includes(gone), false, gone);
     for (const card of cards) {
@@ -2423,7 +2443,7 @@ test("퀵링크 캐러셀: 두 바닥이 같은 목록으로 카드 13장을 순
     }
     // 학교 공식 사이트가 아닌 에브리타임에만 외부 서비스 표시가 붙는다.
     assert.deepEqual(cards.map(card => cardPart(card, "quicklink-badge") ?? null),
-      [...Array(12).fill(null), "외부 서비스"]);
+      [...Array(13).fill(null), "외부 서비스"]);
   }
   // 두 바닥은 같은 카드를 그리지만 요소는 따로다.
   assert.notEqual(page.roots[0].track.children[0], page.roots[1].track.children[0]);
@@ -2436,13 +2456,13 @@ test("퀵링크 캐러셀: 언어를 바꾸면 이름·표시·(새 창)을 사�
   assert.deepEqual([cardPart(cards[0], "quicklink-name"), cardPart(cards[0], "sr-only")], ["University website", " (new window)"]);
   assert.equal(cards[0].text, "University website (new window)");
   assert.equal(cardPart(cards[2], "quicklink-name"), "BISKIT");
-  assert.equal(cardPart(cards[12], "quicklink-badge"), "External service");
+  assert.equal(cardPart(cards[13], "quicklink-badge"), "External service");
   page.switchTo("zh");
   cards = cardsOf(page.roots[0]);
   assert.equal(cardPart(cards[3], "quicklink-name"), "图书馆");
   assert.equal(cards[3].text, "图书馆 （新窗口）");
-  assert.equal(cardPart(cards[12], "quicklink-badge"), "外部服务");
-  assert.equal(cardPart(cards[12], "sr-only"), " （新窗口）");
+  assert.equal(cardPart(cards[13], "quicklink-badge"), "外部服务");
+  assert.equal(cardPart(cards[13], "sr-only"), " （新窗口）");
   page.switchTo("ko");
   assert.deepEqual(cardsOf(page.roots[0]).map(card => cardPart(card, "quicklink-name")), campusQuickLinks.map(([name]) => name));
   // 모든 이름·버튼 이름·표시는 영어·중국어 사전에 있다. BISKIT은 고유 이름이라 그대로 쓴다.
@@ -2493,8 +2513,8 @@ function cardLook(card) {
   return "logo";
 }
 const looksOf = carousel => cardsOf(carousel).map(cardLook);
-const allNameCards = Array(13).fill("name");
-const fourLogoCards = [...Array(4).fill("logo"), ...Array(9).fill("name")];
+const allNameCards = Array(14).fill("name");
+const fourLogoCards = [...Array(4).fill("logo"), ...Array(10).fill("name")];
 
 test("퀵링크 로고 카드: 제 로고가 있는 네 사이트가 맨 앞에 순서대로 오고, 나머지는 LMS부터 예전 순서 그대로다", () => {
   const links = JSON.parse(runInNewContext(langCode + "\nJSON.stringify(quickLinks)", {}));
@@ -2505,11 +2525,11 @@ test("퀵링크 로고 카드: 제 로고가 있는 네 사이트가 맨 앞에 
   assert.deepEqual(links.slice(0, 4).map(link => Object.keys(link.logo)),
     tallMarks.map(mark => ["original", "reversed", "width", "height", ...(mark ? ["tall"] : [])]));
   assert.deepEqual(links.filter(link => link.logo && "tall" in link.logo).map(link => [link.name, link.logo.tall]), [["BISKIT", true]]);
-  // 나머지 아홉 장에는 로고가 없다. 학습관리시스템(LMS)은 제 로고가 없어 그 가운데 맨 앞이다.
-  assert.deepEqual(links.slice(4).map(link => "logo" in link), Array(9).fill(false));
+  // 나머지 열 장에는 로고가 없다. 학습관리시스템(LMS)은 제 로고가 없어 그 가운데 맨 앞이다.
+  assert.deepEqual(links.slice(4).map(link => "logo" in link), Array(10).fill(false));
   assert.equal(links[4].name, "학습관리시스템(LMS)");
   // 로고 카드를 앞으로 옮기기 전의 순서(2026-11-17). 옮긴 것은 도서관 한 장이고, 로고가 없는 카드끼리의 앞뒤는 그대로다.
-  const before = ["학교 홈페이지", "포털(Onekit)", "BISKIT", "학습관리시스템(LMS)", "도서관", "생활관(기숙사)", "학사일정", "식당 메뉴", "웹메일",
+  const before = ["학교 홈페이지", "포털(Onekit)", "BISKIT", "학습관리시스템(LMS)", "도서관", "생활관(기숙사)", "학사일정", "학생식당 식단", "기숙사 식단", "웹메일",
     "학생상담센터", "국제교류·어학교육", "교내 전화번호", "에브리타임"];
   const withLogo = logoSites.map(([name]) => name);
   const names = links.map(link => link.name);
@@ -2521,7 +2541,7 @@ test("퀵링크 로고 카드: 제 로고가 있는 네 사이트가 맨 앞에 
   assert.deepEqual(logoSites[0].slice(1, 3), ["/chat-assets/kumoh-signature.png", "/chat-assets/kumoh-signature-light.png"]);
 });
 
-test("퀵링크 로고 카드: 그림을 받기 전에는 열세 장 모두 아이콘과 이름 카드이고, 로고 자리는 숨긴 그림 두 장을 담는다", () => {
+test("퀵링크 로고 카드: 그림을 받기 전에는 열네 장 모두 아이콘과 이름 카드이고, 로고 자리는 숨긴 그림 두 장을 담는다", () => {
   const page = carouselPage();
   for (const carousel of page.roots) {
     assert.deepEqual(looksOf(carousel), allNameCards);
@@ -2611,16 +2631,16 @@ test("퀵링크 로고 카드: 두 장 가운데 한 장이라도 받지 못한 
     // 실패가 먼저 와도 마지막 그림이 끝나기 전에는 아무 카드도 바꾸지 않는다.
     assert.deepEqual(looksOf(login), allNameCards);
     images[7].fire("load");
-    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(9).fill("name")]);
+    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(10).fill("name")]);
     // 남은 카드는 그림을 받기 전과 같다: 숨긴 그림 자리, 아이콘, 보이는 이름.
     const biskit = cardsOf(login)[2];
     assert.deepEqual(cardParts(biskit), ["quicklink-icon", "quicklink-text", "quicklink-logo", "sr-only", "external-link-icon"]);
     assert.equal(biskit.text, "BISKIT (새 창)");
     // 받지 못한 그림에 늦게 load가 와도 결과를 뒤집지 않는다.
     images[failedAt].fire("load");
-    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(9).fill("name")]);
+    assert.deepEqual(looksOf(login), ["logo", "logo", "name", "logo", ...Array(10).fill("name")]);
   }
-  // 그림을 준비하지 않은 체크아웃처럼 모두 없으면(404) 두 바닥의 열세 장이 모두 아이콘과 이름 카드다.
+  // 그림을 준비하지 않은 체크아웃처럼 모두 없으면(404) 두 바닥의 열네 장이 모두 아이콘과 이름 카드다.
   const none = carouselPage();
   const untouched = carouselPage();
   for (const [index, carousel] of none.roots.entries()) {

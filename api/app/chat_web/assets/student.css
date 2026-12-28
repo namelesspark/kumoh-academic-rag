@@ -1,0 +1,242 @@
+/* 학생 기록 화면(저장소 소유자 요청, 2026-12-27). 프로필 버튼과 둥근 메뉴, 오른쪽 학적 정보 판, 부족한 요건과 바로 가기 버튼, 비교과 성향 고르기의 모양을 모은다.
+   색은 chat.css의 이름표만 쓰고 새 색을 만들지 않는다. 움직임은 transition만 쓰고 움직임 줄이기에서는 모두 끈다.
+   그림 파일이나 url()로 부르는 자원은 없다. */
+
+/* 프로필 버튼. 머리글 띠의 다른 버튼과 같은 남색 유리 면이고 모양만 동그라미다. 학사경고 상태면 오른쪽 위에 노란 점이 선다(이름에도 적힌다). */
+.profile-button { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.profile-mark { position: absolute; top: -1px; right: -1px; display: none; width: 13px; height: 13px; border: 2px solid var(--navy); border-radius: 50%; background: var(--yellow); }
+.profile-button[data-warning] .profile-mark { display: block; }
+@media (max-width: 680px) {
+  /* 로그아웃은 둥근 메뉴 안에 있다. 이 버튼이 그 자리에 서서 머리글의 다른 버튼은 밀리지 않는다. */
+  #demo-identity[data-profile-ring] > #demo-logout { display: none; }
+}
+
+/* 둥근 메뉴. 가운데 점(--ring-x·y)에서 여섯 아이콘이 차례로 튀어나온다. 뒤의 남색 원은 화면이 비치는 유리다.
+   메뉴와 같은 높이(30)에 뜬다. 아이콘은 닿으면 동그라미에서 금공 심볼 모양으로 바뀌며 커진다. */
+.profile-ring { position: fixed; left: var(--ring-x, 50%); top: var(--ring-y, 50%); z-index: 30; width: 0; height: 0; transform: scale(var(--ring-scale, 1)); }
+.profile-ring::before {
+  content: ""; position: absolute; left: -168px; top: -168px; width: 336px; height: 336px; border: 1px solid var(--glass-edge); border-radius: 50%;
+  background: var(--glass-pill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  opacity: 0; transform: scale(.45); transition: opacity .18s ease-out, transform .28s cubic-bezier(.2, .8, .2, 1);
+}
+.profile-ring[data-open]::before { opacity: 1; transform: none; }
+.ring-hub {
+  position: absolute; left: -58px; top: -58px; display: grid; align-content: center; justify-items: center; gap: 2px; width: 116px; height: 116px; margin: 0; padding: 10px;
+  border: 1px solid var(--band-edge); border-radius: 50%; background: var(--navy); color: var(--white); font-size: .74rem; line-height: 1.3; text-align: center; word-break: keep-all;
+  opacity: 0; transform: scale(.6); transition: opacity .18s ease-out, transform .28s cubic-bezier(.2, .8, .2, 1);
+}
+.ring-hub strong { font-size: .82rem; }
+.profile-ring[data-open] .ring-hub { opacity: 1; transform: none; }
+.ring-item {
+  --ring-size: 60px;
+  position: absolute; left: 0; top: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 3px;
+  width: var(--ring-size); height: var(--ring-size); margin: calc(var(--ring-size) / -2) 0 0 calc(var(--ring-size) / -2); padding: 0;
+  border: 1px solid var(--control-edge); border-radius: 50%; background: linear-gradient(135deg, var(--control-start), var(--control-end)); color: var(--white);
+  opacity: 0; transform: translate(0, 0) scale(.4);
+  transition: transform .2s ease-in, opacity .16s ease-in, width .2s ease-out, height .2s ease-out, margin .2s ease-out, border-radius .2s ease-out;
+}
+.profile-ring[data-open] .ring-item {
+  opacity: 1; transform: translate(var(--ring-dx), var(--ring-dy));
+  transition: transform .32s cubic-bezier(.3, 1.35, .5, 1) calc(var(--ring-turn) * 25ms), opacity .16s ease-out calc(var(--ring-turn) * 25ms), width .2s ease-out, height .2s ease-out, margin .2s ease-out, border-radius .2s ease-out;
+}
+.ring-item .band-icon { width: 25px; height: 25px; }
+.ring-name { max-width: 0; max-height: 0; overflow: hidden; font-size: .74rem; font-weight: 700; line-height: 1.2; text-align: center; word-break: keep-all; opacity: 0; transition: opacity .14s ease-out; }
+.ring-item:is(:hover, :focus-visible) { --ring-size: 92px; z-index: 2; border-color: var(--white); border-radius: 14px 50% 50% 50%; }
+.ring-item:is(:hover, :focus-visible) .ring-name { max-width: 76px; max-height: none; opacity: 1; }
+.ring-item:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+/* 마우스를 올릴 수 없는 화면에서는 이름을 처음부터 보인다. */
+@media (hover: none), (pointer: coarse) {
+  .ring-item, .ring-item:is(:hover, :focus-visible) { --ring-size: 80px; }
+  .ring-item .ring-name { max-width: 66px; max-height: none; opacity: 1; }
+}
+
+/* 뒤 화면을 비추지 않는 오른쪽 판. 왼쪽의 지난 대화 서랍과 같은 높이로 거울처럼 선다. 메뉴(30) 아래, 테크모(20) 위다.
+   좁은 화면(960px 이하)에서는 화면을 다 덮고, 뒤 화면은 student-panel.js가 막는다. 확인 창(40)보다는 아래다. */
+.student-panel {
+  position: fixed; top: calc(var(--chat-header-height) + 19px); right: 0; bottom: 16px; z-index: 25; display: flex; flex-direction: column; gap: 12px;
+  width: 432px; max-width: 100vw; padding: 16px 0 0 18px; border: 1px solid var(--content-line); border-right: 0; border-radius: var(--corner) 0 0 var(--corner);
+  background: var(--relief-surface); color: var(--ink); box-shadow: var(--plate), 0 18px 40px var(--shadow-panel); word-break: keep-all; overflow-wrap: anywhere;
+  transform: translateX(105%); transition: transform .34s cubic-bezier(.2, .8, .2, 1);
+}
+body[data-student-panel="open"] .student-panel { transform: none; }
+body[data-student-panel="open"][data-screen="main"][data-view="chat"] .campus-caption { visibility: hidden; }
+.student-panel > .panel-head, .student-tabs { margin-right: 18px; }
+/* 화면을 고르는 아이콘 줄. 지금 화면은 눌린 면이고 이름이 함께 보인다. 나머지는 마우스나 초점이 닿으면 이름이 펼쳐진다. */
+.student-tabs { display: flex; flex-wrap: nowrap; gap: 6px; }
+.student-tab {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: 22px;
+  background: var(--relief-surface); color: var(--ink); font-size: .84rem; font-weight: 700; box-shadow: var(--emboss-low); transition: background-color .16s ease-out;
+}
+.student-tab .band-icon { stroke: var(--link-ink); }
+.student-tab .band-icon .a { stroke: var(--current-mark); }
+.student-tab .band-icon .f { fill: var(--current-mark); }
+.student-tab-name { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .24s ease-out, opacity .16s ease-out, margin .24s ease-out; }
+.student-tab[aria-pressed="true"] { border-color: var(--control-line); border-radius: 6px 22px 22px 22px; background: var(--tint); box-shadow: var(--deboss); }
+.student-tab[aria-pressed="true"] .student-tab-name { max-width: 150px; margin-left: 7px; opacity: 1; }
+.student-tab:not([aria-pressed="true"]):hover { border-color: var(--focus-ink); background: var(--feature-hover); }
+.student-body {
+  display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; min-height: 0; margin: 0; padding: 2px 18px 22px 0; overflow-y: auto; overscroll-behavior: contain;
+}
+.student-body h3 { margin: 0 0 8px; color: var(--ink); font-size: 1rem; line-height: 1.4; }
+.student-body > h3 { margin: 10px 0 -4px; }
+.student-body h4 { margin: 0 0 6px; color: var(--ink); font-size: .92rem; }
+.student-who, .student-empty, .student-note { margin: 0; line-height: 1.5; }
+.student-who { font-size: .92rem; }
+.student-note { color: var(--muted); font-size: .8rem; }
+
+/* 육각형 그래프. 점선 육각형이 졸업 기준, 칠한 면이 지금까지 채운 만큼이다. 꼭짓점의 아이콘은 버튼이고 닿으면 옆으로 커지며 이름과 숫자를 보인다. */
+.hexa { position: relative; width: min(100%, 396px); margin-inline: auto; aspect-ratio: 360 / 324; }
+.hexa-chart, .grade-chart svg { display: block; width: 100%; height: 100%; }
+.hexa-grid { fill: none; stroke: var(--content-line); stroke-width: 1; }
+.hexa-goal { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.hexa-area { fill: var(--link-ink); fill-opacity: .16; stroke: var(--link-ink); stroke-width: 2; stroke-linejoin: round; }
+.hexa-dot { fill: var(--link-ink); stroke: var(--relief-surface); stroke-width: 2; }
+.hexa-dot.lacking { fill: var(--bad); }
+.hexa-node {
+  position: absolute; left: var(--node-x); top: var(--node-y); z-index: 1; display: inline-flex; align-items: center; height: 46px; min-width: 46px; padding: 0 11px; border: 1px solid var(--control-line); border-radius: 23px;
+  background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss-low); transform: translate(-50%, -50%);
+  transition: border-radius .22s ease-out, background-color .16s ease-out, height .22s ease-out;
+}
+/* 양옆의 아이콘은 판 밖으로 나가지 않게 바깥쪽 끝을 붙잡고 안쪽으로 커진다. */
+.hexa-node[data-side="left"] { transform: translate(-23px, -50%); }
+.hexa-node[data-side="right"] { flex-direction: row-reverse; left: auto; right: calc(100% - var(--node-x)); transform: translate(23px, -50%); }
+.hexa-node .band-icon { width: 22px; height: 22px; stroke: var(--link-ink); }
+.hexa-node .band-icon .a { stroke: var(--current-mark); }
+.hexa-node .band-icon .f { fill: var(--current-mark); }
+.hexa-node.lacking { border-color: var(--bad); }
+.hexa-node.lacking::after { content: "!"; position: absolute; top: -6px; right: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--bad); color: var(--relief-surface); font-size: .72rem; font-weight: 800; line-height: 1; }
+.hexa-words { display: grid; max-width: 0; overflow: hidden; font-size: .78rem; line-height: 1.3; text-align: left; white-space: nowrap; opacity: 0; transition: max-width .26s ease-out, opacity .16s ease-out, margin .22s ease-out; }
+.hexa-node[data-side="right"] .hexa-words { text-align: right; }
+.hexa-node:is(:hover, :focus-visible, .lit, [aria-pressed="true"]) { z-index: 2; height: 54px; border-color: var(--focus-ink); border-radius: 8px 27px 27px 27px; background: var(--tint); }
+.hexa-node:is(:hover, :focus-visible, .lit) { z-index: 3; }
+.hexa-node:is(:hover, :focus-visible, .lit, [aria-pressed="true"]) .hexa-words { max-width: 190px; margin-inline: 8px 4px; opacity: 1; }
+.hexa-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 7px; margin: 0; color: var(--muted); font-size: .8rem; }
+.hexa-key > * + * { margin-left: 9px; }
+.hexa-key-goal, .grade-key-floor { width: 22px; height: 0; border-top: 2px dashed var(--muted); }
+.hexa-key-now { width: 18px; height: 10px; border: 2px solid var(--link-ink); background: var(--tint); }
+.hexa-detail:empty { display: none; }
+.hexa-list, .record-need-list, .record-parts, .record-unchecked ul, .record-warning ul { margin: 0; padding: 0; list-style: none; }
+.hexa-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 6px; border-top: 1px solid var(--content-line); font-size: .88rem; }
+.hexa-row.lit { background: var(--tint); }
+.hexa-row-name { font-weight: 700; }
+.hexa-row > .record-meter { grid-column: 1 / -1; grid-row: 2; }
+
+/* 얼마나 찼는지 보이는 막대. 길이는 스크립트가 --record-ratio로 넘기고, 같은 뜻의 숫자를 늘 옆에 적는다. */
+.record-meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.record-bar { display: block; height: 8px; overflow: hidden; border-radius: var(--corner); background: var(--tint); box-shadow: inset 0 0 0 1px var(--content-line); }
+.record-bar > span { display: block; width: var(--record-ratio, 0%); height: 100%; border-radius: 0 var(--corner) var(--corner) 0; background: var(--link-ink); }
+.record-amount { color: var(--ink); font-size: .84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 부족한 요건. 하나가 한 칸이고, 이름과 모자란 양, 막대, 채우는 방법, 과목, 채우러 갈 버튼 순서다. */
+.record-needs, .record-mileage, .record-warning, .kind-board { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.record-needs .count { margin-left: 2px; color: var(--bad); font-size: 1em; font-weight: 700; }
+/* 넓은 화면에서는 두 칸씩 나란히 놓고, 오른쪽 판과 좁은 화면에서는 한 줄로 선다. */
+.record-need-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 10px; }
+.record-need, .record-mileage { display: grid; align-content: start; gap: 9px; padding: 13px 15px; border: 1px solid var(--content-line); border-inline-start: 3px solid var(--bad); border-radius: var(--corner); background: var(--paper); }
+section.record-need, .record-mileage { border-inline-start-color: var(--link-ink); }
+.graduation .record-mileage > h3 { margin: 0; }
+.record-need-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 0; }
+.record-need-head strong { font-size: 1rem; }
+.record-missing { color: var(--bad); font-size: .88rem; font-weight: 700; }
+.record-how { margin: 0; color: var(--ink); font-size: .88rem; line-height: 1.6; }
+.record-parts { display: grid; gap: 4px; font-size: .86rem; }
+.record-parts li { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 6px 10px; border: 1px solid var(--content-line); border-radius: var(--corner); }
+.record-parts li > :first-child { flex: 1 1 auto; font-weight: 700; }
+/* 한 줄에 다 들어가지 않아 내려온 모자란 양도 오른쪽 끝에 맞춘다. */
+.record-parts li > .record-missing { margin-left: auto; }
+.record-need.wide { grid-column: 1 / -1; }
+.record-need .course-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+.record-need .course { background: var(--relief-surface); }
+.badge.next { color: var(--link-ink); background: var(--relief-surface); }
+.record-met { margin: 12px 0 0; font-size: .88rem; line-height: 1.6; }
+.record-unchecked { margin-top: 14px; padding: 12px 15px; border: 1px dashed var(--edge); border-radius: var(--corner); }
+.record-unchecked h4 { margin: 0 0 6px; font-size: .9rem; }
+.record-unchecked .count { margin-left: 2px; color: var(--muted); font-size: .84rem; font-weight: 400; }
+.record-unchecked ul { display: grid; gap: 6px; font-size: .84rem; line-height: 1.55; }
+/* 학사경고. 지금 경고 상태면 붉은 면, 앞서 받은 적만 있으면 옅은 노란 면이다. */
+.record-warning { padding: 13px 15px; border: 1px solid var(--warn-line); border-inline-start-width: 3px; border-radius: var(--corner); background: var(--warn-panel); font-size: .88rem; line-height: 1.6; }
+.record-warning.current { border-color: var(--bad-line); background: var(--bad-bg); }
+.record-warning h3 { margin: 0; font-size: .94rem; line-height: 1.55; }
+.record-warning ul { display: grid; gap: 5px; margin-top: 8px; }
+.record-warning li { position: relative; padding-left: 14px; }
+.record-warning > ul + .record-link { margin-top: 12px; }
+.record-warning li::before { content: ""; position: absolute; left: 2px; top: .68em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+/* 바로 가기 버튼. 학교 사이트로 나가는 링크와 화면 안을 옮기는 버튼이 같은 모양이고, 나가는 링크에만 화살표가 붙는다. */
+.record-link, .graduation .record-link {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; justify-self: start; width: fit-content; max-width: 100%; min-height: 44px; margin: 0; padding: 8px 15px;
+  border: 1px solid var(--control-edge); border-radius: var(--corner); background: linear-gradient(135deg, var(--control-start), var(--control-end)); color: var(--white); font-size: .88rem; font-weight: 700; line-height: 1.35; text-align: center; text-decoration: none; box-shadow: var(--emboss-low);
+}
+.record-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.record-link-mark { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.record-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* 비교과 성향. 고른 갈래는 눌린 면과 체크 표시로 보인다. 고른 순서와 상관없이 정해진 차례로 결과가 놓인다. */
+.kind-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.kind-chip { min-height: 44px; padding: 8px 15px; border: 1px solid var(--control-line); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); font-size: .9rem; font-weight: 700; box-shadow: var(--emboss-low); transition: background-color .16s ease-out; }
+.kind-chip:hover { border-color: var(--focus-ink); background: var(--feature-hover); }
+.kind-chip[aria-pressed="true"] { border-color: var(--focus-ink); background: var(--tint); box-shadow: var(--deboss); }
+.kind-chip[aria-pressed="true"]::before { content: "✓"; margin-right: 6px; color: var(--link-ink); }
+.kind-results { display: grid; gap: 14px; margin-top: 14px; }
+.kind-results:empty { display: none; }
+.kind-result { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--content-line); }
+.kind-result h4 { margin: 0; font-size: .95rem; }
+.kind-result .related-notices, .student-body .related-notices { max-width: none; margin-top: 0; }
+.kind-wait { margin: 0; color: var(--muted); font-size: .88rem; }
+
+/* 성적. 학기별 평점평균의 선 그래프와 학기마다 접었다 펴는 과목 표다. 점선은 학사경고 기준이고, 숫자는 마지막 학기와 경고를 받은 학기에만 적는다. */
+.grade-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.grade-facts > div { padding: 10px 13px; border: 1px solid var(--content-line); border-radius: var(--corner); background: var(--paper); }
+.grade-facts dt { color: var(--muted); font-size: .8rem; }
+.grade-facts dd { margin: 2px 0 0; font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.grade-chart { position: relative; aspect-ratio: 360 / 176; }
+.grade-grid { stroke: var(--content-line); stroke-width: 1; }
+.grade-floor { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.grade-line { fill: none; stroke: var(--link-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grade-dot { fill: var(--link-ink); stroke: var(--relief-surface); stroke-width: 2; }
+.grade-dot.short { fill: var(--bad); }
+.grade-tick { fill: var(--muted); font-size: 10.5px; }
+.grade-value { fill: var(--ink); font-size: 12px; font-weight: 700; }
+.grade-value.short { fill: var(--bad); }
+.grade-key-floor { border-top-color: var(--bad); }
+.grade-spot { position: absolute; left: var(--spot-x); top: var(--spot-y); width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; transform: translate(-50%, -50%); }
+.grade-spot:hover { background: var(--feature-hover); }
+.grade-tip { position: absolute; left: var(--spot-x); top: var(--spot-y); z-index: 2; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--navy); color: var(--white); font-size: .78rem; font-weight: 700; line-height: 1.35; white-space: nowrap; pointer-events: none; transform: translate(-14px, calc(-100% - 16px)); }
+.grade-tip[data-side="right"] { left: auto; right: calc(100% - var(--spot-x)); transform: translate(14px, calc(-100% - 16px)); }
+.grade-terms { display: grid; gap: 8px; }
+.grade-term { border: 1px solid var(--content-line); border-radius: var(--corner); background: var(--paper); }
+.grade-term summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 9px 13px; font-size: .9rem; cursor: pointer; }
+.grade-term summary::before { content: "▸"; color: var(--link-ink); }
+.grade-term[open] summary::before { content: "▾"; }
+.grade-term summary::-webkit-details-marker { display: none; }
+.grade-term summary > span:not(.badge) { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grade-table { width: 100%; border-collapse: collapse; font-size: .84rem; line-height: 1.45; }
+.grade-table th, .grade-table td { padding: 7px 8px; border-top: 1px solid var(--content-line); text-align: left; vertical-align: top; }
+.grade-table :is(th, td):first-child { padding-left: 13px; }
+.grade-table thead th { color: var(--muted); font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.grade-table tbody th { font-weight: 700; }
+.grade-table td { white-space: nowrap; }
+.grade-table .replaced :is(th, td) { color: var(--muted); }
+.grade-table .replaced .grade-mark { text-decoration: line-through; }
+.grade-table small { display: block; white-space: normal; }
+.grade-mark { font-weight: 700; }
+.grade-mark.short { color: var(--bad); }
+
+/* 중국어는 낱말 사이에 빈칸이 없다. 글자 사이에서 줄을 바꾸게 하지 않으면 쉼표마다 줄이 끊긴다. */
+:is(.student-panel, .feature-screen, .record-needs, .record-mileage, .record-warning, .kind-board, .ring-hub, .ring-name):lang(zh) { word-break: normal; }
+
+@media (max-width: 960px) {
+  .student-panel { top: 0; bottom: 0; z-index: 35; width: 100vw; padding: 14px 0 0 16px; border: 0; }
+  .student-panel > .panel-head, .student-tabs { margin-right: 16px; }
+  .student-body { grid-template-columns: minmax(0, 640px); justify-content: center; padding-right: 16px; }
+}
+@media (max-width: 440px) {
+  .student-tabs { gap: 4px; }
+  .student-tab { padding-inline: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-ring, .profile-ring::before, .ring-hub, .ring-item, .profile-ring[data-open] .ring-item, .ring-name, .student-panel, .student-tab, .student-tab-name, .hexa-node, .hexa-words, .kind-chip { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .profile-ring::before { background: var(--navy); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

@@ -83,6 +83,7 @@ function submission(storage) {
     photoFile: {}, photoNote: {},
     document: { createTextNode: text => text },
     busy: false, aiMode: "fast", chatRequestNumber: 0, conversationSequence: 0,
+    selectedStudent: null, recordLinks: () => null,
     historyAccount: "browse", chatView: true, requestedChatView: true,
     renderConversations: idle, renderActiveConversation: idle, scrollToLatest: idle,
     showAssistant: idle, updateSend: idle, setupTurnActions: idle, celebrate: idle,

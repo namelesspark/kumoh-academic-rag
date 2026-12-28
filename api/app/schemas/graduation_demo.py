@@ -1,4 +1,4 @@
-"""졸업 체크 화면에 건네는 응답 형식."""
+"""졸업 요건 진단 화면에 건네는 응답 형식."""
 
 from datetime import date, datetime
 from typing import Literal

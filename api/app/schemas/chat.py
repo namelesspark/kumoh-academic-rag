@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 
 MAX_PREVIOUS_QUESTIONS = 3  # 이어 묻기에 쓰는 앞 질문 수. 가장 가까운 질문부터 센다.
 MAX_PREVIOUS_CHARS = 200  # 앞 질문 하나에서 쓰는 글자 수
+MAX_STUDENT_ID_CHARS = 20
 
 
 # ---------------------------------------------------------------------------
@@ -34,7 +35,7 @@ class ChatRequest(BaseModel):
     @field_validator("lang", mode="before")
     @classmethod
     def _language(cls, value: object) -> str:
-        return value if isinstance(value, str) and value in ("ko", "en", "zh") else "ko"
+        return value if isinstance(value, str) and value in ("ko", "en", "zh", "hi") else "ko"
 
     # 답의 서식. "markdown"이면 AI가 목록과 굵은 글씨를 쓴다(Markdown을 그리는 화면용).
     # 생략하거나 다른 값이면 오류 없이 "plain"으로 처리해, 답을 글자 그대로 보이는 화면은 지금처럼 문장만 받는다.
@@ -73,8 +74,20 @@ class ChatRequest(BaseModel):
     use_academic_data: bool = Field(
         default=False,
         strict=True,
-        description="학적 연동 동의 여부. 요청마다 받는다.",
+        description="학적 연동 동의 여부. 요청마다 받는다. true이고 student_id가 있을 때만 그 학생의 기록으로 답할 수 있다.",
     )
+
+    # 로그인한 가상 학생의 고정 ID(POST /demo-login이 돌려준 student.id).
+    # 생략하거나 모양이 다르면 오류 없이 없는 것으로 보아, 이 값을 모르는 화면(앱)은 지금처럼 규정으로 답한다.
+    student_id: str | None = Field(
+        default=None,
+        description="로그인한 가상 학생의 고정 ID. use_academic_data가 true일 때만 쓴다.",
+    )
+
+    @field_validator("student_id", mode="before")
+    @classmethod
+    def _student_id(cls, value: object) -> str | None:
+        return value if isinstance(value, str) and len(value) <= MAX_STUDENT_ID_CHARS else None
 
     mode: Literal["fast", "deep"] = Field(
         default="fast",

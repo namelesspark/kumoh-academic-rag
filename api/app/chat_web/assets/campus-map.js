@@ -16,7 +16,8 @@
 // 공지 제목·글쓴이·분류는 학교가 쓴 한국어 그대로 둔다(게시판·부서 이름은 서버가 화면 언어로 준다).
 //
 // 지도 자료(약 52KB)와 그리기 준비는 지도가 화면 가까이 올 때까지 미룬다. 그림은 바뀔 때만 한 장씩 그리고,
-// 지도가 화면 밖에 있거나 탭이 가려지면 멈춘다. WebGL을 쓸 수 없으면 같은 장소를 글 목록으로 보여 준다.
+// 지도가 화면 밖에 있거나 탭이 가려지면 멈춘다. WebGL을 쓸 수 없으면 같은 지도를 CPU로 계산해 그리고(campus-map-soft.js),
+// 그것도 할 수 없을 때만 같은 장소를 글 목록으로 보여 준다.
 // 방향키·더하기·빼기·0 키는 지도에 초점이 있을 때만 받고, 휠 확대는 지도에 초점이 있거나 Ctrl을 누른 때만 한다.
 // 그 밖의 휠과 세로로 미는 손가락은 페이지 스크롤로 남긴다. 처음 한 번 도는 움직임은 동작 줄이기 설정에서 하지 않는다.
 // 말풍선이 있는 건물은 지도에서 건물을 직접 눌러도 같은 안내가 열린다. 마우스를 올리면 그 건물이 옅게 강조된다.
@@ -44,10 +45,10 @@
   // 화면 문구는 chat.js의 사전(t)을 쓴다. 장소 이름과 설명은 서버가 화면 언어로 준 글 그대로 둔다.
   const fill = (text, values) => (values ? text.replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(values, name) ? String(values[name]) : match)) : text);
   const say = (source, values) => (typeof t === "function" ? t(source, values) : fill(source, values));
-  // 화면 언어는 chat.js가 <html lang>에 적는다(ko · en · zh-Hans).
+  // 화면 언어는 chat.js가 <html lang>에 적는다(ko · en · zh-Hans · hi).
   const screenLang = () => {
     const tag = String(doc.documentElement?.getAttribute?.("lang") || "ko").toLowerCase();
-    return tag.startsWith("en") ? "en" : tag.startsWith("zh") ? "zh" : "ko";
+    return tag.startsWith("en") ? "en" : tag.startsWith("zh") ? "zh" : tag === "hi" ? "hi" : "ko";
   };
   const koreanScreen = () => screenLang() === "ko";
   const withLang = (url, lang) => (lang === "ko" ? url : `${url}?lang=${lang}`);
@@ -68,17 +69,17 @@
   };
 
   // ----- 건물 이름 -----
-  // 건물 이름표는 지도 자료의 names 하나다({ 한국어 이름: { en, zh } }). 말풍선·이름표·건물 안내 제목·글 목록·낭독 이름이
-  // 모두 여기서 이름을 얻는다. buildingKey는 받은 이름(한국어·영어·중국어)을 한국어 이름으로 되돌리고, buildingName은
+  // 건물 이름표는 지도 자료의 names 하나다({ 한국어 이름: { en, zh, hi } }). 말풍선·이름표·건물 안내 제목·글 목록·낭독 이름이
+  // 모두 여기서 이름을 얻는다. buildingKey는 받은 이름(네 언어 가운데 하나)을 한국어 이름으로 되돌리고, buildingName은
   // 그 이름을 지금 화면 언어로 적는다. 표에 없는 이름과 모양이 어긋난 줄은 받은 글자 그대로 쓴다.
   const nameTable = new Map(), nameKeys = new Map();
   function learnNames(data) {
     const names = data?.names;
     if (!names || typeof names !== "object") return;
     for (const [ko, entry] of Object.entries(names)) {
-      if (!filled(ko) || !filled(entry?.en) || !filled(entry?.zh)) continue;
-      nameTable.set(ko, { ko, en: entry.en, zh: entry.zh });
-      for (const name of [ko, entry.en, entry.zh]) if (!nameKeys.has(name)) nameKeys.set(name, ko);
+      if (![ko, entry?.en, entry?.zh, entry?.hi].every(filled)) continue;
+      nameTable.set(ko, { ko, en: entry.en, zh: entry.zh, hi: entry.hi });
+      for (const name of [ko, entry.en, entry.zh, entry.hi]) if (!nameKeys.has(name)) nameKeys.set(name, ko);
     }
   }
   const buildingKey = name => nameKeys.get(name) ?? name;
@@ -156,6 +157,11 @@
     return card;
   }
 
+  // 학생회관과 생활관 식당의 식단(campus-map-menus.js). 그 파일을 받지 못했으면 식단만 빠지고 지도는 그대로다.
+  const menuBoard = typeof createMenuBoard === "function"
+    ? createMenuBoard({ doc, make, dataNode, say, outLink, safeUrl, filled, isDate, readTime, dateLabel, screenLang, withLang, loadJson }) : null;
+  const hasMenu = building => menuBoard?.has(building) === true;
+
   // ----- 공지 -----
   // 공지 한 건: 제목이 학교 공지 글로 가는 링크이고, 그 아래에 게시판 · 분류 · 글쓴이 · 올린 날이 온다.
   // 게시판 맨 위에 고정된 공지는 표시를 붙인다. brief는 건물을 확인하지 못한 공지의 짧은 줄이다(게시판 · 글쓴이 · 올린 날).
@@ -166,8 +172,52 @@
     posted.setAttribute("datetime", item.posted_on);
     const parts = [item.board, brief ? null : item.category, item.writer].filter(filled).map(text => dataNode("span", null, text));
     [...parts, posted].forEach((part, index) => meta.append(...(index ? [make("span", null, " · "), part] : [part])));
-    row.append(outLink(dataNode("a", "campus-map-post-link", item.title), item.url, say("학교 공지")), meta);
+    const rank = freshNotices.get(item.id);
+    if (rank) row.setAttribute("data-fresh", String(rank));
+    row.append(outLink(dataNode("a", "campus-map-post-link", item.title), item.url, say("학교 공지")), starButton(item), meta);
     return row;
+  }
+
+  // ----- 즐겨찾기 -----
+  // 별을 누른 공지는 이 브라우저에만 적어 둔다(서버로 보내지 않는다). 게시판 첫 쪽에서 내려간 뒤에도 열 수 있게 제목과 주소를 함께 적는다.
+  // 적어 둔 것도 받은 공지와 같은 규칙으로 읽는다. 학교 누리집 주소가 아니거나 모양이 다른 줄은 버린다.
+  const STAR_KEY = "kumoh-notice-stars:v1", STAR_LIMIT = 100;
+  const starNodes = [];
+  function readStars() {
+    try {
+      const saved = JSON.parse(window.localStorage?.getItem(STAR_KEY) ?? "[]");
+      return (Array.isArray(saved) ? saved : []).filter(item => item && ["id", "title", "board"].every(key => filled(item[key])) && typeof item.writer === "string" && schoolUrl(item.url) && isDate(item.posted_on))
+        .slice(0, STAR_LIMIT).map(({ id, title, url, board, writer, posted_on }) => ({ id, title, url, board, category: null, writer, posted_on, sticky: false }));
+    } catch { return []; }
+  }
+  let stars = readStars();
+  const starred = id => stars.some(item => item.id === id);
+  function starButton(item) {
+    const button = make("button", "campus-map-star");
+    button.type = "button";
+    button.setAttribute("aria-label", `${say("즐겨찾기")}: ${item.title}`);
+    button.setAttribute("aria-pressed", String(starred(item.id)));
+    button.append(make("span", "campus-map-star-shape"), make("span", "campus-map-star-name", say("즐겨찾기")));
+    button.addEventListener("click", () => toggleStar(item, button));
+    starNodes.push({ id: item.id, button });
+    return button;
+  }
+  function toggleStar(item, pressed) {
+    const inStars = starredBox?.stars.some(({ button }) => button === pressed);
+    stars = starred(item.id) ? stars.filter(each => each.id !== item.id) : [{ ...item, office: undefined }, ...stars].slice(0, STAR_LIMIT);
+    try { window.localStorage?.setItem(STAR_KEY, JSON.stringify(stars.map(({ id, title, url, board, writer, posted_on }) => ({ id, title, url, board, writer, posted_on })))); } catch { /* 적어 두지 못해도 이 화면에서는 이어진다. */ }
+    drawNews(); markStars();
+    // 지도 아래의 묶음은 다시 그린다. 누른 별이 「건물을 확인하지 못한 공지」에 있었으면 새로 그린 같은 별로, 「즐겨찾기한 공지」에 있다가
+    // 빠졌으면 묶음의 제목으로 초점을 옮긴다. 접힌 묶음 안의 별은 초점을 받지 못하므로 다른 묶음의 별로는 옮기지 않는다.
+    if (pressed.isConnected === false) ((inStars ? null : unpinnedBox?.stars.find(({ id }) => id === item.id)?.button) ?? starredBox?.head ?? unpinnedBox?.head)?.focus();
+  }
+  // 화면에 남아 있는 별과 말풍선의 별 표시를 지금 즐겨찾기에 맞춘다.
+  function markStars() {
+    for (let i = starNodes.length - 1; i >= 0; i--) {
+      const { id, button } = starNodes[i];
+      if (button.isConnected === false) starNodes.splice(i, 1); else button.setAttribute("aria-pressed", String(starred(id)));
+    }
+    for (const label of labels) if (label.kind === "bubble") label.el.classList.toggle("starred", label.pin.notices.some(item => starred(item.id)));
   }
   // 공지를 올린 부서마다 한 칸이다. 칸의 제목이 부서 이름이고, 그 부서의 공지, 부서 위치, 위치를 확인한 출처가 차례로 온다.
   // 칸의 순서는 그 부서의 가장 새 공지 순서이고, 칸 안의 공지 순서는 서버가 준 그대로(새 공지가 먼저)다.
@@ -185,14 +235,43 @@
       return card;
     });
   }
-  // 건물 하나에 붙은 것. 공지가 있으면 「공지」 묶음이 먼저 오고 그 뒤에 「장소 안내」가 온다. 공지가 없는 건물은 장소 칸만 놓는다.
+  // 건물 하나에 붙은 것. 「공지」, 「식단」(식당이 있는 건물), 「장소 안내」 묶음이 차례로 온다. 장소만 있는 건물은 장소 칸만 놓는다.
   function spotParts(spot, headingTag, cardTag) {
-    if (!spot.notices.length) return spot.places.map(place => placeCard(place, headingTag));
-    const part = make("section", "campus-map-part"), cards = make("div", "campus-map-offices");
+    const parts = [], titled = (name, ...rest) => { const part = make("section", "campus-map-part"); part.append(make(headingTag, "campus-map-part-name", say(name)), ...rest); parts.push(part); };
+    if (spot.notices.length) titled("공지", ...newsParts(spot, cardTag));
+    if (hasMenu(spot.building)) titled("식단", menuBoard.part(spot.building));
+    if (!parts.length) return spot.places.map(place => placeCard(place, headingTag));
+    if (spot.places.length) parts.push(make(headingTag, "campus-map-part-name", say("장소 안내")), ...spot.places.map(place => placeCard(place, cardTag)));
+    return parts;
+  }
+  function newsParts(spot, cardTag) {
+    const cards = make("div", "campus-map-offices");
     cards.append(...officeCards(buildingName(spot.building), spot.notices, cardTag));
-    part.append(make(headingTag, "campus-map-part-name", say("공지")), make("p", "hint", say("이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요.")), cards);
-    if (!spot.places.length) return [part];
-    return [part, make(headingTag, "campus-map-part-name", say("장소 안내")), ...spot.places.map(place => placeCard(place, cardTag))];
+    return [make("p", "hint", say("이 건물에 있는 부서가 올린 공지예요. 행사나 접수 장소는 공지 글에서 확인해 주세요.")), cards];
+  }
+  // 말풍선을 누르면 열리는 건물 안내. 식당이 있는 건물은 내용이 길어, 공지·식단·장소 안내 가운데 하나만 보이고 위의 단추로 고른다.
+  // 처음에는 공지가 있으면 공지, 없으면 식단이다. 말풍선의 「식단」을 눌러 열면 식단이 먼저 보인다.
+  function sheetParts(spot) {
+    if (!hasMenu(spot.building)) return spotParts(spot, "h5", "h6");
+    const views = [
+      ["news", spot.notices.length, "공지", () => newsParts(spot, "h5")],
+      ["menu", 1, "식단", () => [menuBoard.part(spot.building)]],
+      ["places", spot.places.length, "장소 안내", () => spot.places.map(place => placeCard(place, "h5"))],
+    ].filter(([, count]) => count > 0), open = views.find(([key]) => key === sheetView) ?? views[0];
+    sheetView = open[0];
+    if (views.length < 2) return open[3](); // 고를 것이 하나뿐이면 단추 줄을 두지 않는다.
+    const row = make("div", "campus-map-views");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", buildingName(spot.building));
+    for (const [key, count, name] of views) {
+      const button = make("button", null, say(name));
+      button.type = "button";
+      if (key === "news") button.append(make("span", "campus-map-views-n", String(count)));
+      button.setAttribute("aria-pressed", String(key === sheetView));
+      button.addEventListener("click", () => { sheetView = key; drawSheet(); sheetBody.children[0].children[views.findIndex(view => view[0] === key)]?.focus({ preventScroll: true }); });
+      row.append(button);
+    }
+    return [row, ...open[3]()];
   }
 
   // 서버 응답에서 말풍선에 쓸 것만 확인해 꺼낸다. 모양이 다르면 그리지 않고 실패로 다룬다.
@@ -561,15 +640,22 @@ void main() {
   let mode = "idle", mapData = null, pins = null, loading = false, mapFailed = false, waitingForSize = false;
   let gl = null, glParts = null, scene = null, theme = "light", contextLost = false;
   let onScreen = false, frame = null, dirty = false, lastTime = null, cssW = 1, cssH = 1, mvp = null;
-  let home = null, intro = null, tween = null, selected = -1, openLabel = null, labelsStale = true;
-  let statusNow = null, obstacles = [], frameSeconds = 0, labelsMoving = false;
+  let home = null, intro = null, tween = null, selected = -1, openLabel = null, sheetView = null, labelsStale = true;
+  let statusNow = null, obstacles = [], covered = null, frameSeconds = 0, labelsMoving = false;
   // homeSpots: 처음 보기에서 말풍선이 앉는 자리. 처음 보기에 서 있을 때와 그리로 가는 동안 쓴다. 말풍선을 다시 잴 때 버린다(measureLabels).
   // 처음 보기를 다시 맞추는 때(지도 크기가 바뀔 때)에도 말풍선을 다시 재므로 거기서 함께 버려진다.
   let homeSpots = null;
+  // seatedAt: 지도가 움직이는 동안 말풍선을 마지막으로 다시 앉힌 시각. restDue: 지도가 멈추면 한 번 고르게 다시 앉힐 차례인가. movedAt: 카메라가 마지막으로 움직인 시각.
+  // drawnAt: 지금 그리는 장의 시각. 모두 requestAnimationFrame이 준 값(ms)이다.
+  let seatedAt = -Infinity, restDue = false, movedAt = 0, drawnAt = 0;
+  // 가장 최근 공지의 차례(1 · 2 · 3). 건물 이름 → 차례, 공지 id → 차례(rankFresh).
+  let freshBuildings = new Map(), freshNotices = new Map();
   // hover: 마우스가 올라가 있는 건물(말풍선이 있는 건물만). press: 누르고 아직 떼지 않은 자리. frugal: 그래픽 가속 없이 CPU로 그리는 중.
   let hover = -1, press = null, frugal = false;
+  // WebGL 없이 그리는 중이면 그 도구들이다(openSoft). lostTimer는 잃은 그리기 장치를 되찾기를 기다리는 시계다.
+  let soft = null, lostTimer = null;
   // 학교 공지. newsState: idle(아직 안 받음) → loading → ready(news에 받은 것이 있다) | failed(받지 못했거나 모양이 다름)
-  let news = null, newsState = "idle", labelsFrom = null, unpinnedBox = null;
+  let news = null, newsState = "idle", labelsFrom = null, unpinnedBox = null, starredBox = null;
   // 장소(pins)와 공지(news)를 받은 화면 언어, 그리고 지금 그 언어로 다시 받는 중인 언어.
   let pinsLang = null, newsLang = null, pinsAsking = null, newsAsking = null;
   const camera = { az: 0.5, pol: 0.82, dist: 1500, target: [0, 0, 0] };
@@ -584,14 +670,21 @@ void main() {
   // (경계의 남쪽 끝 연못과 북쪽 산자락은 조금 잘리고, 건물은 크게 보인다).
   const HOME_AZ = 0.37, HOME_POL = 1.0, HOME_ZOOM = 0.74;
   // 처음 한 번만 도는 움직임. 5초를 넘지 않게 해서 따로 멈춤 버튼이 없어도 된다.
-  const INTRO_SECONDS = 3.6, INTRO_TURN = 0.55, INTRO_PULL = 0.14;
-  // 말풍선 자리: 건물 위 점에서 띄우는 높이(px), 옆으로 미는 정도(말풍선 폭의 비율), 건물 옆에 둘 때의 거리, 핀 지름, 글자를 줄이는 지도 폭,
-  // 자리를 찾아보는 횟수의 한도(카메라가 움직이는 동안의 한 장, 그리고 한 번 골라 두고 쓰는 처음 보기의 배치).
-  const LIFTS = [12, 42, 72, 102, 132], SHIFTS = [0, -0.3, 0.3, -0.45, 0.45], REACH = 16, PIN = 32, SHORT_BELOW = 560, SEARCH_BUDGET = 600, HOME_BUDGET = 10000;
-  // 말풍선이 새 자리로 미끄러져 가는 빠르기(남은 거리가 이 시간마다 약 63% 줄어든다)와, 카메라가 건물이나 처음 보기로 옮겨 가는 시간(초).
-  const LABEL_EASE = 0.14, GLIDE_SECONDS = 0.45, HOME_SECONDS = 0.6;
+  const INTRO_SECONDS = 4.4, INTRO_TURN = 0.38, INTRO_PULL = 0.1;
+  // 말풍선 사이에 두고 싶은 간격(px. 지도가 좁으면 GAP_SHORT)과, 말풍선의 글을 줄이는 지도 폭.
+  // 이 폭보다 좁은 지도에서는 지도가 도는 동안 말풍선이 건물을 따라다니지 않고 화면의 제자리에 서 있다. 줄기만 건물을 따라간다.
+  // 건물들이 한데 몰려 있어, 말풍선이 저마다 건물을 따라다니면 도는 내내 서로 겹친다.
+  const GAP = 28, GAP_SHORT = 11, SHORT_BELOW = 560, holding = () => cssW < SHORT_BELOW;
+  // 지도가 움직이는 동안에는 RESEAT(ms)에 한 번만 말풍선을 다시 앉힌다. 이때 건물이 지금 빠르기로 AHEAD(초) 뒤에 가 있을 자리를 보고 앉힌다.
+  // 말풍선이 새 자리에 닿는 데 그만큼 걸리기 때문이다. 지도가 멈추고 REST(ms)가 지나면 한 번 고르게 다시 앉힌다.
+  const RESEAT = 240, AHEAD = 0.2, REST = 180;
+  // 말풍선이 새 자리로 옮겨 가는 빠르기. LABEL_SPEED는 스프링의 각속도(5면 1초 안에 거의 닿는다), LABEL_TOP은 건물에 대해 옮겨 가는 가장 빠른 빠르기(px/초)다.
+  // 옮겨 가는 말풍선끼리 LABEL_ROOM(px)보다 가까워지면 LABEL_PUSH(1/초)의 빠르기로 서로 밀어낸다. 미는 힘은 지도가 멈추고 PUSH_HOLD(ms) 뒤부터 PUSH_FADE(ms) 동안 풀린다.
+  const LABEL_SPEED = 5, LABEL_TOP = 260, LABEL_ROOM = 10, LABEL_PUSH = 40, PUSH_HOLD = 900, PUSH_FADE = 500;
+  // 카메라가 건물이나 처음 보기로 옮겨 가는 시간, 단추와 키 한 번에 움직이는 시간(초).
+  const GLIDE_SECONDS = 0.9, HOME_SECONDS = 1.1, STEP_SECONDS = 0.35;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  // 말풍선·핀·이름표는 지도 가장자리에서 EDGE(아래쪽은 EDGE_BELOW)만큼 안쪽에만 놓인다. tucked는 그 안쪽으로 당긴 자리(왼쪽 위)다.
+  // 말풍선과 이름표는 지도 가장자리에서 EDGE(아래쪽은 EDGE_BELOW)만큼 안쪽에만 놓인다. tucked는 그 안쪽으로 당긴 자리(왼쪽 위)다.
   const EDGE = 4, EDGE_BELOW = 2;
   const tucked = (x, y, w, h) => [clamp(x, EDGE, cssW - EDGE - w), clamp(y, EDGE, cssH - EDGE_BELOW - h)];
   const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
@@ -627,6 +720,8 @@ void main() {
       return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
     } catch { return false; }
   }
+  // 땅 그림 한 변의 화소 수. 넓은 화면에서는 확대했을 때 길과 등고선이 뭉개지지 않게 두 배로 그린다. width는 지도의 가로 화소 수다.
+  const groundSize = width => (width > 1100 ? 2048 : 1024);
   function setupGl() {
     const terrain = createProgram(gl, TERRAIN_VS, TERRAIN_FS), solid = createProgram(gl, SOLID_VS, SOLID_FS);
     const locate = (program, attributes, uniforms) => ({
@@ -634,7 +729,7 @@ void main() {
       u: Object.fromEntries(uniforms.map(name => [name, gl.getUniformLocation(program, name)])),
     });
     const ground = doc.createElement("canvas"), max = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 1024;
-    const size = Math.min(canvas.width > 1100 ? 2048 : 1024, max);
+    const size = Math.min(groundSize(canvas.width), max);
     ground.width = ground.height = size;
     const ctx = ground.getContext("2d");
     if (!ctx) throw new Error("2d");
@@ -649,6 +744,7 @@ void main() {
   // 테마 하나의 색으로 도형과 땅 그림을 다시 만들어 올린다.
   function paint(name) {
     theme = name; scene = buildScene(mapData, name);
+    if (soft) { soft.painter.load(scene, softGround(name), { light: LIGHT, ambient: AMBIENT, norm: NORM }); dirty = true; return; }
     const { buffer, texture, ground, ctx, size, anisotropy } = glParts;
     const put = (target, buf, arr) => { gl.bindBuffer(target, buf); gl.bufferData(target, arr, gl.STATIC_DRAW); };
     put(gl.ARRAY_BUFFER, buffer.tPos, scene.terrain.pos); put(gl.ARRAY_BUFFER, buffer.tNrm, scene.terrain.nrm); put(gl.ARRAY_BUFFER, buffer.tUv, scene.terrain.uv);
@@ -665,11 +761,88 @@ void main() {
     dirty = true;
   }
 
+  // ----- WebGL 없이 그리기 -----
+  // WebGL을 쓸 수 없는 브라우저(그래픽 기능이 막히거나 꺼진 PC, 원격·가상 PC, iPhone의 잠금 모드)에서는 같은 도형과 땅 그림을 CPU로
+  // 계산해(campus-map-soft.js) 2D 캔버스에 옮긴다. 새 캔버스는 원래 캔버스 바로 위에 얹고 누름과 초점은 원래 캔버스가 그대로 받는다.
+  // 움직이는 동안에는 한 장이 SOFT_FRAME(ms) 안에 끝나도록 화소를 줄이고(최소 SOFT_COARSE배), SOFT_REST(ms) 동안 쉬면
+  // SOFT_STILL(ms) 안에 끝나는 만큼 곱게(최대 두 배) 다시 그린다.
+  const SOFT_FRAME = 20, SOFT_STILL = 240, SOFT_REST = 160, SOFT_COARSE = 0.3;
+  function openSoft() {
+    const sheet = make("canvas", "campus-map-soft"), ctx = sheet.getContext("2d", { alpha: false });
+    const ground = doc.createElement("canvas"), brush = ground.getContext("2d", { willReadFrequently: true });
+    if (!ctx || !brush) throw new Error("2d");
+    ground.width = ground.height = groundSize(cssW * 2);
+    // 그린 색을 그대로 읽을 수 있는지 먼저 본다. 추적을 막으려고 엉뚱한 값을 돌려주는 브라우저에서는 땅 그림을 읽을 수 없다.
+    brush.fillStyle = "#3366CC"; brush.fillRect(0, 0, 4, 4);
+    if (brush.getImageData(0, 0, 4, 4).data.some((value, i) => Math.abs(value - [51, 102, 204, 255][i % 4]) > 8)) throw new Error("readback");
+    sheet.setAttribute("aria-hidden", "true");
+    soft = { sheet, ctx, ground, brush, painter: createMapPainter(), seen: null, last: -Infinity, cost: Infinity, moving: 0, best: 1, timer: null };
+    canvas.after(sheet);
+  }
+  function closeSoft() {
+    if (!soft) return;
+    window.clearTimeout(soft.timer);
+    soft.sheet.remove();
+    soft = null;
+  }
+  // 땅 그림에 햇빛을 입히고, 반씩 줄인 장들과 함께 화소 값으로 읽는다. 색을 곱하고 줄이는 일은 브라우저의 2D 그리기에 맡긴다.
+  // 빛의 밝기는 1.1까지 오르는데 곱하기로는 밝게 할 수 없어, 1.1로 나눈 밝기를 곱한 뒤 같은 그림을 0.1만큼 더한다.
+  function softGround(name) {
+    const { ground, brush } = soft, full = ground.width, { nrm } = scene.terrain, n = Math.round(Math.sqrt(nrm.length / 3)), step = full / (n - 1);
+    drawGround(brush, full, mapData, name);
+    const shade = doc.createElement("canvas"), pen = shade.getContext("2d");
+    shade.width = shade.height = n;
+    const tones = pen.createImageData(n, n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = ((n - 1 - j) * n + i) * 3, sun = Math.max(nrm[k] * LIGHT[0] + nrm[k + 1] * LIGHT[1] + nrm[k + 2] * LIGHT[2], 0);
+      tones.data.fill(Math.min((AMBIENT + (1 - AMBIENT) * sun) * NORM / 1.1, 1) * 255, (j * n + i) * 4, (j * n + i) * 4 + 3); tones.data[(j * n + i) * 4 + 3] = 255;
+    }
+    pen.putImageData(tones, 0, 0);
+    brush.save();
+    brush.globalCompositeOperation = "multiply"; brush.drawImage(shade, -step / 2, -step / 2, full + step, full + step);
+    brush.globalCompositeOperation = "lighter"; brush.globalAlpha = 0.1; brush.drawImage(ground, 0, 0);
+    brush.restore();
+    const levels = [];
+    for (let size = full, from = ground, pen = brush; size >= 64; size /= 2) {
+      if (size < full) {
+        const half = doc.createElement("canvas");
+        half.width = half.height = size;
+        pen = half.getContext("2d", { willReadFrequently: true }); pen.drawImage(from, 0, 0, size, size); from = half;
+      }
+      levels.push({ size, data: new Uint32Array(pen.getImageData(0, 0, size, size).data.buffer) });
+    }
+    return levels;
+  }
+  function renderSoft() {
+    // 카메라가 그대로면(쉰 뒤 다시 그리거나, 건물에 올리거나 고르기만 하면) 처음부터 곱게 그린다.
+    const started = performance.now(), tone = THEMES[theme], turned = mvp.some((v, i) => v !== soft.seen?.[i]);
+    const busy = turned && Boolean(tween || pointers.size || started - soft.last < SOFT_REST);
+    const ratio = busy ? soft.moving || 1 : !turned || soft.cost * soft.best ** 2 < 100 ? soft.best : 1;
+    const width = Math.max(1, Math.round(cssW * ratio)), height = Math.max(1, Math.round(cssH * ratio));
+    const picture = soft.painter.draw({
+      width, height, mvp, near: nearest(camera.dist), clear: rgb(tone.clear), selected: selected < 0 ? -99 : selected, hover: hover < 0 || hover === selected ? -99 : hover,
+      accent: rgb(tone.sel), glass: rgb(tone.glass), lamp: tone.lamp && rgb(tone.lamp), lampShare: LAMP_SHARE, windows: windowsSeen(height), stroke: ratio,
+    });
+    if (soft.sheet.width !== width || soft.sheet.height !== height) { soft.sheet.width = width; soft.sheet.height = height; }
+    soft.ctx.putImageData(new ImageData(picture, width, height), 0, 0);
+    // 걸린 시간으로 다음 장의 화소 수를 정한다. 움직이는 동안의 화소 수는 조금씩(한 장에 0.6~1.15배) 바꾼다.
+    const now = performance.now(), spent = Math.max(now - started, 0.5);
+    soft.cost = spent / ratio ** 2;
+    if (!soft.moving || busy) soft.moving = Math.round(clamp((soft.moving || 1) * clamp(Math.sqrt(SOFT_FRAME / spent), soft.moving ? 0.6 : 0, 1.15), SOFT_COARSE, 1) * 20) / 20;
+    soft.best = [2, 1.5].find(each => soft.cost * each ** 2 <= SOFT_STILL) ?? 1;
+    soft.seen = mvp;
+    if (turned) soft.last = now;
+    window.clearTimeout(soft.timer);
+    if (soft.best > ratio) soft.timer = window.setTimeout(invalidate, SOFT_REST);
+  }
+
   // ----- 카메라 -----
+  // 카메라에 이보다 가까운 것은 그리지 않는다(m).
+  const nearest = dist => Math.max(4, dist * 0.03);
   function matrix(cam = camera) {
     const sp = Math.sin(cam.pol), c = cam.target;
     const eye = [c[0] + cam.dist * sp * Math.sin(cam.az), c[1] + cam.dist * Math.cos(cam.pol), c[2] + cam.dist * sp * Math.cos(cam.az)];
-    return multiply(perspective(FOV, cssW / cssH, Math.max(4, cam.dist * 0.03), cam.dist * 4 + 4000), lookAt(eye, c, [0, 1, 0]));
+    return multiply(perspective(FOV, cssW / cssH, nearest(cam.dist), cam.dist * 4 + 4000), lookAt(eye, c, [0, 1, 0]));
   }
   // 처음 보기(HOME_AZ·HOME_POL)에서 캠퍼스 경계가 화면에 다 들어오는 가장 가까운 거리를 찾아 HOME_ZOOM만큼 당긴다.
   // 위쪽은 건물 위 말풍선이 설 자리를 남긴다.
@@ -692,11 +865,12 @@ void main() {
   const homing = () => Boolean(intro || (tween ? tween.home : same(camera.az, home.az) && same(camera.pol, home.pol) && same(camera.dist, home.dist) && camera.target.every((v, i) => same(v, home.target[i]))));
   // 카메라를 to(방향·기울기·거리·보는 점)까지 부드럽게 옮긴다. 방향은 가까운 쪽으로 돈다. 동작 줄이기에서는 바로 옮긴다(돌 것이 없으니 방향은 to의 값 그대로다).
   // 처음 보기로 가는 길(home)은 다 가면 처음 보기의 값 그대로 놓는다(tick). 섞어서 얻은 끝 값은 끝자리가 다를 수 있고, 가까운 쪽으로 도느라 방향이 한 바퀴의 배수만큼 다를 수 있다.
-  function glide(to, seconds = GLIDE_SECONDS) {
+  // 먼 길은 천천히 떠나 천천히 멈춘다. 단추나 키의 한 걸음(quick)은 누르자마자 움직이기 시작한다.
+  function glide(to, seconds = GLIDE_SECONDS, quick = false) {
     const turn = to.az - camera.az, az = camera.az + turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
     const goal = { az, pol: to.pol, dist: to.dist, target: [...to.target] };
     if (reduced()) { Object.assign(camera, goal, { az: to.az }); tween = null; dirty = true; return; }
-    tween = { t: 0, seconds, home: to === home, from: { az: camera.az, pol: camera.pol, dist: camera.dist, target: [...camera.target] }, to: goal };
+    tween = { t: 0, seconds, quick, home: to === home, from: { az: camera.az, pol: camera.pol, dist: camera.dist, target: [...camera.target] }, to: goal };
   }
   function introPose(k) { Object.assign(camera, { az: home.az - INTRO_TURN * (1 - k), pol: home.pol, dist: home.dist * (1 + INTRO_PULL * (1 - k)), target: [...home.target] }); dirty = true; }
   function resize() {
@@ -705,7 +879,7 @@ void main() {
     const ratio = Math.min(window.devicePixelRatio || 1, frugal ? 1 : 2);
     cssW = rect.width; cssH = rect.height;
     const w = Math.round(cssW * ratio), h = Math.round(cssH * ratio);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (gl && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
     if (!scene) return true;
     // 처음 보기에 서 있던 지도는 새 크기의 처음 보기로 다시 맞춘다. 돌리거나 확대해 둔 지도는 보던 시점을 지킨다.
     // 서 있었는지는 카메라 값으로 가린다(homing). 끌지 않고 누르기만 했거나 돌아오는 길에 키를 누른 지도도 처음 보기에 서 있는 지도다.
@@ -725,9 +899,19 @@ void main() {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
     }
   }
-  function render() {
-    const { terrain, solid, TP, SP, buffer, texture } = glParts;
+  // 창 한 칸이 화면에서 몇 화소인지에 따라 창을 켠다(0~1). 멀리서는 어른거리기만 하므로 그리지 않고, 가까이 갈수록 또렷해진다.
+  // height는 그림의 세로 화소 수다.
+  const windowsSeen = height => {
+    const bayPx = BAY * height / (2 * camera.dist * Math.tan(FOV / 2));
+    return clamp((bayPx - WINDOWS_FROM) / (WINDOWS_FULL - WINDOWS_FROM), 0, 1);
+  };
+  function render(now) {
     mvp = matrix();
+    if (soft) renderSoft(); else renderGl();
+    layoutLabels(now);
+  }
+  function renderGl() {
+    const { terrain, solid, TP, SP, buffer, texture } = glParts;
     gl.viewport(0, 0, canvas.width, canvas.height);
     const clear = rgb(THEMES[theme].clear);
     gl.clearColor(clear[0], clear[1], clear[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -744,9 +928,7 @@ void main() {
     gl.uniformMatrix4fv(SP.u.u_mvp, false, mvp); gl.uniform3fv(SP.u.u_light, LIGHT); gl.uniform1f(SP.u.u_ambient, AMBIENT); gl.uniform1f(SP.u.u_norm, NORM);
     gl.uniform1f(SP.u.u_sel, selected < 0 ? -99 : selected); gl.uniform3fv(SP.u.u_selCol, rgb(THEMES[theme].sel));
     gl.uniform1f(SP.u.u_hover, hover < 0 || hover === selected ? -99 : hover);
-    // 창 한 칸이 화면에서 몇 화소인지에 따라 창을 켠다. 멀리서는 어른거리기만 하므로 그리지 않고, 가까이 갈수록 또렷해진다.
-    const bayPx = BAY * canvas.height / (2 * camera.dist * Math.tan(FOV / 2));
-    gl.uniform1f(SP.u.u_win, clamp((bayPx - WINDOWS_FROM) / (WINDOWS_FULL - WINDOWS_FROM), 0, 1));
+    gl.uniform1f(SP.u.u_win, windowsSeen(canvas.height));
     gl.uniform3fv(SP.u.u_glass, rgb(THEMES[theme].glass));
     gl.uniform4fv(SP.u.u_lamp, THEMES[theme].lamp ? [...rgb(THEMES[theme].lamp), LAMP_SHARE] : [0, 0, 0, 0]);
     const layout = buf => [[SP.a.a_pos, buf, 3, 48, 0], [SP.a.a_nrm, buf, 3, 48, 12], [SP.a.a_col, buf, 3, 48, 24], [SP.a.a_id, buf, 1, 48, 36], [SP.a.a_uv, buf, 2, 48, 40]];
@@ -758,12 +940,10 @@ void main() {
     bind(layout(buffer.lines));
     gl.uniform1f(SP.u.u_flat, 1);
     gl.drawArrays(gl.LINES, 0, scene.lines.length / 12);
-
-    layoutLabels();
   }
   const active = () => mode === "map" && onScreen && !contextLost && doc.hidden !== true && canvas.isConnected !== false;
   function schedule() {
-    if (frame !== null || !active() || !(dirty || intro || tween || labelsMoving)) return;
+    if (frame !== null || !active() || !(dirty || intro || tween || labelsMoving || restDue)) return;
     frame = window.requestAnimationFrame(tick);
   }
   function invalidate() { dirty = true; schedule(); }
@@ -783,17 +963,17 @@ void main() {
     }
     if (tween) {
       tween.t = Math.min(1, tween.t + dt / tween.seconds);
-      const k = 1 - Math.pow(1 - tween.t, 3), mix = (a, b) => a + (b - a) * k;
+      const k = tween.quick ? 1 - Math.pow(1 - tween.t, 3) : tween.t * tween.t * (3 - 2 * tween.t), mix = (a, b) => a + (b - a) * k;
       camera.target = tween.from.target.map((v, i) => mix(v, tween.to.target[i]));
       camera.dist = mix(tween.from.dist, tween.to.dist);
       camera.az = mix(tween.from.az, tween.to.az); camera.pol = mix(tween.from.pol, tween.to.pol);
       if (tween.t >= 1) { if (tween.home) goHome(); tween = null; }
       dirty = true;
     }
-    frameSeconds = dt;
+    frameSeconds = dt; drawnAt = now;
     // 카메라가 멈춘 뒤에도 말풍선이 새 자리에 닿을 때까지는 말풍선만 옮긴다(지도는 다시 그리지 않는다).
-    if (dirty) { dirty = false; render(); } else if (labelsMoving) placeLabels();
-    if (intro || tween || dirty || labelsMoving) schedule(); else lastTime = null;
+    if (dirty) { dirty = false; render(now); } else if (restDue && now - movedAt >= REST) layoutLabels(now, true); else if (labelsMoving) placeLabels();
+    if (intro || tween || dirty || labelsMoving || restDue) schedule(); else lastTime = null;
   }
 
   // ----- 건물 위 말풍선과 이름표 -----
@@ -807,222 +987,246 @@ void main() {
     };
     for (const pin of news?.pins ?? []) spot(pin.building).notices = pin.notices;
     for (const pin of pins ?? []) spot(pin.building).places = pin.places;
+    // 식당이 있는 건물은 공지나 장소가 없어도 식단을 볼 수 있게 말풍선을 세운다.
+    if (pins && menuBoard) for (const building of MENU_BUILDINGS) spot(building);
     return [...byName.values()];
   }
+  // 가장 최근 공지가 올라온 건물 셋에 차례(1 · 2 · 3)를 매긴다. 건물마다 가장 새 공지로 견주고, 올린 날이 같으면 글 번호가 큰 쪽이 새 공지다.
+  // 건물의 말풍선과, 그 차례를 만든 공지 한 건이 같은 차례를 갖는다(campus-map.css의 [data-fresh]). 1이 가장 진하다.
+  function rankFresh(shown) {
+    const number = item => Number(/(\d+)$/.exec(item.id)?.[1] ?? 0);
+    const newer = (a, b) => (a.posted_on === b.posted_on ? number(b) - number(a) : a.posted_on < b.posted_on ? 1 : -1);
+    const tops = shown.filter(spot => spot.notices.length).map(spot => ({ building: spot.building, item: [...spot.notices].sort(newer)[0] })).sort((a, b) => newer(a.item, b.item)).slice(0, 3);
+    freshBuildings = new Map(tops.map(({ building }, i) => [building, i + 1])); freshNotices = new Map(tops.map(({ item }, i) => [item.id, i + 1]));
+  }
   // 말풍선은 공지나 장소가 붙은 건물에만 뜨는 버튼이다. 이름표는 가까이 봤을 때 나머지 건물 이름을 보여 주는 글자이고 낭독기에는 숨긴다.
+  // 다시 만들 때(공지가 늦게 왔거나 언어를 바꿨을 때) 같은 건물의 말풍선은 앞의 것이 서 있던 자리를 이어받아, 사라졌다가 나타나지 않는다.
+  // 말풍선의 줄기와 건물 위의 점은 모든 말풍선 아래의 한 층(linesBox)에 모아 둔다. 줄기가 남의 말풍선 자리를 지나더라도 글자를 가리지 않는다.
+  const linesBox = make("div", "campus-map-lines");
   function buildLabels() {
-    labelsBox.replaceChildren();
+    const before = new Map(labels.map(label => [label.anchor.id, label]));
+    linesBox.replaceChildren();
+    labelsBox.replaceChildren(linesBox);
     labels.length = 0;
     labelsFrom = pins;
     const byName = new Map(scene.anchors.map(anchor => [anchor.name, anchor]));
     // 지도 자료에 없는 건물 이름이면 말풍선을 만들지 않는다.
     const shown = spots().filter(spot => byName.has(spot.building));
-    // 공지가 지도에 하나라도 있으면, 장소만 있는 건물의 말풍선은 점과 숫자를 테두리만 그려(quiet) 공지가 있는 건물과 구별한다.
+    rankFresh(shown);
+    // 공지가 지도에 하나라도 있으면, 장소만 있는 건물의 말풍선은 점을 테두리만 그려(quiet) 공지가 있는 건물과 구별한다.
     const noticeMap = shown.some(spot => spot.notices.length);
+    const place = label => {
+      const old = before.get(label.anchor.id);
+      if (old?.kind === label.kind && old.state === "on") { label.state = "on"; label.seat = old.seat; label.shown = old.shown; } else for (const el of [label.el, label.line]) el?.classList.add("off");
+      labelsBox.append(label.el);
+      labels.push(label);
+    };
     for (const pin of shown) {
-      const anchor = byName.get(pin.building), quiet = noticeMap && !pin.notices.length;
-      const el = make("button", quiet ? "campus-map-bubble quiet off" : "campus-map-bubble off");
+      const anchor = byName.get(pin.building), el = make("button", noticeMap && !pin.notices.length ? "campus-map-bubble quiet" : "campus-map-bubble");
       el.type = "button";
       el.setAttribute("aria-expanded", "false");
       el.setAttribute("aria-controls", "campus-map-sheet");
-      const posts = pin.notices.length ? make("span", "campus-map-bubble-news") : null, count = pin.places.length ? make("span", "campus-map-bubble-count") : null;
-      const stem = make("span", "campus-map-bubble-stem"), point = make("span", "campus-map-bubble-point");
-      // 숫자만 남는 좁은 화면과 핀에서는 공지가 있으면 공지 수를, 없으면 장소 수를 적는다.
-      el.append(make("span", "campus-map-bubble-dot"), dataNode("span", "campus-map-bubble-name", buildingName(pin.building)),
-        ...[posts, posts && count ? make("span", "campus-map-bubble-sep", "·") : null, count].filter(Boolean),
-        make("span", "campus-map-bubble-n", String(pin.notices.length || pin.places.length)), stem, point);
-      const label = { kind: "bubble", anchor, pin, el, posts, count, stem, point, state: "off", w: 0, h: 0 };
-      el.addEventListener("click", () => (openLabel === label ? closeSheet(true) : openSheet(label)));
-      labelsBox.append(el);
-      labels.push(label);
+      const rank = freshBuildings.get(pin.building);
+      if (rank) el.setAttribute("data-fresh", String(rank));
+      const posts = pin.notices.length ? make("span", "campus-map-bubble-news") : null;
+      // 건물 안 시설 하나만 안내하는 건물은 그 시설의 이름을 둘째 줄에 적는다(공동실험실습관의 공학교육혁신센터처럼 시설 이름으로 찾는 곳).
+      const only = pin.places.length === 1 && pin.places[0].category === "facility" && !pin.notices.length ? pin.places[0].name : null;
+      // 식당이 있는 건물에는 「식단」 표시가 붙고, 그 표시를 누르면 식단이 먼저 열린다.
+      const menuTag = hasMenu(pin.building) ? make("span", "campus-map-bubble-menu") : null;
+      const words = make("span", "campus-map-bubble-words"), line = make("span", "campus-map-line"), stem = make("span", "campus-map-line-stem");
+      line.append(stem, make("span", "campus-map-line-point"));
+      if (rank) line.setAttribute("data-fresh", String(rank));
+      linesBox.append(line);
+      words.append(dataNode("span", "campus-map-bubble-name", buildingName(pin.building)), ...(only ? [dataNode("span", "campus-map-bubble-only", only)] : []));
+      // 지도가 좁으면 "공지 N건" 대신 숫자(-n)만 이름 옆에 남는다.
+      el.append(make("span", "campus-map-bubble-dot"), words, ...(posts ? [posts, make("span", "campus-map-bubble-n", String(pin.notices.length))] : []), ...(menuTag ? [menuTag] : []), make("span", "campus-map-bubble-star"));
+      const label = { kind: "bubble", anchor, pin, el, posts, menuTag, line, stem, rank, state: "off", seat: null, shown: null, at: null, from: null, run: [0, 0], w: 0, h: 0, z: 0 };
+      el.addEventListener("click", event => {
+        const view = menuTag && event?.target === menuTag ? "menu" : null;
+        if (openLabel !== label) openSheet(label, view);
+        else if (view && sheetView !== view) { sheetView = view; drawSheet(); }
+        else closeSheet(true);
+      });
+      place(label);
     }
     const pinned = new Set(shown.map(spot => spot.building));
     for (const anchor of scene.anchors) {
       if (pinned.has(anchor.name) || anchor.small) continue;
-      const el = dataNode("span", "campus-map-name off", buildingName(anchor.name));
+      const el = dataNode("span", "campus-map-name", buildingName(anchor.name));
       el.setAttribute("aria-hidden", "true");
-      labelsBox.append(el);
-      labels.push({ kind: "name", anchor, el, state: "off", w: 0, h: 0 });
+      place({ kind: "name", anchor, el, state: "off", seat: null, shown: null, at: null, from: null, run: [0, 0], w: 0, h: 0, z: 0 });
     }
-    wordLabels();
+    wordLabels(); markStars();
   }
   function wordLabels() {
+    const fresh = [null, "{label}, 가장 새 공지", "{label}, 두 번째로 새 공지", "{label}, 세 번째로 새 공지"];
     for (const label of labels) {
       if (label.kind !== "bubble") continue;
       const values = { building: buildingName(label.pin.building), notices: label.pin.notices.length, count: label.pin.places.length };
       if (label.posts) label.posts.textContent = say("공지 {notices}건", values);
-      if (label.count) label.count.textContent = say("안내 {count}곳", values);
-      if (!label.posts) label.el.setAttribute("aria-label", say("{building}, 장소 안내 {count}곳", values));
-      else if (label.count) label.el.setAttribute("aria-label", say("{building}, 공지 {notices}건, 장소 안내 {count}곳", values));
-      else label.el.setAttribute("aria-label", say("{building}, 공지 {notices}건", values));
+      let text = label.posts ? (values.count ? say("{building}, 공지 {notices}건, 장소 안내 {count}곳", values) : say("{building}, 공지 {notices}건", values)) : values.count ? say("{building}, 장소 안내 {count}곳", values) : values.building;
+      if (label.menuTag) { label.menuTag.textContent = say("식단"); text = say("{label}, 식단", { label: text }); }
+      label.el.setAttribute("aria-label", label.rank ? say(fresh[label.rank], { label: text }) : text);
     }
     labelsStale = true;
   }
   function measureLabels() {
-    // 지도 자리가 좁으면 말풍선에서 "안내 N곳" 글자를 빼고 숫자만 남긴다.
+    // 지도 자리가 좁으면 말풍선의 글을 줄인다(campus-map.css의 .short). 이름은 줄이지 않는다.
     labelsBox.classList.toggle("short", cssW < SHORT_BELOW);
-    // 줄어든 말풍선은 이름이 숨어 폭이 다르다. 재는 동안만 펼친다.
-    for (const label of labels) label.el.classList.remove("compact");
     for (const label of labels) { label.w = label.el.offsetWidth; label.h = label.el.offsetHeight; }
-    for (const label of labels) label.el.classList.toggle("compact", label.state === "compact");
     // 말풍선이 덮으면 안 되는 자리: 확대·축소 버튼 묶음, 떠 있는 알림 줄, 지도 위에 열린 건물 안내 판.
     const base = stage.getBoundingClientRect();
-    obstacles = [controls, notice, sheet].filter(node => !node.hidden).map(node => {
-      const rect = node.getBoundingClientRect();
-      return [rect.left - base.left, rect.top - base.top, rect.width, rect.height];
-    }).filter(rect => rect[2] > 0 && rect[3] > 0);
-    labelsStale = false; homeSpots = null;
-  }
-  // 말풍선은 건물 위의 점에서 가는 줄기로 이어진다. 이름이 든 말풍선은 건물 바로 위에 놓되, 다른 말풍선·줄기와 겹치면
-  // 옆으로 밀거나, 건물 옆에 놓거나, 더 높이 올린다. 어디에도 자리가 없는 건물은 숫자만 든 핀으로 줄여 건물 위에 세운다.
-  // 장소가 많은 건물과 가까운 건물부터 자리를 고르고, 뒤의 건물이 핀조차 세울 수 없게 되면 앞의 건물이 다른 자리로
-  // 물러난다(되돌아가며 찾기). 이름 든 말풍선이 가장 많은 배치를 고르되, 찾는 횟수에 한도를 두어 한 장 그리는 시간을 넘기지 않는다.
-  // 자리마다 이름(key)이 있다. 카메라가 조금 움직였을 때 앞 장에서 앉았던 자리를 먼저 살펴, 앉을 수 있으면 그대로 둔다.
-  // 그래야 말풍선이 장마다 다른 자리로 튀지 않는다. 자리를 바꿔야 할 때는 placeLabels가 새 자리까지 미끄러지게 옮긴다.
-  // fresh는 처음 보기의 배치를 고를 때다: 앞 장의 자리를 살피지 않고(그래야 지나온 길과 상관없이 늘 같은 배치가 나온다), 한 번 골라 두고 쓰므로 더 오래 찾는다.
-  const above = (x, y, w, h, lift, shift) => ({ state: "full", key: `a${lift}:${shift}`, rect: [x - w / 2 + shift * w, y - lift - h, w, h], stem: [x - 1, y - lift, 2, lift] });
-  const beside = (x, y, w, h, side, reach) => ({ state: "full", key: `b${side}`, rect: [side < 0 ? x - reach - w : x + reach, y - h / 2, w, h], stem: [side < 0 ? x - reach : x, y - 1, reach, 2] });
-  function seats(x, y, w, h) {
-    const rows = lifts => lifts.flatMap(lift => SHIFTS.map(shift => above(x, y, w, h, lift, shift)));
-    return [...rows(LIFTS.slice(0, 2)), beside(x, y, w, h, -1, REACH), beside(x, y, w, h, 1, REACH), ...rows(LIFTS.slice(2))];
-  }
-  function arrange(items, fresh) {
-    // placed의 한 칸은 [x, y, 폭, 높이, 주인, 핀인가]이다. 주인이 같은 칸끼리는 겹쳐도 된다. 말풍선끼리는 4px 띄우고, 줄기는 닿지만 않으면 된다.
-    const placed = obstacles.map(rect => [...rect, null, false]);
-    const near = (r, p, gap) => r[0] < p[0] + p[2] + gap && r[0] + r[2] + gap > p[0] && r[1] < p[1] + p[3] + gap && r[1] + r[3] + gap > p[1];
-    const hit = (r, owner, gap, pinsToo) => placed.some(p => p[4] !== owner && (pinsToo || !p[5]) && near(r, p, gap));
-    const inside = r => r[0] >= EDGE && r[0] + r[2] <= cssW - EDGE && r[1] >= EDGE && r[1] + r[3] <= cssH - EDGE_BELOW;
-    const bubbles = [];
-    for (const item of items) {
-      if (!item.inView || item.label.kind !== "bubble") continue;
-      const { x, y, label } = item;
-      // 핀은 줄기 없이 건물 위의 점 자리에 바로 선다. 위로 띄우면 뒤 건물의 점과 줄기가 앞 건물 핀의 숫자를 가린다.
-      const pin = { state: "compact", key: "pin", rect: [...tucked(x - PIN / 2, y - PIN / 2, PIN, PIN), PIN, PIN], stem: [x, y, 0, 0] };
-      // 지도 단추 아래에 깔리는 핀은 누를 수 없으니 세우지 않는다.
-      if (hit(pin.rect, label, 4, true)) continue;
-      const options = [...seats(x, y, label.w, label.h).filter(seat => inside(seat.rect)), pin];
-      const kept = fresh ? 0 : options.findIndex(option => option.key === label.seat);
-      if (kept > 0) options.unshift(...options.splice(kept, 1));
-      bubbles.push({ label, x, y, options });
-    }
-    // 말풍선이 가리키는 점은 다른 말풍선이 덮지 않게 먼저 잡아 둔다. 핀끼리는 겹쳐도 되므로 핀으로 친다.
-    for (const { label, x, y } of bubbles) placed.push([x - 6, y - 6, 12, 12, label, true]);
-    // 핀은 이름 든 말풍선과 그 줄기만 피한다(핀끼리, 남의 점과는 겹칠 수 있다). 이름 든 말풍선은 모두 피한다.
-    const free = (option, owner) => (option.state === "full"
-      ? !hit(option.rect, owner, 4, true) && !hit(option.stem, owner, 0, true)
-      : !hit(option.rect, owner, 4, false));
-    // 움직이지 않는 것(지도 단추, 알림 줄, 열린 안내 판, 남의 점)에 걸리는 자리는 처음부터 빼고, 남은 자리(seat)에 번호를 매긴다.
-    const lists = bubbles.map(({ label, options }, index) => options.filter(option => free(option, label)).map(option => ({ option, index, named: option.state === "full" ? 1 : 0, shuts: null })));
-    const all = lists.flat();
-    all.forEach((seat, id) => { seat.id = id; });
-    // 앞 말풍선이 a에 앉으면 뒤 말풍선이 b에 앉을 수 없는가. free와 같은 규칙이다.
-    const clash = (a, b) => (b.state === "full"
-      ? near(b.rect, a.rect, 4) || near(b.rect, a.stem, 4) || near(b.stem, a.rect, 0) || near(b.stem, a.stem, 0)
-      : a.state === "full" && (near(b.rect, a.rect, 4) || near(b.rect, a.stem, 4)));
-    // 이 자리에 앉으면 뒤 말풍선이 앉지 못하게 되는 자리들. 처음 물을 때 한 번만 따진다.
-    const shutBy = seat => seat.shuts ??= all.filter(other => other.index > seat.index && clash(seat.option, other.option));
-    // blockers: 자리마다, 그 자리를 막고 있는 앞 말풍선의 수. open: 말풍선마다, 아직 막히지 않은 이름 든 자리의 수.
-    const blockers = new Array(all.length).fill(0), open = lists.map(list => list.filter(seat => seat.named).length), pinOf = lists.map(list => list.find(seat => !seat.named));
-    let best = null, bestScore = -1, budget = fresh ? HOME_BUDGET : SEARCH_BUDGET;
-    const chosen = [];
-    const walk = (index, score) => {
-      if (index === bubbles.length) { if (score > bestScore) { bestScore = score; best = [...chosen]; } return; }
-      for (const seat of lists[index]) {
-        if (budget <= 0 || bestScore === bubbles.length) return;
-        if (blockers[seat.id]) continue;
-        budget--;
-        // 이 고리는 한 장에 수백 번 돈다. 번호로 돌아 고리마다 반복자를 새로 만들지 않는다.
-        const shut = shutBy(seat);
-        for (let k = 0; k < shut.length; k++) { const other = shut[k]; if (blockers[other.id]++ === 0 && other.named) open[other.index]--; }
-        // 뒤에 남은 말풍선 가운데 이름 든 자리가 아직 빈 것만 이름을 얻을 수 있다(room). 이름 든 자리도 핀 자리도 막힌 말풍선이 생기면 이 길은 바로 버린다.
-        // 그러지 않으면 한참 내려간 뒤에야 막힌 것을 알고 엉뚱한 말풍선의 자리만 바꿔 보다가 한도를 다 쓴다.
-        let room = 0;
-        for (let later = index + 1; later < bubbles.length && room >= 0; later++) { if (open[later] > 0) room++; else if (blockers[pinOf[later].id]) room = -1; }
-        // 남은 것이 모두 이름을 얻어도 지금까지의 최선을 넘지 못하면 더 내려가지 않는다.
-        if (room >= 0 && score + seat.named + room > bestScore) { chosen.push(seat.option); walk(index + 1, score + seat.named); chosen.pop(); }
-        for (let k = 0; k < shut.length; k++) { const other = shut[k]; if (--blockers[other.id] === 0 && other.named) open[other.index]++; }
-      }
+    const boxOf = node => {
+      const rect = node.getBoundingClientRect(), box = [rect.left - base.left, rect.top - base.top, rect.width, rect.height];
+      return !node.hidden && box[2] > 0 && box[3] > 0 && box[1] < cssH ? box : null;
     };
-    walk(0, 0);
-    // 한도 안에 배치를 하나도 찾지 못하면(지도 크기에 견주어 말풍선이 붐빌 때. 건물이 아홉 곳인 지도에서도 작은 지도를 돌리다 보면 드물게 생긴다), 뒤 말풍선의 핀 자리를 막지 않는 자리만 차례로 고른다. 그러면 핀조차 못 세우는 말풍선이 생기지 않는다.
-    if (!best) {
-      best = lists.map(list => {
-        const seat = list.find(seat => !blockers[seat.id] && shutBy(seat).every(other => other.named));
-        for (const other of shutBy(seat)) blockers[other.id]++;
-        return seat.option;
-      });
-    }
-    const spots = new Map(bubbles.map((bubble, index) => [bubble.label, best[index]]));
-    for (const [label, spot] of spots) placed.push([...spot.rect, label, false], [...spot.stem, label, false]);
-    // 이름표는 말풍선이 자리를 잡은 뒤 남는 곳에만 놓는다.
-    for (const { label, x, y, inView } of items) {
-      if (fresh || label.kind !== "name" || !inView || !(camera.dist < home.dist * 0.72)) continue;
-      const rect = [x - label.w / 2, y - label.h / 2, label.w, label.h];
-      if (inside(rect) && !hit(rect, label, 4, true)) { spots.set(label, { state: "full", rect }); placed.push([...rect, label, false]); }
-    }
-    return spots;
+    covered = boxOf(sheet);
+    obstacles = [boxOf(controls), boxOf(notice), covered].filter(Boolean);
+    labelsStale = false; homeSpots = null; seatedAt = -Infinity;
   }
-  function layoutLabels() {
+  // 말풍선은 건물 위의 점에서 가는 줄기로 이어지고, 어느 때나 이름을 다 보인다. 어디에 앉을지는 campus-map-seats.js가 고른다.
+  // 고른 자리(seat)는 점에서 말풍선 한가운데까지의 거리다. 카메라가 움직이면 점이 움직이고 말풍선은 그 거리만큼 떨어져 함께 간다.
+  // 그래서 지도를 돌려도 말풍선은 제 건물에 붙어 다니고, 서로 겹친 것만 천천히 비켜 앉는다(저장소 소유자 요청, 2026-12-27:
+  // 휙휙 지나가지 않게, 숫자만 남지 않게, 사이를 더 멀리). 휴대전화처럼 좁은 지도에서는 말풍선이 화면에 서 있다(holding).
+  const PLANS = {
+    // 처음 보기의 배치. 한 번 골라 두고 쓰므로 여러 번 골라 본다. 지나온 길을 보지 않아 늘 같은 배치가 나온다.
+    home: { gap: 1, tries: 60, most: 120, calm: 0, reach: 0, way: 0 },
+    // 지도가 움직이는 동안. 지금 자리를 지키고 겹칠 것만 가까운 자리로 비킨다.
+    moving: { gap: 0.6, tries: 4, most: 4, calm: 7, reach: 110, way: 25 },
+    // 지도가 멈춘 뒤 한 번. 간격을 고르고 멀리 밀려난 말풍선을 제 건물 가까이로 데려온다.
+    rest: { gap: 1, tries: 12, most: 60, calm: 0.6, reach: 0, way: 12 },
+  };
+  function arrange(items, plan) {
+    const bubbles = items.filter(item => item.inView && item.label.kind === "bubble"), ahead = plan === PLANS.moving ? AHEAD : 0;
+    // 점이 곧 가 있을 자리를 보고 앉힌다. held는 화면에 서 있는 말풍선(holding)에게 그동안 점이 옮겨 갈 거리다. 그만큼 빼고 더해 화면의 자리로 맞춘다.
+    const spots = bubbles.map(({ label, x, y }) => {
+      const at = [clamp(x + label.run[0] * ahead, 0, cssW), clamp(y + label.run[1] * ahead, 0, cssH)], held = holding() ? [at[0] - x, at[1] - y] : [0, 0];
+      return { x: at[0], y: at[1], w: label.w, h: label.h, now: plan.calm && label.seat ? { dx: label.seat.dx - held[0], dy: label.seat.dy - held[1] } : null, held };
+    });
+    const found = seatBubbles(spots, { w: cssW, h: cssH, edge: [EDGE, EDGE, EDGE, EDGE_BELOW], blocks: obstacles }, { ...plan, gap: (cssW < SHORT_BELOW ? GAP_SHORT : GAP) * plan.gap })
+      .map(({ dx, dy }, i) => ({ dx: dx + spots[i].held[0], dy: dy + spots[i].held[1] }));
+    const chosen = new Map(bubbles.map(({ label }, i) => [label, found[i]]));
+    // 지도 위에 열린 건물 안내 판 말고는 앉을 데가 없는 말풍선은 세우지 않는다. 판에 가려 보이지 않는 단추에 초점이 가면 안 된다.
+    if (covered) bubbles.forEach(({ label, x, y }, i) => {
+      const left = x + found[i].dx - label.w / 2, top = y + found[i].dy - label.h / 2, [cx, cy, cw, ch] = covered;
+      if (left < cx + cw && left + label.w > cx && top < cy + ch && top + label.h > cy) chosen.delete(label);
+    });
+    if (plan === PLANS.home || !(camera.dist < home.dist * 0.72)) return chosen;
+    // 가까이 봤을 때의 이름표는 말풍선이 자리를 잡은 뒤 남는 곳에만 놓는다.
+    const taken = [...obstacles, ...bubbles.map(({ label, x, y }, i) => [x + found[i].dx - label.w / 2, y + found[i].dy - label.h / 2, label.w, label.h])];
+    for (const { label, x, y, inView } of items) {
+      if (label.kind !== "name" || !inView) continue;
+      const rect = [x - label.w / 2, y - label.h / 2, label.w, label.h];
+      if (rect[0] < EDGE || rect[0] + rect[2] > cssW - EDGE || rect[1] < EDGE || rect[1] + rect[3] > cssH - EDGE_BELOW) continue;
+      if (taken.some(p => rect[0] < p[0] + p[2] + 4 && rect[0] + rect[2] + 4 > p[0] && rect[1] < p[1] + p[3] + 4 && rect[1] + rect[3] + 4 > p[1])) continue;
+      chosen.set(label, { dx: 0, dy: 0 }); taken.push(rect);
+    }
+    return chosen;
+  }
+  // now는 그리는 장의 시각(ms)이다. rest가 참이면 지도가 멈춘 뒤 한 번 고르게 다시 앉히는 때다.
+  function layoutLabels(now, rest = false) {
     if (labelsStale) measureLabels();
-    // 자리를 고르는 순서: 고른 건물, 공지가 많은 건물, 장소가 많은 건물, 가까운 건물.
-    const posts = label => label.pin?.notices.length ?? 0, places = label => label.pin?.places.length ?? 0;
+    // 자리를 고르는 순서: 고른 건물, 최근 공지가 있는 건물, 공지가 많은 건물, 장소가 많은 건물, 가까운 건물.
+    const posts = label => label.pin?.notices.length ?? 0, places = label => label.pin?.places.length ?? 0, rank = label => label.rank ?? 9;
     const seen = view => labels.map(label => {
       const c = toClip(view, ...label.anchor.pos);
       const x = (c[0] / c[3] * 0.5 + 0.5) * cssW, y = (1 - (c[1] / c[3] * 0.5 + 0.5)) * cssH;
       return { label, depth: c[3], x, y, inView: c[3] > 0 && x > 8 && x < cssW - 8 && y > 8 && y < cssH + 24 };
-    }).sort((p, q) => (q.label.anchor.id === selected) - (p.label.anchor.id === selected) || posts(q.label) - posts(p.label) || places(q.label) - places(p.label) || p.depth - q.depth);
-    // 고른 자리는 건물 위의 점에서 말풍선 한가운데까지의 거리로 기억한다. 카메라가 움직이면 점이 움직이고 말풍선은 그 거리만큼 떨어져 따라간다.
-    const seated = (items, fresh) => {
-      const spots = arrange(items, fresh);
-      return new Map(items.filter(item => spots.has(item.label)).map(({ label, x, y }) => {
-        const spot = spots.get(label);
-        return [label, { state: spot.state, key: spot.key ?? null, w: spot.rect[2], h: spot.rect[3], dx: spot.rect[0] + spot.rect[2] / 2 - x, dy: spot.rect[1] + spot.rect[3] / 2 - y, stem: Boolean(spot.stem) }];
-      }));
-    };
+    }).sort((p, q) => (q.label.anchor.id === selected) - (p.label.anchor.id === selected) || rank(p.label) - rank(q.label) || posts(q.label) - posts(p.label) || places(q.label) - places(p.label) || p.depth - q.depth);
     // 처음 보기에 서 있거나 그리로 가는 동안에는 처음 보기에서 고른 배치(homeSpots)를 그대로 쓴다. 그 배치는 처음 보기의 화면(크기·말풍선·가리는 것)만으로
     // 정해지므로, 어떻게 돌리다 돌아왔는지·처음에 돌았는지·공지가 언제 왔는지와 상관없이 처음 보기의 말풍선은 늘 같은 자리에 선다.
     // 가는 동안 말풍선은 건물을 따라가며 그 자리로 미끄러져, 카메라가 설 때에는 제자리에 거의 닿아 있고 곧 멈춘다(가는 길의 화면에서 자리를 다시 고르지 않는다).
-    const items = seen(mvp), atHome = homing();
-    if (atHome) homeSpots ??= seated(seen(matrix(home)), true);
-    const seats = atHome ? homeSpots : seated(items, false);
+    const items = seen(mvp), blend = 1 - Math.exp(-frameSeconds / 0.08);
+    // run은 건물 위의 점이 화면에서 움직이는 빠르기(px/초)다. 몇 장에 걸쳐 고르게 잰다. 쉬었다가 다시 그리는 첫 장에서는 0부터 잰다.
+    for (const { label, x, y } of items) {
+      const [px, py] = label.from ?? [x, y];
+      if (frameSeconds > 0 && label.from) label.run = [x - px, y - py].map((v, i) => label.run[i] + (v / frameSeconds - label.run[i]) * blend); else label.run = [0, 0];
+      // 자리는 점에서 잰 거리라서, 점이 옮겨 간 만큼 되돌려 놓으면 말풍선은 화면에 그대로 서 있다.
+      if (holding() && label.kind === "bubble") {
+        if (label.seat) label.seat = { dx: label.seat.dx + px - x, dy: label.seat.dy + py - y };
+        if (label.shown) { label.shown.dx += px - x; label.shown.dy += py - y; }
+      }
+      label.from = [x, y];
+    }
+    if (homing()) {
+      if (!homeSpots) { const atHome = seen(matrix(home)), chosen = arrange(atHome, PLANS.home); homeSpots = new Map(atHome.filter(({ label }) => chosen.has(label)).map(({ label, x, y }) => [label, { x, y, ...chosen.get(label) }])); }
+      // 화면에 서 있는 말풍선은 처음 보기에서 설 화면의 자리로 바로 간다.
+      for (const { label, x, y } of items) { const spot = homeSpots.get(label); label.seat = !spot ? null : holding() ? { dx: spot.x + spot.dx - x, dy: spot.y + spot.dy - y } : spot; }
+      restDue = false;
+    } else {
+      for (const { label, inView } of items) if (!inView) label.seat = null;
+      // 동작 줄이기에서 단추나 키로 움직인 지도는 한 장 만에 새 시점에 선다. 그때는 멈춘 지도의 자리를 바로 고른다(두 번 옮겨 앉지 않게).
+      const stopped = rest || (reduced() && !pointers.size);
+      // 새로 화면에 들어온 말풍선은 기다리지 않고 자리를 준다.
+      if (stopped || now - seatedAt >= RESEAT || items.some(({ label, inView }) => inView && label.kind === "bubble" && !label.seat)) {
+        const chosen = arrange(items, stopped ? PLANS.rest : PLANS.moving);
+        for (const label of labels) label.seat = chosen.get(label) ?? null;
+        seatedAt = now;
+      }
+      restDue = !stopped;
+    }
+    if (!rest) movedAt = now;
     for (const { label, x, y, inView } of items) {
-      const seat = inView ? seats.get(label) : null, state = seat?.state ?? "off";
+      const seat = inView ? label.seat : null, state = seat ? "on" : "off";
       // 숨어 있다가 나타나는 말풍선은 미끄러지지 않고 제자리에서 나타난다.
       if (label.state === "off") label.shown = null;
-      if (state !== label.state) {
-        label.el.classList.toggle("off", state === "off"); label.el.classList.toggle("compact", state === "compact");
-        label.state = state;
-      }
-      label.seat = seat?.key ?? null;
-      label.at = seat ? { x, y, w: seat.w, h: seat.h, dx: seat.dx, dy: seat.dy, stem: seat.stem } : null;
+      if (state !== label.state) { for (const el of [label.el, label.line]) el?.classList.toggle("off", state === "off"); label.state = state; }
+      label.at = seat ? { x, y, w: label.w, h: label.h, dx: seat.dx, dy: seat.dy } : null;
       if (label.kind === "bubble") label.el.classList.toggle("selected", label.anchor.id === selected);
     }
+    // 돌리는 동안 잠깐 겹치면 앞 건물의 말풍선이 위에 온다.
+    items.filter(item => item.label.kind === "bubble").sort((p, q) => q.depth - p.depth).forEach(({ label }, i) => {
+      if (label.z !== i + 1) { label.z = i + 1; label.el.style.setProperty(`--map-z`, String(label.z)); }
+    });
     placeLabels();
   }
-  // 말풍선을 가야 할 자리 쪽으로 한 걸음 옮긴다. 자리가 바뀌면 한 번에 건너뛰지 않고 미끄러져 가서, 눈으로 따라갈 수 있다.
-  // 줄기는 건물 위의 점에서 말풍선의 가장 가까운 가장자리까지 긋는다. 말풍선이 옮겨 가는 동안에는 줄기가 비스듬해진다.
-  // 자리는 CSS 변수로만 넘긴다(--map-x, --map-y, --map-w, --map-h, --map-a). 모양은 campus-map.css가 정한다.
+  // 옮겨 가는 말풍선끼리 가까워지면 서로 밀어낸다. 두 말풍선이 자리에 앉았을 때의 틈보다 넓게는 밀지 않으므로, 제자리에 앉은 말풍선은 밀리지 않는다.
+  // 지도가 멈추면 미는 힘이 차츰 풀려, 서로 길을 막고 있던 말풍선도 끝내 제자리에 닿는다.
+  function pushApart(moved, dt, strength) {
+    const part = strength * (1 - Math.exp(-LABEL_PUSH * dt)) / 2;
+    for (let turn = 0; turn < 2; turn++) for (let i = 0; i < moved.length; i++) for (let j = i + 1; j < moved.length; j++) {
+      const a = moved[i], b = moved[j], w = (a.at.w + b.at.w) / 2, h = (a.at.h + b.at.h) / 2;
+      const between = (p, q) => [a.at.x + p.dx - b.at.x - q.dx, a.at.y + p.dy - b.at.y - q.dy];
+      const [sx, sy] = between(a.at, b.at), room = clamp(Math.max(Math.abs(sx) - w, Math.abs(sy) - h), 0, LABEL_ROOM);
+      const [x, y] = between(a.shown, b.shown), ox = w + room - Math.abs(x), oy = h + room - Math.abs(y);
+      if (ox <= 0 || oy <= 0) continue;
+      // 좌우로 자리를 맞바꾸는 둘은 위아래로, 위아래로 맞바꾸는 둘은 옆으로 비켜 지나간다. 그 밖에는 덜 겹친 쪽으로 비킨다. 둘이 반씩 움직인다.
+      const across = x * sx < 0 && Math.abs(sx) > w / 2, along = y * sy < 0 && Math.abs(sy) > h / 2, upright = across === along ? oy <= ox : across;
+      const [d, by] = upright ? ["dy", (y < 0 ? -oy : oy) * part] : ["dx", (x < 0 ? -ox : ox) * part];
+      a.shown[d] += by; b.shown[d] -= by;
+    }
+  }
+  // 말풍선을 가야 할 자리 쪽으로 한 걸음 옮긴다. 천천히 떠나 천천히 멈춰서(임계 감쇠 스프링) 눈으로 따라갈 수 있다. 가던 길에 자리가 또 바뀌어도
+  // 빠르기가 이어진다. 줄기는 건물 위의 점에서 말풍선 가장자리까지 긋는다. 말풍선이 옆으로 비켜 앉으면 줄기는 비스듬하다.
+  // 자리는 CSS 변수로만 넘긴다(--map-x, --map-y, --map-w, --map-a). 모양은 campus-map.css가 정한다.
   function placeLabels() {
     const put = (node, values) => { for (const [name, value] of Object.entries(values)) node.style.setProperty(`--map-${name}`, `${value.toFixed(1)}px`); };
     // 쉬다가 다시 그리는 첫 장은 지난 시간을 모른다. 그때는 한 장(1/60초)만큼만 옮긴다.
-    const ease = reduced() ? 1 : 1 - Math.exp(-(frameSeconds > 0 ? frameSeconds : 1 / 60) / LABEL_EASE);
+    const dt = frameSeconds > 0 ? frameSeconds : 1 / 60, fade = Math.exp(-LABEL_SPEED * dt), still = reduced();
     labelsMoving = false;
-    for (const label of labels) {
-      const at = label.at;
-      if (!at) continue;
-      const shown = label.shown ??= { dx: at.dx, dy: at.dy };
-      shown.dx += (at.dx - shown.dx) * ease; shown.dy += (at.dy - shown.dy) * ease;
-      if (Math.abs(at.dx - shown.dx) < 0.3 && Math.abs(at.dy - shown.dy) < 0.3) { shown.dx = at.dx; shown.dy = at.dy; } else labelsMoving = true;
+    const placed = labels.filter(label => label.at);
+    for (const label of placed) {
+      const at = label.at, shown = label.shown ??= { dx: at.dx, dy: at.dy, vx: 0, vy: 0 };
+      label.was = [shown.dx, shown.dy];
+      for (const [d, v] of [["dx", "vx"], ["dy", "vy"]]) {
+        const gap = shown[d] - at[d], push = (shown[v] + LABEL_SPEED * gap) * dt;
+        shown[d] = at[d] + (gap + push) * fade; shown[v] = (shown[v] - LABEL_SPEED * push) * fade;
+      }
+    }
+    const strength = clamp((PUSH_HOLD + PUSH_FADE - (drawnAt - movedAt)) / PUSH_FADE, 0, 1);
+    if (!still && strength > 0) pushApart(placed.filter(label => label.kind === "bubble"), dt, strength);
+    for (const label of placed) {
+      const { at, shown, was } = label, step = Math.hypot(shown.dx - was[0], shown.dy - was[1]), cut = step > LABEL_TOP * dt ? LABEL_TOP * dt / step : 1;
+      if (cut < 1) Object.assign(shown, { dx: was[0] + (shown.dx - was[0]) * cut, dy: was[1] + (shown.dy - was[1]) * cut, vx: shown.vx * cut, vy: shown.vy * cut });
+      if (still || (Math.hypot(shown.dx - at.dx, shown.dy - at.dy) < 0.3 && Math.hypot(shown.vx, shown.vy) < 4)) Object.assign(shown, { dx: at.dx, dy: at.dy, vx: 0, vy: 0 }); else labelsMoving = true;
       // 말풍선은 건물을 따라가며 새 자리로 미끄러진다. 그 도중에(처음 보기로 가는 길이든 손으로 돌리는 동안이든) 지도 가장자리를 넘으면 가장자리 안쪽에 붙여 그려, 잘려 보이지 않게 한다.
-      // 제자리에 선 말풍선은 arrange가 같은 테두리(EDGE) 안에서만 자리를 고르므로 선 자리는 달라지지 않는다.
       const [left, top] = tucked(at.x + shown.dx - at.w / 2, at.y + shown.dy - at.h / 2, at.w, at.h);
       put(label.el, { x: left, y: top });
-      if (!at.stem) continue;
-      // 줄기와 점은 말풍선 테두리(1px) 안쪽을 기준으로 놓인다.
-      const px = clamp(at.x, left, left + at.w), py = clamp(at.y, top, top + at.h), inner = [left + 1, top + 1];
-      put(label.stem, { x: at.x - inner[0], y: at.y - inner[1], w: Math.hypot(px - at.x, py - at.y), h: 2 });
+      if (label.kind !== "bubble") continue;
+      const [px, py] = bubbleStemEnd(at.x, at.y, left, top, at.w, at.h);
+      put(label.line, { x: at.x, y: at.y });
+      put(label.stem, { w: Math.hypot(px - at.x, py - at.y) });
       label.stem.style.setProperty(`--map-a`, `${Math.atan2(py - at.y, px - at.x).toFixed(3)}rad`);
-      put(label.point, { x: at.x - 4 - inner[0], y: at.y - 4 - inner[1] });
     }
   }
 
@@ -1032,7 +1236,7 @@ void main() {
     const name = buildingName(pin.building);
     sheetTitle.textContent = name;
     if (koreanText(name)) sheetTitle.setAttribute("lang", "ko"); else sheetTitle.removeAttribute("lang");
-    sheetBody.replaceChildren(...spotParts(pin, "h5", "h6"));
+    sheetBody.replaceChildren(...sheetParts(pin));
   }
   // 넓은 화면에서는 건물 안내가 지도 왼쪽 위에 판으로 뜬다(campus-map.css). 그때 판이 지도를 가린 폭을 돌려준다. 지도 아래에 놓일 때는 0이다.
   function sheetCover() {
@@ -1041,8 +1245,9 @@ void main() {
     const over = box.width > 0 && box.top < base.bottom && box.bottom > base.top && box.left < base.right && box.right > base.left;
     return over ? clamp(box.right - base.left, 0, cssW * 0.6) : 0;
   }
-  function openSheet(label) {
+  function openSheet(label, view = null) {
     stopIntro();
+    sheetView = view;
     openLabel?.el.setAttribute("aria-expanded", "false");
     openLabel = label; selected = label.anchor.id;
     label.el.setAttribute("aria-expanded", "true");
@@ -1077,9 +1282,10 @@ void main() {
     closeSheet(true);
   });
 
-  // ----- 글 목록 (WebGL을 쓸 수 없을 때) -----
+  // ----- 글 목록 (지도를 그릴 수 없거나 지도 자료를 받지 못했을 때) -----
   // 건물 하나가 한 묶음이고, 그 안에 말풍선을 눌렀을 때와 같은 내용(공지, 장소 안내)이 놓인다. 적을 것이 없으면 자리를 숨긴다.
   function drawList() {
+    rankFresh(spots());
     const groups = spots().map(spot => {
       const group = make("section", "campus-map-group");
       group.append(dataNode("h4", "campus-map-group-name", buildingName(spot.building)), ...spotParts(spot, "h5", "h6"));
@@ -1088,13 +1294,14 @@ void main() {
     listBox.replaceChildren(...groups);
     listBox.hidden = !groups.length;
   }
+  // 지도 자료를 받지 못한 것은 기기 탓이 아니다. 그때는 그렇게 적고 다시 시도 버튼을 둔다.
   function showList() {
     pause();
     closeSheet(false);
     setMode("list");
     stage.hidden = true;
     drawList();
-    showStatus("이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요.");
+    if (mapData) showStatus("이 기기에서는 3D 지도를 그릴 수 없어 목록으로 보여 드려요."); else showStatus("지도를 불러오지 못해 목록으로 보여 드려요.", load);
   }
 
   // ----- 지도 아래의 공지 줄 -----
@@ -1120,6 +1327,20 @@ void main() {
     }
     return row;
   }
+  // 지도 아래의 접힌 묶음(즐겨찾기한 공지, 건물을 확인하지 못한 공지). 가리키면 커지면서 어느 부서의 공지가 몇 건인지 펼쳐 보이고
+  // (campus-map.css), 누르면 목록이 열린다. 부서 이름은 학교가 쓴 글이라 옮기지 않는다.
+  function drawer(kind, name, items, open) {
+    const box = make("details", `campus-map-drawer ${kind}`), head = make("summary", "campus-map-drawer-head"), list = make("ul", "campus-map-posts");
+    const writers = new Map();
+    for (const { writer } of items) if (filled(writer)) writers.set(writer, (writers.get(writer) ?? 0) + 1);
+    const peek = [...writers].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([writer, count]) => `${writer} ${count}`).join(" · ");
+    head.append(make("span", "campus-map-drawer-mark"), make("span", "campus-map-drawer-name", name), dataNode("span", "campus-map-drawer-peek", peek));
+    const from = starNodes.length;
+    list.append(...items.map(item => noticeItem(item, true)));
+    box.append(head, list);
+    box.open = open;
+    return { box, head, stars: starNodes.slice(from) };
+  }
   function drawNews() {
     const view = newsView();
     // 건물에 붙은 공지가 하나라도 있을 때만 「공지 지도」라고 부른다.
@@ -1128,11 +1349,14 @@ void main() {
     // 받는 중에는 앞서 보이던 줄을 그대로 둔다(다시 시도하는 동안의 "불러오지 못했어요" 줄).
     if (newsState === "loading") return;
     // 접어 둔 목록을 펼쳐 둔 채 언어를 바꾸거나 다시 그려도 펼친 상태를 지킨다.
-    const wasOpen = unpinnedBox?.open === true;
+    const restOpen = unpinnedBox?.box.open === true, starsOpen = starredBox?.box.open === true;
     unpinnedBox = null;
+    // 즐겨찾기한 공지가 지금 받은 목록에도 있으면 받은 것으로 적는다(학교가 고친 제목, 지금 화면 언어의 게시판 이름).
+    const live = new Map([...(news?.pins ?? []).flatMap(pin => pin.notices), ...(news?.unpinned ?? [])].map(item => [item.id, item]));
+    starredBox = stars.length ? drawer("starred", say("즐겨찾기한 공지 {count}건", { count: stars.length }), stars.map(item => live.get(item.id) ?? item), starsOpen) : null;
     if (!news || news.status === "unavailable" || view.total === 0) {
       const lead = news && news.status !== "unavailable" ? say("지금 지도에 표시할 학교 공지가 없어요.") : say("학교 공지를 불러오지 못했어요.");
-      newsBox.replaceChildren(boardRow(make("span", "campus-map-news-lead", lead), news?.boards ?? null));
+      newsBox.replaceChildren(boardRow(make("span", "campus-map-news-lead", lead), news?.boards ?? null), ...(starredBox ? [starredBox.box] : []));
       newsBox.hidden = false;
       return;
     }
@@ -1146,13 +1370,10 @@ void main() {
     const parts = [line];
     if (news.status === "stale") parts.push(make("p", "hint", say("학교 홈페이지에 연결하지 못해 앞서 받아 둔 목록을 보여 드려요.")));
     parts.push(boardRow(make("span", "campus-map-place-label", say("출처")), news.boards));
+    if (starredBox) parts.push(starredBox.box);
     if (view.rest.length) {
-      unpinnedBox = make("details", "campus-map-unpinned");
-      const list = make("ul", "campus-map-posts");
-      list.append(...view.rest.map(item => noticeItem(item, true)));
-      unpinnedBox.append(make("summary", null, say("건물을 확인하지 못한 공지 {count}건", { count: view.rest.length })), list);
-      unpinnedBox.open = wasOpen;
-      parts.push(unpinnedBox);
+      unpinnedBox = drawer("unpinned", say("건물을 확인하지 못한 공지 {count}건", { count: view.rest.length }), view.rest, restOpen);
+      parts.push(unpinnedBox.box);
     }
     newsBox.replaceChildren(...parts);
     newsBox.hidden = false;
@@ -1160,7 +1381,17 @@ void main() {
 
   // ----- 조작 -----
   function stopIntro() { intro = null; }
-  function zoom(factor) { camera.dist = clamp(camera.dist * factor, 140, home.dist * 1.5); invalidate(); }
+  const near = dist => clamp(dist, 140, home.dist * 1.5);
+  function zoom(factor) { camera.dist = near(camera.dist * factor); invalidate(); }
+  // 단추·방향키·휠의 한 걸음. 건너뛰지 않고 STEP_SECONDS 동안 간다. 이어서 누르면 가던 곳에서 한 걸음 더 간다.
+  // 처음 보기로 돌아가는 길에는 받지 않는다(그 길은 끝까지 간다).
+  function step(change) {
+    if (tween?.home) return;
+    const from = tween?.to ?? camera, to = { az: from.az, pol: from.pol, dist: from.dist, target: [...from.target] };
+    change(to);
+    glide(to, STEP_SECONDS, true);
+    invalidate();
+  }
   function pan(dx, dy) {
     const s = 2 * camera.dist * Math.tan(FOV / 2) / cssH, c = camera.target, e = scene.extent;
     const right = [Math.cos(camera.az), -Math.sin(camera.az)], forward = [-Math.sin(camera.az), -Math.cos(camera.az)], depth = s / Math.max(Math.cos(camera.pol), 0.3);
@@ -1226,9 +1457,10 @@ void main() {
       const dx = event.clientX - p.x, dy = event.clientY - p.y;
       if (event.shiftKey || event.buttons === 2) pan(dx, dy);
       else {
-        camera.az -= dx * 0.006;
+        // 손가락이나 마우스를 민 만큼 땅이 따라오는 빠르기다. 더 빠르면 건물과 말풍선이 휙휙 지나간다.
+        camera.az -= dx * 0.0045;
         // 손가락을 세로로 밀면 페이지가 스크롤된다(touch-action: pan-y). 기울이기는 마우스·펜과 방향키로 한다.
-        if (event.pointerType !== "touch") camera.pol = clamp(camera.pol - dy * 0.005, POL_MIN, POL_MAX);
+        if (event.pointerType !== "touch") camera.pol = clamp(camera.pol - dy * 0.004, POL_MIN, POL_MAX);
       }
       p.x = event.clientX; p.y = event.clientY;
     } else if (pointers.size === 2) {
@@ -1251,22 +1483,24 @@ void main() {
   canvas.addEventListener("wheel", event => {
     if (!ready() || !(event.ctrlKey || event.metaKey || doc.activeElement === canvas)) return;
     event.preventDefault(); stopIntro();
-    zoom(Math.exp(event.deltaY * 0.0012));
+    step(to => { to.dist = near(to.dist * Math.exp(event.deltaY * 0.0012)); });
   }, { passive: false });
   // 키는 캔버스가 초점을 가진 동안에만 온다. 다른 곳에 초점이 있을 때의 방향키·숫자 키는 건드리지 않는다.
   canvas.addEventListener("keydown", event => {
     if (!ready() || event.ctrlKey || event.metaKey || event.altKey) return;
-    const act = {
-      ArrowLeft: () => { camera.az += 0.12; }, ArrowRight: () => { camera.az -= 0.12; },
-      ArrowUp: () => { camera.pol = clamp(camera.pol - 0.07, POL_MIN, POL_MAX); }, ArrowDown: () => { camera.pol = clamp(camera.pol + 0.07, POL_MIN, POL_MAX); },
-      "+": () => zoom(0.8), "=": () => zoom(0.8), "-": () => zoom(1.25), 0: backHome,
+    const closer = to => { to.dist = near(to.dist * 0.8); };
+    const change = {
+      ArrowLeft: to => { to.az += 0.12; }, ArrowRight: to => { to.az -= 0.12; },
+      ArrowUp: to => { to.pol = clamp(to.pol - 0.07, POL_MIN, POL_MAX); }, ArrowDown: to => { to.pol = clamp(to.pol + 0.07, POL_MIN, POL_MAX); },
+      "+": closer, "=": closer, "-": to => { to.dist = near(to.dist * 1.25); },
     }[event.key];
-    if (!act) return;
-    event.preventDefault(); stopIntro(); act(); invalidate();
+    if (!change && event.key !== "0") return;
+    event.preventDefault(); stopIntro();
+    if (change) step(change); else backHome();
   });
   // 축소는 확대의 역수다. 그래야 확대했다가 축소하면(또는 그 반대로) 보던 거리로 돌아온다. 처음 보기에서 그랬다면 다시 처음 보기다(homing).
-  zoomIn.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(0.75); } });
-  zoomOut.addEventListener("click", () => { if (ready()) { stopIntro(); zoom(1 / 0.75); } });
+  zoomIn.addEventListener("click", () => { if (ready()) { stopIntro(); step(to => { to.dist = near(to.dist * 0.75); }); } });
+  zoomOut.addEventListener("click", () => { if (ready()) { stopIntro(); step(to => { to.dist = near(to.dist / 0.75); }); } });
   // 처음 보기 버튼과 0 키는 지도를 처음 자리로 부드럽게 되돌린다. 건물 안내가 열려 있으면 닫는다(닫으면 처음 보기로 돌아간다).
   // 되돌린 지도는 처음 보기에 서 있으므로, 창 크기가 바뀌면 그 크기의 처음 보기로 다시 맞춘다(resize).
   function backHome() {
@@ -1277,15 +1511,14 @@ void main() {
   resetView.addEventListener("click", () => { if (ready()) backHome(); });
 
   // ----- 시작 -----
+  // CPU로 그리는 브라우저라는 표시를 남긴다. 그리기 장치를 잠깐 잃었을 때(takeOver)는 되찾을 수 있으므로 남기지 않는다. 움직임 줄이기에서는 배경이 그리기 장치를 열지 않아 표시를 남기지 못하므로 여기서도 남긴다(chat.js의 배경과 같은 표시).
+  function goFrugal() { frugal = true; doc.documentElement?.setAttribute?.("data-render", "software"); }
   function startMap() {
     gl = createContext();
-    if (!gl) throw new Error("webgl");
-    frugal = softwareRenderer(gl);
-    // 움직임 줄이기에서는 배경이 그리기 장치를 열지 않아 표시를 남기지 못한다. 지도가 열렸으면 여기서도 남긴다(chat.js의 배경과 같은 표시).
-    if (frugal) doc.documentElement?.setAttribute?.("data-render", "software");
+    if (!gl || softwareRenderer(gl)) goFrugal();
     if (!resize()) throw new Error("size");
-    setupGl();
-    paint(themeNow());
+    if (gl) try { setupGl(); paint(themeNow()); } catch { gl = null; glParts = null; }
+    if (!gl) { goFrugal(); openSoft(); paint(themeNow()); }
     fitHome();
     buildLabels();
     setMode("map");
@@ -1300,17 +1533,28 @@ void main() {
     if (!response.ok) throw new Error("status");
     return response.json();
   }
+  // 연결이 잠깐 끊긴 것이면 잠시 뒤 한 번 더 받아 본다. 오래 기다리다 만 것은 다시 하지 않는다(같은 시간을 또 기다리게 된다).
+  const AGAIN_AFTER = 1200, AGAIN_WITHIN = 8000;
+  async function loadTwice(url, read) {
+    const started = Date.now();
+    try { return read(await loadJson(url)); } catch (error) {
+      if (Date.now() - started > AGAIN_WITHIN) throw error;
+      await new Promise(resolve => window.setTimeout(resolve, AGAIN_AFTER));
+      return read(await loadJson(url));
+    }
+  }
   // 지도 자료와 장소를 함께 받는다. 이미 받은 쪽은 다시 받지 않는다(다시 시도는 실패한 쪽만 받는다).
   // 학교 공지도 같은 때에 받기 시작하지만 기다리지 않는다. 공지가 늦거나 실패해도 지도와 장소는 제때 보인다.
+  // 글 목록에서 다시 시도하는 동안에는 목록을 그대로 두고 알림 줄만 바꾼다.
   async function load() {
     if (loading) return;
     loading = true;
-    if (mode !== "map") setMode("loading");
+    if (mode === "idle") setMode("loading");
     showStatus("지도를 불러오는 중이에요…");
     const lang = screenLang(), hadPins = pins !== null;
     const both = Promise.allSettled([
-      mapData ?? loadJson(mapSrc).then(readMap),
-      pins ?? loadJson(withLang(placesSrc, lang)).then(readPins),
+      mapData ?? loadTwice(mapSrc, readMap),
+      pins ?? loadTwice(withLang(placesSrc, lang), readPins),
     ]);
     void loadNotices();
     const [mapResult, pinResult] = await both;
@@ -1326,7 +1570,7 @@ void main() {
     if (newsState === "loading" || newsState === "ready") return;
     newsState = "loading";
     const lang = screenLang();
-    try { news = readNotices(await loadJson(withLang(noticesSrc, lang))); newsLang = lang; newsState = "ready"; } catch { news = null; newsState = "failed"; }
+    try { news = await loadTwice(withLang(noticesSrc, lang), readNotices); newsLang = lang; newsState = "ready"; } catch { news = null; newsState = "failed"; }
     // 건물에 붙일 공지가 있을 때만 말풍선과 글 목록을 다시 만든다. 없으면 지도는 받기 전 그대로다.
     if (news?.pins.length) redraw();
     drawNews();
@@ -1366,10 +1610,12 @@ void main() {
   // 받은 것으로 무엇을 보일지 정한다. 지도를 그릴 수 있으면 지도, 못 그리면 같은 내용의 글 목록이다.
   function settle() {
     if (mode !== "map" && mapData && !mapFailed) {
+      // 글 목록만 보이던 화면에서는 지도 자리가 숨어 있다. 크기를 재려면 먼저 보여야 한다.
+      stage.hidden = false; setMode("loading");
       const rect = canvas.getBoundingClientRect();
       // 받는 사이 채팅 화면으로 바뀌어 지도가 문서에서 빠져 있으면, 첫 화면으로 돌아왔을 때 이어서 시작한다.
       if (!(rect.width > 0 && rect.height > 0)) { waitingForSize = true; return; }
-      try { startMap(); } catch { mapFailed = true; gl = null; glParts = null; scene = null; }
+      try { startMap(); } catch { mapFailed = true; gl = null; glParts = null; closeSoft(); scene = null; }
     } else if (mode === "map" && pins !== labelsFrom) relabel(); // 다시 시도로 장소를 새로 받았다
     waitingForSize = false;
     if (mode === "map") {
@@ -1386,12 +1632,20 @@ void main() {
       if (mode !== "map" || contextLost) return;
       const next = themeNow();
       if (next === theme) return;
-      try { paint(next); invalidate(); } catch { showFallback(); }
+      try { paint(next); invalidate(); } catch { takeOver(); }
     }).observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
-  // 그리던 중에 그리기 장치가 더는 말을 듣지 않으면 글 목록으로 바꾼다.
+  // 그리던 중에 그리기 장치가 더는 말을 듣지 않으면 보던 자리 그대로 CPU로 이어 그리고, 그것도 안 되면 글 목록으로 바꾼다.
+  function takeOver() {
+    const again = !soft;
+    pause(); contextLost = false; gl = null; glParts = null;
+    try {
+      if (!again) throw new Error("soft");
+      frugal = true; openSoft(); paint(themeNow()); invalidate();
+    } catch { showFallback(); }
+  }
   function showFallback() {
-    pause();
+    pause(); closeSoft();
     mapFailed = true; gl = null; glParts = null; scene = null;
     if (pins) showList(); else { closeSheet(false); setMode("failed"); stage.hidden = true; showStatus("지도를 불러오지 못했어요."); drawList(); }
     drawNews();
@@ -1436,13 +1690,24 @@ void main() {
     else media?.addListener?.(changed);
   }
 
-  // 그리기 장치를 잃으면 멈추고, 되찾으면 다시 준비한다.
-  canvas.addEventListener("webglcontextlost", event => { event.preventDefault(); contextLost = true; pause(); });
+  // 그리기 장치를 잃으면 멈추고, 되찾으면 다시 준비한다. 곧 되찾는 일이 많아 LOST_WAIT(ms) 동안 기다렸다가, 그래도 없으면 CPU로
+  // 이어 그린다. 기다리기만 하면 빈 지도 위에 말풍선만 남는다. CPU로 그리다가 되찾으면 다시 WebGL로 그린다.
+  const LOST_WAIT = 700;
+  canvas.addEventListener("webglcontextlost", event => {
+    event.preventDefault();
+    if (soft) return;
+    contextLost = true; pause();
+    window.clearTimeout(lostTimer);
+    lostTimer = window.setTimeout(() => { if (contextLost && mode === "map") takeOver(); }, LOST_WAIT);
+  });
   canvas.addEventListener("webglcontextrestored", () => {
     contextLost = false;
+    window.clearTimeout(lostTimer);
     if (mode !== "map") return;
-    try { setupGl(); paint(theme); invalidate(); } catch { showFallback(); }
+    try { closeSoft(); gl = createContext(); frugal = softwareRenderer(gl); resize(); setupGl(); paint(themeNow()); invalidate(); } catch { takeOver(); }
   });
+  // 연결이 돌아오면 받지 못한 것을 스스로 다시 받는다.
+  window.addEventListener?.("online", () => { if (mode !== "idle" && (!mapData || !pins)) void load(); });
 
   // 보일 때만 그린다. 화면 밖으로 나가거나 탭이 가려지면 예약한 그리기를 버린다.
   doc.addEventListener?.("visibilitychange", () => { if (doc.hidden) pause(); else schedule(); });

@@ -312,6 +312,26 @@ class OfficeRuleTest(unittest.TestCase):
     def test_a_rule_must_name_a_writer_or_a_title_prefix(self):
         with self.assertRaises(ValueError):
             OfficeRule(building="가상 온실", office=office(), board="moon", category="가상분류")
+        # 제목의 낱말만으로는 어느 부서의 글인지 알 수 없다.
+        with self.assertRaises(ValueError):
+            OfficeRule(building="가상 온실", office=office(), title_words=("가상 보험",))
+
+    def test_title_words_split_one_writer_between_two_buildings(self):
+        rules = (
+            OfficeRule(building="가상 온실", office=office("가상 복지팀", "가상 온실 1층"), writer="가상 학생과",
+                       title_words=("가상 보험", "가상 식당")),
+            OfficeRule(building="가상 분화구관", office=office("가상 학생과", "가상 분화구관 1층"), writer="가상 학생과"),
+        )
+        cases = [
+            (notice(1, title="2099년 가상 보험 가입 안내", writer="가상 학생과"), "가상 복지팀"),
+            (notice(2, title="가상 식당 휴무 안내", writer="가상 학생과"), "가상 복지팀"),
+            (notice(3, title="가상 행사 안내", writer="가상 학생과"), "가상 학생과"),
+            (notice(4, title="가상 보험 안내", writer="가상 모르는 부서"), None),
+        ]
+        for each, expected in cases:
+            with self.subTest(each.id):
+                rule = office_for(each, rules)
+                self.assertEqual(rule.office.label if rule else None, expected)
 
     def test_real_rules_point_at_map_buildings_and_carry_checked_sources(self):
         self.assertTrue(OFFICE_RULES)
@@ -326,15 +346,43 @@ class OfficeRuleTest(unittest.TestCase):
                     self.assertTrue(source.url.startswith("https://"))
                     self.assertIn(".kumoh.ac.kr/", source.url)
                     self.assertIsInstance(source.checked_on, date)
-        # 팀이 두 건물에 나뉜 학생과는 부서 이름만으로 붙이지 않는다.
-        self.assertIsNone(office_for(notice(1, writer="학생과", board="general", category="대학본부")))
-        self.assertEqual(office_for(notice(2, writer="학생과", board="academic", category="장학")).office.room, "본관 101호")
-        # 교무과는 학사안내 게시판에서만 학사관리팀 자리에 붙는다.
-        self.assertEqual(office_for(notice(3, writer="교무과", board="academic")).office.room, "본관 303호")
-        self.assertIsNone(office_for(notice(4, writer="교무과", board="general")))
+                # 부서의 자리는 붙는 건물 안에 있다. 생활관의 자리는 "생활관(관리동)"이라고 적는다.
+                self.assertRegex(rule.office.room, rf"^{rule.building}( B?\d+(-\d+)?호| \d+층|\(관리동\))$")
+
+        def found(writer, title="가상 안내", board="general", category="대학본부"):
+            rule = office_for(notice(1, writer=writer, title=title, board=board, category=category))
+            return (rule.office.label, rule.office.room) if rule else None
+
+        # 팀이 두 건물에 나뉜 과: 공식 페이지가 학생복지팀 일로 적은 낱말이 있으면 학생회관, 나머지는 본관이다.
+        self.assertEqual(found("학생과"), ("학생처 학생과", "본관 101호"))
+        self.assertEqual(found("학생과", "가상 배상책임보험 안내"), ("학생처 학생복지팀", "학생회관 101호"))
+        self.assertEqual(found("학생과", "가상 학생식당 휴무 안내"), ("학생처 학생복지팀", "학생회관 101호"))
+        self.assertEqual(found("학생과", "가상 보험 장학생 안내", "academic", "장학"), ("학생처 학생지원팀", "본관 101호"))
+        self.assertEqual(found("학생과", "[학생상담센터] 가상 보험 안내"), ("학생상담센터", "학생회관 202호"))
+        self.assertEqual(found("총무과"), ("사무국 총무과", "본관 502호"))
+        self.assertEqual(found("총무과", "가상 예비군 훈련 안내"), ("사무국 총무과 예비군연대", "디지털관 222호"))
+        # 교무과는 학사안내 게시판에서 학사관리팀으로, 다른 게시판에서는 과 이름으로 적는다. 자리는 같다.
+        self.assertEqual(found("교무과", board="academic", category="수업"), ("교무처 학사관리팀", "본관 303호"))
+        self.assertEqual(found("교무과"), ("교무처 교무과", "본관 303호"))
+        self.assertEqual({writer: found(writer, board="event", category="교내행사") for writer in (
+            "기획협력과", "AX교수학습센터", "대학원학사지원실", "사회봉사센터", "AX정보화본부", "생활관", "공학교육혁신센터",
+            "(사)국립금오공과대학교소비자생활협동조합",
+        )}, {
+            "기획협력과": ("기획협력처 기획협력과", "본관 601호"),
+            "AX교수학습센터": ("AX교수학습센터", "벤처창업관 318호"),
+            "대학원학사지원실": ("대학원학사지원실", "본관 201호"),
+            "사회봉사센터": ("사회봉사센터", "본관 101호"),
+            "AX정보화본부": ("AX정보화본부", "도서관 4층"),
+            "생활관": ("생활관 행정실", "생활관(관리동)"),
+            "공학교육혁신센터": ("공학교육혁신센터", "공동실험실습관 313호"),
+            "(사)국립금오공과대학교소비자생활협동조합": ("소비자생활협동조합", "학생회관 102호"),
+        })
+        # 게시판이 "[학생성공과]"라고 적은 글은 장학 분류만 붙는다.
+        self.assertEqual(found("[학생성공과]", board="academic", category="장학"), ("학생처 학생지원팀", "본관 101호"))
+        self.assertIsNone(found("[학생성공과]"))
         # 자리를 확인하지 못한 부서는 붙지 않는다.
-        for writer in ("총무과", "취업지원본부", "AX교수학습센터", "평생교육원"):
-            self.assertIsNone(office_for(notice(5, writer=writer, board="general")), writer)
+        for writer in ("취업지원본부", "기술창업팀", "앵커사업단", "평생교육원"):
+            self.assertIsNone(found(writer), writer)
 
 
 class NoticeFeedTest(unittest.TestCase):
@@ -740,7 +788,7 @@ class CampusNoticesEndpointTest(unittest.TestCase):
             academic: page(
                 row(11, "가상 수강신청 안내", writer="교무과", posted="2099-01-04", category="[수업]", sticky=True),
                 row(12, "가상 장학생 선발 안내", writer="학생과", posted="2099-01-03", category="[장학]"),
-                row(13, "가상 대학원 안내", writer="대학원학사지원실", posted="2099-01-02", category="[대학원]"),
+                row(13, "가상 취업 안내", writer="취업지원본부", posted="2099-01-02", category="[수업]"),
             ),
             event: page(
                 row(21, "[학생상담센터] 가상 심리검사 안내", writer="학생과", posted="2099-01-05", category="[교내행사]"),

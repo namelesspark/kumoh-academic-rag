@@ -70,7 +70,7 @@ def _parse_fields(header: bytes, body: bytearray) -> tuple[bytes, str | None]:
         raise HTTPException(422, INVALID_FORM) from None
     image = fields.get("image")
     lang = fields.get("lang")
-    if image is None or (lang is not None and lang not in (b"ko", b"en", b"zh")):
+    if image is None or (lang is not None and lang not in (b"ko", b"en", b"zh", b"hi")):
         raise HTTPException(422, INVALID_FORM)
     if len(image) > MAX_IMAGE_BYTES:
         raise HTTPException(413, TOO_LARGE)

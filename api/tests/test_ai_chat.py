@@ -967,22 +967,23 @@ class LanguageTests(unittest.TestCase):
 
         for value in (None, "", "de", [], {}, 1, True):
             self.assertEqual(ChatRequest(message="fictional", lang=value).lang, "ko")
-        for lang in ("ko", "en", "zh"):
+        for lang in ("ko", "en", "zh", "hi"):
             self.assertEqual(ChatRequest(message="fictional", lang=lang).lang, lang)
         for text, expected in (("가abcd", False), ("가abcde", True), ("123!?", False),
                                ("가abcd", False), ("ㄱabcd", False), ("fictional", True),
-                               ("가상 규정 fictional", False), ("虚构规定", True)):
+                               ("가상 규정 fictional", False), ("虚构规定", True), ("काल्पनिक नियम", True),
+                               ("가상 규정 नियम", False)):
             with self.subTest(text=text):
                 self.assertEqual(ai_chat.is_foreign_question(text), expected)
 
     def test_korean_prompts_and_fixed_messages_are_unchanged(self):
         for result in (RESULT, {**RESULT, "answered": False}):
             self.assertEqual(ai_chat.build_messages(result, QUESTION), ai_chat.build_messages(result, QUESTION, lang="ko"))
-            for lang, name in (("en", "영어"), ("zh", "중국어")):
+            for lang, name in (("en", "영어"), ("zh", "중국어"), ("hi", "힌디어")):
                 prompt = ai_chat.build_messages(result, QUESTION, lang=lang)[0]["content"]
                 self.assertIn(f"답은 {name}로 쓴다", prompt)
                 # 조문 번호·숫자·보류 문구 줄은 조문으로 답하는 일반 답에만 붙는다. 안내 모드에는 조문도 보류도 없다.
-                # 일반 답의 보류 문구는 그 언어의 문장이다. 한국어 문구는 영어·중국어 지침 어디에도 없다.
+                # 일반 답의 보류 문구는 그 언어의 문장이다. 한국어 문구는 다른 언어의 지침 어디에도 없다.
                 check = self.assertIn if result["answered"] else self.assertNotIn
                 check(ai_chat.FOREIGN_REFUSALS[lang], prompt)
                 check("숫자 기준은 그대로", prompt)
@@ -1049,7 +1050,7 @@ class LanguageTests(unittest.TestCase):
 
     @without_sockets
     async def test_refusal_and_failure_are_localized(self):
-        for lang in ("ko", "en", "zh"):
+        for lang in ("ko", "en", "zh", "hi"):
             transport = FakeTransport([sse(delta(content=ai_chat.REFUSAL_PREFIX))])
             body = await AiChat(SETTINGS, transport=transport).complete(RESULT, QUESTION, "fast", lang=lang)
             self.assertEqual(body["answer"], ai_chat.refusal_text(lang))
@@ -1132,7 +1133,7 @@ def final_answer(chat, text_parts, *, result=RESULT, question=QUESTION, lang="ko
 class ForeignQualityTests(unittest.TestCase):
     """이슈 #119 항목 7. 모든 질문·조문·답은 가상이다."""
 
-    def test_official_school_names_reach_en_and_zh_prompts_only(self):
+    def test_official_school_names_reach_foreign_prompts_only(self):
         held = {**RESULT, "answered": False, "citations": []}
         for result in (RESULT, held):
             ko = ai_chat.build_messages(result, QUESTION)[0]["content"]
@@ -1141,6 +1142,7 @@ class ForeignQualityTests(unittest.TestCase):
             for lang, names, example in (
                 ("en", ("Kumoh National Institute of Technology", "Kumoh Tech"), "Academic Regulations (국립금오공과대학교 학칙)"),
                 ("zh", ("国立金乌工科大学",), "学则 (국립금오공과대학교 학칙)"),
+                ("hi", ("Kumoh National Institute of Technology", "Kumoh Tech"), "शैक्षणिक नियमावली (국립금오공과대학교 학칙)"),
             ):
                 with self.subTest(lang=lang, answered=result["answered"]):
                     prompt = ai_chat.build_messages(result, QUESTION, lang=lang)[0]["content"]
@@ -1156,7 +1158,7 @@ class ForeignQualityTests(unittest.TestCase):
             "대학원 기준을 덧붙일 때만 한 문장 더."
         )
         self.assertEqual(ai_chat.ANSWER_FORMAT, ko_line)
-        for lang in ("ko", "en", "zh"):
+        for lang in ("ko", "en", "zh", "hi"):
             with self.subTest(lang=lang):
                 transport = FakeTransport([ANSWER_STREAM])
                 chat = AiChat(SETTINGS, transport=transport)
@@ -1174,6 +1176,7 @@ class ForeignQualityTests(unittest.TestCase):
         self.assertTrue(ai_chat.FOREIGN_ANSWER_FORMATS["zh"].startswith("回答格式："))
         self.assertIn("中文", ai_chat.FOREIGN_ANSWER_FORMATS["zh"])
         self.assertIn("in English", ai_chat.FOREIGN_ANSWER_FORMATS["en"])
+        self.assertIn("हिंदी में", ai_chat.FOREIGN_ANSWER_FORMATS["hi"])
 
     def test_refusal_phrase_at_end_or_middle_is_removed_in_stream_and_json(self):
         prefix = ai_chat.REFUSAL_PREFIX
@@ -1184,6 +1187,8 @@ class ForeignQualityTests(unittest.TestCase):
              "According to Article 3 (제3조), the keeper issues it. Ask the office."),
             ("zh", ("根据第3条（제3조），由守星人发放。", prefix),
              "根据第3条（제3조），由守星人发放。"),
+            ("hi", ("अनुच्छेद 3 (제3조) के अनुसार, इसे तारों का रखवाला देता है। ", prefix),
+             "अनुच्छेद 3 (제3조) के अनुसार, इसे तारों का रखवाला देता है।"),
         )
         for lang, parts, expected in cases:
             with self.subTest(lang=lang):
@@ -1199,6 +1204,7 @@ class ForeignQualityTests(unittest.TestCase):
         cases = (
             ("en", ("The provided documents do not contain information relevant to the greeting. ", prefix)),
             ("zh", ("所提供的文件中没有相关内容。", prefix + "。")),
+            ("hi", ("दिए गए दस्तावेज़ों में इसकी जानकारी नहीं है। ", prefix + "।")),
             ("ko", ("가상 문서에는 그런 내용이 없습니다. ", prefix + ".")),
         )
         for lang, parts in cases:
@@ -1382,6 +1388,7 @@ class AioIdentityTests(unittest.TestCase):
         "ko": "당신은 국립금오공과대학교 학사 행정 AI '아이오'입니다.",
         "en": "You are AIO, the academic administration AI of Kumoh National Institute of Technology.",
         "zh": "你是国立金乌工科大学的学务 AI「AIO」。",
+        "hi": "आप Kumoh National Institute of Technology के शैक्षणिक प्रशासन AI ‘AIO’ हैं।",
     }
 
     def test_sent_system_message_starts_with_identity_of_language(self):
@@ -1427,7 +1434,7 @@ class AioIdentityTests(unittest.TestCase):
         self.assertEqual(ai_chat.language_prompt(ai_chat.SYSTEM_PROMPT, "ko"), ai_chat.SYSTEM_PROMPT)
 
     def test_prompt_without_identity_line_is_rejected_for_foreign_language(self):
-        for lang in ("en", "zh"):
+        for lang in ("en", "zh", "hi"):
             with self.subTest(lang=lang), self.assertRaises(ValueError):
                 ai_chat.language_prompt("가상 지침\n1. 한국어로 답합니다.", lang)
 

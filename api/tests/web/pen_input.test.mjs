@@ -11,7 +11,7 @@ const read = path => readFileSync(new URL(`../../app/chat_web/${path}`, import.m
 const html = read("index.html");
 const script = read("assets/chat.js");
 const quick = read("assets/quick-actions.js");
-const sheets = { "chat.css": read("assets/chat.css"), "quick-actions.css": read("assets/quick-actions.css"), "campus-map.css": read("assets/campus-map.css") };
+const sheets = { "chat.css": read("assets/chat.css"), "quick-actions.css": read("assets/quick-actions.css"), "campus-map.css": read("assets/campus-map.css"), "student.css": read("assets/student.css") };
 const textarea = '<textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기">';
 const penSentence = "펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요.";
 
@@ -61,9 +61,9 @@ test("chat.js는 질문 칸에 입력·Enter 처리기만 달고, 질문 칸을 
 });
 
 test("문서·창 단위의 포인터 처리기는 펜 누름의 기본 동작을 막지 않아 질문 칸 위의 펜 글씨가 그대로 간다", () => {
-  // 바깥 누르기로 서랍·대화 메뉴·답변 모드 메뉴·+ 메뉴를 닫는 처리기와 배경 물결 처리기가 있다. 모두 닫기만 하고 막지 않는다.
+  // 바깥 누르기로 서랍·대화 메뉴·답변 모드 메뉴·+ 메뉴·프로필의 둥근 메뉴를 닫는 처리기와 배경 물결 처리기가 있다. 모두 닫기만 하고 막지 않는다.
   const found = [];
-  for (const [name, source] of [["chat.js", script], ["quick-actions.js", quick]]) {
+  for (const [name, source] of [["chat.js", script], ["quick-actions.js", quick], ["student-ring.js", read("assets/student-ring.js")]]) {
     for (const match of source.matchAll(/\b(document|window|doc)\.addEventListener\??\.?\(\s*"(pointer\w*)"/g)) {
       const call = balanced(source, match.index + match[0].indexOf("("));
       // 이름만 넘긴 처리기(drawerPointerMoved, pointer)는 그 정의의 본문을 본다.
@@ -86,6 +86,7 @@ test("문서·창 단위의 포인터 처리기는 펜 누름의 기본 동작�
     "chat.js window pointermove pointer",
     "chat.js window pointerdown pointer",
     "quick-actions.js doc pointerdown",
+    "student-ring.js doc pointerdown",
   ]);
 });
 

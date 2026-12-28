@@ -1,4 +1,4 @@
-"""서버를 띄우지 않고 졸업 체크 주소의 읽기 전용 응답을 확인한다."""
+"""서버를 띄우지 않고 졸업 요건 진단 주소의 읽기 전용 응답을 확인한다."""
 
 import sys
 import unittest
@@ -25,9 +25,10 @@ STUDENTS = [
     {"id": "demo-d05", "label": "가상 학생 D05", "scenario": "2학년 · 계획대로", "is_fictional": True},
     {"id": "demo-d06", "label": "가상 학생 D06", "scenario": "2학년 · 재수강 필요", "is_fictional": True},
     {"id": "demo-d07", "label": "가상 학생 D07", "scenario": "2학년 · 필수 밀림", "is_fictional": True},
+    {"id": "demo-d08", "label": "가상 학생 D08", "scenario": "2학년 · 학사경고", "is_fictional": True},
 ]
-# 앞의 셋은 학점 합계만 견주고, 뒤의 셋은 과목별 이수 내역까지 견준다(test_course_diagnosis.py).
-COURSE_STUDENT_IDS = ("demo-d05", "demo-d06", "demo-d07")
+# 앞의 셋은 학점 합계만 견주고, 뒤의 넷은 과목별 이수 내역까지 견준다(test_course_diagnosis.py).
+COURSE_STUDENT_IDS = ("demo-d05", "demo-d06", "demo-d07", "demo-d08")
 RESPONSE_FIELDS = {"profile", "items", "biskit_recommendations", "courses"}
 CREDIT_IDS = ("credits_total", "general_required", "general_elective", "msc", "major")
 EVALUATED_AT = datetime.fromisoformat("2026-11-13T09:00:00+09:00")
@@ -90,12 +91,12 @@ class GraduationDemoTest(unittest.TestCase):
             clock.now.return_value = EVALUATED_AT
             return get(self.app, target)
 
-    def test_student_list_has_six_fictional_students_in_agreed_order(self):
+    def test_student_list_has_seven_fictional_students_in_agreed_order(self):
         response = call_app(self.app, "GET", STUDENTS_ENDPOINT)
 
         self.assertEqual(response.status, 200)
         self.assertEqual(response.json(), {"students": STUDENTS})
-        self.assertEqual([student["id"] for student in STUDENTS], [f"demo-d0{number}" for number in range(2, 8)])
+        self.assertEqual([student["id"] for student in STUDENTS], [f"demo-d0{number}" for number in range(2, 9)])
         for student in STUDENTS:
             # 사람 이름이나 학번처럼 보이지 않는 고정 표기만 쓴다.
             self.assertRegex(student["id"], r"^demo-d0[0-9]$")
@@ -112,7 +113,7 @@ class GraduationDemoTest(unittest.TestCase):
                 self.assertEqual(body["profile"]["label"], student["label"])
                 self.assertIs(body["profile"]["is_fictional"], True)
                 if student["id"] in COURSE_STUDENT_IDS:
-                    # 과목별 이수 내역이 있는 학생은 과목별 진단이 함께 온다. 전공필수는 셋 다 아직 남았다.
+                    # 과목별 이수 내역이 있는 학생은 과목별 진단이 함께 온다. 전공필수는 넷 다 아직 남았다.
                     self.assertEqual(set(body["courses"]), {"summary", "sections", "paths", "terms"})
                     self.assertEqual(details_of(body)["major_required_courses"]["status"], "short")
                     self.assertIsNone(body["biskit_recommendations"])

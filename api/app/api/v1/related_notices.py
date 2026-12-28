@@ -30,7 +30,7 @@ READ_BUDGET_SECONDS = 1.5
 _reading: set[asyncio.Task] = set()
 
 
-async def _snapshot(feed: NoticeFeed) -> NoticeSnapshot:
+async def read_snapshot(feed: NoticeFeed) -> NoticeSnapshot:
     """공지 목록을 `READ_BUDGET_SECONDS` 안에 받는다. 늦거나 실패하면 지금 가진 목록을 쓴다."""
 
     task = asyncio.ensure_future(feed.read())
@@ -61,7 +61,7 @@ async def post_related_notices(
     맞는 공지가 없거나 목록이 없어도 오류가 아니다. `notices`를 비워 200으로 답한다.
     """
 
-    snapshot = await _snapshot(feed)
+    snapshot = await read_snapshot(feed)
     titles = {board.key: board.title for board in feed.boards}
     found = related_notices(request.question, snapshot.notices)
     return RelatedNoticesResponse(

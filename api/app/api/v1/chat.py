@@ -3,6 +3,9 @@
 두 주소 모두 검색과 관련성 검사를 먼저 한다. 근거가 있고 AI가 설정돼 있을 때만 AI를 부른다.
 AI가 꺼져 있거나 보류인 질문은 기존 주소가 기다림 없이 지금 답을 그대로 돌려준다.
 외국어 화면의 질문과 앞 질문이 딸린 질문은 검색 앞에 AI를 먼저 불러 검색할 글을 정한다(`localized_events`).
+
+로그인한 가상 학생이 자기 기록을 물으면(`_record_result`) 이 과정을 모두 건너뛰고 기록에서 센 숫자로 답한다.
+학적 정보는 AI에 보내지 않는다.
 """
 
 import asyncio
@@ -15,8 +18,13 @@ from starlette.responses import StreamingResponse
 
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.error import ErrorResponse
-from app.services.ai_chat import ERROR_EVENT, NOTICE_TEXT, Event, chat_events, format_event, is_foreign_question
+from app.services.ai_chat import (
+    ERROR_EVENT, NOTICE_TEXT, Event, chat_events, format_event, is_foreign_question, static_events,
+)
 from app.services.chat_stub import build_stub_chat_result
+from app.services.record_answer import build_record_answer
+from app.services.record_questions import read_question
+from app.services.student_record import is_student
 
 
 router = APIRouter()
@@ -92,7 +100,7 @@ async def encode_events(events: AsyncIterator[Event], *, lang: str = "ko") -> As
             async for name, data in events:
                 yield format_event(name, data)
         except Exception:
-            error = {"en": "Could not receive the answer.", "zh": "未能收到回答。"}.get(lang)
+            error = {"en": "Could not receive the answer.", "zh": "未能收到回答。", "hi": "जवाब नहीं मिल सका।"}.get(lang)
             yield format_event("error", {**ERROR_EVENT, "message": error} if error else ERROR_EVENT)
 
 
@@ -117,8 +125,24 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
         result["answer"] += {
             "en": " Asking in Korean helps find regulations more accurately.",
             "zh": " 使用韩语提问能更准确地查找规章。",
+            "hi": " कोरियाई में पूछने पर नियम ज़्यादा सटीक मिलते हैं।",
         }[request.lang]
     return result, chat_retrieval is not None
+
+
+def _record_result(request: ChatRequest, state) -> dict | None:
+    """로그인한 가상 학생이 자기 기록을 물었으면 기록으로 만든 답을, 아니면 None을 돌려준다."""
+
+    if not (request.use_academic_data and is_student(request.student_id)):
+        return None
+    question = read_question(request.message, request.previous_questions)
+    if question is None:
+        return None
+    retrieval = state.chat_retrieval
+    return build_record_answer(
+        question, request.message, request.student_id, request.session_id, lang=request.lang,
+        find_article=retrieval.find_article if retrieval is not None else None, **_format_options(request),
+    )
 
 
 def _format_options(request: ChatRequest) -> dict:
@@ -165,6 +189,7 @@ def _json_response(body: dict):
     notice = body.pop("notice", None)
     guided = body.pop("guided", None)
     understood = body.pop("understood_question", None)
+    record = body.pop("record", None)
     content = ChatResponse.model_validate(body).model_dump(mode="json")
     if notice is not None:
         content["notice"] = notice
@@ -172,6 +197,8 @@ def _json_response(body: dict):
         content["guided"] = True
     if understood is not None:
         content["understood_question"] = understood
+    if record is not None:
+        content["record"] = record
     return JSONResponse(content)
 
 
@@ -182,9 +209,12 @@ async def post_chat(request: ChatRequest, http_request: Request):
     요청 본문이 ChatRequest 검증을 통과하지 못하면 여기 들어오지 않고 main.py의 핸들러가
     400을 돌려준다. 응답은 여섯 필드이고, AI 답을 만들지 못해 조문 원문으로 대체했을 때만
     `notice` 필드를 더한다. 이어 묻는 질문을 고쳐 썼을 때만 `understood_question` 필드를 더한다.
+    로그인한 학생의 기록으로 답했을 때만 `record` 필드를 더한다.
     """
 
     state = http_request.app.state
+    if (record := _record_result(request, state)) is not None:
+        return _json_response(record)
     if _asks_before_search(request, state):
         finished, body = await run_until_disconnect(http_request.receive, _localized_complete(request, state))
         if not finished:
@@ -234,6 +264,8 @@ async def post_chat_stream(request: ChatRequest, http_request: Request):
     """질문을 받아 답을 조각 전송(SSE, Server-Sent Events)으로 흘려보낸다."""
 
     state = http_request.app.state
+    if (record := _record_result(request, state)) is not None:
+        return EventStreamResponse(encode_events(static_events(record, notice=False, lang=request.lang), lang=request.lang))
     if _asks_before_search(request, state):
         return EventStreamResponse(encode_events(_localized_events(request, state), lang=request.lang))
     result, searched = _search(request, state)

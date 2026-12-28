@@ -4,7 +4,9 @@ import { setImmediate } from "node:timers/promises";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-const script = readFileSync(new URL("../../app/chat_web/assets/chat.js", import.meta.url), "utf8");
+const asset = name => readFileSync(new URL(`../../app/chat_web/assets/${name}`, import.meta.url), "utf8");
+// 화면과 같은 순서로 읽는다. 힌디어 사전(lang-hi.js)이 chat.js보다 먼저다.
+const script = `${asset("lang-hi.js")}\n${asset("chat.js")}`;
 const event = (audience, starts_on, ends_on = starts_on, sources = []) => ({ audience, starts_on, ends_on, sources });
 const all = (node, match) => typeof node === "string" ? [] :
   [...(match(node) ? [node] : []), ...node.children.flatMap(child => all(child, match))];
@@ -284,6 +286,23 @@ test("겹친 기간은 주마다 빈 줄을 채우고 날짜별로 넘친 일정
   assert.equal(all(page.list(), node => attr(node, "href") === "https://example.invalid/calendar").length, 1);
 });
 
+test("힌디어 화면에서도 서버가 옮긴 대상 글로 한국어와 같은 색을 고른다", async () => {
+  // 서버의 힌디어 글(services/hindi.py)에서 읽는다. 서버 글이나 화면의 낱말 하나만 바꾸면 색이 조용히 회색이 된다.
+  const server = readFileSync(new URL("../../app/services/hindi.py", import.meta.url), "utf8");
+  const written = korean => new RegExp(`\\n    "${korean.replace(/[()·]/g, "\\$&")}": "([^"\\n]+)",\\n`).exec(server)[1];
+  const kindOf = async audience => {
+    const page = await openCalendar([event(audience, "2028-02-28")]);
+    page.language("hi");
+    await setImmediate();
+    return byClass(page.root, "acal-bar")[0].dataset.kind;
+  };
+  for (const [korean, kind] of [["전체 학년 (타학부·타학년 수강신청)", "enroll"], ["공휴일", "holiday"], ["대체공휴일", "holiday"], ["임시공휴일", "holiday"]]) {
+    assert.equal(await kindOf(korean), kind, korean);
+    assert.equal(await kindOf(written(korean)), kind, written(korean));
+  }
+  for (const [audience, kind] of [["काल्पनिक परीक्षा", "exam"], ["काल्पनिक पंजीकरण", "register"], ["काल्पनिक बैठक", "neutral"]]) assert.equal(await kindOf(audience), kind, audience);
+});
+
 const officialCalendarSource = {
   title: "가상 학사일정 출처",
   url: "https://www.kumoh.ac.kr/ko/schedule_reg.do",
@@ -383,6 +402,7 @@ test("2월 27일에 겹친 가상 일정 세 건의 점·막대·초과 표시�
     ko: ["2028년 2월 27일 일요일 · 일정 3건", "2028년 2월 28일 월요일 · 일정 1건", "2028년 2월 29일 화요일 · 일정 0건"],
     en: ["February 27 2028 Sunday · 3 events", "February 28 2028 Monday · 1 event", "February 29 2028 Tuesday · 0 events"],
     zh: ["2028年2月27日 星期日 · 3项日程", "2028年2月28日 星期一 · 1项日程", "2028年2月29日 星期二 · 0项日程"],
+    hi: ["27 फ़रवरी 2028, रविवार · 3 कार्यक्रम", "28 फ़रवरी 2028, सोमवार · 1 कार्यक्रम", "29 फ़रवरी 2028, मंगलवार · 0 कार्यक्रम"],
   };
   for (const [language, expected] of Object.entries(labelsByLanguage)) {
     page.language(language);
@@ -425,6 +445,7 @@ test("키로 날짜를 넘기고 윤년 말일을 맞추며 Enter와 Space로 �
     ["ko", "2028년 2월", "2028년 2월 29일 화요일 · 일정 0건", "2028년 3월", "2028년 3월 1일 수요일 · 일정 0건"],
     ["en", "February 2028", "February 29 2028 Tuesday · 0 events", "March 2028", "March 1 2028 Wednesday · 0 events"],
     ["zh", "2028年2月", "2028年2月29日 星期二 · 0项日程", "2028年3月", "2028年3月1日 星期三 · 0项日程"],
+    ["hi", "फ़रवरी 2028", "29 फ़रवरी 2028, मंगलवार · 0 कार्यक्रम", "मार्च 2028", "1 मार्च 2028, बुधवार · 0 कार्यक्रम"],
   ]) {
     page.language(language);
     page.day(31).click();
@@ -657,6 +678,7 @@ test("목록에서 연말 일정의 원래 기간과 출처를 두 달에 한 �
     ["ko", "2029년 2월", "2029년 2월에는 일정이 없어요."],
     ["en", "February 2029", "No events in February 2029."],
     ["zh", "2029年2月", "2029年2月没有日程。"],
+    ["hi", "फ़रवरी 2029", "फ़रवरी 2029 में कोई कार्यक्रम नहीं है।"],
   ]) {
     page.language(language);
     assert.equal(page.title(), expectedTitle);
@@ -665,12 +687,12 @@ test("목록에서 연말 일정의 원래 기간과 출처를 두 달에 한 �
   }
   previous.focus();
   activate(previous, "Enter");
-  assert.equal(page.title(), "2029年1月");
+  assert.equal(page.title(), "जनवरी 2029");
   assertBoundaryRow(0);
   page.language("ko");
   assert.equal(page.title(), "2029년 1월");
   assert.equal(page.active(), previous);
-  assert.deepEqual(page.requests, asked("en", "zh"));
+  assert.deepEqual(page.requests, asked("en", "zh", "hi"));
 });
 
 test("첫 달은 오늘과 겹치는 달, 첫 남은 일정, 마지막 종료일, 빈 응답 순으로 정한다", async () => {

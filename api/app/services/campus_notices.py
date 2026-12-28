@@ -204,22 +204,43 @@ def parse_board(page: str, board: Board) -> list[CampusNotice]:
 # 부서의 자리 (공식 페이지에서 확인한 것만)
 # ---------------------------------------------------------------------------
 
-# 아래 표의 사실은 2026-12-08에 각 공식 페이지를 열어 본문과 대조했다. 다시 대조하면 날짜를 바꾼다.
+# 아래 표의 사실은 각 공식 페이지를 열어 본문과 대조한 것이다. 처음 대조한 날이 `CHECKED_ON`이고,
+# 2026-12-27에 새로 대조한 페이지에는 `ADDED_ON`을 적는다. 다시 대조하면 그 출처의 날짜만 바꾼다.
 CHECKED_ON = date(2026, 12, 8)
+ADDED_ON = date(2026, 12, 27)
 
 
-def _source(title: str, url: str) -> GuideSource:
-    """`CHECKED_ON`에 대조한 출처 하나. `title`은 그 페이지를 가리키는 짧은 이름이다."""
+def _source(title: str, url: str, checked_on: date = CHECKED_ON) -> GuideSource:
+    """대조한 출처 하나. `title`은 그 페이지를 가리키는 짧은 이름이다."""
 
-    return GuideSource(title=title, url=url, checked_on=CHECKED_ON)
+    return GuideSource(title=title, url=url, checked_on=checked_on)
 
 
 # "학사 관련 담당부서 전화번호" 표. 부서명과 위치(예: 교무처 학사관리팀 / 본관 303호)를 함께 적는다.
 ACADEMIC_CONTACTS = _source("학사 관련 담당부서 전화번호", "https://www.kumoh.ac.kr/ko/sub02_03_03_01.do")
 # 기구표. 어느 과 아래에 어느 팀이 있는지 적는다(교무처 → 교무과 → 학사관리팀 등).
 ORG_CHART = _source("기구표", "https://www.kumoh.ac.kr/ko/sub01_03_02.do")
-# 학생처 소개의 "위치 및 연락처". 학생상담센터 : 학생회관 202호.
-STUDENT_AFFAIRS = _source("학생처 소개", "https://www.kumoh.ac.kr/ko/sub01_03_02_01.do")
+# 교무처 소개. 교무처(학사관리팀,교수인사팀,교무팀) : 대학본관 303호.
+ACADEMIC_AFFAIRS = _source("교무처 소개", "https://www.kumoh.ac.kr/ko/sub01_03_01_01.do", ADDED_ON)
+# 학생처 소개의 "위치 및 연락처". 학생지원팀 : 본관 101호, 학생복지팀 : 학생회관 101호,
+# 학생상담센터 : 학생회관 202호, 장애학생지원센터 : 학생회관 202-8호.
+STUDENT_AFFAIRS = _source("학생처 소개", "https://www.kumoh.ac.kr/ko/sub01_03_02_01.do", ADDED_ON)
+# 기획협력처 소개. 본관 601호.
+PLANNING_OFFICE = _source("기획협력처 소개", "https://www.kumoh.ac.kr/ko/sub01_03_03_01.do", ADDED_ON)
+# 사무국 소개. 총무과(총무팀) : 대학본관 502호, 총무과(예비군연대) : 디지털관 222호.
+ADMINISTRATION = _source("사무국 소개", "https://www.kumoh.ac.kr/ko/sub01_03_04_01.do", ADDED_ON)
+# 미래교육혁신본부 소개. 교육혁신과 : 공동실험실습관 201호, 공학교육혁신센터 : 공동실험실습관 313호,
+# AX교수학습센터 : 공동실험실습관 201호, 벤처창업관 318호.
+EDUCATION_INNOVATION = _source("미래교육혁신본부 소개", "https://www.kumoh.ac.kr/ko/sub01_03_06_01.do", ADDED_ON)
+# 대학원 학사지원실의 자리. 본관 201호.
+GRADUATE_OFFICE = _source("대학원 학사지원실 안내", "https://cam.kumoh.ac.kr/cam/sub010502.do", ADDED_ON)
+# 사회봉사센터가 자기 자리를 적은 공지. 사회봉사센터(본관 101호).
+VOLUNTEER_NOTICE = _source(
+    "사회봉사센터 공지", "https://www.kumoh.ac.kr/ko/sub06_01_01_01.do?mode=view&articleNo=573141", ADDED_ON)
+# 복지시설 안내의 생활협동조합 사무실. 학생회관 102호.
+CO_OP = _source("생활협동조합 안내", "https://www.kumoh.ac.kr/ko/sub04_03_05_03.do", ADDED_ON)
+# 교내 전화번호. AX정보화본부의 번호가 "학사 관련 담당부서 전화번호" 표의 정보전산원(도서관 4층)과 같다.
+CAMPUS_PHONES = _source("교내 전화번호", "https://www.kumoh.ac.kr/ko/campusTel.do", ADDED_ON)
 # 입학처 사이트 바닥글의 주소. "경북 구미시 대학로 61 본관 301호".
 ADMISSIONS_SITE = _source("입학안내 사이트", "https://iphak.kumoh.ac.kr/ipsi/index.do")
 # 국제교류교육원 사이트 바닥글의 주소. "국제교육관 103호 국제교류교육원".
@@ -248,6 +269,9 @@ class OfficeRule:
     category: str | None = None
     # 제목의 첫머리. 학교 공지는 올린 부서를 "[학생상담센터] …"처럼 제목 앞에 적기도 한다.
     title_prefix: str | None = None
+    # 제목에 이 가운데 하나라도 있어야 한다. 한 과의 팀들이 다른 건물에 나뉘어 있을 때, 공식 페이지가 어느 팀의
+    # 일이라고 적은 낱말로 팀을 가린다. 이것만으로는 규칙을 만들 수 없다(작성 부서나 제목 첫머리가 함께 있어야 한다).
+    title_words: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.writer is None and self.title_prefix is None:
@@ -259,26 +283,32 @@ class OfficeRule:
             and (self.board is None or notice.board == self.board)
             and (self.category is None or notice.category == self.category)
             and (self.title_prefix is None or notice.title.startswith(self.title_prefix))
+            and (not self.title_words or any(word in notice.title for word in self.title_words))
         )
 
 
 # 위에서부터 보고 처음 맞는 규칙을 쓴다. 제목 첫머리로 부서를 밝힌 공지가 먼저다.
 #
-# 넣지 않은 부서와 그 까닭(2026-12-08):
-# - 학생과: 아래 팀이 본관(학생지원팀)과 학생회관(학생복지팀·학생상담센터)에 나뉘어 있다. 그래서
-#   학사안내 게시판의 "장학" 분류(공식 표가 장학업무를 학생지원팀 일로 적는다)와, 제목이
-#   "[학생상담센터]"로 시작하는 공지만 붙인다. 그 밖의 학생과 공지는 붙이지 않는다.
-# - 교무과: 공식 표에 자리가 적힌 팀은 학사관리팀뿐이다. 학사안내 게시판의 교무과 공지(수업·학적·
-#   성적·졸업)는 공식 표가 학사관리팀 일로 적은 것이라 그 팀의 자리에 붙인다. 다른 게시판의
-#   교무과 공지는 붙이지 않는다.
-# - 총무과, 취업지원본부, AX교수학습센터, AX정보화본부, 대학원학사지원실, 사회봉사센터, RC교육과 등:
-#   지금 부서 이름으로 자리를 적은 공식 페이지를 찾지 못했다. 옛 이름의 자리로 짐작하지 않는다.
+# 팀이 두 건물에 나뉜 과:
+# - 학생과: 학생지원팀은 본관 101호, 학생복지팀은 학생회관 101호다. 학생처 소개가 학생복지팀 일로 적은 낱말
+#   (학생식당, 보험, 의료지원실, 생활협동조합 등)이 제목에 있으면 학생회관에, 나머지는 학생처가 첫 줄에 적은
+#   본관 101호에 붙인다.
+# - 총무과: 예비군연대만 디지털관 222호이고 나머지는 본관 502호다.
+#
+# 넣지 않은 부서와 그 까닭(2026-12-27):
+# - 취업지원본부, 기술창업팀, 앵커사업단: 교내 전화번호, 부서 소개, 공지 본문, 학생역량관리시스템에서 자리를
+#   찾지 못했다. 이름의 뜻으로 건물을 짐작하지 않는다.
 # - 평생교육원: 신평동 캠퍼스에 있어 이 지도(양호동 캠퍼스)에 없다.
 OFFICE_RULES: tuple[OfficeRule, ...] = (
     OfficeRule(
         building="학생회관",
         office=NoticeOffice(label="학생상담센터", room="학생회관 202호", sources=[STUDENT_AFFAIRS]),
         title_prefix="[학생상담센터]",
+    ),
+    OfficeRule(
+        building="학생회관",
+        office=NoticeOffice(label="장애학생지원센터", room="학생회관 202-8호", sources=[STUDENT_AFFAIRS]),
+        writer="장애학생지원센터",
     ),
     OfficeRule(
         building="본관",
@@ -288,10 +318,60 @@ OFFICE_RULES: tuple[OfficeRule, ...] = (
     ),
     OfficeRule(
         building="본관",
+        office=NoticeOffice(label="교무처 교무과", room="본관 303호", sources=[ACADEMIC_AFFAIRS, ORG_CHART]),
+        writer="교무과",
+    ),
+    OfficeRule(
+        building="본관",
         office=NoticeOffice(label="학생처 학생지원팀", room="본관 101호", sources=[ACADEMIC_CONTACTS, ORG_CHART]),
         writer="학생과",
         board="academic",
         category="장학",
+    ),
+    # 게시판에 "[학생성공과]"라고 적힌 장학 공지. 장학업무의 자리는 공식 표가 학생지원팀(본관 101호)으로 적는다.
+    OfficeRule(
+        building="본관",
+        office=NoticeOffice(label="학생처 학생지원팀", room="본관 101호", sources=[ACADEMIC_CONTACTS, ORG_CHART]),
+        writer="[학생성공과]",
+        board="academic",
+        category="장학",
+    ),
+    OfficeRule(
+        building="학생회관",
+        office=NoticeOffice(label="학생처 학생복지팀", room="학생회관 101호", sources=[STUDENT_AFFAIRS]),
+        writer="학생과",
+        title_words=("학생식당", "보험", "의료지원", "후생복지", "생활협동조합", "생협"),
+    ),
+    OfficeRule(
+        building="본관",
+        office=NoticeOffice(label="학생처 학생과", room="본관 101호", sources=[STUDENT_AFFAIRS, ORG_CHART]),
+        writer="학생과",
+    ),
+    OfficeRule(
+        building="본관",
+        office=NoticeOffice(label="사회봉사센터", room="본관 101호", sources=[VOLUNTEER_NOTICE]),
+        writer="사회봉사센터",
+    ),
+    OfficeRule(
+        building="디지털관",
+        office=NoticeOffice(label="사무국 총무과 예비군연대", room="디지털관 222호", sources=[ADMINISTRATION]),
+        writer="총무과",
+        title_words=("예비군",),
+    ),
+    OfficeRule(
+        building="본관",
+        office=NoticeOffice(label="사무국 총무과", room="본관 502호", sources=[ADMINISTRATION]),
+        writer="총무과",
+    ),
+    OfficeRule(
+        building="본관",
+        office=NoticeOffice(label="기획협력처 기획협력과", room="본관 601호", sources=[PLANNING_OFFICE]),
+        writer="기획협력과",
+    ),
+    OfficeRule(
+        building="본관",
+        office=NoticeOffice(label="대학원학사지원실", room="본관 201호", sources=[GRADUATE_OFFICE]),
+        writer="대학원학사지원실",
     ),
     OfficeRule(
         building="본관",
@@ -309,12 +389,40 @@ OFFICE_RULES: tuple[OfficeRule, ...] = (
                             sources=[INTERNATIONAL_SITE, OFFICIAL_CAMPUS_MAP]),
         writer="국제교류교육원",
     ),
-    # 지도 자료(OpenStreetMap)는 이 건물을 "관리동"이라고 적고, 학교 캠퍼스 맵은 "생활관(관리동)"이라고
-    # 적는다. 캠퍼스 맵의 좌표가 지도 자료의 "관리동" 윤곽에서 5 m 떨어져 있다.
+    # OpenStreetMap은 이 건물을 "관리동"이라고 적고, 학교 캠퍼스 맵은 "생활관(관리동)"이라고 적는다. 캠퍼스 맵의
+    # 좌표가 그 윤곽에서 5 m 떨어져 있다. 지도에는 "생활관"으로 적는다(campus_map.py의 설명).
     OfficeRule(
-        building="관리동",
+        building="생활관",
         office=NoticeOffice(label="생활관 행정실", room="생활관(관리동)", sources=[OFFICIAL_CAMPUS_MAP, ORG_CHART]),
         writer="생활관",
+    ),
+    OfficeRule(
+        building="학생회관",
+        office=NoticeOffice(label="소비자생활협동조합", room="학생회관 102호", sources=[CO_OP]),
+        writer="(사)국립금오공과대학교소비자생활협동조합",
+    ),
+    # 자리가 두 곳(공동실험실습관 201호, 벤처창업관 318호)이다. 학교 캠퍼스 맵이 이 센터의 전화번호를 벤처창업관의
+    # 교수학습개발센터에 적고 있어 그쪽에 붙인다.
+    OfficeRule(
+        building="벤처창업관",
+        office=NoticeOffice(label="AX교수학습센터", room="벤처창업관 318호",
+                            sources=[EDUCATION_INNOVATION, OFFICIAL_CAMPUS_MAP]),
+        writer="AX교수학습센터",
+    ),
+    OfficeRule(
+        building="공동실험실습관",
+        office=NoticeOffice(label="공학교육혁신센터", room="공동실험실습관 313호", sources=[EDUCATION_INNOVATION]),
+        writer="공학교육혁신센터",
+    ),
+    OfficeRule(
+        building="공동실험실습관",
+        office=NoticeOffice(label="교육혁신과", room="공동실험실습관 201호", sources=[EDUCATION_INNOVATION]),
+        writer="교육혁신과",
+    ),
+    OfficeRule(
+        building="도서관",
+        office=NoticeOffice(label="AX정보화본부", room="도서관 4층", sources=[CAMPUS_PHONES, ACADEMIC_CONTACTS]),
+        writer="AX정보화본부",
     ),
 )
 
@@ -364,7 +472,21 @@ NOTICE_WORDS = Phrasebook({
     # 부서
     "학생상담센터": ("Student Counseling Center", "学生咨询中心"),
     "교무처 학사관리팀": ("Office of Academic Affairs · Academic Management Team", "教务处 学务管理组"),
+    "교무처 교무과": ("Office of Academic Affairs · Academic Affairs Division", "教务处 教务科"),
     "학생처 학생지원팀": ("Office of Student Affairs · Student Support Team", "学生处 学生支援组"),
+    "학생처 학생복지팀": ("Office of Student Affairs · Student Welfare Team", "学生处 学生福利组"),
+    "학생처 학생과": ("Office of Student Affairs · Student Affairs Division", "学生处 学生科"),
+    "장애학생지원센터": ("Support Center for Students with Disabilities", "残障学生支援中心"),
+    "사회봉사센터": ("Community Service Center", "社会服务中心"),
+    "사무국 총무과": ("Administration Bureau · General Affairs Division", "事务局 总务科"),
+    "사무국 총무과 예비군연대": ("Administration Bureau · Reserve Forces Regiment", "事务局 总务科 预备军联队"),
+    "기획협력처 기획협력과": ("Office of Planning and Cooperation · Planning and Cooperation Division", "企划合作处 企划合作科"),
+    "대학원학사지원실": ("Graduate School Academic Support Office", "研究生院学务支援室"),
+    "소비자생활협동조합": ("Consumer Co-op", "消费者生活协同组合"),
+    "AX교수학습센터": ("AX Center for Teaching and Learning", "AX 教学学习中心"),
+    "공학교육혁신센터": ("Innovation Center for Engineering Education", "工程教育创新中心"),
+    "교육혁신과": ("Educational Innovation Division", "教育创新科"),
+    "AX정보화본부": ("AX Information Services Center", "AX 信息化本部"),
     "사무국 시설안전과": ("Administration Bureau · Facilities and Safety Division", "事务局 设施安全科"),
     "입학처": ("Office of Admissions", "招生处"),
     "국제교류교육원": ("Institute of International Exchange and Education", "国际交流教育院"),
@@ -372,7 +494,15 @@ NOTICE_WORDS = Phrasebook({
     # 출처
     ACADEMIC_CONTACTS.title: ("Academic affairs contacts", "学务相关部门电话"),
     ORG_CHART.title: ("Organization chart", "组织机构图"),
+    ACADEMIC_AFFAIRS.title: ("About the Office of Academic Affairs", "教务处介绍"),
     STUDENT_AFFAIRS.title: ("About the Office of Student Affairs", "学生处介绍"),
+    PLANNING_OFFICE.title: ("About the Office of Planning and Cooperation", "企划合作处介绍"),
+    ADMINISTRATION.title: ("About the Administration Bureau", "事务局介绍"),
+    EDUCATION_INNOVATION.title: ("About the Future Education Innovation Headquarters", "未来教育创新本部介绍"),
+    GRADUATE_OFFICE.title: ("Graduate School Academic Support Office", "研究生院学务支援室介绍"),
+    VOLUNTEER_NOTICE.title: ("Community Service Center notice", "社会服务中心公告"),
+    CO_OP.title: ("Consumer Co-op", "生活协同组合介绍"),
+    CAMPUS_PHONES.title: ("Campus phone numbers", "校内电话"),
     ADMISSIONS_SITE.title: ("Admissions website", "招生网站"),
     INTERNATIONAL_SITE.title: ("Institute of International Exchange and Education website", "国际交流教育院网站"),
     OFFICIAL_CAMPUS_MAP.title: ("Campus map", "校园地图"),

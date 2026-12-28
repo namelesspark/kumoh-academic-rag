@@ -103,7 +103,7 @@ function text(node) {
 
 function loadChat(fetch) {
   const elements = new Map();
-  // 첫 화면의 졸업 체크 카드로 잠금을 확인한다. 카드는 누르면 패널 없이 바로 졸업 체크를 부른다.
+  // 첫 화면의 졸업 요건 진단 카드로 잠금을 확인한다. 카드는 누르면 패널 없이 바로 졸업 요건 진단을 부른다.
   const graduation = new FakeElement("button");
   graduation.dataset = { feature: "graduation" };
   runInNewContext(script, {
@@ -277,7 +277,7 @@ test("화면에 현수막 전용 칸이 없고, 입력창에 사진 첨부·첨�
   ]) {
     assert.equal(html.split(`id="${id}"`).length, 2, id);
   }
-  // 예전 안내 상자와 그 안의 졸업 체크 버튼은 없앴다(#61).
+  // 예전 안내 상자와 그 안의 졸업 요건 진단 버튼은 없앴다(#61).
   assert.equal(html.includes("graduation-check"), false);
 
   // 사진만 보낼 수 있어야 하므로 질문 칸은 필수 입력이 아니다.
@@ -459,7 +459,7 @@ test("결과를 기다리는 동안 다시 제출해도 요청은 한 번이고,
   assert.equal(page.send.disabled, true);
   submit(page);
   submit(page);
-  // 졸업 체크 카드는 대화별 잠금에 묶이지 않아 눌린다. 로그인하지 않은 화면이라 로그인 안내만 하고 요청은 만들지 않는다.
+  // 졸업 요건 진단 카드는 대화별 잠금에 묶이지 않아 눌린다. 로그인하지 않은 화면이라 로그인 안내만 하고 요청은 만들지 않는다.
   page.graduation.listeners.get("click")({});
   page.reset.listeners.get("click")({});
   await setImmediate();

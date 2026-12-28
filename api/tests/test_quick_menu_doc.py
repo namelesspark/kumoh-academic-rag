@@ -164,7 +164,7 @@ class QuickMenuDocTest(unittest.TestCase):
 
     def test_script_has_four_items_in_two_groups(self):
         # 2026-12-22에 손글씨 항목을 뺐다. 첨부 묶음은 사진 첨부 하나이고, 구분선 뒤에 학사 기능 셋이 온다.
-        self.assertEqual(menu_names(self.script), ["사진 첨부", "구분선", "졸업 체크", "비교과 추천", "학사 일정"])
+        self.assertEqual(menu_names(self.script), ["사진 첨부", "구분선", "졸업 요건 진단", "비교과 추천", "학사 일정"])
         self.assertNotIn("handwriting", self.script)
         self.assertNotIn("손글씨", self.script)
         self.assertEqual(constants(self.script), {"edge": 8, "gap": 8, "waitMs": 1500})
@@ -181,11 +181,11 @@ class QuickMenuDocTest(unittest.TestCase):
                 self.assertTrue(problems(self.doc, self.script.replace(old, new)))
 
     def test_changed_order_fails(self):
-        swapped = self.doc.replace("사진 첨부, 구분선, 졸업 체크, 비교과 추천", "사진 첨부, 구분선, 비교과 추천, 졸업 체크", 1)
+        swapped = self.doc.replace("사진 첨부, 구분선, 졸업 요건 진단, 비교과 추천", "사진 첨부, 구분선, 비교과 추천, 졸업 요건 진단", 1)
         self.assertNotEqual(swapped, self.doc)
         self.assertTrue(problems(swapped, self.script))
         # 없앤 손글씨 항목을 순서 줄에 되살려도 실패한다.
-        revived = self.doc.replace("사진 첨부, 구분선, 졸업 체크", "사진 첨부, 손글씨 입력, 구분선, 졸업 체크", 1)
+        revived = self.doc.replace("사진 첨부, 구분선, 졸업 요건 진단", "사진 첨부, 손글씨 입력, 구분선, 졸업 요건 진단", 1)
         self.assertNotEqual(revived, self.doc)
         self.assertTrue(problems(revived, self.script))
 

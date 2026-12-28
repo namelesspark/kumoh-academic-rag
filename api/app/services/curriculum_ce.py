@@ -22,19 +22,20 @@ APPLIES_TO = "컴퓨터공학전공 2025학년도 이후 입학자 기준"
 
 
 def applies_to(lang: Lang = "ko") -> str:
-    """적용 기준 이름. 영어·중국어는 팀이 옮긴 글이다."""
+    """적용 기준 이름. 영어·중국어·힌디어는 팀이 옮긴 글이다."""
     return pick(
         lang, APPLIES_TO, "Rules for Computer Engineering students admitted in 2025 or later",
-        "计算机工程专业 2025学年及以后入学者标准",
+        "计算机工程专业 2025学年及以后入学者标准", "कंप्यूटर इंजीनियरिंग के नियम (2025 या उसके बाद प्रवेश)",
     )
 
 
 def basis(pages: str, lang: Lang = "ko") -> GraduationBasis:
-    """적용 근거 한 줄. 쪽 번호는 책자에 찍힌 번호다. 책자 제목의 영어·중국어는 팀이 옮긴 글이다."""
+    """적용 근거 한 줄. 쪽 번호는 책자에 찍힌 번호다. 책자 제목의 영어·중국어·힌디어는 팀이 옮긴 글이다."""
     title = pick(
         lang, f"{SOURCE_TITLE} {pages}쪽",
         f"2026 Curriculum Operating Standards and Course Tables · Computer Engineering, p. {pages}",
         f"2026学年课程运营标准及编排表 · 计算机工程专业 第{pages}页",
+        f"2026 पाठ्यक्रम संचालन मानक और कोर्स तालिका · कंप्यूटर इंजीनियरिंग, पृ. {pages}",
     )
     return GraduationBasis(
         applied_rule=applies_to(lang), source_title=title,
@@ -91,7 +92,7 @@ GENERAL_FOUNDATION: tuple[Course, ...] = (
 
 COURSES: dict[str, Course] = {course.code: course for course in (*MAJOR_COURSES, *GENERAL_BASIC, *GENERAL_FOUNDATION)}
 
-# 과목 이름의 영어·중국어(#116 화면 언어 설정). 과목 코드·학점·학기는 위 표 그대로이고 이름만 옮긴다.
+# 과목 이름의 영어·중국어(#116 화면 언어 설정). 힌디어 화면은 영어 이름을 쓴다. 과목 코드·학점·학기는 위 표 그대로이고 이름만 옮긴다.
 # 전공 과목(GA)의 영어는 같은 책자의 전공 교과목 해설(418~431쪽)이 과목 이름 옆 괄호에 적은 영어 이름 그대로다
 # (예: "GA3006 자료구조 (Data Structure) 3-3-0-0", 2026-12-22에 옮겼다). 교양 필수(LA)는 책자에 영어 이름이 없어
 # 팀이 옮겼다. 중국어 이름은 모두 팀이 옮긴 것이다. 표마다 (한국어, 영어, 중국어) 순서이고, 한국어는 위 표와 같아야 한다
@@ -215,18 +216,17 @@ TRACKS: dict[str, Track] = {
     )
 }
 
-# 심화전공 이름의 영어·중국어. 팀이 옮긴 글이다.
-TRACK_NAMES: dict[str, tuple[str, str]] = {
-    "system_software": ("Advanced major: System Software", "系统软件深化专业"),
-    "application_software": ("Advanced major: Application Software", "应用软件深化专业"),
+# 심화전공 이름의 영어·중국어·힌디어. 팀이 옮긴 글이다.
+TRACK_NAMES: dict[str, tuple[str, str, str]] = {
+    "system_software": ("Advanced major: System Software", "系统软件深化专业", "उन्नत मेजर: System Software"),
+    "application_software": ("Advanced major: Application Software", "应用软件深化专业", "उन्नत मेजर: Application Software"),
 }
 
 
 def track_label(track: Track, lang: Lang = "ko") -> str:
-    if lang == "ko" or track.id not in TRACK_NAMES:
+    if track.id not in TRACK_NAMES:
         return track.label
-    en, zh = TRACK_NAMES[track.id]
-    return en if lang == "en" else zh
+    return pick(lang, track.label, *TRACK_NAMES[track.id])
 
 
 # 선수과목표(417쪽). 앞의 과목을 들으려면 뒤의 과목을 먼저 이수해야 한다.

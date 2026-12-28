@@ -74,12 +74,13 @@ def joined_answer(events) -> str:
 
 class StreamRouteTests(unittest.TestCase):
     def test_foreign_question_conversion_on_json_and_stream(self):
-        # 첫 호출은 검색어, 둘째 호출은 조 번호를 밝힌 답이다. 조 번호가 없는 영어·중국어 답은 보류되어 근거가 빈다.
+        # 첫 호출은 검색어, 둘째 호출은 조 번호를 밝힌 답이다. 조 번호가 없는 외국어 답은 보류되어 근거가 빈다.
         answers = {
             "en": "According to Article 1 (제1조), the fictional comet telescope is lent on full-moon days.",
             "zh": "根据第1条（제1조），虚构的彗星望远镜在满月日出借。",
+            "hi": "अनुच्छेद 1 (제1조) के अनुसार, काल्पनिक दूरबीन पूर्णिमा के दिन दी जाती है।",
         }
-        for lang in ("en", "zh"):
+        for lang in ("en", "zh", "hi"):
             for path in (CHAT, STREAM):
                 transport = CallsTransport(sse(delta(content=QUESTION)), sse(delta(content=answers[lang])))
                 application = regulation_app(transport)
@@ -104,12 +105,14 @@ class StreamRouteTests(unittest.TestCase):
 
     def test_foreign_answer_without_an_article_number_is_held_on_json_and_stream(self):
         # 실제 모델이 무관한 조문을 받고 쓴 글. 보류 문구가 아니어도 조 번호가 없으면 그 언어의 보류 안내로 끝낸다.
-        replies = {"en": "I could not find the basis in the regulation document.", "zh": "规定文档에서 근거를 찾지 못했어요."}
+        replies = {"en": "I could not find the basis in the regulation document.", "zh": "规定文档에서 근거를 찾지 못했어요.",
+                   "hi": "नियमों के दस्तावेज़ में इसका आधार नहीं मिला।"}
         fixed = {
             "en": "This information could not be found in the available regulations. Please contact the responsible office.",
             "zh": "现有规章文件中未找到相关内容。请咨询负责部门。",
+            "hi": "यह जानकारी उपलब्ध नियमों में नहीं मिली। कृपया संबंधित कार्यालय से पूछें।",
         }
-        for lang in ("en", "zh"):
+        for lang in ("en", "zh", "hi"):
             for markdown in (False, True):
                 request = {"message": "fictional comet telescope", "lang": lang}
                 if markdown:
@@ -130,7 +133,7 @@ class StreamRouteTests(unittest.TestCase):
     def test_none_conversion_keeps_session_and_skips_retriever_on_json_and_stream(self):
         # 이슈 #119 검토 지적: 외국어 인사(NONE)에서 요청의 대화 번호가 새로 바뀌었다.
         session = "00000000-0000-4000-8000-000000000119"
-        for lang, given in (("en", session), ("zh", session), ("en", None)):
+        for lang, given in (("en", session), ("zh", session), ("hi", session), ("en", None)):
             for path in (CHAT, STREAM):
                 with self.subTest(lang=lang, path=path, given=given):
                     transport = CallsTransport(sse(delta(content="NONE")), sse(delta(content="Hello!")))
@@ -192,7 +195,7 @@ class StreamRouteTests(unittest.TestCase):
                 self.assertEqual(len(transport.calls), 1)
 
     def test_ai_off_foreign_hint_is_only_for_foreign_language_requests(self):
-        for lang in ("en", "zh"):
+        for lang in ("en", "zh", "hi"):
             application = regulation_app()
             request = {"message": "fictional comet telescope", "lang": lang}
             body = json.loads(stream_app(application, CHAT, json_body=request).text())

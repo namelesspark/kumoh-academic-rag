@@ -9,7 +9,7 @@ test_handwriting_undo_doc.py)는 볼 문장이 없어져 이 검사로 바꿨다
   문서 어디에도 없다.
 - 장이 적은 가이드 문장은 chat.js 가이드 첫 단계(질문 입력) 설명의 마지막 문장과 같고, 영어·중국어 사전에 그 설명이 있다.
 - 장이 적은 질문 칸 태그는 index.html의 태그와 같다.
-- 장이 적은 touch-action 자리는 CSS 세 파일에서 touch-action을 선언한 선택자 전부와 같다.
+- 장이 적은 touch-action 자리는 CSS 네 파일에서 touch-action을 선언한 선택자 전부와 같다.
 - API_SPEC.md의 손글씨 주소 절은 남아 있고, 웹 화면이 그 주소를 부르지 않는다고 적는다.
 
 표준 라이브러리만 쓰고 파일을 글자로만 읽는다. 절 경계는 줄 맨 앞 `#`·`##` 제목이다.
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 UI_NOTES = ROOT / "web" / "docs" / "UI_NOTES.md"
 API_SPEC = ROOT / "api" / "docs" / "API_SPEC.md"
 CHAT_WEB = ROOT / "api" / "app" / "chat_web"
-CSS_FILES = ("chat.css", "quick-actions.css", "campus-map.css")
+CSS_FILES = ("chat.css", "quick-actions.css", "campus-map.css", "student.css")
 
 HEADING = "## 펜으로 입력 (2026-12-22)"
 OLD_HEADING = "## 손글씨 입력 필기 패드 (#134)"

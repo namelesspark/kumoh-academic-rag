@@ -4,7 +4,8 @@
 // 그래서 근거 상자(chat.js의 citationCard)와 따로 그리고, 본문은 학교 사이트에서 읽게 한다.
 // - RelatedNotices.find(질문, 정지 신호): POST /api/v1/notices/related. 실패하거나 늦으면 빈 목록이다.
 // - RelatedNotices.clean(목록): 학교 공지 주소이고 모양이 맞는 항목만 셋까지 남긴다. 받을 때와 저장한 대화를 읽을 때 쓴다.
-// - RelatedNotices.block(목록, document, { say, lang }): 공지 칸 요소를 만든다. say는 화면 언어로 옮기는 함수다.
+// - RelatedNotices.block(목록, document, { say, lang, title }): 공지 칸 요소를 만든다. say는 화면 언어로 옮기는 함수다.
+//   title은 칸의 제목이고 null이면 제목 없이 그린다(비교과 갈래처럼 바깥에 이미 제목이 있을 때).
 // chat.js는 이 묶음이 있을 때만 공지를 찾는다. 이 파일을 받지 못하면 지금까지처럼 답만 보인다.
 (function (root) {
   "use strict";
@@ -67,7 +68,7 @@
     }
   }
 
-  function block(notices, doc, { say = source => source, lang = "ko" } = {}) {
+  function block(notices, doc, { say = source => source, lang = "ko", title = "관련 공지" } = {}) {
     const make = (tag, className, content) => {
       const node = doc.createElement(tag);
       if (className) node.className = className;
@@ -100,7 +101,8 @@
       item.append(link, facts);
       list.append(item);
     }
-    section.append(make("h3", null, say("관련 공지")), list);
+    if (title) section.append(make("h3", null, say(title)));
+    section.append(list);
     return section;
   }
 
