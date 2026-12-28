@@ -155,9 +155,13 @@ FOREIGN_REFUSALS = {
 _FULL_STOPS = ".。।"
 # 힌디어로 답하던 모델은 보류 문구를 제 말로 고쳐 적었다(2026-12-28 실제 모델). 첫 문장이 「…에 관한 정보는 없습니다」라는
 # 뜻이면 보류로 본다.
-_HINDI_NOTHING_FOUND = re.compile("जानकारी (?:उपलब्ध )?(?:नियमों में )?(?:उपलब्ध )?नहीं (?:है|मिली|मिलती|दी गई)")
+_HINDI_NOTHING_FOUND = re.compile(
+    r"जानकारी (?:उपलब्ध )?(?:(?:शैक्षणिक )?(?:नियमों|नियमावली)(?: ?\([^()]*\))? में )?(?:उपलब्ध )?नहीं (?:है|मिली|मिलती|दी गई)"
+)
 # 「…은 이 규정에 정해져 있지 않습니다」. 다른 말이 더 있으면 조문으로 답한 글일 수 있어, 이 한 문장뿐일 때만 보류로 본다.
-_HINDI_NOT_IN_RULES = re.compile("(?:नियमावली|नियमों) में (?:निर्धारित|उल्लिखित) नहीं है")
+_HINDI_NOT_IN_RULES = re.compile(
+    r"(?:नियमावली|नियमों)(?: ?\([^()]*\))? में (?:(?:निर्धारित|उल्लिखित|उपलब्ध|निर्दिष्ट) नहीं (?:है|हैं)|नहीं (?:मिली|मिला|मिले))"
+)
 # 일반 답의 사용자 글 맨 끝 줄. 실제 모델이 마침표 없이 문장을 잇는 문제를 줄인다.
 ANSWER_FORMAT = (
     "답 형식: 「제N조에 따르면 …입니다.」처럼 마침표로 끝나는 완결된 문장 한두 개. "
@@ -598,6 +602,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     """시스템 지시, 그리고 조문과 질문을 나눈 사용자 글 하나. 이전 대화와 학적 정보는 넣지 않는다.
 
     `markdown`은 일반 답의 지침과 답 형식 줄만 바꾼다. 안내 모드는 늘 서식 없는 한두 문장이다.
+    `result`에 검색어(`search_words`)가 있으면 힌디어 답에는 그것을 질문 아래에 적고, 조문이 그 주제가 아니면 보류하라고 한 줄 더 적는다.
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
     """
@@ -618,9 +623,17 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     )
     if lang in LANGUAGE_NAMES:
         articles = _percent_fractions(articles)
+    question, topic = _clean(message), ""
+    if lang == "hi" and "search_words" in result:
+        # 질문만 보내면 모델이 규정에 없는 「기숙사 신청은 언제」를 검색에 걸린 수강신청 조문으로 답하곤 했다(2026-12-28 실제 모델,
+        # 40번 가운데 8번). 무엇을 물었는지 조문과 같은 한국어로 함께 적으면 다른 주제임을 알아본다(같은 질문 40번 가운데 0번).
+        # 검색어만 적으면 「기숙사비」 같은 질문에 등록금 조문을 붙이는 답이 새로 생겨, 다른 주제면 보류하라는 줄도 적는다.
+        words = _clean(result["search_words"])
+        question += f"\n(한국어 검색어: {words})"
+        topic = f"조문이 「{words}」에 관한 것이 아니면 규칙 4의 보류 문장만 쓴다.\n\n"
     user = (
-        f"<조문>\n{articles}\n</조문>\n\n<질문>\n{_clean(message)}\n</질문>\n\n"
-        f"{answer_format(lang, markdown=markdown)}"
+        f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n"
+        f"{topic}{answer_format(lang, markdown=markdown)}"
     )
     system = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
@@ -1287,6 +1300,8 @@ class AiChat:
                     pass
             # 검색어가 없으면 검색 생략 표지를 넘긴다. 요청을 아는 쪽(build_result)이 대화 번호를 담는다.
             result = search(SKIP_SEARCH if query is None else query)
+            if query is not None and query != message:
+                result = {**result, "search_words": query}  # 힌디어 답에만 쓴다(build_messages). 화면에는 보내지 않는다.
             if understood is not None:
                 result = {**result, "understood_question": understood}
             async with aclosing(self.events(
