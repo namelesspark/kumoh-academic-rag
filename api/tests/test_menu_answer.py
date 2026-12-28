@@ -114,6 +114,12 @@ ASKED = (
     ("明天放假了，食堂有什么吃的？", (), day(1), None, False),
     ("kal class nahi hai, canteen me kya hai?", (), day(1), None, False),
     ("मैं नया स्टूडेंट हूँ, कैंपस में कैंटीन कहाँ-कहाँ हैं?", (), (), None, True),
+    ("내일 점심은 못 먹는데 저녁은 뭐 나와?", (), day(1), "dinner", False),
+    ("기숙사에서 나가기 싫은데 저녁 뭐 나와?", DORM, (), "dinner", False),
+    ("월요일부터 금요일까지 학교 가는데 학식 뭐 나와?", UNION, (Day("weekday", 0), Day("weekday", 4, until=True)), None, False),
+    ("one week left until finals, what's for dinner?", (), (), "dinner", False),
+    ("i moved in on thursday, what's for breakfast at the dorm?", DORM, (), "breakfast", False),
+    ("i saw that classes start on january 4, is the cafeteria open?", (), (Day("date", 4, month=1),), None, True),
     # 모르는 말이 섞여도 어느 날 어느 식당의 음식인지가 뚜렷한 글
     ("오늘 학식 어마어마하게 뭐 나와?", UNION, day(0), None, False),
     ("오름관 1동 식당 어디 붙어있는 거야", (OREUM_1,), (), None, True),
@@ -136,12 +142,15 @@ ASKED = (
     ("시험 끝났는데 점심 몇 시까지야?", (), (), "lunch", True),
     ("기숙사 조식 몇 시에 열어?", DORM, (), "breakfast", True),
     ("푸름관 저녁 몇 시에 열어?", (PUREUM,), (), "dinner", True),
+    ("학식 월수금은 뭐 나와?", UNION, (Day("weekday", 0), Day("weekday", 2), Day("weekday", 4)), None, False),
     # 흔한 말끝
     ("이번 주 식단 올라왔어?", (), (Day("week", week=0),), None, False),
     ("오늘 학식 안내해줘", UNION, day(0), None, False),
     ("일일 식단표 보여줘", (), (), None, False),
     ("학생식당 오픈 시간", UNION, (), None, True),
     ("where can i find the snack bar", (SNACK,), (), None, True),
+    ("학식 어디로 가면 돼?", UNION, (), None, True),
+    ("is there any place open for lunch on sunday?", (), (Day("weekday", 6),), "lunch", True),
     ("what did the cafeteria serve last night", (), day(-1), "dinner", False),
     ("क्या आप आज का मेन्यू बता सकते हैं?", (), day(0), None, False),
     ("आज कैंटीन में क्या खा सकते हैं?", (), day(0), None, False),
@@ -184,6 +193,9 @@ FOLLOWED = (
     (["오늘 학식 뭐야"], "오늘은 됐고 내일은?", UNION, day(1), None, False),
     (["다음 주 월요일 학식 메뉴"], "그다음 날은?", UNION, (Day("weekday", 0, week=1, later=1),), None, False),
     (["내일 저녁 학식 뭐야"], "기숙사는?", DORM, day(1), "dinner", False),
+    # 기숙사 식당을 물은 뒤의 「학교 식당」은 여섯 곳 모두이다. 그냥 「식당」은 앞에서 물은 식당이다.
+    (["오늘 기숙사 저녁 메뉴"], "학교 식당은?", (), day(0), "dinner", False),
+    (["오늘 기숙사 저녁 메뉴"], "식당은 어디야?", DORM, day(0), "dinner", True),
     # 날까지 말한 온전한 질문은 앞의 끼니를 물려받지 않고, 자리만 물으면 날도 물려받지 않는다.
     (["오늘 아침 메뉴 뭐야"], "오늘 학식 뭐야?", UNION, day(0), None, False),
     (["토요일 저녁 학식 뭐야"], "학생식당 어디야?", UNION, (), None, True),
@@ -207,6 +219,18 @@ FOLLOWED = (
     # 표에 없는 말을 내뱉었어도 날·끼니·식당을 말했으면 이어진다.
     (["오늘 학식 뭐야"], "돌았다 내일은?", UNION, day(1), None, False),
     (["dorm menu today"], "zoinks, and dinner?", DORM, day(0), "dinner", False),
+    (["오늘 학식 뭐야"], "고기가 없네 내일은?", UNION, day(1), None, False),
+    (["student cafeteria menu today"], "the cafeteria is closed, what about tomorrow?", UNION, day(1), None, False),
+    # 가는 길에 물은 것. 병원에 가는 길이면 병원을 물은 것이다(TURNED_AWAY).
+    (["오늘 학식 뭐야"], "지금 가는데 몇 시까지 해?", UNION, day(0), None, True),
+    (["오늘 학식 뭐야"], "10분 뒤 도착인데 몇 시까지 해?", UNION, day(0), None, True),
+    (["what's for lunch today"], "on my way, how late are they open?", (), day(0), "lunch", True),
+    # 다른 일의 시간을 물은 뒤라도 「내일 점심」처럼 이름만 말했으면 그 식단을 찾은 것이다. 「내일 점심은?」은 아니다(TURNED_AWAY).
+    (["도서관 몇 시까지 해?"], "내일 점심", (), day(1), "lunch", False),
+    (["图书馆几点关门"], "明天午饭", (), day(1), "lunch", False),
+    # 방금 본 식단을 되물었다. 지난 금요일이 아니라 이번 주의 금요일이다.
+    (["이번 주 학식 메뉴 알려줘"], "금요일은 뭐였지?", UNION, (Day("weekday", 4, week=0),), None, False),
+    (["student cafeteria menu this week"], "what was friday again?", UNION, (Day("weekday", 4, week=0),), None, False),
 )
 # 앞 질문이 식단이어도 다른 이야기로 넘어간 글.
 TURNED_AWAY = (
@@ -221,6 +245,13 @@ TURNED_AWAY = (
     # 앞 답을 보고 한 말뿐이거나, 다른 일을 말하고 그 일을 물었다.
     (["오늘 학식 뭐야"], "어제랑 똑같네"), (["오늘 학식 뭐야"], "내일 시험인데 몇 시에 시작해?"), (["오늘 학식 뭐야"], "과제 망했다 내일은?"),
     (["what's for lunch today"], "i have to pay tuition, where is it?"), (["今天食堂吃什么"], "我要交学费，去哪里？"),
+    (["오늘 학식 뭐야"], "병원 가는데 몇 시까지 해?"), (["오늘 학식 뭐야"], "수업 취소됐는데 언제 다시 해?"), (["오늘 학식 뭐야"], "점심 맛있게 먹어"),
+    # 다른 곳이 닫았거나 다른 일이 생겼다는 말은 앞 답에 대한 말이 아니다.
+    (["오늘 학식 뭐야"], "약국 닫았네 토요일은?"), (["오늘 학식 뭐야"], "보강 잡혔어 토요일 몇 시야?"), (["오늘 학식 뭐야"], "눈 온다 내일은?"),
+    (["what's for lunch today"], "the bank is closed, what about monday?"), (["今天食堂吃什么"], "银行关门了，明天几点开？"),
+    # 다른 일이 언제인지를 물은 뒤의 끼니와 날은 그 일의 때이다.
+    (["증명서 발급 언제 돼?"], "점심은?"), (["도서관 몇 시까지 해?"], "내일 점심은?"), (["도서관 몇 시까지 해?"], "일요일 저녁은?"), (["헬스장 몇 시까지 해?"], "아침엔 몇 시부터 해?"),
+    (["상담 예약하고 싶어"], "내일 점심은 돼?"), (["when is the bank open?"], "saturday lunch?"),
 )
 
 
@@ -240,6 +271,16 @@ class ReadQuestionTest(unittest.TestCase):
             with self.subTest(previous=previous, message=message):
                 self.assertEqual(read_menu_question(message, previous), MenuQuestion(places, days, asked_meal, info))
 
+    def test_a_full_question_means_the_same_after_another(self):
+        """말한 날·식당·끼니는 앞에서 무엇을 물었든 그대로다. 말하지 않은 것만 앞 질문의 것을 쓴다."""
+        for message, places, days, asked_meal, _ in ASKED:
+            for previous in ("오늘 분식당 점심 뭐야", "dorm menu tomorrow"):
+                with self.subTest(previous=previous, message=message):
+                    asked = read_menu_question(message, [previous])
+                    self.assertEqual(
+                        (places and asked.places, days and asked.days, asked_meal and asked.meal), (places, days, asked_meal)
+                    )
+
     def test_a_message_that_turns_to_something_else_does_not_continue(self):
         for previous, message in TURNED_AWAY:
             with self.subTest(previous=previous, message=message):
@@ -247,11 +288,32 @@ class ReadQuestionTest(unittest.TestCase):
 
     def test_what_is_told_first_does_not_change_what_is_asked(self):
         """사정은 묻는 것을 바꾸지 않는다. 묻는 마디가 날을 말하지 않았을 때만 사정에 적힌 날을 쓴다."""
-        for told, days in (("수업 끝났는데", ()), ("내일 시험인데", day(1)), ("비가 많이 오는데", ()), ("지갑을 잃어버렸는데", ())):
+        for told, days in (("수업 끝났는데", ()), ("내일 휴강인데", day(1)), ("비가 많이 오는데", ()), ("지갑을 잃어버렸는데", ())):
             for ask in ("오늘 학식 뭐야?", "기숙사 저녁 뭐 나와?", "점심 추천해줘", "학생식당 메뉴 알려줘"):
                 with self.subTest(told=told, ask=ask):
                     alone = read_menu_question(ask)
                     self.assertEqual(read_menu_question(f"{told} {ask}"), replace(alone, days=alone.days or days))
+
+    def test_only_a_day_ahead_is_taken_from_what_is_told(self):
+        """날수(「2일 남았는데」), 지난 일의 날, 마감일은 묻는 날이 아니다. 앞으로 있을 일을 듣거나 정한 날은 묻는 날이다."""
+        friday = (Day("weekday", 4),)
+        for told, days in (
+            ("시험 2일 남았는데", ()), ("3일째 야근인데", ()), ("금요일에 이사했는데", ()), ("금요일까지 과제인데", ()), ("금요일 마감인데", ()),
+            ("금요일에 개강한다고 들었는데", friday), ("금요일에 오라고 문자 왔는데", friday), ("금요일로 바뀌었는데", friday), ("내일 아침은 안 먹을 건데", day(1)),
+        ):
+            for ask in ("학식 뭐 나와?", "기숙사 저녁 뭐야?", "점심 추천해줘", "학생식당 몇 시까지 해?"):
+                with self.subTest(told=told, ask=ask):
+                    self.assertEqual(read_menu_question(f"{told} {ask}"), replace(read_menu_question(ask), days=days))
+
+    def test_dinner_before_an_exam_is_eaten_today(self):
+        """「내일 시험인데 저녁 뭐 나와?」는 오늘 저녁을, 「내일 시험인데 아침 뭐 나와?」는 내일 아침을 물은 것이다."""
+        for message, days in (
+            ("내일 시험인데 저녁 뭐 나와?", ()), ("내일 시험인데 아침 뭐 나와?", day(1)), ("내일 시험인데 학식 뭐 나와?", day(1)),
+            ("내일 시험인데 그날 저녁 뭐 나와?", day(1)), ("내일 시험 끝나는데 저녁 뭐 나와?", day(1)), ("다음 주에 시험인데 점심 뭐 나와?", ()),
+            ("i have an exam tomorrow, what's for dinner?", ()), ("i have an exam tomorrow, what's for breakfast?", day(1)), ("明天考试，晚饭有什么？", ()),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(read_menu_question(message).days, days)
 
     def test_a_short_question_after_other_business_is_about_that_business(self):
         """앞에서 식단을 물었어도, 다른 일을 말하고 때나 곳만 물은 글은 그 일을 물은 것이다."""
@@ -312,6 +374,7 @@ DATES = (
     ("1월 5일", ["2099-01-05"]), ("1월 5일 월요일", ["2099-01-05"]), ("5일", ["2099-01-05"]),
     ("12월 30일", ["2098-12-30"]), ("크리스마스", ["2098-12-25"]),  # 연도를 말하지 않으면 오늘에서 가까운 해다.
     ("2월 30일", []),
+    ("2일 전", ["2098-12-30"]), ("앞으로 3일 동안", ["2099-01-01", "2099-01-02", "2099-01-03"]),  # 「2일 남았는데」의 2일은 날이 아니다.
     ("금일", ["2099-01-01"]), ("이틀 뒤", ["2099-01-03"]), ("2 days from now", ["2099-01-03"]),
     ("이번 금요일", ["2099-01-02"]), ("다음 금요일", ["2099-01-09"]), ("지난 금요일", ["2098-12-26"]), ("다음 주말", ["2099-01-10", "2099-01-11"]),
 )
@@ -322,9 +385,11 @@ class AskedDatesTest(unittest.TestCase):
         return [each.isoformat() for each in asked_dates(read_menu_question(message, previous).days, today)]
 
     def test_words_for_days_become_dates(self):
+        """이어 묻는 글에서도 같은 날이다. 「다음 주 월요일 메뉴는?」의 다음을 내뱉은 말로 보고 떼면 이번 월요일이 된다."""
         for words, expected in DATES:
             with self.subTest(words=words):
                 self.assertEqual(self.dates(f"{words} 학식 메뉴"), expected)
+                self.assertEqual(self.dates(f"{words} 메뉴는?", ["오늘 기숙사 저녁 뭐야"]), expected)
 
     def test_this_week_and_the_weekend_never_go_back(self):
         sunday = THURSDAY + timedelta(days=3)
@@ -345,6 +410,11 @@ class AskedDatesTest(unittest.TestCase):
         for message in ("월요일에 학식 뭐 나왔어?", "이번 월요일 학식 뭐였어?", "what did the student cafeteria serve on monday"):
             with self.subTest(message=message):
                 self.assertEqual(self.dates(message), ["2098-12-29"])
+
+    def test_what_was_shown_for_this_week_is_not_last_week(self):
+        for message, previous in (("월요일은 뭐였지?", ["이번 주 학식 메뉴"]), ("토요일 점심 뭐였더라?", ["이번 주 학식 메뉴"]), ("토요일 학식 뭐라고 했지?", ())):
+            with self.subTest(message=message):
+                self.assertEqual(self.dates(message, previous), ["2098-12-29" if "월" in message else "2099-01-03"])
 
     def test_the_day_after_is_counted_from_the_question_before(self):
         self.assertEqual(self.dates("그다음 날은?", ["다음 주 월요일 학식 메뉴"]), ["2099-01-06"])
@@ -546,6 +616,7 @@ class AnswerTest(unittest.TestCase):
         talks = (
             (["오늘 학식 뭐야"], "내일은?"), (["오늘 학식 뭐야"], "기숙사는?"), (["오늘 기숙사 점심 뭐야"], "저녁은?"), (["내일 기숙사 저녁 뭐야"], "몇 시까지 해?"),
             (["오늘 식당 메뉴"], "이번 주는?"), (["내일 푸름관 저녁 뭐야"], "거기 말고 다른 데는?"), (["다음 주 월요일 학식 뭐야"], "수요일은?"),
+            (["내일 기숙사 저녁 뭐야"], "오름관 3동은 빼고"), (["오늘 학식 뭐야"], "이번 주말 푸름관이랑 오름관 1동은?"), (["오늘 학식 뭐야"], "다음 주 월요일 메뉴는?"),
         )
         for previous, message in talks:
             question = read_menu_question(message, previous)

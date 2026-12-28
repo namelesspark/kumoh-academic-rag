@@ -77,7 +77,7 @@ def _zh_number(match: re.Match) -> str:
 # 앞 답을 보고 하는 말(「헐」, 「별로네」, 「먹을 게 없네」)
 REACTIONS = words(
     "(?:아|오|와|헐|음|이건|이거|그건|그게|(?:오늘)? (?:은|건|메뉴(?:가|는)?))? (?:다|또|좀|영|너무|진짜|완전|별로?|딱히|맨날|매일|(?:어제|아침|점심|저번)(?:이|하)?랑)? (?:"
-    "(?:별로|맛 [있없](?:겠|을 듯)|(?:맛 [있없]어|매워|짜|달아|느끼해|(?:양 (?:이|도)?)? (?:많아|적어)|비싸|푸짐해) 보[여이인]|맵|짜|느끼하|싱겁|심심하|든든하|푸짐하|무난하|애매하|그럭저럭|그닥|감흥 없|양 (?:이|도)? (?:좀|꽤|너무)? (?:많|적)|나쁘지 않|아깝|고민되|먹기 싫|같은 [거것](?=네|이|야|다|인)|어쩔 수 없|싫|아쉽|비싸|질리|질린|지겹|지겨|똑같|비슷하|실망|패스(?:할[래게]|해야지)?|좋|괜찮|그렇|(?:먹을|먹고 싶은|땡기는|맛있는) (?:만한)? [게거것건](?:이|가)? (?:하나도|별로)? 없|별거 없|땡긴|(?:맘|마음)에 안 [들드]|입맛에 안 맞|(?:내)? 취향 아니|됐)"
+    "(?:별로|맛 [있없](?:겠|을 듯)|(?:맛 [있없]어|매워|짜|달아|느끼해|(?:양 (?:이|도)?)? (?:많아|적어)|비싸|푸짐해) 보[여이인]|맵|짜|느끼하|싱겁|심심하|든든하|푸짐하|무난하|애매하|그럭저럭|그닥|감흥 없|양 (?:이|도)? (?:좀|꽤|너무)? (?:많|적)|나쁘지 않|아깝|고민되|먹기 싫|같은 [거것](?=네|이|야|다|인)|어쩔 수 없|싫|아쉽|비싸|질리|질린|지겹|지겨|똑같|비슷하|실망|패스(?:할[래게]|해야지)?|좋|괜찮|그렇|(?:먹을|먹고 싶은|땡기는|맛있는) (?:만한)? [게거것건](?:이|가)? (?:하나도|별로|진짜|꽤)? (?:없|많|있(?=[네다군]))|별거 없|(?:답|할 말|성의|재미|의미) (?:이|가)? 없|땡긴|(?:맘|마음)에 안 [들드]|입맛에 안 맞|(?:내)? 취향 아니|됐)"
     "(?:다|네|야|아|어|군|구나|겠다|겠네|이다|이네|인다|이겠다|았다|은데|는데|고|음)?|[안못] (?:땡[겨기긴]|끌[려리린]|당[겨기긴]|먹겠)[가-힣]{0,2}) 요?|"
     "(?:(?:오늘 은?|그냥|걍|대충|차라리|나가서|밖에서|집에서|라면 이나) )*(?:굶|때[우워]|떼[우워]|(?:사|시켜|해)? 먹)(?:어|워)?야 (?:겠[다네어]|지)|이[거건] (?:꼭|진짜|완전)? 먹고 싶[다네었][가-힣]{0,2}|이[게거] (?:다|끝|전부|뭐|머) (?:야|임|이야|예요|에요)|또 (?!뭐|머|어디|언제)[가-힣]{1,8}(?:네|이야|야)|"
     "오케이?|오키|앗싸|아싸|야호|에바[야다]?|꿀(?:이다|이네|맛)|존맛(?:이[다네겠]다?)?|배불[러렀][가-힣]{0,2}|잘 봤(?:[어다네]|습니다)|오호|어머나?|세상에|아이고|으엑|아하|에이|에휴|어휴|대박(?:이[다네])?|굿굿?|우와|노맛|글쎄|미쳤다|또야|그저 그렇네|맛없는 것만 나오네|입맛 없[다네어]|비주얼 별로[다네]?|실화[냐야]|아무튼|암튼|최고[네다]?|고맙다|감사감사|(?:그건|이건) 좀(?![가-힣])|(?:네|넵|예)? 알겠(?:어|음|습니다)|알았어|고마[워웠](?:어)? 요?|고맙습니다|(?:네|넵|예)? 감사(?:합니다|해요)?|땡큐|진짜|정말|그래|ㅋ+|ㅎ+|ㅠ+|ㅜ+|(?:ㅇㅋ)+|ㅇㅇ+|ㅇㅎ|ㄴㄴ|ㄱㅅ|"
@@ -97,14 +97,23 @@ REACTIONS = words(
 )
 # 표에 없는 짧은 말을 내뱉고(「돌았다 내일은?」, 「oof, and dinner?」) 이어 물은 글의 앞부분
 EXCLAMATION = re.compile(r"[^,.!?…~，。！？\n]{1,30}[,.!?…~，。！？]+\s*(?=\w)|(?:[가-힣]+\s+){0,2}(?:[가-힣]*[네다군음임어아지죠요]|[가-힣]+[이거]야)\s+(?=\w)")
+# 무엇이 어떻게 되었다는 말(「약국 닫았네」, 「보강 잡혔어」, 「the pool is closed」). 식당이나 음식 이야기가 아니면 다른 것을 말한 것이다.
+STATE = words(
+    "닫|잠[겼기긴겨]|막[혔히]|찼|없|있|왔|떴|잡[혔히았]|걸[렸리려]|끊|놓[쳤치]|[비눈] (?:가|이)? (?:온|오|와|내)|고장|꺼[졌지]",
+    r"clos\w*|locked|full|stuck|slow|left|late|gone|arriv\w*|snow\w*|rain\w*|sick|open|(?<!that )(?<!this )(?<!it )(?<!they )(?<!those )(?<!these )(?:is|are|was|were)",
+    "关|满|停|坏|不在|雨|雪|到了|没(?:开|来|有|电|水|网|到|空)", r"band|khul\w*|nahi hai|ho r[ae]h\w+|aa ?gay\w+|बंद|नहीं है|हो रह\S+|आ ग\S+",
+)
 # 내뱉은 말이 아니라 사정이나 제 일을 꺼낸 것(「늦잠 잤는데」, 「과제 망했다」, 「i lost …」)
 OWN_MATTER = words(
-    "(?:데|서|고|면|까|려고)$|(?<![가-힣])(?:내|나|제|저) (?:가|는)?(?![가-힣])|과제|숙제|시험|수업|강의|교실|전공|서류|프린[터트]|인쇄|엘리베이터|승강기|비밀번호|비번|아이디|로그인|인터넷|고장|아프|아파|(?<![가-힣])방(?![가-힣])",
+    "(?:데|서|고|면|까|려고)$|(?<![가-힣])(?:내|나|제|저) (?:가|는)?(?![가-힣])|과제|숙제|시험|수업|강의|교실|전공|서류|휴강|보강|종강|개강|면접|발표|훈련|프린[터트]|인쇄|엘리베이터|승강기|비밀번호|비번|아이디|로그인|인터넷|고장|아프|아파|(?<![가-힣])방(?![가-힣])",
     r"i|im|ive|id|ill|my|me|we|our|exams?|class(?:es)?|majors?|transfer|print\w*|rooms?|cards?|broke\w*|fail\w*|forgot|missed|down|due|out|results?|main|mai|mujhe|muje|mera|mere|meri|hum",
     "我|咱|专业|课|考|校车|密码|打印|网|教室|病|坏|丢|忘|没交", "मैं|मुझे|मेरा|मेरे|मेरी|हम|हमें|परीक्षा|क्लास|रिजल्ट",
 )
 
-_GREETINGS = words("좋은 (?:아침|저녁) (?:이에요|입니다|이야)?", "good (?:morning|afternoon|evening|day)", "[早上中下晚][上午]好", "सुप्रभात|नमस्ते|नमस्कार")
+_GREETINGS = words(
+    "좋은 (?:아침|저녁) (?:이에요|입니다|이야)?|굿 (?:모닝|이브닝)|(?<![가-힣])(?:하이|헬로우?|할로|방가|안뇽|하잉)(?![가-힣])", r"good (?:morning|afternoon|evening|day)|(?:morning|afternoon|evening)(?=\s*[,!.])",
+    "[早上中下晚][上午]好|早安|早(?=[，,！!])|嗨|哈喽|哈啰|嘿", "सुप्रभात|नमस्ते|नमस्कार|हेलो|हैलो|हाय|namaste|namaskar",
+)
 # 물음에 앞서 한 말 하나와 그 뒤의 쉼표. 「Good morning, …」의 morning은 묻는 끼니가 아니다.
 # 쉼표 없이 띄어 쓰기만 했으면 몇 낱말은 떼지 않는다. 「네 군데」의 네, 「no dorm food」의 no는 물음에 드는 말이다.
 _FIRST_WORDS = _compile(
@@ -136,7 +145,7 @@ _SPELLINGS: tuple[tuple[re.Pattern, str | Callable[[re.Match], str]], ...] = tup
     (rf"(?<![가-힣])([{_WEEKDAY}]) ?[~∼～-] ?([{_WEEKDAY}])(?![가-힣])", r"\1요일 until \2요일"),
     (r"[~∼～]|(?<=[a-z])-(?=(?:mon|tue|wed|thu|fri|sat|sun))", " until "),
     (r"(?<=[a-z])-|-(?=[a-z])", " "),
-    (rf"(?<![가-힣])(?!금일|수일|일일)[{_WEEKDAY}](?:[ ,·]*[{_WEEKDAY}]){{1,4}}(?![가-힣])", _joined_weekdays),  # 금일은 오늘이다
+    (rf"(?<![가-힣])(?!금일|수일|일일)[{_WEEKDAY}](?:[ ,·]*[{_WEEKDAY}]){{1,4}}(?=(?:은|는|엔|에?도?)(?![가-힣]))", _joined_weekdays),  # 금일은 오늘이다
     (r"周([一二三四五六])([二三四五六日天])(?![月号日点])", r"周\1周\2"),
     (r"([一二三四五六七八九十]{1,3})(?=[月号日])", _zh_number),
     # 줄여 쓴 말
@@ -318,6 +327,13 @@ _HI_WEEK = "(?:(?P<this>इस|is|iss)|(?P<next>अगले|अगला|agle|a
 
 # 위에서부터 차례로 찾아 떼어 낸다. 긴 말이 먼저다.
 DAYS: tuple[tuple[re.Pattern, _ReadDay], ...] = (
+    # 날이 아니라 날수를 말한 것(「시험 2일 남았는데」, 「3일째 라면만」)
+    (words(
+        r"(?<!앞으로)(?<!앞으로\s)(?<!향후)(?<!향후\s)(?:\d{1,3} 일|하루|이틀|사흘|나흘|며칠|(?:일|\d) 주일?) (?:전(?=인|이[라었]|부터)|남[았아은는기]|째|연속|동안|내내|걸[리려렸]|됐|된|되[었어]|지[났나]|밖에|만에|(?:을|를)? (?:굶|냈))",
+        r"(?:a|one|two|three|four|five|\d+) (?:more )?(?:days?|weeks?) (?:left|to go|remaining|until|till|away|straight|in a row)",
+        r"(?:还有?|剩下?|还剩)[一两二三四五六七八九十\d]+(?:天|周|个?星期|个?礼拜)|连[着续][一两二三四五六七八九十\d]+(?:天|周)",
+        r"(?:\d+|ek|do|teen|char) (?:din|haft[ea]) (?:ba+k+i|bach[eai]|se)|(?:\d+|एक|दो|तीन|चार) (?:दिन|हफ्ते|हफ्ता) (?:बाकी|बचे|बचा|से)",
+    ), _always()),
     (words(
         "(?:중간|기말)? (?:고사|시험) (?:기간|주간)|(?:겨울|여름)? 방학 (?:기간|중|때|동안)?|계절 학기|학기 중|공휴일|연휴|명절|설날|추석",
         "(?:winter|summer|spring|semester) (?:break|vacation|holidays?)|(?:exam|final|midterm)s?(?: exams?)? (?:period|week|days)|vacations?|(?:public |national |lunar |long )?holidays?",
@@ -464,8 +480,8 @@ SIGNS: dict[Sign, re.Pattern] = {
     "dish": words(
         "국물|[가-힣]{0,3}(?:찌개|볶이|볶음밥|비빔밥|덮밥|국밥|김밥|초밥|전골|튀김|[까가]스|카츠|커틀[릿렛]|스테이크|불고기|국수|냉면|짬뽕|우동|파스타|스파게티|샐러드|샌드위치|버거|탕수육|제육|"
         "짜장면?|자장면|카레|(?<!그)만두|볶음|(?<![친대])구이|조림|(?:돼지|소|닭|오리)고기)|(?:마라|갈비|설렁|곰|감자|삼계|매운|해물|닭볶음|알|추어|대구|동태)탕|"
-        "(?:미역|된장|콩나물|북어|김치|떡|뭇?|시래기|해장)국|(?<![가-힣|])(?:신|컵|떡|치즈|김치|해물)?라면|육개장|갈비|수육|보쌈|족발|삼겹살|돈육|고기|치킨|닭강정|닭|생선|고등어|갈치|"
-        "오징어|낙지|새우|계란|달걀|두부|김치|잡채|순대|피자|토스트|소시지|햄|빵|과일|칼국수|쫄면|수제비|오므라이스|리조또|(?<![가-힣])면(?=[ 이은]|$)|매[운콤]|채식|한식(?!당)",
+        "(?:미역|된장|콩나물|북어|김치|떡|무|뭇|시래기|해장)국|(?<![가-힣|])(?:신|컵|떡|치즈|김치|해물)?라면|육개장|갈비|수육|보쌈|족발|삼겹살|돈육|고기|치킨|닭강정|닭|생선|고등어|갈치|"
+        "오징어|낙지|새우|계란|달걀|두부|김치|잡채|순대|피자|토스트|소시지|햄|빵|과일|칼국수|쫄면|수제비|오므라이스|리조또|(?<![가-힣|])면(?=[ 이은]|$)|매[운콤]|채식|비건|채소|야채|나물|한식(?!당)",
         "(?:pork|meat|beef|egg|gluten|dairy) free|(?:(?:fried|grilled|roast(?:ed)?|spicy|cold|korean|chinese|japanese|western|indian|asian|halal|vegan|veg|non ?veg) )*(?:chicken|pork|beef|"
         "fish|suar|m[ei]+tha|t[ei]+kha|shrimps?|seafood|squid|eggs?|tofu|kimchi|jjigae|curry|rice|noodles?|ramen|ramyeon|soups?|stew|salads?|pizza|(?:ham)?burgers?|sandwich(?:es)?|pasta|spaghetti|bulgogi|bibimbap|"
         "(?:[dt]on)?katsu|cutlet|tteokbokki|[gk]imbap|jjajangmyeon|udon|dumplings?|mandu|bacon|ham|sausages?|steak|galbi|fruits?|meats?|vegetables?|veggies|desserts?|paneer|dal|roti|biryani)|"
@@ -476,12 +492,12 @@ SIGNS: dict[Sign, re.Pattern] = {
         "वेज|वेजिटेरियन|नॉन ?वेज|शाकाहारी|मांसाहारी|हलाल|बिबिमबाप|बुलगोगी|टोंकात्सु",
     ),
     "food": words(
-        "밥|식사|음식|반찬|메인(?! (?:건물|정문|화면|페이지|도서관|게이트|사이트|홀|무대|행사))|특식|디저트|후식|(?<![가-힣])국(?![가-힣])|(?:삼시 )?세끼", "foods?|meals?|dish(?:es)?|khaa?n[ae]", "开饭|三餐|早中晚|[饭餐]|菜[品式色]?|能?吃的|主食|伙食",
+        "밥|식사|음식|반찬|메인(?! (?:건물|정문|화면|페이지|도서관|게이트|사이트|홀|무대|행사))|특식|디저트|후식|(?<![가-힣])국(?=[이은]?(?![가-힣]))|(?:삼시 )?세끼", "foods?|meals?|dish(?:es)?|khaa?n[ae]", "开饭|三餐|早中晚|[饭餐]|菜[品式色]?|能?吃的|主食|伙食",
         "खाना|खाने|भोजन|व्यंजन|डिश",
     ),
     # 음식을 내놓는다는 말. 다른 것을 주고받는 말이기도 하다(「뭐 나와?」, 「क्या मिलता है?」).
     "serve": words(
-        "나[오와옴온왔올]|파[나는냐니]|팔|주[는나냐]", r"serv(?:e|es|ed|ing)|sells?|sold|cooking|mil(?:ega|egi|ta|ti)|mil (?:raha|sakt[aei])|ban(?:a|ega)|bna", "供应|提供|卖",
+        "나(?:오(?!래서)|[와옴온왔올])|파[나는냐니]|팔|주[는나냐]", r"serv(?:e|es|ed|ing)|sells?|sold|cooking|mil(?:ega|egi|ta|ti)|mil (?:raha|sakt[aei])|ban(?:a|ega)|bna", "供应|提供|卖",
         r"मिल(?:ेगा|ेगी|ेंगे|ता|ती|ते|ा)|मिल (?:रह|सक)\S+|बना|बनेगा|बन रहा|(?:बनने|मिलने) वाल\S+|पका|परोस\S+|खिला\S+|सर्व",
     ),
     "eat": words("먹(?!었|은|고(?! ?싶)|다|으면)", "eat(?:ing)?|kha(?:u|un|ye|en)", "吃", "खाऊं|खाएं"),
@@ -501,13 +517,16 @@ SIGNS: dict[Sign, re.Pattern] = {
 THERE_IS = words("있", "have|has|got|there")
 # 끼니를 때로 쓴 말. 「저녁까지 가능해?」, 「점심에도 해?」는 밥이 아니라 하루의 어느 때를 말한다.
 MEAL_AS_TIME = words(
-    "(?:아침|점심|저녁|조식|중식|석식) (?:때|(?:시간|먹기|먹고|먹은)? (?:에|까지|부터|전|후|이후|이전|쯤|즈음|지나))", "(?:at|by|before|after|until|till|til|during|around|over|than) (?:breakfast|lunch|dinner|supper)|(?:lunch|dinner|breakfast) (?:ke|se|tak|me|mein)",
+    "(?:아침|점심|저녁|조식|중식|석식) (?:때|(?:시간|먹기|먹고|먹은)? (?:에|엔|까지|부터|전|후|이후|이전|쯤|즈음|지나))", "(?:at|by|before|after|until|till|til|during|around|over|than) (?:breakfast|lunch|dinner|supper)|(?:lunch|dinner|breakfast) (?:ke|se|tak|me|mein)",
     "[早午晚中][餐饭](?:时|前|后|之|的时候)|(?:到|在)[早午晚中][餐饭]", "(?:नाश्ते|लंच|डिनर) (?:तक|से|के|में)",
 )
 # 건물 이름과 함께 있으면 끼니가 아니라 때로 읽는 말. 「기숙사 저녁 몇 시에 닫아?」는 통금을, 「close for lunch」는 점심시간에 비우는지를 물었다.
 MEAL_OR_TIME = words("저녁(?! (?:밥|식사)).* 닫|아침(?! (?:밥|식사)).* (?:열|여)", r"clos\w* for")
 MEAL_TOO = _compile("(?:아침|점심|저녁)도 ?[^|]")  # 「점심도 해?」는 앞에서 말한 일에 따라 밥이기도 하고 때이기도 하다.
-MEAL_AS_FOOD = words("(?:아침|점심|저녁) (?:밥|식사)|조식|중식|석식", r"(?:is|are) (?:the )?(?:breakfast|lunch|dinner)")
+CARRIED_ON = words("(?:은|는|엔|도) 요?$", "^(?:and|or|then)", "呢|那", "और|aur")  # 앞에서 말한 일을 이어 묻는 말. 「내일 점심」은 아니다.
+MEAL_AS_FOOD = words("(?:아침|점심|저녁) (?:밥|식사)|조식|중식|석식", r"(?:is|are) (?:the )?(?:breakfast|lunch|dinner)(?! (?:ok|okay|fine|possible|good)\b)")
+# 때를 정해서 하는 일. 「상담 예약하고 싶어」 다음의 「내일 점심은 돼?」는 상담할 때를 물은 것이다.
+BOOKED = words("예약|상담|면담|방문", r"book(?:ing)?|reserv\w*|appointment|visit", "预[约订定]", r"बुक\S*|अपॉइंटमेंट|book|appointment")
 # 음식과 함께 시간도 물었는지. 「돈까스 언제 나와?」의 언제는 날을 묻는 말이라 여기 없다.
 HOURS = words("몇시|까지|시간", "what time|hours?|timings?|until when|how late|kitne baje|kab tak", "几点|时间", "कितने बजे|टाइम(?:िंग)?|समय|कब तक")
 # 음식은 짧게 말하고 시간을 잇달아 물은 글(「저녁 뭐고 몇 시까지 해?」)
@@ -520,9 +539,9 @@ RUNS = re.compile("(?<![가-힣])(?:하나요?|하냐|하니|하는지요?|해�
 # 「푸름관 이번 주 거 보여줘」: 식당 이름과 날만 말하고 보여 달라고 한 글
 SHOW = words("보여|알려|안내|보내", r"show|tell|give|dikha\w*|batao", "给我|发|看", r"दिखा\S*|बता\S*")
 # 「지금 먹을 수 있는 데 있어?」는 식당 이름이 없어도 식당을 찾는 말이다.
-PLACE_TO_EAT = words("(?:먹을|먹는) (?:수 있는 )?(?:데|곳|식당)", "(?:any|some)where to eat|places? to eat", "(?:可以|能)?吃(?:饭|东西)?的地方", "खाने की जगह|khane ki jagah")
+PLACE_TO_EAT = words("(?:먹을|먹는) (?:수 있는 )?(?:데|곳|식당)", "(?:any|some)where to eat|places? to eat|(?:any|some) ?(?:place|where) (?:open |serving |to go )?for (?:breakfast|lunch|dinner)", "(?:可以|能)?吃(?:饭|东西)?的地方", "खाने की जगह|khane ki jagah")
 # 알려 달라고 부탁하는 말
-REQUEST = words("보여|알려|안내|보내|추천|부탁|가르쳐|말해", r"show|tell|give|recommend\w*|suggest\w*|please|pls|plz|dikha\w*|batao", "给我|发|看|推荐|告诉", r"दिखा\S*|बता\S*")
+REQUEST = words("보여|알려|안내|보내|추천|부탁|가르쳐|말해", r"show|tell|give|recommend\w*|suggest\w*|please|pls|plz|dikha\w*|batao", "给我|帮我|发|看|推荐|告诉", r"दिखा\S*|बता\S*")
 # 식단이나 식당 이야기를 하고 있다고 볼 수 있는 말
 ANCHORS: frozenset[Sign] = frozenset({"cafeteria", "menu_table", "menu", "served", "dish", "food"})
 # 학교 밖에서도 찾는 것. 「चावल कहां मिलेगा?」는 식단을 묻는 말이 아니다.
@@ -540,8 +559,8 @@ SEE_WHERE = words("어디 (?:에?서|가면) (?:봐|볼|보|확인)", r"where (?
 
 NEVER = words(
     # 해도 되는지, 이미 먹었다는 말, 음식에서 나온 것
-    "[어아해가와봐써여려져켜겨셔쳐]도 (?:돼|되|될|됨|괜찮)|먹었|먹은|먹고(?! ?싶)|먹으면|먹다|안 먹|못 먹|먹지 (?:말|마)|어떻게 먹|더 (?:줘|주|받)|안 (?:보|떠)|학식 데이|식단 (?:을|좀)? (?:짜|관리)|대여|아니어도|아니라도|벌레|이물질|머리카락|좋은 (?:아침|저녁)|운영하는 (?:데|곳|회사)|대학로",
-    r"(?:have|has|need|want) to (?!see|know|check|eat|grab|have|get|find|order|buy|try|go)|do i (?:have|need) to|must|i (?:sell|serve|suggest)|(?:did|have) (?:you|u)|(?:do|are) (?:you|u) (?:eat|like|want|have (?:lunch|dinner|breakfast)$)|about (?:you|u)|"
+    "[어아해가와봐써여려져켜겨셔쳐]도 (?:돼|되|될|됨|괜찮)|먹었|먹은|먹고(?! ?싶)|먹으면|먹다|안 먹|못 먹|먹지 (?:말|마)|어떻게 먹|더 (?:줘|주|받)|안 (?:보|떠)|학식 데이|식단 (?:을|좀)? (?:짜|관리)|대여|아니어도|아니라도|벌레|이물질|머리카락|좋은 (?:아침|저녁)|운영하는 (?:데|곳|회사)|대학로|맛있게 (?:먹|드)|맛점|맛저|어디 (?:에)?서 (?:좀)? 쉬|쉴 (?:수|곳|데|공간)",
+    r"^(?:ok(?:ay)? |and )*(?:have|enjoy) (?:a|your|the) (?:good |nice |great )?(?:breakfast|lunch|dinner|meal)|(?:have|has|need|want) to (?!see|know|check|eat|grab|have|get|find|order|buy|try|go)|do i (?:have|need) to|must|i (?:sell|serve|suggest)|(?:did|have) (?:you|u)|(?:do|are) (?:you|u) (?:eat|like|want|have (?:lunch|dinner|breakfast)$)|about (?:you|u)|"
     r"(?:where|who) (?:are|r) (?:you|u)|you do|(?:do|should|can) i do|to do|how do (?:i|you|we) (?:eat|use)|how (?:do|can|to)(?: i| you| we)? (?:open|cook|make)|(?:can|could|may) (?:i|we) cook|order .*\bto (?:the |my |our )?(?:dorm\w*|hostel|rooms?)|a mess|good (?:morning|evening|night|afternoon)|"
     r"see (?:you|u|ya)|lunch kitne|kitn[aei] (?:ka|ki|ke|me|time)|(?:how|it) was|was (?:so |really |very )?(?:good|nice|tasty|delicious)|milte hai|nahi mil\w+|this menu(?! (?:for|at))|menu (?:for|do)$|"
     r"with(?:out)? (?:meals?|food|the (?:mess|cafeteria|canteen))|mess ke bina|(?<!winter )(?<!summer )(?<!spring )(?<!semester )break(?! ?fast)|(?:near|outside|off|around) (?:the )?(?:campus|school|university)|(?:thanks?|thank you) for|"
@@ -602,7 +621,7 @@ def _with_final(final: int) -> str:
 
 _WAS = re.sub("[있겠]", "", _with_final(20))  # 지난 일을 말하는 글자(먹었, 갔, 했)
 # 같은 글에 붙은 사정(「시험 끝나고 배고픈데 …」, 「i have class until 6, …」). 물음도 부탁도 아닌 글만 사정으로 본다.
-CLAUSE = re.compile(rf"[.!?;,।。！？；，\n…]+(?!\d)|(?<=[{_with_final(4)}]데)\s|(?<=니까)\s|(?<=끝나고)\s|(?<=[{_WAS}]고)\s|(?<=더니)\s|(?<=라서)\s|(?<=[아어해돼와져려]서)\s|(?<=[一-鿿])\s+(?=[一-鿿])|\s(?:and|but|so)\s(?=(?:i|we)\b)", re.I)
+CLAUSE = re.compile(rf"[.!?;,।。！？；，\n…]+(?!\d)|(?<=[{_with_final(4)}]데)\s|(?<=니까)\s|(?<=끝나고)\s|(?<=[{_WAS}]고)\s|(?<=더니)\s|(?<=라서)\s|(?<=[^그]래서)\s|(?<=[아어해돼와져려]서)\s|(?<=[一-鿿])\s+(?=[一-鿿])|\s(?:and|but|so)\s(?=(?:i|we)\b)", re.I)
 ASKS = words(
     "뭐|뭘|무슨|무엇|어디|언제|어떻게|어케|왜|누구|누가|몇|얼마|어느|(?:나요|까요|가요|습니까|합니까|인지|는지)$|(?:줘|주세요|줄래|부탁)",
     r"wh(?:at|ats|ere|en|ich|o|y)|how|tell|show|give|help|^(?:is|are|am|do|does|did|can|could|will|would|should|may|has|have)",
@@ -614,31 +633,55 @@ JOINED = words("(?:랑|하고|와|과)$", "and$|aur$", "[和跟]$", "और$")
 TELLS = words(f"(?:[{_with_final(4)}]데|니까|더니|서)$", r"(?:is|are|was|were|has|have|had)|(?:start|end|open|clos|finish)e?[sd]", "了$", "है$|हैं$|hai$|hain$")
 # 지난날을 물은 글. 「월요일에 뭐 나왔어?」의 월요일은 지난 월요일이다. 「메뉴 올라왔어?」는 앞날의 식단이 나왔는지를 물었다.
 WAS = words(rf"(?:뭐|뭘|머|모|무슨|뭔|어떤)[^|]{{0,12}}(?<!올라)(?!떴)[{_WAS}]", "was|were|did", "[吃是]了?的?(?:什么|啥)来着|吃[了的过](?:什么|啥|些)|来着", "tha|thi|था|थी|थे")
+# 방금 본 식단을 되물은 말. 「금요일은 뭐였지?」의 금요일은 지난 금요일이 아니라 이번 주의 금요일이다. 이번 주 식단을 본 뒤에는 「금요일에 뭐 나왔어?」도 그렇다.
+RECALLED = words("(?:였|이었|였었)(?:지|죠|더라)|[다라]고 (?:했|그랬)|더라", "again|(?:did )?you (?:say|said)", "来着")
 # 이미 먹었거나 거른 끼니를 적은 마디. 거기서 말한 날·끼니·식당은 묻는 것이 아니다.
 EATEN = words(
-    "먹었|먹은|먹고 왔|굶|못 먹|안 먹|거르|걸렀", r"skipp\w*|missed|ate|eaten|had (?!to\b)", "没(?:有)?(?:吃|赶上)|吃[了过完]|错过", r"खाया|खाई|खा लिया|khaya|khayi|kha liya",
+    "먹었|먹은|먹고 왔|굶(?![을는])|[못안] 먹(?![는을고기])|걸렀", r"skipped|missed|ate|eaten|had (?!to\b)", "没(?:有)?(?:吃|赶上)|(?<!不)吃[了过完]|错过", r"खाया|खाई|खा लिया|khaya|khayi|kha liya",
 )
-# 다녀온 일을 적은 마디. 거기서 말한 요일은 지난 요일이다. 「금요일에 가기로 했는데」, 「금요일로 바뀌었는데」는 앞일이다.
-WENT = words("갔|왔|봤|만났|놀았|닫았|열었|쉬었", "went|visited|tried|saw|was closed|were closed", "去[了过]|来过", "गया|गए|gaya|gaye")
+# 앞으로 거를 끼니를 적은 마디. 「내일 점심은 못 먹는데 저녁은 뭐 나와?」는 내일 저녁을 물었다. 그 점심은 묻는 것이 아니다.
+SKIPPED = words("[못안] 먹[는을고기]|거[르를]|굶[을는]", "skip(?:ping)?|(?:wont|cant|cannot|not) (?:be )?(?:eat|eating|have|having)", "不吃|吃不[了上]|不能吃", r"nahi kha\w*|नहीं खा\S*")
+# 지난 일을 적은 마디. 거기서 말한 요일은 지난 요일이다(「토요일에 이사했는데」).
+WENT = words(
+    f"[{_WAS}]", "went|visited|tried|saw|was closed|were closed|moved (?:in(?:to)?|out|here)|arrived|came|returned|got (?:here|back)|checked in|ended|finished", "去[了过]|来过|搬.*了|回来了|结束了|考完了",
+    r"गया|गए|gaya|gaye|आया|आए|aaya|aaye|khatam hu\w+|खत्म हु\S+",
+)
+# 지난 일을 적었어도 거기서 말한 요일은 앞날인 것(「금요일에 가기로 했는데」, 「금요일로 바뀌었는데」, 「토요일에 오신다고 연락 왔는데」)
+PLANNED = words(
+    "[다라자냐]고|[댔랬]|기로|게 됐|줄 알았|공지|안내|연락|문자|메일|전화|카톡|소식|약속|예약|초대|잡[혔았]|바[뀌꼈꿨]|변경|로 옮|미[뤄뤘]|당[겨겼]|연기|취소|휴강|정[해했]|생[겼긴]|비었",
+    r"(?:saw|see) (?:that|on|in|the|a)|heard|told|said|going to|supposed|moved to|cancel\w*|reschedul\w*|postponed|changed|planned|invited|notice|email|text|message",
+    "听说|看到|通知|说|告诉|改|取消|约|定|要|打算|准备", r"suna|kaha|bola|bataya|cancel\w*|notice|message|सुना|कहा|बोला|बताया|कैंसिल|मैसेज",
+)
+# 그날까지 끝낼 일을 적은 마디. 거기서 말한 날은 마감일이지 묻는 날이 아니다.
+DUE = words("마감|제출", "due|deadline|submit|(?:hand|turn) in", "截止|提交|交(?=作业|论文|报告|材料)", "jama|submit|deadline|जमा|सबमिट")
+# 앞날에 준비하는 일. 「내일 시험인데 저녁 뭐 나와?」는 오늘 저녁을, 「내일 시험인데 아침 뭐 나와?」는 내일 아침을 물은 것이다.
+PREPARED = words(
+    "시험|고사|퀴즈|발표|면접|과제|숙제|보고서|[레리]포트|논문", "exams?|tests?|quiz(?:zes)?|midterms?|finals?|presentations?|interviews?|assignments?|homework|papers?|reports?|essays?", "考试|测验|面试|作业|论文|报告|答辩",
+    "परीक्षा|एग्ज़ाम|टेस्ट|असाइनमेंट|इंटरव्यू",
+)
+IS_DONE = words("끝|마[치친쳤]", r"over|ends?|done|finish\w*", "结束|考完", "khatam|खत्म")
+THAT_DAY = words("그 날", "that (?:day|evening|night)", "那天|当天", "उस दिन|us din")
 # 싫거나 갈 수 없는 식당을 적은 마디. 「분식은 질렸는데 학식 뭐 나와?」는 분식당을 물은 것이 아니다.
 UNWANTED = words(
     "질[리렸려]|지겨|지겹|싫|별로|별론|맛 없|비싸|비싼|멀|먼데|닫|쉬는|쉰|공사|줄 (?:이|서|길)|못 가|안 가", r"tired of|sick of|bored of|(?:dont|do not|didnt) like|hate|clos\w*|shut|far|expensive|crowded|bad",
-    "腻|不(?:想|喜欢|好吃)|难吃|贵|远|关|休息|人多|排队", r"बंद|पसंद नहीं|दूर|महंगा|बोर|band|pasand nahi|door|me?he?nga|bore",
+    "腻|不(?:想|喜欢|好吃)|难吃|贵|远|关门?|休息|人多|排队", r"बंद|पसंद नहीं|दूर|महंगा|बोर|band|pasand nahi|door|me?he?nga|bore",
 )
+# 그 식당이 싫은 것이 아니라 거기서 나가기 싫다는 마디(「기숙사에서 나가기 싫은데 저녁 뭐 나와?」)
+STAYING = words("나가|나오기|멀리|밖", r"leav\w*|go(?:ing)? out", "出|离开", r"nikal\w*|bahar|निकल\S*|बाहर")
 # 식단을 묻는 사이에 오가는 말. 이 말과 아는 말로만 된 글은 다른 이야기를 꺼낸 것이 아니다(「맛있어?」, 「얼마야?」, 「고마워」, 「점심은 먹었고」).
 CHAT = re.compile(REACTIONS.pattern + "|" + words(
-    "맛 [있없]|맵|매워|싱거|느끼|얼마|가격|비싸|비싼|저렴|칼로리|카드|현금|(?:양|사람) (?:이|은|도)? (?=[많적])|많|적[어다]|줄 (?=이? 길)|길[어다]|혼잡|붐비|알레르기|비건|(?<![가-힣])왜|알겠|알았|싫|별론|됐|질[리렸려]|지겨|지겹|먹었|먹은|먹으[면러려]|굶|못 먹|안 먹|거르|걸렀|배 ?부[르른]|멀|먼데|일어났|도착|왔|갔|(?:수업|강의|시험|실험|알바|과제|운동|공부|일) (?:이|은|을)? (?=[^|]{0,6}끝|취소)|취소",
+    "맛 [있없]|맵|매워|싱거|느끼|얼마|가격|비싸|비싼|저렴|칼로리|카드|현금|(?:양|사람) (?:이|은|도)? (?=[많적])|많|적[어다]|줄 (?=이? 길)|길[어다]|혼잡|붐비|알레르기|비건|(?<![가-힣])왜|알겠|알았|싫|별론|됐|질[리렸려]|지겨|지겹|먹었|먹은|먹으[면러려]|굶|못 먹|안 먹|거르|걸렀|배 ?부[르른]|멀|먼데|일어났|도착|출발|왔|갔|잠[겼겨긴]|가는 (?:데|중|길)|갈 (?:건데|거|게)|늦[을는었어] (?:[것거듯] 같)?|분 (?:뒤|후)|끝나고|끝나면|(?:수업|강의|시험|실험|알바|과제|운동|공부|일) (?:이|은|을)? (?=[^|]{0,6}끝)",
     r"spicy|salty|sweet|much|pric\w+|expensive|cheap|calories|cash|cards?|crowded|busy|long|lines?|queue|seriously|why|nice one|ate|eaten|skipped|missed|"
-    r"tired of|sick of|(?:just )?woke(?: up)?|class(?:es)? (?:was|were|got|is) cancel\w*|kitn[aei] (?:ka|ki|ke)|me?he?ng[ai]|sast[ai]|t[ei]+kha|sach|kyun?",
-    "难吃|咸|油|多少钱|价格|便宜|贵|热量|刷卡|现金|排队|人多|为什么|真的|感谢|吃过|吃了|没吃|饱|腻|远|起床|睡醒",
-    r"कितन[ेाी] (?:का|की|के)|महंगा|सस्ता|तीखा|सच|क्यों",
+    r"tired of|sick of|(?:just )?woke(?: up)?|on (?:my|the) way|running late|heading (?:there|over|out)|leaving now|almost there|(?:be|get|getting|going) there|class(?:es)? (?:was|were|got|is) cancel\w*|kitn[aei] (?:ka|ki|ke)|me?he?ng[ai]|sast[ai]|t[ei]+kha|sach|kyun?",
+    "难吃|咸|油|多少钱|价格|便宜|贵|热量|刷卡|现金|排队|人多|为什么|真的|感谢|吃过|吃了|没吃|饱|腻|远|起床|睡醒|马上(?:就)?(?:到|去|过去|来)|在?路上|快到了?|刚到|出发",
+    r"कितन[ेाी] (?:का|की|के)|महंगा|सस्ता|तीखा|सच|क्यों|रास्ते में|निकल रह\S+|पहुंच\S*|raste mei?n?|nikal rah\w+|pahu?n?ch\w*",
 ).pattern)
 # 사정에서 말한 때를 가리키는 말(「수업이 7시에 끝나는데 그때도 열어?」)
 THEN = words("그 ?때|그 시간", "then|by then", "那时候?|那个时间", "तब|tab|us time")
 # 끼니를 먹을 수 있는지 묻는 말. 사정에서 시각을 말했으면 그 시각에 여는지를 물은 것이다(「6시에 끝나는데 저녁 돼?」).
 AVAILABLE = words("(?:돼|되[나는]|가능|먹을 수) ?", "can|could|able|still|left|available", "能|可以|还有", r"mil\w*|मिल\S*")
 REMARK = words(
-    "(?:데|고|서|니까|다|어|아|해|야|요|음|임|파|ㅠ|ㅜ|ㅋ|ㅎ)$", r"i|im|ive|id|my|we|sorry|thanks|thank|thx|ok|okay|hi|hello|hey|lol|starving|hungry", "我|想|要|有|得|了$|[啊呀吧饿好没]$|谢谢|你好",
+    "(?:데|고|서|니까|다|어|아|해|야|요|음|임|파|ㅠ|ㅜ|ㅋ|ㅎ)$", r"i|im|ive|id|my|we|is|are|was|were|has|had|will|sorry|thanks|thank|thx|ok|okay|hi|hello|hey|lol|starving|hungry", "我|想|要|有|得|去|了$|[啊呀吧饿好没]$|谢谢|你好",
     r"मैं|मुझे|हूं|नहीं|है$|चाहिए$|chahiye$|धन्यवाद|नमस्ते|main|mai|mujhe|muje|hu|hoon|hai$",
 )
 
@@ -663,20 +706,20 @@ ENDINGS = _known("""
 """)
 # 앞 질문에 이어 「그럼 내일은?」, 「and tomorrow?」처럼 바뀐 것만 말할 때 곁에 오는 말
 LINKS = _known("""
-    거도 것도 거랑 꺼도 외에 외엔 빼면 아니라 ok okay
+    거도 것도 거랑 꺼도 이거 이거는 이거도 외에 외엔 빼면 아니라 ok okay
     그럼 그러면 그리고 그 근데 아니 아 음 오 또 거 꺼 것 건 걸 게 거는 좀 다 말고 빼고 제외 제외하고 알려 알려줘 보여 보여줘 줘 주세요 바꿔서 다시 있어 있나 있냐 있니 있을까 있는 없어 없나 없냐 해 해요 하나 하나요 했어
     요일 날 때 쪽 중 중에 중에서 거기 여기 똑같아 똑같아요 똑같나 똑같나요 똑같은 같아 같아요 같나 같나요
     and or then so how what about bout is are there it that this one ones the a at in on for of to from until till through between only just pls please plz no not i mean meant instead same also too me tell show give can do does they
-    has have be will except excluding besides other than with without place hall same
+    has have be will except excluding besides other than with without place hall same but
     aur ka ki ke ko me mein mai m par pe to hi bhi sirf hai he h hain tak se tha thi batao dikhao do wala wali nahi chhodkar kya wahi wahan vahan yahan wo woh vo waise वो वह वैसे
     那 那么 呢 的 也 还 还有 和 跟 就 只 只要 只看 是 有 有没有 没有 给我 发我 发给我 看 看看 换成 要 整 都 吧 呀 啊 了 我问的是 不是 不要 除了 一个 一下 推荐 吗 里 在 没 到 至 从 那边 这边 那里 这里 呗 哈 一样 说 说一下
-    और का की के को में मे पर तो सिर्फ ही भी है हैं तक से वाला वाली वाले बताओ बताइए बता दो दिखाओ दिखाइए यह ये नहीं छोड़कर था थी थे क्या यही वही वहां यहां अच्छा
+    हॉल और का की के को में मे पर तो सिर्फ ही भी है हैं तक से वाला वाली वाले बताओ बताइए बता दो दिखाओ दिखाइए यह ये नहीं छोड़कर था थी थे क्या यही वही वहां यहां अच्छा
 """)
 # 어느 글에나 오는 말
 COMMON = LINKS | _known("""
-    그때 그때도 그날 그날은 그건 이건 곧 방금 건데 했는데 해줘 해주세요 해줄래 싶었 싶었는데 있을까요 있는거 거야 거예요 거임 건가 건가요 kahi kahin kisi din tab कहीं किसी दिन तब हल्का halka
-    그런데 그래서 그냥 와 헐 야 저 저기 혹시 제발 어떻게 어케 어떤지 안 안해 안하 못 더 싹 한번 한눈에 각 각각 제일 가장 젤 데 곳 날짜 수 번 분 사이 하루 종일 매번 두 세 네 여섯 군데 가지 있음 있지 있으면 있습니까 있는데 있던 있더라 있는지
-    없는 없음 없니 없이 없지 하는 하는지 하니 하냐 할 할까 함 하고 하는데 돼 돼요 되나 되나요 되는 되는지 됩니까 됨 주라 주실 줄래 줄 알 알아 알고 아는 알아봐 보고 볼 봐 보는 보면 보자 볼래 가르쳐 말해 보내 안내 올라왔 올라온 올라와 올라오 떴어 떴나 떴는지 떴음 떴니 업데이트 됐어 됐나 됐는지 이용 정상 찾아 확인 맞아 맞나 맞지 맞죠 일일 추천 궁금 궁금해 부탁 부탁해
+    그때 그때도 그날 그날은 그건 이건 곧 방금 건데 했는데 했지 했죠 했더라 했었지 해줘 해주세요 해줄래 싶었 싶었는데 있을까요 있는거 거야 거예요 거임 건가 건가요 kahi kahin kisi din tab कहीं किसी दिन तब हल्का halka
+    그런데 그래서 그냥 와 헐 야 저 저기 혹시 제발 어떻게 어케 어떤지 안 안해 안하 못 더 싹 한번 한눈에 각 각각 제일 가장 젤 데 곳 날짜 수 번 분 사이 하루 종일 매번 두 세 네 여섯 군데 가지 있음 있지 있으면 있습니까 있는데 있던 있더라 있는지 있네 있네요
+    없는 없음 없니 없이 없지 없네 없네요 하는 하는지 하니 하냐 할 할까 함 하고 하는데 돼 돼요 되나 되나요 되는 되는지 됩니까 됨 주라 주실 줄래 줄 알 알아 알고 아는 알아봐 보고 볼 봐 보는 보면 보자 볼래 가르쳐 말해 보내 안내 올라왔 올라온 올라와 올라오 떴어 떴나 떴는지 떴음 떴니 업데이트 됐어 됐나 됐는지 이용 정상 찾아 확인 맞아 맞나 맞지 맞죠 일일 추천 궁금 궁금해 부탁 부탁해
     문의합니다 문의드립니다 문의드려요 달라 다른지 차이 표 표로 늦었 매주 비교 비교해 정리 정리해 요약 요약해 목록 리스트 구성 싶어 싶은데 싶은 싶습니다 가 가면 가야 가요 가고 가는 이제 요즘 벌써 당장 바로 이따 이따가 여기 거기 어느 이 이런 그런 아이오 아이오야 안녕 안녕하세요
     남은 남 새로운 실시간 최신 해당 내 내가 나 나는 난 제가 저는 우리 저희 대신 포함 포함해서 빨리 간단히 자세히 자세하게 정확히 가능 가능해 가능한 가능한가요 안에 안에서 들어간 들어가는 들어있는 들어있어
     ㅋㅋ ㅋㅋㅋ ㅎㅎ ㅎㅎㅎ ㅠㅠ ㅜㅜ ㄱㄱ
