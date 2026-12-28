@@ -522,6 +522,17 @@ test("서버가 글자를 읽지 못했어도 함께 보낸 질문은 글자 주
   assert.match(text(readPanel(page).panel), /지금은 서버가 사진 속 글자를 읽을 수 없어요/);
 });
 
+test("규정 답에 적용 대상이 함께 오면 답 아래에 적고, 없으면 칸을 만들지 않는다", async () => {
+  const note = "가상 별빛 훈련 7회는 2098학년도 신입생부터 적용됩니다.";
+  for (const [fields, expected] of [[{ applies_to: [note] }, [["적용 대상(부칙)"], [note]]], [{}, null]]) {
+    const page = loadChat(serving({ [photoPath]: ok(unmatchedPhoto("")), [textPath]: ok({ ...regulationAnswer, ...fields }) }));
+    await sendFrom(page, { question: "가상 별빛 훈련은 몇 번 해야 하나요?", file: photo() });
+    const blocks = page.transcript.querySelectorAll(".applies-to");
+    assert.deepEqual(blocks.length ? [byTag(blocks[0], "p").map(text), byTag(blocks[0], "li").map(text)] : null, expected);
+    assert.equal(readTextAnswer(page).answer, regulationAnswer.answer);
+  }
+});
+
 test("읽은 글자를 고쳐 다시 물으면 사진은 다시 보내지 않고 고친 글자만 보낸다", async () => {
   const requests = [];
   let answers = [holdAnswer, campusAnswer];

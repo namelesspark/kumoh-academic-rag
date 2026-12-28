@@ -28,3 +28,5 @@ class PhotoQuestionResponse(BaseModel):
     sources: list[PhotoQuestionSource] = Field(default_factory=list)
     event: PosterEvent | None = None
     hold_reason: str | None = None
+    # 답으로 보인 조문의 기준이 누구부터 적용되는지(services/applies_to.py). 붙일 글이 없으면 이 필드가 없다.
+    applies_to: list[str] = Field(default_factory=list, exclude_if=lambda notes: not notes)

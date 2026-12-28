@@ -52,7 +52,8 @@ def _regulation(
         for citation in result["citations"]
         if (url := _source_url(citation["source_url"])) is not None
     ]
-    return PhotoQuestionResponse(kind="regulation", answer=result["answer"], sources=sources)
+    notes = [note for citation in result["citations"] for note in citation.get("applies_to", ())]
+    return PhotoQuestionResponse(kind="regulation", answer=result["answer"], sources=sources, applies_to=notes)
 
 
 async def answer_photo_question(

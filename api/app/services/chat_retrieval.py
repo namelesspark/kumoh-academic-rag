@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol, TypedDict
 
+from app.services.applies_to import card_notes
 from app.services.chat_relevance import is_ai_candidate
 from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
 
@@ -70,7 +71,7 @@ class ChatRetrieval:
 
     raw_search: Callable[[str], Sequence[SearchHit]] | None = field(default=None, kw_only=True)
 
-    def _citation(self, chunk: SearchChunk) -> dict:
+    def _citation(self, chunk: SearchChunk, *, question: str = "", lang: str = "ko") -> dict:
         document = (
             self.document_for_chunk(chunk)
             if self.document_for_chunk is not None
@@ -81,15 +82,21 @@ class ChatRetrieval:
                 source_url=self.source_url,
             )
         )
-        return {
+        citation = {
             "article_path": chunk.article_path,
             "document": document["document_title"],
             "effective_date": document["effective_date"],
             "snippet": document["source"][chunk.start:chunk.end],
             "source_url": document["source_url"],
         }
+        # 누구부터 적용되는지 정해진 기준이 든 조각에만 붙인다. 없으면 응답은 예전과 똑같다.
+        if notes := card_notes(citation, document["source"], question, lang):
+            citation["applies_to"] = notes
+        return citation
 
-    def find_article(self, document: str, article: str, title: str, paragraph: str = "") -> dict | None:
+    def find_article(
+        self, document: str, article: str, title: str, paragraph: str = "", *, lang: str = "ko",
+    ) -> dict | None:
         """번호를 아는 조문 하나를 인용으로 만든다. 색인에 없으면 None이다.
 
         document는 문서 이름의 끝(학칙), article은 조 번호(제57조), title은 검색에 함께 쓰는 조 제목, paragraph는 항(⑤)이다.
@@ -102,7 +109,7 @@ class ChatRetrieval:
             number = _ARTICLE_NUMBER.match(hit.chunk.article_path)
             if number is None or number.group() != article:
                 continue
-            citation = self._citation(hit.chunk)
+            citation = self._citation(hit.chunk, lang=lang)
             if citation["document"].endswith(document):
                 found.append(citation)
         exact = [citation for citation in found if paragraph and citation["article_path"].endswith(paragraph)]
@@ -121,7 +128,7 @@ class ChatRetrieval:
         answer = refusal_text(lang)
         citations = []
         for hit in hits:
-            citation = self._citation(hit.chunk)
+            citation = self._citation(hit.chunk, question=message, lang=lang)
             if not citations:
                 answer = citation["snippet"]
             citations.append(citation)

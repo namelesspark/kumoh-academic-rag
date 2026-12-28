@@ -199,6 +199,36 @@ for (const [lang, labels] of [
   });
 }
 
+for (const [lang, label] of [
+  ["ko", "적용 대상(부칙)"],
+  ["en", "Who this applies to (addenda)"],
+  ["zh", "适用对象（附则）"],
+]) {
+  test(`${lang} 화면은 서버가 보낸 적용 대상을 시행일 아래, 조문 원문 밖에 적는다`, async () => {
+    // 글자로만 넣는다. 태그처럼 생긴 글이 와도 요소가 되지 않는다.
+    const notes = ["가상 별빛 훈련 7회는 2098학년도 신입생부터 적용됩니다.", "<b>가상</b> 둘째 기준"];
+    const [card, plain] = await submitQuestion([{ ...citation, applies_to: notes }, citation], { lang });
+    const [, , dateLine, block, ...rest] = card.children;
+    assert.equal(dateLine.className, "date");
+    assert.equal(block.className, "applies-to");
+    const [title, list] = block.children;
+    assert.equal(title.textContent, label);
+    assert.equal(list.tagName, "ul");
+    assert.deepEqual(list.children.map(item => [item.tagName, item.textContent]), notes.map(note => ["li", note]));
+    const snippet = rest.find(node => node.tagName === "blockquote");
+    assert.equal(snippet.textContent, citation.snippet);
+    assert.equal(plain.children.some(node => node.className === "applies-to"), false);
+  });
+}
+
+for (const [label, applies_to] of [["null", null], ["빈 목록", []], ["글자 하나", "가상"], ["글이 아닌 값", [null, {}, "  "]]]) {
+  test(`적용 대상이 ${label}이면 칸을 만들지 않는다`, async () => {
+    const [card] = await submitQuestion([{ ...citation, applies_to }]);
+    assertCitationContent(card, citation);
+    assert.equal(card.children.length, 4);
+  });
+}
+
 for (const [label, fields] of unlinkedCases) {
   test(`keeps the citation intact without a source link for ${label}`, async () => {
     const [card] = await submitQuestion([{ ...citation, ...fields }]);

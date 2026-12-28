@@ -157,6 +157,10 @@ class Citation(BaseModel):
     # 원문 링크. 아직 공개 웹 주소(URL, Uniform Resource Locator)가 없는 문서도 있어 null을 허용한다.
     source_url: str | None = None
 
+    # 인용한 조문의 기준이 누구부터 적용되는지. 규정 뒤의 부칙을 우리 말로 적은 글이고 요청한 언어로 나간다.
+    # 붙일 글이 없는 인용에는 이 필드가 없다(services/applies_to.py).
+    applies_to: list[str] = Field(default_factory=list, exclude_if=lambda notes: not notes)
+
 
 class LatencyMs(BaseModel):
     """단계별로 걸린 시간을 1000분의 1초 단위(ms, 밀리초)로 적는다.
