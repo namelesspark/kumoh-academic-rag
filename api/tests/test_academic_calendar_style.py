@@ -300,7 +300,10 @@ class AcademicCalendarStyleTest(unittest.TestCase):
     def test_section_is_appended_after_existing_rules(self):
         before = strip_comments(self.raw[:self.raw.index(MARKER)])
         self.assertIsNone(re.search(r"\.acal\b|data-acal", before))
-        self.assertIsNone(re.search(r"@container", before), "컨테이너 쿼리는 이 절에만 있다")
+        # 2026-12-29부터 첫 화면 카드도 제 폭을 재어 글자 크기를 정한다(card). 달력의 이름(acal)은 이 절에만 있다.
+        self.assertEqual(set(re.findall(r"@container\s+([\w-]*)", before)), {"card"})
+        self.assertNotIn("container-name: acal", before)
+        self.assertNotRegex(before, r"container:\s*acal")
 
     # --- 격자 -----------------------------------------------------------------------------------
 
