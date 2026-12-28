@@ -145,6 +145,10 @@ class Citation(BaseModel):
     # article_path 형식과 같다. 예: "제30조(전과) ①"
     article_path: str
 
+    # 조가 놓인 장과 절. 예: "제13장 제2절 계절수업". 제목이 같은 조가 어디 이야기인지 알려 준다.
+    # 장·절이 없는 문서의 조에는 이 필드가 없다.
+    section: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
     # 규정 문서 이름. 예: "학사운영규정"
     document: str
 

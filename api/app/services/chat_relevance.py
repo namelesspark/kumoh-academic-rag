@@ -88,7 +88,7 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "예비군": ("공결",),
     "재시험": ("추가시험",),
     "수강정정": ("수강신청", "변경"),
-    "수강철회": ("수강신청", "취소"),
+    "수강변경": ("수강신청", "변경"),
     "이의신청": ("정정",),
     "자퇴": ("퇴학",),
     "조건": ("자격", "요건"),
@@ -101,12 +101,63 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "성적증명서": ("증명서",),
     "졸업증명서": ("증명서",),
 }
+# 학생이 신청한 과목을 빼는 일을 묻는 말. 규정은 이 일을 수강신청 '변경'이라고 적고, 기간도 그 조에 적는다.
+# '취소'는 학교가 정한 까닭으로 지우는 일에 쓴다. 그래서 '수강신청이 취소되는 경우'는 고르지 않는다.
+# 과목과 빼는 말 사이에는 몇 과목인지, 언제인지가 끼어든다(「과목 두 개만 취소」, 「수업을 중간에 그만두고」).
+# 같은 글자를 두 가지로 읽을 수 있는 꼴(「중」과 「중도」)은 함께 적지 않는다. 그 글자가 길게 이어진 질문에서 검사가 끝나지 않는다.
+_BETWEEN = r"(?:\s*(?:[들은는을를도만다한두세네몇개쯤중\d]|에서?|하나|정도|모두|전부|일부|중간))*\s*"
+# 까닭을 길게 적은 질문(「이 수업 저랑 안 맞아서 취소하려고요」). 사이에 다른 일의 이름이 있으면 그 일을 취소하는 것이다.
+_REASON = (
+    r"(?:(?!성적|학점|전공|과정|휴학|복학|자퇴|전과|장학|등록|졸업|시험|공결|출석|결석|예약|상담|기숙사|생활관|동아리"
+    r"|하루|며칠|[몇한두세]\s*번)"
+    r"[^.?!\n]){0,30}?"
+)
+_DROPPING = re.compile(
+    r"드랍|드롭"
+    rf"|(?:수강(?:\s*신청)?한?(?:\s*[거것])?|과목|강의|수업|강좌|(?<!\w)(?<!\w\s)과정){_BETWEEN}"
+    r"(?:취소|철회|포기|그만\s*두)"
+    rf"|(?:수강(?!료)|과목|강의(?!실|평가)|수업(?!료)|강좌){_REASON}"
+    r"(?:(?:취소|철회|포기)\s*(?:하고\s*싶|하려|할\s*(?:수|래|까)|해도|해야|하는|하면|가능)"
+    # 「수업을 빼다」는 그날 수업에 빠진다는 뜻이다. 「수업 하나 빼고 싶어」, 「수업을 뺄 수 있는 기간」은 과목을 빼는 일이다.
+    r"|(?<!수업)(?<!수업\s)(?<!수업을\s)(?:빼고\s*싶|빼려|빼도|빼는|뺄)|(?:빼는|뺄\s*수\s*있는)\s*(?:기간|시기)"
+    r"|그만\s*(?:듣|들))"
+)
+# 과목을 빼는 말이 있어도 묻는 것은 다른 일인 질문. 교수가 수업을 한 번 쉬는 일(휴강), 돈을 돌려받는 일, 졸업에 모자라지
+# 않는지, 학교가 취소하는 일(「부정행위하면 과목 취소돼?」)을 적은 조를 찾아야 한다.
+_NOT_DROPPING = re.compile(
+    r"휴강|보강|취소하[시셨]|환불|반환|돌려\s*[받주]|등록금\S{0,3}\s*(?:어떻게|얼마)|빼도\s*졸업"
+    r"|(?:부정행위|커닝|재수강|폐강|휴학|결석|초과|중복|겹치|안\s*내)[^.?!\n]{0,15}면\s[^.?!\n]{0,15}취소\s*[되돼됐된될]"
+)
+# '변경'을 앞에 둔다. '수강신청 변경'으로 이웃하면 제목이 같은 조가 취소를 적은 조를 앞선다.
+_DROPPING_TERMS = ("변경", "수강신청", "취소")
+# 계절학기를 가리키는 말. 방학이라는 말만으로는 고르지 않는다. 방학에 듣는 수업이라고 적었을 때만 고른다. 방학에
+# 「들어가는」 날, 방학 때 하는 다음 학기 「수강신청」, 「학점교류」, 「강의실」과 「강의평가」는 계절학기 이야기가 아니다.
+_SEASON = re.compile(
+    r"계절|(?:여름|겨울|하계|동계)\s*"
+    r"(?:학기|수업|방학(?:\s*(?:때|에|중|동안))*\s*"
+    r"(?:듣|들(?!어[가간갈갔])|수강(?!\s*신청)|수업|과목|강의(?!실|평가)|학점(?!\s*교류)))"
+)
+# 외국어 질문이 계절학기를 말한 꼴. 「summer」만으로는 고르지 않는다. 방학 이야기일 수 있다.
+_FOREIGN_SEASON = re.compile(
+    r"\b(?:summer|winter|seasonal)\s+(?:session|semester|term|school|class|course)"
+    r"|(?:暑[期假]|寒假|[夏冬]季|季节)的?\s*(?:学期|课|修)"
+    r"|(?:समर|विंटर|ग्रीष्म(?:कालीन)?|शीत(?:कालीन)?|सीज\u093c?नल)\s*(?:सेमेस्टर|सेशन|टर्म|स्कूल|क्लास|कोर्स|सत्र)"
+    r"|(?:समर|विंटर)\s+में\s.{0,40}(?:क्रेडिट|कोर्स|क्लास)"
+)
+# 계절학기를 물은 줄에만 붙이는 말. 계절수업 절은 등록금을 수강료라고 적고, 결석 대신 출석을 적는다.
+# '얼마'만으로는 돈을 묻는다고 보지 않는다. 학점을 물을 때도 쓴다.
+_SEASON_TERMS = (
+    (re.compile(r"등록금|수업료|학비|비용|(?<!\w)돈"), "수강료"),
+    (re.compile(r"결석|빠[지져질진졌]|빼먹"), "출석"),
+    (re.compile(r"다시\s*(?:듣|들|수강)"), "재수강"),
+)
 # 물음의 종류 -> 그 답이 실릴 조 제목의 낱말. 검색 질의에는 넣지 않고, 주제가 맞는 조 가운데
 # 순위를 가를 때만 쓴다. '언제'는 묻는 말이라 핵심 낱말에서 빠져 '휴학시기'를 알아보지 못했다.
 _TITLE_HINTS = (
     (re.compile(r"언제|며칠|기한"), ("시기", "기간")),
     (re.compile(r"어떻게|어떡|방법|어디|서류"), ("절차", "방법", "제출")),
     (re.compile(r"자격|조건|기준|누가|누구"), ("자격", "대상", "요건")),
+    (re.compile(r"틀렸|틀린|잘못|고치|고칠|고쳐|이상하|이상한|이상해"), ("정정",)),
 )
 
 
@@ -160,10 +211,48 @@ def core_words(line: str) -> tuple[str, ...]:
 
 
 def _with_synonyms(words: tuple[str, ...]) -> tuple[str, ...]:
-    """원래 낱말 뒤에 `SYNONYMS`의 동의어를 한 번씩 덧붙인다. 덧붙인 낱말은 다시 넓히지 않는다."""
+    """원래 낱말 뒤에 `SYNONYMS`의 동의어를 한 번씩 덧붙인다. 덧붙인 낱말은 다시 넓히지 않는다.
 
-    synonyms = (synonym for word in words for synonym in SYNONYMS.get(word, ()))
+    이웃한 두 낱말은 붙여서도 찾는다. 「수강 취소」와 「수강취소」는 띄어쓰기만 다른 같은 말이다.
+    """
+
+    joined = (left + right for left, right in zip(words, words[1:]))
+    synonyms = (synonym for word in (*words, *joined) for synonym in SYNONYMS.get(word, ()))
     return tuple(dict.fromkeys((*words, *synonyms)))
+
+
+def _search_words(line: str) -> tuple[str, ...]:
+    """한 줄의 핵심 낱말과 그 동의어. 과목을 빼는 일이나 계절학기를 물은 줄에는 규정이 쓰는 말도 붙인다."""
+
+    text, words = _plain(line), _with_synonyms(core_words(line))
+    if _asks_to_drop(text):
+        words += _DROPPING_TERMS
+    if _SEASON.search(text):
+        # 「여름계절」, 「하계학기에」처럼 어떻게 적었든 규정의 말로도 찾는다.
+        words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)))
+    return tuple(dict.fromkeys(words))
+
+
+def _asks_to_drop(text: str) -> bool:
+    return _DROPPING.search(text) is not None and _NOT_DROPPING.search(text) is None
+
+
+def drops_a_course(question: str) -> bool:
+    """학생이 신청한 과목을 빼는 일을 물었는지. 계절학기에는 규정도 「수강 취소」라고 적으므로 고르지 않는다."""
+
+    text = _plain(question)
+    return _asks_to_drop(text) and _SEASON.search(text) is None
+
+
+def keep_season(question: str, words: str) -> str:
+    """외국어 질문이 계절학기를 말했는데 한국어 검색어에서 그 말이 빠졌으면 앞에 되살린다.
+
+    모델은 「之前挂掉的课能在暑期学期重修吗」를 「재수강 가능 여부」로만 옮기기도 한다. 그러면 보통 학기의 조문만 찾는다.
+    """
+
+    if _FOREIGN_SEASON.search(_plain(question)) is None or re.search("계절|여름|겨울|하계|동계", words):
+        return words
+    return f"계절학기 {words}"
 
 
 def search_query(query: str) -> str:
@@ -176,19 +265,21 @@ def search_query(query: str) -> str:
 
     lines = []
     for line in query.splitlines():
-        terms = (*_ARTICLE_NUMBER.findall(_plain(line)), *_with_synonyms(core_words(line)))
+        terms = (*_ARTICLE_NUMBER.findall(_plain(line)), *_search_words(line))
         if terms:
             lines.append(" ".join(dict.fromkeys(terms)))
     return "\n".join(lines)
 
 
 def title_hints(query: str) -> tuple[str, ...]:
-    """질문이 시기, 절차, 자격 가운데 무엇을 묻는지 보고 답이 실릴 조 제목의 낱말을 돌려준다."""
+    """질문이 시기, 절차, 자격, 정정 가운데 무엇을 묻는지 보고 답이 실릴 조 제목의 낱말을 돌려준다."""
 
     text = _plain(query)
-    return tuple(dict.fromkeys(
-        hint for pattern, hints in _TITLE_HINTS if pattern.search(text) for hint in hints
-    ))
+    found = [hint for pattern, hints in _TITLE_HINTS if pattern.search(text) for hint in hints]
+    if drops_a_course(query):
+        # 과목을 빼는 기간과 방법은 '수강신청 변경절차'에 있다. 학교가 지우는 일을 적은 '취소 및 삭제'보다 앞에 둔다.
+        found.append("절차")
+    return tuple(dict.fromkeys(found))
 
 
 def cleaned_search(
@@ -236,15 +327,25 @@ def keep_supported(
     return supported_search
 
 
+def ai_candidate_test(query: str) -> Callable[[JudgedChunk], bool]:
+    """질문 하나로 조각을 가리는 함수를 만든다. AI에 보낼 후보는 핵심 낱말이나 그 동의어 하나 이상, 또는 질문에 적힌 조 번호로 판정한다.
+
+    질문의 낱말은 한 번만 뽑는다. 조각마다 다시 뽑으면 긴 질문에서 그만큼 느려진다.
+    """
+
+    # '제165조 설명해줘', '제11조 내용'처럼 조문에 없는 말이 곁에 있어도 번호로 짚은 조는 받는다.
+    numbers = set(_ARTICLE_NUMBER.findall(_plain(query)))
+    words = {word for line in query.splitlines() for word in _search_words(line)}
+
+    def is_candidate(chunk: JudgedChunk) -> bool:
+        text = "".join(_plain(chunk.text).split())
+        number = _ARTICLE_NUMBER.match(_plain(chunk.article_path))
+        if number and number.group() in numbers:
+            return True
+        return any(word in text or (len(word) > 2 and word[:-1] in text) for word in words)
+
+    return is_candidate
+
+
 def is_ai_candidate(query: str, chunk: JudgedChunk) -> bool:
-    """AI에 보낼 후보는 핵심 낱말이나 그 동의어 하나 이상, 또는 질문에 적힌 조 번호로 판정한다."""
-    text = "".join(_plain(chunk.text).split())
-    number = _ARTICLE_NUMBER.match(_plain(chunk.article_path))
-    for line in query.splitlines():
-        # '제165조 설명해줘', '제11조 내용'처럼 조문에 없는 말이 곁에 있어도 번호로 짚은 조는 받는다.
-        if number and number.group() in _ARTICLE_NUMBER.findall(_plain(line)):
-            return True
-        words = _with_synonyms(core_words(line))
-        if any(word in text or (len(word) > 2 and word[:-1] in text) for word in words):
-            return True
-    return False
+    return ai_candidate_test(query)(chunk)

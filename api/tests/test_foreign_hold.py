@@ -302,5 +302,35 @@ class ForeignHoldJudgmentTests(unittest.TestCase):
                 self.assertIs(events[-1][1]["guided"], True)
 
 
+class SameNumberTests(unittest.TestCase):
+    """외국어 답은 조 번호를 두 표기로 나란히 적는다. 괄호 안의 번호가 옆 조의 것이면 앞 번호에 맞춘다."""
+
+    def test_the_number_in_brackets_follows_the_number_before_it(self):
+        for lang, answer in ANSWERS.items():
+            with self.subTest(lang=lang):
+                wrong = answer.replace("제3조", "제4조")
+                self.assertNotEqual(wrong, answer)
+                events, body = both((wrong,), lang)
+                self.assertEqual((answer_text(events), body["answer"]), (answer, answer))
+
+    def test_a_title_beside_the_number_does_not_matter(self):
+        self.assertEqual(ai_chat.same_numbers("第3条（제4조 달빛 열람），虚构。", RESULT["citations"]), "第3条（제3조 달빛 열람），虚构。")
+
+    def test_other_writings_are_left_alone(self):
+        for answer in (
+            # 앞 번호가 보낸 조문의 것이 아니면 어느 쪽이 맞는지 알 수 없다.
+            "根据第9条（제3조），由虚构的管理员发放。",
+            # 가지 번호가 붙은 조와, 번호가 나란하지 않은 글
+            "According to Article 3 (제4조의2), the fictional keeper hands it out.",
+            # 두 조를 나란히 적은 괄호. 첫 번호는 바로 앞의 번호와 짝이 아니다.
+            "根据第5条和第3条（제5조、제3조），由虚构的管理员发放。",
+            "According to Articles 5 and Article 3 (제5조(달), 제3조(별)), the fictional keeper hands it out.",
+            "According to Article 3 (제3조) and Article 5 (제5조), the fictional keeper hands it out.",
+            "제3조(제4조)",
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(ai_chat.same_numbers(answer, RESULT["citations"]), answer)
+
+
 if __name__ == "__main__":
     unittest.main()
