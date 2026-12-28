@@ -58,7 +58,7 @@ from app.services.record_phrases import LABELS, listed, say, sentences
 
 Term = tuple[int, int]  # (연도, 학기)
 
-# 학칙(2026-11-01 개정본)과 학사운영 규정(2026-06-01 개정본)에서 조 번호와 숫자만 옮겼다. 2026-12-28에 읽었다.
+# 학칙(2026-11-01 개정본)과 학사운영 규정(2026-12-24 개정본)에서 조 번호와 숫자만 옮겼다. 2026-12-28에 읽었다.
 REQUIRED_GPA = Decimal("2.00")   # 학칙 제64조. 전 학년 평점평균
 GPA_SCALE = "4.50"               # 학칙 제56조
 WARNING_GPA = Decimal("1.75")    # 학칙 제57조 ①. 한 학기 평점평균이 이 값 미만이면 학사경고
@@ -625,7 +625,7 @@ def _warning(student_id: str, progress: Progress, lang: Lang) -> RecordWarning:
     left = DISMISSAL_TOTAL - len(warned)
     steps = []
     if status == "current":
-        steps.append(say("성적 확정일부터 수강신청 전날까지 학생상담센터(학생회관 202호)나 교수학습개발센터에서 한 번 이상 상담받아야 합니다.", lang))
+        steps.append(say("성적 확정일부터 수강신청 전날까지 학생상담센터(학생회관 202호)나 AX교수학습센터에서 한 번 이상 상담받아야 합니다.", lang))
     if limited := credit_cap(progress, lang):
         steps.append(limited)
     if warned:

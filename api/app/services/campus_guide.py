@@ -69,6 +69,8 @@ CAMPUS_TEL_EDISON = _source(CAMPUS_TEL.title, CAMPUS_TEL.url, EDISON_CHECKED_ON)
 # 벤처창업관과 공학교육혁신센터(저장소 소유자 요청, 2026-12-27)도 같은 날 두 페이지를 열어 대조했다.
 #   - 캠퍼스 맵: "벤처창업관"에 창업진흥센터와 교수학습개발센터가 적혀 있다.
 #   - 미래교육혁신본부 소개: "공학교육혁신센터 : 공동실험실습관 313호"와 그 센터가 하는 일이 적혀 있다.
+#     "AX교수학습센터 : 공동실험실습관 201호, 벤처창업관 318호"도 적혀 있다. 교수학습개발센터의 지금 이름이고,
+#     학사운영 규정도 2026-12-24 개정(제81차)에서 이 이름으로 바꿨다. 화면에는 지금 이름을 적는다.
 EDUCATION_INNOVATION = _source(
     "미래교육혁신본부 소개", "https://www.kumoh.ac.kr/ko/sub01_03_06_01.do", EDISON_CHECKED_ON)
 
@@ -158,9 +160,9 @@ CAMPUS_PLACES: tuple[CampusPlace, ...] = (
         id="venture-hall",
         name="벤처창업관",
         category="building",
-        purpose="창업진흥센터와 교수학습개발센터가 있는 건물",
+        purpose="창업진흥센터와 AX교수학습센터가 있는 건물",
         location="양호동 캠퍼스",
-        sources=[CAMPUS_MAP_EDISON],
+        sources=[CAMPUS_MAP_EDISON, EDUCATION_INNOVATION],
     ),
     # --- 건물 안 시설 ---------------------------------------------------------
     # 학생식당은 이슈가 "건물 7곳"으로 묶어 부르지만, 학교 복지시설 표(`CAFETERIA` 출처)에
@@ -271,8 +273,9 @@ PLACE_WORDS = Phrasebook({
     "자율전공·첨단산업융합 학사지원실이 있는 건물": (
         "Building with the academic support office for liberal studies and advanced industry convergence",
         "设有自律专业·尖端产业融合学务支援室的建筑"),
-    "창업진흥센터와 교수학습개발센터가 있는 건물": (
-        "Building with the startup promotion center and the center for teaching and learning", "设有创业振兴中心和教学学习开发中心的建筑"),
+    "창업진흥센터와 AX교수학습센터가 있는 건물": (
+        "Building with the startup promotion center and the AX Center for Teaching and Learning",
+        "设有创业振兴中心和 AX 教学学习中心的建筑"),
     "공학교육인증 프로그램 운영과 창의융합형공학인재양성지원사업": (
         "Engineering education accreditation programs and the creative convergence engineering talent project",
         "工程教育认证项目运营及创意融合型工程人才培养支援事业"),

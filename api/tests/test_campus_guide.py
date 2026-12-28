@@ -399,13 +399,15 @@ class CampusGuideEndpointTest(CampusGuideTestCase):
              ("https://www.kumoh.ac.kr/ko/campusTel02.do", "2026-12-27")],
         )
         # 같은 날 더한 두 곳도 확인한 페이지와 그 확인일만 갖는다. 공학교육혁신센터는 건물이 아니라 건물 안 시설이다.
-        for place_id, category, location, url in (
-            ("venture-hall", "building", "양호동 캠퍼스", "https://www.kumoh.ac.kr/ko/campusMap.do"),
-            ("engineering-education-center", "facility", "공동실험실습관 313호", "https://www.kumoh.ac.kr/ko/sub01_03_06_01.do"),
+        campus_map, innovation = "https://www.kumoh.ac.kr/ko/campusMap.do", "https://www.kumoh.ac.kr/ko/sub01_03_06_01.do"
+        for place_id, category, location, urls in (
+            ("venture-hall", "building", "양호동 캠퍼스", [campus_map, innovation]),
+            ("engineering-education-center", "facility", "공동실험실습관 313호", [innovation]),
         ):
             added = {place.id: place for place in CAMPUS_PLACES}[place_id]
             self.assertEqual((added.category, added.location), (category, location))
-            self.assertEqual([(source.url, source.checked_on.isoformat()) for source in added.sources], [(url, "2026-12-27")])
+            self.assertEqual(
+                [(source.url, source.checked_on.isoformat()) for source in added.sources], [(url, "2026-12-27") for url in urls])
         # 같은 주소를 쓰는 다른 장소의 확인일은 그대로다. 다시 대조하지 않은 것을 대조했다고 적지 않는다.
         techno = {place.id: place for place in CAMPUS_PLACES}["techno-hall"]
         self.assertEqual({source.checked_on.isoformat() for source in techno.sources}, {"2026-11-12"})
