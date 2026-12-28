@@ -256,12 +256,19 @@ test("기능 카드는 둥근 심볼 아이콘을 그대로 두고 위에 얇은
   assert.equal(top(".card", "border-radius"), "var(--corner)");
   assert.equal(top(".card", "position"), "relative");
   const mark = Object.fromEntries(rules.chat.filter(rule => rule.context.length === 0 && rule.selector === ".card::before").flatMap(rule => rule.declarations));
-  assert.deepEqual(mark, { content: '""', position: "absolute", top: "0", left: "22px", width: "54px", height: "6px",
+  assert.deepEqual(mark, { content: '""', position: "absolute", top: "0", left: "calc(50% - 27px)", width: "54px", height: "6px",
     background: "var(--card-mark)", transform: "skewX(-32deg)", "pointer-events": "none" });
-  // 왼쪽 자리는 카드의 안쪽 여백과 같아 아이콘의 왼쪽 선에 맞는다. 좁은 화면도 같다.
-  assert.equal(top(".card", "padding"), mark.left);
-  assert.equal(within(".card::before", "left", "max-width"), within(".card", "padding", "(max-width: 680px)"));
-  assert.equal(within(".card::before", "left", "max-width"), "14px");
+  // 아이콘, 이름, 장식이 모두 카드 가운데에 선다(저장소 소유자 요청, 2026-12-28). 장식의 자리는 카드 가운데에서 제 폭의 절반만큼 왼쪽이고, 어느 폭에서도 바꾸지 않는다.
+  assert.equal(px(mark.width) / 2, 27);
+  assert.ok(!rules.chat.some(rule => rule.context.length > 0 && rule.selector === ".card::before"));
+  // 카드의 양옆 안쪽 여백은 같다. 다르면 가운데가 어긋난다.
+  for (const rule of rules.chat.filter(rule => rule.selector === ".card")) for (const [name, value] of rule.declarations) if (name === "padding") assert.ok(value.split(" ").length <= 3, value);
+  // 같은 이름의 규칙이 여럿이면 뒤의 것이 이긴다. 끝까지 남는 값으로 본다.
+  const last = (selector, property) => rules.chat.filter(rule => rule.context.length === 0 && rule.selector.split(",").map(name => name.trim()).includes(selector)).flatMap(rule => rule.declarations).filter(([name]) => name === property).at(-1)?.[1];
+  assert.deepEqual(["align-items", "text-align"].map(name => last(".card", name)), ["center", "center"]);
+  assert.deepEqual(["flex-direction", "align-items"].map(name => last(".card-heading", name)), ["column", "center"], "아이콘 아래에 이름");
+  // 화살표가 자리를 차지하면 이름이 왼쪽으로 밀리고, 뒤 여백으로 되돌리면 넓은 카드에서도 이름이 두 줄로 갈라진다. 폭이 0인 상자에 담아 넘쳐 보이게 한다.
+  assert.deepEqual(["content", "display", "width", "text-indent", "margin"].map(name => last("button.card .card-title::after", name)), ['"›"', "inline-block", "0", "6px", undefined]);
   // 색은 라이트에서 학교 파랑, 다크에서 하늘색이다(어두운 카드 위의 파랑은 묻힌다).
   const marks = rules.chat.filter(rule => rule.declarations.some(([name]) => name === "--card-mark"))
     .map(rule => [rule.selector, rule.context.length, rule.declarations.find(([name]) => name === "--card-mark")[1]]);

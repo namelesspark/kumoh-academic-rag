@@ -550,7 +550,7 @@ h1, h2, h3, p { margin-top: 0; }
 .card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 6px;
   width: 100%;
@@ -559,15 +559,18 @@ h1, h2, h3, p { margin-top: 0; }
   border-radius: var(--corner);
   background: var(--white);
   color: var(--ink);
-  text-align: left;
+  text-align: center;
   word-break: keep-all;
 }
 .card-title { color: var(--ink); font-size: 1rem; font-weight: 700; }
 /* 카드에는 아이콘과 이름만 둔다. 설명 글은 두지 않는다(저장소 소유자 요청 2026-12-21. 설명은 사용법 안내가 맡는다).
    카드 여섯 개는 모두 누르는 버튼이라 화살표가 붙는다. 준비 중 카드는 점선 테두리와 문구로 구분한다. */
-/* 화살표 앞의 이음 글자(U+2060)는 화살표만 다음 줄로 떨어지지 않게 한다. 중국어 이름은 빈칸이 없어, 글자 사이에서 줄을 바꾸되 두 줄의 길이를 고르게 한다. */
-button.card .card-title::after { content: "\2060›"; margin-left: 6px; }
-button.card .card-title:lang(zh) { word-break: normal; text-wrap: balance; }
+/* 화살표가 자리를 차지하면 이름이 그 절반만큼 왼쪽으로 밀려 아이콘과 가운데가 어긋난다. 그래서 화살표를 폭이 0인 상자에 담아 오른쪽으로 넘쳐 보이게 한다.
+   폭이 없으니 이름이 한 줄에 들어가는데도 두 줄로 갈라지거나 화살표만 다음 줄로 떨어지는 일이 없다.
+   두 줄이 되는 이름은 두 줄의 길이를 고르게 한다. 중국어 이름은 빈칸이 없어 글자 사이에서 줄을 바꾼다. */
+button.card .card-title { text-wrap: balance; }
+button.card .card-title::after { content: "›"; display: inline-block; width: 0; text-indent: 6px; white-space: nowrap; }
+button.card .card-title:lang(zh) { word-break: normal; }
 button.card:hover { border-color: var(--link-ink); background: var(--tint); }
 button.card:hover .card-title { text-decoration: underline; text-underline-offset: 3px; }
 .card.soon { border-style: dashed; border-color: var(--edge); background: var(--relief-surface); box-shadow: none; }
@@ -1075,14 +1078,14 @@ body[data-conversation-drawer="open"] #guide-button, body:has(#conversation-toas
 .transcript { padding: 28px 0; overflow: visible; }
 .cards { gap: 16px; }
 /* 기능 카드·패널·답변 말풍선은 큰 판과 같은 면에서 솟은 볼록이다. 선은 투명으로 남겨 크기를 지키고, 강제 색상 모드에서는 그 선이 경계가 된다. */
-.card { border: 1px solid transparent; border-radius: var(--corner); padding: 22px; background: var(--relief-surface); box-shadow: var(--emboss); }
+.card { border: 1px solid transparent; border-radius: var(--corner); padding: 20px 22px 16px; background: var(--relief-surface); box-shadow: var(--emboss); }
 .feature-panel { border: 1px solid transparent; border-radius: var(--corner); background: var(--relief-surface); box-shadow: var(--emboss); }
 .reply { padding: 18px; border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); box-shadow: var(--emboss); }
 .graduation table { background: transparent; }
 /* 카드 위 끝의 파란 얇은 평행사변형(저장소 소유자 요청, 2026-12-21). 꾸밈이라 누를 수 없고 읽기 도구에 들리지 않는다.
-   왼쪽 끝은 카드 아이콘의 왼쪽 끝(카드 안쪽 여백)과 맞춘다. */
+   아이콘과 이름이 카드 가운데에 있으므로 이것도 가운데에 둔다(2026-12-28. 전에는 셋 다 왼쪽이었다). */
 .card { position: relative; }
-.card::before { content: ""; position: absolute; top: 0; left: 22px; width: 54px; height: 6px; background: var(--card-mark); transform: skewX(-32deg); pointer-events: none; }
+.card::before { content: ""; position: absolute; top: 0; left: calc(50% - 27px); width: 54px; height: 6px; background: var(--card-mark); transform: skewX(-32deg); pointer-events: none; }
 button.card { transform: translateY(0); transition: transform .18s ease-out, background-color .18s ease-out, border-color .18s ease-out; }
 button.card:hover:not([data-restored]) { border-color: var(--focus-ink); background: var(--tint); transform: translateY(-4px); }
 .site-footer { flex: none; width: 100%; margin: 0; padding: 12px 24px 30px; }
@@ -1101,8 +1104,7 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
   .chat { min-height: max(350px, calc(100dvh - 180px - var(--techmo-dock-height))); }
   .composer { padding: 0; }
   .transcript { padding: 22px 0; }
-  .card { padding: 14px; }
-  .card::before { left: 14px; }
+  .card { padding: 16px 10px 12px; }
   /* 이 폭에서는 유리 판과 카드 사이가 좁아(옆 12px, 위 28px) 44px 컷이 첫 줄 오른쪽 카드의 모서리에 닿는다. 닿지 않는 28px로 줄인다. */
   .layout { --cut-plate: 28px; }
   .login-content { width: calc(100% - 32px); padding-top: 36px; padding-bottom: 80px; }
@@ -1235,6 +1237,9 @@ button.card:hover:not([data-restored]) { border-color: var(--focus-ink); backgro
 .title-ticks i { flex: none; width: 1px; height: 7px; background: var(--drawing-line); }
 .title-ticks i:nth-child(5n + 1) { height: 13px; }
 .card-heading, .panel-title { display: flex; align-items: center; gap: 12px; }
+/* 첫 화면의 카드는 아이콘 아래에 이름을 두고 둘 다 카드 가운데에 놓는다(저장소 소유자 요청, 2026-12-28).
+   나란히 두고 가운데로 모으면 이름 길이마다 아이콘 자리가 달라져, 위아래 카드의 아이콘이 어긋난다. */
+.card-heading { flex-direction: column; justify-content: center; gap: 8px; }
 .feature-badge { display: inline-grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 6px 50% 50% 50%; background: radial-gradient(120% 120% at 68% 70%,var(--icon-bright) 0%,var(--sky) 38%,var(--blue) 100%); box-shadow: 0 6px 14px var(--icon-shadow); }
 .feature-badge svg { width: 23px; height: 23px; fill: none; stroke: var(--white); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .feature-badge .a { stroke: var(--yellow); }
