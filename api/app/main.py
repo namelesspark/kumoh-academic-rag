@@ -60,6 +60,8 @@ CHAT_WEB_MEDIA_TYPES = {
     "lang-hi.js": "text/javascript",
     # 브라우저 탭에 보이는 작은 그림. 대학 공식 상징이 아니라 이 서비스가 직접 그린 표시다.
     "favicon.svg": "image/svg+xml",
+    # 링크 표지. 카카오톡 같은 곳에 사이트 주소를 보내면 카드에 뜨는 그림이다. 완성한 그림을 저장소에 두어 배포 준비가 필요 없다.
+    "link-cover.jpg": "image/jpeg",
     # 첫 화면 카드 아래의 캠퍼스 지도. JSON은 건물·길 윤곽(OpenStreetMap)과 땅 높이(SRTM)를 담은 지도 자료다.
     # 말풍선에 넣는 장소는 이 파일이 아니라 `/api/v1/campus-map`이 준다.
     "campus-map.css": "text/css", "campus-map-soft.js": "text/javascript", "campus-map-seats.js": "text/javascript", "campus-map-menus.js": "text/javascript", "campus-map.js": "text/javascript", "campus-map-data.json": "application/json",
@@ -104,6 +106,8 @@ FINGERPRINTED_IMAGES = (
 CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map-soft.js", "campus-map-seats.js", "campus-map-menus.js", "campus-map.js", "campus-map-data.json")
 # 서식 묶음, 관련 공지 묶음, 학생 기록 화면 묶음, 힌디어 사전, 탭 그림. 화면에 주소가 있고 파일이 있으면 주소에 내용 지문을 붙인다.
 PAGE_EXTRA_ASSETS = ("rich-text.js", "related-notices.js", "student-record.js", "lang-hi.js", "student.css", "student-panel.js", "student-ring.js", "favicon.svg")
+# 링크 표지 그림. 주소를 사이트 이름까지 다 적으므로(og:image) 위의 다른 그림과 따로 지문을 붙인다.
+LINK_COVER = "link-cover.jpg"
 # 테크모 그림 묶음의 칸 배치를 화면에 넘기는 자리. `index.html`에 정확히 한 번 있어야 한다.
 # 배치 파일은 서버가 읽어 화면에 넣을 뿐, `/chat-assets/` 주소로 내주지 않는다.
 TECHMO_LAYOUT_SLOT = "__TECHMO_LAYOUT__"
@@ -284,6 +288,20 @@ def fingerprint_prepared_images(html: str, images: dict[str, bytes]) -> str:
     return html
 
 
+def fingerprint_link_cover(html: str) -> str:
+    """링크 표지의 주소에 내용 지문을 붙임.
+
+    카카오톡은 한 번 읽은 그림을 주소로 기억한다. 그림을 바꾸면 주소도 달라져야 새 그림을 읽어 간다.
+    표지는 카드에만 쓰는 그림이다. 파일이나 주소가 없어도 앱을 멈추지 않고 그대로 둔다.
+    """
+    try:
+        cover = (CHAT_WEB_DIR / "assets" / LINK_COVER).read_bytes()
+    except OSError:
+        return html
+    address = f"/chat-assets/{LINK_COVER}"
+    return html.replace(f'{address}"', f'{address}?v={sha256(cover).hexdigest()}"')
+
+
 def create_app(
     chat_retrieval: ChatRetrieval | None = None, *, chunk_count: int = 0
 ) -> FastAPI:
@@ -298,6 +316,7 @@ def create_app(
     chat_html = fingerprint_campus_map(chat_html)
     chat_html = fingerprint_optional_assets(chat_html, PAGE_EXTRA_ASSETS)
     chat_html = fingerprint_prepared_images(chat_html, read_prepared_images())
+    chat_html = fingerprint_link_cover(chat_html)
     chat_html = inject_techmo_layout(
         chat_html, (CHAT_WEB_DIR / TECHMO_LAYOUT_FILE).read_text(encoding="utf-8"))
     application = FastAPI(title="kumoh-rag API", version="0.1.0")

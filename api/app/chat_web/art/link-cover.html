@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- 링크 표지(assets/link-cover.jpg)의 원본. 서버는 이 파일을 내보내지 않는다. 고치는 순서는 api/docs/BRAND_ASSETS.md의 「링크 표지」에 있다. -->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>링크 표지 원본</title>
+  <style>
+    html, body { width: 1200px; height: 600px; margin: 0; overflow: hidden; }
+    body { background: linear-gradient(100deg, #0A2540 0%, #00487A 58%, #006BA6 100%); }
+    body > * { position: absolute; }
+    /* 사진은 노란 띠 밑에서 시작한다. 1px 겹쳐 두 면 사이로 바탕이 비치지 않게 한다. */
+    .photo { left: 0; right: 0; bottom: 0; height: 318px; background: url(campus-aerial.jpg) -424px bottom / auto 330px; filter: brightness(1.14) saturate(1.06); clip-path: polygon(0 84px, 100% 0, 100% 100%, 0 100%); }
+    .band { left: 0; right: 0; bottom: 0; height: 327px; background: #FFD100; clip-path: polygon(0 84px, 100% 0, 100% 10px, 0 94px); }
+    .logo { left: 64px; top: 47px; width: 396px; }
+    /* 제목 글자 그림은 두 줄이다. 줄마다 잘라 한 줄로 이어 놓는다. 숫자는 그림(1035×377)에서 글자가 차지한 자리이고, --s는 줄이는 비율이다. */
+    .phrase { --s: .6163; left: 64px; top: 145px; display: flex; gap: 40px; }
+    .phrase span { height: calc(161px * var(--s)); background: url(../assets/title-lettering.png) 0 0 / calc(1035px * var(--s)) auto no-repeat; }
+    .first { width: calc(676px * var(--s)); background-position: calc(-16px * var(--s)) calc(-16px * var(--s)) !important; }
+    .second { width: calc(997px * var(--s)); background-position: calc(-22px * var(--s)) calc(-208px * var(--s)) !important; }
+  </style>
+</head>
+<body>
+  <div class="photo"></div>
+  <div class="band"></div>
+  <img class="logo" src="../assets/kumoh-signature-light.png" alt="국립금오공과대학교">
+  <div class="phrase" role="img" aria-label="졸업까지, 아이오와 함께"><span class="first"></span><span class="second"></span></div>
+</body>
+</html>
