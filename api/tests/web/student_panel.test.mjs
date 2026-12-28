@@ -37,7 +37,7 @@ function app({ width = 1440, height = 900, student = "demo-d08", record = fakeRe
     ...page.globals,
     fetch: async path => {
       requests.push(path);
-      const value = path.startsWith("/api/v1/activity-kinds") ? { kinds: [{ key: "major", label: "전공 역량", office: null, notices: [] }] } : store.record;
+      const value = path.startsWith("/api/v1/activity-kinds") ? { kinds: [{ key: "major", label: "전공 역량", group: "purpose", office: null, notices: [] }] } : store.record;
       if (store.wait) await store.wait;
       return { ok: value !== null, json: async () => value };
     },
@@ -505,7 +505,7 @@ function block(header) {
 
 test("누르는 것은 모두 손가락으로 누를 만큼 크고, 손가락으로 쓰는 화면에서는 아이콘의 이름이 처음부터 보인다", () => {
   for (const [selector, name, least] of [[".profile-button", "width", 44], [".profile-button", "height", 44], [".ring-item", "--ring-size", 44], [".student-tab", "min-width", 44], [".student-tab", "height", 44],
-    [".hexa-node", "min-width", 44], [".hexa-node", "height", 44], [".record-link", "min-height", 44], [".kind-chip", "min-height", 44], [".grade-term summary", "min-height", 44], [".grade-spot", "width", 24]]) {
+    [".hexa-node", "min-width", 44], [".hexa-node", "height", 44], [".record-link", "min-height", 44], [".kind-tile", "min-height", 44], [".grade-term summary", "min-height", 44], [".grade-spot", "width", 24]]) {
     assert.ok(size(selector, name) >= least, `${selector} ${name}`);
   }
   const touch = block("@media (hover: none), (pointer: coarse)");

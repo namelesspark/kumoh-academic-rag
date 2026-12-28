@@ -15,7 +15,7 @@ from app.schemas.campus_notices import OFFICIAL_NOTICE_PREFIX
 
 
 class ActivityOffice(BaseModel):
-    """갈래를 맡은 학교 부서와 그 누리집."""
+    """갈래를 맡은 학교 부서와 그 누리집. 분야 갈래에서는 그 분야를 가르치는 학과다."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -62,6 +62,8 @@ class ActivityKind(BaseModel):
 
     # 화면이 학생의 선택을 기억할 때 쓰는 짧은 이름. 언어가 바뀌어도 같다. 예: "major"
     key: str
+    # 화면이 두 묶음으로 나눠 보인다. purpose는 목적(진로 탐색, 봉사 등), field는 분야(반도체, 자동차 등)다.
+    group: Literal["purpose", "field"]
     label: str
     # 담당 부서의 누리집을 확인하지 못했으면 비운다.
     office: ActivityOffice | None

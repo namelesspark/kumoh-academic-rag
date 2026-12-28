@@ -4,8 +4,9 @@
 // 그래서 근거 상자(chat.js의 citationCard)와 따로 그리고, 본문은 학교 사이트에서 읽게 한다.
 // - RelatedNotices.find(질문, 정지 신호): POST /api/v1/notices/related. 실패하거나 늦으면 빈 목록이다.
 // - RelatedNotices.clean(목록): 학교 공지 주소이고 모양이 맞는 항목만 셋까지 남긴다. 받을 때와 저장한 대화를 읽을 때 쓴다.
-// - RelatedNotices.block(목록, document, { say, lang, title }): 공지 칸 요소를 만든다. say는 화면 언어로 옮기는 함수다.
+// - RelatedNotices.block(목록, document, { say, lang, title, most, marks }): 공지 칸 요소를 만든다. say는 화면 언어로 옮기는 함수다.
 //   title은 칸의 제목이고 null이면 제목 없이 그린다(비교과 갈래처럼 바깥에 이미 제목이 있을 때).
+//   most는 그릴 공지의 최대 수(없으면 셋), marks는 공지마다 제목 위에 붙일 이름표들을 주는 함수다(고른 비교과 갈래의 이름).
 // chat.js는 이 묶음이 있을 때만 공지를 찾는다. 이 파일을 받지 못하면 지금까지처럼 답만 보인다.
 (function (root) {
   "use strict";
@@ -31,12 +32,12 @@
     return typeof value === "string" ? value.trim().slice(0, size) : "";
   }
 
-  function clean(value) {
+  function clean(value, most = MAX_NOTICES) {
     if (!Array.isArray(value)) return [];
     return value
       .filter(notice => notice && text(notice.title, 200) && schoolUrl(notice.url) &&
         typeof notice.posted_on === "string" && DAY.test(notice.posted_on))
-      .slice(0, MAX_NOTICES)
+      .slice(0, most)
       .map(notice => ({
         title: text(notice.title, 200), url: notice.url, board: text(notice.board, 40),
         writer: text(notice.writer, 60), posted_on: notice.posted_on,
@@ -68,7 +69,7 @@
     }
   }
 
-  function block(notices, doc, { say = source => source, lang = "ko", title = "관련 공지" } = {}) {
+  function block(notices, doc, { say = source => source, lang = "ko", title = "관련 공지", most = MAX_NOTICES, marks = null } = {}) {
     const make = (tag, className, content) => {
       const node = doc.createElement(tag);
       if (className) node.className = className;
@@ -82,7 +83,7 @@
     };
     const section = make("section", "related-notices");
     const list = make("ul");
-    for (const notice of clean(notices)) {
+    for (const notice of clean(notices, most)) {
       const link = make("a", "source-link notice-link");
       link.setAttribute("href", notice.url);
       link.target = "_blank";
@@ -97,7 +98,12 @@
       posted.setAttribute("datetime", notice.posted_on);
       facts.append(posted);
 
-      const item = make("li");
+      const item = make("li"), tags = marks?.(notice) ?? [];
+      if (tags.length) {
+        const row = make("p", "notice-marks");
+        row.append(...tags.map(tag => make("span", null, tag)));
+        item.append(row);
+      }
       item.append(link, facts);
       list.append(item);
     }

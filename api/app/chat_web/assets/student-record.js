@@ -15,7 +15,9 @@
   const ACTIONS = ["department_notices", "biskit", "counseling_center"];
   const BISKIT = "https://biskit.kumoh.ac.kr/";
   // 비교과 갈래. 이름과 맞는 공지는 서버가 준다(GET /api/v1/activity-kinds). 고른 갈래는 이 브라우저에만 적고 서버로 보내지 않는다.
-  const KINDS = ["major", "career", "mind", "learning", "startup", "global", "volunteer"];
+  // 앞의 일곱은 목적(무엇을 위해), 뒤의 열은 분야(어느 산업)다. 묶음은 서버가 준 group을 따른다.
+  const KINDS = ["major", "career", "mind", "learning", "startup", "global", "volunteer",
+    "chip", "car", "robot", "vision", "ai", "energy", "material", "bio", "build", "defense"];
   const KIND_KEY = "kumoh-activity-kinds:v1", KIND_AGE = 5 * 60_000;
   const SVG = "http://www.w3.org/2000/svg";
   // 24칸 선 그림. 글이면 선 하나, 배열이면 [이름, 선] 또는 ["원", 가로, 세로, 반지름, 이름]이다. 이름 a는 노란 선, f는 노란 채움이다(chat.css의 .band-icon).
@@ -35,6 +37,24 @@
     extracurricular: [["원", 5.5, 6.5, 2], ["원", 5.5, 17.5, 2], ["원", 18, 12, 2.6, "a f"], "M7.5 6.5H11l3 4.2M7.5 17.5H11l3-4.2", "M11 6.5v11"],
     gpa: ["M4.9 17.6a8 8 0 1 1 14.2 0", ["a", "m12 13.6 3.7-4.4"], ["원", 12, 13.6, 1.1, "a f"]],
     open: ["M10 6H6v12h12v-4", "M13.5 5H19v5.5M18.6 5.4 11.5 12.5"],
+    // 비교과 갈래의 그림. 이름은 kind_와 갈래의 key다. 컵, 나침반, 하트, 책, 로켓, 지구, 손과 하트 / 칩, 자동차, 로봇, 눈, 코드, 전지, 플라스크, DNA, 건물, 방패.
+    kind_major: ["M8 4.4h8v5.4a4 4 0 0 1-8 0Z", "M8 6.2H5v1a3 3 0 0 0 3 3M16 6.2h3v1a3 3 0 0 1-3 3", ["a", "M12 13.8v3.6M8.6 19.6h6.8"]],
+    kind_career: [["원", 12, 12, 8], ["a", "m15.4 8.6-2.1 4.7-4.7 2.1 2.1-4.7Z"]],
+    kind_mind: ["M12 19.6c-5-3.4-7.6-6.2-7.6-9.6A4 4 0 0 1 12 8.1a4 4 0 0 1 7.6 1.9c0 3.4-2.6 6.2-7.6 9.6Z", ["a", "M7.8 12.4h2.4l1.3-2.6 1.6 4.4 1.1-1.8h2"]],
+    kind_learning: ["M12 6.6C10 5.1 7 4.6 3.9 5v13.2c3.1-.4 6.1 0 8.1 1.5 2-1.5 5-1.9 8.1-1.5V5C17 4.6 14 5.1 12 6.6Z", ["a", "M12 6.6v13.1"]],
+    kind_startup: ["M12 3.6c3 2.3 4.4 5.2 4.4 8.8L14.8 16H9.2l-1.6-3.6c0-3.6 1.4-6.5 4.4-8.8Z", "M7.8 12.8 5 15.8v3l3.4-2.2M16.2 12.8l2.8 3v3l-3.4-2.2", ["원", 12, 9.8, 1.5, "a"], ["a", "M12 18.2v2.4"]],
+    kind_global: [["원", 12, 12, 8], "M12 4c2.4 2.2 3.6 4.9 3.6 8s-1.2 5.8-3.6 8c-2.4-2.2-3.6-4.9-3.6-8S9.6 6.2 12 4Z", ["a", "M4.2 12h15.6"]],
+    kind_volunteer: ["M3.8 14.6h2.9l3-1.1h3.2a1.2 1.2 0 0 1 0 2.4h-2.3M13.9 15.4l4.4-1.9a1.2 1.2 0 0 1 1 2.2l-5.9 3.9H7l-3.2-.9", ["a", "M12.4 10.6c-2.2-1.5-3.4-2.7-3.4-4.2a1.8 1.8 0 0 1 3.4-.8 1.8 1.8 0 0 1 3.4.8c0 1.5-1.2 2.7-3.4 4.2Z"]],
+    kind_chip: ["M7 7h10v10H7Z", ["a", "M10.4 10.4h3.2v3.2h-3.2Z"], "M9.6 3.8V7M14.4 3.8V7M9.6 17v3.2M14.4 17v3.2M3.8 9.6H7M3.8 14.4H7M17 9.6h3.2M17 14.4h3.2"],
+    kind_car: ["M6 16.2H3.8v-3.4l2.1-.7 2-3.6a1.6 1.6 0 0 1 1.4-.8h4.8a1.6 1.6 0 0 1 1.3.6l2.6 3.6 2.2.7v3.6h-2.1M9.8 16.2h4.5", "M6.2 12h11.6", ["원", 7.9, 16.4, 1.8, "a"], ["원", 16.2, 16.4, 1.8, "a"]],
+    kind_robot: ["M6 8.6h12v9.6H6Z", "M12 8.6V6M3.6 11.8v3.2M20.4 11.8v3.2M9.8 15.4h4.4", ["원", 12, 4.8, 1.2], ["원", 9.4, 12, .9, "a f"], ["원", 14.6, 12, .9, "a f"]],
+    kind_vision: ["M4.4 8.4v-4h4M15.6 4.4h4v4M19.6 15.6v4h-4M8.4 19.6h-4v-4", "M6.8 12c1.5-2.5 3.2-3.7 5.2-3.7s3.7 1.2 5.2 3.7c-1.5 2.5-3.2 3.7-5.2 3.7S8.3 14.5 6.8 12Z", ["원", 12, 12, 1.3, "a f"]],
+    kind_ai: ["M8.2 7.8 4 12l4.2 4.2M15.8 7.8 20 12l-4.2 4.2", ["a", "m13.6 5.4-3.2 13.2"]],
+    kind_energy: ["M3.8 7.4h14.4v9.4H3.8Z", "M20.6 10.4v3.4", ["a", "m11.8 9-2.6 3.4h3.6L10.4 15.4"]],
+    kind_material: ["M9.4 4.2h5.2M10.4 4.2v5.2l-5 8.3a1.5 1.5 0 0 0 1.3 2.3h10.6a1.5 1.5 0 0 0 1.3-2.3l-5-8.3V4.2", ["a", "M7.7 14.4h8.6"]],
+    kind_bio: ["M8 3.8c0 5.6 8 10.8 8 16.4M16 3.8C16 9.4 8 14.6 8 20.2", ["a", "M8.9 6.8h6.2M8.9 17.2h6.2M10.8 9.8h2.4M10.8 14.2h2.4"]],
+    kind_build: ["M5 19.8V9.4l6.4-4.2v14.6M11.4 10.4h7.6v9.4M3.6 19.8h16.8", ["a", "M7.4 12.2h1.6M7.4 15.6h1.6M14.2 13.6h2M14.2 16.8h2"]],
+    kind_defense: ["M12 3.6 19.2 6.2v5.4c0 4.1-2.7 7-7.2 8.8-4.5-1.8-7.2-4.7-7.2-8.8V6.2Z", ["a", "m8.9 11.8 2.3 2.3 4-4.4"]],
   };
 
   const text = value => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -274,30 +294,64 @@
       return section;
     };
 
-    // 비교과 성향 고르기. 고른 갈래마다 담당 부서와 맞는 공지를 보인다. 맞는 공지도 담당 부서도 없으면 BISKIT으로 보낸다.
-    const kindResult = kind => {
-      const box = make("section", "kind-result");
-      box.append(make("h4", null, kind.label));
-      const notices = root.RelatedNotices?.clean(kind.notices) ?? [];
-      if (notices.length) box.append(root.RelatedNotices.block(notices, doc, { say, lang: lang(), title: null }));
-      const go = kind.office ? action(kind.office) : notices.length ? null : action({ url: BISKIT, label: say("BISKIT에서 찾기") });
-      if (go) box.append(go);
-      return box;
-    };
-    const kinds = () => {
+    // 관심 있는 비교과 고르기. 갈래는 목적과 분야 두 묶음이고 여럿을 고를 수 있다(하나라도 맞는 공지를 모두 보인다).
+    // 결과는 한 목록이다. 공지마다 어느 갈래에 맞는지 작은 이름표를 붙이고, 두 갈래에 맞는 공지도 한 번만 적는다.
+    // 맞는 공지가 없는 갈래는 이름을 적어 알리고, 갈 곳(담당 부서나 그 분야를 가르치는 학과, BISKIT)은 아래에 모은다.
+    const GROUPS = [["purpose", "목적"], ["field", "분야"]];
+    function kindResults(picked) {
+      const found = new Map();
+      for (const kind of picked) for (const notice of root.RelatedNotices?.clean(kind.notices) ?? []) {
+        if (!found.has(notice.url)) found.set(notice.url, { notice, marks: [] });
+        found.get(notice.url).marks.push(kind.label);
+      }
+      const parts = [];
+      if (found.size) {
+        const newest = [...found.values()].sort((a, b) => b.notice.posted_on.localeCompare(a.notice.posted_on));
+        parts.push(root.RelatedNotices.block(newest.map(each => each.notice), doc,
+          { say, lang: lang(), title: null, most: newest.length, marks: notice => found.get(notice.url).marks }));
+      }
+      const empty = picked.filter(kind => !root.RelatedNotices?.clean(kind.notices).length);
+      if (empty.length) parts.push(make("p", "kind-none", say("맞는 새 공지 없음: {names}", { names: empty.map(kind => kind.label).join(", ") })));
+      if (picked.length) {
+        const places = make("div", "kind-places"), seen = new Set();
+        for (const place of [...picked.map(kind => kind.office), { url: BISKIT, label: say("BISKIT에서 찾기") }]) {
+          if (!place || seen.has(place.url)) continue;
+          seen.add(place.url);
+          const go = action(place);
+          if (go) places.append(go);
+        }
+        parts.push(places);
+      }
+      return parts;
+    }
+    const kinds = ({ title = true } = {}) => {
       const board = make("section", "kind-board");
-      board.append(heading("h3", say("관심 있는 비교과")));
-      const chips = make("div", "kind-chips"), results = make("div", "kind-results");
-      chips.setAttribute("role", "group");
-      chips.setAttribute("aria-label", say("비교과 성향 고르기"));
+      if (title) board.append(heading("h3", say("관심 있는 비교과")));
+      const groups = make("div", "kind-groups"), results = make("div", "kind-results");
       results.setAttribute("aria-live", "polite");
-      board.append(chips, results);
+      board.append(groups, results);
       let known = null;
       const buttons = new Map();
       const draw = () => {
         const picked = chosenKinds();
         for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(picked.includes(key)));
-        results.replaceChildren(...(known ?? []).filter(kind => picked.includes(kind.key)).map(kindResult));
+        results.replaceChildren(...kindResults((known ?? []).filter(kind => picked.includes(kind.key))));
+      };
+      const tile = kind => {
+        const button = make("button", "kind-tile"), name = make("span", "kind-name");
+        button.type = "button";
+        button.dataset.kind = kind.key;
+        // 가운뎃점 뒤에서 줄을 바꿀 수 있게 한다. 그러지 않으면 「인공지능·소프트웨어」가 낱말 가운데에서 갈라진다.
+        name.append(...kind.label.split("·").flatMap((part, at) => (at ? [make("wbr"), part] : [part])).map((part, at, all) =>
+          (typeof part === "string" && at < all.length - 1 ? `${part}·` : part)));
+        button.append(icon(`kind_${kind.key}`), name);
+        button.addEventListener("click", () => {
+          toggleKind(kind.key);
+          boards = boards.filter(each => each.board.isConnected !== false);
+          for (const each of boards) each.draw();
+        });
+        buttons.set(kind.key, button);
+        return button;
       };
       const fill = () => {
         results.replaceChildren(make("p", "kind-wait", say("불러오는 중…")));
@@ -311,18 +365,16 @@
             return;
           }
           buttons.clear();
-          chips.replaceChildren(...known.map(kind => {
-            const button = make("button", "kind-chip", kind.label);
-            button.type = "button";
-            button.dataset.kind = kind.key;
-            button.addEventListener("click", () => {
-              toggleKind(kind.key);
-              boards = boards.filter(each => each.board.isConnected !== false);
-              for (const each of boards) each.draw();
-            });
-            buttons.set(kind.key, button);
-            return button;
-          }));
+          // 묶음을 모르는 갈래(예전 서버)는 목적에 둔다. 빈 묶음은 그리지 않는다.
+          groups.replaceChildren(...GROUPS.map(([key, name]) => [name, known.filter(kind => (kind.group === "field" ? "field" : "purpose") === key)])
+            .filter(([, members]) => members.length).map(([name, members]) => {
+              const group = make("div", "kind-group"), tiles = make("div", "kind-tiles");
+              group.setAttribute("role", "group");
+              group.setAttribute("aria-label", say(name));
+              tiles.append(...members.map(tile));
+              group.append(make("h4", "kind-group-name", say(name)), tiles);
+              return group;
+            }));
           draw();
         });
       };

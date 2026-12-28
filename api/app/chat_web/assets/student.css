@@ -171,18 +171,53 @@ section.record-need, .record-mileage { border-inline-start-color: var(--link-ink
 .record-link-mark { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .record-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
-/* 비교과 성향. 고른 갈래는 눌린 면과 체크 표시로 보인다. 고른 순서와 상관없이 정해진 차례로 결과가 놓인다. */
-.kind-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.kind-chip { min-height: 44px; padding: 8px 15px; border: 1px solid var(--control-line); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); font-size: .9rem; font-weight: 700; box-shadow: var(--emboss-low); transition: background-color .16s ease-out; }
-.kind-chip:hover { border-color: var(--focus-ink); background: var(--feature-hover); }
-.kind-chip[aria-pressed="true"] { border-color: var(--focus-ink); background: var(--tint); box-shadow: var(--deboss); }
-.kind-chip[aria-pressed="true"]::before { content: "✓"; margin-right: 6px; color: var(--link-ink); }
-.kind-results { display: grid; gap: 14px; margin-top: 14px; }
+/* 관심 있는 비교과 고르기. 목적과 분야 두 묶음의 아이콘 칸이다. 고른 칸은 남색으로 차고 오른쪽 위 귀에 노란 세모가 선다.
+   고른 표시가 이름을 밀지 않으므로 눌러도 칸의 크기와 자리가 그대로다. 칸 수는 화면이 아니라 이 판의 폭을 따른다(오른쪽 판에서도 같은 규칙). */
+.kind-board { container: kinds / inline-size; --kind-least: 72px; padding: 14px clamp(12px, 3%, 18px) 10px; border: 1px solid var(--content-line); border-inline-start: 3px solid var(--link-ink); border-radius: var(--corner); background: var(--paper); }
+/* 영어와 힌디어는 낱말이 길어 칸을 넓힌다. */
+.kind-board:is(:lang(en), :lang(hi)) { --kind-least: 96px; }
+.graduation .kind-board > h3 { margin: 0 0 10px; }
+.kind-groups { display: grid; gap: 14px; }
+.kind-groups:empty { display: none; }
+.kind-group { min-width: 0; }
+.kind-group-name, .graduation .kind-group-name { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; color: var(--link-ink); font-size: .86rem; }
+.kind-group-name::before { content: ""; flex: none; width: 22px; height: 5px; background: var(--card-mark); transform: skewX(-32deg); }
+.kind-group-name::after { content: ""; flex: 1; height: 1px; background: var(--content-line); }
+.kind-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--kind-least)), 1fr)); gap: 6px; }
+.kind-tile {
+  position: relative; display: grid; align-content: center; justify-items: center; gap: 5px; min-width: 0; min-height: 78px; padding: 9px 3px 8px;
+  border: 1px solid var(--content-line); border-radius: var(--corner); background: var(--relief-surface); color: var(--ink); font-size: .8rem; font-weight: 700; line-height: 1.3; text-align: center;
+  box-shadow: var(--emboss-low); transition: transform .16s ease-out, background-color .16s ease-out;
+}
+.kind-tile .band-icon { width: 28px; height: 28px; stroke: var(--link-ink); }
+.kind-tile .band-icon .a { stroke: var(--current-mark); }
+.kind-tile .band-icon .f { fill: var(--current-mark); }
+.kind-tile:hover { border-color: var(--focus-ink); transform: translateY(-3px); }
+.kind-tile[aria-pressed="true"] { border-color: var(--control-edge); background: linear-gradient(135deg, var(--control-start), var(--control-end)); color: var(--white); }
+.kind-tile[aria-pressed="true"]::after { content: ""; position: absolute; top: 0; right: 0; border: 9px solid; border-color: var(--yellow) var(--yellow) transparent transparent; }
+.kind-tile[aria-pressed="true"] .band-icon { stroke: var(--white); }
+.kind-tile[aria-pressed="true"] .band-icon .a { stroke: var(--yellow); }
+.kind-tile[aria-pressed="true"] .band-icon .f { fill: var(--yellow); }
+/* 고른 갈래에 맞는 공지. 공지마다 어느 갈래에 맞는지 제목 위에 적는다. 아래에는 갈 곳(학과와 부서, BISKIT)을 글자 링크로 모은다. */
+.kind-results { display: grid; gap: 10px; margin-top: 16px; }
 .kind-results:empty { display: none; }
-.kind-result { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--content-line); }
-.kind-result h4 { margin: 0; font-size: .95rem; }
-.kind-result .related-notices, .student-body .related-notices { max-width: none; margin-top: 0; }
-.kind-wait { margin: 0; color: var(--muted); font-size: .88rem; }
+.kind-results .related-notices, .student-body .related-notices { max-width: none; margin-top: 0; }
+.kind-results .related-notices { padding: 0; border: 0; background: none; box-shadow: none; }
+.kind-results .related-notices ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+.kind-results .related-notices li { padding: 11px 14px; border: 1px solid var(--content-line); border-radius: var(--corner); background: var(--relief-surface); }
+.kind-results .related-notices .notice-link { font-size: .95rem; }
+.notice-marks { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.notice-marks span { padding: 1px 7px; border-radius: var(--corner); background: var(--control-start); color: var(--white); font-size: .74rem; font-weight: 700; line-height: 1.5; }
+.kind-none, .kind-wait { margin: 0; color: var(--muted); font-size: .88rem; }
+.kind-places { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.kind-places .record-link, .graduation .kind-places .record-link { padding: 6px 0; border: 0; background: none; color: var(--link-ink); box-shadow: none; }
+@container kinds (min-width: 660px) {
+  .kind-tiles { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .kind-tile { gap: 6px; min-height: 80px; padding: 11px 8px 10px; font-size: .88rem; }
+  .kind-group + .kind-group .kind-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  /* 분야는 열 칸이라 두 줄로 선다. 아이콘과 이름을 옆으로 놓아 낮게 만든다. */
+  .kind-group + .kind-group .kind-tile { grid-template-columns: auto auto; justify-content: center; justify-items: start; align-items: center; gap: 10px; min-height: 56px; text-align: start; }
+}
 
 /* 성적. 학기별 평점평균의 선 그래프와 학기마다 접었다 펴는 과목 표다. 점선은 학사경고 기준이고, 숫자는 마지막 학기와 경고를 받은 학기에만 적는다. */
 .grade-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
@@ -235,7 +270,7 @@ section.record-need, .record-mileage { border-inline-start-color: var(--link-ink
   .student-tab { padding-inline: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .profile-ring, .profile-ring::before, .ring-hub, .ring-item, .profile-ring[data-open] .ring-item, .ring-name, .student-panel, .student-tab, .student-tab-name, .hexa-node, .hexa-words, .kind-chip { transition: none; }
+  .profile-ring, .profile-ring::before, .ring-hub, .ring-item, .profile-ring[data-open] .ring-item, .ring-name, .student-panel, .student-tab, .student-tab-name, .hexa-node, .hexa-words, .kind-tile { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .profile-ring::before { background: var(--navy); -webkit-backdrop-filter: none; backdrop-filter: none; }
