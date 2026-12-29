@@ -6,6 +6,7 @@
 
 import re
 import unittest
+from unittest.mock import patch
 
 from api.tests.test_ai_chat import RESULT, SETTINGS, FakeTransport, answer_text, delta, sse
 from api.tests.asgi_harness import run_without_sockets
@@ -119,6 +120,65 @@ class EnrolledNoteTests(unittest.TestCase):
         result = found(CHANGE)
         result["citations"].append({**RESULT["citations"][0], "snippet": "가상의 겨울놀이는 재적생으로서 원하는 자가 한다."})
         self.assertIn(f"</질문>\n\n{NOTE}{self.note}답 형식:", user_text(result, "휴학생인데 수강 취소는 언제까지 할 수 있어?"))
+
+
+class SeasonMarkTests(unittest.TestCase):
+    """휴학생이 물으면, 재적생이 들을 수 있다고 적은 계절수업의 조문에는 그 말 바로 뒤에 휴학생도 든다고 적어 보낸다."""
+
+    MARKED = "① 겨울놀이는 본교 재적생(휴학생 포함)으로서 원하는 자가 한다.\n② 가상 재적생으로 보는 때는 따로 정한다."
+    SEASON = {
+        **RESULT["citations"][0],
+        "section": "제9장 가상 운영 제2절 계절수업",
+        "article_path": "제3조(가상 겨울놀이)",
+        "snippet": "제3조(가상 겨울놀이) " + MARKED.replace("(휴학생 포함)", ""),
+    }
+    ON_LEAVE = "휴학생도 가상 겨울놀이 돼?"
+
+    def found(self, *others, **changed):
+        return {**RESULT, "citations": [{**self.SEASON, **changed}, *others]}
+
+    def test_the_article_itself_says_that_a_student_on_leave_is_enrolled(self):
+        for message in (self.ON_LEAVE, "복학 전에 가상 겨울놀이 먼저 해도 돼?", "휴학 중인데 가상 겨울놀이는 언제 해?"):
+            for markdown in (False, True):
+                with self.subTest(message=message, markdown=markdown):
+                    result = self.found()
+                    sent = ai_chat.build_messages(result, message, markdown=markdown)
+                    self.assertIn(self.MARKED, sent[1]["content"])
+                    # 그 말 말고는 아무것도 달라지지 않는다. 답 형식 위의 풀이도 그대로 간다.
+                    with patch.object(ai_chat, "_mark_enrolled", lambda citation, snippet: snippet):
+                        plain = ai_chat.build_messages(result, message, markdown=markdown)
+                    sent[1]["content"] = sent[1]["content"].replace("(휴학생 포함)", "")
+                    self.assertEqual(sent, plain)
+                    self.assertIn(f"</질문>\n\n{ai_chat._ENROLLED_NOTE}\n\n답 형식:", sent[1]["content"])
+                    # 화면의 근거 카드는 이 조문을 쓴다. 원문 그대로여야 한다.
+                    self.assertEqual(result, self.found())
+
+    def test_nothing_is_written_when_it_would_not_be_true_or_was_not_asked(self):
+        snippet = self.SEASON["snippet"]
+        for changed, message in (
+            ({}, "가상 겨울놀이 해도 돼?"),
+            ({"section": "제9장 가상 운영 제3절 가상 견학"}, self.ON_LEAVE),
+            ({"section": None}, self.ON_LEAVE),
+            ({"snippet": "가상 겨울놀이는 재학생이 한다."}, self.ON_LEAVE),
+            # 규정이 바뀌어 휴학생을 빼면 그 말은 규정과 어긋난다.
+            ({"snippet": f"{snippet} 다만, 휴학생은 제외한다."}, self.ON_LEAVE),
+            ({"snippet": f"{snippet}\n③ 휴학 중인 자는 신청할 수 없다."}, self.ON_LEAVE),
+            ({"snippet": f"{snippet}\n③ 휴학생은 수강할 수 없다."}, self.ON_LEAVE),
+        ):
+            with self.subTest(changed=changed, message=message):
+                self.assertNotIn("휴학생 포함", user_text(self.found(**changed), message))
+
+    def test_only_the_season_article_is_marked(self):
+        other = {**RESULT["citations"][0], "snippet": "가상의 별빛견학은 재적생으로서 원하는 자가 한다."}
+        sent = user_text(self.found(other), self.ON_LEAVE)
+        self.assertIn(self.MARKED, sent)
+        self.assertIn(other["snippet"], sent)
+
+    def test_a_foreign_question_is_judged_by_its_korean_search_words(self):
+        for lang, message in (("en", "fictional: on leave?"), ("zh", "虚构：休学？"), ("hi", "काल्पनिक: छुट्टी?")):
+            with self.subTest(lang=lang):
+                self.assertIn(self.MARKED, user_text({**self.found(), "search_words": "휴학 중 가상 겨울놀이"}, message, lang=lang))
+                self.assertNotIn("휴학생 포함", user_text({**self.found(), "search_words": "가상 겨울놀이"}, message, lang=lang))
 
 
 if __name__ == "__main__":

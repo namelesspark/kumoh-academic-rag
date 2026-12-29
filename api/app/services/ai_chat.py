@@ -667,6 +667,26 @@ _DROPPING_NOTE = (
 # 이 풀이가 없으면 모델은 그 말에 휴학생이 드는지 몰라, 휴학생은 들을 수 없다고 거꾸로 답하기도 했다(2026-12-28 실제 모델).
 _ENROLLED_TERM = "재적생으로"
 _ENROLLED_NOTE = "휴학생도 학적이 있는 「재적생」이다. 조문이 재적생에게 허락한 일은 휴학생도 할 수 있다."
+# 계절수업의 조에는 이 풀이만으로 모자랐다. 풀이는 질문 아래에 있고 조문은 저 위에 있어서, 「휴학 중에 계절학기 들을 수 있어?」에
+# 스무 번 가운데 열네 번 들을 수 없다고 거꾸로 답했다. 「단정하지 말라」는 지침(`is_open_case`)이 함께 가면 「조문에 적혀 있지 않다」는
+# 답도 많았다(2026-12-29 실제 모델). 그래서 보내는 조문의 그 말 바로 뒤에도 적는다.
+_ENROLLED_MARK = "재적생(휴학생 포함)으로"
+# 규정이 바뀌어 휴학생을 빼면 위의 말은 틀린 말이 된다.
+_LEAVE_EXCLUDED = re.compile(r"휴학[^.\n]*(?:제외|(?:수강|신청)할 수 없)")
+
+
+def _about_leave(result: Mapping, message: str) -> bool:
+    """휴학이나 복학을 말한 질문인지. 외국어 질문은 한국어 검색어로 가린다."""
+
+    return re.search("휴학|복학", result.get("search_words") or message) is not None
+
+
+def _mark_enrolled(citation: Mapping, snippet: str) -> str:
+    """계절수업의 조가 재적생에게 허락한 일이면, 그 말 뒤에 휴학생도 든다고 적은 글."""
+
+    if "계절수업" not in (citation.get("section") or "") or _LEAVE_EXCLUDED.search(snippet):
+        return snippet
+    return snippet.replace(_ENROLLED_TERM, _ENROLLED_MARK, 1)
 
 
 def _word_notes(result: Mapping, message: str) -> str:
@@ -676,7 +696,7 @@ def _word_notes(result: Mapping, message: str) -> str:
     notes = []
     if drops_a_course(question) and any(_DROPPING_TITLE in citation["article_path"] for citation in citations):
         notes.append(_DROPPING_NOTE)
-    if re.search("휴학|복학", question) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
+    if _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
         notes.append(_ENROLLED_NOTE)
     return "".join(f"{note}\n\n" for note in notes)
 
@@ -689,6 +709,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     `result`에 검색어(`search_words`)가 있으면 힌디어 답에는 그것을 질문 아래에 적고, 조문이 그 주제가 아니면 보류하라고 한 줄 더 적는다.
     예, 아니요로 답할 것을 물었는데 조문이 넓게만 적었으면(`is_open_case`) 지침과 답 형식 줄에 `OPEN_CASE_…` 글을 더한다. 다른 질문이 받는 글은 그대로다.
     규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)에는 낱말 풀이를 한 줄 적는다(`_word_notes`).
+    휴학생이 물었으면 계절수업의 조에 적힌 「재적생」 바로 뒤에도 휴학생이 든다고 적는다(`_mark_enrolled`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
     """
@@ -702,9 +723,10 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
             {"role": "user", "content": user},
         ]
     notes = ai_notes(result["citations"], result.get("search_words") or message, message)
-    articles = "\n\n".join(
-        _article_text({**citation, "snippet": snippet}) for citation, snippet in zip(result["citations"], notes.snippets)
-    )
+    snippets = notes.snippets
+    if _about_leave(result, message):
+        snippets = [_mark_enrolled(citation, snippet) for citation, snippet in zip(result["citations"], snippets)]
+    articles = "\n\n".join(_article_text({**citation, "snippet": snippet}) for citation, snippet in zip(result["citations"], snippets))
     if lang in LANGUAGE_NAMES:
         articles = _percent_fractions(articles)
     question, topic = _clean(message), ""
