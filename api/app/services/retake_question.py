@@ -125,7 +125,7 @@ _WORDS = frozenset(plain("""
 자체 말로 안내 안내문 홈페이지 사이트 포털 시스템 반려 거절 거부 max min 놈 티 우기 우겨 믿 들었던 할쑤 댄다 댄대 할려 될려 받을려 잇 됬 됫 햇 떳 그러나 하지만 어쨌든 일단 역시 물론 특히 별로 전혀 거의 이제 이제서야 아까 매번 항상 자꾸 계속해서 여러 여러번 몇번 만일 만약에 가령
 부모 부모님 엄마 아빠 어머니 아버지 아들 딸 아이 동생 언니 오빠 누나 걔 얘
 망하 망한 망했 망해 망쳤 망쳐 망치 찍히 생각 추천 권하 권해 권유 조언 학생 박을 박힌 박혀 박아 깎아먹 신경 써 쓰 도전 원칙 학칙 규칙 채우 채워 채울 언젠간 갠데 그랬 허락 담 담을 담아 담으 괜찬
-grade retake 줍 어중간 막아 갖 갖고 가지고 통해 통한 만회 날아가 날라가 연속 거슬 거슬려 턱걸이 쌉 하진 되진 되겠지 그렇 식으로 따로 보관 다른가 맞춰 맞추 리트 진짜로 아무래도 도와 때리
+grade retake 열리 열려 열린 쳐 취급 실제 갑자기 막상 절대 기재 마친 마쳤 지워짐 겁 조교님 하시 줍 어중간 막아 갖 갖고 가지고 통해 통한 만회 날아가 날라가 연속 거슬 거슬려 턱걸이 쌉 하진 되진 되겠지 그렇 식으로 따로 보관 다른가 맞춰 맞추 리트 진짜로 아무래도 도와 때리
 """).split())
 # 다른 말 뒤에만 붙는 조각. 이것으로 시작하는 토막은 「은」, 「인데」처럼 이것만으로 된 것이 아니면 모르는 말이다(「과제」는 「과」와 「제」가 아니다).
 _ENDINGS = frozenset(plain("""
@@ -135,7 +135,7 @@ _LONGEST = max(map(len, _WORDS | _ENDINGS))
 _CHUNK = re.compile(rf"[가-힣a-z{_MARK}]+")
 # 조각을 이어 붙이면 되지만 다른 일을 가리키는 말
 _FALSE_FRIEND = re.compile(
-    r"이의|제도|제대|전자|전시|개인(?!데|가)|대여|대면|한도|할인|답안|답지|보고서|확인서|지도|고시|고용|고지|수시|도서|이자(?!나)|일시|일자|시작일|해지|(?:자유|자율|다|이중|주)전공|자유학기|초과학기|과대"
+    r"이의|제도|제대|전자|전시|개인(?!데|가)|대여|대면|한도|할인|답안|답지|보고서|확인서|(?<![건는은을될할])지도|고시|고용|고지|수시|도서|이자(?!나)|일시|일자|시작일|해지|(?:자유|자율|다|이중|주)전공|자유학기|초과학기|과대|다쳐"
     r"|임용|채용|채점|위임|후보|군대|군인|주말|주간|중도(?!에)|(?<!어)중간(?!에)|중단|거주|노래|보건|보안|안전|카드|수업일수|졸업요건|용지|요일|교과서|일과"
 )
 
@@ -179,7 +179,12 @@ _OUTSIDE = re.compile(
     r"|(?:과목|수업|강의|전공|교양|필수|전필|교필)(?:(?!성적|기록|점수|학점|등급)[가-힣\s]){0,8}(?:없어|사라)(?:[졌진질]|지[면는]|져서)|(?:없어진|사라진)\s(?![거건것게])"
     rf"|청강|학점\s?은행|시간제|조교(?!님)|반수|수능|재\s?시험|철회|드[랍롭]|정정|포기|그만\s?[두뒀둘둔둬]|징계|부정\s?행위|표절|p/?np|패논패|패스|p[랑와나]\s?{_MARK}"
     r"|대학원(?:생|에서|\s?(?:수업|과목|강의|성적|학점|다니|가서))|석사|박사|전적\s?대(?!학?교?\s?말고)|교환\s?학생(?:으로)?\s?(?:가서|갔|때|다녀)|파견|(?:이전|예전|다니던|(?<![가-힣])전)\s?(?:학교|대학교?)에서"
-    r"|(?:다른|타)\s?(?:학교|대학)(?!교?(?:[은는도]|이?랑|하고)\s)|타대|학점\s?교류|인정\s?(?:받은|된)\s?(?:과목|학점)|원격|이러닝|사이버|무크|mooc|[커컨]닝|시험\s?(?:때|중에?|보다가?|볼\s?때)\s[^.?!\n]{0,10}(?:(?<!감기\s)(?<!독감\s)(?<!장염\s)(?<!몸살\s)(?<!코로나\s)걸[려렸리]|들[켜켰키])|(?:이름|과목명|명칭|번호|과목이)[가-힣\s]{0,5}(?:바뀌|바뀐|바꼈|변경|달라|다[르른])|(?:과목|수업)[가-힣]{0,2}\s?합쳐"
+    r"|(?:다른|타)\s?(?:학교|대학)(?!교?(?:[은는도]|이?랑|하고)\s)|(?:근처|동네|고향|집\s?앞|서울)[가-힣]?\s(?:[가-힣]{1,3}\s)?(?:학교|대학)|(?<!우리\s)대학교?\s?계절|타대|학점\s?교류|인정\s?(?:받은|된)\s?(?:과목|학점)|원격|이러닝|사이버|무크|mooc|[커컨]닝|시험\s?(?:때|중에?|보다가?|볼\s?때)\s[^.?!\n]{0,10}(?:(?<!감기\s)(?<!독감\s)(?<!장염\s)(?<!몸살\s)(?<!코로나\s)걸[려렸리]|들[켜켰키])|(?:이름|과목명|명칭|번호|과목이)[가-힣\s]{0,5}(?:바뀌|바뀐|바꼈|변경|달라|다[르른])|(?:과목|수업)[가-힣]{0,2}\s?합쳐"
+)
+# 성적증명서에 재수강했다는 표시가 남는지 묻는 말. 규정에 없는 일인데, 예전 성적을 취소한다는 조를 보내니 「표시되지 않습니다」라고 지어냈다.
+_SHOWN_AS_RETAKEN = re.compile(
+    rf"(?:성적표|증명서)[^.?!\n]{{0,12}}{_RETAKE}(?:이라고|했다[고는]|했단|한\s?(?:거|것|게|걸|사실|기록)|\s?여부)"
+    rf"|{_RETAKE}(?:이라고|이란|했다[고는]|했단|한)?\s?(?:거|것|게|걸|사실|과목이라고)?\s?(?:표시|표기|티(?=\s?[나안날남])|흔적|이력)"
 )
 # 전공이나 학교가 아니라 다른 일을 그만두었다는 말
 _QUIT_A_JOB = re.compile(r"(?:알바|아르바이트|(?<![가-힣])일|회사|직장|동아리|과외|인턴|근로)[가-힣\s]{0,5}그만")
@@ -202,11 +207,13 @@ _NO_LONGER_REQUIRED = re.compile(
     r"(?:이제|지금은|현재는|더\s?이상|더는|부터)[^.?!\n]{0,30}(?:선택|[전교]선|아니|아닌|아님|안\s?[들배]|듣지\s?않|없)|바뀌|바뀐|제외|빠[져지질]"
     r"|(?:필수|[전교]필|선택|[전교]선)[가-힣]{0,4}\s?(?:된|됐|되었)"
 )
+# 앞에 적은 일이 재수강으로 인정되는지 묻는 말(「다른 과에서 여는 수업을 들어도 재수강으로 쳐줘?」). 그 앞에 모르는 말이 있으면 무엇을 물었는지 모른다.
+_COUNTS_AS_A_RETAKE = re.compile(rf"{_RETAKE}(?:으로|이라고)\s?(?:인정|쳐|간주|취급|처리|들어가)")
 # 재수강 앞에 사정처럼 적어도 그것이 묻는 일인 말(「휴학 중인데 D+ 재수강 돼?」, 「학점이 꽉 찼는데 D+ 재수강 돼?」). 답을 바꾸지 않는 사정(「장학금 때문에」,
 # 「복학했는데」)은 적지 않는다.
 _ANOTHER_MATTER_ANYWHERE = re.compile(
     # 언제, 어떻게, 몇 번. 「지금 재수강 신청하려는데 C+도 돼?」와 「다음 학기에 꼭 재수강하고 싶은데 D+ 돼?」는 그 등급이 되는지를 물은 것이다.
-    rf"(?:지금|오늘|내일|아직|이제)도?\s?(?:{_MARK}\s?)?(?:{_RETAKE}\s?)?신청(?!\s?하려[고는])|신청[가-힣]{{0,2}}\s?(?:아직|지금|이제|오늘|어떻게|어케|어디|(?:하는\s)?방법)|(?:어디서|어떻게|어케)\s?신청|개강"
+    rf"(?:지금|오늘|내일|아직|이제)도?\s?(?:{_MARK}\s?)?(?:{_RETAKE}\s?)?신청(?!\s?하려[고는])|신청[가-힣]{{0,2}}\s?(?:아직|지금|이제|오늘|어떻게|어케|어디|(?:하는\s)?방법)|(?:어디서|어떻게|어케)\s?신청|신청[가-힣]?\s?따로|따로\s?(?:재수강\s?)?신청|개강"
     rf"|(?:이번|다음|올해|내년|바로)[가-힣]?\s?(?:학기[가-힣]?\s?)?(?:꼭|반드시|무조건)(?![^.?!\n]{{0,12}}싶)|(?:꼭|반드시|무조건)\s?(?:이번|다음|올해|내년|바로|같은)"
     rf"|(?:두|세|네|여러|\d)\s?번[가-힣]{{0,2}}\s?{_RETAKE}|{_RETAKE}[을은는]?\s?(?:두|세|네|여러|\d)\s?번"
     # 신청할 수 있는 학점, 돈, 자리, 시간, 수업에 나가는 일, 성적을 고치는 일. 「수업 안 듣고 놀다가 D+ 받았는데」는 그 성적을 받은 까닭이다.
@@ -330,13 +337,13 @@ def _asks_only_about(marked: str, start: int, *, said: bool) -> bool:
 
 # 받을 수 있는 가장 높은 성적. 「최대 몇 학점까지 신청」의 학점과 「최고 학년」은 성적이 아니다(`_ANOTHER_MATTER`).
 _ASKS_THE_HIGHEST = re.compile(
-    r"(?P<limit>최고|최대|상한|만점|가장\s?높|(?:성적|점수)에?\s?제한|(?:어디|얼마|몇\s?점)까지|(?:어느|어떤|무슨|몇)\s?(?:정도|등급|성적|학점)?까지\s?(?:받(?!아\s?[주줘줄])|나[오올와]))|(?:어느|어떤|무슨|몇)\s?(?:정도|등급|성적|학점)?까지|아무리|열심히|highest|how\shigh|maximum|\bmax\b|\bbest\b|\bcap(?:ped)?\b|最高|最多|上限|अधिकतम|सबसे|ज\u093c?्यादा\sसे|मैक्स"
+    r"(?P<limit>최고|최대|상한|만점|가장\s?높|(?:성적|점수)에?\s?제한|(?:어디|얼마|몇\s?점)까지|(?:어느|어떤|무슨|몇)\s?(?:정도|등급|성적|학점)?까지\s?(?:받(?!아\s?[주줘줄])|나[오올와]))|(?:어느|어떤|무슨|몇)\s?(?:정도|등급|성적|학점)?까지|아무리|열심히|highest|how\shigh|maximum|\bmax\b|\bbest\b|\bcap(?:ped)?\b|最高|最多|上限|封顶|顶多|अधिकतम|सबसे|ज\u093c?्यादा\sसे|मैक्स"
 )
 _ASKS_THE_OLD = re.compile(
     r"(?:예전|옛날?|이전|종전|기존|원래|처음|전에\s?받은|두)\s?(?:성적|학점|점수|기록|[a-f](?![a-z]))|지[워우]|없어[지져짐]|사라[지져짐]|덮|복구|살[려아]|돌아[가갈간]|둘\s?중|[높낮]은\s?(?:쪽|걸|거)"
     r"|(?:기록|성적표?|[a-f])\S{0,3}\s(?:\S{1,3}\s)?남[아나는습을음]|(?:어느|어떤)\s?성적이\s?(?:들|반영|인정)"
     r"|평점(?:\s?평균)?(?:에|[이은도]?\s?(?:올라|오르|바뀌|변해|다시|계산))|gpa(?!\s(?:is|was|of)\b|是)"
-    r"|\b(?:old|previous|original|first|earlier)\s(?:grade|[a-f]\b)|평균을?\s?내|\b(?:disappear|erase|replace|remove|delete|overwrit)|\bwhich\s(?:grade|one)\s(?:count|stay|is\skept|will)|\bpuran|\bpichhl|原来|之前的?成绩|旧成绩|取消|替换|覆盖|删|पुरान|पिछल|हट"
+    r"|\b(?:old|previous|original|first|earlier)\s(?:grade|[a-f](?![a-z]))|평균을?\s?내|\b(?:disappear|erase|replace|remove|delete|overwrit)|\bwhich\s(?:grade|one)\s(?:count|stay|is\skept|will)|\b(?:puran\w{0,2}|pichhl\w{0,2}|pehl[ai]|(?:puran|pichhl|pehl)\w{0,2}\swal[aei])\s(?:grade|mark|[a-f](?![a-z]))|原来(?!是|得|拿|考)|之前的?成绩|旧成绩|取消|替换|覆盖|删|(?:पुरान\S{0,2}|पिछल\S{0,2}|पहल[ाी]|(?:पुरान|पिछल|पहल)\S{0,2}\sवाल\S{1,2})\s(?:ग्रेड|अंक|नंबर|मार्क|रिकॉर्ड|[a-f](?![a-z]))|हट"
 )
 # 재수강한 뒤의 일은 온갖 말로 묻는다(「재수강하면 성적표에 두 번 다 나와?」). 위의 말이 없어도 이런 말이 있으면 뒤의 일을 물은 것이다.
 # 「재수강하면 안 돼?」는 할 수 있는지를 물은 것이다.
@@ -346,13 +353,20 @@ _AFTER_RETAKING = re.compile(
 )
 # 꼭 재수강해야 하는지 물은 질문. 재수강한다는 말 바로 뒤에 하지 않는다거나 하는 수밖에 없다는 말이 오는지로 가린다. 「재수강 필수 조건」은 아니다.
 _ASKS_IF_IT_MUST = re.compile(
-    rf"(?:{_RETAKE}|{_AGAIN}\s?(?:(?:꼭|굳이)\s?)?(?:들|듣|수강|이수))[가-힣]{{0,2}}\s?(?:[거것게][가-힣]?\s?)?(?:(?:꼭|반드시|무조건|굳이)\s?)?"
+    rf"(?:{_RETAKE}|{_AGAIN}\s?(?:(?:꼭|굳이)\s?)?(?:들|듣|수강|이수))[가-힣]{{0,2}}\s?(?:[거것게][가-힣]?\s?)?(?:(?:꼭|반드시|무조건|굳이|절대|아예|그냥|걍|진짜|정말|계속|끝까지)\s?)?"
     r"(?:안\s?[하해했할한]|않|하지\s?않|(?:할지\s?)?말[고든까지]|생략|스킵|못\s?피|피[하할해]|해도\s?그만|원하는|자유|내\s?맘|해야|[어아]야|원칙|필수(?!\s?조건)|의무|필요(?!\s?[조요]건)|강제|확정|빼박|국룰|[하으]라[고는던]|선택(?!\s?(?:과목|교과)))"
-    rf"|(?:꼭|반드시|무조건|의무적으로|강제로|의무|강제)\s?(?:{_RETAKE}|다시\s?듣)|다시\s?안\s?들"
-    r"|\b(?:have\sto|need\sto|must\si|don'?t|without|skip|never|forced\sto|make\s(?:you|me|us))\s(?:re-?tak|re-?do|repeat|tak\w+)|\b(?:required|mandatory|compulsory|oblig\w+|necessary|optional)\b(?!\s(?:(?!to\b)\w+\s){0,2}(?:course|class|subject|major))"
-    r"|\bway\saround\b|\b(?:leave|live\swith)\sit\b|\bignore\b|\bmy\s(?:choice|decision)\b|\bup\sto\sme\b"
-    r"|必须|强制|非让|义务|必要|用得着|用不着|一定[要得]|非[^。！？!?]{0,4}不可|不重修|不用重|不管|要不要重|需要重|(?<!想)[要得]重修[^。！？!?]{0,4}吗"
-    r"|ज\u093c?रूरी|अनिवार्य\s(?:है|नहीं|रूप)|बाध्य|पड\u093c?(?:ेग|त)|मर्जी|ऐसे\sही\s|(?:द[ोु]बारा|फिर\sसे|री-?टेक|रिपीट)\s(?:न|ना|नहीं)\s(?!\S+\sसक)"
+    rf"|(?:꼭|반드시|무조건|의무적으로|강제로|의무|강제)\s?(?:{_RETAKE}|다시\s?듣)|(?:꼭|반드시|무조건|굳이)\s(?:해야|안\s?해도|할\s?필요)|다시\s?안\s?들"
+    r"|\b(?:have\sto|need\sto|got\sto|gotta|supposed\sto|(?:must|should)\s(?:i|we|you)|don'?t|not|without|skip|never|avoid|out\sof|forced\sto|stuck\swith|make\s(?:you|me|us))\s(?:(?:really|actually|still|just|even|ever|always|necessarily|bother|want\sto|go\sback\sand)\s){0,2}(?:re-?tak|re-?do|repeat|tak\w+)"
+    # 「sit through it again」처럼 재수강이라고 적지 않은 말은 다시 한다는 말이 뒤에 있어야 한다.
+    r"|\b(?:have|need|got|supposed|forced)\sto\s(?:sit|go\sthrough|attend|do|study|enrol\w*|sign\sup|start)\b[^.?!\n]{0,60}\b(?:again|over|once\smore|second\stime)\b"
+    r"|\b(?:required|mandatory|compulsory|oblig\w+|necessary|optional|a\smust)\b(?!\s(?:(?!to\b)\w+\s){0,2}(?:course|class|subject|major))"
+    # 다시 듣지 않겠다거나 누가 시킨다는 말(「okay if I never sign up for it again」, 「could they make me do it again」)
+    r"|\b(?:never|without|not|(?:do|does|did|wo|would|should|is|are)n'?t|make\s(?:you|me|us)|made\sto)\s(?:\w+\s){0,6}(?:again|over|once\smore|another|second\stime|sign\sup|enrol\w*)\b"
+    r"|\b(?:d[ou]bara|phir\sse|wapas|re-?take|repeat)\s(?:\w+\s){0,4}(?:na|nahin?|mat|bina)\b|\bbina\s(?:\w+\s){0,3}(?:d[ou]bara|phir\sse|wapas|re-?take|repeat)\b"
+    r"|\bway\saround\b|\b(?:leave|live\swith)\sit\b|\bignore\b|\bmove\son\b|\bmy\s(?:choice|decision)\b|\bup\sto\sme\b"
+    r"|必须|强制|非让|义务|必要|用得着|用不着|一定[要得]|非[^。！？!?]{0,4}不可|不管|(?:不|别(?!的)|需要)[^。！？!?，,能可给让许准]{0,3}(?:重[修新学]|再[修上听选学])|(?<!想)(?<!觉)[要得]重修[^。！？!?]{0,4}吗"
+    r"|ज\u093c?रूरी|अनिवार्य\s(?:है|नहीं|रूप)|बाध्य|मजबूर|पड\u093c?(?:ेग|त)|मर्जी|ऐसे\sही\s|(?:द[ोु]बारा|फिर\sसे|री-?टेक|रिपीट)\s(?:न|ना|नहीं)\s(?!\S+\sसक)|(?:द[ोु]बारा|फिर\sसे|री-?टेक|रिपीट)\s(?:\S+\s){1,5}(?:न|ना)\s"
+    r"|(?:द[ोु]बारा|फिर\sसे|री-?टेक|रिपीट)\s(?:\S+\s){0,2}(?:ही\s)?(?:होग|चाहिए)|बिना\s(?:\S+\s){0,2}(?:द[ोु]बारा|फिर\sसे|री-?टेक)|(?:द[ोु]बारा|फिर\sसे|री-?टेक)\s(?:\S+\s)?बिना"
 )
 # 그냥 두겠다는 말(「걍 버려도 되냐」). 「재수강하면 예전 성적은 그대로 두나요?」는 재수강한 뒤의 일이고, 「그냥 두 번 다 남아?」의 두는 수다.
 _LEAVES_IT = re.compile(r"(?:그냥|걍|그대로|이대로|이\s?상태로)\s?(?:두(?!\s?번)|둬|둘(?!\s?다)|둔|놔|냅|내버|버[려리]|묻|넘)")
@@ -477,7 +491,7 @@ def read(question: str, search_words: str = "") -> Reading | None:
 def _read_korean(text: str, grades: Sequence[tuple[str, int, int]]) -> Reading | None:
     marked = _marked(text, grades)
     said, again = list(_SAID.finditer(marked)), list(_LISTEN_AGAIN.finditer(marked))
-    if not (said or again) or _OUTSIDE.search(_QUIT_A_JOB.sub("", marked)) or not _of_courses(text, grades):
+    if not (said or again) or _OUTSIDE.search(_QUIT_A_JOB.sub("", marked)) or _SHOWN_AS_RETAKEN.search(marked) or not _of_courses(text, grades):
         return None
     season = _SEASON.search(marked) is not None
     if season:
@@ -493,6 +507,7 @@ def _read_korean(text: str, grades: Sequence[tuple[str, int, int]]) -> Reading |
         and (bool(said) or _ASKED_OF_IT.search(marked, first) is not None and _NOT_THAT_COURSE.search(marked, first) is None)
         # 과목이 이제 필수가 아니라는 말 하나가 답을 뒤집는다. 그래서 꼭 해야 하는지 물었으면 글 전체에 모르는 말이 없어야 한다.
         and (not must or _NO_LONGER_REQUIRED.search(marked) is None and _all_known(marked))
+        and (_COUNTS_AS_A_RETAKE.search(marked) is None or _all_known(marked))
         and _asks_only_about(marked, start, said=bool(said))
     )
     if not sure:
@@ -508,35 +523,59 @@ def _read_korean(text: str, grades: Sequence[tuple[str, int, int]]) -> Reading |
 # 외국어 질문의 검색어에 나와도 되는 말. 이 밖의 말(「출석」, 「수강신청 학점」, 「전과」)이 있으면 다른 일을 물은 것이다.
 _SEARCH_WORDS = frozenset("""
 재수강 재이수 가능 가능한 여부 성적인정 자격 대상 조건 요건 기준 제한 허용 성적 학점 평점 평균 평점평균 등급 점수 반영 인정 상한 상한선 한도 최고 최저 처리 표기 표시 기록 기존 종전 이전 시 중 후 때 과목 교과목 신청 방법 규정
-의무 필수 전공필수 교양필수 필수과목 선택과목 전공 교양 전공선택 계절학기 계절수업 여름학기 겨울학기 하계 동계 휴학 휴학생 교환학생 취소 유지 계산 산출 산정 산입 포함 평가 성적평가 결과 재수강한 이수 f a+ a0 b+ b0 c+ c0 d+ d0
+의무 면제 필수 전공필수 교양필수 필수과목 선택과목 전공 교양 전공선택 계절학기 계절수업 여름학기 겨울학기 하계 동계 휴학 휴학생 교환학생 취소 유지 계산 산출 산정 산입 포함 평가 성적평가 결과 재수강한 이수
 """.split())
+_A_GRADE_WORD = re.compile(r"[a-df][+0]?(?:학점|등급|성적)?")  # 등급은 검색어에 온갖 모양으로 적힌다(「D 학점 재수강」, 「F학점 재수강」).
 # 외국어 질문에 이런 말이 있으면 글자가 과목의 성적이 아니거나(「F on the final」), 재수강 조건만으로 답이 되지 않는 사정이다. 장학금이나 등록금을
 # 물은 질문은 검색어에서 걸리므로 적지 않는다. 신청 학점은 검색어의 「학점」이 성적을 뜻하기도 해서 적는다.
 _FOREIGN_OUTSIDE = re.compile(
     r"\b(?:exams?|tests?|quiz\w*|midterms?|finals?|placement|visas?|levels?|section|average|homework|assignments?|projects?|essays?|credits?|plagiari\w+|cheat\w+"
-    r"|audit\w*|drop\w*|withdr\w+|transfer\w*|dismiss\w*|expel\w*|graduated|after\s(?:i\s)?graduat\w+|alumn\w+|readmi\w+|switch\w*|chang\w+|quit\w*|giv\w+\sup|cancel\w*|abolish\w*|discontinu\w*|curriculum|no\slonger|any\s?more|(?:not|isn'?t|stopped)\soffer\w*"
+    r"|audit\w*|drop\w*|withdr\w+|transfer\w*|dismiss\w*|expel\w*|graduated|after\s(?:i\s)?graduat\w+|alumn\w+|readmi\w+|switch\w*|chang\w+|quit\w*|giv\w+\sup(?!\s(?:another|my|a)\s(?:semester|year|summer|winter|vacation|job))|cancel\w*|abolish\w*|discontinu\w*|curriculum|no\slonger|any\s?more|(?:not|isn'?t|stopped)\soffer\w*"
     r"|(?:grad(?:uate)?|master'?s|ph\.?d\.?|doctoral)\s(?:student|course|class|school|program)\w*|(?:other|another|previous|former|old|home)\s(?:school|college|universit\w+))\b|\ba\s(?:zero|plus|minus)\b|\bgpa\s(?:is|was|of)\s(?:an?\s)?[b-d](?![a-z])"
     r"|平均(?!绩点)|绩点是\s?[a-d]|签证|等级是|水平|考试|测[验试]|补考|期[中末]|作业|学分|转专业|放弃|退学|开除|复学|研究生|硕士|博士|毕业了|取消(?!吗)|停开|停课|不开了|废[除止]|撤销|没有了|改成|变成|现在是|在(?:其他|别的|原来的?|以前的?|之前的?)(?:学校|大学)"
-    r"|लेवल|टेस्ट|परीक्षा|मिडटर्म|फाइनल|औसत\s(?:ग्रेड|[a-d])|वीज\u093c?ा|असाइनमेंट|क्रेडिट|विभाग|निकाल|बंद|स्नातकोत्तर|(?:मास्टर|पीएच\S*)\sमें|(?:दूसर|पिछल)\S*\s(?:विश्वविद्यालय|यूनिवर्सिटी|कॉलेज)"
+    r"|लेवल|टेस्ट|परीक्षा|मिडटर्म|फाइनल|औसत\s(?:ग्रेड|[a-d])|वीज\u093c?ा|असाइनमेंट|क्रेडिट|विभाग|(?<!औसत\s)निकाल|बंद|स्नातकोत्तर|(?:मास्टर|पीएच\S*)\sमें|(?:दूसर|पिछल)\S*\s(?:विश्वविद्यालय|यूनिवर्सिटी|कॉलेज)"
 )
-# 꼭 재수강해야 하는지 물은 외국어 질문에 이런 말이 있으면, 그 과목이 아직 필수인지 알 수 없다.
+# F를 꼭 재수강해야 하는지 물은 외국어 질문에 이런 말이 있으면, 그 과목이 아직 필수인지 알 수 없다. 통과한 성적이면 필수 과목이든 아니든 의무가 아니다.
 _FOREIGN_CONDITION = re.compile(r"\b(?:but|however|although|though|since|now|major\sin|double|minor|not\s(?:a|in)|done|finished|isn'?t|passed)\b|但|可是|不过|双|辅修|(?<!是)不是|लेकिन|मगर|अब\s|माइनर|डबल")
 _FOREIGN_REQUIRED = re.compile(
     r"\b(?<!non-)(?<!non\s)(?:required|core|compulsory|mandatory)\s(?:(?!to\b|for\b|that\b)\w+\s){0,3}(?:course|class|subject|major)|必修|(?:अनिवार्य|कोर)\s(?!ह|रूप|नहीं)(?:\S+\s){0,2}(?:विषय|कोर्स)"
 )
 
 
+# 검색어에 이런 말이 있으면 신청하는 일이나 재수강한 뒤의 성적을 물은 것이다. 꼭 해야 하는지를 물은 질문에는 나오지 않았다.
+_NOT_OF_A_DUTY = frozenset("신청 방법 반영 표기 표시 기록 처리 유지 취소 계산 산출 산정 산입 상한 상한선 한도 최고 최저 이전 기존 종전 결과".split())
+# 다시 들을 수 있는지 물은 외국어 말. 다시 듣는다는 말과 될 수 있다는 말이 함께 있어야 한다. 「D+ मिला」의 मिला와 「给了我D+」의 给는 받았다는 말이고,
+# 「可能」은 아마라는 말이다.
+_FOREIGN_AGAIN = re.compile(
+    r"\b(?:re-?tak\w*|re-?do\w*|repeat\w*|again|over|(?:once|one)\smore|another|second\stime|sign\sup|enrol\w*)\b|重修|重新|再[修上听选学]|刷"
+    r"|द[ोु]बारा|दोहर|फिर\sसे|री-?टेक|रिपीट|पुनः|एक\sऔर|\b(?:d[ou]bara|phir\sse|wapas)\b"
+)
+_FOREIGN_CAN = re.compile(
+    r"\b(?:can|could|may|able|possible|allow\w*|permi\w+|lets?\s(?:me|us|you|him|her|them|students?|people)|eligible|enough|too\shigh|option|ok(?:ay)?|fine)\b"
+    r"|(?<!可)能|可以|允许|同意|给(?=重|再|上|选)|资格|符合|机会|行[吗嘛不]"
+    r"|सक|मिल(?:ेग|त|\sजा)|मुमकिन|संभव|अनुमति|मना|चलेगा|पाऊ|हो\sजाए|लेने\sद|\b(?:sakt\w*|milega)\b"
+)
+
+
 def _read_foreign(text: str, grades: Sequence[tuple[str, int, int]], words: str) -> Reading | None:
     tokens = words.split()
-    if not any(token in ("재수강", "재이수") for token in tokens) or not set(tokens) <= _SEARCH_WORDS or _FOREIGN_OUTSIDE.search(text):
+    if not any(token in ("재수강", "재이수") for token in tokens) or _FOREIGN_OUTSIDE.search(text):
         return None
-    must = _ASKS_IF_IT_MUST.search(text) is not None
-    if must and _FOREIGN_CONDITION.search(text):
+    if not all(token in _SEARCH_WORDS or _A_GRADE_WORD.fullmatch(token) for token in tokens):
+        return None
+    read_grades, highest, old = _with_hopes(text, grades), _ASKS_THE_HIGHEST.search(text) is not None, _ASKS_THE_OLD.search(text) is not None
+    # 무엇을 물었는지 알아보지 못하면 꼭 해야 하는지를 물은 것으로 본다. 「is any1 gonna chase me about it」, 「回炉重造」처럼 돌려 묻는 말은 다 적을 수
+    # 없는데, 등급이 조건에 든다고만 알려 주니 「C+ 이하이므로 반드시 재수강해야 합니다」라고 답했다. 의무가 아니라는 말은 무엇을 물었든 틀리지 않는다.
+    told = highest or old or any(hoped for _, hoped in read_grades) or not _NOT_OF_A_DUTY.isdisjoint(tokens) or (
+        _FOREIGN_AGAIN.search(text) is not None and _FOREIGN_CAN.search(text) is not None
+    )
+    must = not {"의무", "면제"}.isdisjoint(tokens) or _ASKS_IF_IT_MUST.search(text) is not None or not told
+    if must and any(grade == "F" for grade, _, _ in grades) and _FOREIGN_CONDITION.search(text):
         return None
     return Reading(
-        _with_hopes(text, grades), sure=True, can=_ASKS_IF_IT_CAN.search(text) is not None, must=must, season=_SEASON.search(words) is not None,
+        read_grades, sure=True, can=_ASKS_IF_IT_CAN.search(text) is not None, must=must, season=_SEASON.search(words) is not None,
         required=must and {grade for grade, _, _ in grades} == {"F"} and _FOREIGN_REQUIRED.search(text) is not None,
-        highest=_ASKS_THE_HIGHEST.search(text) is not None, old=_ASKS_THE_OLD.search(text) is not None,
+        highest=highest, old=old,
     )
 
 
@@ -592,5 +631,9 @@ def with_retake_terms(question: str, words: str) -> str:
     모델은 「I got a D+ … Can I take the same course again」를 「재수강 학점 인정」으로 옮긴다. 등급이 없어서 검색 쪽에서는 알아보지 못한다.
     """
 
-    known = retake_terms(words)  # 검색어에 등급이 들어 있으면 검색 쪽에서 스스로 더한다.
-    return " ".join((words, *(term for term in retake_terms(question, words) if term not in known and term not in words)))
+    terms = retake_terms(question, words)
+    if set(terms) <= set(retake_terms(words)):  # 검색어에 등급이 들어 있으면 검색 쪽에서 스스로 더한다.
+        return words
+    # 하나라도 검색 쪽에서 더하지 못할 말이 있으면 여기서 모두 더한다. 그 말만 더하니 검색 쪽에서 달라진 검색어를 재수강 질문으로 알아보지 못해,
+    # 「Do I have to retake a course if I got an F?」가 재수강 조문을 찾지 못했다.
+    return " ".join((words, *(term for term in terms if term not in words)))

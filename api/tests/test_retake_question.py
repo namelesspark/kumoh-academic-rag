@@ -18,6 +18,7 @@ from app.services.retake_question import GRADES, plain, read, retake_terms, seat
 
 # 외국어 질문은 모델이 만든 한국어 검색어와 함께 읽는다.
 WORDS = "재수강 가능 여부"
+SIGNING_UP = "재수강 신청"  # 외국어 질문의 검색어가 이러면, 꼭 해야 하는지를 물은 것인지 말투만으로 가린다.
 
 
 def level(question, words=WORDS):
@@ -107,6 +108,7 @@ class SureQuestionTests(unittest.TestCase):
             "D+ 재수강하면 예전 성적은 없어져? 별빛축제 준비로 바빴어요.", "D+ 재수강하면 예전 성적은 없어져ㅠㅠ 별빛축제 준비로 바빴어요", "D+도 재수강 되나요 장학금을 0.1 차이로 놓쳤어요", 
             # 해 줄 수 있는지 물어도 할 수 있는지를 물은 것이다.
             "D+도 재수강 시켜 주나요 별빛축제 때문에요", "D+도 재수강 허락해 주나요 별빛축제 때문에요", "D+도 재수강 허락하나요?", "재수강 3학점 과목도 돼? D+야", "재수강하면 평점 깎아먹나요? D+예요", "C+ 과목 다시 수강해서 시험 만점 받으면 어디까지 올라가요?", *each("D+ 재수강하면 몇 학점까지 {}?", "받아|맞아|나와|줘|주나"), "D+도 재수강 받아 줘요?", "D+인데 별빛천문학 재수강 박을 수 있냐 별빛축제 때문에",
+            "D+로 마쳤는데 갑자기 재수강하고 싶은데 실제로 돼요?", "성적표에 D+로 기재된 과목은 재수강이 되나요?", "막상 재수강하려니까 겁나는데 D+도 돼?", *each("D+인데 재수강 되는 성적{} 모르겠어요", "인 건지도|이라는지도|은지도|이 될지도|을 할지도|을지도"), "D+는 절대 재수강 안 된다고 조교님이 그러시는데 맞아요?", "별빛천문학이 겨울에 열리면 D+ 재수강 돼?", "재수강하면 D+ 지워짐?",
             "별빛가게 일을 그만뒀어요. D+ 떴는데 재수강 되나요?", "알바를 이제 그만둬서 D+ 재수강 돼?", "교수님이 바뀌어서 D+ 재수강하고 싶은데 돼?", "A+ 받은 과목을 재수강하는 사람도 있나요? 교수님이 바뀌어서 새로 배워 보고 싶은데 가능한지 궁금합니다.", "다른 학교는 B0도 재수강 된다던데 우리 학교는?", "다른 교수님은 B0도 재수강 된다던데 맞아요?", "시험 때 감기 걸려서 F 맞았는데 재수강 돼?",
         ))
 
@@ -160,6 +162,14 @@ class SureQuestionTests(unittest.TestCase):
             with self.subTest(question=question, name=name):
                 self.assertEqual(getattr(read(question, words), name), expected)
 
+    def test_whether_something_counts_as_a_retake_needs_every_word_known(self):
+        # 묻는 것은 「들어도」 앞의 일이다. 그 일을 모르면 등급이 드는지를 답해 주어도 답이 되지 않는다.
+        for counted in ("인정돼?", "쳐 줘?", "간주돼?", "취급돼?", "처리돼?", "들어가?"):
+            self.assert_level("확실", (f"D+ 받은 과목 계절학기에 다시 들으면 재수강으로 {counted}",))
+            self.assert_level("곁", (f"별빛천문학이 D+인데 달빛천문학을 들어도 재수강으로 {counted}",))
+        self.assert_level("확실", ("별빛천문학이 D+인데 재수강으로 들으면 최대 몇 점이야?",))
+        self.assert_level("곁", ("별빛천문학이 D+인데 달빛천문학을 들어도 재수강이라고 쳐 줘?",))
+
     def test_asking_whether_one_can(self):
         self.assert_asks("can", True, (
             *each("D+ 재수강{}", " 할 수 있어?|은 할 수 있어?|는 가능해?|이 가능해?|가 가능해?|도 가능해?|을 할 수 있어?|를 할 수 있어?| 신청 가능해?| 신청은 가능해?| 신청는 가능해?| 신청이 가능해?| 신청가 가능해?| 신청도 가능해?| 신청을 할 수 있어?| 신청를 할 수 있어?"),
@@ -174,15 +184,76 @@ class SureQuestionTests(unittest.TestCase):
     def test_asking_whether_one_must(self):
         self.assert_asks("must", True, (
             *each("D+ 재수강 {}?", "안 하면 돼|안 해|안 했는데 돼|안 할래. 돼|안 한 거 괜찮아|않으면 돼|하지 않으면 돼|할지 말지 고민인데 돼|말고 그냥 있어도 돼|생략해도 돼|스킵해도 돼|못 피하나|피하면 돼|피할 수 있어|해도 그만이야|원하는 사람만 해|자유야|내 맘이야|해야 돼|원칙이야|필수야|의무야|필요해|강제야|확정이야|빼박이야|국룰이야|하라고 해|하라던데 맞아|하라는데 맞아|선택이야"),
+            *each("D+ 재수강 {} 안 하면 돼?", "꼭|반드시|무조건|굳이|절대|아예|그냥|걍|진짜|정말|계속|끝까지"), *each("D+는 재수강이 된대요. {}?", "꼭 해야 돼|반드시 해야 돼|무조건 해야 돼|굳이 해야 돼|굳이 안 해도 돼|꼭 할 필요 있어"),
             *each("D+ 받은 과목 다시 {}?", "안 들어도 돼|들어야 돼|꼭 들어야 돼|수강해야 돼|이수해야 돼"), *each("D+인데 {} 재수강해 돼?", "꼭|반드시|무조건|의무적으로|강제로"), "D+인데 꼭 다시 듣는 거야?",
             *each("D+ {} 돼? 재수강 귀찮은데", "그냥 둬도|걍 둬도|그대로 둬도|이대로 둬도|이 상태로 둬도|그냥 둘 수 있으면|그냥 둔 채로|그냥 놔둬도|그냥 냅둬도|그냥 버리면|그냥 버려도|그냥 묻어도|그냥 넘겨도"),
-            *each("I got a D+. {}?", "Do I have to retake it|Do I need to retake it|Must I retake it|Can I live without retaking it|If I don't retake it|Can I skip retaking it|Can I never retake it|Am I forced to redo it|Will they make me repeat it|Do they make you retake|Will they make us retake|Is a retake required|Is it mandatory|Is it compulsory|Am I obliged to|Am I obligated to|Is it necessary|Is it optional|Is there a way around it|Can I leave it|Can I live with it|Can I ignore it|Is it my choice|Is it my decision|Is it up to me"),
-            *each("D+{}", "必须重修吗|强制重修吗|，老师非让我重修|有重修义务吗|有必要重修吗|用得着重修吗|用不着重修吧|一定得重修吗|一定要重修吗|非重修不可吗|不重修行吗|不用重修吧|不管行吗|要不要重修|需要重修吗|要重修吗|得重修吗"),
-            *each("D+ मिला, दोबारा लेना {}?", "ज़रूरी है|जरूरी है|अनिवार्य है|अनिवार्य नहीं|अनिवार्य रूप से है|बाध्य है|पड़ेगा|पड़ता है|मेरी मर्जी है"), "D+ मिला, ऐसे ही छोड़ दूँ?", *each("D+ मिला, {} न लूँ तो?", "दोबारा|दुबारा|फिर से|रीटेक|री-टेक|रिपीट"), *each("D+ मिला, दोबारा {} लूँ तो?", "ना|नहीं"),
         ))
+        self.assert_asks("must", True, (
+            *each("I got a D+. {}?", "Do I have to retake it|Do I need to retake it|Must I retake it|Can I live without retaking it|If I don't retake it|Can I skip retaking it|Can I never retake it|Am I forced to redo it|Will they make me repeat it|Do they make you retake|Will they make us retake|Is a retake required|Is it mandatory|Is it compulsory|Am I obliged to|Am I obligated to|Is it necessary|Is it optional|Is there a way around it|Can I leave it|Can I live with it|Can I ignore it|Is it my choice|Is it my decision|Is it up to me"),
+            *each("I got a D+. {}?", "Have I got to retake it|Do I gotta retake it|Am I supposed to retake it|Must we retake it|Should I retake it|Should we retake it|Should you retake it|Is it fine to not retake it|How do I avoid retaking it|Can I get out of retaking it|Am I stuck with retaking it|Is retaking a must|Can I just move on"),
+            *each("I got a D+. Do I {} retake it?", "have to|really have to|have to actually|have to still|have to just|have to even|have to always|have to necessarily|have to go back and|need to really actually"), *each("I got a D+. {} retake it?", "Can I not ever|What if I don't bother|What if I don't want to"),
+            *each("I got a D+. Do I {} again?", "have to sit through it|need to sit through it|have to go through it|have to attend it|have to do it|have to study it|have to enroll|have to enrol in it|have to sign up|have to start it"), *each("I got a D+. Do I have to do it {}?", "over|once more|a second time"), "I got a D+. Do I have to take it again?", "I got a D+. Am I required to repeat courses like this?", "I got a D+. Am I supposed to do it again?", "I got a D+. Am I forced to do it again?", "I got a D+. Have I got to do it again?",
+            *each("D+{}", "不再修行吗|不重新修行吗|不用再上吧|不想再学，行吗|要不要再修|需要再上一遍吗|是不是要重修|是不是得再上|是不是重修|不用再重修吧"), *each("D+ मिला, {}?", "दोबारा करना मजबूरी है|दोबारा करना ही होगा|दुबारा लेना होगा|फिर से लेना चाहिए|रीटेक करना होगा|री-टेक होगा|रिपीट करना ही होगा|बिना दोबारा लिए चलेगा|बिना दुबारा लिए चलेगा|बिना उसे फिर से लिए चलेगा|बिना रीटेक चलेगा|बिना री-टेक चलेगा"),
+            *each("D+{}", "必须重修吗|强制重修吗|，老师非让我重修|有重修义务吗|有必要重修吗|用得着重修吗|用不着重修吧|一定得重修吗|一定要重修吗|非重修不可吗|不重修行吗|不用重修吧|不管行吗|要不要重修|需要重修吗|要重修吗|得重修吗|一定要再上一遍吗|一定得再上一遍吗|有必要再上一遍吗"),
+            *each("D+ मिला, दोबारा लेना {}?", "ज़रूरी है|जरूरी है|अनिवार्य है|अनिवार्य नहीं|अनिवार्य रूप से है|बाध्य है|पड़ेगा|पड़ता है|मेरी मर्जी है"), "D+ मिला, ऐसे ही छोड़ दूँ?", *each("D+ मिला, {} न लूँ तो?", "दोबारा|दुबारा|फिर से|रीटेक|री-टेक|रिपीट"), *each("D+ मिला, दोबारा {} लूँ तो?", "ना|नहीं"), *each("D+ मिला, {} बिना चलेगा?", "दोबारा किए|दुबारा लिए|फिर से लिए|रीटेक किए|री-टेक किए|रीटेक"),
+        ), SIGNING_UP)
+        # 다시 듣지 않겠다거나 누가 시킨다는 말. 「괜찮아」, 「될까」가 함께 있어도 할 수 있는지를 물은 것이 아니다.
+        self.assert_asks("must", True, (
+            *each("I got a D+. Is it okay if I {}?", "never sign up for it again|never enrol in it again|do not do the whole thing over|don't go there once more|never sign up|never enroll|dont go for another try|won't sit there a second time|wouldn't enroll in that class|isn't doing it again|didnt go over it again|doesnt do it again|shouldn't do it again|arent there again"),
+            *each("I got a D+. Can I pass without {}?", "doing it over|another try|a second time"), *each("I got a D+. Could they {}?", "make me do it again|make us do it again|make you do it again"), "I got a D+. Can I be made to do it again?",
+            "D+，重修用不着吧", *each("D+，{}可以吗？", "以后不再选这门课|不想再修|不打算再上|不重新来|不重学|不会重修|别再听了|不会再学"),
+            *each("D+ मिला, {} चलेगा?", "दोबारा वह विषय न लूँ तो|दुबारा वह विषय न लूँ तो|फिर से उस कक्षा में ना जाऊँ तो|रीटेक कभी न करूँ तो|रिपीट मैं ना करूँ तो"),
+            *each("D+ mila, {} to sakta hu?", "dobara na lu|dubara nahi lu|phir se kabhi na lu|wapas nahin karu|retake mat karu|repeat bina|bina dobara liye|bina dubara liye|bina phir se kiye|bina ye course wapas kiye|bina retake|bina repeat|re-take na karu"),
+        ), SIGNING_UP)
         self.assert_asks("must", False, (
+            *each("I got a D+. {}?", "I want to sign up again, possible|Can I do it again|May I enrol another time"), *each("D+，{}？", "能不能再修一次|可不可以再上一次|不能再修吗|不可以再选吗|是不是能再修|不给再修吗|不让再修吗|不许再修吗|不准再修吗|不要紧，再修行吗|别的课再修行吗"), *each("D+ mila, {}?", "dobara le sakta hu|phir se milega kya"),
+        ), SIGNING_UP)
+        self.assert_asks("must", False, (
+            *each("I got a D+. {} if I retake it?", "Do I have to pay again|Do I have to wait|Do I need permission"), "I got a D+. Do I have to do something first? Can I take it again?", *each("D+{}", "重修要交钱吗|，我觉得重修好难吗"), "D+ मिला, फीस होगी?",
+        ), SIGNING_UP)
+        self.assert_asks("must", False, (
+            "D+ 재수강하려고 꼭 물어볼 게 있어요",
             "D+ 재수강 필수 조건이 뭐야?", "D+ 재수강 필요 조건이 뭐야?", "D+ 재수강 필요 요건이 뭐야?", "D+ 재수강 선택 과목도 돼?", "D+ 재수강하면 예전 성적은 그대로 둬?", *each("D+ 재수강 그냥 {} 남아?", "두 번 다|둘 다"), *each("I got a D+ in a course required for my {}. Can I retake it?", "major"), *each("Can I retake a D+ in {}?", "a required course|a mandatory class|a compulsory subject|an optional class"), "想要重修D+，可以吗", "D+ मिला, अनिवार्य विषय दोबारा ले सकते हैं?", "D+ मिला, दोबारा नहीं ले सकते?",
         ))
+
+    def test_a_foreign_question_is_about_the_duty_unless_it_tells_something_else(self):
+        # 돌려 묻는 말은 다 적을 수 없다. 다른 것을 물었다는 말이 없으면 꼭 해야 하는지를 물은 것으로 본다.
+        can = "Can|Could|May|Able|Possible|Allow|Allowed|Permit|Permission|Permitted|Let me|Lets us|Let you|Let him|Let her|Let them|Let students|Let people|Eligible|Enough|Too high|Option|Ok|Okay|Fine"
+        again = "retake|re-take|retaking|redo|re-do|redoing|repeat|repeating|again|over|once more|one more|another|second time|sign up|enrol|enroll|enrolment"
+        can_zh, again_zh = "能|可以|允许|同意|资格|符合|机会|行吗|行嘛|行不", "重修|重新|再修|再上|再听|再选|再学|刷"
+        can_hi, again_hi = "सकता|मिलेगा|मिलता है|मिल सकता है|मिल जाएगा|मुमकिन|संभव|अनुमति|मना|चलेगा|पाऊँगा|हो जाएगा|लेने देंगे|sakta|sakti|milega", "दोबारा|दुबारा|दोहराना|फिर से|रीटेक|री-टेक|रिपीट|पुनः|एक और|dobara|dubara|phir se|wapas"
+        self.assert_asks("must", True, (
+            "I got a D+. Will anybody come after me for that?", "D+，系里会不会找我麻烦啊", "D+ मिला, मान लूँ कि पीछा छूट गया?", "老师给了我D+，重修的事怎么办？", "D+，可能重修吧？", "I got a D+. Just let it go, retake and all?",
+            *each("I got a D+. {} this?", can), *each("I got a D+. So {}?", again), *each("D+，{}？", can_zh), *each("D+，{}？", again_zh), *each("D+ मिला, {}?", can_hi), *each("D+ मिला, {}?", again_hi),
+        ))
+        self.assert_asks("must", False, (
+            *each("I got a D+. {} I retake it?", can), *each("I got a D+. Can I {}?", again), *each("D+，重修{}？", can_zh), *each("D+，能{}？", again_zh), *each("D+ मिला, दोबारा {}?", can_hi), *each("D+ मिला, {} मिलेगा?", again_hi),
+            *each("D+给{}吗？", "重修|再修|上第二次，重修|选第二次，重修"), "I got a D+. How high may it go?", "I got a D+. What happens to the old grade?", "I got a D+ and want an A0.",
+        ))
+        for words in ("신청", "방법", "성적 반영", "성적 표기", "성적 표시", "성적 기록", "성적 처리", "성적 유지", "성적 취소", "평점 계산", "평점 산출", "평점 산정", "평점 산입", "상한", "상한선", "한도", "최고 성적", "최저 성적", "이전 성적", "기존 성적", "종전 성적", "결과"):
+            self.assert_asks("must", False, ("I got a D+. What then?",), f"재수강 {words}")
+        for words in ("재수강 의무", "재수강 면제"):
+            self.assert_asks("must", True, ("I got a D+. Can I retake it?", "I got a D+. What happens to the old grade?"), words)
+
+    def test_the_old_grade_in_foreign_questions(self):
+        self.assert_asks("old", True, (
+            *each("I got a D+. What about the {}?", "old grade|previous grade|original grade|first grade|earlier grade|old D+|first C0"),
+            *each("D+ मिला, {} रहेगा?", "पुराना ग्रेड|पुरानी अंक सूची|पुराना नंबर|पुराने मार्क्स|पुराना रिकॉर्ड|पुराना D+|पिछला ग्रेड|पहला ग्रेड|पहली ग्रेड|पहले वाला ग्रेड|पुराने वाले ग्रेड|पिछले वाला ग्रेड"),
+            *each("D+ mila, {} rahega?", "purana grade|purane marks|purana D+|pichhla grade|pehla grade|pehli grade|pehle wala grade|purane wale grade|pichhli wali grade"), *each("D+重修后，原来{}还在吗？", "的成绩|那个D+"),
+        ))
+        # 「지난 학기」, 「첫 시도」의 말이다.
+        self.assert_asks("old", False, (
+            *each("I got a D+ on my {}. Can I retake it?", "first attempt|first day"), *each("{} में D+ मिला, दोबारा ले सकता हूँ?", "पिछले सेमेस्टर|पिछले course|पहले साल"), *each("{} me D+ mila, dobara le sakta hu?", "pichhle semester|pichhle course|pehle saal"),
+            *each("{} आया था, दोबारा ले सकता हूँ?", "पहले D+|मुझे D+"), *each("{} mila tha, dobara le sakta hu?", "pehle D+|D+ wala grade"), *each("我原来{}D+，能重修吗？", "是|得了|拿了|考了"),
+        ))
+
+    def test_a_foreign_question_with_a_condition_is_left_alone_only_for_a_failed_course(self):
+        for condition in ("but the course is new", "however it is a small class", "since it is a small class"):
+            with self.subTest(condition=condition):
+                self.assertIsNone(read(f"I got an F, {condition}. Do I have to retake it?", WORDS))
+                self.assertTrue(read(f"I got a D+, {condition}. Do I have to retake it?", WORDS).must)
+                self.assertIsNone(read(f"I got an F and a D+, {condition}. Do I have to retake them?", WORDS))
+                self.assertFalse(read(f"I got an F, {condition}. Can I retake it?", WORDS).must)
 
     def test_the_failed_course_is_required_only_when_it_is_said_beside_the_grade(self):
         self.assert_asks("required", True, (
@@ -214,6 +285,7 @@ class SureQuestionTests(unittest.TestCase):
                 "졸업 후에 D+", "졸업 뒤에 D+", "졸업하고 나서 D+", "졸업 유예인데 D+", "수료 상태인데 D+", "대학원 성적이 C+인데", "대학원 학점 C+", "대학원 가서 D+", "타대 계절학기로 D+", "학점교류로 D+", *each("편입할 때 인정{} C+", "받은 과목|된 과목|받은 학점|된 학점"), *each("{} D+ 과목", "과 바꿔서|과를 바꾸면|학과 바꿨는데|전공을 바꿀 건데|과 옮겼는데|예전 과|이전 학과"),
                 *each("D+ 받은 과목{} 합쳐졌는데", "이|이 딴 거랑 두 과목이|이 다른 과목하고|이 다른 과목과|이 다른 과목와|이 다른 과목랑|이 다른 수업이랑"), "D+ 받은 과목이 바뀌었는데", "D+ 받은 과목 번호가 달라졌는데", "D+ 받은 수업이 합쳐졌는데", *each("P{} F로만 나오는 과목도", "랑|나|와"),
                 "대학원생인데 C+ 받은 과목", "대학원에서 C+ 받은 과목", "대학원 수업 C+", "석사과정에서 B0 받았는데", "박사 수업 C0", "편입생인데 전적대에서 D+ 받은 과목", "교환학생 가서 F 받은 과목", "교환학생 파견 중에 F 받은 과목", "타 대학에서 D0 받은 과목", "다른 학교에서 D0 받은 과목", "이전 대학교에서 D0 받은 과목", "다니던 대학에서 D0 받은 과목", "편입 전 학교에서 D0 받은 과목",
+                *each("D+ 받은 과목을 {} 들으면", "집 근처 대학에서|본가 근처 학교에서|동네 대학에서|고향 대학에서|집 앞 대학에서|서울에 있는 대학에서|대학 계절학기에서|대학교 계절학기에서"),
                 "D+ 받은 과목을 다른 대학 여름학기에서 들으면", "D+ 받은 과목을 타대학 수업으로", "D+ 받은 과목을 원격강좌로 들으면", "이러닝으로 F 받은 과목", "사이버 강의 F", "무크로 들은 과목 F", "MOOC 과목 F", "컨닝해서 F 받았는데", "커닝으로 F 받았는데", "시험 때 폰 걸려서 F 처리됐는데", "시험 중에 폰 들켜서 F 받았는데", "D+ 받은 과목 이름이 바뀌었는데", "D+ 받은 과목의 학수번호가 달라졌는데", "과목명이 변경된 D+ 과목",
                 "퇴학당했는데 D+", "졸업했는데 D+", "수료했는데 D+", "수료하고 나서 D+", "F 받은 수업 이제 안 열린대서", "F 받은 수업 이제 안 열려서", "조교 하려면 A0 이상이라는데", "반수해서 D+ 받은 과목", "수능 보고 와서 D+", "추가시험으로 F가 D+ 됐는데", "재시험 봐서 D+ 됐는데", "드롭했는데 F", "징계로 F 받았는데", "P/NP 과목 F", "패논패 과목 F", "파견 가서 F 받은 과목", "예전 학교에서 D0 받은 과목", "타학교 D0 과목",
                 *each("대학원 {} C+", "과목|강의|다니면서"), *each("교환학생 {} F 받은 과목", "갔을 때|때|다녀와서"), *each("시험 {} F 받았는데", "보다가 폰 걸려서|볼 때 폰 걸려서|때 폰 걸렸다고|때 폰 걸리면|때 폰 들켰다고|때 폰 들키면"),
@@ -224,11 +296,13 @@ class SureQuestionTests(unittest.TestCase):
             *(f"전공필수 F인데 {gone} 꼭 재수강해야 돼?" for gone in (
                 "과목이 없어졌대.", "과목 자체가 없어진다던데", "수업이 없어질 거래.", "강의가 사라졌어.", "전필이 사라진대.", "교필은 사라질 거래.", "필수가 폐지됐어.", "그 과목도 폐지래.", "교양이 없어졌대.", "전공이 없어졌대.", "필수가 없어지는데", "과목이 아예 없어졌대.", "과목이 없어지면", "과목은 없어져서", "과목도 사라지면", "과목은 사라져서", "교육과정이 바뀌었어.", "교과과정이 변경됐어.", "커리가 개편됐어.",
             )),
+            # 성적증명서에 재수강했다고 적히는지는 규정에 없다.
+            *each("D+를 재수강하면 {} 남아?", "성적표에 재수강이라고|증명서에 재수강했다고|성적표에 재수강했다는 게|성적표에 재수강했단 게|증명서에 재수강한 거|증명서에 재수강한 것|성적표에 재수강한 게|성적표에 재수강한 걸|성적표에 재수강한 티|증명서에 재수강한 표시|증명서에 재수강한 사실|증명서에 재수강한 기록|증명서에 재수강한 흔적|성적표에 재수강 표시|성적표에 재수강 표기|성적표에 재수강 티|성적표에 재수강 흔적|성적표에 재수강 여부|성적표에 재수강 이력|재수강이라고 표시가|재수강이란 표기가|재수강했다고 표시가|재수강했다는 흔적이|재수강했단 이력이|재수강한 표시가|재수강한 거 표시가|재수강한 것 표시가|재수강한 게 표시가|재수강한 걸 표시가|재수강한 사실 표시가|재수강 과목이라고 표시가"), *each("D+ 재수강한 티 {}?", "나나|안 나나|날까|남나"),
             *(f"{gone} 과목의 F, 꼭 재수강해야 돼?" for gone in ("없어진", "사라진", "폐지된")), "F 받은 전공필수가 없어졌는데 꼭 재수강해야 돼?",
             "복수전공 포기하면 복수전공 전필 F 재수강 안 해도 돼?", "전필 F인데 전과하면 꼭 재수강해야 해?", *each("복수전공 {} 그 전공 전필 F는 재수강 안 해도 돼?", "그만두면|그만뒀는데|그만둘 건데|그만둔 뒤에|그만둬서|내일 그만두면"),
         ))
         self.assert_level("확실", (
-            "대학원 가려고 하는데 C+ 받은 과목 재수강 돼?", "교환학생 가기 전에 D+ 받은 과목 재수강 돼?", "편입생인데 여기서 D+ 받은 과목 재수강 돼?", "오전 학교에서 D+ 받은 과목 재수강 돼?", "이전 학기에 C0 받은 과목 재수강 돼?", "전적대 말고 여기서 C0 받은 과목 재수강 돼?", "이번에 졸업한다는데 D+ 재수강 돼?", "조교님은 D+도 재수강 된다던데 맞아요?", "도대체 C+는 재수강 돼 안 돼?", "대체로 D+인데 재수강 돼?", *each("다른 {} C+도 재수강 된다던데 우리 학교는?", "학교는|대학은|학교도|학교랑 달리|학교하고 달리"), *each("시험 때 {} 걸려서 F 맞았는데 재수강 돼?", "감기|독감|장염|몸살|코로나"),
+            "우리 대학 계절학기로 D+ 받은 과목 재수강 돼?", "수강신청 연습하는데 D+ 과목에 재수강이라고 떠요. 재수강 돼요?", "D+ 재수강하면 성적표에 두 번 다 나와?", "대학원 가려고 하는데 C+ 받은 과목 재수강 돼?", "교환학생 가기 전에 D+ 받은 과목 재수강 돼?", "편입생인데 여기서 D+ 받은 과목 재수강 돼?", "오전 학교에서 D+ 받은 과목 재수강 돼?", "이전 학기에 C0 받은 과목 재수강 돼?", "전적대 말고 여기서 C0 받은 과목 재수강 돼?", "이번에 졸업한다는데 D+ 재수강 돼?", "조교님은 D+도 재수강 된다던데 맞아요?", "도대체 C+는 재수강 돼 안 돼?", "대체로 D+인데 재수강 돼?", *each("다른 {} C+도 재수강 된다던데 우리 학교는?", "학교는|대학은|학교도|학교랑 달리|학교하고 달리"), *each("시험 때 {} 걸려서 F 맞았는데 재수강 돼?", "감기|독감|장염|몸살|코로나"),
             *each("재수강하면 그 과목 {} 없어진다는데 D+도 그래?", "성적이|기록이|점수가|학점이|등급이"), *each("{} 그만둬서 D+ 떴는데 재수강 돼?", "알바|아르바이트를|일을|회사를|직장을|동아리를 이제|과외를 다|인턴을|근로를"), "재수강하면 D+ 기록이 없어져?", "재수강하면 그 과목 성적은 사라져? D+인데",
         ))
 
@@ -242,13 +316,13 @@ class SureQuestionTests(unittest.TestCase):
             *each("재수강 신청 {} F 과목은?", "기간|기한|마감|장학|등록금|수강료|환불|정원|인원|결석|경고|비율|평가|복수전공|부전공|복전|조기"),
             "F 받은 과목 대신 다른 과목으로 재수강 돼?", "D+ 과목을 비슷한 수업으로 재수강해도 돼?", "신청 놓쳐서 D+ 재수강", "신청 기간 놓친 D+ 과목 재수강", "신청이 늦었는데 D+ 재수강 돼?", "신청 깜빡했는데 D+ 재수강 돼?", "신청하는 걸 까먹었는데 D+ 재수강 돼?", "신청을 제때 못 했는데 D+ 재수강 돼?", "기간 지났는데 D+ 재수강 돼?", "기한 지났는데 D+ 재수강 돼?", "기간이 끝났는데 D+ 재수강 돼?",
             *each("{} D+ 재수강 돼?", "지금 신청하면|오늘 신청하면|내일 신청하면|아직 신청하면|이제 신청하면|개강했는데|학점 꽉 찼는데|학점이 다 찼는데|학점 다 차서|학점을 다 채웠는데|18학점 신청했는데|18학점을 넣었는데|18학점 듣는데|18학점 들었는데|등록금 안 내고|수강료 안 내고|정원 찼는데|시간표 겹치는데|시간이 겹쳐도|수업 안 듣고|수업 안 나가고|학교 안 가고|학교 안 가도|그 과목이 안 뜨는데|그 수업 안 떠서|그 강의가 안 보이는데|이의신청 중인데|이의 신청하고|교수님께 내려 달라고 하고|성적 깎아 주시면|휴학 중인데|휴학생인데|휴학 기간인데|휴학 상태인데|다른 교양으로|다른 전공으로|딴 전필로|딴 전선으로|딴 교필로|딴 교선으로|다른 과 수업으로|다른 학과 과목으로|타과 수업으로"),
-            *each("D+인데 {} 재수강 신청 돼?", "지금|오늘|내일|아직|이제"), *each("D+ 재수강 신청{} 돼?", " 아직|은 지금|이 이제|도 오늘"), "D+인데 지금도 재수강 신청 돼?", *each("D+ 재수강 신청 {}?", "어떻게 해|어케 해|어디야|방법은|하는 방법은"), *each("D+ 재수강하려면 {} 신청해?", "어디서|어떻게|어케"),
+            *each("D+인데 {} 재수강 신청 돼?", "지금|오늘|내일|아직|이제"), *each("D+ 재수강 신청{} 돼?", " 아직|은 지금|이 이제|도 오늘"), "D+인데 지금도 재수강 신청 돼?", *each("D+ 재수강 신청 {}?", "어떻게 해|어케 해|어디야|방법은|하는 방법은"), *each("D+ 재수강하려면 {} 신청해?", "어디서|어떻게|어케|따로"), "D+인데 따로 재수강 신청해?", *each("D+ 재수강은 신청{} 따로 해?", "을|도|"),
             *each("D+인데 {} 꼭 재수강해야 돼?", "이번 학기에|이번에|다음 학기에|올해|내년에|바로"), *each("D+인데 이번 학기에 {} 재수강해야 돼?", "반드시|무조건"), *each("D+인데 {} 재수강해야 돼?", "꼭 이번에|반드시 이번 학기에|무조건 다음 학기에|꼭 올해|꼭 내년에|꼭 바로|꼭 같은 과목으로"),
             *each("이미 {} 재수강했는데 D+ 재수강 돼?", "두 번|세 번|네 번|여러 번|2번|두 번이나|두번|두 번째"), *each("D+ 재수강{} 돼?", " 두 번|을 세 번|은 네 번|는 여러 번|을 3번"), *each("D+인데 재수강 {} 있어?", "안 하고 올리는 거|안 하고 올릴 수|없이 지우는 거|말고 지울 수|말고 방법"),
             "재수강하려는데 D+ 과목이 안 보여요", "D+ 언제부터 재수강 돼?", "D+ 몇 번까지 재수강 돼?", "D+ 몇 개 재수강 돼?", "D+ 몇 과목이나 재수강 돼?", "D+ 재수강 과목은 언제 다시 들어?", "재수강 과목은 몇 번 또 들을 수 있어? D+야",
             *each("신청 기간을 {} D+ 재수강 돼?", "놓쳤는데|놓친 건데|놓쳐서|깜박했는데|지나서|지나갔는데"), "신청을 못한 D+ 재수강", "계절학기 몇 학점까지 재수강 돼? D+인데", "신청 상한 18학점인데 D+ 재수강 돼?",
             *each("F 받은 과목 말고 {} 재수강 돼?", "딴 과목으로|유사 교과목으로|유사한 수업으로|비슷한 강의로|다른 걸로|다른 거로"), *each("D+ 과목을 다른 {} 재수강 돼?", "교수님 거로|교수님 것으로|선생님 걸로|교수님 강의로"), *each("담당 교수님이 {} D+ 재수강 돼?", "바뀌어도|바뀌면|달라도|다르면|싫어서 그 교수님 말고"),
-            *each("별빛튜터 {} A0라던데 재수강해서 받은 A0도 돼?", "지원 자격이|선발 조건이|참가 기준이|응시 요건이"),"계절학기 최대 몇 학점까지 들을 수 있어? D+ 받은 과목 재수강하려고", "계절학기 최대 6학점인데 D+ 재수강 과목도 포함이야?", "D+ 재수강 가능한 과목 명단 보여 줘", "D+ 재수강할 수 있는 요일 알려 줘",
+            *each("별빛튜터 {} A0라던데 재수강해서 받은 A0도 돼?", "지원 자격이|선발 조건이|참가 기준이|응시 요건이"),"계절학기 최대 몇 학점까지 들을 수 있어? D+ 받은 과목 재수강하려고", "계절학기 최대 6학점인데 D+ 재수강 과목도 포함이야?", "D+ 재수강 가능한 과목 명단 보여 줘", "D+ 재수강 티오는 있어?", "D+ 재수강할 수 있는 요일 알려 줘",
             "D+ 받은 과목 다른 교수님 걸로 들어도 재수강이야?", "D+ 받은 과목 다른 교수 수업으로 재수강 돼?", "D+ 준 교수님 말고 다른 분 수업으로 재수강 돼?", "D+ 재수강을 다른 분반에서 해도 돼?", "별빛튜터 지원 자격이 A0 이상이라던데 재수강해서 받은 A0도 돼?", "B0인데 재수강하게 C+로 내려 달라고 해도 돼?", "B0인데 재수강하게 성적 깎아 줄 수 있어?",
             # 다른 일을 먼저 물었다.
             "장학금 언제 나와요? D+ 재수강은 돼요?", "휴학하면 등록금은 얼마예요. D+ 재수강은 돼요?",
@@ -264,7 +338,7 @@ class SureQuestionTests(unittest.TestCase):
 
     def test_other_words_made_of_known_pieces_are_not_taken_for_them(self):
         # 「임용」은 「임」과 「용」으로, 「군대」는 「군」과 「대」로 나뉜다. 나뉜다고 아는 말로 보면 다른 일을 물은 질문을 놓친다.
-        self.assert_level("곁", each("D+ 재수강하면 {} 어떻게 돼?", "이의|제도|제대|전자|전시|개인|대여|대면|한도|할인|답안|답지|보고서|확인서|지도|진단|진로|고시|고용|고지|수시|수정|도서|서적|이자|일시|일자|시작일|시간|해지|자유전공|자율전공|다전공|이중전공|주전공|자유학기|초과학기|단과대|과대|임용|채용|채점|위임|후보|군대|군인|주말|주간|중도|중간|중단|거주|노래|보건|보안|안전|카드|수업일수|졸업요건|용지|요일|교과서|일과"))
+        self.assert_level("곁", each("D+ 재수강하면 {} 어떻게 돼?", "이의|제도|제대|전자|전시|개인|대여|대면|한도|할인|답안|답지|보고서|확인서|지도|진단|진로|고시|고용|고지|수시|수정|도서|서적|이자|일시|일자|시작일|시간|해지|자유전공|자율전공|다전공|이중전공|주전공|자유학기|초과학기|단과대|과대|다쳐서|임용|채용|채점|위임|후보|군대|군인|주말|주간|중도|중간|중단|거주|노래|보건|보안|안전|카드|수업일수|졸업요건|용지|요일|교과서|일과"))
         self.assert_level("확실", (*each("D+ 재수강하면 {} 어떻게 돼?", "성적|전과목|중도에 말면|중간에 말면|평점이"), *each("D+ 어중간{} 재수강 돼?", "한데|한 건데"), *each("재수강 돼? B0 두 {}", "개인데|개인가|개인지 몰라|개인거 같아"), "재수강해도 D+이자나 돼?"))
 
     def test_questions_without_a_grade_or_a_retake_are_not_read(self):
@@ -275,9 +349,9 @@ class SureQuestionTests(unittest.TestCase):
     def test_foreign_question_is_judged_by_its_search_words(self):
         for question in ("I got a D+. Can I retake it?", "D+的课可以重修吗？", "D+ आया है, क्या दोबारा पढ़ सकते हैं?", "Fictional: D+, may I enroll a second time?"):
             for words, expected in (
-                ("재수강 가능 여부", "확실"), ("전공 재이수 자격", "확실"), ("D+ 재수강 조건", "확실"), ("계절학기 재수강", "확실"), ("휴학 중 계절학기 재수강", "확실"),
+                ("재수강 가능 여부", "확실"), ("전공 재이수 자격", "확실"), ("D+ 재수강 조건", "확실"), ("F학점 재수강", "확실"), ("D 학점 재수강", "확실"), ("D0 재수강", "확실"), ("D+학점 재수강", "확실"), ("D등급 재수강", "확실"), ("D+성적 재수강", "확실"), ("E 재수강", "모름"), ("D동 재수강", "모름"), ("재수강 면제", "확실"), ("계절학기 재수강", "확실"), ("휴학 중 계절학기 재수강", "확실"),
                 # 검색어가 다른 일을 가리키거나 없으면 읽지 않는다.
-                ("", "모름"), ("과목 다시 신청", "모름"), ("재수강 신청 기간", "모름"), ("재수강 장학금", "모름"), ("복수전공 재수강", "모름"), ("전과 재수강 의무", "모름"),
+                ("", "모름"), ("과목 다시 신청", "모름"), ("과목 이수 면제", "모름"), ("재수강 신청 기간", "모름"), ("재수강 장학금", "모름"), ("복수전공 재수강", "모름"), ("전과 재수강 의무", "모름"),
             ):
                 with self.subTest(question=question, words=words):
                     self.assertEqual(level(question, words), expected)
@@ -292,7 +366,7 @@ class SureQuestionTests(unittest.TestCase):
             *each("D+，{}，能重修吗", "转专业了|放弃了|退学了|被开除了|复学了|我是研究生|我是硕士生|我是博士生|已经毕业了|课取消了|课停开了|课停课了|课不开了|课废止了|课废除了|课被撤销了|课没有了|改成别的课了|变成别的课了|现在是别的课|在其他学校得的|在别的学校得的|在原来的大学得的|在原来大学得的|在以前的学校得的|在以前学校得的|在之前的学校得的|在之前学校得的|算学分吗"),
             *each("D+ मिला, {}, दोबारा?", "विभाग बदला|मुझे निकाल दिया|कोर्स बंद हो गया|मैं स्नातकोत्तर हूँ|मास्टर में था|पीएचडी में था|दूसरे विश्वविद्यालय में|पिछली यूनिवर्सिटी में|पिछले कॉलेज में|कितने क्रेडिट"),
         ))
-        self.assert_level("확실", ("I'm an undergraduate student with a D+. Retake?", "Can I retake my previous D+ course?", "My GPA went up. Can I still retake a D+ class?", "My GPA is bad. Can I retake a D+ class?", "我是交换生，韩语课是B0，能重修吗", "平均绩点会变吗？D+重修后", "重修后D+会取消吗", "重修后D+会被删吗", "I got an F because of my attendance. Can I retake it?"))
+        self.assert_level("확실", ("I'm an undergraduate student with a D+. Retake?", "Can I retake my previous D+ course?", "My GPA went up. Can I still retake a D+ class?", "My GPA is bad. Can I retake a D+ class?", "我是交换生，韩语课是B0，能重修吗", "平均绩点会变吗？D+重修后", "重修后D+会取消吗", "重修后D+会被删吗", "I got an F because of my attendance. Can I retake it?", *each("I got a D+. Before I give up {}, can I retake it?", "another semester|my semester|a semester|my summer|a year|my winter|my vacation|my job"), "D+ मिला, दोबारा करने पर औसत निकाला जाता है?"))
         # 꼭 해야 하는지는 그 과목이 아직 필수인지 헷갈리는 말이 없을 때만 읽는다.
         for question, expected in (
             ("I got an F in a required course. Do I have to retake it?", "확실"), ("必修课得了F，必须重修吗", "확실"), ("अनिवार्य विषय में F, दोबारा लेना ज़रूरी है?", "확실"),
@@ -481,7 +555,7 @@ class SearchTests(unittest.TestCase):
                     "어떤 등급까지 줘?", "어느 정도까지 줘?", "몇까지 나와?",
                 )),
                 *(f"If I retake a D+, {asked}" for asked in ("what is the highest?", "how high can I get?", "what's the maximum?", "what's the max?", "what's the best I can do?", "is there a cap?", "is it capped?")),
-                "D+重修最高多少", "D+重修最多多少", "D+重修有上限吗", "D+ दोबारा लेने पर अधिकतम क्या?", "D+ दोबारा लेने पर सबसे अच्छा क्या?",
+                "D+重修最高多少", "D+重修最多多少", "D+重修有上限吗", "D+重修封顶是多少", "D+重修顶多多少", "D+ दोबारा लेने पर अधिकतम क्या?", "D+ दोबारा लेने पर सबसे अच्छा क्या?",
                 *(f"D+ दोबारा लेने पर {most} क्या?" for most in ("ज़्यादा से ज़्यादा", "ज्यादा से ज्यादा", "मैक्सिमम")),
             )),
             # 계절학기를 물으면 바깥 자리가 둘뿐이라, 받을 수 있는 성적을 적은 항의 첫말까지 더한다.
@@ -583,6 +657,9 @@ class SearchTests(unittest.TestCase):
             ("If I retake a D+, what happens?", "계절학기 재수강", "계절학기 재수강 수강신청과목"),
             # 검색어에 등급이 있으면 검색 쪽에서 더한다.
             (question, "D+ 재수강 가능", "D+ 재수강 가능"),
+            ("Do I have to retake a course if I got an F?", "F 재수강 의무", "F 재수강 의무"),
+            # 검색 쪽에서 더하지 못할 말이 하나라도 있으면 모두 더한다. 그 말만 더하면 검색 쪽에서 재수강을 물은 것인 줄 몰라 재수강 조문을 찾지 못한다.
+            ("Do I have to retake a course if I got an F?", "F 학점 재수강", "F 학점 재수강 수강신청과목 교육과정의 이수"),
             # 등급을 대지 않았거나, 검색어가 재수강을 가리키지 않거나 다른 일을 가리키면 그대로다.
             ("Can I take the course again?", "재수강 가능", "재수강 가능"),
             *((question, words, words) for words in ("과목 다시 신청", "재수강 신청 기간", "재수강 장학금", "복수전공 재수강", "재수강 복수전공", "전과 재수강 의무")),
