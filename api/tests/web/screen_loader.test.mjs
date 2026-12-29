@@ -656,9 +656,15 @@ test("층은 화면 전체를 덮는 불투명 면이고 다른 모든 층보다
 });
 
 test("화면 전환(View Transition) 동안에도 맨 위에 그려지도록 전환 이름을 갖고, 기본 효과는 끈다", () => {
-  // 이름을 가진 조각은 바탕 그림 위에 그려지는 순서대로 쌓인다. 메인 화면의 두 조각이 이름을 가지므로 이 층도 이름이 있어야 그 위에 온다.
+  // 이름을 가진 조각은 바탕 그림 위에 그려지는 순서대로 쌓인다. 화면이 움직이는 동안 메인 화면의 조각들(입력 줄, 테크모 등)이 이름을 가지므로
+  // 이 층도 이름이 있어야 그 위에 온다. 그 조각들 가운데 층 번호를 가진 것이 있어, 이 층의 번호는 그보다 크다.
   const named = usualRules.filter(([, body]) => body.includes("view-transition-name")).map(([selector]) => selector);
-  assert.ok(named.includes(".layout") && named.includes(".composer-row"));
+  assert.ok(named.includes("body[data-chat-direction] .composer"));
+  const heights = new Map(usualRules.filter(([selector, body]) => selector.startsWith("::view-transition-group(") && value(body, "z-index"))
+    .flatMap(([selector, body]) => selector.split(", ").map(each => [each, Number(value(body, "z-index"))])));
+  const own = heights.get("::view-transition-group(screen-loader)");
+  assert.ok(heights.size > 1);
+  for (const [selector, height] of heights) assert.ok(selector === "::view-transition-group(screen-loader)" || height < own, `${selector} ${height}`);
   assert.equal(named.at(-1), ".screen-loader");
   assert.equal(usualRules.filter(([selector]) => selector === ".screen-loader").at(-1)[1], "view-transition-name: screen-loader;");
   assert.equal(styles.split("view-transition-name: screen-loader").length, 2);

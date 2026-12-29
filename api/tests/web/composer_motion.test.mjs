@@ -260,8 +260,7 @@ test("chat.js의 동작 줄이기 구독 다섯 곳은 한 가지 방식으로 �
     ["화면·패널", [
       /\bscreen\.finish\(\)/,
       /\bscreen\.transition\.skipTransition\?\.\(\)/,
-      /\bpanel\.finish\(\)/,
-      /\bpanel\.transition\.skipTransition\?\.\(\)/,
+      /\bsettlePanel\(\)/,
     ]],
     ["선택 표시", [/\bsettleChoiceIndicator\?\.\(\)/]],
     ["깊이 생각 반짝임", [/\bstopEffect\(\)/]],
@@ -276,6 +275,10 @@ test("chat.js의 동작 줄이기 구독 다섯 곳은 한 가지 방식으로 �
     assert.match(callback[1], /\bevent\.matches\b/, name);
     for (const call of calls) assert.match(callback[1], call, name);
   }
+  // 카드가 커지거나 줄어드는 움직임은 settlePanel이 끝낸다. 화면을 먼저 놓고, 움직임을 건너뛰고, 보관한 것을 비운다.
+  const settle = /function settlePanel\(\) \{([\s\S]*?)\n\}/.exec(script)?.[1] ?? "";
+  const order = ["panel.finish()", "panel.transition.skipTransition?.()", "panelTransition = null"].map(call => settle.indexOf(call));
+  assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)), order.join());
 });
 
 test("정지 버튼은 보고 있는 대화의 요청만 끊고 보내기(submit)를 막으며 질문 칸으로 초점을 옮긴다", () => {
@@ -342,7 +345,7 @@ function askPage(route, { timeoutSignal = null } = {}) {
     composer: { requestSubmit() { counts.submits++; } },
     busy: false, requestedChatView: true, activeConversation: null, conversations: [], historyAccount: "browse",
     sessionId: null, aiMode: "fast", chatRequestNumber: 0, selectedStudent: null, recordLinks: () => null,
-    reducedMotion: () => false, motionPreference: () => null,
+    reducedMotion: () => false, motionPreference: () => null, moveRest: async () => {}, screenTransition: null,
     showAssistant: name => states.push(name), renderConversations() {}, scrollToLatest() {}, setBusy() {},
     persistConversations() { counts.persisted++; }, notifyConversation() { counts.notified++; }, celebrate() { counts.celebrated++; },
     citationCard: () => node("div"),

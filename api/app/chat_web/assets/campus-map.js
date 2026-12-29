@@ -640,7 +640,8 @@ void main() {
   // mode: idle(아직 안 불러옴) → loading → map(지도) | list(글 목록) | failed(둘 다 못 불러옴)
   let mode = "idle", mapData = null, pins = null, loading = false, mapFailed = false, waitingForSize = false;
   let gl = null, glParts = null, scene = null, theme = "light", contextLost = false;
-  let onScreen = false, frame = null, dirty = false, lastTime = null, cssW = 1, cssH = 1, mvp = null;
+  // dirty: 지도와 말풍선을 다시 그릴 차례인가. repaint: 달라진 것은 없고 지도 그림만 한 장 다시 그릴 차례인가(resize).
+  let onScreen = false, frame = null, dirty = false, repaint = false, lastTime = null, cssW = 1, cssH = 1, mvp = null;
   let home = null, intro = null, tween = null, selected = -1, openLabel = null, sheetView = null, labelsStale = true;
   let statusNow = null, obstacles = [], covered = null, frameSeconds = 0, labelsMoving = false;
   // homeSpots: 처음 보기에서 말풍선이 앉는 자리. 처음 보기에 서 있을 때와 그리로 가는 동안 쓴다. 말풍선을 다시 잴 때 버린다(measureLabels).
@@ -879,12 +880,16 @@ void main() {
     tween = { t: 0, seconds, quick, home: to === home, from: { az: camera.az, pol: camera.pol, dist: camera.dist, target: [...camera.target] }, to: goal };
   }
   function introPose(k) { Object.assign(camera, { az: home.az - INTRO_TURN * (1 - k), pol: home.pol, dist: home.dist * (1 + INTRO_PULL * (1 - k)), target: [...home.target] }); dirty = true; }
-  function resize() {
+  // again이 참이면 크기가 그대로인지 먼저 본다. 졸업 요건 진단이나 채팅에서 돌아오면 지도는 문서에서 빠졌다가 같은 크기로 다시 붙는다.
+  // 그때 말풍선을 다시 재고 앉히면 느린 기기에서 0.1초쯤 걸려, 화면이 바뀌는 움직임이 멈춘다. 말풍선은 그대로 두고 지도 그림만 한 장 다시 그린다.
+  // CPU로 그린 그림은 빠져 있던 동안에도 남아 있어 다시 그리지 않는다.
+  function resize(again = false) {
     const rect = canvas.getBoundingClientRect();
     if (!(rect.width > 0 && rect.height > 0)) return false; // 채팅 화면으로 바뀌어 문서에서 빠졌거나 숨은 동안
-    const ratio = Math.min(window.devicePixelRatio || 1, frugal ? 1 : 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, frugal ? 1 : 2), same = rect.width === cssW && rect.height === cssH;
     cssW = rect.width; cssH = rect.height;
     const w = Math.round(cssW * ratio), h = Math.round(cssH * ratio);
+    if (again && scene && same && (!gl || (canvas.width === w && canvas.height === h))) { repaint = Boolean(gl); return true; }
     if (gl && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
     if (!scene) return true;
     // 처음 보기에 서 있던 지도는 새 크기의 처음 보기로 다시 맞춘다. 돌리거나 확대해 둔 지도는 보던 시점을 지킨다.
@@ -949,7 +954,7 @@ void main() {
   }
   const active = () => mode === "map" && onScreen && !contextLost && doc.hidden !== true && canvas.isConnected !== false;
   function schedule() {
-    if (frame !== null || !active() || !(dirty || intro || tween || labelsMoving || restDue)) return;
+    if (frame !== null || !active() || !(dirty || repaint || intro || tween || labelsMoving || restDue)) return;
     frame = window.requestAnimationFrame(tick);
   }
   function invalidate() { dirty = true; schedule(); }
@@ -978,6 +983,8 @@ void main() {
     }
     frameSeconds = dt; drawnAt = now;
     // 카메라가 멈춘 뒤에도 말풍선이 새 자리에 닿을 때까지는 말풍선만 옮긴다(지도는 다시 그리지 않는다).
+    if (repaint && !dirty) renderGl();
+    repaint = false;
     if (dirty) { dirty = false; render(now); } else if (restDue && now - movedAt >= REST) layoutLabels(now, true); else if (labelsMoving) placeLabels();
     if (intro || tween || dirty || labelsMoving || restDue) schedule(); else lastTime = null;
   }
@@ -1791,7 +1798,7 @@ void main() {
   doc.addEventListener?.("visibilitychange", () => { if (doc.hidden) pause(); else schedule(); });
   const resized = () => {
     if (waitingForSize) settle();
-    else if (mode === "map" && resize()) schedule();
+    else if (mode === "map" && resize(true)) schedule();
   };
   if (typeof ResizeObserver === "function") new ResizeObserver(resized).observe(canvas);
   else window.addEventListener?.("resize", resized);

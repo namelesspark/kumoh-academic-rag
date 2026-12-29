@@ -1844,6 +1844,55 @@ test("지도가 화면 밖에 있거나 탭이 가려지면 그리지 않고, �
   assert.equal(app.frames.length, 1);
 });
 
+test("문서에서 빠졌다가 같은 크기로 다시 붙은 지도는 말풍선을 그대로 두고 지도 그림만 한 장 다시 그린다", async () => {
+  let picks = 0;
+  const app = await mapPage({ routes: liveLike(), onSeat: () => { picks++; } });
+  rest(app);
+  const shown = seating(app);
+  assert.ok(picks > 0);
+  // 졸업 요건 진단이나 채팅을 열면 첫 화면이 통째로 빠져 지도의 크기가 없어지고, 돌아오면 다시 붙는다. 브라우저는 두 번 다 알린다.
+  const notify = () => { for (const watcher of app.watchers.resize) watcher.callback([]); };
+  const leave = async () => { app.node("canvas").isConnected = false; notify(); await app.see(false); };
+  const comeBack = async () => { app.node("canvas").isConnected = true; picks = 0; app.gl.draws = 0; notify(); await app.see(true); return rest(app); };
+  await leave();
+  assert.equal(app.frames.length, 0);
+  // 그림은 한 장만 새로 그린다. 한 장은 건물의 면과 선을 한 번씩 그리는 것이다.
+  assert.equal(await comeBack(), 1);
+  assert.deepEqual([picks, app.gl.draws], [0, 2]);
+  assert.deepEqual(seating(app), shown);
+  // 돌리고 확대해 둔 지도도 보던 그대로다.
+  for (const key of ["ArrowLeft", "ArrowLeft", "ArrowUp", "+"]) app.node("canvas").fire("keydown", { key });
+  rest(app);
+  const turned = seating(app);
+  assert.notDeepEqual(turned, shown);
+  await leave();
+  assert.equal(await comeBack(), 1);
+  assert.deepEqual([picks, app.gl.draws], [0, 2]);
+  assert.deepEqual(seating(app), turned);
+  // 한 장 그린 뒤에는 더 그릴 것이 없다.
+  await app.see(true);
+  assert.equal(app.frames.length, 0);
+  // 빠져 있는 동안 달라진 것(색 테마)이 있으면 말풍선까지 다시 그린다.
+  await leave();
+  app.html.setAttribute("data-theme", "dark");
+  for (const watcher of app.watchers.mutation) watcher.callback([]);
+  await comeBack();
+  assert.ok(picks > 0);
+  assert.equal(app.gl.draws, 2, "지도 그림은 이때도 한 장만 그린다");
+  app.node("reset").click(); rest(app);
+  // 빠져 있는 동안 창의 크기나 화소 비율이 바뀌었으면 예전처럼 다시 맞춘다.
+  await leave();
+  app.state.size = [500, 400];
+  await comeBack();
+  assert.ok(picks > 0);
+  const fresh = await mapPage({ routes: liveLike(), size: [500, 400], reduced: true });
+  assert.deepEqual(seating(app), seating(fresh));
+  await leave();
+  app.window.devicePixelRatio = 2;
+  await comeBack();
+  assert.equal(app.node("canvas").width, 1000);
+});
+
 test("받지 못한 쪽에 따라 지도만, 글 목록만, 또는 한 줄 알림과 다시 시도 버튼을 보인다", async () => {
   // 장소를 못 받음: 지도는 그리고, 알림 줄에서 다시 받는다.
   const routes = { places: 503 };
@@ -3161,6 +3210,17 @@ test("WebGL을 쓸 수 없어도 같은 지도를 CPU로 그리고, 그것도 �
   assert.notEqual(where(app.bubble("도서관")), before);
   app.bubble("학생회관").click(); rest(app);
   assert.ok(log.looks.at(-1).selected >= 0, "고른 건물을 강조해 그린다");
+  // 문서에서 빠졌다가 같은 크기로 다시 붙으면 캔버스에 남은 그림을 그대로 쓴다. CPU로 한 장 그리는 일은 오래 걸린다.
+  app.pass(2000); rest(app); // 쉬면 곱게 다시 그리는 한 장까지 마친 뒤에 센다.
+  const drawn = log.looks.length, notify = () => { for (const watcher of app.watchers.resize) watcher.callback([]); };
+  const awayAndBack = async () => { app.node("canvas").isConnected = false; notify(); await app.see(false); app.node("canvas").isConnected = true; notify(); await app.see(true); rest(app); };
+  await awayAndBack();
+  assert.equal(log.looks.length, drawn);
+  // 그사이 창의 크기가 바뀌었으면 새 크기로 다시 그린다.
+  app.state.size = [500, 400];
+  await awayAndBack();
+  assert.ok(log.looks.length > drawn);
+  assert.equal(log.looks.at(-1).width / log.looks.at(-1).height, 500 / 400);
   // 색 테마를 바꾸면 그 색으로 다시 준비한다.
   app.html.setAttribute("data-theme", "dark");
   for (const watcher of app.watchers.mutation) watcher.callback([]);

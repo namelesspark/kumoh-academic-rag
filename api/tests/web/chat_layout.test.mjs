@@ -97,15 +97,13 @@ test("서랍은 닫힌 동안 손잡이만 보이고, 열리면 가린 자리가
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?#conversation-sidebar, #conversation-sidebar > \*, \.conversation-edge \{ transition: none; \}/);
 });
 
-test("화면 전환은 transform과 opacity만 움직이고 서랍도 transform으로 움직인다", () => {
-  for (
-    const name of ["chat-rise", "chat-lower", "chat-fade-in", "chat-fade-out"]
-  ) {
-    const start = css.indexOf("@keyframes " + name);
-    const end = css.indexOf("} }", start);
-    const motion = css.slice(start, end + 3);
-    assert.doesNotMatch(motion, /(?:width|height|top|left):/);
-    assert.match(motion, /opacity:/);
+test("화면 전환의 움직임은 투명도와 그림 자리만 바꾸고 서랍은 transform으로 움직인다", () => {
+  // 화면의 글은 나타나거나 사라질 뿐이고(part-in, part-out), 커지는 판 안의 그림은 제자리에 있다(part-still).
+  for (const [name, property] of [["part-in", "opacity"], ["part-out", "opacity"], ["part-still", "object-position"]]) {
+    const start = css.indexOf("@keyframes " + name + " ");
+    assert.notEqual(start, -1, name);
+    const motion = css.slice(start, css.indexOf("} }", start) + 3);
+    assert.deepEqual([...new Set([...motion.matchAll(/([a-z-]+):/g)].map(match => match[1]))], [property], name);
   }
   // 좁은 화면의 서랍. 닫힌 동안 화면 왼쪽 밖에 있고 가린 자리(clip-path) 없이 통째로 미끄러진다.
   assert.match(

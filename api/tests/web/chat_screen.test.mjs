@@ -499,6 +499,38 @@ test("움직임 줄이기는 전환 API를 호출하지 않는다", () => {
   assert.equal(p.document.body.attributes.get("data-view"), "chat");
 });
 
+test("화면을 오갈 때 입력 줄은 앞 화면의 줄과 가운데를 맞춘 자리에서 새 자리로 가고 폭은 바꾸지 않는다", async () => {
+  const transitions = [];
+  const p = page({
+    transition(apply) {
+      const ready = Promise.withResolvers(), finished = Promise.withResolvers();
+      transitions.push({ apply, ready, finished });
+      return { ready: ready.promise, finished: finished.promise, updateCallbackDone: new Promise(() => {}) };
+    },
+  });
+  // 첫 화면의 줄은 가운데가 720px, 채팅 화면의 줄은 740px이다.
+  const seats = { home: { left: 400, top: 380, width: 640 }, chat: { left: 120, top: 820, width: 1240 } };
+  p.get("#composer").getBoundingClientRect = () => seats[p.document.body.attributes.get("data-view") ?? "home"];
+  const moves = ["::view-transition-group(chat-composer)", "::view-transition-old(chat-composer)", "::view-transition-group(root)"].map(pseudoElement => {
+    const move = { effect: { pseudoElement, getKeyframes: () => [{ easing: "가상 빠르기", width: "640px" }, {}], setKeyframes: frames => { move.frames = JSON.parse(JSON.stringify(frames)); } } };
+    return move;
+  });
+  p.document.getAnimations = () => moves;
+  for (const [next, places] of [[true, ["translate(100px, 380px)", "translate(120px, 820px)"]], [false, ["translate(420px, 820px)", "translate(400px, 380px)"]]]) {
+    p.run(`setChatView(${next})`);
+    const { apply, ready, finished } = transitions.at(-1);
+    apply();
+    ready.resolve();
+    await setImmediate();
+    // 걸리는 시간과 빠르기는 chat.css의 것을 그대로 쓴다. 다른 조각은 건드리지 않는다.
+    assert.deepEqual(moves[0].frames, [{ transform: places[0], easing: "가상 빠르기" }, { transform: places[1] }]);
+    assert.deepEqual(moves.slice(1).map(move => move.frames), [undefined, undefined]);
+    finished.resolve();
+    await setImmediate();
+    assert.equal(p.document.body.attributes.has("data-chat-direction"), false);
+  }
+});
+
 test("전환 API는 화면 변경을 한 번 적용하고 실패하면 즉시 복구한다", async () => {
   let callback;
   const p = page({
@@ -997,11 +1029,8 @@ test("전환 콜백을 기다리는 동안 같은 질문을 다시 보내도 요
   let apply;
   const p = page({
     transition(callback) {
-      apply = callback;
-      return {
-        updateCallbackDone: new Promise(() => {}),
-        finished: new Promise(() => {}),
-      };
+      const done = new Promise(finish => { apply = () => { callback(); finish(); }; });
+      return { updateCallbackDone: done, finished: done };
     },
   });
   const submit = () =>
@@ -1015,6 +1044,36 @@ test("전환 콜백을 기다리는 동안 같은 질문을 다시 보내도 요
   p.requests[0].resolve(answer);
   await setImmediate();
   assert.equal(p.run("activeConversation.messages.length"), 2);
+});
+
+test("채팅 화면으로 움직이는 동안 받은 답은 다 움직인 뒤에 그리고, 끝났다는 신호가 없어도 1초 뒤에는 그린다", async () => {
+  for (const ends of ["신호", "실패", "시간"]) {
+    let settle;
+    const p = page({
+      transition(callback) {
+        callback();
+        const finished = new Promise((done, fail) => { settle = { 신호: done, 실패: () => fail(new Error("가상 전환 실패")) }[ends]; });
+        return { updateCallbackDone: Promise.resolve(), finished };
+      },
+    });
+    p.get("#question").value = "가상 질문";
+    p.get("#composer").listeners.get("submit")({ preventDefault() {} });
+    p.requests[0].resolve(answer);
+    await setImmediate();
+    assert.equal(p.run("activeConversation.messages.length"), 1, ends);
+    if (settle) settle();
+    else {
+      p.tick(999);
+      await setImmediate();
+      assert.equal(p.run("activeConversation.messages.length"), 1, ends);
+      p.tick(1000);
+    }
+    await setImmediate();
+    assert.equal(p.run("activeConversation.messages.length"), 2, ends);
+    assert.equal(p.run("activeConversation.messages[1].text"), "가상 답변", ends);
+    // 기다리느라 걸어 둔 시간은 남기지 않는다.
+    assert.equal([...p.timers.values()].some(timer => timer.delay === 1000), false, ends);
+  }
 });
 
 test("데스크톱에서는 서랍을 열어도 바깥을 가리지 않고 본문을 잠그지 않는다", () => {
