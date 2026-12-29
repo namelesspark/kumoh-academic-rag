@@ -2106,6 +2106,9 @@ function leaveStudent() {
   selectedStudent = null;
   switchHistoryAccount("browse");
   rememberStudent(null);
+  // 졸업 요건 진단 화면을 연 채 질문을 보냈으면 그 화면은 접어 둔 첫 화면(homeNodes)에 들어 있다. 채팅 화면에서 로그아웃하면
+  // 화면이 바뀌는 순간에 그것이 되돌아와, 다음에 들어온 사람에게 앞 학생의 진단이 닫히지 않는 채로 보였다. 접어 둔 쪽에서도 뺀다.
+  if (graduationTurn && homeNodes?.includes(graduationTurn)) homeNodes = [empty];
   graduationTurn?.remove();
   graduationTurn = null;
   if (!transcript.children.length) {
@@ -3146,6 +3149,12 @@ function closeGraduation() {
   graduationTurn = null;
   graduationShown = null;
   shown?.stop?.abort();
+  // 아직 불러오는 중에 닫았으면 요청을 끊은 것이므로 잠금도 여기서 푼다. 끊긴 요청이 풀어 줄 때까지 두면 카드가 잠긴 채로
+  // 돌아와 흐리게 보이고 초점도 받지 못한다. 풀었다고 적어 두어, 뒤늦게 끝난 그 요청이 새 요청의 잠금을 풀지 않게 한다.
+  if (shown?.stop && turn.dataset?.fill === "wait") {
+    shown.released = true;
+    setBusy(false);
+  }
   moveCard(shown?.card, "back", () => turn, () => {
     turn.remove();
     if (!transcript.children.length) transcript.append(empty);
@@ -3220,7 +3229,7 @@ async function showGraduation(card) {
   graduationTurn = turn;
   const stop = typeof AbortController === "function" ? new AbortController() : null;
   // 결과를 받으면 아래에서 lang을 적어, 화면 언어를 바꿀 때 결과까지 다시 받게 한다.
-  graduationShown = { turn, title, reply, studentId, kind, card, stop, lang: null };
+  const shown = graduationShown = { turn, title, reply, studentId, kind, card, stop, lang: null, released: false };
   focusTitle(title);
 
   setBusy(true, loading);
@@ -3242,6 +3251,8 @@ async function showGraduation(card) {
     if (!current()) return;
     if (result?.profile?.id !== studentId) throw new Error("Student mismatch");
     const record = await recordRequest;
+    // 그사이 화면을 닫았으면 닫히는 움직임이 끝나기를 기다리지 않는다. 기다리는 동안 잠금이 풀리지 않는다.
+    if (!current()) return;
     await moveRest(panelTransition);
     if (!current()) return;
     reply.replaceChildren(...graduationParts(result, record, kind));
@@ -3251,6 +3262,7 @@ async function showGraduation(card) {
     // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
     if (uiLang !== lang) void relocalizeGraduation();
   } catch {
+    if (!current()) return;
     await moveRest(panelTransition);
     if (!current()) return;
     // 오류 문구와 다시 시도 버튼은 say로 넣어, 화면 언어를 바꾸면 함께 바뀐다.
@@ -3266,7 +3278,8 @@ async function showGraduation(card) {
     turn.dataset.fill = "show";
     showAssistant("error");
   } finally {
-    setBusy(false);
+    // 닫으면서 이미 푼 잠금은 다시 풀지 않는다. 그사이 새로 시작한 요청의 잠금일 수 있다.
+    if (!shown.released) setBusy(false);
   }
 }
 
@@ -5913,6 +5926,7 @@ async function loadFeaturePanel(panel, change) {
     const path = calendar ? `/api/v1/academic-calendar/${calendarScope.year}/${calendarScope.semester}` : "/api/v1/campus-guide";
     let shownLang = uiLang;
     const response = await requestJson(withLang(path, shownLang), { method: "GET", signal: AbortSignal.timeout(30_000) }, "서버가 안내를 불러오지 못했어요.");
+    if (!current()) return;
     await moveRest(panelTransition);
     if (!current()) return;
     if (response.failure) {
