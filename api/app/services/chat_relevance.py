@@ -11,6 +11,8 @@ from collections.abc import Callable, Sequence
 from typing import Protocol, TypeVar
 from unicodedata import normalize
 
+from app.services.letter_grades import retake_terms
+
 
 class JudgedChunk(Protocol):
     @property
@@ -268,7 +270,10 @@ def search_query(query: str) -> str:
         terms = (*_ARTICLE_NUMBER.findall(_plain(line)), *_search_words(line))
         if terms:
             lines.append(" ".join(dict.fromkeys(terms)))
-    return "\n".join(lines)
+    # 등급과 재수강은 두 줄에 나눠 적기도 한다(「성적이 D+ 나왔어요」, 「다시 들을 수 있나요?」). 그래서 질문 전체에서 읽는다.
+    known = {word for line in lines for word in line.split()}
+    lines.append(" ".join(term for term in retake_terms(query) if term not in known))
+    return "\n".join(filter(None, lines))
 
 
 def title_hints(query: str) -> tuple[str, ...]:
@@ -335,7 +340,7 @@ def ai_candidate_test(query: str) -> Callable[[JudgedChunk], bool]:
 
     # '제165조 설명해줘', '제11조 내용'처럼 조문에 없는 말이 곁에 있어도 번호로 짚은 조는 받는다.
     numbers = set(_ARTICLE_NUMBER.findall(_plain(query)))
-    words = {word for line in query.splitlines() for word in _search_words(line)}
+    words = {word for line in query.splitlines() for word in _search_words(line)} | set(retake_terms(query))
 
     def is_candidate(chunk: JudgedChunk) -> bool:
         text = "".join(_plain(chunk.text).split())
