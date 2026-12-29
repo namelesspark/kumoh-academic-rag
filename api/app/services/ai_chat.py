@@ -37,11 +37,12 @@ from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_to
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
 from app.services.graduation_words import asks_the_longest_stay, credits_asked
-from app.services.letter_grades import compare, keep_retake
+from app.services.letter_grades import compare
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
 )
+from app.services.retake_question import with_retake_terms
 
 
 BASE_URL_ENV = "AI_BASE_URL"
@@ -754,7 +755,7 @@ def _stay_note(result: Mapping, message: str) -> str:
     return f"{note}\n\n"
 
 
-def _word_notes(result: Mapping, message: str, *, barred: bool = False) -> str:
+def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
     """질문이 그 풀이에 걸리고 풀이할 조문이 함께 갈 때만 돌려준다. 외국어 질문은 한국어 검색어로 가린다.
 
     재수강할 수 없는 등급이면(`barred`) 휴학 중인지와 상관없이 안 되므로 「재적생」은 풀이하지 않는다. 「휴학생도 할 수 있다」까지 적으니
@@ -1611,11 +1612,11 @@ class AiChat:
                         candidate and len(candidate) <= 80 and len(candidate.splitlines()) == 1
                         and any(is_hangul(c) for c in candidate)
                     ):
-                        query = keep_retake(message, keep_topic(message, candidate))
+                        query = keep_topic(message, candidate)
                 except AiUnavailable:
                     pass
             # 검색어가 없으면 검색 생략 표지를 넘긴다. 요청을 아는 쪽(build_result)이 대화 번호를 담는다.
-            result = search(SKIP_SEARCH if query is None else query)
+            result = search(SKIP_SEARCH if query is None else with_retake_terms(message, query))
             if query is not None and query != message:
                 result = {**result, "search_words": query}  # AI에게 보내는 글과, 지침을 더 보낼지 고르는 데만 쓴다(build_messages, is_open_case). 화면에는 보내지 않는다.
             if understood is not None:

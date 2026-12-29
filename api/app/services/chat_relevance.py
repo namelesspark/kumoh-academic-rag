@@ -12,7 +12,7 @@ from typing import Protocol, TypeVar
 from unicodedata import normalize
 
 from app.services.graduation_words import graduation_terms, list_article_test, lost_topics
-from app.services.letter_grades import retake_terms
+from app.services.retake_question import retake_terms
 
 
 class JudgedChunk(Protocol):

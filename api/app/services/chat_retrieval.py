@@ -10,7 +10,7 @@ from typing import Protocol, TypedDict
 from app.services.applies_to import card_notes
 from app.services.chat_relevance import ai_candidate_test
 from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
-from app.services.letter_grades import seats_beside_season
+from app.services.retake_question import seats_beside_season
 
 # AI에 보낼 후보 수의 상한. 본문 합계 제한(3000자)에 걸리면 낮은 순위부터 더 뺀다.
 AI_CANDIDATE_LIMIT = 5
