@@ -365,6 +365,47 @@ class SeasonNoteTests(unittest.TestCase):
                 self.assertIn(f"</질문>\n\n{wanted}", user_text(self.found(*articles, search_words=words), message, lang="en" if words else "ko"))
         self.assertNotIn(ai_chat._STILL_SHORT_NOTE, user_text(self.found(self.COUNTED), "계절 들어도 학점 안 채워지면 어떡해?"))
 
+    def test_a_student_who_lacks_more_than_one_season_gives_is_told_so(self):
+        # 재학생은 졸업할 수 있다고만 적어 보내면, 모델은 모자란 학점과 한도를 견주지 않고 졸업할 수 있다고 답한다. 한도는 함께 가는 조에서 읽는다.
+        def note(most="9", place="제5조", leave="제3조 제2항"):
+            return (
+                f"한 번의 계절수업에서 딸 수 있는 학점은 {most}학점까지다({place}). 그보다 많은 학점이 모자라는 학생은 계절수업을 듣고도 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다. "
+                f"복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({leave}).\n\n"
+            )
+
+        most = ("제5조(가상 한도)", "제5조(가상 한도) 가상 계절수업에서 취득하는 별점은 9학점까지로 한다. 다만, 가상 달놀이는 88학점까지로 한다.")
+        for lang, message, words in (
+            ("ko", "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", ""), ("ko", "학점이 12학점 비는데 추가 등록 안 하고 계절로 채워도 돼?", ""),
+            ("en", "fictional: I'm 12 credits short. Can I graduate?", "가상 계절수업"), ("zh", "虚构：还差12学分，能毕业吗？", "가상 계절수업"), ("hi", "काल्पनिक: 12 क्रेडिट कम हैं, स्नातक हो जाऊँगा?", "가상 계절수업"),
+        ):
+            for markdown in (False, True):
+                with self.subTest(message=message, markdown=markdown):
+                    result = self.found(self.LEAVE, self.COUNTED, most, search_words=words)
+                    sent = user_text(result, message, lang=lang, markdown=markdown)
+                    self.assertTrue(sent.endswith(f"\n\n{note()}{ai_chat.answer_format(lang, markdown=markdown)}"))
+        moved = ("제88조의4(가상 한도) ②", "② 가상 계절수업에서 취득한 별점은 모두 11학점까지만 센다.")
+        tuition = ("제6조(등록금)", "제6조(등록금) ③ 가상 66학기 이하 등록하는 학생은 가상 별점을 모두 낸다.")
+        for articles, message, wanted in (
+            ((self.LEAVE, moved), "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", note("11", "제88조의4 제2항")),
+            ((most, tuition, self.LEAVE), "졸업까지 12학점 남았는데 계절 들으면 등록금 안 내도 돼?", note()),
+            ((self.LEAVE, self.COUNTED, most), "졸업까지 9학점 남았는데 여름 계절 들으면 끝나?", self.note()),
+            ((self.LEAVE, self.COUNTED, most), "졸업까지 12학점 남았는데 여름이랑 겨울 계절 들으면 끝나?", self.note()),
+            ((self.LEAVE, self.COUNTED), "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", self.note()),  # 한도를 적은 조가 함께 가지 않으면 말하지 않는다.
+            ((self.LEAVE, self.COUNTED, ("제5조(가상 한도)", "가상 정규학기에서 취득하는 별점은 9학점까지로 한다.")), "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", self.note()),
+            # 등록할 학기가 남았거나 다 듣고도 모자란다고 말했으면 그 말이 먼저다.
+            ((self.LEAVE, self.COUNTED, most), "7학기째이고 졸업까지 12학점 남았는데 계절 들으면 끝나?", self.left()),
+            ((self.LEAVE, self.COUNTED, most), "졸업까지 12학점 남았는데 계절 들어도 3학점이 모자라. 어떡해?", f"{ai_chat._STILL_SHORT_NOTE} 복학한 뒤"),
+        ):
+            with self.subTest(articles=articles, message=message):
+                self.assertIn(f"</질문>\n\n{wanted}", user_text(self.found(*articles), message))
+        for articles, message, words in (
+            ((self.COUNTED, most), "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", ""),
+            # 외국어 질문의 검색어는 우리가 만든 말이라 학생이 모자란다고 한 것이 아니다.
+            ((self.LEAVE, self.COUNTED, most), "fictional: can I graduate?", "졸업까지 12학점 부족 계절수업"),
+        ):
+            with self.subTest(message=message, words=words):
+                self.assertNotIn("한 번의 계절수업에서", user_text(self.found(*articles, search_words=words), message, lang="en" if words else "ko"))
+
     def test_a_student_with_semesters_left_is_told_that_the_credits_are_not_enough(self):
         # 재학생은 졸업할 수 있다고만 적어 보내면, 7학기째인 학생이나 3학년에게도 바로 졸업한다고 답한다.
         for lang, message, words in (

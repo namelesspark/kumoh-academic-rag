@@ -36,7 +36,7 @@ from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_topic
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
-from app.services.graduation_words import REGISTERING, asks_the_longest_stay, asks_to_finish, credits_asked, has_semesters_left, stays_short
+from app.services.graduation_words import REGISTERING, asks_the_longest_stay, asks_to_finish, credits_asked, has_semesters_left, lacks_more_than, stays_short
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
@@ -725,6 +725,9 @@ _TUITION_TITLE = "(등록금)"
 _NOT_REGISTERING_NOTE = "등록금은 등록하는 학기에만 낸다. 졸업요건을 채워 졸업하는 학생은 다음 학기에 등록하지 않는다."
 # 계절수업을 듣고도 학점이 모자란다고 말한 학생(「계절학기로 3학점을 들어도 3학점이 더 모자라요」)에게 위의 글을 보내면, 등록하지 않아도 된다고 답했다.
 _STILL_SHORT_NOTE = "계절수업을 듣고도 졸업에 필요한 학점이 모자라는 학생은 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다."
+# 한 번에 몇 학점까지 듣는지 적은 말(제206조). 이보다 많은 학점이 모자란다고 말한 학생(「졸업까지 10학점 남았는데」)은 계절수업 한 번으로 졸업하지 못한다.
+# 위의 글만 보내면 모델은 두 숫자를 견주지 않고, 10학점이 남은 학생에게도 졸업할 수 있다고 답했다.
+_SEASON_LIMIT_RULE = re.compile(r"계절수업에서 취득[^\n]{0,16}?(\d+)학점까지")
 
 
 def _place(citations: Sequence[Mapping], rule: re.Pattern) -> str:
@@ -756,6 +759,12 @@ def _season_note(result: Mapping, message: str) -> str:
         return f"{credits_alone} {whose_rule}\n\n"
     if stays_short(message):
         return f"{_STILL_SHORT_NOTE} {whose_rule}\n\n"
+    limit = next(filter(None, (_SEASON_LIMIT_RULE.search(citation["snippet"]) for citation in result["citations"])), None)
+    if limit and lacks_more_than(message, int(limit[1])):
+        return (
+            f"한 번의 계절수업에서 딸 수 있는 학점은 {limit[1]}학점까지다({_place(result['citations'], _SEASON_LIMIT_RULE)}). "
+            f"그보다 많은 학점이 모자라는 학생은 계절수업을 듣고도 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다. {whose_rule}\n\n"
+        )
     counted = _place(result["citations"], _SEASON_CREDITS_RULE)
     note = (
         f"계절수업으로 졸업요건을 채우고도 한 학기를 더 이수해야 하는 학생은 휴학 중에 들은 학생뿐이다({on_leave}). "

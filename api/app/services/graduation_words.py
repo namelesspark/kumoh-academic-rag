@@ -162,7 +162,7 @@ _NO_MORE = rf"안{_GAP}(?:(?:와|가|나가|다녀)도|(?:오|가|나가|다니)
 # 계절수업으로 남은 학점을 채우고 학교를 마칠 수 있는지 물은 말. 「졸업」이라고 하지 않고 「8학기째인데 학점이 비어서」, 「다음 학기 등록 안 해도 됨?」이라고도
 # 묻는다. 그 일을 적은 계절수업의 조가 함께 갈 때만 보므로(`ai_chat._season_note`) 넓게 고른다. 「계절학기 더 들을 수 있어?」는 고르지 않는다.
 _FINISHING = re.compile(
-    rf"졸업|학위|학사모|(?:추가|초과){_GAP}학기(?!생)|(?<!계절)(?<!계절\s)(?<!여름)(?<!겨울)(?<!하계)(?<!동계)학기{_GAP}[를만]?{_GAP}[더또]"
+    rf"졸업|학위|학사모|(?:추가|초과){_GAP}학기(?!생)|추가{_GAP}등록[^.?!\n]{{0,4}}(?:안|해야|필요)|(?<!계절)(?<!계절\s)(?<!여름)(?<!겨울)(?<!하계)(?<!동계)학기{_GAP}[를만]?{_GAP}[더또]"
     rf"|[더또]{_GAP}(?:안{_GAP})?다[녀니닐]|(?:학교[^.?!\n]{{0,6}}|(?<!이번)(?<!이번\s)학[년기]{_GAP}[를을은는]?{_GAP}){_NO_MORE}"
     rf"|(?<!학기)(?<!학기\s)등록{_GAP}[을은]?{_GAP}(?:이미|더)|(?:또|다시|한{_GAP}번{_GAP}더){_GAP}등록[^.?!\n]{{0,6}}(?:해야|필요|다녀)"
     # 「휴학하고 다음 학기 등록금 안 내도 계절학기는 들을 수 있지?」는 들을 수 있는지를 물었다.
@@ -187,7 +187,7 @@ _FILLED_UP = re.compile(
 )
 # 모자란 학점이나 과목, 마지막 학기처럼 처지만 말한 말. 계절수업의 다른 일(환불, 몇 학점까지)을 물으면서 처지를 덧붙였을 때는 고르지 않는다.
 _NEARLY_DONE = re.compile(
-    rf"(?:학점|과목|전공|교양|[교전]필|전선)[^.?!\n]{{0,12}}(?:모자|부족|비[어었네는더면]|빵꾸|구멍|남[았은음]|빠[뜨트]|[못덜]{_GAP}채|메[꾸우워꿔])"
+    rf"(?:학점|과목|전공|교양|[교전]필|전선)[^.?!\n]{{0,12}}(?:모자|부족|비[어었네는더면]|빵꾸|펑크|구멍|남[았은음]|빠[뜨트]|[못덜]{_GAP}채|덜{_GAP}(?:들었|땄)|메[꾸우워꿔])"
     rf"|(?:모자란?|부족한|남은|빠진|나머지|마지막){_GAP}(?:\d{_GAP})?(?:학점|과목|전공|교양|[교전]필|전선)|(?:[89]|1\d|막|마지막){_GAP}학기"
     rf"|(?:들으|채우|따|메[꾸우])면{_GAP}(?:(?:바로|이제|다){_GAP})?끝"  # 「계절 들으면 끝나는 거야?」
     r"|(?:last|final)\s{1,2}semester|(?:remaining|missing|short|left|\black(?:ing)?|\bmy\s{1,2}(?:last|final))\W{1,3}(?:\w{1,12}\W{1,3}){0,3}(?:credit|course|class)"
@@ -357,6 +357,45 @@ def stays_short(text: str) -> bool:
 
     found = _STILL_SHORT.search(text)
     return found is not None and _ANOTHER_SEASON.search(text, found.end()) is None
+
+
+# 몇 학점이 모자란다고 말한 곳. 이미 들은 학점(「15학점만 들었는데」)은 아니고, 50학점부터는 졸업학점이나 모두 합친 학점을 말한 것으로 본다.
+_NUMBER = r"(?<![\d.])([1-4]?\d)"
+_CREDITS_LEFT = re.compile(
+    rf"{_NUMBER}{_GAP}학점(?:(?!들었|들은|듣|땄|이수|채웠|채우)[^.?!\n\d]){{0,8}}(?:모자|모잘|부족|남[았은는아음]|비[어었네는]|미달|[빵펑]꾸|펑크|구멍|[못덜]{_GAP}(?:채|들었|들은|땄|딴)|더{_GAP}(?:들|따|채|필요|이수|있어야))"
+    rf"|(?:모자란|모자라는|부족한|남은|비는|빠진|못{_GAP}채운|나머지|졸업까지)(?:(?!학기|시간|기간)[^.?!\n\d]){{0,8}}{_NUMBER}{_GAP}학점|(?:모자란|부족한|남은){_GAP}학점{_GAP}[은이]?{_GAP}{_NUMBER}(?!\d)|(?<!\d)-{_NUMBER}{_GAP}학점"
+    rf"|\b{_NUMBER}\s{{1,2}}(?:\w{{1,10}}\s{{1,2}}){{0,2}}credits?\b[^.?!\n\d]{{0,16}}\b(?:short|left|missing|remain|away|behind|to\s{{1,2}}go)"
+    rf"|\b{_NUMBER}\s{{1,2}}(?:short\b|(?:more|remaining|missing|extra|additional)\s{{1,2}}(?:\w{{1,10}}\s{{1,2}})?credits?\b)"
+    rf"|\b(?:short|missing|lack(?:ing)?|remaining|still\s{{1,2}}need|need\s{{1,2}}another)\s{{1,2}}(?:\w{{1,8}}\s{{1,2}}){{0,2}}{_NUMBER}\s{{1,2}}(?:\w{{1,10}}\s{{1,2}})?credits?\b"
+    rf"|(?:[差缺欠剩]|还(?:需|得|要))[^。？?\n\d]{{0,4}}{_NUMBER}\s?个?学分|{_NUMBER}\s?个?学分[^。？?\n\d]{{0,3}}(?:没[修拿补上]|未[修拿完]|不够)"
+    rf"|{_NUMBER}\s{{1,2}}(?:और\s{{1,2}})?क्रेडिट[^।?\n\d]{{0,12}}?(?:कम|बाकी|बाक़ी|बच|शेष|चाहिए|छूट)|(?:बचे|बाकी|बाक़ी|शेष)\s{{1,2}}{_NUMBER}\s{{1,2}}क्रेडिट",
+    re.IGNORECASE,
+)
+# 졸업학점과 지금까지 들은 학점. 「130학점 중에 121학점밖에 안 돼요」는 둘의 차이만큼 모자란다는 말이다.
+_ALL_CREDITS = re.compile(r"(?<![\d,])1(?:0[1-9]|[1-6]\d)(?!,?\d)")
+# 여름과 겨울에 나눠 듣거나 다른 학점을 정규학기에 먼저 듣는다고 하면, 한 번에 딸 수 있는 학점과 견줄 수 없다.
+_TWO_SEASONS = re.compile(
+    rf"(?:여름|하계|썸머)[^.?!\n]{{0,20}}(?:겨울|동계|윈터)|(?:겨울|동계|윈터)[^.?!\n]{{0,20}}(?:여름|하계|썸머)|(?:계절|방학)[^.?!\n]{{0,8}}(?:두|세|2|3){_GAP}번"
+    r"|\bsummer\b[^.?!\n]{0,40}\bwinter\b|\bwinter\b[^.?!\n]{0,40}\bsummer\b|\btwice\b|\btwo\s{1,2}(?:seasons?|sessions?|summers?|winters?)\b"
+    r"|[暑夏][^。？?\n]{0,12}[寒冬]|[寒冬][^。？?\n]{0,12}[暑夏]|两[次个](?:季节|假期)?学期|समर[^।?\n]{0,30}विंटर|विंटर[^।?\n]{0,30}समर|दो\s{1,2}(?:बार|सीज़न|सीजन)",
+    re.IGNORECASE,
+)
+_SOME_FIRST = re.compile(
+    rf"\d{_GAP}학점{_GAP}(?:[은을만]|정도)?{_GAP}(?:듣고|따고|채우고|하고|이수하고)|나머지(?!{_GAP}\d)|이번{_GAP}학기[^.?!\n]{{0,6}}(?:수강|듣)"
+    r"|\bthe\s{1,2}(?:rest|others?)\b|\bthis\s{1,2}(?:semester|term)\b|(?:剩下|其余|余下)的?(?!\s?\d)|[这本]学期|इस\s{1,2}सेमेस्टर|बाकी(?!\s{1,2}(?:\d|है|रह))",
+    re.IGNORECASE,
+)
+
+
+def lacks_more_than(text: str, most: int) -> bool:
+    """계절수업 한 번에 딸 수 있는 학점(`most`)보다 많은 학점이 모자란다고 말했는지 본다."""
+
+    if _TWO_SEASONS.search(text):
+        return False
+    said = [(int(next(filter(None, found.groups()))), found.end()) for found in _CREDITS_LEFT.finditer(text)]
+    if len(whole := [(int(found[0]), found.end()) for found in _ALL_CREDITS.finditer(text)]) == 2:
+        said.append((abs(whole[0][0] - whole[1][0]), whole[1][1]))
+    return any(credits > most and not _SOME_FIRST.search(text, end) for credits, end in said)
 
 
 def has_semesters_left(text: str) -> bool:
