@@ -207,6 +207,12 @@ function page({
     send: get("#send"),
     statusLine: get("#status"),
     graduationTurn: null,
+    // 뒤로 버튼으로 돌아올 때 setChatView가 열려 있는 학사 일정·캠퍼스 안내를 본다. 검사가 필요할 때 채운다.
+    featurePanels: [],
+    openedCard: null,
+    // 찾는 중인 요청이 남지 않았을 때 테크모를 평소로 돌리는 함수다. 이 꾸러미의 테크모는 부른 상태만 적는 가짜라 비워 둔다.
+    restAssistant() {
+    },
     // 로그인하지 않은 화면이다. 내 기록 답의 바로 가기 버튼은 student_record.test.mjs가 본다.
     selectedStudent: null,
     recordLinks: () => null,
@@ -467,15 +473,31 @@ test("채팅 화면 위의 뒤로 버튼은 첫 화면으로 돌아가 규정 �
   const card = p.get("#fake-ask-card"), title = p.get("#fake-screen-title"), bar = p.get("#chat-bar");
   card.dataset.feature = "ask";
   p.run('featureCards = [document.querySelector("#fake-ask-card")]; graduationShown = { title: document.querySelector("#fake-screen-title") };');
-  for (const [open, target] of [["graduationTurn = null", card], ["graduationTurn = {}", title]]) {
+  // 학사 일정·캠퍼스 안내가 열려 있으면 카드 줄이 숨어 있다. 그때는 그 패널의 제목으로 간다.
+  const panelTitle = p.get("#fake-panel-title");
+  p.run(`fakePanel = { hidden: false, dataset: { panel: "calendar" }, querySelector: selector => selector === "[data-panel-title]" ? document.querySelector("#fake-panel-title") : null };
+    featurePanels = [{ hidden: true, dataset: { panel: "campus" }, querySelector: () => null }, fakePanel];`);
+  const calendarOpen = 'graduationTurn = null; fakePanel.hidden = false; openedCard = { dataset: { feature: "calendar" } }';
+  for (const [open, target] of [
+    ["graduationTurn = null; openedCard = null", card],
+    ["graduationTurn = {}; openedCard = null", title],
+    [calendarOpen, panelTitle],
+    // 패널이 숨어 있으면 그 제목은 초점을 받지 못한다. 카드로 보낸다.
+    [calendarOpen.replace("fakePanel.hidden = false", "fakePanel.hidden = true"), card],
+    // 열린 카드가 없으면 보이는 패널이 있어도 카드로 보낸다.
+    [calendarOpen.replace('openedCard = { dataset: { feature: "calendar" } }', "openedCard = null"), card],
+  ]) {
     p.run(`${open}; setChatView(true)`);
     assert.equal(bar.hidden, false);
+    // 초점이 이미 그 자리에 있어서 통과하는 일이 없게, 돌아오기 전에 다른 곳에 둔다.
+    p.get("#question").focus();
     p.get("#chat-back").click();
     assert.equal(p.document.body.attributes.get("data-view"), "home");
     assert.equal(bar.hidden, true);
-    assert.equal(p.focus(), target);
+    assert.equal(p.focus(), target, open);
     assert.equal(target.focusOptions.preventScroll, true);
   }
+  p.run("openedCard = null; featurePanels = []; graduationTurn = null");
   // 머리글의 홈 버튼과 브라우저의 뒤로 가기는 초점을 옮기지 않는다.
   for (const leave of [() => p.get("#home-button").click(), () => { p.window.location.hash = ""; p.windowEvents.get("popstate")(); }]) {
     p.run("setChatView(true)");

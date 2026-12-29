@@ -332,7 +332,7 @@ const event = (name, data) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n
 
 function askPage(route, { timeoutSignal = null } = {}) {
   const state = { focused: null };
-  const requests = [], states = [], counts = { persisted: 0, notified: 0, celebrated: 0, submits: 0 };
+  const requests = [], states = [], counts = { persisted: 0, notified: 0, celebrated: 0, submits: 0, rested: 0, restedEarly: 0 };
   const node = tag => new El(tag, state);
   const send = node("button"), input = node("textarea");
   const context = {
@@ -347,6 +347,9 @@ function askPage(route, { timeoutSignal = null } = {}) {
     sessionId: null, aiMode: "fast", chatRequestNumber: 0, selectedStudent: null, recordLinks: () => null,
     reducedMotion: () => false, motionPreference: () => null, moveRest: async () => {}, screenTransition: null,
     showAssistant: name => states.push(name), renderConversations() {}, scrollToLatest() {}, setBusy() {},
+    // 찾는 중인 요청이 남지 않았을 때 테크모를 평소로 돌리는 함수다. 여기서는 부른 횟수를 센다.
+    // 이 요청의 기다림 표시를 지우기 전에 부르면, 방금 끝난 요청을 아직 기다리는 것으로 보고 아무것도 하지 않는다. 그런 때도 센다.
+    restAssistant() { counts.rested++; if (context.conversations.some(each => each.pending)) counts.restedEarly++; },
     persistConversations() { counts.persisted++; }, notifyConversation() { counts.notified++; }, celebrate() { counts.celebrated++; },
     citationCard: () => node("div"),
     // 사진 질문의 후속 답(읽은 글자로 묻기)에 필요한 화면 조각. 사진 처리 자체는 이 테스트 밖이다.
@@ -849,4 +852,37 @@ test("깊이 생각 반짝임은 하늘색 빛줄기 하나가 240ms에 한 번�
   assert.doesNotMatch(sweep, /deep-gold|infinite/);
   assert.doesNotMatch(css, /\.mode-spark|\.is-bursting|\.is-deep-enter|\.is-flowing::after|mode-star-spin|composer-deep-enter|mode-border-flow/);
   assert.doesNotMatch(css, /✦|✨/);
+});
+
+test("글 질문과 사진 요청은 어떻게 끝나든, 끝날 때 테크모의 찾는 중이 남지 않게 한 번 살핀다", async () => {
+  // 글 질문: 답을 받은 때, 스트림과 JSON이 모두 실패한 때, 학생이 멈춘 때.
+  const answered = askPage(() => Promise.resolve({ ok: true, body: new ReadableStream({ start(controller) {
+    controller.enqueue(new TextEncoder().encode(event("meta", meta) + event("done", { answered: true, answer: "가상 답" })));
+    controller.close();
+  } }) }));
+  await answered.ask();
+  assert.equal(answered.record.pending, false);
+  assert.deepEqual([answered.counts.rested, answered.counts.restedEarly], [1, 0]);
+
+  const failed = askPage(() => Promise.resolve({ ok: false, status: 503, json: async () => ({}) }));
+  await failed.ask();
+  assert.equal(failed.record.pending, false);
+  assert.deepEqual([failed.counts.rested, failed.counts.restedEarly], [1, 0]);
+
+  const stopped = askPage((path, options) =>
+    new Promise((resolve, reject) => options.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))));
+  const asking = stopped.ask();
+  await settle();
+  stopped.send.fire("click");
+  await asking;
+  assert.equal(stopped.record.pending, false);
+  assert.deepEqual([stopped.counts.rested, stopped.counts.restedEarly], [1, 0]);
+
+  // 사진 요청: 성공, 실패, 멈춤(null), 그리고 일이 던진 때.
+  for (const work of [async () => true, async () => false, async () => null, async () => { throw new Error("가상 실패"); }]) {
+    const page = askPage(() => Promise.resolve({ ok: false }));
+    await page.context.runPhotoRequest(page.record, "가상 묻는 중", work).catch(() => {});
+    assert.equal(page.record.pending, false);
+    assert.deepEqual([page.counts.rested, page.counts.restedEarly], [1, 0]);
+  }
 });

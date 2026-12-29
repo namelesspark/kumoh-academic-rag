@@ -86,7 +86,7 @@ function submission(storage) {
     selectedStudent: null, recordLinks: () => null,
     historyAccount: "browse", chatView: true, requestedChatView: true,
     renderConversations: idle, renderActiveConversation: idle, scrollToLatest: idle,
-    showAssistant: idle, updateSend: idle, setupTurnActions: idle, celebrate: idle,
+    showAssistant: idle, restAssistant: idle, updateSend: idle, setupTurnActions: idle, celebrate: idle,
     element,
     setChatView(value) { context.chatView = context.requestedChatView = value; },
     async requestChatAnswer() {

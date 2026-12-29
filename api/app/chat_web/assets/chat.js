@@ -1401,8 +1401,13 @@ function setChatView(next, push = true) {
       focusInputAfterView = false;
       input.focus?.();
     } else if (focusHomeAfterView && !next) {
-      // 뒤로 버튼으로 돌아온 첫 화면. 졸업·비교과 화면이 열려 있었으면 그 제목, 아니면 규정 질문 카드로 초점을 보낸다.
-      (graduationTurn ? graduationShown?.title : featureCards.find(card => card.dataset.feature === "ask"))?.focus?.({ preventScroll: true });
+      // 뒤로 버튼으로 돌아온 첫 화면. 열려 있던 화면이 있으면 그 제목으로, 없으면 규정 질문 카드로 초점을 보낸다.
+      // 학사 일정·캠퍼스 안내가 열려 있으면 카드 줄이 숨어 있다. 그때 카드로 보낸 초점은 받는 곳이 없어 사라진다.
+      const panel = featurePanels.find(node => !node.hidden && node.dataset.panel === openedCard?.dataset.feature);
+      const target = graduationTurn ? graduationShown?.title
+        : panel ? panel.querySelector("[data-panel-title]")
+        : featureCards.find(card => card.dataset.feature === "ask");
+      target?.focus?.({ preventScroll: true });
     }
     focusHomeAfterView = false;
   };
@@ -2589,6 +2594,14 @@ function setBusy(pending, message = "서버에 질문을 보내는 중…") {
   else if (assistantState === "searching") showAssistant("idle");
   updateSend();
 }
+// 대화의 답은 잠금(setBusy)을 걸지 않고 기다린다. 그 요청이 테크모를 바꾸지 않고 끝났을 때 「찾아보는 중」과 대기 점이 남지 않게 한다.
+// 보고 있지 않은 대화의 답이 실패했을 때와, 답을 기다리던 대화를 지웠을 때가 그렇다. 전에는 다음 요청 때까지 남았다.
+// 아직 답을 기다리는 대화나 잠금을 건 요청이 있으면 그대로 둔다. 요청이 남긴 찾음·보류·오류·답변 표시도 건드리지 않는다.
+function restAssistant() {
+  if (assistantState !== "searching" || busy) return;
+  if (conversations.some(record => record.pending)) return;
+  showAssistant("idle");
+}
 
 // 사진 요청과 글자 요청이 이어지는 동안 잠금을 한 번만 걸고 한 번만 푼다.
 // request를 주면, 도중에 그 요청을 버리면서 잠금을 이미 풀었을 때(request.released) 여기서 다시 풀지 않는다.
@@ -2625,6 +2638,7 @@ async function runPhotoRequest(record, message, work) {
     }
   } finally {
     record.pending = false;
+    restAssistant();
     for (const turn of record.turns || []) {
       for (const selector of [".reask", ".retry"]) {
         for (const button of turn.querySelectorAll(selector)) button.disabled = false;
@@ -4750,6 +4764,7 @@ async function ask(question, reply, record = activeConversation, revise = null, 
       delete record.chatAbort;
       record.pending = false;
     }
+    if (record) restAssistant();
     if (valid()) {
       let focusedConversationId;
       if (revise && !controller?.signal.aborted &&

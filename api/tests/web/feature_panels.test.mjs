@@ -1897,3 +1897,128 @@ test("커지는 판은 카드 자리에서 화면 자리로 가고, 판 안의 �
   assert.deepEqual(frames()["group(feature-morph) 판"].map(({ transform, height }) => [transform, height]), [["translate(40px, 300px)", "624px"], ["translate(100px, 600px)", "80px"]]);
   assert.deepEqual(frames()["group(feature-name) 이름"].map(frame => frame.transform), ["translate(60px, 320px) scale(2)", "translate(110px, 615px) scale(1)"]);
 });
+
+// ── 끝난 요청 뒤에 남던 테크모의 「찾는 중」, 채팅에서 돌아올 때의 초점 ─────────────────────────
+const pendingDots = page => page.get("#pet-dots").hidden === false;
+const turns = async (count = 3) => { for (let step = 0; step < count; step++) await setImmediate(); };
+
+test("보고 있지 않은 대화의 답이 실패하면, 테크모가 찾는 중에 머물지 않는다", async () => {
+  const page = loadPage();
+  submitQuestion(page);
+  const asked = page.evaluate("activeConversation");
+  assert.equal(asked.pending, true);
+  assert.equal(petState(page), "searching");
+  assert.equal(pendingDots(page), true);
+  // 답을 기다리는 동안 새 대화로 옮긴다. 기다리는 대화는 목록에 남는다.
+  page.get("#new-conversation").click();
+  assert.equal(page.evaluate("activeConversation"), null);
+  assert.equal(page.evaluate("conversations").includes(asked), true);
+  assert.equal(petState(page), "searching");
+  // 스트림도, 이어서 다시 묻는 JSON 요청도 실패한다.
+  page.response.resolve({ ok: false });
+  await turns();
+  assert.equal(page.requests[1][0], "/api/v1/chat");
+  page.responses[1].resolve({ ok: false });
+  await turns();
+  assert.equal(asked.pending, false);
+  // 실패는 그 대화에 읽지 않음으로 남고, 보고 있지 않으므로 오류 모습을 띄우지 않는다.
+  assert.equal(asked.unread, true);
+  assert.equal(petState(page), "idle");
+  assert.equal(pendingDots(page), false);
+});
+
+test("답을 기다리던 대화를 지우면, 테크모가 찾는 중에 머물지 않는다", async () => {
+  for (const abort of [true, false]) {
+    const page = loadPage({ abort });
+    submitQuestion(page);
+    const asked = page.evaluate("activeConversation");
+    assert.equal(petState(page), "searching");
+    // 확인 창에서 「삭제」를 누르면 이 함수가 돈다. 요청을 끊을 수 있는 브라우저에서는 여기서 끊는다.
+    page.evaluate("removeConversation(activeConversation)");
+    assert.equal(page.evaluate("conversations").includes(asked), false);
+    await turns();
+    if (abort) assert.equal(page.requests[0][1].signal.aborted, true);
+    else {
+      // 끊을 수 없는 브라우저에서는 그 요청이 끝날 때까지 찾는 중이다. 끝나면 돌아온다.
+      assert.equal(petState(page), "searching");
+      for (let index = 0; index < 3; index++) {
+        page.responses[index]?.resolve({ ok: false });
+        await turns();
+      }
+    }
+    assert.equal(asked.pending, false, String(abort));
+    assert.equal(petState(page), "idle", String(abort));
+    assert.equal(pendingDots(page), false);
+  }
+});
+
+test("다른 대화가 아직 답을 기다리면, 한 대화의 실패가 테크모의 찾는 중을 지우지 않는다", async () => {
+  const page = loadPage();
+  submitQuestion(page, "가상 첫 질문");
+  const first = page.evaluate("activeConversation");
+  page.get("#new-conversation").click();
+  submitQuestion(page, "가상 둘째 질문");
+  const second = page.evaluate("activeConversation");
+  assert.notEqual(second, first);
+  assert.deepEqual([first.pending, second.pending], [true, true]);
+  assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/chat/stream", "/api/v1/chat/stream"]);
+  // 보고 있지 않은 첫 대화가 실패한다. 둘째 대화는 아직 답을 기다린다.
+  page.responses[0].resolve({ ok: false });
+  await turns();
+  page.responses[2].resolve({ ok: false });
+  await turns();
+  assert.deepEqual([first.pending, second.pending], [false, true]);
+  assert.equal(petState(page), "searching");
+  assert.equal(pendingDots(page), true);
+  // 보고 있는 둘째 대화가 실패하면 오류 모습이 된다. 찾는 중을 지우는 일이 그 모습을 평소로 덮지 않는다.
+  page.responses[1].resolve({ ok: false });
+  await turns();
+  page.responses[3].resolve({ ok: false });
+  await turns();
+  assert.equal(second.pending, false);
+  assert.equal(petState(page), "error");
+});
+
+test("잠금을 건 요청이 남아 있으면, 대화의 실패가 테크모의 찾는 중을 지우지 않는다", async () => {
+  const page = loadPage();
+  submitQuestion(page);
+  const asked = page.evaluate("activeConversation");
+  page.get("#chat-back").click();
+  assert.equal(page.body.attributes.get("data-view"), "home");
+  // 첫 화면에서 졸업 요건 진단을 부른다. 이 요청은 잠금을 걸고 테크모를 찾는 중으로 둔다.
+  page.cards[GRADUATION].click();
+  assert.equal(page.evaluate("busy"), true);
+  assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/chat/stream", graduationPath]);
+  page.responses[0].resolve({ ok: false });
+  await turns();
+  page.responses[2].resolve({ ok: false });
+  await turns();
+  assert.equal(asked.pending, false);
+  assert.equal(page.evaluate("busy"), true);
+  assert.equal(petState(page), "searching");
+  assert.equal(pendingDots(page), true);
+});
+
+test("학사 일정·캠퍼스 안내를 연 채 채팅 화면에 갔다가 「뒤로」로 돌아오면, 초점이 그 패널의 제목으로 간다", async () => {
+  for (const index of panelCards) {
+    const page = loadPage();
+    page.cards[index].click();
+    await settlePanel(page, index);
+    assertState(page, index);
+    const title = page.panel(index).querySelector("[data-panel-title]");
+    submitQuestion(page);
+    assert.equal(page.body.attributes.get("data-view"), "chat");
+    page.get("#chat-back").click();
+    assert.equal(page.body.attributes.get("data-view"), "home");
+    // 패널은 열린 그대로이고 카드 줄은 숨어 있다. 초점은 숨은 카드가 아니라 패널의 제목으로 간다.
+    assertState(page, index);
+    assert.equal(page.focus(), title);
+    assert.notEqual(page.focus(), page.cards[ASK]);
+    // 패널을 닫은 뒤 같은 길로 돌아오면 전처럼 규정 질문 카드로 간다.
+    page.close(index);
+    assertState(page, null);
+    page.evaluate("setChatView(true)");
+    page.get("#chat-back").click();
+    assert.equal(page.focus(), page.cards[ASK]);
+  }
+});
