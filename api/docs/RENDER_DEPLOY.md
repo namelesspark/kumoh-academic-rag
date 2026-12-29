@@ -198,8 +198,8 @@ python -m uvicorn api.serve:app --host 127.0.0.1 --port 8000
    숫자가 바뀌었으면 `api/app/services/applies_to.py`의 목록도 고친다. 이 목록이 답과 근거 카드의 「적용 대상」이 된다.
    「졸업요건」, 「졸업학점」, 「수업연한」, 「재학연한」, 「졸업사정」, 「학사학위취득유예」, 「조기졸업」, 「후기졸업」, 「공학교육인증」, 「교육과정의 이수」, 「교양과목의 이수」, 「전공과목의 이수」, 「외국인의 교과이수」라는 조 제목이 바뀌었으면 `api/app/services/graduation_words.py`에도 새 제목을 적는다.
    복수전공, 부전공, 연계전공, 융합전공의 절에 있는 「이수학점」도 그렇다. 「지원자격」과 「신청 및 선발 절차」는 두 파일(`graduation_words.py`, `chat_relevance.py`)에 있다.
-   계절학기로 졸업하는 일은 제목이 아니라 본문의 말로 찾는다. 휴학생이 계절수업으로 졸업요건을 채웠을 때, 계절수업의 학점이 졸업학점에 드는지, 계절수업 한 번에 몇 학점까지 딸 수 있는지, 조기졸업의 조건이 무엇인지 적은 글이 바뀌었으면 `api/app/services/ai_chat.py`의 `_ON_LEAVE_RULE`, `_SEASON_CREDITS_RULE`, `_SEASON_LIMIT_RULE`, `_EARLIER_RULE`을 새 글에 맞춘다.
-   등록금의 조 제목이 「등록금」이 아니게 되었으면 같은 파일의 `_TUITION_TITLE`을 고친다. 졸업사정의 조 첫 항에서 「필한」이 없어졌거나 조기졸업의 조에서 「평점평균」이 없어졌으면 `graduation_words.py`의 `SEMESTERS`와 `EARLIER`도 고친다.
+   계절학기로 졸업하는 일은 제목이 아니라 본문의 말로 찾는다. 휴학생이 계절수업으로 졸업요건을 채웠을 때, 계절수업의 학점이 졸업학점에 드는지, 계절수업 한 번에 몇 학점까지 딸 수 있는지, 조기졸업의 조건이 무엇인지 적은 글이 바뀌었으면 `api/app/services/ai_chat.py`의 `_ON_LEAVE_RULE`, `_SEASON_CREDITS_RULE`, `_SEASON_LIMIT_RULE`, `_EARLIER_RULE`을 새 글에 맞춘다. 건축학전공이 몇 학기를 등록해야 하는지 적은 글이 바뀌었으면 `_FIVE_YEAR_RULE`도 맞춘다.
+   등록금의 조 제목이 「등록금」이 아니게 되었으면 같은 파일의 `_TUITION_TITLE`을 고친다. 졸업사정의 조 첫 항에서 「필한」이 없어졌거나 조기졸업의 조에서 「평점평균」이 없어졌으면 `graduation_words.py`의 `SEMESTERS`와 `EARLIER`도 고친다. 졸업사정의 조에 학점이 아닌 요건이 새로 생겼으면 같은 파일의 `_REQUIREMENT`에 그 이름을 더하고, 편입생이 3학년으로 들어오지 않게 되었으면 `has_semesters_left`에서 편입생에게 더하는 네 학기를 고친다.
 4. 목록 파일에서 그 규정의 `effective_date`를 새 시행일로 고친다.
 5. 자기 컴퓨터에서 `KUMOH_REGULATION_MANIFEST_PATH`로 새 목록 파일을 가리키고 `python -B api/scripts/eval_retrieval.py`를 돌려
    적중률을 옛 글과 견준다. 맨 끝의 「적용 대상 쪽지」 줄에서 「자리가 없어 붙지 않음」으로 나온 것은 조문의 숫자나 말이 바뀐
