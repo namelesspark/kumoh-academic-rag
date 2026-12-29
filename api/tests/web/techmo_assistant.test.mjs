@@ -365,6 +365,7 @@ test("펫의 움직임 네 가지는 서로 다른 요소·속성에 걸고, 움
   const allOff = ".pet-float, .pet-hop, .pet-frame, .pet-dots span, .hero-art::before, .login-card, .login-techmo, button.card:hover";
   const transitionOff = "::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*)";
   // 답변 모드 효과(mode-·is-waiting)는 landing_design.test.mjs와 motion_layout.test.mjs가 따로 본다.
+  // 화면을 오가는 움직임(::view-transition-…)의 시간과 차례도 motion_layout.test.mjs가 따로 본다. 여기서는 목록에 있는지만 본다.
   // 화면 전환 로딩 화면(screen-loader)의 움직임은 screen_loader.test.mjs가 따로 본다.
   assert.deepEqual(animated.filter(([selector]) => !/chat-surface|chat-composer|conversation-pending|data-sprite-layout|data-facing|mode-|is-deep-enter|is-waiting|screen-loader/.test(selector)), [
     [".pet-dots span", "dot-hop 1s ease-in-out infinite"],
@@ -376,12 +377,18 @@ test("펫의 움직임 네 가지는 서로 다른 요소·속성에 걸고, 움
     [allOff, "none !important"],
     [transitionOff, "none !important"],
     [".hero-art::before", "shape-morph 12s ease-in-out infinite"],
-    ["::view-transition-old(feature-morph)", "feature-old-out .32s linear both"],
-    ["::view-transition-new(feature-morph)", "feature-new-in .32s linear both"],
-    ["::view-transition-old(feature-cards)", "feature-cards-out .2s ease both"],
-    ["::view-transition-new(feature-cards)", "feature-cards-out .2s ease reverse both"],
+    // 2026-12-29: 내용을 받는 동안의 글과 받은 내용, 누른 카드가 커지는 판의 앞뒤 그림.
+    ['[data-fill="wait"] .hint', "part-in .2s linear .5s both"],
+    ['[data-fill="show"] > [data-panel-content], [data-fill="show"] > .reply', "part-in .16s linear"],
+    ["::view-transition-old(feature-morph)", "part-out .05s linear both, part-still .4s cubic-bezier(.3,0,.1,1) both"],
+    ["::view-transition-new(feature-morph)", "part-in .19s linear .11s both, part-still .4s cubic-bezier(.3,0,.1,1) both"],
+    ["::view-transition-new(feature-name)", "none"],
     [".login-card", "login-rise .8s ease-out"],
     [".login-techmo", "login-float 3.6s ease-in-out infinite"],
+    // 2026-12-29: 첫 화면과 채팅 화면을 오갈 때 사라지는 글과 나타나는 글, 그리고 움직임 줄이기에서 위의 기다리는 글과 받은 내용을 끄는 규칙.
+    ["::view-transition-old(home-title), ::view-transition-old(home-body), ::view-transition-old(chat-body)", "part-out .13s linear both"],
+    ["::view-transition-new(home-title), ::view-transition-new(home-body), ::view-transition-new(chat-body)", "part-in .16s linear .17s both"],
+    ['[data-fill="wait"] .hint, [data-fill="show"] > [data-panel-content], [data-fill="show"] > .reply', "none"],
     // #128: 말풍선이 나타날 때 커지는 움직임과, 프레임 재생과 같은 움직임 줄이기 묶음에서 그것을 끄는 규칙.
     ['.pet-dock[data-bubble-visible="true"] .pet-says::before', "pet-says-grow .2s ease-out"],
     ['.pet-dock[data-bubble-visible="true"] .pet-says > *', "pet-says-fade .2s ease-out"],

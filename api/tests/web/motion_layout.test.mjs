@@ -178,30 +178,105 @@ test("로그인 머리글과 화면 설정은 한 줄이고 메인 이동은 메
   assert.doesNotMatch(script, /querySelector\("\.(?:brand|masthead)"\)/);
 });
 
-test("전환 이름은 CSS가 누른 카드와 열린 패널에만 주고, 패널이 열리면 카드 목록은 보이지 않는다", () => {
-  const named = rules.filter(([, body]) => body.includes("view-transition-name"));
-  // 마지막 이름은 화면 전환 로딩 화면이다. 전환 동안에도 이름을 가진 다른 조각(.layout, .composer-row)보다 위에 그려지게 한다(screen_loader.test.mjs).
-  assert.deepEqual(named, [[".card[data-morph], .feature-panel:not([hidden])", "view-transition-name: feature-morph;"], ["body[data-feature-direction] #feature-cards", "view-transition-name: feature-cards;"], [".composer-row", "view-transition-name: chat-composer;"], [".layout", "view-transition-name: chat-surface;"], [".screen-loader", "view-transition-name: screen-loader;"]]);
-  assert.ok(rules.filter(([selector]) => selector === "#feature-cards").every(([, declarations]) => !declarations.includes("view-transition-name")));
+test("전환 이름은 CSS가 화면이 움직이는 동안에만 주고, 패널이 열리면 카드 목록은 보이지 않는다", () => {
+  const named = rules.filter(([, body]) => body.includes("view-transition-name")).map(([selector, body]) => [selector, value(body, "view-transition-name")]);
+  const opened = "body[data-feature-direction] :is(.feature-panel:not([hidden]), .feature-screen)";
+  const pet = "body:is([data-feature-direction], [data-chat-direction]) .pet-dock";
+  // 마지막 이름은 화면 전환 로딩 화면이다. 전환 동안에도 이름을 가진 다른 조각보다 위에 그려지게 한다(screen_loader.test.mjs).
+  assert.deepEqual(named, [
+    [`.card[data-morph], ${opened}`, "feature-morph"],
+    [`.card[data-morph] > .card-heading, ${opened} > .panel-head > .panel-title`, "feature-name"],
+    ["body[data-chat-direction] .composer", "chat-composer"],
+    ["body[data-chat-direction] .main-welcome", "home-title"],
+    ['body[data-chat-direction][data-view="home"] .transcript', "home-body"],
+    ['body[data-chat-direction][data-view="chat"] .transcript', "chat-body"],
+    [`${pet} > .pet`, "pet-body"],
+    [`${pet} > .pet-says`, "pet-says"],
+    [".screen-loader", "screen-loader"],
+  ]);
+  // 로딩 화면을 뺀 이름은 모두 chat.js가 움직이는 동안에만 붙이는 표시가 있어야 생긴다. 괄호 안의 쉼표에서는 선택자를 나누지 않는다.
+  for (const [selector] of named.slice(0, -1)) {
+    for (const each of selector.split(/, (?![^(]*\))/)) assert.match(each, /\[data-(?:morph|feature-direction|chat-direction)\]/, each);
+  }
   // 숨긴 요소는 그려지지 않아 이름을 갖지 않는다. hidden 속성이 display 선언에 지지 않아야 한다.
   assert.equal(first("[hidden]"), "display: none !important;");
   // 같은 이름이 한 화면에 둘 보이지 않게, 패널이 열려 있으면 카드 목록을 그리지 않는다.
   assert.equal(first(".features:has(> .feature-panel:not([hidden])) > .cards"), "display: none;");
+});
 
-  const group = first("::view-transition-group(feature-morph)");
-  assert.equal(value(group, "animation-duration"), ".32s");
-  assert.equal(value(group, "animation-timing-function"), "cubic-bezier(.2,.8,.2,1)");
+// 화면이 움직이는 동안의 그림 조각 하나에 걸린 선언을 모은다. when은 뒤로 갈 때만 듣는 규칙을 고르는 표시다.
+const partRules = (part, when = "") => rules.filter(([selector]) => selector.split(", ").includes(when ? `html:has(body[${when}])${part}` : part)).map(([, body]) => body).join(" ");
+// 조각이 나타나거나 사라지기 시작하는 때와 끝나는 때(초). 한 조각에 움직임이 둘이면 첫째가 그것이다.
+function span(part, when) {
+  const [, length, delay = "0s"] = /^part-(?:in|out) ([\d.]+s) linear(?: ([\d.]+s))? both/.exec(value(partRules(part), "animation") ?? "") ?? [];
+  const back = when ? partRules(part, when) : "";
+  const start = Number.parseFloat(value(back, "animation-delay") ?? delay);
+  return [start, start + Number.parseFloat(value(back, "animation-duration") ?? length)];
+}
+
+test("누른 카드는 카드와 같은 면의 판으로 커지고, 옛 글이 사라진 뒤에 새 글이 제자리에서 나타난다", () => {
+  const plate = first("::view-transition-group(feature-morph)");
+  assert.equal(value(plate, "background"), "var(--relief-surface)");
+  assert.equal(value(plate, "border-radius"), "var(--corner)");
+  assert.equal(value(plate, "box-shadow"), "var(--emboss)");
+  assert.equal(value(plate, "animation-duration"), ".4s");
+  // 판, 아이콘과 이름, 판 안의 그림은 같은 시간 동안 같은 빠르기로 움직인다. 하나라도 다르면 글이 판을 따라 미끄러져 보인다.
+  const pace = "cubic-bezier(.3,0,.1,1)";
+  const name = first("::view-transition-group(feature-name)");
+  for (const group of [plate, name]) assert.deepEqual([value(group, "animation-duration"), value(group, "animation-timing-function")], [".4s", pace]);
+  for (const side of ["old", "new"]) assert.ok(value(first(`::view-transition-${side}(feature-morph)`), "animation").endsWith(`, part-still .4s ${pace} both`), side);
+  // 그림은 늘이지 않고 판 밖으로 나가지 않는다.
   const images = first("::view-transition-old(feature-morph), ::view-transition-new(feature-morph)");
   assert.equal(value(images, "height"), "100%");
   assert.equal(value(images, "object-fit"), "none");
   assert.equal(value(images, "object-position"), "left top");
   assert.equal(value(first("::view-transition-image-pair(feature-morph)"), "overflow"), "hidden");
-  assert.equal(block("@keyframes feature-old-out"), "0% { opacity: 1; } 40%, 100% { opacity: 0; }");
-  assert.equal(block("@keyframes feature-new-in"), "0%, 30% { opacity: 0; } 100% { opacity: 1; }");
-  assert.equal(value(first("::view-transition-old(feature-cards)"), "animation"), "feature-cards-out .2s ease both");
-  for (const side of ["old", "new"]) {
-    assert.equal(value(first(`html:has(body[data-feature-direction="back"])::view-transition-${side}(feature-morph)`), "animation-direction"), "reverse");
+  // 이름은 처음부터 새것 하나만 보인다. 배율은 왼쪽 위를 기준으로 준다(chat.js의 growCard가 자리를 적는다).
+  assert.equal(value(name, "transform-origin"), "0 0");
+  assert.equal(first("::view-transition-old(feature-name)"), "display: none;");
+  assert.equal(first("::view-transition-new(feature-name)"), "animation: none;");
+
+  const back = 'data-feature-direction="back"';
+  for (const [way, when, whole] of [["열 때", "", .4], ["닫을 때", back, .32]]) {
+    const gone = span("::view-transition-old(feature-morph)", when), shown = span("::view-transition-new(feature-morph)", when);
+    assert.equal(gone[0], 0, way);
+    assert.ok(gone[1] <= shown[0], `${way}: ${gone[1]} <= ${shown[0]}`);
+    assert.ok(shown[1] <= whole + 1e-9, `${way}: ${shown[1]} <= ${whole}`);
   }
+  // 뒤로 갈 때도 판, 이름, 그림의 시간은 같다.
+  const length = part => value(partRules(part, back), "animation-duration");
+  for (const part of ["::view-transition-group(feature-morph)", "::view-transition-group(feature-name)"]) assert.equal(length(part), ".32s", part);
+  for (const side of ["old", "new"]) assert.match(length(`::view-transition-${side}(feature-morph)`), /, \.32s$/, side);
+  // 카드 목록 전체를 흐리게 하거나 큰 판을 밀어 올리던 예전 효과는 남아 있지 않다.
+  assert.doesNotMatch(styles, /feature-cards-out|feature-old-out|feature-new-in|chat-rise|chat-lower|chat-fade|chat-surface/);
+  assert.equal(rules.some(([selector, body]) => selector.includes("view-transition") && /blur\(/.test(body)), false);
+});
+
+test("첫 화면과 채팅 화면 사이에서는 입력 줄 하나만 움직이고, 앞 화면의 글이 사라진 뒤 새 글이 나타난다", () => {
+  const row = first("::view-transition-group(chat-composer)");
+  assert.deepEqual([value(row, "animation-duration"), value(row, "animation-timing-function")], [".38s", "cubic-bezier(.3,0,.1,1)"]);
+  // 두 화면에서 폭이 다른 입력 줄은 늘이거나 줄이지 않고 가운데를 맞춘다.
+  const pictures = first("::view-transition-old(chat-composer), ::view-transition-new(chat-composer)");
+  assert.deepEqual(["left", "width", "transform"].map(name => value(pictures, name)), ["50%", "auto", "translateX(-50%)"]);
+  // 안쪽 여백이 있으면 상자의 가운데와 줄의 가운데가 어긋난다. 대화 화면의 입력 줄은 바깥 여백으로만 띄운다.
+  assert.equal(value(first('body[data-view="chat"] .composer'), "padding"), "0");
+  for (const [old, fresh] of [["home-title", "chat-body"], ["home-body", "chat-body"], ["chat-body", "home-title"], ["chat-body", "home-body"]]) {
+    assert.ok(span(`::view-transition-old(${old})`)[1] <= span(`::view-transition-new(${fresh})`)[0], `${old} → ${fresh}`);
+  }
+  // 움직이는 것은 입력 줄의 자리뿐이다. 글과 판은 제자리에서 투명도만 바뀐다.
+  for (const name of ["home-title", "home-body", "chat-body"]) {
+    assert.equal(rules.some(([selector, body]) => selector.includes(`(${name})`) && /transform|translate/.test(body)), false, name);
+  }
+  // 큰 판의 층 순서는 이름이 아니라 isolation이 지킨다. 유리 판(.layout::before)이 다른 내용 위로 올라오지 않는다.
+  assert.ok(rules.some(([selector, body]) => selector === ".layout" && value(body, "isolation") === "isolate"));
+});
+
+test("내용을 받는 동안 판은 화면 하나만큼 자리를 지키고, 기다린다는 글은 카드가 다 커진 뒤에 보인다", () => {
+  const wait = first('.feature-panel[data-fill="wait"], .feature-screen[data-fill="wait"]');
+  assert.deepEqual([value(wait, "min-height"), value(wait, "align-content")], ["100vh", "start"]);
+  assert.equal(value(first('[data-fill="wait"] .hint'), "animation"), "part-in .2s linear .5s both");
+  // 받은 뒤에는 높이를 붙들지 않는다. 짧은 안내 밑에 빈 자리가 남지 않는다.
+  for (const [selector, body] of rules) if (selector.includes('data-fill="show"')) assert.doesNotMatch(body, /height/, selector);
 });
 
 test("패널은 자리를 차지하는 상자라 펫·말풍선·입력창 위에 뜨지 않는다", () => {
@@ -233,6 +308,10 @@ test("초점을 받은 버튼과 패널 제목이 좁은 화면의 펫 줄 밑�
   const margin = value(first(".empty button, .panel-title"), "scroll-margin-block") ?? "";
   assert.match(margin, /^12px calc\(var\(--techmo-dock-height\) \+ 12px\)$/);
   assert.match(first(":root"), /--techmo-dock-height: 184px;/);
+  // 위로 벗어난 제목은 판의 위 끝까지 보이게 옮긴다. 함께 적은 규칙보다 뒤에 있어야 이 값이 이긴다.
+  const titles = rules.map(([selector]) => selector);
+  assert.equal(value(first(".panel-title", rules.filter(([, body]) => body.includes("scroll-margin-top"))), "scroll-margin-top"), "32px");
+  assert.ok(rules.findIndex(([, body]) => body.includes("scroll-margin-top")) > titles.indexOf(".empty button, .panel-title"));
   // 부드러운 이동을 문서 전체에 걸지 않는다. 대화 칸의 overscroll-behavior는 다른 속성이다.
   assert.doesNotMatch(styles, /(?<!over)scroll-behavior/);
 });
