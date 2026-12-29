@@ -33,9 +33,10 @@ from dataclasses import dataclass
 
 from app.schemas.chat import Citation
 from app.services.applies_to import SOURCE_WORDS, ai_notes
-from app.services.chat_relevance import drops_a_course, keep_season
+from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_topic
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
+from app.services.graduation_words import asks_the_longest_stay, credits_asked
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
@@ -265,6 +266,8 @@ GUIDANCE_FORMATS = {
 }
 # 답 마무리에서 남길 문장 수.
 MAX_SENTENCES = 3
+# 목록 뒤에 이어 적은 글에서 남길 문장 수. 앞의 문장과 함께 세어 셋에서 자르니, 졸업요건을 나열한 뒤에 적은 「제64조에 따르면 130학점 …」이 통째로 빠졌다.
+MAX_CLOSING_SENTENCES = 4
 
 
 def answer_format(lang: str, *, markdown: bool = False) -> str:
@@ -653,6 +656,21 @@ def _article_text(citation: Mapping) -> str:
     return "\n".join(lines)
 
 
+def _mark_first_paragraphs(citations: Sequence[Mapping]) -> list[Mapping]:
+    """같은 조의 다른 항이 함께 가면 제1항의 조각에도 조 번호 뒤에 「①」을 붙인다.
+
+    다른 항에는 「④」처럼 붙어 있는데 제1항만 비어 있어서, 모델이 제1항 제2호의 내용을 「제56조 제2항」이라고 적었다(2026-12-29 실제 모델,
+    다섯 질문을 여덟 번씩 물은 40번 가운데 24번 → 0번).
+    """
+
+    def goes_with_another(citation: Mapping) -> bool:
+        return "①" in citation["snippet"] and any(
+            other["document"] == citation["document"] and other["article_path"].startswith(f"{citation['article_path']} ") for other in citations
+        )
+
+    return [{**citation, "article_path": f"{citation['article_path']} ①"} if goes_with_another(citation) else citation for citation in citations]
+
+
 # 과목을 빼는 일을 물은 질문에 붙이는 낱말 풀이. 규정은 그 일을 「수강신청 변경」이라고 적고, 「취소」는 학교가 지우는 일에 쓴다.
 # 이 풀이가 없으면 모델은 「수강 취소는 언제까지」를 보류하거나, 휴학한 학생의 수강신청을 지우는 조문의 기간을 취소 기한으로
 # 읽었다(2026-12-28 실제 모델).
@@ -689,8 +707,52 @@ def _mark_enrolled(citation: Mapping, snippet: str) -> str:
     return snippet.replace(_ENROLLED_TERM, _ENROLLED_MARK, 1)
 
 
+# 전공이 몇 학점인지 물은 질문에 붙이는 낱말 풀이. 그 조는 「별표 2에 따라 지정된 최소 학점」이라고만 적고, 함께 가는 졸업학점의 조에는 숫자가 있다.
+# 이 풀이가 없으면 모델은 「환경공학과 전공학점 얼마나 채워야 되나요」에 모두 합친 130학점을 전공의 학점이라고 답했다. 졸업학점의 조를 빼고 보내니
+# 이번에는 숫자가 없다고 보류하는 답이 늘었다(2026-12-29 실제 모델).
+_MAJOR_CREDITS_TITLE = "전공과목의 이수"
+_MAJOR_CREDITS_NOTE = (
+    "졸업학점은 전공과 교양을 모두 합친 학점이지 전공만의 학점이 아니다. "
+    "전공이 몇 학점인지 물으면 숫자가 없어도 전공의 학점을 어디에서 정하는지 적은 조문으로 답한다."
+)
+# 교양이 몇 학점인지 물은 질문에 붙이는 풀이. 그 조는 학문기초를 모두 듣고 그 밖에 27학점을 들으라고 적는데, 모델은 답 149개 가운데 86개에서 앞의
+# 절반을 빠뜨렸다. 「기계공학부 스마트모빌리티전공은 예외」를 읽고 기계공학전공도 예외라고 답하기도 했다(2026-12-29 실제 모델).
+_GENERAL_CREDITS_RULE = "학문기초 교과목을 모두 이수"
+_GENERAL_CREDITS_NOTE = (
+    "교양이 몇 학점인지 물으면 학문기초를 모두 들어야 한다는 것과 그 밖의 교양에서 채울 학점을 함께 적는다. "
+    "예외인 곳은 조문에 이름이 적힌 학과와 전공뿐이다."
+)
+# 복수전공 지원자를 뽑는 점수를 물은 질문에 붙이는 풀이. 규정에는 점수가 없고, 정원을 넘으면 무엇을 차례로 견주는지만 있다. 이 풀이가 없으면
+# 「복전 붙으려면 학점 몇점 나와야 함?」에 확인할 수 없다고만 답했다(2026-12-29 실제 모델). 평점을 어떻게 계산하는지 물었을 때 붙이면 성적 순위를
+# 정하는 다른 조문까지 섞어 답해서, 그때는 보내지 않는다.
+_SELECTION_TITLE = "선발"
+_SELECTION_NOTE = "뽑는 점수가 조문에 없어도 누가 지원할 수 있고 무엇으로 뽑는지 적은 조문으로 답한다."
+
+
+# 학교를 언제까지 다닐 수 있는지 물은 질문에 붙이는 셈. 규정은 학사과정의 재학연한을 「수업 연한의 2배」라고만 적고, 대학원과정은 햇수로 적는다.
+# 모델에게 셈을 맡기면 석사의 3년까지 두 배로 세어 6년이라고 하거나, 4년의 두 배를 8학기라고 적었다(2026-12-29 실제 모델).
+# 그래서 함께 보내는 수업연한의 조에서 햇수를 읽어 여기서 셈한다. 규정이 바뀌면 숫자도 따라 바뀐다.
+_TWICE = re.compile(r"수업\s?연한의\s?2배")
+_NORMAL_YEARS = re.compile(r"(학사과정|[가-힣]{2,10}전공)(?:\([^)\n]{0,30}\))?의\s?수업\s?연한은\s?(\d{1,2})년")
+_STAY_NOTE = "대학원과정은 조문에 적힌 햇수가 그대로 재학연한이다. 한 해는 두 학기로 센다."
+
+
+def _stay_note(result: Mapping, message: str) -> str:
+    """학교를 언제까지 다닐 수 있는지 물었고 재학연한의 조가 함께 가면, 셈한 햇수를 적은 한 줄을 돌려준다. 외국어 질문은 한국어 검색어로 가린다."""
+
+    question, citations = result.get("search_words") or message, result["citations"]
+    if not asks_the_longest_stay(question) or not any(_TWICE.search(citation["snippet"]) for citation in citations):
+        return ""
+    note = _STAY_NOTE
+    if years := [(name, int(count)) for citation in citations for name, count in _NORMAL_YEARS.findall(citation["snippet"])]:
+        note = ", ".join(f"{name}의 재학연한은 {count}년의 두 배인 {2 * count}년({4 * count}학기)" for name, count in years) + f"이다. {note}"
+        if re.search(r"초과\s?학기", question):
+            note += " 수업 연한을 넘겨 다니는 초과학기는 " + ", ".join(f"{name} {2 * count}학기" for name, count in years) + "까지다."
+    return f"{note}\n\n"
+
+
 def _word_notes(result: Mapping, message: str) -> str:
-    """질문이 그 낱말에 걸리고 그 낱말을 적은 조문이 함께 갈 때만 풀이를 돌려준다. 외국어 질문은 한국어 검색어로 가린다."""
+    """질문이 그 풀이에 걸리고 풀이할 조문이 함께 갈 때만 돌려준다. 외국어 질문은 한국어 검색어로 가린다."""
 
     question, citations = result.get("search_words") or message, result["citations"]
     notes = []
@@ -698,6 +760,13 @@ def _word_notes(result: Mapping, message: str) -> str:
         notes.append(_DROPPING_NOTE)
     if _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
         notes.append(_ENROLLED_NOTE)
+    general, major = credits_asked(question)
+    if major and any(_MAJOR_CREDITS_TITLE in citation["article_path"] for citation in citations):
+        notes.append(_MAJOR_CREDITS_NOTE)
+    if general and any(_GENERAL_CREDITS_RULE in citation["snippet"] for citation in citations):
+        notes.append(_GENERAL_CREDITS_NOTE)
+    if asks_how_chosen(question) and "계산" not in question and any(_SELECTION_TITLE in citation["article_path"] for citation in citations):
+        notes.append(_SELECTION_NOTE)
     return "".join(f"{note}\n\n" for note in notes)
 
 
@@ -708,10 +777,12 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     누구부터 적용되는지 정해진 기준을 물었으면 그 줄 끝에 쪽지를 적고, 답에 함께 쓰라고 한 줄 더 적는다(`applies_to`).
     `result`에 검색어(`search_words`)가 있으면 힌디어 답에는 그것을 질문 아래에 적고, 조문이 그 주제가 아니면 보류하라고 한 줄 더 적는다.
     예, 아니요로 답할 것을 물었는데 조문이 넓게만 적었으면(`is_open_case`) 지침과 답 형식 줄에 `OPEN_CASE_…` 글을 더한다. 다른 질문이 받는 글은 그대로다.
-    규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)에는 낱말 풀이를 한 줄 적는다(`_word_notes`).
+    규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)와, 조문을 받고도 잘못 읽는 세 가지(전공의 학점, 교양의 학점, 복수전공의 선발)에는
+    풀이를 한 줄 적는다(`_word_notes`).
     휴학생이 물었으면 계절수업의 조에 적힌 「재적생」 바로 뒤에도 휴학생이 든다고 적는다(`_mark_enrolled`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
+    학교를 언제까지 다닐 수 있는지 물었으면 조문의 햇수로 셈한 재학연한을 한 줄 적는다(`_stay_note`).
     """
 
     if not result["answered"]:
@@ -722,6 +793,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
             {"role": "system", "content": language_prompt(GUIDANCE_PROMPT, lang, guidance=True)},
             {"role": "user", "content": user},
         ]
+    result = {**result, "citations": _mark_first_paragraphs(result["citations"])}
     notes = ai_notes(result["citations"], result.get("search_words") or message, message)
     snippets = notes.snippets
     if _about_leave(result, message):
@@ -742,7 +814,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     system, form = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT, answer_format(lang, markdown=markdown)
     if is_open_case(message, result["citations"], result.get("search_words", "")):
         system, form = open_case_prompt(system), form + OPEN_CASE_FORMATS.get(lang, OPEN_CASE_FORMATS["ko"])
-    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{_word_notes(result, message)}{form}"
+    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{_word_notes(result, message)}{_stay_note(result, message)}{form}"
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
 
 
@@ -1232,16 +1304,23 @@ def _unasked_graduate(piece: str, question: str) -> bool:
 def _with_item_marks(text: str) -> str:
     """「- 」 없이 줄만 바꿔 쓴 목록에 「- 」를 붙인다. 두면 항목을 문장으로 세어, 졸업요건 아홉 개가 두 개에서 잘렸다.
 
-    첫 줄 뒤에 줄이 셋 이상이고 그 절반 넘게 마침표로 끝나지 않을 때만 목록으로 본다. 한 줄에 한 문장씩 쓴 답은 그대로 두어
-    앞 세 문장만 남는다. 표시가 하나라도 있는 답, 여러 줄에 걸친 수식이나 코드, 「<질문>」처럼 받은 글을 되풀이한 답도 그대로 둔다.
+    첫 줄 뒤에 줄이 셋 이상이고 그 절반 넘게 마침표로 끝나지 않으면 목록으로 본다. 항목마다 마침표를 찍었어도 한 문장짜리 줄이 절반을
+    넘으면 목록이다. 이때 맨 끝의 여러 문장짜리 줄은 항목이 아니라 맺는 말로 둔다. 표시가 하나라도 있는 답, 여러 줄에 걸친 수식이나 코드,
+    「<질문>」처럼 받은 글을 되풀이한 답은 그대로 둔다.
     """
 
     lines = text.splitlines(keepends=True)
     rows = [index for index, line in enumerate(lines) if line.strip()][1:]
-    ended = sum(lines[index].rstrip(_CLOSING_MARKS).endswith((".", "!", "?", *"。！？।")) for index in rows)
-    if len(rows) < MAX_SENTENCES or ended * 2 >= len(rows) or any(map(_STRUCTURE_LINE.match, lines)):
+    if any(map(_STRUCTURE_LINE.match, lines)) or any(block in text for block in ("$$", "\\[", "```", "\n<")):
         return text
-    if any(block in text for block in ("$$", "\\[", "```", "\n<")):
+    ended = sum(lines[index].rstrip(_CLOSING_MARKS).endswith((".", "!", "?", *"。！？।")) for index in rows)
+    if ended * 2 >= len(rows):
+        single = {index for index in rows if len(_sentences(lines[index])[0]) == 1}
+        while rows and rows[-1] not in single:
+            rows.pop()
+        if len(single) * 2 <= len(rows):
+            return text
+    if len(rows) < MAX_SENTENCES:
         return text
     for index in rows:
         lines[index] = f"- {lines[index].lstrip()}"
@@ -1253,13 +1332,14 @@ def finish_markdown(answer: str, question: str) -> str:
     """합친 서식 답(Markdown)을 줄 단위로 한 번 다듬는다. 바꿀 것이 없으면 원문 그대로 돌려준다.
 
     `finish_answer`와 같은 것을 지운다. 다만 목록 항목과 표의 행은 줄 하나를 통째로 다루고,
-    그 밖의 줄만 문장으로 나눠 답 전체에서 앞 세 문장을 남긴다. 목록 번호 「1. 」을 문장 끝으로
+    그 밖의 줄만 문장으로 나눠 목록 앞에서 세 문장, 목록이 시작된 뒤로 네 문장까지 남긴다. 목록 번호 「1. 」을 문장 끝으로
     세면 목록이 세 항목에서 잘리기 때문이다. 표시 없이 줄만 바꾼 목록에는 표시를 붙인다(`_with_item_marks`).
     """
 
     text = _with_item_marks(_PERIOD_GAP.sub(lambda m: "다." + (m.group(1) or " "), answer))
     kept: list[str] = []
     sentences = structures = 0
+    room = MAX_SENTENCES
     changed = False
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n")
@@ -1276,6 +1356,8 @@ def finish_markdown(answer: str, question: str) -> str:
             dropped = _unasked_graduate(body, question) or not _STRUCTURE_MARK.sub("", body, count=1).strip(" \t.。*|")
             if not dropped:
                 structures += 1
+                if structures == 1:
+                    sentences, room = 0, MAX_CLOSING_SENTENCES
                 dropped = structures > MAX_STRUCTURE_LINES
             if dropped:
                 changed = True
@@ -1292,7 +1374,7 @@ def finish_markdown(answer: str, question: str) -> str:
                 if not piece.strip(" \t.。"):
                     continue
             sentences += 1
-            if sentences > MAX_SENTENCES:
+            if sentences > room:
                 continue
             line_kept.append(piece)
         if "".join(line_kept) == "".join(pieces):
@@ -1517,7 +1599,7 @@ class AiChat:
                         candidate and len(candidate) <= 80 and len(candidate.splitlines()) == 1
                         and any(is_hangul(c) for c in candidate)
                     ):
-                        query = keep_season(message, candidate)
+                        query = keep_topic(message, candidate)
                 except AiUnavailable:
                     pass
             # 검색어가 없으면 검색 생략 표지를 넘긴다. 요청을 아는 쪽(build_result)이 대화 번호를 담는다.
@@ -1579,6 +1661,8 @@ class AiChat:
             foreign = lang in FOREIGN_REFUSALS
             # 지침 문장을 옮겨 적은 문장은 먼저 지운다. 보류 문구만 지우면 그 뒤에 따라 적은 지침이 답으로 남는다.
             source = echo_source(build_messages(result, message, lang=lang, markdown=markdown))
+            # 조문에서 셈한 햇수는 그대로 옮겨 적어도 정상 답이다.
+            source = source.replace(_squeezed(_stay_note(result, message)), "")
             if guided:
                 final = without_echo(answer, source)
                 if refused:

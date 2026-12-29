@@ -128,14 +128,18 @@ class FinishMarkdownTests(unittest.TestCase):
         self.assertNotIn("4. 가상 열람증 수령", ai_chat.finish_answer(NUMBERED_ANSWER, QUESTION))
 
     def test_three_sentences_outside_lists_remain_and_every_item_stays(self):
-        answer = (
-            "제1조에 따르면 가상 하나입니다. 가상 둘입니다. 가상 셋입니다. 가상 넷입니다.\n\n"
-            "- 가상 항목 하나\n- 가상 항목 둘\n\n가상 다섯입니다."
-        )
-        self.assertEqual(
-            ai_chat.finish_markdown(answer, QUESTION),
-            "제1조에 따르면 가상 하나입니다. 가상 둘입니다. 가상 셋입니다.\n\n- 가상 항목 하나\n- 가상 항목 둘",
-        )
+        first, items = "제1조에 따르면 가상 하나입니다. 가상 둘입니다. 가상 셋입니다.", "\n\n- 가상 항목 하나\n- 가상 항목 둘"
+        self.assertEqual(ai_chat.finish_markdown(f"{first} 가상 넷입니다.{items}", QUESTION), first + items)
+        # 목록 뒤의 글은 따로 센다. 앞의 문장과 함께 세니, 요건을 나열한 뒤에 적은 졸업학점 문단이 통째로 빠졌다.
+        after = ["가상 졸업학점은 130학점입니다.", "별지기는 160학점입니다.", "달지기는 120학점입니다.", "해지기는 110학점입니다."]
+        for gap in (" ", "\n", "\n\n"):
+            with self.subTest(gap=gap):
+                answer = f"{first}{items}\n\n{gap.join(after)}"
+                self.assertEqual(ai_chat.finish_markdown(answer, QUESTION), answer)
+                self.assertEqual(ai_chat.finish_markdown(f"{answer}{gap}가상 덧말입니다.", QUESTION), answer)
+        # 목록이 둘로 나뉘어도 다시 세지 않는다.
+        split = f"{first}{items}\n\n{after[0]} {after[1]}{items}\n\n{after[2]} {after[3]}"
+        self.assertEqual(ai_chat.finish_markdown(f"{split} 가상 덧말입니다.", QUESTION), split)
 
     def test_unasked_graduate_lines_are_removed_only_when_not_asked(self):
         answer = (
@@ -189,14 +193,30 @@ class FinishMarkdownTests(unittest.TestCase):
         many = [f"가상 항목 {number}" for number in range(ai_chat.MAX_STRUCTURE_LINES + 6)]
         self.assertEqual(ai_chat.finish_markdown("\n".join([INTRO, *many]), QUESTION).count("\n"), ai_chat.MAX_STRUCTURE_LINES)
 
+    def test_list_whose_items_end_with_a_period_is_kept_whole(self):
+        # 항목마다 마침표를 찍은 목록도 문장으로 세어, 등급 비율 네 줄 가운데 마지막 줄이 빠졌다.
+        items = ["가상 A는 30%까지입니다.", "**가상 B는 40%까지입니다.**", "가상 C는 (별도 기준에 따릅니다.)", "가상 D는 30% 이상입니다."]
+        marked = f"{INTRO}\n\n" + "\n".join(f"- {item}" for item in items)
+        for gap in ("\n", "\n\n"):
+            with self.subTest(gap=gap):
+                self.assertEqual(ai_chat.finish_markdown(f"{INTRO}\n\n{gap.join(items)}", QUESTION), marked)
+        # 한 항목에 덧붙인 문장이 있어도 목록이다. 맨 끝의 여러 문장짜리 줄은 항목이 아니라 맺는 말이다.
+        longer = [items[0], "가상 B는 40%까지입니다. 다만 별지기는 제외합니다.", *items[2:]]
+        closing = "가상 덧말입니다. 가상 풀이입니다."
+        self.assertEqual(
+            ai_chat.finish_markdown("\n\n".join([INTRO, *longer, closing]), QUESTION),
+            f"{INTRO}\n\n" + "\n".join(f"- {item}" for item in longer) + f"\n\n{closing}",
+        )
+
     def test_lines_that_are_not_a_list_get_no_marks(self):
-        sentences = ["가상 하나입니다.", "가상 둘입니다.", "가상 셋입니다.", "가상 넷입니다."]
-        self.assertEqual(ai_chat.finish_markdown("\n".join([INTRO, *sentences]), QUESTION), "\n".join([INTRO, *sentences[:2]]))
+        pair = "가상 하나입니다. 가상 둘입니다."
+        paragraphs = "\n\n".join([INTRO, pair, "가상 셋입니다.", pair, "가상 넷입니다."])
+        self.assertEqual(ai_chat.finish_markdown(paragraphs, QUESTION), f"{INTRO}\n\n{pair}")
         for answer in (
             INTRO + "\n\n가상 평점 2.0 이상인 자\n가상 논문에 합격한 자",  # 두 줄은 세 문장 안에 든다
-            INTRO + "\n\n가상 덧말\n" + "\n".join(sentences[:3]),  # 마침표로 끝나는 줄이 더 많다
-            INTRO + "\n\n가상 덧말\n가상 풀이\n" + "\n".join(sentences[:2]),
-            INTRO + "\n\n**가상 하나입니다.**\n(가상 둘입니다.)\n가상 덧말",
+            INTRO + "\n\n가상 하나입니다.\n가상 둘입니다.",
+            INTRO + f"\n\n가상 하나입니다.\n가상 둘입니다.\n{pair}",  # 맺는 말을 빼면 두 줄이다
+            paragraphs,  # 한 문장짜리 줄이 절반을 넘지 않는다
             INTRO + "\n\n- 가상 항목\n\n가상 덧말\n가상 풀이\n가상 보기",  # 표시가 있는 목록 뒤에 온 줄은 항목이 아니다
             INTRO + "\n\n<질문>\n가상 훈련은 몇 번이야?\n</질문>",  # 받은 질문을 되풀이한 답
             *(INTRO + f"\n\n{opened}\n가상 = 1\n{closed}" for opened, closed in (("$$", "$$"), ("\\[", "\\]"), ("```", "```"))),

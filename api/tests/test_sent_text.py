@@ -122,6 +122,59 @@ class EnrolledNoteTests(unittest.TestCase):
         self.assertIn(f"</질문>\n\n{NOTE}{self.note}답 형식:", user_text(result, "휴학생인데 수강 취소는 언제까지 할 수 있어?"))
 
 
+class CreditNoteTests(unittest.TestCase):
+    """교양과 전공이 몇 학점인지, 복수전공 지원자를 몇 점부터 뽑는지 물은 질문에 붙이는 한 줄을 확인한다."""
+
+    NOTES = {"전공": ai_chat._MAJOR_CREDITS_NOTE, "교양": ai_chat._GENERAL_CREDITS_NOTE, "선발": ai_chat._SELECTION_NOTE}
+    MAJOR = ("제4조(전공과목의 이수) ②", "가상 전공과목은 별표에서 정한 최소 학점 이상을 듣는다.")
+    GENERAL = ("제5조(교양과목의 이수)", "가상 학생은 학문기초 교과목을 모두 이수하고, 그 밖의 교양을 77학점 이상 듣는다. 다만, 별빛학과는 예외로 한다.")
+    CHOSEN = ("제6조(신청 및 선발절차)", "지원자가 정원을 넘으면 가상 점수로 뽑는다.")
+
+    @staticmethod
+    def found(*articles, **extra):
+        return {**RESULT, **extra, "citations": [{**RESULT["citations"][0], "article_path": path, "snippet": snippet} for path, snippet in articles]}
+
+    def sent(self, result, message, **options):
+        text = user_text(result, message, **options).split("</질문>\n\n")[1]
+        return [name for name, note in self.NOTES.items() if f"{note}\n\n" in text]
+
+    def test_each_note_goes_with_its_own_question(self):
+        every = self.found(self.MAJOR, self.GENERAL, self.CHOSEN)
+        for expected, messages in (
+            (["전공"], ("전공 몇 학점 들어야 해?", "달빛공학과 전공학점 얼마나 채워야 돼?", "졸업하려면 전공 몇 학점 들어야 해?", "전공 이수학점", "졸업학점 중에 전공은 몇 학점이야?")),
+            (["교양"], ("교양 몇 학점 들어야 해?", "달빛공학전공인데 졸업하려면 교양 몇 학점 필요해?", "교양 필요 학점")),
+            (["전공", "교양"], ("전공이랑 교양 각각 몇 학점 들어야 해?", "졸업하려면 교양 전공 몇 학점씩 들어야 해?")),
+            (["선발"], ("복수전공 신청하려면 평점 몇 이상이어야 해?", "복전 컷 몇 점이야?", "부전공 지원자가 많으면 어떻게 뽑아?")),
+            ([], (OTHER, "졸업하려면 뭐 해야 돼?", "총 몇 학점 들어야 해?", "전공필수 안 들으면 졸업 못 해?", "교양필수 안 들으면 졸업 못 해?", "복수전공 몇 학점 들어야 해?",
+                  "한 학기에 전공 몇 학점 들어야 해?", "복수전공 언제부터 신청해?", "복수전공 졸업하려면 평점 몇 이상?", "달빛 동아리 지원자가 많으면 어떻게 뽑아?",
+                  "부전공 신청할 때 평점 어떻게 계산해?")),
+        ):
+            for message in messages:
+                for markdown in (False, True):
+                    with self.subTest(message=message, markdown=markdown):
+                        self.assertEqual(self.sent(every, message, markdown=markdown), expected)
+
+    def test_no_note_without_the_article_it_explains(self):
+        plain = ("제5조(교양과목의 이수)", "가상 학생은 교양을 77학점 이상 듣는다.")
+        for articles, message in (((self.GENERAL, self.CHOSEN), "전공 몇 학점 들어야 해?"), ((self.MAJOR, self.CHOSEN, plain), "교양 몇 학점 들어야 해?"),
+                                  ((self.MAJOR, self.GENERAL), "복전 컷 몇 점이야?")):
+            with self.subTest(message=message):
+                self.assertEqual(self.sent(self.found(*articles), message), [])
+
+    def test_the_notes_hold_no_number_from_the_rules(self):
+        # 규정의 숫자를 적어 두면 개정될 때 틀린 말이 된다.
+        for name, note in self.NOTES.items():
+            with self.subTest(name=name):
+                self.assertNotRegex(note, r"\d")
+
+    def test_a_foreign_question_is_judged_by_its_korean_search_words(self):
+        every = self.found(self.MAJOR, self.GENERAL, self.CHOSEN)
+        for lang, message in (("en", "fictional: how many?"), ("zh", "虚构：多少？"), ("hi", "काल्पनिक: कितने?")):
+            for words, expected in (("졸업 전공 학점", ["전공"]), ("졸업 교양 학점", ["교양"]), ("전공 학점 교양 학점 졸업 요건", ["전공", "교양"]), ("복수전공 신청 평점", ["선발"]), ("가상 달빛", [])):
+                with self.subTest(lang=lang, words=words):
+                    self.assertEqual(self.sent({**every, "search_words": words}, message, lang=lang), expected)
+
+
 class SeasonMarkTests(unittest.TestCase):
     """휴학생이 물으면, 재적생이 들을 수 있다고 적은 계절수업의 조문에는 그 말 바로 뒤에 휴학생도 든다고 적어 보낸다."""
 

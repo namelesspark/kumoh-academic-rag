@@ -131,6 +131,51 @@ class BM25RetrievalTests(unittest.TestCase):
         results = BM25Retriever(chunk_articles(source, max_chars=20)).retrieve("제1조 별빛 장부", per_article=2)
         self.assertEqual([r.chunk.article_path.startswith("제1조") for r in results], [True] * 4 + [False])
 
+    # 쪽수를 자세히 적은 긴 제1항과, 곁가지를 짧게 적은 나머지 항. 모두 '별빛 장부'를 적는다.
+    LEDGER = "\n".join((
+        "제1조(가상 규칙) ① 가상의 별빛 장부는 별지기가 달마다 적으며, 그 쪽수는 다음 각 호와 같다. 구름 낀 밤에는 이튿날 적는다.",
+        "1. 가상의 봄에는 일곱 쪽을 적는다. 봄에 비가 오면 세 쪽을 더 적는다.",
+        "2. 가상의 가을에는 아홉 쪽을 적는다. 가을에 달이 밝으면 두 쪽을 더 적는다.",
+        "② 별빛 장부의 종이는 흰색이다.",
+        "③ 모자란 쪽수는 다음 별빛 장부 쪽수에 더한다.",
+        "④ 별빛 장부를 장부함에 넣는다.",
+    ))
+
+    def ranked_with_ledger(self, words, query, **options):
+        others = (f"제{n}조(가상 {word}) 별빛 장부 쪽수를 {word}에도 적는다. 종이배를 접어 띄운다." for n, word in enumerate(words, start=2))
+        chunks = chunk_articles("\n".join((self.LEDGER, *others)), max_chars=120)
+        results = BM25Retriever(chunks).retrieve(query, top_k=20, **options)
+        return [r.chunk.article_path.split("(")[0] + r.chunk.article_path.split(")")[1] for r in results]
+
+    def test_first_article_leads_with_the_paragraph_that_holds_the_question(self):
+        query = "별빛 장부 쪽수"
+        # 점수로는 짧은 제3항이 앞선다. 똑같이 담았으면 앞의 항이 먼저고, 밀려난 항이 이 조의 다음 자리에 선다.
+        self.assertEqual(self.ranked_with_ledger(("나무",), query)[:3], ["제1조 ③", "제2조", "제1조"])
+        self.assertEqual(self.ranked_with_ledger(("나무",), query, per_article=2), ["제1조", "제2조", "제1조 ③"])
+        # 질문의 말을 더 담은 항이 있으면 뒤에 있어도 그 항이 먼저다.
+        self.assertEqual(self.ranked_with_ledger(("나무",), "별빛 장부함", per_article=2)[0], "제1조 ④")
+        # 담은 말의 수가 같으면 다른 조에 드문 말을 담은 항이 먼저다. 쪽수는 어느 조에나 있고 흰색은 제2항에만 있다.
+        self.assertEqual(self.ranked_with_ledger(("나무", "바위"), "별빛 장부 쪽수 흰색", per_article=2)[0], "제1조 ②")
+
+    def test_first_article_is_left_alone_when_its_second_paragraph_is_far_behind(self):
+        words = ("나무", "바위", "시내", "들판")
+        query = "별빛 장부 쪽수"
+        self.assertEqual(self.ranked_with_ledger(words, query).index("제1조"), 5)
+        self.assertEqual(self.ranked_with_ledger(words, query, per_article=2)[0], "제1조 ③")
+        self.assertEqual(self.ranked_with_ledger(words[:3], query, per_article=2)[0], "제1조")
+
+    def test_article_asked_by_number_also_leads_with_that_paragraph(self):
+        query = "제1조 별빛 장부 쪽수"
+        self.assertEqual(self.ranked_with_ledger((), query)[0], "제1조 ③")
+        # 번호로 짚은 조는 항을 모두 싣는다. 항이 많아 뒤가 잘려도 제1항은 남는다.
+        self.assertEqual(self.ranked_with_ledger((), query, per_article=2), ["제1조", "제1조 ③", "제1조 ④", "제1조 ②"])
+
+    def test_an_article_with_two_paragraphs_is_ordered_the_same_way(self):
+        lines = self.LEDGER.splitlines()
+        results = BM25Retriever(chunk_articles("\n".join((*lines[:3], lines[4].replace("③", "②"))), max_chars=120))
+        ranked = [[r.chunk.article_path for r in results.retrieve("별빛 장부 쪽수", top_k=5, per_article=n)] for n in (None, 2)]
+        self.assertEqual(ranked, [["제1조(가상 규칙) ②", "제1조(가상 규칙)"], ["제1조(가상 규칙)", "제1조(가상 규칙) ②"]])
+
     def test_same_article_name_in_two_documents_counts_as_two_articles(self):
         documents = (
             "제1조(별빛 장부) 가상의 별빛 장부를 적는다.\n",
