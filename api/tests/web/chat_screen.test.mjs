@@ -1931,3 +1931,20 @@ test("목록이 숨은 뒤 확인 창을 취소하면 숨은 목록 대신 입�
   assert.equal(scrimNode(p).hidden, true);
   assert.equal(p.focus(), p.get("#question"));
 });
+
+// 브라우저의 앞으로 가기로 돌아올 때 방문 기록을 또 쌓도록 바꿔도 통과하던 빈 곳을 메운다(2026-12-30의 검토가 찾았다).
+test("브라우저의 앞으로 가기로 채팅 화면에 돌아올 때는 방문 기록을 새로 쌓지 않는다", () => {
+  const p = page();
+  p.run("setChatView(true)");
+  assert.deepEqual(p.pushes, ["#chat"]);
+  // 브라우저의 뒤로 가기: 주소에서 #chat이 빠지고 popstate가 온다.
+  p.window.location.hash = "";
+  p.windowEvents.get("popstate")();
+  assert.equal(p.document.body.attributes.get("data-view"), "home");
+  // 브라우저의 앞으로 가기: 주소가 다시 #chat이 되고 popstate가 온다. 화면만 바꾼다.
+  // 여기서 기록을 또 쌓으면 #chat이 둘이 되어, 뒤로 가기를 두 번 눌러야 첫 화면으로 간다.
+  p.window.location.hash = "#chat";
+  p.windowEvents.get("popstate")();
+  assert.equal(p.document.body.attributes.get("data-view"), "chat");
+  assert.deepEqual(p.pushes, ["#chat"]);
+});

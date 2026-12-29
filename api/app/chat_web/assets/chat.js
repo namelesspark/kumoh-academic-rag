@@ -2622,7 +2622,7 @@ function setBusy(pending, message = "서버에 질문을 보내는 중…") {
   if (pending) showAssistant("searching");
   else if (assistantState === "searching" && !conversations.some(record => record.pending)) showAssistant("idle");
   updateSend();
-  // 잠금이 풀렸다. 보고 있는 대화가 아직 사진을 기다리는 중이면 그 진행 문구를 다시 보여 준다.
+  // 잠금이 풀렸다. 채팅 화면에서 보고 있는 대화가 아직 사진을 기다리는 중이면 그 진행 문구를 다시 보여 준다(첫 화면이면 비운다).
   if (!pending) showProgress();
 }
 // 대화의 답은 잠금(setBusy)을 걸지 않고 기다린다. 그 요청이 테크모를 바꾸지 않고 끝났을 때 「찾아보는 중」과 대기 점이 남지 않게 한다.
@@ -2640,7 +2640,7 @@ function restAssistant() {
 // 첫 화면에는 대화가 보이지 않는다. 「뒤로」·머리글의 홈 버튼과 로고·브라우저의 뒤로 가기·학생 패널(goHome)로 첫 화면에 오면 보던 대화는
 // 그대로지만(activeConversation), 그 문구는 채팅 화면에서만 보여 준다(2026-12-30). 전에는 사진을 읽는 동안 첫 화면의 지도 아래에
 // 「사진에서 글자를 읽는 중…」이 남았다. 화면이 놓일 때마다 setChatView가 이 함수를 불러, 그 대화로 돌아오면 지금 단계의 문구가 다시 보인다.
-// 바꿔 달라고 한 화면(requestedChatView)이 아니라 놓여 있는 화면(chatView)으로 정한다. 화면이 움직이며 바뀌는 동안에는 앞의 화면이 아직 보인다.
+// 바꿔 달라고 한 화면(requestedChatView)이 아니라 놓여 있는 화면(chatView)으로 정한다. 화면이 움직이며 바뀔 때는 새 화면이 놓이기 전까지 앞의 화면이 아직 보인다.
 function showProgress() {
   if (busy) return;
   const message = chatView && activeConversation?.pending ? activeConversation.progress ?? "" : "";
