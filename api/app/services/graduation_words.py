@@ -197,11 +197,20 @@ _NEARLY_DONE = re.compile(
 )
 # 되는지 안 되는지가 아니라 돈, 때, 곳, 방법을 물은 말
 _ANOTHER_SEASON_MATTER = re.compile(
-    rf"환불|돌려{_GAP}[받주줘]|수강료|수업료|얼마|몇{_GAP}(?:학점|과목|개){_GAP}까지|몇{_GAP}[번시명분주일월]|최대|최고|언제|어디|어느|어떤|무슨|며칠|폐강|출석|결석|등급|[상절]대{_GAP}평가|A\+|시험|온라인|우선|정원|취소|바꾸|바꿔|변경"
+    rf"환불|돌려{_GAP}[받주줘]|수강료|수업료|몇{_GAP}(?:학점|과목|개){_GAP}까지|몇{_GAP}[번시명분주일월]|최대|최고|언제|어디|어느|어떤|무슨|며칠|폐강|출석|결석|등급|[상절]대{_GAP}평가|A\+|시험|온라인|우선|정원|취소|바꾸|바꿔|변경"
     r"|refund|tuition|\bfees?\b|cancel|(?:^|[.?!,;:-]\s{0,2})(?:(?:and|but|so)\s{1,2})?(?:when|where|which|who|what)\b|how\s{1,2}(?:many|much|long|often)|\bonline\b|(?<!leave\sof\s)absen|attendance|deadline"
     r"|退|费|什么时[候间]|时间|哪|几[次点]|多少|网课|线上|फीस|फ़ीस|रिफंड|कब|कहाँ|कहां|कौन|कितन|ऑनलाइन",
     re.IGNORECASE,
 )
+# 값을 물은 말(「3학점이 모자라서 계절학기로 채우려는데 등록금은 얼마예요?」). 값만 물은 학생에게 졸업 이야기를 보내면 등록금을 잘못 말한다(`_asks_only_a_price`).
+_PRICE = re.compile(r"얼마|how\s{1,2}much|多少(?:钱|学?费)|学费[是要]?多少|कितन[ीे]\s{1,2}(?:फीस|फ़ीस|पैस)|(?:फीस|फ़ीस)\s{1,2}कितन", re.IGNORECASE)
+_NEXT_SEMESTER = re.compile(
+    rf"(?:다음|추가|초과|9|1\d){_GAP}학기|(?:next|another|9th|ninth)\s{{1,2}}semester|下个?学期|第[九9]个?学期|अगले\s{{1,2}}सेमेस्टर", re.IGNORECASE,
+)
+_CAN_GRADUATE = re.compile(
+    rf"졸업[은이도]?{_GAP}(?:[되돼된될됨]|가능|할{_GAP}수)|(?:can|could|will)\s{{1,2}}I\s{{1,2}}(?:still\s{{1,2}})?graduat|(?:能|可以)[^，,。？?\n]{{0,6}}毕业|毕业吗", re.IGNORECASE,
+)
+_SENTENCES = re.compile(r"[^.?!。？！।\n]+[?？]?")
 # 계절수업을 듣고도 학점이나 과목이 모자란다고 말한 질문(「계절로 채워도 2학점이 비는데」). 이 학생은 졸업하지 못하고 다음 학기에 등록해야 한다.
 # 「이번 학기 다 들어도 3학점 모자라서 계절로 채우려고요」는 고르지 않는다. 계절수업을 말한 뒤에 모자란다는 말이 올 때만 본다.
 _SEASON = r"(?:계절|여름|겨울|방학|썸머|윈터)"
@@ -341,10 +350,18 @@ def asks_the_longest_stay(text: str) -> bool:
     return _LONGEST_STAY.search(text) is not None and not _NOT_THE_TIMING.search(text)
 
 
+def _asks_only_a_price(text: str) -> bool:
+    """값만 물었는지 본다. 졸업할 수 있는지도 묻거나(「졸업되나요? 수강료는 얼마예요?」) 다음 학기를 말했으면(「9학기 등록금 얼마예요?」) 아니다."""
+
+    if not _PRICE.search(text) or _NEXT_SEMESTER.search(text) or _CAN_GRADUATE.search(text):
+        return False
+    return not any(part[-1] in "?？" and _FINISHING.search(part) and not _PRICE.search(part) for part in _SENTENCES.findall(text))
+
+
 def asks_to_finish(text: str) -> bool:
     """남은 학점을 채우고 학교를 마칠 수 있는지 물었는지 본다. 외국어 질문은 질문과 한국어 검색어를 함께 넣는다."""
 
-    return bool(
+    return not _asks_only_a_price(text) and bool(
         _FINISHING.search(text)
         or REGISTERING.search(text) and _FILLED_UP.search(text)
         or _NEARLY_DONE.search(text) and not _ANOTHER_SEASON_MATTER.search(text)

@@ -602,8 +602,46 @@ class FinishingTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertFalse(asks_to_finish(question))
 
+    def test_the_price_of_the_season_is_not_finishing(self):
+        for question in (
+            "3학점이 모자라서 계절학기로 채우려는데 등록금은 얼마예요?", "졸업까지 2학점 남았어요. 계절학기 등록금 얼마나 내요?", "8학기 다 다녔는데 계절로 채우려고요. 등록금 얼마예요?",
+            "졸업반인데 여름학기 한 학점당 얼마예요", "I need 3 credits to graduate. How much is the summer tuition?", "HOW  MUCH do I pay to complete 3 credits in summer to graduate?",
+            "差3学分毕业，暑期学期多少钱？", "差3学分毕业，暑期学期要交多少学费？", "差3学分毕业，暑期学期多少费？", "差3学分毕业，暑期学期学费多少？", "差3学分毕业，暑期学期学费是多少？", "差3学分毕业，暑期学期学费要多少？",
+            "ग्रेजुएशन के लिए समर क्लास की कितनी फीस है?", "ग्रेजुएशन के लिए समर क्लास की कितनी फ़ीस है?", "ग्रेजुएशन के लिए समर क्लास के कितने पैसे?",
+            "ग्रेजुएशन के लिए समर क्लास की फीस कितनी है?", "ग्रेजुएशन के लिए समर क्लास की फ़ीस कितनी है?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(asks_to_finish(question))
+
+    def test_the_price_and_finishing_in_one_question_still_is(self):
+        for question in (
+            "3학점 모자라요. 계절로 채우면 9월에 학위 받나요? 그리고 등록금은 얼마예요?", "등록금은 얼마예요? 계절로 채우면 학위 받나요?", "계절로 3학점 채우면 졸업되는지랑 수강료 얼마인지 알려 주세요",
+            "계절로 채우면 졸업 돼요 얼마예요", "계절로 채우면 졸업된다는데 얼마예요", "계절로 채우면 졸업될지, 얼마일지", "계절로 채우면 졸업됨 얼마임", "계절로 채우면 졸업이 가능한지와 얼마인지", "계절로 채우면 졸업도 할 수 있고 얼마인지", "계절로 채우면 졸업은 되고 얼마인지",
+            "Do I get my degree if I finish 3 credits in summer? How much is it?", "How much is summer tuition and can I graduate after it", "How much is it and could I still graduate", "how much is it, WILL  I  graduate",
+            "暑期学期修完能拿学位吗？多少钱？", "暑期学期多少钱，修完能不能毕业", "暑期学期多少钱，修完可以毕业", "暑期学期多少钱，毕业吗", "暑期学期多少钱，能按时毕业",
+            "समर में क्रेडिट पूरे करूँ तो डिग्री मिलेगी? फीस कितनी है?",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(asks_to_finish(question))
+
+    def test_the_price_in_another_sentence_does_not_hide_the_question(self):
+        for mark in (".", "!", "\n", "。", "！", "।"):
+            with self.subTest(mark=mark):
+                self.assertTrue(asks_to_finish(f"등록금이 얼마인지 궁금해요{mark} 계절로 채우면 학위 받나요?"))
+
+    def test_the_price_of_the_next_semester_still_is(self):
+        for question in (
+            "계절로 채우면 다음 학기 등록금 얼마예요?", "계절로 채우면 추가학기 등록금 얼마예요?", "계절로 채우면 초과 학기 등록금 얼마예요?", "계절로 채우면 9학기 등록금 얼마예요?", "계절로 채우면 11학기 등록금 얼마예요?",
+            "How much is the next semester if I complete 3 credits in summer to graduate?", "If I finish 3 credits in summer, how much tuition do I pay for another semester?",
+            "How much is a 9th semester if I graduate in summer?", "How much is the NINTH semester if I graduate in summer?",
+            "暑期学期修完就毕业，下学期学费多少？", "暑期学期修完就毕业，下个学期多少钱？", "暑期学期修完就毕业，第九学期多少钱？", "暑期学期修完就毕业，第9个学期多少钱？",
+            "समर में पूरा करके ग्रेजुएट हो जाऊँ तो अगले सेमेस्टर की फीस कितनी है?",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(asks_to_finish(question))
+
     def test_a_long_run_of_small_words_is_read_at_once(self):
-        for run in ("학기  ", "계절 학기  ", "학교  ", "학교 안 ", "등록  을  ", "다시  한  번  더  ", "학점 ", "과목 비", "남은  3  ", "몇  학점  ", "9 ", "short a ", "one  more  ", "course  is  still  ", "再", "差", "एक  ", "क्रेडिट "):
+        for run in ("얼마 졸업 ", "얼마? 졸업? ", "多少钱 可以 ", "how  much ", "फीस  कितनी  ", "अगले  ", "학기  ", "계절 학기  ", "학교  ", "학교 안 ", "등록  을  ", "다시  한  번  더  ", "학점 ", "과목 비", "남은  3  ", "몇  학점  ", "9 ", "short a ", "one  more  ", "course  is  still  ", "再", "差", "एक  ", "क्रेडिट "):
             for tail in ("", "끝"):
                 with self.subTest(run=run, tail=tail):
                     started = perf_counter()
@@ -624,7 +662,7 @@ class AnotherSeasonMatterTests(unittest.TestCase):
 
     def test_graduating_or_registering_again_is_not(self):
         for question in (
-            "계절학기로 3학점 채우면 졸업돼?", "여름에 채우면 9학기 등록은 언제 해요?", "계절로 다 채우면 등록금은 얼마 내요?",
+            "계절학기로 3학점 채우면 졸업돼?", "여름에 채우면 9학기 등록은 언제 해요?", "계절로 다 채우면 등록금은 얼마 내요?", "계절로 채우면 졸업되나요? 얼마예요?",
             "fictional: can I graduate after the summer class?", "fictional: when do I register again?", "虚构：什么时候再注册？", "काल्पनिक: रजिस्ट्रेशन कब होगा?",
         ):
             with self.subTest(question=question):

@@ -476,7 +476,7 @@ class SeasonNoteTests(unittest.TestCase):
             # 휴학한 학생에게는 한 학기를 더 다니라는 규칙까지 있어야 맞는 말이다.
             (with_season, (self.COUNTED,), "휴학 중인데 계절학기로 채우면 졸업돼?", ""),
             (with_season, (self.COUNTED,), "fictional: can I graduate with it?", "휴학 가상 계절수업"),
-            (with_season, (self.COUNTED,), "졸업 전에 듣는 계절학기인데 취소하면 얼마나 환불돼?", ""),
+            (with_season, (self.COUNTED,), "졸업 전에 듣는 계절학기인데 취소하면 환불돼?", ""),
             (with_season, (opened,), self.ASKED, ""),
             # 학점이 어떻게 되는지 적은 조가 없으면 등록금 이야기만 남는다.
             (with_season, (opened,), "계절학기로 채우면 다음 학기 등록 안 해도 돼?", ""),
