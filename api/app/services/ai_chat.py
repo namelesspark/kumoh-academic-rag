@@ -36,7 +36,7 @@ from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_topic
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
-from app.services.graduation_words import asks_the_longest_stay, asks_to_finish, credits_asked, has_semesters_left
+from app.services.graduation_words import REGISTERING, asks_the_longest_stay, asks_to_finish, credits_asked, has_semesters_left, stays_short
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
@@ -718,6 +718,13 @@ _ON_LEAVE_RULE = re.compile(r"휴학생이 계절수업[^\n]*한 학기[^\n]*졸
 _SEASON_CREDITS_RULE = re.compile(r"계절수업[^\n]*졸업소요학점에 포함한다")
 _EARLIER_RULE = re.compile(r"등록[^\n]*평점평균[^\n]*조기졸업할 수 있다")
 _PARAGRAPH_MARK = re.compile("[①-⑳]")
+# 규정은 등록을 학생이 학기마다 하는 일이라고 적는다(학칙 제34조). 졸업하면 다음 학기에 등록하지 않는다는 말은 너무 당연해서 따로 없다. 그런데 등록금의 조에
+# 「8학기 이하에 등록하는 자는 전액」이라고 적혀 있어서, 모델은 계절학기로 졸업할 학생에게도 다음 학기 등록금을 내라고 답했다(2026-12-29 실제 모델).
+# 그래서 등록이나 등록금을 말한 질문과 그 조가 함께 가는 질문에는 한 문장을 더한다.
+_TUITION_TITLE = "(등록금)"
+_NOT_REGISTERING_NOTE = "등록금은 등록하는 학기에만 낸다. 졸업요건을 채워 졸업하는 학생은 다음 학기에 등록하지 않는다."
+# 계절수업을 듣고도 학점이 모자란다고 말한 학생(「계절학기로 3학점을 들어도 3학점이 더 모자라요」)에게 위의 글을 보내면, 등록하지 않아도 된다고 답했다.
+_STILL_SHORT_NOTE = "계절수업을 듣고도 졸업에 필요한 학점이 모자라는 학생은 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다."
 
 
 def _place(citations: Sequence[Mapping], rule: re.Pattern) -> str:
@@ -739,18 +746,24 @@ def _season_note(result: Mapping, message: str) -> str:
     on_leave = _place(result["citations"], _ON_LEAVE_RULE)
     if not on_leave or not asks_to_finish(asked):
         return ""
+    whose_rule = f"복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({on_leave})."
     if has_semesters_left(asked):
         early = _place(result["citations"], _EARLIER_RULE)
         credits_alone = (
             f"계절수업으로 졸업에 필요한 학점을 다 채워도 등록한 학기 수와 평점평균까지 기준에 맞아야 조기졸업할 수 있다({early})."
             if early else "등록한 학기 수가 모자라는 학생은 계절수업으로 졸업에 필요한 학점을 다 채워도 졸업할 수 없다."
         )
-        return f"{credits_alone} 복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({on_leave}).\n\n"
+        return f"{credits_alone} {whose_rule}\n\n"
+    if stays_short(message):
+        return f"{_STILL_SHORT_NOTE} {whose_rule}\n\n"
     counted = _place(result["citations"], _SEASON_CREDITS_RULE)
-    return (
+    note = (
         f"계절수업으로 졸업요건을 채우고도 한 학기를 더 이수해야 하는 학생은 휴학 중에 들은 학생뿐이다({on_leave}). "
-        f"재학 중에 들은 학생은 계절수업의 학점으로 졸업요건을 채우면 졸업할 수 있다{f'({counted})' if counted else ''}.\n\n"
+        f"재학 중에 들은 학생은 계절수업의 학점으로 졸업요건을 채우면 졸업할 수 있다{f'({counted})' if counted else ''}."
     )
+    if REGISTERING.search(asked) or any(_TUITION_TITLE in citation["article_path"] for citation in result["citations"]):
+        note += f" {_NOT_REGISTERING_NOTE}"
+    return f"{note}\n\n"
 
 
 # 전공이 몇 학점인지 물은 질문에 붙이는 낱말 풀이. 그 조는 「별표 2에 따라 지정된 최소 학점」이라고만 적고, 함께 가는 졸업학점의 조에는 숫자가 있다.

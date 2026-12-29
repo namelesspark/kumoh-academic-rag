@@ -8,7 +8,7 @@ from unicodedata import normalize
 from api.regulation_app import build_regulations_retrieval
 
 from app.services.chat_relevance import keep_topic, search_query
-from app.services.graduation_words import asks_to_finish, has_semesters_left, list_article_test
+from app.services.graduation_words import asks_to_finish, has_semesters_left, list_article_test, stays_short
 
 
 WHOLE = (
@@ -516,20 +516,61 @@ class FinishingTests(unittest.TestCase):
         for question in (
             "계절학기로 채우면 졸업돼?", "겨울 계절 들으면 학위 나와?", "막학기인데 여름 계절로 마무리 돼요?", "마지막 학기 끝나고 계절 하나 들으면 되나요?",
             "초과학기 말고 계절로 돼?", "계절 들으면 한 학기 더 안 해도 돼?", "학기를 또 다녀야 하나요 계절로 채우면?", "계절로 채우고 더 안 다녀도 되죠?", "가을에 학교 안 와도 돼?",
-            "계절 들으면 다음 학기 등록 안 해도 돼?", "등록은 이미 여덟 번 했고 계절만 들으면 돼?", "내년에 다시 등록해야 해?",
+            "계절 들으면 다음 학기 등록 안 해도 돼?", "등록은 이미 여덟 번 했고 계절만 들으면 돼?", "내년에 다시 등록해야 해?", "여름 계절로 채우면 2학기 등록금 안 내도 되죠?", "계절로 채우면 등록금 또 내요?",
+            "계절로 채워도 등록금을 다시 내요?",
             "계절 들으면 학교 다시 안 가도 되죠?", "여름에 채우고 학교 안 나가도 돼?", "계절로 채우고 학교 안 다닐래", "계절로 다 채우면 5학년 안 다녀도 돼?", "계절 듣고 다음 학기는 안 다니고 싶어",
             "2학점 비면 계절로 채워도 돼?", "이번 여름에 계절 들으면 끝나는 거야?", "겨울에 하나 채우면 바로 끝이야?", "계절로 3학점 메꾸면 이제 끝?", "여름에 두 과목 따면 다 끝나?",
             "교양 두 과목이 비어서 여름 계절 들으려고요 이러면 끝?", "3학점 모자란데 계절로 때우면 돼?", "남은 학점 겨울 계절로 털어도 돼?", "9학기째인데 계절 들으면 되나",
+            "교필 하나 빠뜨렸는데 계절로 되나?", "전선 하나가 비는데 여름 계절이면 돼?", "남은 전필 하나 계절로 들어도 돼?", "계절 들으면 다음 학기 다닐 필요 없어?", "여름에 듣고 학교 올 필요 없지?", "계절로 채우고 학교 갈 필요 없는 거지?",
+            "Is one winter class enough for my bachelor's?", "So a summer session means no 9th semester?", "I lack one course, will the summer session do?", "I am lacking 2 credits, is the summer session enough?", "Can I take my last two courses in the winter session?",
+            "Never took a leave of absence and I am 3 credits short. Is the winter session enough?", "寒假学期修完就能离校吗？",
             "겨울 계절만 들으면 학사모 쓰는 거야?", "Is the summer session enough for my degree?", "Does the winter session get me a diploma?", "Can I join commencement after the summer session?", "Can I skip my senior year with summer sessions?",
             "It is my last semester, is the summer session enough?", "Will the summer session let me graduate?", "Do I need another semester after the winter session?", "I am short 3 credits, is the summer session enough?",
             "Two courses are still missing, will the winter session do?", "I am missing one course and feel lost, is the summer session enough?",
             "暑期学期修完可以毕业吗？", "修完季节学期还要再读一个学期吗？", "大四了，寒假学期补完就行吗？", "还差一门课，暑期学期可以吗？",
             "暑期學期修完可以畢業嗎？", "上暑期学期能不延毕吗？", "暑期学期修完能拿学位吗？", "最后一个学期了，暑期学期补完就行吗？",
+            # 다음 학기에 등록하지 않아도 되는지 물었다. 등록금(学费)을 말해도 계절수업의 수강료를 물은 것이 아니다.
+            "Do I still have to register for the fall semester after the summer session?", "Can I finish without enrolling next semester?", "Do I need to pay tuition for the spring semester after the winter session?",
+            "Must I register for the autumn semester after the summer session?", "Can I avoid paying for the next semester by taking a summer class?",
+            "暑期学期修一门课，是不是就不用再注册了？", "寒假学期修完还差的课，还要再交学费吗？", "寒假学期修完还要再报到吗？", "暑期学期修完，下学期还要注册吗？", "暑期学期修完，下个学期还要交学费吗？",
+            "暑期学期修完，下学期还要报到吗？",
+            "समर क्लास के बाद अगले सेमेस्टर में रजिस्ट्रेशन करना होगा?", "समर क्लास के बाद अगले सेमेस्टर की फीस देनी होगी?", "समर क्लास के बाद अगले सेमेस्टर की फ़ीस देनी होगी?",
             "समर क्लास से स्नातक हो जाऊँगा?", "समर क्लास से ग्रेजुएशन हो जाएगा?", "समर क्लास से उपाधि मिलेगी?", "मेरा आखिरी सेमेस्टर है, समर क्लास चलेगी?",
             "विंटर सेशन से डिग्री मिल जाएगी?", "समर क्लास के बाद एक और सेमेस्टर पढ़ना होगा?", "दो क्रेडिट बाकी हैं, समर क्लास चलेगी?",
         ):
             with self.subTest(question=question):
                 self.assertTrue(asks_to_finish(question))
+
+    def test_paying_again_is_finishing_when_the_missing_credits_are_filled(self):
+        for question in (
+            "계절로 채우면 다음 학기 등록금 내야 돼?", "여름에 다 채웠는데 등록금 나와요?", "계절로 빈 거 메꾸면 등록금 끝?", "모자란 거 메웠는데 등록해야 하나요?", "겨울 계절로 학점 맞추면 9학기 등록금은요?", "계절로 두 과목 따면 등록금 굳는 거지?",
+            "계절 듣고 끝내면 2학기 등록금 굳는 거 맞지?", "계절로 채워서 등록금 아끼는 거 돼?", "봄에 또 등록할 필요 없죠?", "3월에 다시 등록해서 다녀야 해?", "겨울에 계절 들으면 봄 학기 등록 할 필요 없어?", "계절 들으면 2학기에는 등록금 안 내도 되죠?",
+            "If I do the summer session, do I need to pay tuition for a 9th semester?", "Will I need to enroll in the fall if I complete my credits in the summer session?", "If I pass one class in the winter session, do I register in spring?",
+            "두 과목 남음 계절로 되나?", "계절로 모자란 거 때우면 등록금 끝?", "계절로 학점 딱 맞추면 등록 안 해도 돼?", "계절학기로 마무리하면 정규학기 등록 안 해도 돼?",
+            "Does the summer session mean no more tuition?", "Can the winter session save me another tuition payment?", "Do I still have to register for fall after the summer session?", "Do I enroll in March if the winter session fills my credits?",
+            "Does the summer session cover my last credits so there is no tuition?", "Is tuition over once the winter session covers three credits?", "Must I enroll again after making up two classes in the winter session?",
+            "Does tuition stop after my last class in the winter session?", "暑期学期补完学分，开学要报到吗？", "समर सेशन में दो कोर्स कर लूँ तो फ़ीस भरनी होगी?",
+            "上完季节学期还要交第九学期的学费吗？", "季节学期修满学分的话，下学期不注册也行吗？", "暑期学期补上的话，学费就不用交了吧？", "寒假学期学分修够了，还注册吗？",
+            "विंटर सेशन कर लूँ तो नौवें सेमेस्टर की फीस देनी पड़ेगी?", "समर सेशन से क्रेडिट पूरे हों तो रजिस्ट्रेशन के बिना काम चलेगा?", "समर सेशन में एक कोर्स कर लूँ तो फीस देनी होगी?", "विंटर सेशन में दो कोर्स पास हो गए तो रजिस्ट्रेशन करना होगा?",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(asks_to_finish(question))
+
+    def test_a_question_about_the_money_or_the_way_to_register_is_not_finishing(self):
+        # 등록금과 수강료를 따로 내는지, 등록해야 들을 수 있는지를 물었다. 졸업 이야기를 붙이면 묻지 않은 것을 답한다.
+        for question in (
+            "계절학기 들으면 이번 학기 등록금이랑 따로 내야 해?", "계절학기 수강료는 정규 학기 등록금에 포함돼 있어요?", "계절학기 들으면 다음 학기 등록금 줄어드나요?", "여름 계절학기 수강료랑 2학기 등록금 같이 내면 돼요?",
+            "다음 학기 등록 안 한 상태에서 겨울 계절학기 신청할 수 있어?", "2학기 등록금 안 내고 여름 계절학기만 들어도 돼?", "휴학하고 다음 학기 등록금 안 내도 계절학기는 들을 수 있지?", "다음 학기 등록 안 해도 여름 수업 들어?",
+            "계절학기 등록 기간 놓쳤는데 다시 등록할 수 있어?", "계절학기 등록 이미 했는데 과목 바꿀 수 있어?", "계절학기등록 이미 했는데 과목 바꿀 수 있어?", "계절학기 등록 안 하면 자동으로 취소돼?", "자리가 다 채워졌는데 계절학기 등록 돼?",
+            "정원 채우면 계절학기 등록 끝나?", "계절학기 끝나면 다음 학기 등록은 언제야?", "계절학기 등록 마무리하려면 뭐 해야 돼?", "초과학기생은 계절학기 수강료가 달라?",
+            "When do I register after I finish the summer class?", "Do I pay extra tuition for the summer session?", "Do I have to complete registration to get credits for the summer session?", "How do I complete enrollment for summer credits?", "계절학기로 6학점 채우면 장학금 나와?", "上完季节学期以后怎么注册？", "समर कोर्स पूरा होने पर रजिस्ट्रेशन कब है?",
+            "Do I have to register for the summer session before next semester starts?", "Do I need to pay the summer session fee together with next semester's tuition?", "Do I have to register for the spring semester before the winter session?",
+            "Must I register for the fall semester to take the summer session?", "Do I need to pay for the spring semester first?", "Do I need to complete registration for the class online?", "Can I take the summer session without paying the fall semester tuition first?",
+            "下学期注册之前可以上寒假季节学期吗？", "季节学期的费用是和下学期的学费一起交吗？", "季节学期选课以后还要再交学费吗？", "季节学期报名错过了，可以再注册一次吗？",
+            "अगले सेमेस्टर की फीस कब देनी है? मैं समर सेशन ले रहा हूँ।", "समर सेशन की फीस अगले सेमेस्टर की फीस के साथ देनी होगी?", "अगले सेमेस्टर के रजिस्ट्रेशन से पहले विंटर सेशन ले सकते हैं?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(asks_to_finish(question))
 
     def test_another_matter_of_the_season_is_not_finishing(self):
         for question in (
@@ -542,6 +583,19 @@ class FinishingTests(unittest.TestCase):
                 "하루에 몇 시간 해", "성적 언제 나와", "신청 취소돼", "바꾸면 돼", "과목 바꿔도 돼", "변경돼",
             )),
             "I am short 3 credits, how much is the tuition?", "I am short 3 credits, can I cancel a summer class?", "还差一门课，暑期学期能退课吗？", "दो क्रेडिट बाकी हैं, रिफंड मिलेगा?", "दो क्रेडिट बाकी हैं, फ़ीस कितनी है?",
+            "막학기인데 계절학기 환불 돼?", "마지막 학기라 정신이 없네요. 계절학기 수강료 얼마예요?", "계절학기 등록금 안 내도 돼?", "여름학기 등록금 있어?", "暑期学期要交学费吗？", "Do I have to pay for the summer session?",
+            *(f"막학기인데 계절학기 {matter}?" for matter in (
+                "몇 번까지 빠져도 돼", "몇 시에 해", "몇 명부터 열려", "몇 분 해", "몇 주 해", "며칠 해", "몇 월에 해", "몇 일이나 해", "언제 열려", "어디서 신청해", "어느 건물이야", "어떤 과목 있어", "무슨 요일이야",
+                "상대평가야", "상대 평가야", "절대평가야", "A+ 줘", "시험 봐", "온라인이야", "신청 우선권 있어", "정원 있어",
+            )),
+            "I'm in my last semester. When is the summer session?", "Last semester here - where do I sign up for the summer session?", "It is my final semester, and which classes open in summer?", "My last semester. Who teaches in summer?", "What is taught in summer? It is my last semester",
+            "It is my last semester, how many classes can I take in summer?", "It is my last semester, how much is a summer class?", "It is my last semester, how long is the summer session?", "It is my last semester, how often do summer classes meet?",
+            "It is my last semester, is the summer class online?", "It is my last semester, may I be absent from a summer class?", "It is my last semester, is attendance checked in summer?", "It is my last semester, did I miss the summer deadline?",
+            "大四了，暑期学期什么时候开始？", "大四了，暑期学期什么时间上课？", "大四了，暑期学期的上课时间？", "大四了，暑期学期在哪报名？", "大四了，暑期学期能缺几次？", "大四了，暑期学期几点上课？", "大四了，暑期学期最多多少学分？", "大四了，暑期学期有网课吗？", "大四了，暑期学期能线上吗？",
+            "학점이 모자란데 계절학기 출석 체크해?", "I am short 3 credits, can I get a refund for a summer class?", "I am short 3 credits, is summer tuition cheaper?", "I am short 3 credits, is there a fee?",
+            "还差一门课，暑期学期收费吗？", "दो क्रेडिट बाकी हैं, समर क्लास की फीस लगती है?", "दो क्रेडिट बाकी हैं, समर क्लास की फ़ीस लगती है?",
+            "暑期学期缺课会不及格吗？", "暑期学期缺勤会不及格吗？", "暑期学期缺席这门课会怎样？",
+            "मेरा आखिरी सेमेस्टर है, समर क्लास कब है?", "मेरा आखिरी सेमेस्टर है, समर क्लास कहाँ है?", "मेरा आखिरी सेमेस्टर है, समर क्लास कहां है?", "मेरा आखिरी सेमेस्टर है, समर क्लास कौन पढ़ाता है?", "मेरा आखिरी सेमेस्टर है, समर में कितने क्रेडिट?", "मेरा आखिरी सेमेस्टर है, समर क्लास ऑनलाइन है?",
             "8학기째인데 계절학기 환불 돼?", "학점이 모자라서 그러는데 계절학기 몇 학점까지 돼?", "남은 과목이 있는데 계절학기 수강료 얼마야?", "한 과목 비는데 계절학기 출석 몇 번까지 빠져도 돼?",
             "When does the summer session start?", "I am short 3 credits, what is the refund?", "I am short 3 credits, what is the fee?", "暑期学期什么时候报名？", "还差一门课，暑期学期学费多少？", "समर क्लास कब शुरू होगी?", "दो क्रेडिट बाकी हैं, फीस कितनी है?",
         ):
@@ -555,6 +609,60 @@ class FinishingTests(unittest.TestCase):
                     started = perf_counter()
                     asks_to_finish(run * (20_000 // len(run)) + tail)
                     self.assertLess(perf_counter() - started, 2)
+
+
+class StaysShortTests(unittest.TestCase):
+    """계절수업을 듣고도 졸업할 학점이 모자란다고 말한 질문을 알아본다. 이 학생은 졸업하지 못하고 다음 학기에 등록해야 한다."""
+
+    def test_a_student_who_stays_short_is_seen(self):
+        for question in (
+            # 하면서 붙이는 말: 들어도, 해도, 채워도, 메꿔도, 따도, 다녀도, 끝나도, 하더라도, 땡겨도, 들었는데도, 듣고도, 듣고 나도, 계절로는, 계절만으론
+            "계절 들어도 3학점 모자라요", "계절수업까지 해도 전공 하나가 남아요", "여름 계절로 채워도 2학점이 비는데요", "겨울 계절로 메꿔도 학점이 부족해", "여름에 따도 1학점이 미달이야",
+            "계절학기 다녀도 그건 못 채워요", "계절학기 끝나도 학점이 모잘라", "계절수업을 이수하더라도 1과목이 빕니다", "겨울계절까지 땡겨도 4학점이 빵꾸야", "여름 계절 들었는데도 아직 2학점 모자라",
+            "여름 계절 듣고도 4학점이 모자라는데요", "썸머 듣고 나도 두 과목 덜 채워져", "윈터 듣고 나서도 전필이 비네요", "방학 때 듣고 나면 하나 남는데", "계절수업으로도 다 못 메꾸면?", "계절학기로는 부족해요",
+            "계절학기만으론 모자랄 것 같아", "계절 들어도 구멍이 하나 있어", "계절 들어도 전선 하나 남음", "계절 들어도 교양이 하나 남았어", "계절 들어도 과목 하나 비어", "계절 들어도 학점이 비면?", "계절 들어도 학점 안 채워지면?",
+            "계절 들어도 학점 비지?", "계절 들어도 못 메워", "계절 들어도 덜 메꿔져", "계절 들어도 못 메우면?", "계절 들어도 교필이 남는데", "계절 들어도 전필이 남는데", "계절 들어도 전공이 남는데",
+            "계절 들어도 교양이 남는데", "계절 들어도 전선이 남는데", "계절 들어도 두 개가 남는데",
+            # 듣는 학점과 남는 학점을 말했다.
+            "8학점 부족한데 계절 6학점 들으면 2학점 남는데", "계절 6학점 들으면 2학점은 남는데", "여름에 채우면 1학점 모자라", "겨울에 하면 1과목이 부족해", "여름에 따면 1학점이 남아", "여름에 들으면 2학점 비는데",
+            "Even after a summer class I'll still be 4 credits short.", "With the winter class I would still need two more courses.", "The season class still leaves 2 credits missing.",
+            "I'd still be 3 credits short after the summer session.", "One course is still missing with the winter class.", "The winter session won't be enough.", "The summer session won’t cover it.", "The summer class will not cover all my credits.",
+            "After the summer session I still have two courses left.", "After the summer session I still lack one course.", "After the summer session one course still remains.", "I will still be short 3 credits after the season class.",
+            "上完暑期季节学期还差5学分", "上完暑期课还差5学分", "就算上了寒假学期，也不够毕业学分", "上完暑假的课，仍缺一门课", "上完季节学期还剩一门课", "上完季节学期学分还不足", "光靠季节学期补不齐", "寒假学期修不满", "光靠季节学期凑不够", "季节学期修不完",
+            "समर सेशन के बाद भी 5 क्रेडिट कम रहेंगे।", "विंटर सेशन लेने पर भी एक कोर्स बाकी है।", "सीज़न क्लास लेकर भी क्रेडिट बच जाएँगे।", "सीजन क्लास करके भी कोर्स बाक़ी है", "मौसमी क्लास के बावजूद 2 क्रेडिट शेष हैं।", "समर क्लास कर भी लें तो 2 क्रेडिट कम हैं।",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(stays_short(question))
+                self.assertTrue(asks_to_finish(question))  # 「졸업」이라고 하지 않아도 졸업할 학점을 말한 것이다.
+
+    def test_a_student_who_can_fill_them_or_says_something_else_is_not(self):
+        for question in (
+            # 지금 모자란 것을 계절수업으로 채운다.
+            "이번 학기 다 들어도 3학점 모자라서 계절로 채우려고요", "계절로 모자란 거 채우면 졸업돼?", "계절수업으로 부족한 학점을 채워도 돼?", "계절학기로도 부족한 3학점 채울 수 있어?", "계절학기로도 못 채운 과목 재수강돼?",
+            "2학점 모자란데 여름 계절 들으면 졸업돼?", "여름에 들으면 부족한 2학점 채워져?", "겨울에 채우면 남은 학점 없지?",
+            # 이미 들었고, 계절수업을 또 들어 마저 채우려고 한다.
+            "작년 여름 계절 들었는데도 아직 2학점 모자라요. 이번 겨울에 또 들으면 졸업되나요?", "계절 들어도 2학점 모자라요. 한 번 더 들으면 돼요?", "계절 들었는데도 2학점 모자라요. 겨울 계절이면 될까요?", "계절로 채워도 하나 비는데 또 채우면 끝?",
+            "I took a summer class but I'm still 2 credits short. If I take another one, can I graduate?", "The summer session still left me 2 credits short. Is the winter session enough?",
+            "The winter session still left me 2 credits short. Is the summer enough?", "The winter class still left me 2 credits short. Will the next season do?",
+            "上了季节学期还差2学分，寒假再上一门就行吗？", "上了季节学期还差2学分，寒假能补上吗？", "上了季节学期还差2学分，暑期能补上吗？", "上了暑期课还差2学分，季节学期能补上吗？", "上了暑期课还差2学分，再修一门就行吗？", "समर क्लास के बाद भी 2 क्रेडिट कम हैं, विंटर सेशन से पूरे हो जाएँगे?",
+            "विंटर क्लास के बाद भी 2 क्रेडिट कम हैं, समर में पूरे होंगे?", "समर क्लास के बाद भी 2 क्रेडिट कम हैं, अगली सीज़न क्लास से पूरे होंगे?", "समर क्लास के बाद भी 2 क्रेडिट कम हैं, अगली सीजन क्लास से पूरे होंगे?",
+            "समर क्लास के बाद भी 2 क्रेडिट कम हैं, मौसमी क्लास से पूरे होंगे?",
+            # 학점이 아닌 것이 모자라거나 남는다고 했다.
+            "계절학기 신청해도 자리가 모자라면 어떡해?", "계절학기 들어도 정원을 못 채우면 폐강돼?", "계절학기 해도 인원이 부족하면?", "계절 들어도 시간이 모자라?", "계절 들어도 평점이 모자라면?", "계절 들어도 성적이 부족하면?",
+            "계절 들어도 점수가 모자라면?", "계절 들어도 출석이 모자라면?", "계절학기를 들어도 기숙사에 남아 있을 수 있어?", "계절학기 들어도 과목 비용은 같아?", "暑期学期还缺人吗？", "暑期学期还缺席过一次", "暑期学期还缺课怎么办", "暑期学期还缺勤会怎样", "上完季节学期还不够时间写论文",
+            "Do I still need to register after the summer session?", "After the summer session, do I still need another semester?", "After the summer session, do I still need a ninth semester?", "After the summer session, do I still need one more semester?",
+            "After the summer session, do I still need extra semesters?", "Is the summer session enough?", "I am still at school after the winter session",
+            "계절학기 몇 학점까지 돼?", "계절로 채우면 졸업돼?", "समर क्लास के बाद क्या होगा?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(stays_short(question))
+
+    def test_a_long_run_of_small_words_is_read_at_once(self):
+        for run in ("계절 ", "계절 들어도 ", "여름 하고 나면 ", "계절로 ", "계절 들으면 3학점 ", "summer still ", "still short with ", "季节还", "समर बाद भी "):
+            with self.subTest(run=run):
+                started = perf_counter()
+                stays_short(run * (20_000 // len(run)))
+                self.assertLess(perf_counter() - started, 2)
 
 
 class SemestersLeftTests(unittest.TestCase):
@@ -592,6 +700,7 @@ class SemestersLeftTests(unittest.TestCase):
 
     def test_a_student_who_took_them_all_or_says_something_else_is_not(self):
         for question in (
+            "건축학전공 5학년이고 10학기째인데 11학기째는 등록 안 해도 돼?", "12학기째 다녀", "13학기 다녔어", "第十三个学期", "第13个学期", "मैं 13वें सेमेस्टर में हूँ",
             "8학기 다 다녔는데 졸업돼?", "9학기째야", "10학기 다녔어", "막학기야", "마지막 학기 마쳤어", "4학년이야", "4학년 2학기야", "4-2야", "한 학기 더 다녀야 돼?", "한 학기 더 안 다녀도 돼?",
             # 「1학기」, 「2학기」는 봄 학기와 가을 학기다. 전화번호와 학년도에 든 숫자도 아니다.
             "올해 1학기에 복학했어", "2학기 끝나고 계절 들을래", "2099-1학기에 졸업해", "010-0003-1000으로 알려 줘", "14-1번 버스",
