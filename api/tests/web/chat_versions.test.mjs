@@ -170,6 +170,8 @@ function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-ch
     input: get("#question"), reset: get("#reset"), assistant: get("#pet-dock"),
     photoFile: get("#photo-file"), photoNote: get("#photo-note"), photoClear: get("#photo-clear"), photoAttach: get("#photo-attach"), send: get("#send"),
     aiMode: "fast", busy: false, sessionId: null, chatRequestNumber: 0, selectedStudent: null,
+    // 첫 화면으로 돌아올 때 setChatView가 열려 있는 졸업 화면을 본다. 여기에는 그 화면이 없다.
+    graduationTurn: null, graduationShown: null,
     // settlePanel은 카드가 커지거나 줄어드는 움직임을 마저 끝내는 함수이고, moveRest는 화면의 움직임이 끝나기를 기다리는 함수다. 여기에는 움직임이 없다.
     setTimeout() {}, clearTimeout() {}, reducedMotion: () => true, settlePanel() {}, moveRest: async () => {}, screenTransition: null,
     techmoBubble() {}, scrollToLatest() {}, showAssistant() {}, celebrate() {}, localizeReplyAuthors() {},

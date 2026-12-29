@@ -851,7 +851,8 @@ test("패널 조회가 실패하거나 패널을 닫은 뒤 늦게 끝나도 기
     const closed = loadPage();
     closed.cards[index].click();
     closed.close(index);
-    // 패널은 닫혔지만 보낸 조회는 아직 끝나지 않았다.
+    // 패널은 닫혔지만 보낸 조회는 아직 끝나지 않았다. 요청을 끊을 수 없는 브라우저(이 가짜 화면의 기본값)의 경우다.
+    // 끊을 수 있으면 닫을 때 요청을 끊고 잠금도 바로 푼다. 그 경우는 아래 「…닫으면 요청을 끊고 잠금을 바로 풀며…」 검사가 본다.
     assertState(closed, null);
     assert.deepEqual(locked(closed), lockedActions);
     closed.cards[PHOTO].click();
@@ -1070,6 +1071,7 @@ test("닫거나 다른 패널로 옮긴 뒤 도착한 응답은 내용을 무시
     assert.equal(page.evaluate("busy"), false);
     if (close) continue;
     // 옮겨 간 캠퍼스 안내는 앞선 조회가 끝나기 전에 열려 새 요청 없이 다시 시도를 보여 준다. 끝난 뒤에 누르면 조회한다.
+    // 요청을 끊을 수 없는 브라우저의 경우다. 끊을 수 있으면 앞 요청을 끊고 바로 조회한다(아래 「…다른 패널로 바로 옮기면…」 검사).
     assert.equal(page.requests.length, 1);
     descendants(page.content(5)).find(node => node.textContent === "다시 시도").click();
     assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/academic-calendar/2027/1", "/api/v1/campus-guide"]);
@@ -1373,34 +1375,52 @@ test("여는 중에 로그아웃하거나 질문을 보내면 움직임을 남�
   assert.equal(page.body.dataset.featureDirection, undefined);
 });
 
+// 새 검사들이 함께 쓰는 것. 가상 학생의 진단 결과와, 지금까지 시작된 화면 전환을 모두 끝내는 함수다.
+const fictionalDiagnosis = { ok: true, status: 200, json: async () => ({ profile: { id: "demo-d02", label: "가상 학생 D02" }, items: [{ id: "total_credits", label: "가상 학점", status: "met", current: "40학점", required: "40학점", basis: null }] }) };
+const settler = queue => { let seen = 0; return async () => { for (const each of queue.pending.slice(seen)) { each.apply(); each.finish(); } seen = queue.pending.length; await setImmediate(); }; };
+const busyState = page => [page.evaluate("busy"), page.evaluate("assistantState"), page.get("#status").textContent];
+
 test("졸업 요건 진단 화면을 둔 채 질문을 보내고 채팅 화면에서 로그아웃하면, 그 화면이 첫 화면으로 되돌아오지 않는다", async () => {
   for (const index of [GRADUATION, BISKIT]) {
     const queue = transitions();
     const page = loadPage({ transition: queue.start });
-    let seen = 0;
-    const settle = async () => { for (const each of queue.pending.slice(seen)) { each.apply(); each.finish(); } seen = queue.pending.length; await setImmediate(); };
+    const settle = settler(queue);
     page.cards[index].click();
     await settle();
-    page.response.resolve({ ok: false });
+    page.response.resolve(fictionalDiagnosis);
+    await setImmediate();
+    page.tick();
     await setImmediate();
     const screen = openedScreen(page);
-    assert.notEqual(screen, undefined);
+    assert.equal(screen.dataset.fill, "show");
     submitQuestion(page);
     // 채팅 화면으로 옮기면서 첫 화면의 내용(열어 둔 화면)을 떼어 둔다.
     await settle();
     assert.equal(page.body.attributes.get("data-view"), "chat");
     assert.equal(openedScreen(page), undefined);
     page.get("#demo-logout").click();
-    // 첫 화면으로 되돌리는 콜백은 로그아웃 처리가 끝난 뒤에 온다. 그때 떼어 둔 화면을 다시 붙이면 안 된다.
+    // 첫 화면으로 되돌리는 콜백은 로그아웃 처리가 끝난 뒤에 온다. 그때 떼어 둔 화면을 다시 붙이면 안 되고, 카드 묶음이 놓여야 한다.
+    // 로그아웃한 그 자리에서, 접어 둔 것 안에도 앞 학생의 화면이 남아 있지 않다.
+    assert.equal(page.evaluate("homeNodes").includes(screen), false);
     await settle();
     assert.equal(page.body.attributes.get("data-view"), "home");
     assert.equal(openedScreen(page), undefined);
-    assert.equal(page.get("#transcript").children.includes(screen), false);
-    // 다시 들어와도 앞 학생의 화면은 없다.
+    assert.deepEqual(page.get("#transcript").children, [page.get("#empty")]);
+    // 다음 사람이 들어와 첫 화면이 보일 때에도 앞 학생의 화면은 없고, 카드는 잠겨 있지 않다.
     await page.selectStudent();
+    page.tick();
     await settle();
-    assert.equal(openedScreen(page), undefined);
-    assert.equal(page.get("#transcript").children.includes(screen), false);
+    page.tick();
+    await settle();
+    assert.equal(page.get("#main-screen").hidden, false);
+    assert.deepEqual(page.get("#transcript").children, [page.get("#empty")]);
+    assert.equal(page.evaluate("graduationTurn"), null);
+    assert.deepEqual(locked(page), unlocked);
+    // 같은 카드를 누르면 새 화면이 열린다.
+    page.cards[index].click();
+    await settle();
+    assert.notEqual(openedScreen(page), undefined);
+    assert.notEqual(openedScreen(page), screen);
   }
 });
 
@@ -1408,38 +1428,170 @@ test("아직 불러오는 중인 졸업 요건 진단·비교과 추천 화면�
   for (const reduced of [false, true]) for (const index of [GRADUATION, BISKIT]) {
     const queue = transitions();
     const page = loadPage({ transition: queue.start, reduced, abort: true });
+    const settle = settler(queue);
     const card = page.cards[index];
-    let seen = 0;
-    const settle = async () => { for (const each of queue.pending.slice(seen)) { each.apply(); each.finish(); } seen = queue.pending.length; await setImmediate(); };
     card.click();
     await settle();
     assert.deepEqual(locked(page), lockedActions);
     backButton(page).click();
-    // 끊긴 요청이 돌아오기 전에, 카드가 화면에 돌아오기 전에 잠금이 풀려 있다.
+    // 요청은 끊겼다. 끊긴 요청이 돌아오기 전에, 카드가 화면에 돌아오기 전에 잠금이 풀려 있다. 상태 줄과 테크모도 평소로 돌아와 있다.
+    assert.equal(page.requests[0][1].signal.aborted, true);
+    assert.deepEqual(busyState(page), [false, "idle", ""]);
     assert.deepEqual(locked(page), unlocked);
     await settle();
     assert.equal(openedScreen(page), undefined);
     assert.equal(page.focus(), card);
     assert.equal(page.focusLocked.at(-1), false);
     assert.equal(page.requests.length, 1);
-
-    // 답은 왔지만 그 글을 다 읽기 전에 닫은 요청은 끊을 수 없다. 그 요청이 뒤늦게 끝나도 새 요청의 잠금은 그대로다.
-    const body = deferred();
+  }
+  // 답은 왔지만 학생 기록을 아직 기다리는 중에 닫은 요청은 끊어도 바로 끝나지 않는다. 그 요청이 뒤늦게 끝나도 새 요청의 잠금은 그대로이고,
+  // 새 요청은 제 차례에 끝나며 잠금을 푼다(풀었다는 표시가 요청마다 따로 있다).
+  for (const index of [GRADUATION, BISKIT]) {
+    const queue = transitions();
+    const page = loadPage({ transition: queue.start, abort: true });
+    const settle = settler(queue);
+    page.evaluate("globalThis.recordDone = []; globalThis.StudentRecord = { load: () => new Promise(done => { recordDone.push(done); }) }");
+    const card = page.cards[index];
     card.click();
     await settle();
-    page.responses[1].resolve({ ok: true, status: 200, json: () => body.promise });
+    page.response.resolve(fictionalDiagnosis);
     await setImmediate();
+    assert.deepEqual(locked(page), lockedActions);
     backButton(page).click();
+    assert.deepEqual(busyState(page), [false, "idle", ""]);
     assert.deepEqual(locked(page), unlocked);
     await settle();
+    assert.equal(page.focus(), card);
+    assert.equal(page.focusLocked.at(-1), false);
     card.click();
     await settle();
-    assert.equal(page.requests.length, 3);
     assert.deepEqual(locked(page), lockedActions);
-    body.resolve({ profile: { id: "demo-d02" } });
+    page.evaluate("recordDone[0](null)");
     await setImmediate();
     assert.deepEqual(locked(page), lockedActions);
-    assert.notEqual(openedScreen(page), undefined);
+    assert.equal(openedScreen(page).dataset.fill, "wait");
+    page.responses[1].resolve(fictionalDiagnosis);
+    await setImmediate();
+    page.evaluate("recordDone[1](null)");
+    await setImmediate();
+    assert.equal(openedScreen(page).dataset.fill, "show");
+    assert.deepEqual(locked(page), unlocked);
+  }
+});
+
+test("아직 불러오는 중인 학사 일정·캠퍼스 안내를 닫으면 요청을 끊고 잠금을 바로 풀며, 뒤늦게 끝난 그 요청은 새 요청의 잠금을 풀지 않는다", async () => {
+  for (const index of panelCards) {
+    const page = loadPage({ abort: true });
+    page.cards[index].click();
+    assert.deepEqual(locked(page), lockedActions);
+    page.close(index);
+    // 요청은 끊겼고, 끊긴 요청이 돌아오기 전에 이미 풀려 있다. 상태 줄과 테크모도 평소로 돌아와 있다.
+    assert.equal(page.requests[0][1].signal.aborted, true);
+    assertState(page, null);
+    assert.deepEqual(busyState(page), [false, "idle", ""]);
+    assert.deepEqual(locked(page), unlocked);
+    page.cards[PHOTO].click();
+    assert.equal(page.get("#photo-file").clicks, 1);
+    // 같은 패널을 바로 다시 열면 새로 조회한다. 끊긴 앞 요청이 끝나도 새 요청의 잠금은 그대로다.
+    page.cards[index].click();
+    assert.equal(page.requests.length, 2);
+    assert.deepEqual(locked(page), lockedActions);
+    await setImmediate();
+    assert.deepEqual(locked(page), lockedActions);
+    assert.equal(page.panel(index).dataset.fill, "wait");
+    await settlePanel(page, index);
+    assert.deepEqual(locked(page), unlocked);
+    // 다 받은 패널을 닫을 때는, 그사이 다른 요청이 걸어 둔 잠금을 풀지 않는다.
+    page.evaluate('setBusy(true, "가상 요청을 보내는 중…")');
+    page.close(index);
+    assert.equal(page.evaluate("busy"), true);
+    assert.equal(page.get("#status").textContent, "가상 요청을 보내는 중…");
+  }
+});
+
+test("불러오는 중인 패널에서 다른 패널로 바로 옮기면 앞 요청을 끊고, 옮겨 간 패널은 「다시 시도」 없이 바로 조회한다", async () => {
+  const page = loadPage({ abort: true });
+  page.cards[CALENDAR].click();
+  page.cards[CAMPUS].click();
+  assertState(page, CAMPUS);
+  assert.deepEqual(page.requests.map(([url]) => url), ["/api/v1/academic-calendar/2027/1", "/api/v1/campus-guide"]);
+  assert.deepEqual(page.requests.map(([, options]) => options.signal.aborted), [true, false]);
+  assert.equal(descendants(page.content(CAMPUS)).some(node => node.textContent === "다시 시도"), false);
+  assert.deepEqual(locked(page), lockedActions);
+  // 끊긴 일정 요청이 끝나도 장소 요청의 잠금은 그대로이고, 닫힌 일정 패널에는 아무것도 그리지 않는다.
+  const before = text(page.content(CALENDAR));
+  await setImmediate();
+  assert.deepEqual(locked(page), lockedActions);
+  assert.equal(text(page.content(CALENDAR)), before);
+  await settlePanel(page, CAMPUS);
+  assert.deepEqual(locked(page), unlocked);
+  assert.equal(petState(page), "hold");
+});
+
+test("답은 왔고 여는 움직임이 끝나기를 기다리는 패널을 닫아도 잠금을 바로 푼다", async () => {
+  for (const index of panelCards) {
+    const queue = transitions();
+    const page = loadPage({ transition: queue.start, abort: true });
+    page.cards[index].click();
+    // 화면은 바뀌었지만 여는 움직임(queue.pending[0])은 아직 끝나지 않았다.
+    queue.pending[0].apply();
+    await setImmediate();
+    page.finish(index === CALENDAR ? { events: [] } : { places: [] });
+    await setImmediate();
+    assert.deepEqual(locked(page), lockedActions);
+    page.close(index);
+    assert.deepEqual(busyState(page), [false, "idle", ""]);
+    assert.deepEqual(locked(page), unlocked);
+    for (const each of queue.pending) { each.apply(); each.finish(); }
+    await setImmediate();
+    await setImmediate();
+    assertState(page, null);
+    assert.deepEqual(locked(page), unlocked);
+    assert.equal(page.evaluate("panelRequest"), null);
+  }
+});
+
+test("다 받은 졸업 요건 진단 화면을 닫을 때는, 다른 요청이 걸어 둔 잠금을 풀지 않는다", async () => {
+  const queue = transitions();
+  const page = loadPage({ transition: queue.start, abort: true });
+  const settle = settler(queue);
+  page.cards[GRADUATION].click();
+  await settle();
+  page.response.resolve(fictionalDiagnosis);
+  await setImmediate();
+  page.tick();
+  await setImmediate();
+  assert.equal(openedScreen(page).dataset.fill, "show");
+  assert.equal(page.evaluate("busy"), false);
+  // 사진 질문처럼, 화면이 아직 바뀌기 전에 다른 요청이 잠금을 건 때다.
+  page.evaluate('setBusy(true, "가상 요청을 보내는 중…")');
+  backButton(page).click();
+  await settle();
+  assert.equal(openedScreen(page), undefined);
+  assert.equal(page.evaluate("busy"), true);
+  assert.equal(page.get("#status").textContent, "가상 요청을 보내는 중…");
+});
+
+test("요청을 끊을 수 없는 브라우저에서 답은 왔고 학생 기록을 기다리는 중에 닫아도, 닫히는 움직임을 기다리지 않고 잠금을 푼다", async () => {
+  for (const index of [GRADUATION, BISKIT]) {
+    const queue = transitions();
+    const page = loadPage({ transition: queue.start });
+    page.evaluate("globalThis.StudentRecord = { load: () => new Promise(done => { globalThis.recordDone = done; }) }");
+    page.cards[index].click();
+    queue.pending[0].apply();
+    queue.pending[0].finish();
+    await setImmediate();
+    page.response.resolve(fictionalDiagnosis);
+    await setImmediate();
+    assert.equal(openedScreen(page).dataset.fill, "wait");
+    assert.deepEqual(locked(page), lockedActions);
+    backButton(page).click();
+    assert.deepEqual(locked(page), lockedActions);
+    // 닫히는 움직임(queue.pending[1])은 끝내지 않는다.
+    page.evaluate("recordDone(null)");
+    await setImmediate();
+    assert.deepEqual(locked(page), unlocked);
+    assert.equal(queue.pending.length, 2);
   }
 });
 
@@ -1473,6 +1625,92 @@ test("닫은 화면의 요청이 닫히는 움직임 도중에 끝나면, 움직
     assert.deepEqual(locked(page), unlocked);
     assert.equal(queue.pending.length, 2);
   }
+});
+
+test("졸업 요건 진단을 불러오는 중에 로그아웃하면 요청을 끊고 잠금을 바로 풀어, 다음에 들어온 사람이 기다리지 않는다", async () => {
+  for (const animated of [true, false]) {
+    const queue = transitions();
+    const page = loadPage({ ...(animated ? { transition: queue.start } : {}), abort: true });
+    const settle = settler(queue);
+    page.cards[GRADUATION].click();
+    await settle();
+    assert.equal(page.evaluate("busy"), true);
+    assert.deepEqual(locked(page), lockedActions);
+    page.get("#demo-logout").click();
+    // 요청은 끊겼고, 끊긴 요청이 돌아오기 전에 이미 풀려 있다.
+    assert.equal(page.requests[0][1].signal.aborted, true);
+    assert.equal(page.evaluate("busy"), false);
+    assert.deepEqual(locked(page), unlocked);
+    assert.equal(page.get("#status").textContent, "");
+    await settle();
+    assert.equal(openedScreen(page), undefined);
+    // 다음에 들어온 사람이 연 요청의 잠금은, 앞 사람의 끊긴 요청이 끝난 뒤에도 그대로다.
+    await page.selectStudent();
+    page.tick();
+    await settle();
+    page.cards[BISKIT].click();
+    await settle();
+    assert.equal(page.requests.length, 2);
+    assert.deepEqual(locked(page), lockedActions);
+    assert.notEqual(openedScreen(page), undefined);
+  }
+});
+
+test("접어 둔 뒤에 닫았거나 다시 받은 화면은, 채팅 화면에서 돌아올 때 닫히지 않는 화면으로 되살아나지 않는다", async () => {
+  const start = async () => {
+    const queue = transitions();
+    const page = loadPage({ transition: queue.start });
+    const settle = settler(queue);
+    page.cards[GRADUATION].click();
+    await settle();
+    page.response.resolve({ ok: false });
+    await setImmediate();
+    return { page, settle, screen: openedScreen(page) };
+  };
+  const endRequests = async page => { for (const each of page.responses) each.resolve({ ok: false }); await setImmediate(); await setImmediate(); };
+  const cardsShown = page => page.get("#transcript").children.length === 1 && page.get("#transcript").children[0] === page.get("#empty");
+
+  // 질문을 보내고, 채팅 화면으로 바뀌는 콜백이 오기 전에 화면의 「뒤로」를 누른다.
+  const closed = await start();
+  const back = backButton(closed.page);
+  submitQuestion(closed.page);
+  back.click();
+  await closed.settle();
+  await endRequests(closed.page);
+  closed.page.get("#chat-back").click();
+  await closed.settle();
+  assert.equal(closed.page.body.attributes.get("data-view"), "home");
+  assert.equal(openedScreen(closed.page), undefined);
+  assert.equal(cardsShown(closed.page), true);
+
+  // 질문을 보내고, 콜백이 오기 전에 「다시 시도」를 누른다. 돌아오면 새로 받은 화면이 열려 있고 「뒤로」로 닫힌다.
+  const retried = await start();
+  const retry = descendants(retried.screen).find(node => node.className === "retry");
+  submitQuestion(retried.page);
+  retry.click();
+  await retried.settle();
+  await endRequests(retried.page);
+  retried.page.get("#chat-back").click();
+  await retried.settle();
+  assert.equal(retried.page.body.attributes.get("data-view"), "home");
+  assert.notEqual(openedScreen(retried.page), retried.screen);
+  assert.equal(openedScreen(retried.page), retried.page.evaluate("graduationTurn"));
+  backButton(retried.page).click();
+  await retried.settle();
+  assert.equal(openedScreen(retried.page), undefined);
+  assert.equal(cardsShown(retried.page), true);
+
+  // 채팅 화면에서 「뒤로」를 누르고, 콜백이 오기 전에 「새 대화」를 누른다.
+  const fresh = await start();
+  submitQuestion(fresh.page);
+  await fresh.settle();
+  await endRequests(fresh.page);
+  fresh.page.get("#chat-back").click();
+  fresh.page.get("#reset").click();
+  await fresh.settle();
+  assert.equal(fresh.page.body.attributes.get("data-view"), "home");
+  assert.equal(openedScreen(fresh.page), undefined);
+  assert.equal(cardsShown(fresh.page), true);
 });
 
 test("닫는 중에 다른 카드를 열면 닫던 화면은 마저 닫고, 여는 중에 다른 카드를 열면 열던 화면은 버린다", async () => {

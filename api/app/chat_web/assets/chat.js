@@ -1157,6 +1157,8 @@ let techmoNarrow = null;
 let openedCard = null;
 let panelTransition = null;
 let panelChange = 0;
+// 학사 일정·캠퍼스 안내가 아직 불러오는 중인 요청. 다 받기 전에 그 패널을 닫으면 끊는다(dropPanelRequest).
+let panelRequest = null;
 const demoLogin = document.querySelector("#demo-login");
 const demoStudents = document.querySelector("#demo-students");
 const demoStudentList = document.querySelector("#demo-student-list");
@@ -1370,7 +1372,12 @@ function setChatView(next, push = true) {
     const focusInList = Boolean(sidebar?.contains?.(document.activeElement));
     if (next && !chatView) {
       transcript.replaceChildren();
-    } else if (!next && chatView) transcript.replaceChildren(...(homeNodes || [empty]));
+    } else if (!next && chatView) {
+      // 접어 둔 것 가운데 지금도 살아 있는 것만 되돌린다. 카드 묶음(empty)이거나 지금 열려 있는 졸업 화면이다.
+      // 접어 둔 뒤에 닫았거나, 다시 받아 새 화면이 됐거나, 로그아웃해 버린 화면을 되돌리면 「뒤로」와 Esc로도 닫히지 않는 화면이 남는다.
+      const alive = (homeNodes || []).filter(node => node === empty || node === graduationTurn);
+      transcript.replaceChildren(...(alive.length ? alive : [graduationTurn ?? empty]));
+    }
     chatView = next;
     document.body?.setAttribute("data-view", next ? "chat" : "home");
     // 채팅 화면은 바닥을 숨긴다. 첫 화면으로 돌아오면 카드 줄을 다시 잰다.
@@ -2107,10 +2114,13 @@ function leaveStudent() {
   switchHistoryAccount("browse");
   rememberStudent(null);
   // 졸업 요건 진단 화면을 연 채 질문을 보냈으면 그 화면은 접어 둔 첫 화면(homeNodes)에 들어 있다. 채팅 화면에서 로그아웃하면
-  // 화면이 바뀌는 순간에 그것이 되돌아와, 다음에 들어온 사람에게 앞 학생의 진단이 닫히지 않는 채로 보였다. 접어 둔 쪽에서도 뺀다.
-  if (graduationTurn && homeNodes?.includes(graduationTurn)) homeNodes = [empty];
+  // 화면이 바뀌는 순간에 그것이 되돌아와, 다음에 들어온 사람에게 앞 학생의 진단이 닫히지 않는 채로 보였다. 접어 둔 것을 카드 묶음으로 바꾼다.
+  homeNodes = [empty];
+  // 아직 불러오는 중이었으면 요청을 끊고 잠금을 푼다. 두면 다음에 들어온 사람의 카드와 보내기가 그 요청이 끝날 때까지(길면 30초) 잠겨 있다.
+  dropGraduationRequest(graduationShown, graduationTurn);
   graduationTurn?.remove();
   graduationTurn = null;
+  graduationShown = null;
   if (!transcript.children.length) {
     changeFeature(null, { animate: false, focus: false });
     transcript.append(empty);
@@ -2385,12 +2395,26 @@ function moveCard(source, direction, screen, update, animate = true) {
   if (transition && current()) panelTransition = { transition, finish, direction };
 }
 
+// 학사 일정·캠퍼스 안내가 아직 불러오는 중인 요청을 버린다. 그 패널을 닫거나 다른 패널로 옮길 때 부른다.
+// 요청을 끊고, 그 요청이 건 잠금도 여기서 푼다. 답이 올 때까지 두면 돌아온 카드가 잠긴 채 흐리게 보이고,
+// 바로 연 다른 패널은 조회하지 못한 채 「다른 요청을 마친 뒤 다시 시도해 주세요.」를 보였다.
+// 요청을 끊을 수 없는 브라우저(AbortController 없음)에서는 전처럼 그 요청이 끝날 때 풀린다.
+function dropPanelRequest() {
+  const request = panelRequest;
+  panelRequest = null;
+  if (!request?.stop || request.released) return;
+  request.stop.abort();
+  request.released = true;
+  setBusy(false);
+}
+
 function changeFeature(card, { animate = true, focus = true } = {}) {
   const previous = openedCard;
   const panel = featurePanels.find(node => node.dataset.panel === card?.dataset.feature);
   if (card && (!panel || !featureList)) return;
   if (!selectedStudent && ["graduation", "biskit"].includes(card?.dataset.feature)) { openStudents("이 기능은 로그인한 뒤 쓸 수 있어요"); return; }
   if (animate && card === openedCard) return;
+  dropPanelRequest();
   openedCard = card;
   const shown = panel ?? featurePanels.find(node => node.dataset.panel === previous?.dataset.feature);
   moveCard(card ?? previous, card ? "open" : "back", () => shown, change => {
@@ -2567,12 +2591,13 @@ function setBusy(pending, message = "서버에 질문을 보내는 중…") {
 }
 
 // 사진 요청과 글자 요청이 이어지는 동안 잠금을 한 번만 걸고 한 번만 푼다.
-async function whileBusy(message, work) {
+// request를 주면, 도중에 그 요청을 버리면서 잠금을 이미 풀었을 때(request.released) 여기서 다시 풀지 않는다.
+async function whileBusy(message, work, request = null) {
   setBusy(true, message);
   try {
     await work();
   } finally {
-    setBusy(false);
+    if (!request?.released) setBusy(false);
     scrollToLatest();
   }
 }
@@ -3142,19 +3167,24 @@ function screenHead(card, name, back) {
   head.append(button, title);
   return { head, title };
 }
+// 졸업·비교과 화면의 요청을 끊는다. 아직 불러오는 중이었으면(data-fill="wait") 그 요청이 건 잠금도 여기서 푼다.
+// 끊긴 요청이 풀어 줄 때까지 두면, 닫은 뒤 돌아온 카드가 잠긴 채 흐리게 보이고 초점도 받지 못한다.
+// 풀었다고 적어 두어(released), 뒤늦게 끝난 그 요청이 새로 시작한 요청의 잠금을 풀지 않게 한다.
+// 요청을 끊을 수 없는 브라우저(AbortController 없음)에서는 전처럼 그 요청이 끝날 때 풀린다.
+function dropGraduationRequest(shown, turn) {
+  if (!shown || !turn || shown.turn !== turn) return;
+  shown.stop?.abort();
+  if (!shown.stop || shown.released || turn.dataset?.fill !== "wait") return;
+  shown.released = true;
+  setBusy(false);
+}
 // 졸업·비교과 화면을 닫고 카드 목록으로 돌아간다. 결과를 받는 중이면 요청을 끊는다. 초점은 화면을 연 카드로 돌려준다.
 function closeGraduation() {
   const shown = graduationShown, turn = graduationTurn;
   if (!turn) return;
   graduationTurn = null;
   graduationShown = null;
-  shown?.stop?.abort();
-  // 아직 불러오는 중에 닫았으면 요청을 끊은 것이므로 잠금도 여기서 푼다. 끊긴 요청이 풀어 줄 때까지 두면 카드가 잠긴 채로
-  // 돌아와 흐리게 보이고 초점도 받지 못한다. 풀었다고 적어 두어, 뒤늦게 끝난 그 요청이 새 요청의 잠금을 풀지 않게 한다.
-  if (shown?.stop && turn.dataset?.fill === "wait") {
-    shown.released = true;
-    setBusy(false);
-  }
+  dropGraduationRequest(shown, turn);
   moveCard(shown?.card, "back", () => turn, () => {
     turn.remove();
     if (!transcript.children.length) transcript.append(empty);
@@ -5921,11 +5951,14 @@ async function loadFeaturePanel(panel, change) {
   }
   content.replaceChildren(element("p", "hint", t("안내를 찾는 중이에요…")));
   panel.dataset.fill = "wait";
+  // 다 받기 전에 이 패널을 닫거나 다른 패널로 옮기면 요청을 끊고 잠금을 푼다(dropPanelRequest).
+  const stop = typeof AbortController === "function" ? new AbortController() : null;
+  const request = panelRequest = { stop, released: false };
   await whileBusy("안내를 찾는 중…", async () => {
     const calendar = panel.dataset.panel === "calendar";
     const path = calendar ? `/api/v1/academic-calendar/${calendarScope.year}/${calendarScope.semester}` : "/api/v1/campus-guide";
     let shownLang = uiLang;
-    const response = await requestJson(withLang(path, shownLang), { method: "GET", signal: AbortSignal.timeout(30_000) }, "서버가 안내를 불러오지 못했어요.");
+    const response = await requestJson(withLang(path, shownLang), { method: "GET", signal: chatSignal(stop?.signal ?? null, 30_000) }, "서버가 안내를 불러오지 못했어요.");
     if (!current()) return;
     await moveRest(panelTransition);
     if (!current()) return;
@@ -5956,7 +5989,7 @@ async function loadFeaturePanel(panel, change) {
       fill(failureBox("서버 안내의 형식이 맞지 않아요.", retry));
       showAssistant("error");
     }
-  });
+  }, request).finally(() => { if (panelRequest === request) panelRequest = null; });
 }
 
 // 그래픽 준비가 실패해도 다른 화면 기능은 계속 초기화한다.
