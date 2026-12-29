@@ -2256,7 +2256,63 @@ test("대화를 지워도 테크모의 오류 모습과 답변 표시는 그대�
   }
 });
 
-// 상태 줄의 진행 문구(사진 요청). 보고 있는 대화의 것만 보인다.
+test("답을 기다리는 동안 불러오던 학사 일정·캠퍼스 안내를 닫아도, 테크모는 찾는 중으로 남는다", async () => {
+  // 불러오던 화면을 닫으면 잠금이 그 자리에서 풀린다. 그때 테크모를 평소로 돌리면, 답을 기다리는 중인데도 「궁금한 점을 물어보세요」가 됐다
+  // (2026-12-30에 실제 사이트에서 확인. 닫는 즉시 잠금을 풀게 한 2026-12-29의 고침 뒤에 생긴 일이다).
+  for (const index of panelCards) {
+    const page = loadPage({ abort: true });
+    submitQuestion(page);
+    const asked = page.evaluate("activeConversation");
+    assert.equal(asked.pending, true);
+    page.get("#chat-back").click();
+    assert.equal(page.body.attributes.get("data-view"), "home");
+    assert.equal(petState(page), "searching");
+    // 첫 화면에서 카드를 누르고, 내용이 오기 전에 닫는다.
+    page.cards[index].click();
+    const panel = page.requests.length - 1;
+    assert.equal(page.evaluate("busy"), true);
+    page.close(index);
+    assert.equal(page.requests[panel][1].signal.aborted, true);
+    assert.equal(page.evaluate("busy"), false);
+    assert.deepEqual(locked(page), unlocked);
+    // 답은 아직 기다리는 중이다. 테크모도 그대로 찾는 중이고 대기 점도 남아 있다.
+    assert.equal(asked.pending, true);
+    assert.equal(petState(page), "searching");
+    assert.equal(pendingDots(page), true);
+    // 그 답이 실패로 끝나면(스트림도, 이어서 다시 묻는 요청도 실패) 테크모는 찾는 중에 머물지 않는다.
+    page.responses[0].resolve({ ok: false });
+    await turns();
+    assert.equal(page.requests.at(-1)[0], "/api/v1/chat");
+    page.responses[page.requests.length - 1].resolve({ ok: false });
+    await turns();
+    assert.equal(asked.pending, false);
+    assert.notEqual(petState(page), "searching");
+    assert.equal(pendingDots(page), false);
+  }
+  // 사진을 읽는 중인 대화가 있을 때도 같다.
+  for (const index of panelCards) {
+    const page = loadPage({ abort: true });
+    const { asked } = await askWithPhoto(page);
+    page.get("#chat-back").click();
+    page.cards[index].click();
+    assert.equal(page.evaluate("busy"), true);
+    page.close(index);
+    assert.equal(page.evaluate("busy"), false);
+    assert.equal(asked.pending, true);
+    assert.equal(petState(page), "searching");
+    assert.equal(pendingDots(page), true);
+  }
+  // 기다리는 대화가 없으면 전과 같이 평소로 돌아온다.
+  for (const index of panelCards) {
+    const page = loadPage({ abort: true });
+    page.cards[index].click();
+    page.close(index);
+    assert.deepEqual(busyState(page), [false, "idle", ""]);
+    assert.equal(pendingDots(page), false);
+  }
+});
+
+// 상태 줄의 진행 문구(사진 요청). 채팅 화면에서 보고 있는 대화의 것만 보인다.
 const statusText = page => page.get("#status").textContent;
 const READING = "사진에서 글자를 읽는 중…";
 const ASKING = "읽은 글자로 답을 찾는 중…";
@@ -2316,6 +2372,56 @@ test("사진을 읽는 동안 다른 대화를 열면 상태 줄이 비고, 돌�
   assert.equal(statusText(page), "");
 });
 
+test("사진을 읽는 동안 첫 화면으로 가면 상태 줄이 비고, 그 대화로 돌아오면 지금 단계의 문구가 다시 보인다", async () => {
+  // 첫 화면에는 대화가 보이지 않는다. 「뒤로」, 머리글의 홈 버튼, 브라우저의 뒤로 가기는 모두 보던 대화를 그대로 둔 채 첫 화면으로 간다.
+  // 전에는 그때 첫 화면의 지도 아래에 「사진에서 글자를 읽는 중…」이 남았다(2026-12-30에 실제 사이트에서 확인).
+  const ways = {
+    "뒤로": page => page.get("#chat-back").click(),
+    "머리글의 홈 버튼": page => page.get("#home-button").click(),
+    "브라우저의 뒤로 가기": page => page.evaluate("setChatView(false, false)"),
+  };
+  const reopen = page => page.evaluate("openConversation(conversations.find(record => record.photo))");
+  for (const [how, leave] of Object.entries(ways)) {
+    const page = loadPage({ abort: true });
+    const { asked, reading } = await askWithPhoto(page);
+    assert.equal(statusText(page), READING, how);
+    leave(page);
+    assert.equal(page.body.attributes.get("data-view"), "home", how);
+    assert.equal(page.evaluate("activeConversation"), asked, how);
+    assert.equal(asked.pending, true, how);
+    assert.equal(statusText(page), "", how);
+    // 요청은 아직 돌고 있으므로 테크모는 그대로 찾는 중이다.
+    assert.equal(petState(page), "searching", how);
+    // 그 대화로 돌아오면 다시 보인다. 상태 줄에는 한 번만 쓴다(화면 읽기 도구가 같은 안내를 두 번 읽지 않게).
+    const status = page.get("#status");
+    let text = status.textContent, written = 0;
+    Object.defineProperty(status, "textContent", { configurable: true, get: () => text, set: value => { written++; text = value; } });
+    reopen(page);
+    assert.equal(page.body.attributes.get("data-view"), "chat", how);
+    assert.equal(statusText(page), READING, how);
+    assert.equal(written, 1, how);
+    // 첫 화면에 있는 동안 글자를 다 읽으면, 다음 단계의 문구도 첫 화면에는 나타나지 않는다.
+    leave(page);
+    assert.equal(statusText(page), "", how);
+    page.finish({ recognized_text: "가상 판독문", reasons: [] }, reading);
+    await turns(6);
+    assert.equal(page.requests.at(-1)[0], "/api/v1/photo-question", how);
+    assert.equal(asked.pending, true, how);
+    assert.equal(statusText(page), "", how);
+    reopen(page);
+    assert.equal(statusText(page), ASKING, how);
+    // 첫 화면에 있는 동안 요청이 끝나면 빈 채로 남고, 끝난 대화로 돌아가도 문구는 없다.
+    leave(page);
+    assert.equal(statusText(page), "", how);
+    page.responses[page.requests.length - 1].resolve({ ok: false, status: 500 });
+    await turns(6);
+    assert.equal(asked.pending, false, how);
+    assert.equal(statusText(page), "", how);
+    reopen(page);
+    assert.equal(statusText(page), "", how);
+  }
+});
+
 test("사진의 글자를 다 읽었을 때 다른 화면을 보고 있으면, 다음 단계의 진행 문구가 그 화면에 끼어들지 않는다", async () => {
   const page = loadPage({ abort: true });
   const { asked, reading } = await askWithPhoto(page);
@@ -2354,17 +2460,21 @@ test("사진을 읽는 동안 로그아웃하면, 다음에 들어온 사람에�
 test("첫 화면에서 새 질문을 보내면, 앞서 보던 대화의 진행 문구가 새 대화에 남지 않는다", async () => {
   const page = loadPage({ abort: true });
   const { asked } = await askWithPhoto(page);
-  // 첫 화면으로 돌아와도 보던 대화는 그대로라, 그 대화의 진행 문구가 보인다.
+  // 첫 화면으로 돌아와도 보던 대화는 그대로다. 다만 첫 화면에서는 그 대화의 진행 문구를 보이지 않는다.
   page.get("#chat-back").click();
   assert.equal(page.evaluate("activeConversation"), asked);
-  assert.equal(statusText(page), READING);
+  assert.equal(statusText(page), "");
   // 첫 화면에서 보낸 질문은 새 대화가 된다.
   submitQuestion(page, "가상 새 질문");
   const fresh = page.evaluate("activeConversation");
   assert.notEqual(fresh, asked);
   assert.equal(fresh.pending, true);
   assert.equal(asked.pending, true);
+  assert.equal(page.body.attributes.get("data-view"), "chat");
   assert.equal(statusText(page), "");
+  // 사진 대화의 문구는 그 대화에 적혀 있다. 그 대화를 열면 다시 보인다.
+  page.evaluate("openConversation(conversations.find(record => record.photo))");
+  assert.equal(statusText(page), READING);
 });
 
 test("보고 있지 않은 다른 대화의 요청이 끝나도, 보던 대화의 진행 문구를 다시 쓰지 않는다", async () => {
@@ -2398,14 +2508,21 @@ test("잠금이 풀리면, 보고 있는 대화의 진행 문구가 상태 줄�
   const { asked, reading } = await askWithPhoto(page);
   page.get("#chat-back").click();
   assert.equal(page.evaluate("activeConversation"), asked);
-  assert.equal(statusText(page), READING);
+  // 첫 화면에서는 진행 문구를 보이지 않는다.
+  assert.equal(statusText(page), "");
   // 학사 일정을 열면 잠금이 걸린다. 그동안에는 잠금을 건 요청의 문구가 보인다.
   page.cards[CALENDAR].click();
+  const panel = page.requests.length - 1;
   assert.equal(page.evaluate("busy"), true);
   const locked = statusText(page);
   assert.equal(["", READING, ASKING].includes(locked), false, locked);
-  // 일정이 다 오면 잠금이 풀린다. 사진은 아직 읽는 중이므로 그 문구가 다시 보인다. 전에는 빈 채로 남았다.
-  page.finish({ events: [] });
+  // 잠금이 걸린 채 사진 대화로 돌아간다. 잠금을 건 요청의 문구가 그대로다.
+  page.evaluate("openConversation(conversations.find(record => record.photo))");
+  assert.equal(page.body.attributes.get("data-view"), "chat");
+  assert.equal(page.evaluate("busy"), true);
+  assert.equal(statusText(page), locked);
+  // 일정이 다 오면 잠금이 풀린다. 사진은 아직 읽는 중이고 그 대화를 보고 있으므로 그 문구가 다시 보인다. 전에는 빈 채로 남았다.
+  page.finish({ events: [] }, panel);
   await turns(6);
   assert.equal(page.evaluate("busy"), false);
   assert.equal(asked.pending, true);
@@ -2416,6 +2533,8 @@ test("잠금이 풀리면, 보고 있는 대화의 진행 문구가 상태 줄�
   assert.equal(asked.pending, false);
   assert.equal(statusText(page), "");
   // 기다리는 대화가 없을 때 잠금이 풀리면 상태 줄은 빈다.
+  page.get("#chat-back").click();
+  assert.equal(page.body.attributes.get("data-view"), "home");
   page.close(CALENDAR);
   page.cards[CAMPUS].click();
   assert.equal(page.evaluate("busy"), true);
@@ -2426,27 +2545,38 @@ test("잠금이 풀리면, 보고 있는 대화의 진행 문구가 상태 줄�
 });
 
 test("잠금이 걸려 있는 동안에는, 사진 요청의 단계가 바뀌거나 끝나도 상태 줄에 잠금을 건 요청의 문구가 그대로다", async () => {
-  for (const ending of ["다음 단계", "끝"]) {
+  // 잠금이 걸린 채 사진 대화로 돌아가 있을 때(채팅 화면)와, 첫 화면에 머물 때를 모두 본다.
+  for (const where of ["채팅 화면", "첫 화면"]) for (const ending of ["다음 단계", "끝"]) {
+    const label = where + " / " + ending;
     const page = loadPage({ abort: true });
     const { asked, reading } = await askWithPhoto(page);
     page.get("#chat-back").click();
     page.cards[CAMPUS].click();
     const panel = page.requests.length - 1;
-    assert.equal(page.evaluate("busy"), true, ending);
+    assert.equal(page.evaluate("busy"), true, label);
     const locked = statusText(page);
     assert.equal(["", READING, ASKING].includes(locked), false, locked);
+    if (where === "채팅 화면") page.evaluate("openConversation(conversations.find(record => record.photo))");
+    assert.equal(page.body.attributes.get("data-view"), where === "채팅 화면" ? "chat" : "home", label);
+    assert.equal(statusText(page), locked, label);
     // 전에는 글자를 다 읽으면 잠금 문구 위에 「읽은 글자로 답을 찾는 중…」을 썼고, 사진 요청이 끝나면 잠금 문구를 지웠다.
     if (ending === "끝") page.responses[reading].resolve({ ok: false, status: 500 });
     else page.finish({ recognized_text: "가상 판독문", reasons: [] }, reading);
     await turns(6);
-    assert.equal(asked.pending, ending !== "끝", ending);
-    assert.equal(page.evaluate("busy"), true, ending);
-    assert.equal(statusText(page), locked, ending);
-    // 잠금이 풀리면 보고 있는 대화의 지금 단계 문구로 맞춘다. 끝난 대화면 비운다.
+    assert.equal(asked.pending, ending !== "끝", label);
+    assert.equal(page.evaluate("busy"), true, label);
+    assert.equal(statusText(page), locked, label);
+    // 잠금이 풀리면 보고 있는 대화의 지금 단계 문구로 맞춘다. 끝난 대화면 비운다. 첫 화면에서는 어느 쪽이든 비운다.
     page.finish({ places: [] }, panel);
     await turns(6);
-    assert.equal(page.evaluate("busy"), false, ending);
-    assert.equal(statusText(page), ending === "끝" ? "" : ASKING, ending);
+    assert.equal(page.evaluate("busy"), false, label);
+    const stage = ending === "끝" ? "" : ASKING;
+    assert.equal(statusText(page), where === "채팅 화면" ? stage : "", label);
+    // 첫 화면에 있었으면, 그 대화로 돌아갈 때 지금 단계의 문구가 보인다.
+    if (where === "첫 화면") {
+      page.evaluate("openConversation(conversations.find(record => record.photo))");
+      assert.equal(statusText(page), stage, label);
+    }
   }
 });
 
@@ -2457,7 +2587,7 @@ test("잠금이 걸려 있는 동안 새 대화를 시작해도, 상태 줄에 �
     const { asked, reading } = await askWithPhoto(page);
     page.get("#chat-back").click();
     assert.equal(page.evaluate("activeConversation"), asked, how);
-    assert.equal(statusText(page), READING, how);
+    assert.equal(statusText(page), "", how);
     page.cards[CALENDAR].click();
     const panel = page.requests.length - 1;
     assert.equal(page.evaluate("busy"), true, how);
