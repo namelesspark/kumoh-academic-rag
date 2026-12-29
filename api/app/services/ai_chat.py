@@ -781,14 +781,13 @@ def _season_note(result: Mapping, message: str) -> str:
             f"그보다 많은 학점이 모자라는 학생은 계절수업을 듣고도 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다.{whose_rule}\n\n"
         )
     counted = _place(result["citations"], _SEASON_CREDITS_RULE)
-    notes = []
-    if on_leave:
-        notes.append(f"계절수업으로 졸업요건을 채우고도 한 학기를 더 이수해야 하는 학생은 휴학 중에 들은 학생뿐이다({on_leave}).")
-    if on_leave or counted:
-        notes.append(f"재학 중에 들은 학생은 계절수업의 학점으로 졸업요건을 채우면 졸업할 수 있다{f'({counted})' if counted else ''}.")
+    if not on_leave and not counted:
+        return ""  # 학점이 어떻게 되는지 적은 조가 없으면 등록금 이야기만 남는다. 그것만 보내니 답이 나아지지 않았다(2026-12-30 실제 모델).
+    notes = [f"계절수업으로 졸업요건을 채우고도 한 학기를 더 이수해야 하는 학생은 휴학 중에 들은 학생뿐이다({on_leave})."] if on_leave else []
+    notes.append(f"재학 중에 들은 학생은 계절수업의 학점으로 졸업요건을 채우면 졸업할 수 있다{f'({counted})' if counted else ''}.")
     if REGISTERING.search(asked) or any(_TUITION_TITLE in citation["article_path"] for citation in result["citations"]):
         notes.append(_NOT_REGISTERING_NOTE)
-    return f"{' '.join(notes)}\n\n" if notes else ""
+    return f"{' '.join(notes)}\n\n"
 
 
 # 전공이 몇 학점인지 물은 질문에 붙이는 낱말 풀이. 그 조는 「별표 2에 따라 지정된 최소 학점」이라고만 적고, 함께 가는 졸업학점의 조에는 숫자가 있다.

@@ -367,8 +367,10 @@ def stays_short(text: str) -> bool:
 
 # 몇 학점이 모자란다고 말한 곳. 이미 들은 학점(「15학점만 들었는데」)은 아니고, 50학점부터는 졸업학점이나 모두 합친 학점을 말한 것으로 본다.
 _NUMBER = r"(?<![\d.])([1-4]?\d)"
+_STILL_NEEDED = rf"(?:모자|모잘|부족|남[았은는아음]|비[어었네는]|빠[져졌진지]|미달|[빵펑]꾸|펑크|구멍|[못덜]{_GAP}(?:채|들었|들은|땄|딴)|더{_GAP}(?:들|따|채|필요|이수|있어야))"
 _CREDITS_LEFT = re.compile(
-    rf"{_NUMBER}{_GAP}학점(?:(?!들었|들은|듣|땄|이수|채웠|채우)[^.?!\n\d]){{0,8}}(?:모자|모잘|부족|남[았은는아음]|비[어었네는]|미달|[빵펑]꾸|펑크|구멍|[못덜]{_GAP}(?:채|들었|들은|땄|딴)|더{_GAP}(?:들|따|채|필요|이수|있어야))"
+    rf"{_NUMBER}{_GAP}학점(?:(?!들었|들은|듣|땄|이수|채웠|채우)[^.?!\n\d]){{0,8}}{_STILL_NEEDED}"
+    rf"|학점{_GAP}[이은]?{_GAP}{_NUMBER}{_GAP}개?{_GAP}(?:정도|쯤|[가나는])?{_GAP}{_STILL_NEEDED}"
     rf"|(?:모자란|모자라는|부족한|남은|비는|빠진|못{_GAP}채운|나머지|졸업까지)(?:(?!학기|시간|기간)[^.?!\n\d]){{0,8}}{_NUMBER}{_GAP}학점|(?:모자란|부족한|남은){_GAP}학점{_GAP}[은이]?{_GAP}{_NUMBER}(?!\d)|(?<!\d)-{_NUMBER}{_GAP}학점"
     rf"|\b{_NUMBER}\s{{1,2}}(?:\w{{1,10}}\s{{1,2}}){{0,2}}credits?\b[^.?!\n\d]{{0,16}}\b(?:short|left|missing|remain|away|behind|to\s{{1,2}}go)"
     rf"|\b{_NUMBER}\s{{1,2}}(?:short\b|(?:more|remaining|missing|extra|additional)\s{{1,2}}(?:\w{{1,10}}\s{{1,2}})?credits?\b)"
@@ -376,6 +378,15 @@ _CREDITS_LEFT = re.compile(
     rf"|(?:[差缺欠剩]|还(?:需|得|要))[^。？?\n\d]{{0,4}}{_NUMBER}\s?个?学分|{_NUMBER}\s?个?学分[^。？?\n\d]{{0,3}}(?:没[修拿补上]|未[修拿完]|不够)"
     rf"|{_NUMBER}\s{{1,2}}(?:और\s{{1,2}})?क्रेडिट[^।?\n\d]{{0,12}}?(?:कम|बाकी|बाक़ी|बच|शेष|चाहिए|छूट)|(?:बचे|बाकी|बाक़ी|शेष)\s{{1,2}}{_NUMBER}\s{{1,2}}क्रेडिट",
     re.IGNORECASE,
+)
+# 말로 적은 학점 수(「스무 학점」, 「학점 십육개」). 숫자로 바꿔 놓고 읽는다.
+_TENS = {"열": 10, "십": 10, "스무": 20, "스물": 20, "이십": 20, "서른": 30, "삼십": 30, "마흔": 40, "사십": 40}
+_ONES = {
+    "한": 1, "일": 1, "두": 2, "이": 2, "세": 3, "삼": 3, "네": 4, "사": 4, "다섯": 5, "오": 5,
+    "여섯": 6, "육": 6, "일곱": 7, "칠": 7, "여덟": 8, "팔": 8, "아홉": 9, "구": 9,
+}
+_SPELLED_CREDITS = re.compile(
+    rf"(?<![가-힣])(?:({'|'.join(_TENS)})(?:{_GAP}({'|'.join(_ONES)}))?|({'|'.join(_ONES)}))(?={_GAP}(?:학점|개))"
 )
 # 졸업학점과 지금까지 들은 학점. 「130학점 중에 121학점밖에 안 돼요」는 둘의 차이만큼 모자란다는 말이다.
 _ALL_CREDITS = re.compile(r"(?<![\d,])1(?:0[1-9]|[1-6]\d)(?!,?\d)")
@@ -398,6 +409,7 @@ def lacks_more_than(text: str, most: int) -> bool:
 
     if _TWO_SEASONS.search(text):
         return False
+    text = _SPELLED_CREDITS.sub(lambda found: str(_TENS.get(found[1], 0) + _ONES.get(found[2] or found[3], 0)), text)
     said = [(int(next(filter(None, found.groups()))), found.end()) for found in _CREDITS_LEFT.finditer(text)]
     if len(whole := [(int(found[0]), found.end()) for found in _ALL_CREDITS.finditer(text)]) == 2:
         said.append((abs(whole[0][0] - whole[1][0]), whole[1][1]))

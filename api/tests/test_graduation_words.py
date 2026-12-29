@@ -8,7 +8,7 @@ from unicodedata import normalize
 from api.regulation_app import build_regulations_retrieval
 
 from app.services.chat_relevance import keep_topic, search_query
-from app.services.graduation_words import asks_to_finish, has_semesters_left, lacks_more_than, list_article_test, stays_short
+from app.services.graduation_words import asks_another_season_matter, asks_to_finish, has_semesters_left, lacks_more_than, list_article_test, stays_short
 
 
 WHOLE = (
@@ -611,6 +611,26 @@ class FinishingTests(unittest.TestCase):
                     self.assertLess(perf_counter() - started, 2)
 
 
+class AnotherSeasonMatterTests(unittest.TestCase):
+    """계절수업의 돈, 때, 과목을 물은 질문을 고르는지 확인한다."""
+
+    def test_the_money_the_time_and_the_courses_are_another_matter(self):
+        for question in (
+            "졸업반인데 계절학기 취소하면 얼마나 환불돼?", "막학기인데 계절에 무슨 과목 열려?", "3학점 모자란데 계절학기는 언제 시작해?", "졸업 전 계절은 몇 학점까지 들어?",
+            "fictional: how much is the summer class?", "虚构：暑假的课什么时候开始？", "काल्पनिक: समर क्लास कब शुरू होगी?",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(asks_another_season_matter(question))
+
+    def test_graduating_or_registering_again_is_not(self):
+        for question in (
+            "계절학기로 3학점 채우면 졸업돼?", "여름에 채우면 9학기 등록은 언제 해요?", "계절로 다 채우면 등록금은 얼마 내요?",
+            "fictional: can I graduate after the summer class?", "fictional: when do I register again?", "虚构：什么时候再注册？", "काल्पनिक: रजिस्ट्रेशन कब होगा?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(asks_another_season_matter(question))
+
+
 class StaysShortTests(unittest.TestCase):
     """계절수업을 듣고도 졸업할 학점이 모자란다고 말한 질문을 알아본다. 이 학생은 졸업하지 못하고 다음 학기에 등록해야 한다."""
 
@@ -680,6 +700,9 @@ class LacksMoreThanTests(unittest.TestCase):
             "short 12 credits", "short by 12 credits", "short by about 12 credits", "missing 12 credits", "I lack 12 credits", "lacking 12 credits", "the remaining 12 credits", "I still need 12 credits", "I need another 12 credits", "missing about 12 major credits",
             "差12个学分", "缺12学分", "欠12学分", "剩12学分", "还需12学分", "还得12学分", "还要12学分", "12个学分没修", "12学分没拿", "12学分没补", "12学分没上", "12学分未修", "12学分未拿", "12学分未完成", "12学分不够",
             "12 क्रेडिट कम हैं", "12 क्रेडिट बाकी हैं", "12 क्रेडिट बाक़ी हैं", "12 क्रेडिट बचे हैं", "12 क्रेडिट शेष हैं", "12 और क्रेडिट चाहिए", "12 क्रेडिट छूट गए", "बचे 12 क्रेडिट", "बाकी 12 क्रेडिट", "बाक़ी 12 क्रेडिट", "शेष 12 क्रेडिट",
+            "12학점이 빠져요", "12학점 빠졌어", "12학점 빠진 상태", "12학점이 빠지는데",
+            # 학점이 앞에 있다.
+            "학점 12개 모자라요", "학점 12개가 모자라", "학점이 12 부족해", "학점은 12개 남았는데", "학점 12개 정도 비어요", "학점 12쯤 남음", "학점 12개나 못 채웠어", "학점 12개는 더 들어야 돼",
             # 졸업학점과 지금까지 들은 학점을 말하면 그 차이만큼 모자란 것이다.
             "130학점 중에 118학점밖에 안 돼요", "지금 118학점이고 130학점이 졸업이야", "101학점에서 169학점까지", "I have 118 out of 130 credits", "已修118学分，毕业要130学分", "130 में से 118 क्रेडिट",
             # 따로 말한 학점이 모자란 학점보다 앞에 있다.
@@ -693,7 +716,11 @@ class LacksMoreThanTests(unittest.TestCase):
             "9학점 모자라요", "3학점 부족해요", "남은 게 9학점이야", "I'm 9 credits short", "missing 9 credits", "差9个学分", "9 क्रेडिट कम हैं", "130학점 중에 121학점 들었어요", "I have 124 out of 130 credits",
             # 이미 들은 학점이다.
             "15학점 들었는데 부족해?", "15학점 듣는데 모자라?", "15학점 들은 걸로 모자라?", "18학점 듣고도 2학점이 비네", "15학점 땄는데 모자라요", "15학점 이수했는데 부족해", "15학점 채웠는데 모자라?", "15학점 채우고도 부족해?",
+            "열두 학점 들었는데 부족해?", "학점 12개 들었는데 부족해?",
+            # 말로 적은 숫자도 두 번에 나눠 듣는지 본다.
+            "열두 학점 모자란데 여덟 학점은 듣고",
             # 졸업학점과 평점, 다른 숫자다.
+            "학점 3.12 모자라?", "학점 12.5 부족해", "사이십 학점 모자라", "이 학점 모자라면 어떡해?",
             "130학점 모자라면 졸업 못 해?", "60학점 남았어", "평균 3.12학점인데 부족한 걸 채우면", "졸업까지 12학기야?", "졸업까지 한 학기 12학점씩 들을래", "남은 시간 12학점", "남은 기간이 12학점", "남은 학점 125", "2099-12학점", "학점은 130, 118, 125", "번호는 1118, 2130", "번호는 1182, 1301", "1,130원과 1,118원", "130,000원과 118,000원", "졸업 130학점",
             # 두 번에 나눠 듣는다.
             "12학점 모자란데 여름이랑 겨울 다 들으면", "12학점 모자란데 겨울 듣고 여름도 들으면", "12학점 모자란데 하계 동계 다 들으면", "12학점 모자란데 동계 하계 다 들으면", "12학점 모자란데 썸머 윈터 다 들으면", "12학점 모자란데 윈터 썸머 다 들으면",
@@ -710,6 +737,16 @@ class LacksMoreThanTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertFalse(lacks_more_than(question, 9))
 
+    def test_credits_written_in_words_are_read(self):
+        ones = (("", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"), ("", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"))
+        tens = (("", "십", "이십", "삼십", "사십"), ("", "열", "스물", "서른", "마흔"))
+        words = [(ten + one, 10 * i + j) for names, digits in zip(tens, ones) for i, ten in enumerate(names) for j, one in enumerate(digits) if ten + one]
+        for word, credits in (*words, ("스무", 20), ("열 두", 12), ("이십 일", 21)):
+            for question in (f"{word} 학점 모자라요", f"졸업까지 {word}학점 남음", f"학점 {word}개 부족한데"):
+                with self.subTest(question=question):
+                    self.assertTrue(lacks_more_than(question, credits - 1))
+                    self.assertFalse(lacks_more_than(question, credits))
+
     def test_what_is_said_before_the_credits_does_not_hide_them(self):
         for question in ("이번 학기에 다 듣고도 12학점 모자라요", "8학점은 듣고 이제 12학점 남았어", "This semester is over and I'm 12 credits short", "这学期结束了，还差12学分", "इस सेमेस्टर के बाद 12 क्रेडिट कम हैं", "12학점 모자란데 나머지 12학점은 어떡해", "差12学分，剩下的12学分怎么办", "12 क्रेडिट कम हैं, बाकी हैं", "12 क्रेडिट कम हैं, बाकी 12 का क्या?", "12 क्रेडिट कम हैं, बाकी रह गए"):
             with self.subTest(question=question):
@@ -722,7 +759,7 @@ class LacksMoreThanTests(unittest.TestCase):
 
     def test_a_long_run_of_small_words_is_read_at_once(self):
         for run in (
-            "12", "12학점", "12  학점  ", "12학점 가", "모자란 ", "모자란 학점  ", "못  채운  ", "12 credits ", "12  credit  credits  ", "12 a b ", "12  more  major  ", "short  by  ", "still  need  a  ", "差", "还  需", "12学分", "12  और  ", "12 क्रेडिट ", "बचे  12  ",
+            "12", "12학점", "학점  12  개  ", "열  두  ", "열 ", "이십", "12  학점  ", "12학점 가", "모자란 ", "모자란 학점  ", "못  채운  ", "12 credits ", "12  credit  credits  ", "12 a b ", "12  more  major  ", "short  by  ", "still  need  a  ", "差", "还  需", "12学分", "12  और  ", "12 क्रेडिट ", "बचे  12  ",
             "130 ", "여름 ", "겨울 여름 ", "계절 ", "summer ", "winter summer ", "暑", "寒暑", "समर ", "विंटर समर ", "12학점 모자란데 8  학점  ", "이번  학기  ",
         ):
             for tail in ("", "끝"):

@@ -458,13 +458,13 @@ class SeasonNoteTests(unittest.TestCase):
             ((self.COUNTED,), self.ASKED, "", enrolled),
             ((self.COUNTED, tuition), self.ASKED, "", f"{enrolled} {ai_chat._NOT_REGISTERING_NOTE}"),
             ((self.COUNTED,), "계절학기로 채우면 다음 학기 등록 안 해도 돼?", "", f"{enrolled} {ai_chat._NOT_REGISTERING_NOTE}"),
-            ((opened,), "계절학기로 채우면 다음 학기 등록 안 해도 돼?", "", ai_chat._NOT_REGISTERING_NOTE),
             # 등록을 함께 말했으면, 때를 물었어도 남은 학기를 물은 것이다.
             ((self.COUNTED,), "여름 계절로 채우면 9학기 등록은 언제 해?", "", f"{enrolled} {ai_chat._NOT_REGISTERING_NOTE}"),
             ((self.COUNTED,), "7학기째인데 계절로 채우면 졸업돼?", "", "등록한 학기 수가 모자라는 학생은 계절수업으로 졸업에 필요한 학점을 다 채워도 졸업할 수 없다."),
             ((opened, self.EARLIER), "조기졸업하고 싶은데 계절학기로 학점만 채우면 돼?", "", "계절수업으로 졸업에 필요한 학점을 다 채워도 등록한 학기 수와 평점평균까지 기준에 맞아야 조기졸업할 수 있다(제9조 제1항)."),
             ((opened,), "계절 들어도 학점 안 채워지면 어떡해?", "", ai_chat._STILL_SHORT_NOTE),
             ((self.COUNTED, most), "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", "", f"한 번의 계절수업에서 딸 수 있는 학점은 9학점까지다(제5조). {lacking}"),
+            ((self.COUNTED, most), "학점 열두 개 모자란데 여름 계절 들으면 졸업돼?", "", f"한 번의 계절수업에서 딸 수 있는 학점은 9학점까지다(제5조). {lacking}"),
             ((self.COUNTED,), "fictional: can I graduate with it?", "가상 계절수업", enrolled),
             ((self.COUNTED,), "虚构：能毕业吗？", "가상 계절수업", enrolled),
             ((self.COUNTED,), "काल्पनिक: स्नातक हो जाऊँगा?", "가상 계절수업", enrolled),
@@ -477,7 +477,10 @@ class SeasonNoteTests(unittest.TestCase):
             (with_season, (self.COUNTED,), "휴학 중인데 계절학기로 채우면 졸업돼?", ""),
             (with_season, (self.COUNTED,), "fictional: can I graduate with it?", "휴학 가상 계절수업"),
             (with_season, (self.COUNTED,), "졸업 전에 듣는 계절학기인데 취소하면 얼마나 환불돼?", ""),
-            (with_season, (opened,), self.ASKED, ""),  # 할 말이 없으면 빈 줄도 남기지 않는다.
+            (with_season, (opened,), self.ASKED, ""),
+            # 학점이 어떻게 되는지 적은 조가 없으면 등록금 이야기만 남는다.
+            (with_season, (opened,), "계절학기로 채우면 다음 학기 등록 안 해도 돼?", ""),
+            (with_season, (opened, tuition), self.ASKED, ""),
             (self.found, (self.COUNTED,), self.ASKED, ""),  # 계절수업의 조가 하나도 없으면 계절수업을 물은 것이 아니다.
             # 규정이 바뀌어 휴학생의 규칙이 다른 말이 되면, 재학생의 문장도 맞는지 알 수 없다.
             (with_season, ((path, snippet.replace("한 학기", "두 학기")), self.COUNTED), self.ASKED, ""),
