@@ -33,7 +33,9 @@ from dataclasses import dataclass
 
 from app.schemas.chat import Citation
 from app.services.applies_to import SOURCE_WORDS, ai_notes
-from app.services.chat_relevance import asks_from_when, asks_how_chosen, drops_a_course, everyday_words, keep_topic
+from app.services.chat_relevance import (
+    SHORT_NAME, asks_from_when, asks_how_chosen, counts_absences, drops_a_course, everyday_words, graduates_late, keep_topic, names_siblings,
+)
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
 from app.services.graduation_words import asks_the_longest_stay, credits_asked
@@ -701,6 +703,10 @@ _DROPPING_NOTE = (
     f"학생이 신청한 과목을 빼는 일을 규정은 「{_DROPPING_TITLE}」이라고 적는다. "
     "언제까지인지 물으면 날짜가 없어도 변경기간을 적은 조문으로 답한다."
 )
+# 학교가 지우는 일을 적은 조가 함께 갈 때 그 앞에 적는 풀이. 제목에 「취소」가 있어서, 「수강신청한 과목 취소할 수 있어?」라고 물으면 모델은
+# 학교가 지우는 경우(휴학, 폐강)를 학생이 취소할 수 있는 경우로 읽었다(2026-12-30 실제 모델).
+_REMOVED_TITLE = "수강신청 취소 및 삭제"
+_REMOVED_NOTE = f"「{_REMOVED_TITLE}」의 조문은 학생이 빼는 일이 아니라 학교가 지우는 일을 적었다."
 # 초과학기를 말한 질문에 붙이는 낱말 풀이. 규정에는 없는 말이라 모델이 「입학한 첫 학기」나 「계절학기」로 짐작했다. 그래서 초과학기에
 # 몇 학점을 들을 수 있는지 물으면 계절학기의 학점으로 답했다(2026-12-29 실제 모델).
 _EXTRA_SEMESTER = re.compile(r"초과\s*학기")
@@ -713,35 +719,79 @@ _EXTRA_AID_NOTE = f"「초과학기」는 수업연한을 넘겨 다니는 학�
 
 # 휴학을 더 할 수 있는지 물은 질문에 붙이는 풀이. 휴학연장의 조는 기간을 다 쓴 뒤의 예외(위원회의 심의)를 길게 적는다. 이 풀이가 없으면
 # 모델은 그 예외를 모든 학생의 조건으로 읽어, 한 해만 쉰 학생에게도 위원회의 심의를 받아야 더 쉴 수 있다고 답했다(2026-12-29 실제 모델).
-_MORE_LEAVE = re.compile(r"더(?!라|니)|또(?!는|한)|추가|연장|늘[리려릴]|다시\s*(?:휴학|쉬|쉴)")
-# 더 하려는 것이 휴학이 아닌 질문. 「휴학 신청 기간 연장돼?」, 「휴학 더 빨리 신청할 수 있어?」, 「휴학 중에 알바 더 할 수 있어?」
+_MORE_LEAVE = re.compile(r"더(?!라|니)|또(?!는|한)|추가|연장|늘[리려릴]|다시\s*(?:휴학|쉬|쉴)|연달아|연속|이어서|계속\s*(?:휴학(?!\s*기간)|쉬[고어면려]|쉴)|(?:휴학|쉬)\S{0,3}\s*계속|다음\s?학기에?도|넘기게|넘겨야|넘길\s?것")
+# 더 하려는 것이 휴학이 아닌 질문. 「휴학 신청 기간 연장돼?」, 「휴학 더 빨리 신청할 수 있어?」, 「휴학 중에 알바 더 할 수 있어?」, 「휴학하면 기숙사 연장돼?」
 _MORE_OF_ANOTHER = re.compile(
     r"신청\s*기[간한]|서류|추가\s*학기|(?:재학|수업)\s*연한|더\s*(?:빨리|일찍|늦게|먼저|많|자세|좋|나[은을]|편|쉽|알|내야|필요)"
+    r"|(?:기숙사|생활관|대출|도서관|비자|체류|보험|계약|계절\s?(?:학기|수업)?|졸업\S{0,3})\s*(?:더|또|연장|추가|계속)"
     r"|(?:알바|아르바이트|근로|수업|과목|강의|학점|공부|장학금|등록금)\S?\s*(?:좀\s*|조금\s*)?(?:더|또|추가)"
 )
-_ON_LEAVE = re.compile("휴학|쉬(?!운|워|웠)|쉴|쉰")
+_ON_LEAVE = re.compile("휴학|육휴|쉬(?!운|워|웠)|쉴|쉰")
 _LEAVE_USED_UP = "휴학기간이 만료된 이후"
+# 군대와 병, 장애로 쉬는 말. 이 휴학은 몇 학기까지가 아니라 필요한 기간만큼이다. 「편입대학」, 「수영장」, 「제대로」, 「노트북 사고 싶어서」는 아니다.
+_FOR_SERVICE = r"군대|군\s?(?:휴학|인(?!턴))|군\s?생활|복무|상근|(?<![편신])입대(?!학)|입영|(?<![가-힣])영장|병역|공익(?!\s?(?:광고|재단|법인|사업|단체|활동|캠페인))|전역|제대(?!로)|(?<![가-힣])(?:[일상]병|이병(?!\s?(?:때문|땜|치료)))(?=인|이[라고에야]|\s)|병장(?=인|이[라고에야]|\s)"
+_FOR_ILLNESS = (
+    r"질병|진단서|병원(?!\S{0,2}\s*(?:일|알바|아르바이트|근무|취업|실습|인턴|봉사))|입원|수술|치료|요양(?!\s?병원에서)|재활(?!용)|회복(?!무)|아파|아프|아픈|다쳐|다친|다쳤|부러[져졌진]|부상|골절"
+    r"|사고(?!\s*(?:싶|팔))|의사\s?선생|주치의|디스크|우울|공황|병[이을에]\s|병\s?(?:때문|땜)|암[이을에]\s|몸이|장애"
+)
+_LEAVE_AS_NEEDED = re.compile(f"{_FOR_SERVICE}|{_FOR_ILLNESS}")
+# 장애학생의 휴학에는 기간의 제한이 없다. 「공황장애」, 「수면장애」는 병이다.
+_DISABLED = re.compile(r"(?<!공황)(?<!불안)(?<!수면)(?<!섭식)(?<!우울)(?<!적응)(?<!강박)장애")
+# 군대에 다녀온 학생이나 군휴학을 뺀 나머지를 물은 말. 이때 묻는 것은 일반휴학이다.
+_SERVICE_DONE = re.compile(
+    r"(?:군대|군\s?휴학|(?:군|사회)\s?복무(?:요원)?|공익)\S{0,2}\s*(?:갔다|다녀|마치|마친|마쳤|끝나|끝난|끝났|빼고|말고|제외)\S*|(?:전역|제대)\s?(?:했|하고|한|후|뒤)\S*"
+    r"|질병\s?휴학\S{0,2}\s*(?:빼고|말고|제외)\S*"
+)
+# 아픈 사람이 학생이 아니라 가족인 말. 간병하려고 쉬는 휴학은 질병휴학이 아니라 일반휴학이다.
+_CARING = re.compile(
+    r"간병|병\s?간호|병수발|간호하|돌[보봐볼봤]"
+    r"|(?:엄마|아빠|어머니|아버지|어머님|아버님|부모님?|할머니|할아버지|가족|동생|(?<![가-힣])형(?:이|님)|누나|언니|오빠|남편|아내|와이프|배우자)\S{0,3}\s*(?:[가-힣]{1,6}\s+){0,2}"
+    r"(?:아프|아파|아픈|편찮|입원|수술|쓰러|다치|다쳐|다쳤|다친|암[이을에]|병[이을에]|투병|치매|치료|사고)"
+)
+# 군대에 간 사람이 학생이 아니라 가족이나 친구인 말. 「동생이 군대 가서 제가 가게를 봐야 해요」
+_KIN_IN_SERVICE = re.compile(r"(?:동생|(?<![가-힣])형|오빠|남친|친구|남편)\S{0,2}\s*(?:[가-힣]{1,6}\s+)?(?:군대|입대|군\s?복무|전역|제대)")
 # 그 예외는 학부의 일반휴학에만 있다. 대학원생이 물었거나 다른 휴학을 말한 질문에 붙이면, 그 휴학도 심의를 받으면 된다고 거꾸로 답한다.
 # 외국어 질문은 옮긴 검색어에 과정이 빠지기도 해서 질문의 글에서도 찾는다.
-_OTHER_LEAVE = re.compile(
-    r"대학원|석사|박사|석박|창업|입대|군대|군\s*휴학|병역|임신|출산|육아|키우|질병|진단서|입원|수술|아파|아프|아픈|치료|요양"
-    r"|master|doctor|ph\.?\s?d|硕士|博士|研究生|स्नातकोत्तर|मास्टर|पीएचडी",
-    re.IGNORECASE,
-)
+_FOR_CHILDREN = r"임신|출산|육아|육휴|키우|낳|아기|애기|자녀|(?<![가-힣])(?:애\s|아이[가를는]|딸|아들)"
+_GRADUATE_OR_BUSINESS = r"대학원|석사|박사|석박|창업|사업|스타트업|master|doctor|ph\.?\s?d|硕士|博士|研究生|स्नातकोत्तर|मास्टर|पीएचडी"
+_OTHER_LEAVE = re.compile(f"{_GRADUATE_OR_BUSINESS}|{_FOR_CHILDREN}", re.IGNORECASE)
 _MORE_LEAVE_NOTE = (
     "학부생이 일반휴학을 더 하는 경우는 둘이다. 휴학할 수 있는 기간이 남았으면 위원회의 심의 없이 그 안에서 휴학원을 다시 내면 된다. "
     "그 기간을 다 썼으면 위원회의 심의를 받는다. 두 경우를 나누어 답한다."
 )
 
 
+# 병이나 군복무 때문에 휴학을 더 해야 한다는 질문에 붙이는 풀이. 이런 휴학은 몇 학기까지가 아니라 필요한 기간만큼이다. 이 풀이가 없으면 모델은
+# 일반휴학에만 있는 예외를 질병휴학의 규칙으로 바꿔, 위원회의 심의를 받아 4학기까지 늘린다고 답했다(2026-12-30 실제 모델).
+# 질문이 말한 휴학만 적는다. 둘을 함께 적으면 군복무를 물은 학생에게 병 이야기를 섞었다.
+_NEEDED_TERM = "요양이 필요"
+_NEEDED_LEAVES = (
+    (re.compile(_FOR_ILLNESS), "병이나 부상으로 쉬면 질병휴학이고, 요양이 필요한 기간만큼 더 할 수 있다. 증빙자료를 붙여 휴학원을 다시 내고 총장의 허가를 받는다."),
+    (re.compile(_FOR_SERVICE), "군대나 공익으로 쉬면 군입대휴학이고, 의무를 마칠 때까지 할 수 있다. 전역이 늦어지면 늘어난 만큼 휴학원을 다시 낸다. 휴학원에는 증빙자료를 붙인다."),
+)
+# 아이를 낳거나 돌보려고 더 쉬는 일. 이런 휴학은 몇 학기까지로 정해져 있고 심의로 늘리는 길이 없다. 풀이가 없으면 모델은 「육아휴학 4학기 다 썼는데 더 할 수
+# 있어?」에 심의를 받으면 네 학기를 더 쉰다는 말부터 했다(2026-12-30 실제 모델). 학기 수는 함께 가는 조문에서 읽으므로 규정이 바뀌면 따라 바뀐다.
+# 아이마다 따로 세는지를 물었으면(둘째) 아래의 다른 풀이가 간다. 「육아휴학 끝나고 일반휴학 더 할 수 있어?」는 일반휴학을 물었다.
+_CHILD_LEAVE = re.compile(r"육아[^:\n]{0,40}:\s?(\d{1,2}학기)")
+_NOT_CHILD_LEAVE = re.compile(rf"{_GRADUATE_OR_BUSINESS}|일반\s?휴학", re.IGNORECASE)
+_CHILD_LEAVE_NOTE = (
+    "아이를 낳거나 돌보려고 쉬면 임신·출산·육아휴학이고, {0}까지 할 수 있다. {0}가 되지 않았으면 증빙자료를 붙여 휴학원을 다시 내고 총장의 허가를 받는다. "
+    "{0}를 다 썼으면 육아휴학은 더 할 수 없다."
+)
+# 위원회의 심의는 일반휴학에만 있다. 그것을 적은 항이 함께 가면 풀이를 어떻게 적어도 심의부터 받으라는 답이 남았다(2026-12-30 실제 모델). 그래서 이 풀이가
+# 붙는 질문에는 그 항을 AI에 보내지 않는다. 심의를 물었으면 보내고, 누가 받는지 한 문장을 더 적는다. 화면의 근거 카드는 그대로다.
+_LEAVE_BOARD = "휴학심의위원회"
+_ASKS_BOARD = re.compile("심의|위원회")
+_LEAVE_BOARD_NOTE = "위원회의 심의는 일반휴학의 기간을 다 쓴 학생만 받는다."
+
 # 휴학을 몇 번 할 수 있는지 물은 질문에 붙이는 풀이. 규정은 횟수가 아니라 한 번에 몇 학기, 모두 합쳐 몇 학기까지인지를 적는다. 이 풀이가 없으면
 # 모델은 그 조문을 받고도 횟수가 적혀 있지 않다고 보류했다(2026-12-29 실제 모델). 「휴학하고 재수강 몇 번까지 돼?」는 휴학의 횟수를 물은 것이 아니다.
-_COUNT = r"(?:몇\s?(?:번|회)|횟수|여러\s?번|(?:두|세|네|[2-9])\s?번)"
-_HOW_MANY_LEAVES = re.compile(
-    rf"(?:휴학|쉬|쉴)(?:(?!재수강|결석|시험|경고|학고|전과|계절)[^.?!\n]){{0,12}}?{_COUNT}(?!에?\s?나[눠누])|{_COUNT}(?:까지|이나|정도)?\s?(?:휴학|쉬|쉴)"
+_COUNT = r"(?:몇\s?(?:번|회)|횟수|여러\s?번|(?:두|세|네|다섯|여섯|[2-9])\s?번|한\s?번(?:만|밖에|뿐))"
+_HOW_MANY_LEAVES = re.compile(rf"(?:휴학|쉬|쉴)[^.?!\n]{{0,12}}?{_COUNT}(?!에?\s?나[눠누])|{_COUNT}(?:까지|이나|정도)?\s?(?:휴학|쉬|쉴)")
+# 몇 번인지가 휴학이 아닌 다른 일의 횟수이거나, 휴학을 몇 번 한 뒤의 다른 일을 물은 질문. 「휴학하면 재입학 몇 번까지 돼?」, 「휴학 두 번 하면 장학금 못 받아?」
+_COUNTS_ANOTHER = re.compile(
+    r"재수강|재입학|결석|시험|경고|학고|전과(?!목)|계절|졸업(?!\s*(?:할\s*때\s*|하기\s*)?(?:까지|전))|장학|등록금|(?<!\d)(?<!\d\s)학번|연한|불이익|신청서|서류|방법|언제|어디|복학\S?\s?(?:미루|신청|연기)|\d\s?년에\s?몇"
 )
-# 입대와 질병은 학기 수가 아니라 필요한 기간만큼 쉰다.
-_LEAVE_AS_NEEDED = re.compile(r"군\s?휴학|입대|병역|질병")
 _LEAVE_TOTAL = "통산"
 _HOW_MANY_LEAVES_NOTE = (
     "휴학은 몇 번이 아니라 한 번에 몇 학기, 모두 합쳐 몇 학기까지인지로 정해져 있다. 몇 번 할 수 있는지 물으면 그 학기 수로 답한다."
@@ -751,9 +801,9 @@ _HOW_MANY_LEAVES_NOTE = (
 def _asks_how_many_leaves(result: Mapping, message: str) -> bool:
     """휴학을 몇 번 할 수 있는지 물었고 통산 한도를 적은 조문이 함께 가는지. 「수업 몇 번 쉴 수 있어?」는 결석을 물은 것이다."""
 
-    question = result.get("translated") or with_spaces(message)
+    question = _SERVICE_DONE.sub(" ", result.get("translated") or with_spaces(message))
     return bool(
-        _about_leave(result, message) and _HOW_MANY_LEAVES.search(question)
+        _about_leave(result, message) and _HOW_MANY_LEAVES.search(question) and not _COUNTS_ANOTHER.search(question)
         and ("휴학" in question or not re.search("수업|강의|공결|결석|출석", question)) and not _LEAVE_AS_NEEDED.search(question)
         and any(_LEAVE_TOTAL in citation["snippet"] and "휴학" in citation["snippet"] for citation in result["citations"])
     )
@@ -770,6 +820,61 @@ def _gives_a_reason(message: str, search_words: str) -> bool:
     return _REASON.search(message) is not None
 
 
+def _leave_text(message: str, question: str) -> str:
+    """어느 휴학을 말했는지 볼 글. 이미 다녀온 군대나 가족이 간 군대는 지우고, 가족이 아프다는 질문이면 병을 가리키는 말도 지운다."""
+
+    text = _SERVICE_DONE.sub(" ", f"{message}\n{question}")
+    if _KIN_IN_SERVICE.search(text):
+        text = re.sub(_FOR_SERVICE, " ", text)
+    return re.sub(_FOR_ILLNESS, " ", text) if _CARING.search(text) else text
+
+
+def _names_another_leave(message: str, question: str) -> bool:
+    """일반휴학이 아닌 휴학이나 대학원 과정을 말했는지."""
+
+    text = _leave_text(message, question)
+    return _LEAVE_AS_NEEDED.search(text) is not None or _OTHER_LEAVE.search(text) is not None
+
+
+def _wants_more_leave(question: str) -> bool:
+    """휴학을 더, 또, 이어서 하려는 질문인지. 「휴학 신청 기간 연장돼?」처럼 다른 것을 더 하려는 질문은 아니다."""
+
+    return bool(_MORE_LEAVE.search(question) and _ON_LEAVE.search(question) and not _MORE_OF_ANOTHER.search(question))
+
+
+def _needed_leave_note(result: Mapping, message: str) -> str:
+    """학부생이 병이나 군복무, 아이 때문에 휴학을 더 해야 한다고 했고 그 기간을 적은 조문이 함께 가면, 그 휴학의 풀이를 돌려준다."""
+
+    question = result.get("translated") or message
+    text = _leave_text(message, question)
+    if re.search(_FOR_CHILDREN, question):
+        term = next((found[1] for citation in result["citations"] if (found := _CHILD_LEAVE.search(citation["snippet"]))), "")
+        if not term or not _wants_more_leave(question) or names_siblings(question) or _NOT_CHILD_LEAVE.search(f"{message}\n{question}"):
+            return ""
+        return " ".join((_CHILD_LEAVE_NOTE.format(term), *((_LEAVE_BOARD_NOTE,) if _ASKS_BOARD.search(question) else ())))
+    # 아직 군에 있는데 복학하라거나 휴학이 끝났다는 연락을 받은 학생도 얼마나 더 쉴 수 있는지를 물은 것이다. 서버가 찾을 때 더한 낱말로 알아본다.
+    told_to_return = any("휴학기간" in everyday_words(line) for line in question.splitlines())
+    if not (_wants_more_leave(question) or told_to_return) or _OTHER_LEAVE.search(text) or _DISABLED.search(text):
+        return ""
+    kinds = [meaning for words, meaning in _NEEDED_LEAVES if words.search(text)]
+    if not kinds or not any(_NEEDED_TERM in citation["snippet"] for citation in result["citations"]):
+        return ""
+    return " ".join((*kinds, _LEAVE_BOARD_NOTE) if _ASKS_BOARD.search(question) else kinds)
+
+
+def _without_the_board(citations: Sequence[Mapping]) -> list[Mapping]:
+    """위원회의 심의를 적은 항을 뺀다. 첫 항부터 심의를 적은 조는 통째로 뺀다. 휴학의 기간을 적은 항은 빼지 않는다."""
+
+    def about_the_board(paragraph: str) -> bool:
+        return _LEAVE_BOARD in paragraph and _NEEDED_TERM not in paragraph
+
+    cut = [(citation, re.split("(?=[②-⑮])", citation["snippet"])) for citation in citations]
+    return [
+        {**citation, "snippet": "".join(paragraph for paragraph in paragraphs if not about_the_board(paragraph))}
+        for citation, paragraphs in cut if not about_the_board(paragraphs[0])
+    ]
+
+
 def _asks_more_leave(result: Mapping, message: str) -> bool:
     """학부생이 일반휴학을 더 할 수 있는지 물었고, 기간을 다 쓴 뒤의 예외를 적은 조문이 함께 가는지.
 
@@ -780,8 +885,7 @@ def _asks_more_leave(result: Mapping, message: str) -> bool:
     words, citations = result.get("search_words", ""), result["citations"]
     question = result.get("translated") or message  # 검색어만 보면 「휴학 기간」으로 줄어, 더 쉬려는 것인지 알 수 없다.
     return bool(
-        _MORE_LEAVE.search(question) and _ON_LEAVE.search(question)
-        and not _MORE_OF_ANOTHER.search(question) and not _OTHER_LEAVE.search(f"{message}\n{question}")
+        _wants_more_leave(question) and not _names_another_leave(message, question)
         and any(_LEAVE_USED_UP in citation["snippet"] for citation in citations)
         and not (is_open_case(message, citations, words) and _gives_a_reason(message, words))
     )
@@ -897,6 +1001,15 @@ _NOT_ONE_SEASON = re.compile(
     r"|दोनों|कुल|मिलाकर|पूरे साल|साल भर|एक साल|ग्रेजुए|स्नातक|बाकी|बाक़ी|कमी|(?:गर्मी|समर).*(?:सर्दी|विंटर)|(?:सर्दी|विंटर).*(?:गर्मी|समर)",
     re.IGNORECASE,
 )
+# 물은 학점이 정규학기의 것인 질문. 「이번 학기에 9학점만 들었는데 계절학기 들을 수 있어?」, 「계절학기 신청하려면 12학점 들어야 해?」. 한도와 견주면
+# 들을 수 있는 계절학기를 못 듣는다고 답하게 된다.
+_REGULAR_CREDITS = re.compile(
+    r"(?:이번|지난|저번|직전|이전|(?<![가-힣])전|다음|정규|일반|보통|본|\d)\s?학기|려면[^.?!\n]{0,30}\d\s?학점|(?:현재|지금)\s?(?:까지\s?)?\d|기준|장학"
+    r"|학점[^?!\n]{0,20}(?:들었|(?:신청|수강|이수|취득)했|땄|채웠|듣는|듣고\s?[있왔])[^?!\n]{0,40}(?:계절|방학|여름|겨울|동계|하계)"
+    r"|\b(?:this|last|previous|next|regular|normal|spring|fall|current)\s+semester|\b(?:took|taken|earned|completed)\b|\bneed\s+(?:at\s+least\s+)?\d"
+    r"|[上这本下]个?学期|正常学期|修了|(?:इस|पिछले|अगले|रेगुलर|नियमित)\s+सेमेस्टर|लिए\s+(?:थे|हैं)",
+    re.IGNORECASE,
+)
 
 
 def _season_credits_note(result: Mapping, message: str) -> str:
@@ -907,7 +1020,7 @@ def _season_credits_note(result: Mapping, message: str) -> str:
     limit = next((int(found[1]) for citation in result["citations"] if (found := _SEASON_CREDITS.search(citation["snippet"]))), 0)
     if not limit or len(asked) != 1 or not limit < (count := asked.pop()) <= 12 or not _IN_SEASON.search(question):
         return ""
-    if _NOT_ONE_SEASON.search(f"{question}\n{message}"):
+    if _NOT_ONE_SEASON.search(both := f"{question}\n{message}") or _REGULAR_CREDITS.search(both):
         return ""
     return f"물은 {count}학점은 한 번의 계절수업에서 딸 수 있는 {limit}학점보다 많다."
 
@@ -916,14 +1029,152 @@ def _leaves_it_open(result: Mapping, message: str) -> bool:
     """`open_case.py`의 글을 더 보낼 질문인지(`is_open_case`).
 
     물은 학점을 한도와 견주어 적은 질문은 조문이 정한 일이라 뺀다. 둘을 함께 보내면 한도를 알려 준 뒤에
-    「9학점이 되는지는 적혀 있지 않습니다」를 붙이곤 했다(2026-12-29 실제 모델).
+    「9학점이 되는지는 적혀 있지 않습니다」를 붙이곤 했다(2026-12-29 실제 모델). 병이나 군복무로 더 쉬는 일도 조문이 정한 일이다.
+    함께 보내면 「골절이 사유인지는 적혀 있지 않습니다」를 붙였다(2026-12-30 실제 모델).
     """
 
-    return is_open_case(message, result["citations"], result.get("search_words", "")) and not _season_credits_note(result, message)
+    if _season_credits_note(result, message) or _needed_leave_note(result, message):
+        return False
+    return is_open_case(message, result["citations"], result.get("search_words", ""))
+
+
+# 자율전공학부를 줄인 말. 모델은 이 말을 몰라, 자율전공학부 학생의 전과를 적은 조를 받고도 다른 학생의 절차로 답했다.
+_SHORT_NAME = re.compile(SHORT_NAME)
+_FULL_NAME = "자율전공학부"
+_SHORT_NAME_NOTE = f"질문의 「자전」은 {_FULL_NAME}를 줄인 말이다. {_FULL_NAME}로 입학한 학생에게만 따로 정한 규칙이 조문에 있으면 그 규칙으로 답한다."
+# 전공을 고르고 배정받는 일을 물었을 때 붙이는 풀이. 위의 풀이를 붙이면 모델은 그 학부 학생의 전과를 적은 항으로 답했다(「원하는 전공 떨어지면 아무 과로나
+# 보내나요?」에 세 번 모두).
+_PLACING = "배정"
+_PLACED_NOTE = (
+    f"질문의 「자전」은 {_FULL_NAME}를 줄인 말이다. 전공을 고르고 배정받는 일을 물었으므로 {_FULL_NAME}의 전공{_PLACING}을 적은 항으로 답한다. "
+    "전과는 전공을 정한 뒤에 과를 옮기는 일이다."
+)
+
+# 몇 번 빠졌는지 말한 질문(`counts_absences`)에 붙인다. 조문은 출석한 시간의 비율로 정하는데, 모델은 횟수만 보고 「시험을 볼 수 없습니다」라고 단정했다(2026-12-30 실제 모델).
+_ATTENDED_SHARE = re.compile(r"분의\s?\d+\s?(?:이상|미만)[^.\n]{0,12}출석")
+_TIMES_MISSED_NOTE = (
+    "빠진 횟수만으로는 정해지지 않는다. 그 과목의 전체 수업 시간에서 출석한 시간이 조문에 적힌 비율을 채우는지로 정해진다. "
+    "횟수만 보고 자격이 없다거나 가능성이 높다고 적지 않는다."
+)
+
+# 조문을 받고도 잘못 읽는 일(2026-12-30 실제 모델에 열 번씩). 둘째가 태어난 학생에게 「별도로 휴학할 수 있습니다」라고 단정했고(열 번 가운데 열 번),
+# 여름에 학점을 채우는 학생에게 「후기졸업은 내년 2월」이라고 답했고(다섯 번), 회사에서 일하고 학점을 받는지 물으면 해외인턴십만 답했다(열 번).
+_FOR_A_CHILD = re.compile("육아|육휴|돌봄|임신|출산|낳|키[우울]")
+# 아이마다 따로 세는지 물은 말. 「둘째 임신했는데 휴학 신청 언제까지 해?」, 「둘째가 생겼는데 일찍 복학할 수 있어?」는 다른 일을 물었다.
+_COUNTED_ANEW = re.compile(
+    r"[둘셋]째[도는은]|(?:또|다시|더)\s?(?:[돼되쉬쉴쓰쓸써주줘받낼]|할\s?수|가능|신청)|한\s?번\s?더|따로|별[도개]|새로|각각|합[쳐치산]|통틀|총|전부|최대|몇\s?(?:학기|년)|두\s?배|한도|만큼|명\s?당|마다|[이애녀]\s?별|이어서|남은|다\s?(?:썼|써\s?버)|얼마\s?(?:나|동안)|(?:[두세네]|다섯|여섯|일곱|여덟|\d)\s?학기(?:까지|씩)?\s?(?:돼|되|가능|할|[써쓸쉴])"
+)
+# 아이는 사정으로만 말하고 다른 일을 물은 말. 「둘째 낳고 쉬는 중인데 재학연한은 몇 년이야?」, 「둘째 낳고 휴학했는데 졸업은 몇 년 안에 해야 해?」
+_CHILD_ANOTHER = re.compile(r"공결|출석|등록금|장학|복학|비자|재학\s?연한|졸업|성적|전공|학점|수강|수업|시험|논문|교수")
+_ANOTHER_CHILD_NOTE = (
+    "조문은 육아휴학이 몇 학기까지인지만 적고, 그것이 자녀 한 명마다인지 모두 합해서인지는 적지 않았다. "
+    "조문에 적힌 학기 수를 알려 주고, 자녀마다인지는 적혀 있지 않다고 덧붙인다. 어느 쪽이라고 단정하지 않는다."
+)
+_LATE_TITLE = "후기졸업"
+_LATE_NOTE = "「후기졸업」은 1학기가 끝나는 8월에 하는 졸업이다. 다음 해 2월에 하는 졸업이 아니다."
+_WORK_CREDIT = "현장실습"
+_WORK_CREDIT_NOTE = f"회사에서 일하고 학점을 받는 과목을 규정은 「{_WORK_CREDIT}」이라고 적는다. 「해외인턴십」은 외국 회사에서 일할 때만이다."
+# 어느 학년이 되는 데 필요한 학점. 조문은 학년을 마치는 학점만 적어서, 「3학년 올라가려면 몇 학점 필요해?」에 3학년을 마치는 학점으로 답했다(2026-12-30 실제 모델, 열두 번에 여섯 번 넘게).
+_MOVES_UP = re.compile(
+    r"([2-5])\s?학년(?:으로|에|이)?\s?(?:(?:올라|진급|승급|되)\S{0,2}(?:려면|려고|려는|\s?수\s?있는|\s데)|(?:진급|승급)\s?(?:학점|조건|기준))"
+    r"|[야면]\s([2-5])\s?학년(?:으로|에|이)?\s?(?:올라|진급|승급|[되돼될됨])"
+)
+_YEAR_TITLE = "학년수료"
+# 그 조의 표. 규정의 글에는 표의 칸이 한 줄에 하나씩 놓여 있어서, 풀이를 받고도 모델은 목록에 다른 학년의 칸을 적곤 했다(「4학년 … 졸업학점이 110학점인 경우:
+# 25학점」, 2026-12-30 실제 모델). 그래서 서버가 그 학년의 칸을 읽어 풀이에 넣는다. 줄마다 졸업학점이 먼저 오고 학년별 수료학점이 이어진다.
+_YEAR_TABLE = re.compile(r"^제1학년\n(?:제\d학년\n)*((?:(?:\d{2,3}|-)(?:\n|\Z))+)", re.MULTILINE)
+
+# 가족의 결혼식. 조문은 본인의 결혼만 적었는데, 모델은 바로 앞의 「형제자매의 사망 및 이와 비슷한 사유」에 넣어 공결이 된다고 답했다.
+_FAMILY_WEDDING = re.compile(
+    r"(?:누나|누이|언니|오빠|(?<![가-힣])형(?:님)?|동생|형제|자매|남매|부모|아버지|아빠|어머니|엄마|삼촌|이모|고모|사촌|친척|조카|가족|친구|선배|후배|동기|동창|룸메|딸|아들|자녀)(?:의|이|가|네)?\s*(?:\S{1,6}\s){0,4}(?:결혼|혼인|장가|시집\s?가|식을\s?올)"
+)
+# 본인의 결혼이거나, 결혼식에 가는 일이 아닌 말. 「형보다 제가 먼저 결혼해요」, 「결혼도 휴학 사유가 돼?」, 「부모님 결혼기념일」, 「매형이 돌아가셨어요」
+_NOT_THEIR_WEDDING = re.compile(r"(?<![가-힣])(?:내|제|저의|나의|본인의?)\s?결혼|(?:내가|제가)\s?(?:먼저\s?|곧\s?)?결혼|기념일|휴학|돌아가|장례")
+# 수업에 빠지는 일을 물은 말. 「누나가 결혼해서 돈이 없는데 등록금 나눠 낼 수 있어?」는 결혼을 사정으로만 말했다.
+_MISSES_CLASS = re.compile(r"공결|결석|출석|빠[지졌질진져]|수업|강의|시험|[못안]\s?[가갔간갈나]|쉬|쉴|휴가|며칠|어떡|어떻게")
+# 풀이는 두 가지를 말한다. 본인의 결혼만 적혀 있다는 것과, 총장이 인정하는 길이 있다는 것. 둘 다 적은 조문이 갈 때만 붙인다.
+_OWN_WEDDING = re.compile(r"본인이\s?결혼(?=[\s\S]*총장이\s?부득이)")
+_FAMILY_WEDDING_NOTE = "조문이 공결로 적은 결혼은 본인의 결혼뿐이다. 가족이나 친구의 결혼식에 가는 일은 적혀 있지 않아서, 총장이 부득이하다고 인정할 때만 공결이 된다."
+# 규정에 한 번도 나오지 않는 시설과 물건. 「사물함 한 학기 더 쓰고 싶은데 연장 어디서 해?」에 휴학 연장의 조문을 보내면 휴학 이야기로 답한다
+# (2026-12-30 실제 모델, 열 번에 열 번). 규정의 일을 함께 말한 질문(「기숙사에 살다가 아파서 수업에 빠졌어」)에는 붙이지 않는다.
+_FACILITY = re.compile(
+    r"사물함|기숙사|생활관|열람실|동아리방|(?<![\d몇첫한두세네째])(?<![\d몇첫한두세네째]\s)주차(?!별|마다)|셔틀|통학\s?버스|와이파이|프린터|체육관|헬스장|식권|택배|룸메이트|(?<!학)과방(?![문침])|졸업\s?앨범|원룸|자취방|우산|노트북(?=\S{0,2}\s*(?:대여|빌))"
+)
+_RULE_MATTER = re.compile(
+    r"휴학|복학|결석|공결|출석|빠[지졌질져진]|시험(?!\s?기간)|졸업(?!\s?앨범)|등록금|장학|수강|수업|강의|과목|학점|성적|전과|전공|자퇴|제적|퇴학|입학|계절|과제|증명서|학적|주소|징계|정학|싸[우웠움]|폭[력행]|쉬[고어면는]|부정\s?행위|[커컨]닝|처벌|학비|논문|학위"
+)
+# 휴학이나 복학을 함께 말했어도 묻는 것이 시설인 질문. 「휴학 중인데 동아리방 사용 연장돼?」, 「복학하는데 기숙사는 언제 신청해?」
+_USES_FACILITY = re.compile(rf"(?:{_FACILITY.pattern})\S{{0,3}}\s*(?:(?!\S{{0,6}}(?:휴학|복학))[^\s.?!]{{1,8}}\s+){{0,3}}(?:신청|연장|예약|사용|이용|[쓰쓸써]|빌[리려]|들어[가갈])")
+_LEAVE_OR_RETURN = re.compile("휴학|복학")
+# 시설은 사정으로만 말하고 다른 일을 물은 질문을 가린다. 「기숙사 사는데 총학생회비 꼭 내야 해?」, 「기숙사 살아요. 교환학생 갈 수 있어요?」
+# 시설을 말한 마디가 끝난 뒤에, 시설의 일을 물을 때 흔히 쓰는 말이 아닌 낱말이 하나라도 있으면 그 일을 물은 것으로 본다.
+# 이 구별이 없으면 규정에 답이 있는 질문 일곱 가운데 하나가, 앞에 「기숙사 사는데」만 붙여도 이 풀이를 받았다.
+_CLAUSE_END = re.compile(r"(?:데|다가?|면서?|며|고|지만|니까|(?<![에께디기])서|거든요?|때문에|느라)(?=\s)|[.?!]")
+_ABOUT_USING = re.compile(
+    r"언제|언젠|어디|어떻|누[구가]|[뭐뭘]|얼마|왜|몇|그[러런]|이번|지금|다[시음]|늦|따로|자꾸|오늘|어제"
+    r"|[되된될됐돼]|하(?![숙계])|할(?![머아])|한(?!국)|해(?!외)|했|[있없]|싶|안|못|또|더|거|것|수(?:는|도)?$|데$|줘|주[면세]|달라|알려"
+    r"|환불|연장|신청|예약|취소|변경|사용|이용|고[치쳐]|신고|면제|벌금|빌[리려]|맡|받|돌려|바[꾸꿔꿀]|[쓰쓸써썼]|들어[가갈]|나[가갈]|쫓겨|갈아|끊|말[하해씀]"
+    r"|기간|시간|시(?:에|까지)?$|요금|돈|식비|내[나면야]|자리|방(?!학)|열쇠|비밀번호|남은|사[면도야]|다[쳐쳤]"
+)
+
+
+def _facility_asked(said: str) -> str:
+    """규정에 없는 시설이나 물건의 일을 물었으면 그 이름을 돌려준다. 시설은 사정으로만 말하고 규정의 일을 물었으면 빈 글을 돌려준다."""
+
+    facility = _FACILITY.search(said)
+    if facility is None or _RULE_MATTER.search(_LEAVE_OR_RETURN.sub(" ", said) if _USES_FACILITY.search(said) else said):
+        return ""
+    line = said[facility.end():].split("\n", 1)[0]
+    clause = _CLAUSE_END.search(line)
+    words = re.findall("[가-힣A-Za-z]+", line[clause.end():]) if clause else ()
+    return facility.group() if all(_ABOUT_USING.match(word) or _FACILITY.match(word) for word in words) else ""
+
+
+def _credits_before_year(citations: Sequence[Mapping], year: int) -> str:
+    """학년 수료의 표에서, 그 학년이 되기 전까지 마쳐야 하는 학점을 졸업학점마다 읽어 한 문장으로 적는다. 표가 없거나 모양이 다르면 빈 글을 돌려준다."""
+
+    table = next((found for citation in citations if (found := _YEAR_TABLE.search(citation["snippet"]))), None)
+    if table is None:
+        return ""
+    cells, width = table[1].split(), table[0].count("학년") + 1
+    if len(cells) % width or year >= width:
+        return ""
+    needed: dict[str, list[str]] = {}
+    for start in range(0, len(cells), width):
+        row = cells[start:start + width]
+        if row[year] != "-":  # 그 학년이 없는 학과
+            needed.setdefault(row[year - 1], []).append(row[0])
+    parts = [f"{'·'.join(totals)}학점이면 {credits}학점" for credits, totals in needed.items()]
+    return f"졸업학점이 {', '.join(parts)}이다. " if parts else ""
+
+
+def _misread_notes(citations: Sequence[Mapping], said: str) -> list[str]:
+    """질문과 조문을 함께 보고, 잘못 읽는다고 확인한 일의 풀이만 모은다."""
+
+    titles = "".join(citation["article_path"].replace(" ", "") for citation in citations)
+    notes = []
+    if names_siblings(said) and _FOR_A_CHILD.search(said) and _COUNTED_ANEW.search(said) and not _CHILD_ANOTHER.search(said) and "휴학기간" in titles:
+        notes.append(_ANOTHER_CHILD_NOTE)
+    if _LATE_TITLE in titles and graduates_late(said):
+        notes.append(_LATE_NOTE)
+    if _FAMILY_WEDDING.search(said) and _MISSES_CLASS.search(said) and not _NOT_THEIR_WEDDING.search(said) and any(_OWN_WEDDING.search(citation["snippet"]) for citation in citations):
+        notes.append(_FAMILY_WEDDING_NOTE)
+    if (facility := _facility_asked(said)) and not any(facility in citation["snippet"] for citation in citations):
+        notes.append(f"「{facility}」의 일을 정한 조문은 없다. 다른 일의 조문으로 답하지 않는다.")
+    if _YEAR_TITLE in titles and "학점" in said and "졸업" not in said and (moves := _MOVES_UP.search(said)):
+        year = int(moves[1] or moves[2])
+        notes.append(
+            f"{year}학년이 되는 데 필요한 학점은 제{year - 1}학년의 수료학점이다. {_credits_before_year(citations, year)}제{year}학년의 수료학점은 {year}학년을 마칠 때의 학점이다."
+        )
+    if _WORK_CREDIT in titles and any(_WORK_CREDIT in everyday_words(line) for line in said.splitlines()):
+        notes.append(_WORK_CREDIT_NOTE)
+    return notes
 
 
 def _word_notes(result: Mapping, message: str) -> str:
-    """질문이 그 풀이에 걸리고 풀이할 조문이 함께 갈 때만 돌려준다. 외국어 질문은 한국어 검색어로 가린다.
+    """질문이 그 풀이에 걸리고 풀이할 조문이 함께 갈 때만 돌려준다.
+
+    외국어 질문은 한국어 검색어로 가린다. 휴학, 복수전공의 때, 계절학기의 학점은 검색어만으로는 알 수 없어 옮긴 질문도 함께 본다.
 
     「초과학기」는 규정에 없는 말이라 어느 조문이 가든 뜻을 적는다.
     """
@@ -933,11 +1184,22 @@ def _word_notes(result: Mapping, message: str) -> str:
     if _EXTRA_SEMESTER.search(question) and not _stay_note(result, message):  # 셈한 재학연한을 적은 줄에 초과학기의 뜻도 있다.
         asks_aid = "장학" in question and any(_EXTRA_TERM in citation["snippet"] for citation in citations)
         notes.append(_EXTRA_AID_NOTE if asks_aid else _EXTRA_NOTE)
+    if _SHORT_NAME.search(message) and any(_FULL_NAME in citation["snippet"] for citation in citations):
+        placed = _PLACING in everyday_words(message) and any(f"{_FULL_NAME}의 전공{_PLACING}" in citation["snippet"] for citation in citations)
+        notes.append(_PLACED_NOTE if placed else _SHORT_NAME_NOTE)
+    said = result.get("translated") or with_spaces(message)
+    if counts_absences(said) and any(_ATTENDED_SHARE.search(citation["snippet"]) for citation in citations):
+        notes.append(_TIMES_MISSED_NOTE)
+    notes += _misread_notes(citations, said)
     if _asks_more_leave(result, message):
         notes.append(_MORE_LEAVE_NOTE)
+    elif note := _needed_leave_note(result, message):
+        notes.append(note)
     if _asks_how_many_leaves(result, message):
         notes.append(_HOW_MANY_LEAVES_NOTE)
     if drops_a_course(question) and any(_DROPPING_TITLE in citation["article_path"] for citation in citations):
+        if any(_REMOVED_TITLE in citation["article_path"] for citation in citations):
+            notes.append(_REMOVED_NOTE)
         notes.append(_DROPPING_NOTE)
     if _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
         notes.append(_ENROLLED_NOTE)
@@ -965,9 +1227,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     누구부터 적용되는지 정해진 기준을 물었으면 그 줄 끝에 쪽지를 적고, 답에 함께 쓰라고 한 줄 더 적는다(`applies_to`).
     `result`에 검색어(`search_words`)가 있으면 힌디어 답에는 그것을 질문 아래에 적고, 조문이 그 주제가 아니면 보류하라고 한 줄 더 적는다.
     예, 아니요로 답할 것을 물었는데 조문이 넓게만 적었으면(`is_open_case`) 지침과 답 형식 줄에 `OPEN_CASE_…` 글을 더한다. 다른 질문이 받는 글은 그대로다.
-    「초과학기」를 말한 질문에는 그 뜻을 한 줄 적는다(`_word_notes`).
-    규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)와 휴학을 더 하는 일에는 풀이를 한 줄 적는다(`_word_notes`).
-    조문을 받고도 잘못 읽는 여섯 가지(전공의 학점, 교양의 학점, 복수전공의 선발과 신청할 수 있는 때, 휴학의 횟수, 계절수업에서 한 번에 딸 수 있는 학점)에도 풀이를 한 줄 적는다(`_word_notes`).
+    규정의 말이 학생의 말과 다르거나 모델이 조문을 받고도 잘못 읽는 일에는 풀이를 한 줄 적는다(`_word_notes`). 어떤 일인지는 풀이마다 옆에 적었다.
     휴학생이 물었으면 계절수업의 조에 적힌 「재적생」 바로 뒤에도 휴학생이 든다고 적는다(`_mark_enrolled`).
     대학원생이 물었거나 일반휴학이 아닌 휴학을 말했으면, 휴학연장의 조가 번호로만 적은 휴학의 이름을 적는다(`_name_general_leave`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
@@ -983,12 +1243,15 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
             {"role": "system", "content": language_prompt(GUIDANCE_PROMPT, lang, guidance=True)},
             {"role": "user", "content": user},
         ]
-    result = {**result, "citations": _mark_first_paragraphs(result["citations"])}
+    citations = _mark_first_paragraphs(result["citations"])
+    if (needed := _needed_leave_note(result, message)) and _LEAVE_BOARD_NOTE not in needed:
+        citations = _without_the_board(citations)
+    result = {**result, "citations": citations}
     notes = ai_notes(result["citations"], result.get("search_words") or message, message)
     snippets = notes.snippets
     if _about_leave(result, message):
         snippets = [_mark_enrolled(citation, snippet) for citation, snippet in zip(result["citations"], snippets)]
-    if _OTHER_LEAVE.search(f"{message}\n{result.get('translated', '')}"):
+    if _names_another_leave(message, result.get("translated", "")):
         snippets = [_name_general_leave(snippet, lang) for snippet in snippets]
     articles = "\n\n".join(_article_text({**citation, "snippet": snippet}) for citation, snippet in zip(result["citations"], snippets))
     if lang in LANGUAGE_NAMES:
@@ -1032,10 +1295,14 @@ def read_translation(text: str) -> tuple[str, str] | None:
 
     한 줄만 왔으면 검색어로 본다. 질문 줄만 쓸 수 있으면 그 줄이 검색어를 겸한다. 옮긴 질문 아래에 `NO_QUERY`를 적기도 한다
     (「학교 축제는 언제 열려요?」 / NONE). 학사 규정에 없는 일이라는 뜻이라 이때도 찾지 않는다.
+    받은 지시를 먼저 되풀이하고 그 아래에 화살표를 붙여 두 줄로 옮기기도 한다. 이때는 화살표를 붙인 줄만 읽는다.
     """
 
     text = _PARENTAL_LEAVE.sub("육아휴학", text)
-    lines = [line for part in text.splitlines() if (line := part.strip().removeprefix("→").strip())]
+    parts = [part.strip() for part in text.splitlines()]
+    if len(marked := [part for part in parts if part.startswith("→")]) == 2:
+        parts = marked
+    lines = [line for part in parts if (line := part.removeprefix("→").strip())]
     if any(line.rstrip(_FULL_STOPS).upper() == NO_QUERY for line in lines):
         return "", ""
     if not 1 <= len(lines) <= 2:
@@ -1364,6 +1631,8 @@ _BLANK_MARKS = (
     *(f"{word} {blank}" for word in ("article", "articles") for blank in ("**n**", *(f"n{after}" for after in " ,.;:!?()（*'’\"”]-—/\n"))),
     "△△", "○○",
 )
+# 모델이 조문의 「절차를 따른다」를 높임말로 고치다 적는 틀린 말끝. 모아 둔 실제 모델의 답 35,704개에서 틀린 말끝은 이것뿐이었다(2026-12-30).
+_WRONG_ENDING, _RIGHT_ENDING = "따른습니다", "따릅니다"
 
 
 class ShownText:
@@ -1376,6 +1645,7 @@ class ShownText:
     「근거:」 같은 표식(`BASIS_MARKS`)도 같다. `_cut_markers`가 그 자리부터 끝까지 자르므로 내보내지 않는다.
     `blanks`면 「제N조」처럼 번호를 채우지 않은 조 이름도 끝에서 고치므로(`fill_blank_article`) 그 자리부터 붙든다.
     줄 앞의 서식 기호(`- `, `**`)는 뒤따르는 글과 함께 낸다. 「**근거:**」 줄은 그 줄 처음부터 잘리기 때문이다.
+    틀린 말끝(`_WRONG_ENDING`)은 다 올 때까지 붙들었다가 바로잡아 낸다.
     """
 
     def __init__(self, lang: str = "ko", *, blanks: bool = False) -> None:
@@ -1388,7 +1658,7 @@ class ShownText:
     def feed(self, piece: str) -> str:
         if self._closed:
             return ""
-        self._text += piece
+        self._text = (self._text + piece).replace(_WRONG_ENDING, _RIGHT_ENDING)
         low = self._text.lower()
         if len(low) != len(self._text):  # 소문자로 바꾸면 길이가 달라지는 글자가 있으면 자리를 맞출 수 없다.
             low = self._text
@@ -1397,7 +1667,7 @@ class ShownText:
         if found:
             cut, self._closed = min(found), True
         else:
-            for phrase in self._phrases:
+            for phrase in (*self._phrases, _WRONG_ENDING):
                 for size in range(min(len(phrase) - 1, len(low)), 0, -1):
                     if low.endswith(phrase[:size]):
                         cut = min(cut, len(low) - size)
@@ -1874,7 +2144,7 @@ class AiChat:
                     text = shown.feed(text)
                     if text:
                         yield "answer", {"text": text, "replace": False}
-            answer = "".join(parts)
+            answer = "".join(parts).replace(_WRONG_ENDING, _RIGHT_ENDING)
             judgment = answer.strip()
             if not judgment:
                 raise AiUnavailable  # 빈 답이나 생각만 온 답

@@ -98,6 +98,11 @@ class ShownTextTests(unittest.TestCase):
             self.assertTrue(EVIDENCE.startswith(shown.shown), shown.shown)
         self.assertEqual(shown.shown, EVIDENCE)
 
+    def test_a_wrong_ending_is_put_right_before_it_is_shown(self):
+        sent, shown = self.feed(["제3조의 절차를 따", "른습", "니다. 가상", " 별지기도 따", "라야 합니다."])
+        self.assertEqual(sent, ["제3조의 절차를", "", " 따릅니다. 가상", " 별지기도", " 따라야 합니다."])
+        self.assertEqual(shown, "제3조의 절차를 따릅니다. 가상 별지기도 따라야 합니다.")
+
     def test_foreign_phrase_is_held_in_any_letter_case_and_only_for_that_language(self):
         for lang, phrase in ai_chat.FOREIGN_REFUSALS.items():
             for written in (phrase, phrase.upper()):
@@ -139,6 +144,21 @@ class BasisLineTests(unittest.TestCase):
         self.assertEqual(screens(events)[-1], body["answer"])
         self.assertTrue(body["answer"].startswith(EVIDENCE))
         self.assertFalse(any(data["replace"] for name, data in events if name == "answer"))
+
+
+class WrongEndingTests(unittest.TestCase):
+    def test_wrong_ending_never_reaches_the_screen(self):
+        # 모델은 조문의 「절차를 따른다」를 「따른습니다」로 고쳐 적곤 했다.
+        written = "제3조에 따르면 가상 열람증은 가상 절차를 따른습니다. 따라서 별지기가 따른 길을 따릅니다."
+        right = written.replace("따른습니다", "따릅니다")
+        for result, markdown in ((RESULT, False), (RESULT, True), (HELD, False)):
+            for size in (1, 2, 3, 400):
+                with self.subTest(answered=result["answered"], markdown=markdown, size=size):
+                    events, body = run(written, size=size, result=result, markdown=markdown)
+                    seen = screens(events)
+                    self.assertTrue(all(right.startswith(text) for text in seen), seen)
+                    self.assertEqual((seen[-1], body["answer"]), (right, right))
+                    self.assertFalse(any(data["replace"] for name, data in events if name == "answer"))
 
 
 class CopiedRuleTests(unittest.TestCase):
