@@ -424,8 +424,8 @@ test("음양각 면은 세 블록의 선언 값을 쓰고, 볼록·오목·판 �
   // 이름이 겹치지 않게 닫는 괄호까지 본다(var(--emboss)는 var(--emboss-low)와 다르다). 순서는 파일 안 위치라 비교 전에 정렬한다.
   const users = token => [...new Set(rules.filter(rule => rule.declarations.some(([name, value]) => name === "box-shadow" && value.includes(`var(--${token})`)))
     .flatMap(rule => rule.selectors))].sort();
-  // 볼록: 카드·기능 패널·카드가 여는 졸업/비교과 화면·답변 말풍선.
-  assert.deepEqual(users("emboss"), [".card", ".feature-panel", ".feature-screen", ".reply"].sort());
+  // 볼록: 카드·기능 패널·카드가 여는 졸업/비교과 화면·답변 말풍선. 카드가 화면으로 커지는 동안의 판도 카드와 같은 그림자다.
+  assert.deepEqual(users("emboss"), [".card", ".feature-panel", ".feature-screen", ".reply", "::view-transition-group(feature-morph)"].sort());
   // 낮은 볼록: 누르는 버튼과 입력 줄.
   assert.deepEqual(users("emboss-low"), [".login-submit", ".primary", "#demo-student-list button", ".check", ".panel-close", ".attach-button",
     "[data-panel-content] > .panel-action", "#conversation-sidebar > button", ".conversation-item", "#conversation-toast button", ".confirm-actions button",

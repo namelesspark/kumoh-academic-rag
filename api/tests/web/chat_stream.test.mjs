@@ -441,6 +441,7 @@ function requester(fetch, timeouts = []) {
   const start = script.indexOf("async function readChatStream(");
   const end = script.indexOf("async function ask(", start);
   return runInNewContext(script.slice(start, end) + "\nrequestChatAnswer", {
+    moveRest: async () => {}, screenTransition: null,
     fetch, TextDecoder, AbortSignal: { timeout: (value) => {
       timeouts.push(value);
       return { timeout: value };

@@ -1234,6 +1234,17 @@ function runViewChange(update, { animate = true, current = () => true, cleanup =
     return null;
   }
 }
+// 화면이 바뀌는 동안 브라우저는 이름 붙은 요소를 그림 조각으로 떠서 옮긴다. 여기서는 그 조각의 시작과 끝 자리만 적고, 걸리는 시간과 빠르기는 chat.css의 것을 그대로 쓴다.
+// places의 열쇠는 조각의 선택자다. 한 조각에 움직임이 둘이면 뒤에 움직임 이름을 붙여 고른다.
+function placeParts(places) {
+  for (const { animationName, effect } of document.getAnimations?.() || []) {
+    const part = effect?.pseudoElement;
+    const place = places[`${part} ${animationName}`] ?? places[part];
+    if (!place) continue;
+    const { easing } = effect.getKeyframes()[0] ?? {};
+    effect.setKeyframes([{ ...place[0], ...(easing ? { easing } : {}) }, place[1]]);
+  }
+}
 function historyStorage() {
   try { return window.localStorage; } catch { return null; }
 }
@@ -1342,16 +1353,20 @@ function setChatView(next, push = true) {
   if (confirmRequest || menuRecord) focusInputAfterView = true;
   if (confirmRequest) closeConfirm(false, false);
   closeMenu(false);
+  // 카드가 화면으로 커지거나 줄어드는 중이면 그 화면을 먼저 마저 놓는다. 아래에서 첫 화면의 내용을 그대로 떼어 두기 때문이다.
+  settlePanel();
   requestedChatView = next;
   const sequence = ++screenSequence;
   const changed = next !== chatView;
   if (next && !chatView) homeNodes = Array.from(transcript.children);
   let applied = false;
   let finished = false;
+  let row = null;
   const current = () => sequence === screenSequence && !finished;
   const apply = () => {
     if (!current() || applied) return;
     applied = true;
+    row = composer.getBoundingClientRect?.();
     const focusInList = Boolean(sidebar?.contains?.(document.activeElement));
     if (next && !chatView) {
       transcript.replaceChildren();
@@ -1403,17 +1418,12 @@ function setChatView(next, push = true) {
       finish();
       screenTransition = null;
     },
+    // 입력 줄은 두 화면에서 폭이 다르다. 늘이거나 줄이지 않고, 앞 화면의 줄과 가운데를 맞춘 자리에서 새 자리로 옮긴다.
     ready: () => {
-      for (const animation of document.getAnimations?.() || []) {
-        const effect = animation.effect;
-        if (effect?.pseudoElement !== "::view-transition-group(chat-composer)") continue;
-        effect.setKeyframes(effect.getKeyframes().map(frame => {
-          const safe = { offset: frame.offset, easing: frame.easing, composite: frame.composite };
-          if (frame.transform !== undefined) safe.transform = frame.transform;
-          if (frame.opacity !== undefined) safe.opacity = frame.opacity;
-          return safe;
-        }));
-      }
+      const seat = composer.getBoundingClientRect?.();
+      if (!row || !seat) return;
+      const at = (left, top) => ({ transform: `translate(${left}px, ${top}px)` });
+      placeParts({ "::view-transition-group(chat-composer)": [at(row.left + (row.width - seat.width) / 2, row.top), at(seat.left, seat.top)] });
     },
   });
   if (sequence === screenSequence) screenTransition = transition && !finished ? { transition, finish } : null;
@@ -2238,6 +2248,24 @@ function reducedMotion() {
   return motionPreference()?.matches === true;
 }
 
+// 카드가 커지거나 줄어드는 움직임이 남아 있으면 바뀔 화면을 바로 놓고 움직임은 건너뛴다.
+function settlePanel() {
+  const panel = panelTransition;
+  if (!panel) return;
+  panel.finish();
+  panel.transition.skipTransition?.();
+  if (panelTransition === panel) panelTransition = null;
+}
+// 화면이 움직이는 중이면 다 움직일 때까지 기다린다. 도중에 받은 내용을 그때 그리면 느린 기기에서 움직임이 0.1초 넘게 멈춘다.
+// 끝났다는 신호가 오지 않아도 받은 내용은 보여야 하므로 1초(REST_LIMIT)까지만 기다린다.
+const REST_LIMIT = 1000;
+async function moveRest(move) {
+  if (!move) return;
+  let timer = null;
+  await Promise.race([Promise.resolve(move.transition.finished).catch(() => {}), new Promise(done => { timer = setTimeout(done, REST_LIMIT); })]);
+  clearTimeout(timer);
+}
+
 {
   const media = motionPreference();
   const changed = event => {
@@ -2255,12 +2283,7 @@ function reducedMotion() {
       screen.transition.skipTransition?.();
       if (screenTransition === screen) screenTransition = null;
     }
-    const panel = panelTransition;
-    if (panel) {
-      panel.finish();
-      panel.transition.skipTransition?.();
-      if (panelTransition === panel) panelTransition = null;
-    }
+    settlePanel();
   };
   if (typeof media?.addEventListener === "function") media.addEventListener("change", changed);
   else if (typeof media?.addListener === "function") media.addListener(changed);
@@ -2280,35 +2303,61 @@ function runFeature(card) {
   landingActions[cardActions[feature]](card);
 }
 
+// 카드와 카드가 연 화면의 자리. 상자, 아이콘, 아이콘과 이름의 묶음을 잰다.
+function cardSeat(node) {
+  const box = part => part?.getBoundingClientRect?.() ?? null;
+  return { box: box(node), icon: box(node?.querySelector?.(".feature-badge")), name: box(node?.querySelector?.(".card-heading, .panel-title")) };
+}
+// 연 화면의 제목에 초점을 둔다. 제목이 화면 밖이면 보일 만큼만 옮긴다. 그냥 초점을 주면 브라우저가 제목을 화면 한가운데로 끌어와 페이지가 크게 튄다.
+function focusTitle(title) {
+  title?.focus?.({ preventScroll: true });
+  title?.scrollIntoView?.({ block: "nearest" });
+}
+// 누른 카드가 그 자리에서 커져 화면이 되고, 돌아갈 때는 그 카드로 줄어드는 움직임의 자리(저장소 소유자 요청, 2026-12-29).
+// - 판은 화면 아래 끝까지만 자란다. 긴 화면의 끝까지 늘이면 아래쪽만 훨씬 빨리 자라 보인다.
+// - 판 안의 글과 카드의 장식은 판을 따라 움직이지 않고 제자리에 있다. 판의 왼쪽 위 모서리가 움직인 만큼 그림을 반대로 옮긴다.
+// - 아이콘과 이름은 한 묶음으로 옮긴다. 좁은 화면에서는 카드의 아이콘이 작아, 처음 배율을 아이콘 크기에 맞춘다.
+function growCard(before, after, opening) {
+  if (!before?.box?.width || !after.box?.width) return;
+  const floor = Math.max(window.innerHeight ?? 0, 0) + 24;
+  const height = (box, screen) => screen ? Math.min(box.height, Math.max(floor - box.top, 0)) : box.height;
+  const plate = (box, screen) => ({ transform: `translate(${box.left}px, ${box.top}px)`, width: `${box.width}px`, height: `${height(box, screen)}px` });
+  const still = home => [before.box, after.box].map(box => ({ objectPosition: `${home.left - box.left}px ${home.top - box.top}px` }));
+  const places = {
+    "::view-transition-group(feature-morph)": [plate(before.box, !opening), plate(after.box, opening)],
+    "::view-transition-old(feature-morph) part-still": still(before.box),
+    "::view-transition-new(feature-morph) part-still": still(after.box),
+  };
+  if (before.icon?.width && after.icon?.width && after.name) {
+    const scale = before.icon.width / after.icon.width;
+    const left = before.icon.left - scale * (after.icon.left - after.name.left), top = before.icon.top - scale * (after.icon.top - after.name.top);
+    places["::view-transition-group(feature-name)"] = [
+      { transform: `translate(${left}px, ${top}px) scale(${scale})` },
+      { transform: `translate(${after.name.left}px, ${after.name.top}px) scale(1)` },
+    ];
+  }
+  placeParts(places);
+}
+// 카드와 화면 사이를 오간다. 학사 일정·캠퍼스 안내(숨겨 둔 패널)와 졸업 요건 진단·비교과 추천(대화 영역에 여는 화면)이 함께 쓴다.
+// source는 커지거나 줄어드는 카드, screen은 그 카드가 연 화면을 돌려주는 함수, update는 화면을 바꾸는 함수다.
 // 이전 전환의 늦은 콜백이 새 조작을 되돌리지 않게 순서를 확인한다.
-function changeFeature(card, { animate = true, focus = true } = {}) {
-  const previous = openedCard;
-  const panel = featurePanels.find(node => node.dataset.panel === card?.dataset.feature);
-  if (card && (!panel || !featureList)) return;
-  if (!selectedStudent && ["graduation", "biskit"].includes(card?.dataset.feature)) { openStudents("이 기능은 로그인한 뒤 쓸 수 있어요"); return; }
-  if (animate && card === openedCard) return;
-  openedCard = card;
-  const change = ++panelChange;
-  panelTransition?.transition.skipTransition?.();
+function moveCard(source, direction, screen, update, animate = true) {
+  const opening = direction === "open";
+  // 열던 화면은 버리고, 닫던 화면은 마저 닫는다.
+  const pending = panelTransition;
+  if (pending?.direction === "back") pending.finish();
   panelTransition = null;
+  const change = ++panelChange;
+  pending?.transition.skipTransition?.();
   for (const node of featureCards) node.removeAttribute("data-morph");
-  const source = card ?? previous;
-  if (document.body) document.body.dataset.featureDirection = card ? "open" : "back";
+  if (document.body) document.body.dataset.featureDirection = direction;
+  let before = null;
   let applied = false;
   const apply = () => {
     if (change !== panelChange || applied) return;
     applied = true;
-    if (featureList) featureList.hidden = Boolean(card);
-    for (const node of featurePanels) node.hidden = node !== panel;
-    // 펼침 표시는 패널을 가진 카드(aria-controls가 있는 학사 일정·캠퍼스 안내)에만 적는다.
-    // 바로 기능을 부르는 카드에 적으면 읽기 도구가 펼쳐지지 않는 버튼을 「접힘」이라고 읽는다.
-    for (const node of featureCards) if (node.hasAttribute?.("aria-controls")) node.setAttribute("aria-expanded", String(node === card));
-    if (!card) previous?.setAttribute("data-restored", "");
-    if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);
-    if (focus) {
-      const target = card ? panel.querySelector("[data-panel-title]") : previous;
-      target?.focus();
-    }
+    if (animate) before = cardSeat(opening ? source : screen());
+    update(change);
   };
   let finished = false;
   const current = () => change === panelChange && !finished;
@@ -2323,13 +2372,36 @@ function changeFeature(card, { animate = true, focus = true } = {}) {
   };
   if (animate) source?.setAttribute("data-morph", "");
   const transition = runViewChange(apply, {
-    animate,
+    animate: animate && Boolean(source),
     current,
     cleanup: () => {
       if (finish()) panelTransition = null;
     },
+    ready: () => growCard(before, cardSeat(opening ? screen() : source), opening),
   });
-  if (transition && current()) panelTransition = { transition, finish };
+  if (transition && current()) panelTransition = { transition, finish, direction };
+}
+
+function changeFeature(card, { animate = true, focus = true } = {}) {
+  const previous = openedCard;
+  const panel = featurePanels.find(node => node.dataset.panel === card?.dataset.feature);
+  if (card && (!panel || !featureList)) return;
+  if (!selectedStudent && ["graduation", "biskit"].includes(card?.dataset.feature)) { openStudents("이 기능은 로그인한 뒤 쓸 수 있어요"); return; }
+  if (animate && card === openedCard) return;
+  openedCard = card;
+  const shown = panel ?? featurePanels.find(node => node.dataset.panel === previous?.dataset.feature);
+  moveCard(card ?? previous, card ? "open" : "back", () => shown, change => {
+    if (featureList) featureList.hidden = Boolean(card);
+    for (const node of featurePanels) node.hidden = node !== panel;
+    // 펼침 표시는 패널을 가진 카드(aria-controls가 있는 학사 일정·캠퍼스 안내)에만 적는다.
+    // 바로 기능을 부르는 카드에 적으면 읽기 도구가 펼쳐지지 않는 버튼을 「접힘」이라고 읽는다.
+    for (const node of featureCards) if (node.hasAttribute?.("aria-controls")) node.setAttribute("aria-expanded", String(node === card));
+    if (!card) previous?.setAttribute("data-restored", "");
+    if (["calendar", "campus"].includes(card?.dataset.feature)) void loadFeaturePanel(panel, change);
+    if (!focus) return;
+    if (card) focusTitle(panel.querySelector("[data-panel-title]"));
+    else previous?.focus();
+  }, animate);
 }
 
 for (const card of featureCards) {
@@ -3069,15 +3141,18 @@ function screenHead(card, name, back) {
 }
 // 졸업·비교과 화면을 닫고 카드 목록으로 돌아간다. 결과를 받는 중이면 요청을 끊는다. 초점은 화면을 연 카드로 돌려준다.
 function closeGraduation() {
-  const shown = graduationShown;
-  if (!graduationTurn) return;
-  graduationTurn.remove();
+  const shown = graduationShown, turn = graduationTurn;
+  if (!turn) return;
   graduationTurn = null;
   graduationShown = null;
   shown?.stop?.abort();
-  if (!transcript.children.length) transcript.append(empty);
-  if (!busy) showAssistant("idle");
-  shown?.card?.focus?.();
+  moveCard(shown?.card, "back", () => turn, () => {
+    turn.remove();
+    if (!transcript.children.length) transcript.append(empty);
+    if (!busy) showAssistant("idle");
+    shown?.card?.setAttribute?.("data-restored", "");
+    shown?.card?.focus?.();
+  });
 }
 // 화면에 있는 졸업 요건 진단 결과. 화면 언어를 바꾸면 같은 학생의 결과를 그 언어로 다시 받아 같은 자리에 다시 그린다(#116).
 // 기다리는 표시나 잠금 없이 받고, 받는 동안과 받지 못했을 때는 앞서 그린 결과를 그대로 둔다.
@@ -3104,13 +3179,20 @@ async function relocalizeGraduation() {
 }
 onLangChange(() => { void relocalizeGraduation(); });
 
-async function checkGraduation(card = null) {
+function checkGraduation(card = null) {
   if (chatView) return;
   if (!selectedStudent) {
     void openStudents("먼저 로그인해 주세요");
     return;
   }
   if (busy) return;
+  // 「다시 시도」는 이미 열린 화면에서 부르므로 움직이지 않는다.
+  if (graduationTurn) void showGraduation(card);
+  else moveCard(card, "open", () => graduationTurn, () => void showGraduation(card));
+}
+async function showGraduation(card) {
+  // 화면을 바꾸는 순간에 다시 확인한다. 그사이 로그아웃했거나 다른 요청을 시작했으면 열지 않는다.
+  if (chatView || !selectedStudent || busy) return;
   const studentId = selectedStudent.id;
   const generation = studentGeneration;
   const lang = uiLang;
@@ -3121,6 +3203,13 @@ async function checkGraduation(card = null) {
   const current = () => generation === studentGeneration && selectedStudent?.id === studentId && graduationTurn === turn;
   const { head, title } = screenHead(card, kind === "biskit" ? "비교과 추천" : "졸업 요건 진단", closeGraduation);
   const reply = element("div", "reply graduation");
+  const loading = kind === "biskit" ? "비교과 추천을 불러오는 중…" : "졸업 요건 진단 결과를 불러오는 중…";
+  // 상태 줄(#status)이 같은 글을 읽어 주므로 이 줄은 보이기만 한다.
+  const wait = element("p", "hint");
+  wait.setAttribute("aria-hidden", "true");
+  say(wait, loading);
+  reply.append(wait);
+  turn.dataset.fill = "wait";
   turn.append(head, reply);
   turn.addEventListener?.("keydown", event => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -3132,10 +3221,9 @@ async function checkGraduation(card = null) {
   const stop = typeof AbortController === "function" ? new AbortController() : null;
   // 결과를 받으면 아래에서 lang을 적어, 화면 언어를 바꿀 때 결과까지 다시 받게 한다.
   graduationShown = { turn, title, reply, studentId, kind, card, stop, lang: null };
-  // 학사일정·캠퍼스 안내 패널처럼, 제목이 화면 밖에 있을 때만 브라우저가 그 자리로 옮긴다. 머리글은 그대로 보인다.
-  title.focus?.();
+  focusTitle(title);
 
-  setBusy(true, kind === "biskit" ? "비교과 추천을 불러오는 중…" : "졸업 요건 진단 결과를 불러오는 중…");
+  setBusy(true, loading);
   // 부족한 요건과 채우는 방법은 학생 기록에 있다. 받지 못하면 합계 표만 보인다.
   const recordRequest = globalThis.StudentRecord?.load(studentId, lang) ?? null;
   try {
@@ -3154,13 +3242,16 @@ async function checkGraduation(card = null) {
     if (!current()) return;
     if (result?.profile?.id !== studentId) throw new Error("Student mismatch");
     const record = await recordRequest;
+    await moveRest(panelTransition);
     if (!current()) return;
-    reply.append(...graduationParts(result, record, kind));
+    reply.replaceChildren(...graduationParts(result, record, kind));
+    turn.dataset.fill = "show";
     if (graduationShown?.turn === turn) graduationShown.lang = lang;
     celebrate();
     // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
     if (uiLang !== lang) void relocalizeGraduation();
   } catch {
+    await moveRest(panelTransition);
     if (!current()) return;
     // 오류 문구와 다시 시도 버튼은 say로 넣어, 화면 언어를 바꾸면 함께 바뀐다.
     const retry = element("button", "retry");
@@ -3172,6 +3263,7 @@ async function checkGraduation(card = null) {
     say(failed, kind === "biskit" ? "비교과 추천을 받지 못했어요." : "졸업 요건 진단 결과를 받지 못했어요.");
     error.append(failed, retry);
     reply.replaceChildren(error);
+    turn.dataset.fill = "show";
     showAssistant("error");
   } finally {
     setBusy(false);
@@ -4141,6 +4233,7 @@ async function requestChatAnswer(body, onEvent, stop = null, versionRequest = fa
   async function request() {
     try {
       const response = await fetch("/api/v1/chat/stream", options);
+      await moveRest(screenTransition);
       await readChatStream(response, (name, data) => {
         if (!meta && name !== "meta") throw new Error("Missing metadata");
         if (name === "meta") meta = data;
@@ -5807,24 +5900,29 @@ async function loadFeaturePanel(panel, change) {
   if (!content) return;
   const current = () => panelChange === change && openedCard?.dataset.feature === panel.dataset.panel;
   const retry = () => { if (current()) void loadFeaturePanel(panel, change); };
+  // 내용을 받는 동안(wait)에는 판이 자리를 지키고, 받으면(show) 그 자리에서 나타난다. 모양은 chat.css가 정한다.
+  const fill = (...nodes) => { content.replaceChildren(...nodes); panel.dataset.fill = "show"; };
   if (busy) {
-    content.replaceChildren(failureBox("다른 요청을 마친 뒤 다시 시도해 주세요.", retry));
+    fill(failureBox("다른 요청을 마친 뒤 다시 시도해 주세요.", retry));
     return;
   }
   content.replaceChildren(element("p", "hint", t("안내를 찾는 중이에요…")));
+  panel.dataset.fill = "wait";
   await whileBusy("안내를 찾는 중…", async () => {
     const calendar = panel.dataset.panel === "calendar";
     const path = calendar ? `/api/v1/academic-calendar/${calendarScope.year}/${calendarScope.semester}` : "/api/v1/campus-guide";
     let shownLang = uiLang;
     const response = await requestJson(withLang(path, shownLang), { method: "GET", signal: AbortSignal.timeout(30_000) }, "서버가 안내를 불러오지 못했어요.");
+    await moveRest(panelTransition);
     if (!current()) return;
     if (response.failure) {
-      content.replaceChildren(failureBox(response.failure, retry));
+      fill(failureBox(response.failure, retry));
       showAssistant("error");
       return;
     }
     try {
       const count = calendar ? renderCalendar(content, response.result, current) : renderCampus(content, response.result);
+      panel.dataset.fill = "show";
       if (count) celebrate();
       else showAssistant("hold");
       // 화면 언어를 바꾸면 같은 주소를 그 언어로 다시 받는다. 잠금·테크모 상태·안내 문구는 건드리지 않고,
@@ -5841,7 +5939,7 @@ async function loadFeaturePanel(panel, change) {
       // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
       if (uiLang !== shownLang) void relabelPanel();
     } catch {
-      content.replaceChildren(failureBox("서버 안내의 형식이 맞지 않아요.", retry));
+      fill(failureBox("서버 안내의 형식이 맞지 않아요.", retry));
       showAssistant("error");
     }
   });
