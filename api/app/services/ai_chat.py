@@ -692,14 +692,18 @@ def _mark_enrolled(citation: Mapping, snippet: str) -> str:
     return snippet.replace(_ENROLLED_TERM, _ENROLLED_MARK, 1)
 
 
-def _word_notes(result: Mapping, message: str) -> str:
-    """질문이 그 낱말에 걸리고 그 낱말을 적은 조문이 함께 갈 때만 풀이를 돌려준다. 외국어 질문은 한국어 검색어로 가린다."""
+def _word_notes(result: Mapping, message: str, *, barred: bool = False) -> str:
+    """질문이 그 낱말에 걸리고 그 낱말을 적은 조문이 함께 갈 때만 풀이를 돌려준다. 외국어 질문은 한국어 검색어로 가린다.
+
+    재수강할 수 없는 등급이면(`barred`) 휴학 중인지와 상관없이 안 되므로 「재적생」은 풀이하지 않는다. 「휴학생도 할 수 있다」까지 적으니
+    영어와 중국어로 「Yes, you can repeat the class because B0 is not C+ or lower」라고 답했다.
+    """
 
     question, citations = result.get("search_words") or message, result["citations"]
     notes = []
     if drops_a_course(question) and any(_DROPPING_TITLE in citation["article_path"] for citation in citations):
         notes.append(_DROPPING_NOTE)
-    if _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
+    if not barred and _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
         notes.append(_ENROLLED_NOTE)
     return "".join(f"{note}\n\n" for note in notes)
 
@@ -747,7 +751,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     system, form = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT, answer_format(lang, markdown=markdown)
     if is_open_case(message, result["citations"], result.get("search_words", "")):
         system, form = open_case_prompt(system), form + OPEN_CASE_FORMATS.get(lang, OPEN_CASE_FORMATS["ko"])
-    words = _word_notes(result, message)
+    words = _word_notes(result, message, barred=bool(grades and grades.barred))
     if grades and grades.note:
         words += f"{grades.note}\n\n"
     user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{words}{form}"

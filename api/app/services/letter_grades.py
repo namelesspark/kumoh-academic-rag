@@ -98,6 +98,9 @@ _ANOTHER_MATTER = re.compile(
 )
 # 신청할 때를 놓친 사정과, 언제나 몇 번을 묻는 말은 재수강 앞에 있어도 그것이 묻는 일이다.
 _TOO_LATE = re.compile(r"(?:언제|몇\s?(?:번|개|과목))(?:부터|까지|이나)?\s?(?:재수|다시|또)|놓[쳤친쳐]|늦(?:[었게어]|은(?!\s나이))|깜[빡박]|까먹|기간[가-힣]?\s?(?:지[났나]|끝)")
+# 계절학기를 가리키는 말. 휴학 중에 계절학기로 재수강하는 것은 다른 일이 아니다. 휴학생도 계절학기를 듣는다.
+_SEASON = re.compile(r"계절|(?:여름|겨울|하계|동계)\s?학기")
+_ON_LEAVE = re.compile(r"휴학\s?(?:중|생|기간|상태)")
 # 재수강 조건이 정하지 않는 성적. 대학원의 재수강은 이 규정에 없고, 다른 학교에서 받은 성적에도 이 조건을 쓴다는 말이 없다. 견주어 주니
 # 모델이 근거 없이 「재수강할 수 있습니다」라고 답했다. 「대학원 가려고 하는데」, 「교환학생 가기 전에」는 이 학교 학부에서 받은 성적이다.
 _ELSEWHERE = re.compile(
@@ -117,8 +120,8 @@ _BEFORE_HOPED = re.compile(
     r"|(?:能|可以|最高|最多|想)\s?[得拿考是到刷给]到?\s?个?$|只有\s?$"
 )
 _AFTER_HOPED = re.compile(
-    r"(?:까지)?(?:밖에)?[가-힣]?\s?(?:노[리려]|목표|받고\s?싶|받으려|[받맞]을(?!\s?[거것])|못\s?받(?!았)|안\s?(?:나(?!왔)|주|준|줘)|나올(?!\s?[거것])|나와[요?]|나오나|줘[요?]|어려[우울워]|힘들)"
-    r"|(?:\s?이상)?으?로[도는]?\s?(?:올|바[가-힣]|만들|역전|제한|깎[이여임])|에서\s?(?:잘[리린려]|막[히힌혀]|끊[기긴겨])|[이가]\s?(?:최선|한계)(?!였|이었)|\s?이상\s?(?:받|나)|(?:까지|\s?이[상하])만?\s?(?:안\s?)?준[다대]|\s?(?:तक\s)?(?:(?:मिल|पा)\s?सक|चाहिए|के\sलिए)"
+    r"(?:까지)?(?:밖에)?[가-힣]?\s?(?:노[리려]|목표|받고\s?싶|받으려|[받맞]을(?!\s?[거것])|줄\s?수|못\s?받(?!았)|안\s?(?:나(?!왔)|주|준|줘)|나올(?!\s?[거것])|나와[요?]|나오나|줘[요?]|어려[우울워]|힘들)"
+    r"|(?:\s?이상)?으?로[도는]?\s?(?:올|바[가-힣]|만들|역전|제한|깎[이여임])|에서\s?(?:잘[리린려]|막[히힌혀]|끊[기긴겨])|[이가]\s?(?:최선|한계)(?!였|이었)|\s?이상은?\s?(?:(?:안|못)\s?)?(?:받|나)|(?:까지|\s?이[상하])만?\s?(?:안\s?)?준[다대]|\s?(?:तक\s)?(?:(?:मिल|पा)\s?सक|चाहिए|के\sलिए)"
 )
 # 과목에 붙은 등급은 앞에 무슨 말이 있든 종전 성적이다(「재수강하면 D+ 받은 과목은 없어져?」).
 _OF_A_COURSE = re.compile(r"[가-힣]?\s?(?:(?:받은|맞은|나온|뜬)(?!다|\s?(?:사람|친구|선배|적))|였던)|(?:인\s?|\s)?(?:과목|수업|강의)")
@@ -134,9 +137,13 @@ def _read(question: str, search_words: str = "") -> list[tuple[str, bool]]:
 
     text, words = _plain(question), _plain(search_words)
     retaking = [match.end() for match in _RETAKING.finditer(text)]
-    if not (retaking or _RETAKING.search(words)) or _ANOTHER_MATTER.search(words or text[retaking[-1]:]):
+    if not (retaking or _RETAKING.search(words)):
         return []
-    if _TOO_LATE.search(text) or _ELSEWHERE.search(text):
+    asked = words or text[retaking[-1]:]
+    if _SEASON.search(words or text):
+        # 모델은 「휴학 중에」를 「휴학 계절학기 재수강」으로도 옮긴다.
+        asked = asked.replace("휴학", "") if words else _ON_LEAVE.sub("", asked)
+    if _ANOTHER_MATTER.search(asked) or _TOO_LATE.search(text) or _ELSEWHERE.search(text):
         return []
     read, asks_the_limit = [], any(match["limit"] for match in _ASKS_THE_HIGHEST.finditer(text))
     for grade, start, end in map(_grade, _GRADE.finditer(text)):
@@ -170,7 +177,7 @@ def _read_beside(question: str, search_words: str) -> list[tuple[str, bool]] | N
 # 「A등급까지」로 답했다. 셋째 조의 「취소」는 더하지 않는다. 「수강신청 취소 및 삭제」가 함께 올라온다.
 # 필수 과목의 F를 꼭 재수강해야 하는지 물으면 필수 과목은 이수하라는 조(「교육과정의 이수」)도 더한다.
 _ASKS_THE_HIGHEST = re.compile(
-    r"(?P<limit>최고|최대|상한|만점|가장\s?높|(?:성적|점수)에?\s?제한|(?:어디|몇\s?점)까지)|(?:어느|어떤|무슨|몇)\s?(?:정도|등급|성적|학점)?까지|아무리|열심히|highest|maximum|\bmax\b|\bbest\b|\bcap(?:ped)?\b|最高|最多|上限|अधिकतम|सबसे"
+    r"(?P<limit>최고|최대|상한|만점|가장\s?높|(?:성적|점수)에?\s?제한|(?:어디|얼마|몇\s?점)까지)|(?:어느|어떤|무슨|몇)\s?(?:정도|등급|성적|학점)?까지|아무리|열심히|highest|how\shigh|maximum|\bmax\b|\bbest\b|\bcap(?:ped)?\b|最高|最多|上限|अधिकतम|सबसे|ज\u093c?्यादा\sसे|मैक्स"
 )
 _ASKS_THE_OLD = re.compile(
     r"(?:예전|옛날?|이전|종전|기존|원래|처음|전에\s?받은|두)\s?(?:성적|학점|점수|기록|[a-f](?![a-z]))|지[워우]|없어[지져짐]|사라[지져짐]|덮|복구|살[려아]|돌아[가갈간]|둘\s?중|[높낮]은\s?(?:쪽|걸|거)"
@@ -198,16 +205,34 @@ def retake_terms(question: str, search_words: str = "") -> tuple[str, ...]:
     # 예전 성적을 물었으면 받고 싶은 성적은 사정이다. 받을 수 있는 성적을 적은 조까지 보내니, 「재수강해서 A+ 받으면 예전 C0는 삭제돼?」에
     # 「삭제 처리되지 않습니다」라고 답했다.
     highest = _ASKS_THE_HIGHEST.search(text) or not old and any(hoped and grade.startswith("A") for grade, hoped in read)
-    # 계절학기를 물으면 계절수업의 조들이 앞에 온다. 거기에 둘 다 더하면 재수강 조건을 적은 조가 다섯 자리 밖으로 밀려난다.
-    if not (highest or old) and "계절" not in text and (any(hoped for grade, hoped in read) or _AFTER_RETAKING.search(text)):
-        highest = old = True
+    season = _SEASON.search(text) or _SEASON.search(_plain(search_words))
+    hopes = any(hoped for grade, hoped in read)
+    if not (highest or old) and (hopes or _AFTER_RETAKING.search(text)):
+        # 계절학기를 물으면 계절수업의 조들이 앞에 오고 다른 조에는 두 자리까지만 남는다(`seats_beside_season`). 둘 다 더하면 재수강 조건을 적은
+        # 조가 밀려나므로, 받고 싶은 성적을 적었을 때만 받을 수 있는 성적의 조를 더한다.
+        highest, old = (hopes, False) if season else (True, True)
     if highest:
         terms += ["성적의", "평가"]
+        if season:
+            # 받을 수 있는 성적을 적은 항의 첫말이다. 외국어 질문의 검색어에는 「성적」이 따로 들어 있어, 이 말이 없으면 성적을 적은 다른 조가 그
+            # 자리에 온다.
+            terms.append("재수강한")
     if old:
         terms += ["성적의", "이수구분의"]
     if _ASKS_IF_IT_MUST.search(text) and _failed_a_required_course(text):
         terms += ["교육과정의", "이수"]
     return tuple(dict.fromkeys(terms))
+
+
+def seats_beside_season(query: str) -> int:
+    """계절학기를 물어 다섯 자리가 모두 계절수업의 조일 때, 그 밖의 조에 줄 자리의 수(`chat_retrieval._ai_candidates`).
+
+    재수강해서 받을 성적을 물었으면 둘이다. 재수강 조건과 받을 수 있는 성적은 서로 다른 조에 있다. 조건만 보내니 「계절학기로 D+ 재수강하면 A+ 받을 수
+    있어?」에 「받을 수 있습니다」, 「상한은 없습니다」라고 답했다. 외국어 질문의 검색어에는 `keep_retake`가 더한 말이 이미 들어 있다.
+    """
+
+    words = " ".join((query, *retake_terms(query)))
+    return 2 if all(word in words for word in ("수강신청과목", "성적의", "평가")) else 1
 
 
 def keep_retake(question: str, words: str) -> str:
@@ -249,6 +274,7 @@ class Comparison:
     snippets: tuple[str, ...]  # 조건을 풀어 적은 조문들. 조건이 없는 조문은 받은 그대로다.
     note: str  # 질문 아래에 적을 한 줄. 견줄 종전 성적이나 조건이 없으면 비어 있다.
     asked: bool  # 그 등급의 재수강을 물은 질문인지. 다른 일을 물은 질문(「D+ 재수강 신청은 언제 해?」)이면 아니다.
+    barred: bool = False  # 재수강을 물었는데 적은 등급이 모두 조건에 들지 않는지
 
 
 def compare(snippets: Sequence[str], question: str, search_words: str = "") -> Comparison | None:
@@ -287,6 +313,7 @@ def compare(snippets: Sequence[str], question: str, search_words: str = "") -> C
         return Comparison(tuple(written), "", asked)
     limit, wording = limits.popitem()
     allowed = _allowed((grade for grade, hoped in read if not hoped), limit)
+    barred = asked and bool(allowed) and not any(allowed.values())
     text, terms = _plain(question), retake_terms(question, search_words)
     must = _ASKS_IF_IT_MUST.search(text)
     if not asked or "성적의" in terms and not (must or _ASKS_IF_IT_CAN.search(text)):
@@ -302,7 +329,7 @@ def compare(snippets: Sequence[str], question: str, search_words: str = "") -> C
         # 되는지만 물은 질문이다. 조건에 적힌 바로 그 등급이거나 그보다 높으면 조문의 조건만 옮기고 끝날 때가 있었다.
         # 「C+도 되는지」라고만 적으니 될 것으로 읽고 「A0는 재수강이 가능합니다. … A0는 대상에서 제외됩니다」라고 답하기도 했다.
         sentences.append(f"{', '.join(unsaid)}가 되는지 안 되는지 답에 씁니다.")
-    return Comparison(tuple(written), " ".join(sentences), asked)
+    return Comparison(tuple(written), " ".join(sentences), asked, barred)
 
 
 def conditions(text: str) -> tuple[str, str]:

@@ -182,7 +182,7 @@ class WhatIsAskedTests(unittest.TestCase):
             ("다시 듣는 과목은 잘 봐도 B+까지라던데", "B+*"), ("재수강 과목은 열심히 하면 B+까지는 돼?", "B+*"), ("재수강 과목은 아무리 해도 B+야?", "B+*"), ("재수강은 B+까지밖에 안 나온다며?", "B+*"), ("재수강은 B+밖에 못 받아?", "B+*"),
             ("재수강은 B+로 제한돼?", "B+*"), ("재수강은 B+로 깎이나요?", "B+*"), ("재수강은 B+로 깎여?", "B+*"), ("재수강은 B+로 깎임?", "B+*"), ("재수강은 B+가 최선이야?", "B+*"), ("재수강은 B+이 한계야?", "B+*"),
             *((f"재수강은 B+에서 {cut}", "B+*") for cut in ("잘리나요?", "잘린대", "잘려?", "막히나요?", "막힌대", "막혀?", "끊기나요?", "끊긴대", "끊겨?")),
-            *((f"재수강은 B+{given}", "B+*") for given in ("까지 준다던데", "까지만 준대", " 이하만 준대", " 이상 안 준대")),
+            *((f"재수강은 B+{given}", "B+*") for given in ("까지 준다던데", "까지만 준대", " 이하만 준대", " 이상 안 준대", " 이상 안 나온다는데", " 이상은 못 받는다던데", " 이상은 나와?")),
             ("B+ 노리고 재수강", "B+*"), ("B+까지 노려서 재수강", "B+*"), ("B+ 목표로 재수강", "B+*"), ("B+ 받고 싶어서 재수강", "B+*"), ("B+ 받으려고 재수강", "B+*"), ("재수강은 B+ 받을 수 있어?", "B+*"), ("재수강은 B+ 맞을 수 있어?", "B+*"), ("재수강은 B+ 안 주지?", "B+*"), ("재수강은 B+ 안 준다던데?", "B+*"), ("재수강은 B+ 안 줘?", "B+*"), ("재수강 과목도 B+는 줘요?", "B+*"), ("재수강 과목도 B+ 줘?", "B+*"), ("재수강이면 깎는다던데 B+도 어려울까요?", "B+*"), ("재수강이면 B+는 어려워?", "B+*"), ("재수강은 B+ 어려우려나", "B+*"), ("재수강은 B+ 힘들지?", "B+*"), ("재수강 과목은 B+까지만 받을 수 있어?", "B+*"),
             ("B+ 못 받아서 재수강", "B+*"), ("재수강 과목은 B+ 안 나와?", "B+*"), ("재수강 과목은 B+가 나올까?", "B+*"), ("재수강 과목도 B+ 나와?", "B+*"), ("재수강 과목은 B+도 나와요?", "B+*"), ("재수강 과목은 B+ 나오나요?", "B+*"),
             ("D+를 B+로 올리려고 재수강", "D+ B+*"), ("D+에서 B+로 바꾸고 싶어서 재수강", "D+ B+*"), ("D+를 B+로 만들고 싶어서 재수강", "D+ B+*"), ("D+에서 B+로 역전하려고 재수강", "D+ B+*"), ("D+를 B+로도 올릴 수 있어? 재수강하려고", "D+ B+*"), ("D+를 B+로는 올릴 수 있어? 재수강하려고", "D+ B+*"), ("B+ 이상으로도 올릴 수 있어? D+ 받은 걸 다시 들으려고", "B+* D+"), ("재수강 과목은 B+ 이상 받아?", "B+*"), ("재수강 과목은 B+ 이상 나와?", "B+*"),
@@ -415,6 +415,20 @@ class SentTextTests(unittest.TestCase):
         self.assertIn(NOTED_BADGE, sent)
         self.assertIn(WHO_SPELLED.removesuffix(" <개정 2098.1.1.>"), sent)  # 쪽지를 적은 글에서는 개정 날짜를 뺀다.
 
+    def test_note_on_leave_is_left_out_only_when_the_grade_rules_the_retake_out(self):
+        # 휴학생도 할 수 있다는 풀이가 함께 가면, 안 되는 등급인데도 「할 수 있습니다」로 답을 시작했다.
+        winter = "제20조(겨울놀이) 겨울놀이는 재적생으로서 원하는 자가 한다."
+        for question, noted in (
+            ("휴학 중인데 A0 받은 과목 겨울학기로 재수강할 수 있어?", False),
+            ("휴학 중인데 D+ 받은 과목 겨울학기로 재수강할 수 있어?", True),
+            ("휴학 중인데 A0랑 D+ 받은 과목 겨울학기로 재수강할 수 있어?", True),
+            # 글자만으로 정해지지 않거나 다른 일을 물었으면 전처럼 적는다.
+            ("휴학 중인데 B 받은 과목 겨울학기로 재수강할 수 있어?", True),
+            ("휴학 중인데 A0 받은 과목 재수강 신청은 언제 해?", True),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(ai_chat._ENROLLED_NOTE in user_text(found(WHO, winter), question), noted)
+
     def test_question_in_another_language_gets_the_same_comparison(self):
         for lang, message in (("en", "I got a D+. Can I take it again?"), ("zh", "D+的课可以重修吗？"), ("hi", "D+ आया है, क्या दोबारा पढ़ सकते हैं?")):
             with self.subTest(lang=lang):
@@ -485,17 +499,26 @@ class SearchTests(unittest.TestCase):
                 "평점 2.3인데 D0 재수강 돼?", "평점 올리려고 D0 재수강하고 싶은데 가능해?", "어떤 성적이 재수강 돼? D0도 돼?", "시간이 남아서 D0 재수강하려는데 돼?", "기존 class에서 D0 받았는데 재수강 돼?",
                 "My GPA is 2.3. Can I retake a D+ class?", "My GPA was 2.3. Can I retake a D+ class?", "With a GPA of 2.3, can I retake a D+ class?", "我的GPA是2.3，D+能重修吗",
                 # 계절학기를 물었으면 무엇을 물었는지 뚜렷할 때만 더한다.
-                "C0 받은 과목 계절학기에 다시 들으면 재수강으로 인정돼?", "C0 과목 계절학기에 재수강하면 B+ 받을 수 있어?",
+                "C0 받은 과목 계절학기에 다시 들으면 재수강으로 인정돼?",
+                *(f"D+ 과목 {season}에 재수강하면 어떻게 돼?" for season in ("계절수업", "여름학기", "겨울 학기", "하계학기", "동계학기")),
+                # 휴학 중에 계절학기로 재수강하는 것은 다른 일이 아니다.
+                *(f"D+ 재수강을 {leave} 계절학기로 할 수 있어?" for leave in ("휴학 중에", "휴학생이", "휴학 기간에", "휴학 상태로")),
             )),
             # 재수강해서 받을 수 있는 성적
             (highest, (
-                "재수강하면 A+ 받을 수 있어?", "C0 과목 계절학기에 재수강하면 최고 몇 점이야?",
+                "재수강하면 A+ 받을 수 있어?", "F였던 과목 재수강인데 A+ 줄 수 있어?",
                 *(f"D+ 재수강하면 {asked}" for asked in (
-                    "최고 몇 점이야?", "최대는?", "상한 있어?", "만점 나와?", "가장 높은 성적은?", "아무리 잘해도 안 돼?", "열심히 하면?", "성적 제한 있어?", "점수 제한 있어?", "점수에 제한이 있어?", "어디까지 받아?", "몇 점까지 줘?", "무슨 성적까지 줘?", "무슨 학점까지 줘?",
+                    "최고 몇 점이야?", "최대는?", "상한 있어?", "만점 나와?", "가장 높은 성적은?", "아무리 잘해도 안 돼?", "열심히 하면?", "성적 제한 있어?", "점수 제한 있어?", "점수에 제한이 있어?", "어디까지 받아?", "몇 점까지 줘?", "무슨 성적까지 줘?", "무슨 학점까지 줘?", "얼마까지 받아?",
                     "어떤 등급까지 줘?", "어느 정도까지 줘?", "몇까지 나와?",
                 )),
-                *(f"If I retake a D+, {asked}" for asked in ("what is the highest?", "what's the maximum?", "what's the max?", "what's the best I can do?", "is there a cap?", "is it capped?")),
+                *(f"If I retake a D+, {asked}" for asked in ("what is the highest?", "how high can I get?", "what's the maximum?", "what's the max?", "what's the best I can do?", "is there a cap?", "is it capped?")),
                 "D+重修最高多少", "D+重修最多多少", "D+重修有上限吗", "D+ दोबारा लेने पर अधिकतम क्या?", "D+ दोबारा लेने पर सबसे अच्छा क्या?",
+                *(f"D+ दोबारा लेने पर {most} क्या?" for most in ("ज़्यादा से ज़्यादा", "ज्यादा से ज्यादा", "मैक्सिमम")),
+            )),
+            # 계절학기를 물으면 바깥 자리가 둘뿐이라, 받을 수 있는 성적을 적은 항의 첫말까지 더한다.
+            (highest + ("재수강한",), (
+                "C0 과목 계절학기에 재수강하면 최고 몇 점이야?", "계절학기로 D+ 재수강하면 A+ 받을 수 있어?", "겨울학기에 D+ 재수강하면 A+도 나와?", "계절학기로 D+ 재수강할 수 있어? A+도 받을 수 있어?",
+                "C0 과목 계절학기에 재수강하면 B+ 받을 수 있어?",
             )),
             # 종전 성적이 어떻게 되는지
             (old, (
@@ -516,7 +539,7 @@ class SearchTests(unittest.TestCase):
             )),
             (who, ("D+ 받은 전공필수 꼭 재수강해야 돼?", "F 받은 교양 꼭 재수강해야 돼?", "F 받은 전공필수 재수강 돼?", "F인데 전필 아니면 꼭 재수강해야 돼?")),
             # 예전 성적을 물었으면 받고 싶은 성적은 사정이다. 받을 수 있는 성적을 적은 조까지 보내니 「삭제되지 않습니다」라고 답했다.
-            (old, ("재수강해서 A0 받으면 예전 D+는 지워져?", "재수강 후 A+를 취득하면 기존 C0는 삭제돼?", "If I retake it and get an A0, will my old D+ disappear?")),
+            (old, ("재수강해서 A0 받으면 예전 D+는 지워져?", "재수강 후 A+를 취득하면 기존 C0는 삭제돼?", "계절학기로 D+ 재수강해서 A+ 받으면 예전 성적은 지워져?", "If I retake it and get an A0, will my old D+ disappear?")),
             # 재수강한 뒤의 일인데 둘 가운데 무엇인지 모르겠으면 둘 다 더한다. 둘 다 물었을 때도 그렇다.
             (both, (
                 "D+ 재수강하면 성적표에 두 번 다 나와?", "D+ 재수강을 하면 뭐가 바뀌어?", "D+ 재수강 마치면 어떻게 돼?", "D+ 재수강 끝나면 어떻게 돼?", "D+ 재수강해서 또 떨어지면?", "D+ 재수강했는데 또 떨어지면?", "재수강한 과목은 D+가 또 더해져?", "D+ 재수강에서 시험을 잘 보면?", "D+ 재수강하다 또 떨어지면?", "재수강 결과가 D+로 똑같으면?",
@@ -530,7 +553,7 @@ class SearchTests(unittest.TestCase):
                     self.assertEqual(retake_terms(question), terms)
 
     def test_other_questions_are_searched_as_before(self):
-        for question in ("재수강 신청은 언제 해?", "D+ 받으면 학점 인정돼?", "C언어 재수강 어떻게 해?", "평점 2.3인데 재수강 돼?", "휴학은 몇 학기까지?"):
+        for question in ("D+ 재수강을 휴학 중에 할 수 있어?", "계절학기에 D+ 재수강하고 휴학하면 어떻게 돼?", "재수강 신청은 언제 해?", "D+ 받으면 학점 인정돼?", "C언어 재수강 어떻게 해?", "평점 2.3인데 재수강 돼?", "휴학은 몇 학기까지?"):
             with self.subTest(question=question):
                 self.assertEqual(retake_terms(question), ())
         self.assertEqual(search_query("재수강 신청은 언제 해?"), "재수강 신청")
@@ -546,6 +569,25 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(self.found_first("성적이 D+ 나왔는데 재수강 되나요?"), "제12조")
         self.assertEqual(self.found_first("D+ 받은 거 다시 들을 수 있어?"), "제12조")
 
+    def test_seasonal_question_about_the_highest_grade_finds_both_articles(self):
+        """계절수업의 조가 다섯 자리를 모두 차지해도, 재수강 조건을 적은 조와 받을 수 있는 성적을 적은 조가 함께 든다."""
+
+        season = [f"제{number}조(계절수업의 {title}) 계절수업의 {title}은 학기마다 정한다. 계절수업의 성적은 따로 알린다." for number, title in enumerate(("수강대상", "수강신청", "개설", "학점", "시간", "안내"), 21)]
+        source = STARLIGHT["source"].replace("제10조", "제1장 별빛 수업\n제10조", 1) + "제2장 계절수업\n" + "\n".join(season) + "\n"
+        retrieval = build_regulations_retrieval([{**STARLIGHT, "source": source}]).chat_retrieval
+        for question, beside in (
+            ("계절학기로 D+ 재수강하면 A+ 받을 수 있어?", {"제12조", "제13조"}),
+            # 외국어 질문은 한국어 검색어로 찾는다. 모델이 「성적평가」를 붙여 적었으면 「평가」를 다시 더하지 않는다.
+            (keep_retake("If I retake a D+, can I get an A+?", "계절학기 재수강 성적평가"), {"제12조", "제13조"}),
+            # 받을 성적을 묻지 않았으면 바깥 자리는 하나다.
+            ("D+ 받은 과목 계절학기로 재수강할 수 있어?", {"제12조"}),
+            ("계절학기 수강 신청은 어떻게 해?", {"제12조"}),
+        ):
+            with self.subTest(question=question):
+                citations = retrieval.build_result(question, None, relaxed=True)["citations"]
+                self.assertEqual(len(citations), 5)
+                self.assertEqual({re.match(r"제\d+조", citation["article_path"])[0] for citation in citations if "계절수업" not in citation["section"]}, beside)
+
     def test_foreign_question_keeps_what_the_search_words_lost(self):
         question = "I got a D+ last term. Can I take the course again?"
         self.assertEqual(keep_retake(question, "재수강 학점 인정"), "재수강 학점 인정 수강신청과목")
@@ -555,6 +597,13 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(keep_retake("Can I take the course again?", "재수강 가능"), "재수강 가능")
         # 검색어가 다른 일을 가리키면 재수강은 사정일 뿐이다.
         self.assertEqual(keep_retake(question, "재수강 신청 기간"), "재수강 신청 기간")
+        self.assertEqual(keep_retake(question, "휴학 재수강 성적"), "휴학 재수강 성적")
+        # 휴학 중에 계절학기로 재수강하는 것은 다른 일이 아니다.
+        self.assertEqual(keep_retake(question, "휴학 계절학기 재수강"), "휴학 계절학기 재수강 수강신청과목")
+        self.assertEqual(keep_retake(question, "휴학 계절학기 재수강 신청 기간"), "휴학 계절학기 재수강 신청 기간")
+        # 계절학기를 물었는지는 한국어 검색어로도 안다.
+        self.assertEqual(keep_retake("If I retake a D+, can I get an A+?", "계절학기 재수강 성적"), "계절학기 재수강 성적 수강신청과목 성적의 평가 재수강한")
+        self.assertEqual(keep_retake("If I retake a D+, what happens?", "계절학기 재수강"), "계절학기 재수강 수강신청과목")
         # 원래 질문에 재수강이라는 말이 없어도 검색어에 있으면 더한다.
         self.assertEqual(keep_retake("D+, may I enroll a second time?", "과목 재수강"), "과목 재수강 수강신청과목")
 
