@@ -306,7 +306,9 @@ function page({
     script.indexOf("function motionPreference("),
     script.indexOf("function changeFeature("),
   );
-  runInNewContext(langCode + titleCode + updateSendCode + controller + asking + submitting + motionCode, context);
+  // 상태 줄의 진행 문구를 보고 있는 대화의 것으로 맞추는 도우미(showProgress, setProgress).
+  const progressCode = script.slice(script.indexOf("function showProgress("), script.indexOf("// 사진 요청과 글자 요청이 이어지는 동안"));
+  runInNewContext(langCode + titleCode + updateSendCode + controller + asking + submitting + motionCode + progressCode, context);
   // 이 화면 조각에는 화면 전환, 선택 표시, 깊이 생각 효과 구독이 포함된다.
   assert.equal(motionChanges.length, 3);
   return {
@@ -506,6 +508,58 @@ test("채팅 화면 위의 뒤로 버튼은 첫 화면으로 돌아가 규정 �
     assert.equal(p.document.body.attributes.get("data-view"), "home");
     assert.equal(p.focus(), p.get("#question"));
   }
+  // 다만 초점을 쥔 버튼이 이 이동으로 숨으면 초점이 갈 곳을 잃는다. 누른 버튼은 초점을 받으므로 머리글의 홈 버튼을 누르면 늘 그렇다.
+  // 그때는 뒤로 버튼으로 돌아올 때와 같은 자리로 보낸다. 브라우저의 뒤로 가기로 돌아올 때도 같다.
+  bar.append(p.get("#chat-back"));
+  p.run("featurePanels = [fakePanel]");
+  for (const held of ["#home-button", "#conversation-toggle", "#chat-back"]) {
+    for (const [open, target] of [["graduationTurn = null; openedCard = null", card], ["graduationTurn = {}; openedCard = null", title], [calendarOpen, panelTitle]]) {
+      for (const leave of [() => p.get("#home-button").click(), () => { p.window.location.hash = ""; p.windowEvents.get("popstate")(); }]) {
+        p.run(`${open}; setChatView(true)`);
+        p.get(held).focus();
+        leave();
+        assert.equal(p.document.body.attributes.get("data-view"), "home");
+        assert.equal(p.focus(), target, `${held} ${open}`);
+        assert.equal(target.focusOptions.preventScroll, true);
+      }
+    }
+  }
+  // 대화 내용 안의 버튼도 채팅 화면과 함께 사라진다. 답 안의 버튼을 누른 뒤 브라우저의 뒤로 가기로 돌아올 때가 그렇다.
+  const transcript = p.get("#transcript");
+  for (const [open, target] of [["graduationTurn = null; openedCard = null", card], ["graduationTurn = {}; openedCard = null", title], [calendarOpen, panelTitle]]) {
+    for (const leave of [() => p.get("#home-button").click(), () => { p.window.location.hash = ""; p.windowEvents.get("popstate")(); }]) {
+      p.run(`${open}; setChatView(true)`);
+      const inTurn = p.get("#in-turn");
+      transcript.append(inTurn);
+      inTurn.focus();
+      leave();
+      assert.equal(p.document.body.attributes.get("data-view"), "home");
+      assert.equal(p.focus(), target, `대화 내용 안 ${open}`);
+      assert.equal(target.focusOptions.preventScroll, true);
+    }
+  }
+  // 대화 내용 자리 자체는 첫 화면에도 남는다(글쇠로 넘기려고 초점을 받는 자리다). 거기 있던 초점은 옮기지 않는다.
+  p.run("graduationTurn = null; openedCard = null; setChatView(true)");
+  transcript.focus();
+  p.window.location.hash = ""; p.windowEvents.get("popstate")();
+  assert.equal(p.document.body.attributes.get("data-view"), "home");
+  assert.equal(p.focus(), transcript);
+  // 첫 화면에서는 대화 내용 자리 안에 카드가 있다. 이미 첫 화면일 때 다시 첫 화면으로 가도(로고 누르기) 그 안의 초점은 옮기지 않는다.
+  const onHome = p.get("#on-home");
+  transcript.append(onHome);
+  onHome.focus();
+  p.run("setChatView(false)");
+  assert.equal(p.focus(), onHome);
+  // 채팅 화면으로 갈 때는 숨는 버튼이 없다. 그 버튼들이 초점을 쥐고 있어도 옮기지 않는다.
+  // 누른 것이 초점을 받지 않는 브라우저에서, 뒤로 버튼에 초점을 둔 채 목록의 다른 대화를 눌러 열 때가 그렇다.
+  for (const held of ["#home-button", "#conversation-toggle", "#chat-back"]) {
+    p.run(`${calendarOpen}; setChatView(true)`);
+    p.get(held).focus();
+    p.run("setChatView(true)");
+    assert.equal(p.document.body.attributes.get("data-view"), "chat");
+    assert.equal(p.focus(), p.get(held), held);
+  }
+  p.run("openedCard = null; featurePanels = []; graduationTurn = null");
 });
 
 test("움직임 줄이기는 전환 API를 호출하지 않는다", () => {

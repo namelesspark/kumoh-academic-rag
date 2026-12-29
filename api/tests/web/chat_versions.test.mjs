@@ -176,6 +176,8 @@ function page(values = new Map([[historyKey, JSON.stringify([{ id: "fictional-ch
     setTimeout() {}, clearTimeout() {}, reducedMotion: () => true, settlePanel() {}, moveRest: async () => {}, screenTransition: null,
     // restAssistant는 찾는 중인 요청이 남지 않았을 때 테크모를 평소로 돌리는 함수다. 여기서는 테크모를 그리지 않는다.
     techmoBubble() {}, scrollToLatest() {}, showAssistant() {}, restAssistant() {}, celebrate() {}, localizeReplyAuthors() {},
+    // showProgress는 상태 줄의 진행 문구를 보고 있는 대화의 것으로 맞추는 함수다. 여기에는 상태 줄이 없다.
+    showProgress() {}, setProgress() {},
     showTitle() {}, resay() {}, translateStatic() {}, renderTitles() {}, renderLangButtons() {},
     sourceLink: (url, title) => context.element("a", "test-source", title),
     citationCard: () => context.element("section", "evidence"),

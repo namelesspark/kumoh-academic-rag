@@ -87,6 +87,7 @@ function submission(storage) {
     historyAccount: "browse", chatView: true, requestedChatView: true,
     renderConversations: idle, renderActiveConversation: idle, scrollToLatest: idle,
     showAssistant: idle, restAssistant: idle, updateSend: idle, setupTurnActions: idle, celebrate: idle,
+    showProgress: idle, setProgress: idle,
     element,
     setChatView(value) { context.chatView = context.requestedChatView = value; },
     async requestChatAnswer() {

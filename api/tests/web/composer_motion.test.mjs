@@ -364,7 +364,9 @@ function askPage(route, { timeoutSignal = null } = {}) {
     between('input.addEventListener("keydown"', 'composer.addEventListener("submit"') +
     between("async function requestJson(", "function textProblem(") +
     between("async function answerFromText(", "function readingPanel(") +
-    between("async function runPhotoRequest(", "function scrollToLatest("), context);
+    between("async function runPhotoRequest(", "function scrollToLatest(") +
+    // 상태 줄의 진행 문구를 보고 있는 대화의 것으로 맞추는 도우미(showProgress, setProgress).
+    between("function showProgress(", "// 사진 요청과 글자 요청이 이어지는 동안"), context);
   const record = { id: "fictional-1", time: 1, title: "가상 질문", messages: [{ role: "question", text: "가상 질문", time: 1, sources: [] }], turns: [] };
   context.conversations = [record];
   context.activeConversation = record;
