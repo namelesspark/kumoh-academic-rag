@@ -70,7 +70,7 @@ function loadPage({ transition, reduced = false, legacy = false, legacyMotion = 
     replaceChildren(...nodes) { for (const child of this.children) if (child instanceof Element) child.parent = null; this.children = []; this.append(...nodes); }
     contains(node) { for (let at = node; at; at = at.parent) if (at === this) return true; return false; }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); this.parent = null; }
-    focus() { focused = this; focusCalls.push(this); focusLocked.push(this.disabled); }
+    focus(options) { focused = this; focusCalls.push(this); focusLocked.push(this.disabled); this.focusOptions = options; }
     click() { this.clicks++; this.listeners.get("click")?.({}); }
     scrollIntoView() {}
   }
@@ -2081,7 +2081,7 @@ test("보관한 대화가 아직 답을 기다리면, 다른 대화의 실패가
 
 test("사진으로 물은 대화를 지우면, 사진을 읽는 요청이 끝나기 전에도 테크모와 상태 줄이 그 대화를 기다리지 않는다", async () => {
   // 사진을 읽는 요청에는 끊는 신호가 없다. 대화를 지워도 요청은 끝까지 간다.
-  for (const how of ["하나 지우기", "보고 있지 않을 때 지우기", "모두 지우기"]) {
+  for (const how of ["하나 지우기", "보고 있지 않을 때 지우기", "모두 지우기", "보고 있지 않을 때 모두 지우기"]) {
     const page = loadPage({ abort: true });
     page.get("#photo-file").files = [{ type: "image/png", size: 100, slice() { return "가상 사진"; } }];
     submitQuestion(page, "가상 사진 질문");
@@ -2099,6 +2099,12 @@ test("사진으로 물은 대화를 지우면, 사진을 읽는 요청이 끝나
       assert.equal(petState(page), "searching");
       page.evaluate("removeConversation(conversations[0])");
     } else {
+      if (how === "보고 있지 않을 때 모두 지우기") {
+        // 새 대화 화면으로 옮긴 뒤 모두 지운다. 보고 있던 대화가 기다리던 것이 아니어도 테크모를 살핀다.
+        page.get("#new-conversation").click();
+        assert.equal(page.evaluate("activeConversation"), null);
+        assert.equal(petState(page), "searching");
+      }
       page.get("#clear-conversations").click();
       page.evaluate("confirmDelete").click();
     }
@@ -2237,8 +2243,15 @@ test("대화를 지워도 테크모의 오류 모습과 답변 표시는 그대�
     assert.equal(asked.pending, false, how);
     assert.equal(asked.unread, true, how);
     assert.equal(petState(page), "answer", how);
-    page.evaluate("conversations.unshift({ id: 'conversation-done', time: 1, title: '가상 끝난 대화', messages: [], turns: [], photo: false, unread: false })");
-    page.evaluate("removeConversation(conversations[0])");
+    if (how === "하나 지우기") {
+      page.evaluate("conversations.unshift({ id: 'conversation-done', time: 1, title: '가상 끝난 대화', messages: [], turns: [], photo: false, unread: false })");
+      page.evaluate("removeConversation(conversations[0])");
+    } else {
+      // 답이 온 그 대화까지 모두 지워도 표시는 그대로다.
+      page.get("#clear-conversations").click();
+      page.evaluate("confirmDelete").click();
+      assert.equal(page.evaluate("conversations.length"), 0, how);
+    }
     assert.equal(petState(page), "answer", how);
   }
 });
@@ -2437,6 +2450,83 @@ test("잠금이 걸려 있는 동안에는, 사진 요청의 단계가 바뀌거
   }
 });
 
+test("잠금이 걸려 있는 동안 새 대화를 시작해도, 상태 줄에 잠금을 건 요청의 문구가 그대로다", async () => {
+  // 새 대화는 목록의 「새 대화」, 테크모, 보던 대화를 보관하는 메뉴로 시작한다. 셋 다 잠금 중에도 눌린다.
+  for (const how of ["목록의 새 대화", "테크모", "보던 대화 보관"]) {
+    const page = loadPage({ abort: true });
+    const { asked, reading } = await askWithPhoto(page);
+    page.get("#chat-back").click();
+    assert.equal(page.evaluate("activeConversation"), asked, how);
+    assert.equal(statusText(page), READING, how);
+    page.cards[CALENDAR].click();
+    const panel = page.requests.length - 1;
+    assert.equal(page.evaluate("busy"), true, how);
+    const locked = statusText(page);
+    assert.equal(["", READING, ASKING].includes(locked), false, locked);
+    // 전에는 여기서 상태 줄을 바로 비워, 보내기는 잠긴 채 이유를 적은 문구만 사라졌다.
+    if (how === "목록의 새 대화") page.get("#new-conversation").click();
+    else if (how === "테크모") page.get("#pet").click();
+    else page.evaluate("menuRecord = activeConversation; menuOrigin = null; runMenu('archive')");
+    assert.equal(page.evaluate("activeConversation"), null, how);
+    assert.equal(page.body.attributes.get("data-view"), "chat", how);
+    assert.equal(page.evaluate("busy"), true, how);
+    assert.equal(page.get("#send").disabled, true, how);
+    assert.equal(statusText(page), locked, how);
+    // 잠금이 풀리면 비운다. 사진은 아직 읽는 중이지만 그 대화를 보고 있지 않다.
+    page.finish({ events: [] }, panel);
+    await turns(6);
+    assert.equal(page.evaluate("busy"), false, how);
+    assert.equal(asked.pending, true, how);
+    assert.equal(statusText(page), "", how);
+    page.responses[reading].resolve({ ok: false, status: 500 });
+    await turns(6);
+    assert.equal(asked.pending, false, how);
+    assert.equal(statusText(page), "", how);
+  }
+});
+
+test("한국어가 아닌 화면에서도 진행 문구는 그 언어로 한 번만 적히고, 언어를 바꾸면 따라 바뀐다", async () => {
+  const READING_EN = "Reading the text in the photo…", READING_ZH = "正在读取照片中的文字…";
+  const page = loadPage({ abort: true });
+  page.evaluate('applyLang("en")');
+  attachPhoto(page);
+  submitQuestion(page, "가상 사진 질문 하나");
+  const first = page.evaluate("activeConversation");
+  assert.equal(first.pending, true);
+  assert.equal(statusText(page), READING_EN);
+  // 대화에는 옮기기 전의 글을 적어 둔다. 옮긴 글을 적어 두면 언어를 바꾼 뒤에도 앞 언어로 남는다.
+  assert.equal(first.progress, READING);
+  page.get("#new-conversation").click();
+  assert.equal(statusText(page), "");
+  attachPhoto(page);
+  submitQuestion(page, "가상 사진 질문 둘");
+  page.get("#photo-file").files = [];
+  const second = page.evaluate("activeConversation");
+  assert.deepEqual([first.pending, second.pending], [true, true]);
+  page.evaluate("openConversation(conversations.find(record => record.title.endsWith('하나')))");
+  assert.equal(page.evaluate("activeConversation"), first);
+  assert.equal(statusText(page), READING_EN);
+  // 보고 있지 않은 대화의 요청이 끝나도 같은 글을 다시 쓰지 않는다. 옮기기 전의 글과 견주면 한국어가 아닌 화면에서는 늘 다르다고 보아 다시 쓴다.
+  const status = page.get("#status");
+  let text = status.textContent, written = 0;
+  Object.defineProperty(status, "textContent", { configurable: true, get: () => text, set: value => { written++; text = value; } });
+  page.responses[1].resolve({ ok: false, status: 500 });
+  await turns(6);
+  assert.equal(second.pending, false);
+  assert.equal(first.pending, true);
+  assert.equal(statusText(page), READING_EN);
+  assert.equal(written, 0);
+  // 언어를 바꾸면 그 언어로 다시 적는다. 다른 대화를 보다 돌아와도 지금 언어다.
+  page.evaluate('applyLang("zh")');
+  assert.equal(statusText(page), READING_ZH);
+  page.get("#new-conversation").click();
+  assert.equal(statusText(page), "");
+  page.evaluate("openConversation(conversations.find(record => record.title.endsWith('하나')))");
+  assert.equal(statusText(page), READING_ZH);
+  page.evaluate('applyLang("ko")');
+  assert.equal(statusText(page), READING);
+});
+
 test("머리글의 홈 버튼을 눌러 돌아오면, 숨는 그 버튼에 초점이 남지 않고 뒤로 버튼으로 돌아올 때와 같은 자리로 간다", async () => {
   for (const index of panelCards) {
     const page = loadPage();
@@ -2445,7 +2535,8 @@ test("머리글의 홈 버튼을 눌러 돌아오면, 숨는 그 버튼에 초�
     const title = page.panel(index).querySelector("[data-panel-title]");
     submitQuestion(page);
     assert.equal(page.body.attributes.get("data-view"), "chat");
-    // 브라우저에서 누른 버튼은 초점을 받는다. 그 버튼이 첫 화면에서 숨으면 초점이 갈 곳을 잃고, 열어 둔 패널을 Esc로 닫을 수 없었다.
+    // 글쇠로 누른 버튼은 초점을 쥐고 있고, Windows의 Chrome·Edge는 마우스로 누른 버튼에도 초점을 준다.
+    // 그 버튼이 첫 화면에서 숨으면 초점이 갈 곳을 잃고, 열어 둔 패널을 Esc로 닫을 수 없었다.
     const home = page.get("#home-button");
     home.focus();
     home.click();
@@ -2460,16 +2551,22 @@ test("머리글의 홈 버튼을 눌러 돌아오면, 숨는 그 버튼에 초�
     home.focus();
     home.click();
     assert.equal(page.focus(), page.cards[ASK]);
-    // 초점이 다른 곳(입력 칸)에 있으면 전처럼 옮기지 않는다.
+    // 초점이 다른 곳(입력 칸)에 있으면 전처럼 옮기지 않는다. 누른 버튼에 초점을 주지 않는 브라우저(macOS의 Safari 등)에서 마우스로 누를 때가 그렇다.
     page.evaluate("setChatView(true)");
     page.get("#question").focus();
     home.click();
     assert.equal(page.body.attributes.get("data-view"), "home");
     assert.equal(page.focus(), page.get("#question"));
+    // 그런 브라우저에서 초점이 본문에 있었으면 돌아온 뒤에도 본문에 있다. 이 이동이 잃게 한 초점이 아니어서 옮기지 않는다(아직 다루지 않는 경우다).
+    page.evaluate("setChatView(true)");
+    page.body.focus();
+    home.click();
+    assert.equal(page.body.attributes.get("data-view"), "home");
+    assert.equal(page.focus(), page.body);
   }
 });
 
-test("답 안의 버튼을 누른 뒤 브라우저의 뒤로 가기로 돌아오면, 사라진 그 버튼에 초점이 남지 않고 뒤로 버튼으로 돌아올 때와 같은 자리로 간다", async () => {
+test("답 안의 버튼이 초점을 쥔 채 브라우저의 뒤로 가기로 돌아오면, 사라진 그 버튼에 초점이 남지 않고 뒤로 버튼으로 돌아올 때와 같은 자리로 간다", async () => {
   for (const index of panelCards) {
     const page = loadPage();
     page.cards[index].click();
@@ -2484,7 +2581,8 @@ test("답 안의 버튼을 누른 뒤 브라우저의 뒤로 가기로 돌아오
     await turns(6);
     assert.equal(asked.pending, false);
     assert.equal(page.body.attributes.get("data-view"), "chat");
-    // 브라우저에서 누른 버튼은 초점을 받고, 그 뒤 브라우저의 뒤로 가기를 눌러도 초점은 거기 남는다.
+    // 답 안의 버튼이 초점을 쥐고 있는 때다. 글쇠(Tab)로 옮겨 왔거나, 「다시 답하기」의 답이 다 온 뒤 앱이 그 버튼에 초점을 돌려준 때(#203)가 그렇다.
+    // 그 뒤 브라우저의 뒤로 가기를 눌러도 초점은 거기 남는다.
     const transcript = page.get("#transcript");
     const inTurn = descendants(asked.turns[0]).find(node => node.className === "turn-regenerate");
     assert.ok(inTurn, "답 아래에 다시 답하기 버튼이 있어야 한다");
@@ -2510,6 +2608,17 @@ test("답 안의 버튼을 누른 뒤 브라우저의 뒤로 가기로 돌아오
     page.get("#question").focus();
     page.evaluate("setChatView(false, false)");
     assert.equal(page.focus(), page.get("#question"));
+    // 「다시 답하기」를 누른 직후는 다르다. 답을 기다리는 동안 그 버튼이 잠기고, 브라우저는 잠긴 버튼의 초점을 본문으로 떨어뜨린다(#203).
+    // 그때 브라우저의 뒤로 가기로 돌아오면 초점은 이미 본문에 있다. 이 이동이 잃게 한 초점이 아니어서 옮기지 않는다(아직 다루지 않는 경우다).
+    page.evaluate("setChatView(true)");
+    inTurn.focus();
+    inTurn.click();
+    assert.equal(asked.pending, true);
+    assert.equal(inTurn.disabled, true);
+    page.body.focus();
+    page.evaluate("setChatView(false, false)");
+    assert.equal(page.body.attributes.get("data-view"), "home");
+    assert.equal(page.focus(), page.body);
   }
 });
 
@@ -2528,6 +2637,8 @@ test("학사 일정·캠퍼스 안내의 「다시 시도」를 누르면, 사�
     assert.equal(page.requests.length, 2);
     assert.equal(descendants(content).includes(retry), false);
     assert.equal(page.focus(), title);
+    // 제목이 화면 밖에 있어도 화면을 끌어 올리지 않는다.
+    assert.equal(title.focusOptions?.preventScroll, true);
     // 초점이 패널 밖(입력 칸)에 있으면 옮기지 않는다. 누른 버튼이 초점을 받지 않는 브라우저가 그렇다.
     page.responses[1].resolve({ ok: false, status: 503 });
     await setImmediate();

@@ -1373,8 +1373,11 @@ function setChatView(next, push = true) {
     row = composer.getBoundingClientRect?.();
     const focusInList = Boolean(sidebar?.contains?.(document.activeElement));
     // 초점을 쥔 것이 이 이동으로 사라지면 초점이 갈 곳을 잃는다. 머리글의 홈 버튼, 채팅 화면의 뒤로·목록 버튼, 대화 내용 안의 버튼이 그렇다.
-    // 누른 버튼은 초점을 받으므로 머리글의 홈 버튼으로 돌아올 때 늘 그랬고, 답 안의 버튼을 누른 뒤 브라우저의 뒤로 가기로 돌아올 때도 그랬다.
+    // 누른 버튼에 초점을 주는 브라우저(Windows의 Chrome·Edge 등)에서는 머리글의 홈 버튼으로 돌아올 때마다 그랬고,
+    // 답 안의 버튼이나 링크가 초점을 쥔 채 브라우저의 뒤로 가기로 돌아올 때도 그랬다.
     // 그러면 열어 둔 패널을 Esc로 닫을 수 없었다. 그때는 뒤로 버튼으로 돌아올 때와 같은 자리로 보낸다.
+    // 이 이동보다 먼저 초점을 잃은 경우는 여기서 다루지 않는다. 누른 버튼에 초점을 주지 않는 브라우저(macOS의 Safari 등)에서 마우스로 누른 홈 버튼,
+    // 누르면 잠기거나 사라지는 버튼(「다시 답하기」, 사진 답의 「다시 시도」)이 그렇다. 그때 초점은 이미 본문에 있다.
     // 대화 내용 자리(transcript) 자체는 첫 화면에도 남으므로 빼고, 첫 화면에서는 그 안에 카드가 있으므로 채팅 화면을 떠날 때만 본다.
     const held = document.activeElement;
     const inChatOnly = held === homeButton || held === drawerToggle || Boolean(chatBar?.contains?.(held))
@@ -1883,7 +1886,9 @@ function startNewConversation() {
   input.value = "";
   photoFile.value = "";
   photoNote.textContent = "";
-  statusLine.textContent = "";
+  // 보는 대화가 없어진다. 상태 줄은 직접 비우지 않고 showProgress에 맡긴다. 잠금을 건 요청이 도는 중이면 그 문구를 남겨야 한다.
+  // 전에는 여기서 바로 비워, 학사 일정을 불러오는 중에 목록의 「새 대화」나 테크모를 누르면 보내기는 잠긴 채 이유를 적은 문구만 사라졌다.
+  showProgress();
   setChatView(true); renderConversations(); input.focus();
 }
 document.querySelector("#new-conversation")?.addEventListener("click", startNewConversation);

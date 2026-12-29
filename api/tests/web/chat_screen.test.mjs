@@ -508,8 +508,9 @@ test("채팅 화면 위의 뒤로 버튼은 첫 화면으로 돌아가 규정 �
     assert.equal(p.document.body.attributes.get("data-view"), "home");
     assert.equal(p.focus(), p.get("#question"));
   }
-  // 다만 초점을 쥔 버튼이 이 이동으로 숨으면 초점이 갈 곳을 잃는다. 누른 버튼은 초점을 받으므로 머리글의 홈 버튼을 누르면 늘 그렇다.
-  // 그때는 뒤로 버튼으로 돌아올 때와 같은 자리로 보낸다. 브라우저의 뒤로 가기로 돌아올 때도 같다.
+  // 다만 초점을 쥔 버튼이 이 이동으로 숨으면 초점이 갈 곳을 잃는다. 글쇠로 누른 홈 버튼이 그렇고, 누른 버튼에 초점을 주는 브라우저
+  // (Windows의 Chrome·Edge 등)에서는 마우스로 누른 홈 버튼도 그렇다. 그때는 뒤로 버튼으로 돌아올 때와 같은 자리로 보낸다.
+  // 브라우저의 뒤로 가기로 돌아올 때도 같다.
   bar.append(p.get("#chat-back"));
   p.run("featurePanels = [fakePanel]");
   for (const held of ["#home-button", "#conversation-toggle", "#chat-back"]) {
@@ -524,7 +525,7 @@ test("채팅 화면 위의 뒤로 버튼은 첫 화면으로 돌아가 규정 �
       }
     }
   }
-  // 대화 내용 안의 버튼도 채팅 화면과 함께 사라진다. 답 안의 버튼을 누른 뒤 브라우저의 뒤로 가기로 돌아올 때가 그렇다.
+  // 대화 내용 안의 버튼도 채팅 화면과 함께 사라진다. 답 안의 버튼이 초점을 쥔 채 브라우저의 뒤로 가기로 돌아올 때가 그렇다.
   const transcript = p.get("#transcript");
   for (const [open, target] of [["graduationTurn = null; openedCard = null", card], ["graduationTurn = {}; openedCard = null", title], [calendarOpen, panelTitle]]) {
     for (const leave of [() => p.get("#home-button").click(), () => { p.window.location.hash = ""; p.windowEvents.get("popstate")(); }]) {
