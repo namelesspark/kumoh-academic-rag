@@ -1265,6 +1265,7 @@ function switchHistoryAccount(account) {
     .map(record => ({ ...record, saved: true, committedMessages: record.messages.slice() }));
   activeConversation = null;
   // 앞 계정의 대화가 남긴 진행 문구를 지운다. 두면 다음에 들어온 사람에게 「사진에서 글자를 읽는 중…」이 계속 보인다.
+  // 2026-12-30부터는 화면이 놓일 때 setChatView도 상태 줄을 다시 맞춘다. 이 호출은 그보다 먼저 맞춘다.
   showProgress();
   archiveOpen = false;
   closeMenu(false);
@@ -1408,6 +1409,7 @@ function setChatView(next, push = true) {
     closeDrawer(false);
     updateSend();
     // 진행 문구는 채팅 화면에서만 보인다. 첫 화면으로 가면 비우고, 그 대화로 돌아오면 다시 보여 준다.
+    // 화면을 놓는 바로 이 자리에서 맞춘다. 바꿔 달라고 한 때나 움직임이 끝난 때에 맞추면, 그 사이에 보이는 화면과 문구가 어긋난다.
     showProgress();
     techmoBubble();
     // 화면 전환과 서랍 닫기로 inert가 모두 풀린 뒤에 초점을 옮긴다. 숨거나 inert가 된 목록에
@@ -2614,8 +2616,9 @@ function setBusy(pending, message = "서버에 질문을 보내는 중…") {
   for (const reask of transcript.querySelectorAll(".reask")) reask.disabled = pending;
   // 요청이 시작되면 찾는 중으로 바꾼다. 잠금을 풀 때는 요청이 남긴 축하·보류·오류 상태를 그대로 둔다.
   // 결과를 남기지 않고 끝난 요청이 있을 때만 평소로 돌려 대기 점이 남지 않게 한다.
-  // 답을 기다리는 대화가 남아 있으면 찾는 중으로 둔다(2026-12-30). 불러오던 학사 일정·캠퍼스 안내를 닫으면 잠금이 그 자리에서 풀리는데,
-  // 그때 평소로 돌리면 답을 기다리는 중인데도 「궁금한 점을 물어보세요」가 됐다. 그 답이 끝나면 요청이 남긴 표시나 restAssistant가 정리한다.
+  // 그때에도 답을 기다리는 대화가 남아 있으면 찾는 중으로 둔다(2026-12-30). 보고 있지 않은 대화나 보관한 대화여도 같다(restAssistant와 같은 조건).
+  // 불러오던 학사 일정·캠퍼스 안내를 닫으면 잠금이 결과 없이 풀리는데, 전에는 그때 평소로 돌려 답을 기다리는 중인데도
+  // 「궁금한 점을 물어보세요」가 됐다. 기다리던 답이 끝나면 요청이 남긴 표시나 restAssistant가 정리한다.
   if (pending) showAssistant("searching");
   else if (assistantState === "searching" && !conversations.some(record => record.pending)) showAssistant("idle");
   updateSend();
@@ -2634,9 +2637,10 @@ function restAssistant() {
 // 사진 요청은 문구를 대화에 적어 두고(record.progress), 보는 대화가 바뀌거나 사라질 때마다 showProgress가 상태 줄을 다시 맞춘다.
 // 전에는 사진을 읽는 동안 다른 대화를 열거나, 그 대화를 지우거나, 로그아웃해도 문구가 남았고 요청이 끝난 뒤에도 지워지지 않았다.
 // 잠금을 건 요청의 문구가 있는 동안에는 건드리지 않는다. 잠금이 풀리면 setBusy가 이 함수를 불러 보고 있는 대화의 문구로 맞춘다.
-// 첫 화면에는 대화가 보이지 않는다. 「뒤로」·머리글의 홈 버튼·브라우저의 뒤로 가기로 첫 화면에 오면 보던 대화는 그대로지만(activeConversation),
-// 그 문구는 채팅 화면에서만 보여 준다(2026-12-30). 전에는 사진을 읽는 동안 첫 화면의 지도 아래에 「사진에서 글자를 읽는 중…」이 남았다.
-// 화면이 바뀔 때마다 setChatView가 이 함수를 불러, 그 대화로 돌아오면 지금 단계의 문구가 다시 보인다.
+// 첫 화면에는 대화가 보이지 않는다. 「뒤로」·머리글의 홈 버튼과 로고·브라우저의 뒤로 가기·학생 패널(goHome)로 첫 화면에 오면 보던 대화는
+// 그대로지만(activeConversation), 그 문구는 채팅 화면에서만 보여 준다(2026-12-30). 전에는 사진을 읽는 동안 첫 화면의 지도 아래에
+// 「사진에서 글자를 읽는 중…」이 남았다. 화면이 놓일 때마다 setChatView가 이 함수를 불러, 그 대화로 돌아오면 지금 단계의 문구가 다시 보인다.
+// 바꿔 달라고 한 화면(requestedChatView)이 아니라 놓여 있는 화면(chatView)으로 정한다. 화면이 움직이며 바뀌는 동안에는 앞의 화면이 아직 보인다.
 function showProgress() {
   if (busy) return;
   const message = chatView && activeConversation?.pending ? activeConversation.progress ?? "" : "";
@@ -4905,6 +4909,7 @@ composer.addEventListener("submit", event => {
     conversations = conversations.sort((a, b) => b.time - a.time).slice(0, 20);
     if (chatView && requestedChatView) renderActiveConversation();
     // 첫 화면에서 보낸 질문은 새 대화가 된다. 앞서 보던 대화의 진행 문구를 새 대화에 남기지 않는다.
+    // 2026-12-30부터는 화면이 놓일 때 setChatView도 상태 줄을 다시 맞춘다. 이 호출은 그보다 먼저 맞춘다.
     showProgress();
   }
   const record = activeConversation;
