@@ -265,11 +265,12 @@ class SeasonNoteTests(unittest.TestCase):
         )
 
     @staticmethod
-    def left(leave="제3조 제2항", early=""):
+    def left(leave="제3조 제2항", early="", skipping=False):
         credits_alone = (
             f"계절수업으로 졸업에 필요한 학점을 다 채워도 등록한 학기 수와 평점평균까지 기준에 맞아야 조기졸업할 수 있다({early})."
             if early else "등록한 학기 수가 모자라는 학생은 계절수업으로 졸업에 필요한 학점을 다 채워도 졸업할 수 없다."
         )
+        credits_alone += " 등록하지 않은 학기는 등록한 학기 수에 들지 않는다." if skipping else ""
         return f"{credits_alone} 복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({leave}).\n\n"
 
     def test_the_note_says_whose_rule_it_is_right_before_the_answer_format(self):
@@ -284,6 +285,28 @@ class SeasonNoteTests(unittest.TestCase):
                         plain = ai_chat.build_messages(result, message, markdown=markdown)
                     self.assertEqual([sent[0], sent[1]["content"].replace(self.note(), "")], [plain[0], plain[1]["content"]])
                     self.assertEqual(result, self.found(self.LEAVE, self.COUNTED))
+
+    def test_who_is_on_leave_now(self):
+        """휴학을 말한 학생이 지금 휴학 중인지 읽는다. 빈자리(`_`)에 들어갈 말은 `/`로 나눈다."""
+        for expected, template, words in (
+            (True, "작년에 복학했다가 _", "휴학 중인데/휴학중/휴학 상태인데/휴학생인데/휴학생이고/휴학생이에요/휴학생예요/휴학생입니다/휴학생이라/휴학생임/지금 휴학이고/현재 휴학이고/지금은 휴학이고"),
+            (True, "휴학했고 복학_", "하면/할 건데/해야 하는데/하려고/ 안 하고/ 못 하고/ 예정/ 전/ 신청만 했고/ 시/ 때/은 내년/을 앞두고/도 아직/인데/이고/이라/이에요"),
+            (True, "작년에 복학했다가 또 쉬었고 _", "복학 예정이야/복학하기 전이야/복학 전에 들으려고"),
+            (True, "I came back once but now I am _", "on leave/on a leave"),
+            (False, "복학했고 휴학 _", "중에 들었어/중이었을 때 들었어/중이던 때 들었어/중였을 때 들었어/중이 아니야/중은 아니야/중 아니야/상태에서 들었어/상태가 아니야"),
+            (False, "휴학했는데 _", "돌아와서 다녀/돌아왔어/돌아온 학생이야/군대 다녀와서 다녀/군대 다녀왔어/군대 다녀온 학생이야/군대 갔다 와서 다녀/군대 갔다 왔어/군대 갔다 온 학생이야"),
+            (False, "휴학_", "했었어/했다가 들었어/ 끝났어/ 한 적 있어/ 한 번도 못 해 봤어/은 한 적 없어/을 한 적 없어/도 한 적 없어/ 안 했어/ 안 하고 들어/ 없이 다녔어/생 아니야/중 아니야/ 상태 아니야/ 상태가 아니야/은 아니야/이 아니야/ 마치고 다녀/ 마쳤어"),
+            (False, "휴학했고 _ 복학이라 지금 다녀", "작년 3월/지난 학기/올해"), (False, "_ from my leave", "I'm back/I’m back"),
+            (False, "I _ from my leave", "came back/got back/am back/have been back/will be back/am now back/returned"),
+            (False, "I _", "never took a leave/am not on leave/am no longer on leave/am not on a leave"),
+            (False, "我休学后_", "复学了/返校了/回来了/回到学校了"), (False, "我_休学", "没/没有/从未/从没"), (False, "छुट्टी के बाद _ आया", "लौट/वापस"),
+        ):
+            for word in words.split("/"):
+                message = template.replace("_", word)
+                with self.subTest(message=message):
+                    self.assertIs(ai_chat._on_leave_now({"search_words": "휴학"}, message), expected)
+        # 휴학을 말하지 않은 질문은 읽지 않는다.
+        self.assertFalse(ai_chat._on_leave_now({}, "4학년인데 계절학기로 채우면 졸업돼?"))
 
     def test_the_places_are_read_from_the_articles_that_go_along(self):
         # 조 번호를 코드에 적어 두면 규정이 바뀔 때 틀린 말이 된다.
@@ -326,7 +349,7 @@ class SeasonNoteTests(unittest.TestCase):
             ((self.LEAVE, self.COUNTED, tuition), self.ASKED, self.note(registering=True)),  # 말하지 않아도 등록금의 조가 함께 가면 그 조로 답한다.
             ((self.LEAVE, self.COUNTED, ("제6조(가상 등록금 돌려주기)", tuition[1])), self.ASKED, self.note()),
             ((self.LEAVE, self.COUNTED), self.ASKED, self.note()),
-            ((self.LEAVE, self.COUNTED, tuition), "7학기째인데 계절로 채우고 졸업하면 등록금 안 내도 돼?", self.left()),
+            ((self.LEAVE, self.COUNTED, tuition), "7학기째인데 계절로 채우고 졸업하면 등록금 안 내도 돼?", self.left(skipping=True)),
         ):
             with self.subTest(articles=articles, message=message):
                 text = user_text(self.found(*articles), message)
@@ -335,6 +358,82 @@ class SeasonNoteTests(unittest.TestCase):
         for articles, message in (((self.LEAVE, self.COUNTED, tuition), "계절학기 등록 언제 해?"), ((self.COUNTED, tuition), "계절학기로 채우면 다음 학기 등록 안 해도 돼?")):
             with self.subTest(articles=articles, message=message):
                 self.assertNotIn(ai_chat._NOT_REGISTERING_NOTE, user_text(self.found(*articles), message))
+
+
+    def test_a_student_who_will_not_register_is_told_that_it_does_not_count(self):
+        # 이 문장이 없으면 「이번이 8학기째」라는 학생에게 이미 여덟 학기를 채웠다고 답한다.
+        for lang, message, words in (
+            ("ko", "8학기째인데 들을 과목이 없어요. 계절로 채우면 되는데 등록해야 해?", ""), ("ko", "7학기째인데 계절로 채우면 8학기 등록 안 해도 졸업돼?", ""), ("ko", "막학기 등록 없이 계절로 채우고 졸업돼?", ""),
+            ("en", "fictional: nothing left to take in my last semester. must I register to graduate?", "가상 계절수업 졸업"), ("zh", "虚构：第七学期，不注册能毕业吗？", "가상 계절수업 졸업"),
+            ("en", "fictional: seventh semester. can I skip paying and graduate?", "가상 계절수업 등록 없이 졸업"),
+        ):
+            with self.subTest(message=message):
+                self.assertIn(self.left(skipping=True), user_text(self.found(self.LEAVE, self.COUNTED, search_words=words), message, lang=lang))
+        for message in ("7학기째인데 계절로 채우면 졸업돼?", "4학년 1학기인데 계절로 다 채우면 바로 졸업돼요?"):
+            with self.subTest(message=message):
+                self.assertIn(self.left(), user_text(self.found(self.LEAVE, self.COUNTED), message))
+        self.assertIn(self.left(early="제9조 제1항", skipping=True), user_text(self.found(self.LEAVE, self.COUNTED, self.EARLIER), "조기졸업하려고 하는데 계절로 채우면 8학기 등록 안 하고 졸업돼?"))
+
+    def test_a_student_on_leave_now_is_told_that_they_register_again(self):
+        # 휴학 중에 들은 학생은 복학하고 한 학기를 더 다녀야 한다. 「다음 학기에 등록하지 않는다」를 함께 보내면 거꾸로 읽는다.
+        self.assertIn("등록금도 낸다", ai_chat._REGISTERING_AGAIN_NOTE)
+        for lang, message, words in (
+            ("ko", "휴학 중인데 계절로 채우면 다음 학기 등록 안 하고 졸업돼?", ""), ("ko", "휴학생인데 겨울 계절로 채우면 등록금 안 내고 졸업돼?", ""), ("ko", "지금은 휴학했고 계절로 채우면 등록 없이 졸업돼?", ""),
+            ("ko", "휴학 상태로 계절만 듣고 등록 안 하고 졸업할래", ""), ("ko", "내년에 휴학하고 계절로 채우면 등록금 안 내도 졸업돼?", ""), ("ko", "복학 안 하고 계절로 채워서 등록금 없이 졸업돼?", ""),
+            ("ko", "예전에 복학했다가 지금 휴학 중인데 계절로 채우면 등록 안 해도 졸업돼?", ""), ("ko", "복학하면 바로 졸업돼? 계절로 채우고 등록금 안 내려고", ""),
+            ("en", "fictional: I'm on leave. Can I graduate without registering?", "휴학 가상 계절수업"), ("en", "fictional: I came back once and now I am on a leave. Graduate without registering?", "휴학 가상 계절수업"),
+            ("zh", "虚构：我在休学，不注册能毕业吗？", "휴학 가상 계절수업"), ("hi", "काल्पनिक: मैं छुट्टी पर हूँ, बिना रजिस्ट्रेशन स्नातक?", "휴학 가상 계절수업"),
+        ):
+            with self.subTest(message=message):
+                text = user_text(self.found(self.LEAVE, self.COUNTED, search_words=words), message, lang=lang)
+                self.assertIn(f"{self.note().rstrip()} {ai_chat._REGISTERING_AGAIN_NOTE}\n\n답 형식" if lang == "ko" else f"{self.note().rstrip()} {ai_chat._REGISTERING_AGAIN_NOTE}\n\n", text)
+                self.assertNotIn(ai_chat._NOT_REGISTERING_NOTE, text)
+        # 등록을 말하지 않았으면 보내지 않는다.
+        self.assertNotIn(ai_chat._REGISTERING_AGAIN_NOTE, user_text(self.found(self.LEAVE, self.COUNTED), "휴학 중인데 계절로 채우면 졸업돼?"))
+        for lang, message, words in (
+            ("ko", "작년 9월 복학인데 계절로 채우면 등록 안 해도 졸업돼?", ""), ("ko", "휴학 갔다 왔고 계절로 채우면 등록금 안 내고 졸업돼?", ""), ("ko", "휴학했다가 돌아왔는데 계절로 채우면 등록 안 해도 졸업돼?", ""), ("ko", "군휴학 다녀와서 계절로 채우면 등록 없이 졸업돼?", ""),
+            ("ko", "휴학했었고 계절로 채우면 등록금 안 내고 졸업돼?", ""), ("ko", "휴학 끝나고 계절로 채우면 등록 안 하고 졸업돼?", ""), ("ko", "휴학은 한 적 없고 계절로 채우면 등록 안 해도 졸업돼?", ""), ("ko", "휴학 한 번도 안 했는데 계절로 채우면 등록금 내고 졸업해?", ""),
+            ("ko", "휴학 안 했어요. 계절로 채우면 등록 안 하고 졸업돼?", ""), ("ko", "휴학 없이 다녔고 계절로 채우면 등록 안 해도 졸업돼?", ""), ("ko", "휴학생 아니고 재학생인데 계절로 채우면 등록금 안 내고 졸업돼?", ""), ("ko", "휴학 중에 들은 게 있고 지금은 복학했어요. 계절로 채우면 등록 안 하고 졸업돼?", ""),
+            ("en", "fictional: I came back from leave. Graduate without registering?", "휴학 가상 계절수업"), ("en", "fictional: I returned last year. Graduate without registering?", "휴학 가상 계절수업"), ("en", "fictional: I'm not on leave. Graduate without registering?", "휴학 가상 계절수업"),
+            ("en", "fictional: I never took a leave. Graduate without registering?", "휴학 가상 계절수업"), ("en", "fictional: I am back now. Graduate without registering?", "휴학 가상 계절수업"), ("en", "fictional: I'm no longer on leave. Graduate, no tuition?", "휴학 가상 계절수업"),
+            ("zh", "虚构：我去年复学了，不注册能毕业吗？", "휴학 가상 계절수업"), ("zh", "虚构：我已经返校了，不注册能毕业吗？", "휴학 가상 계절수업"), ("zh", "虚构：我回来上学了，不注册能毕业吗？", "휴학 가상 계절수업"), ("zh", "虚构：我没休学过，不注册能毕业吗？", "휴학 가상 계절수업"), ("zh", "虚构：我从未休学，不注册能毕业吗？", "휴학 가상 계절수업"),
+            ("hi", "काल्पनिक: मैं लौट आया हूँ, बिना रजिस्ट्रेशन स्नातक?", "휴학 가상 계절수업"), ("hi", "काल्पनिक: मैं वापस आ गया हूँ, बिना रजिस्ट्रेशन स्नातक?", "휴학 가상 계절수업"),
+        ):
+            with self.subTest(message=message):
+                self.assertIn(self.note(registering=True), user_text(self.found(self.LEAVE, self.COUNTED, search_words=words), message, lang=lang))
+
+    def test_the_five_year_major_is_told_how_many_semesters_it_takes(self):
+        # 같은 항에 여러 학기 수가 나란히 있어서, 모델은 조기졸업의 학기 수를 이 전공의 것으로 읽었다.
+        review = ("제8조(가상 졸업사정)", "제8조(가상 졸업사정) ① 가상 졸업은 44학기 이상 등록을 필한 학생이 한다. 다만, 건축학전공은 55학기 이상 등록을 필한 학생, 33학기 이상 등록을 필한 가상 학생으로 한다.")
+        sentence = "건축학전공은 55학기 이상 등록해야 졸업할 수 있다(제8조 제1항). "
+        for message in ("건축학전공인데 4년 다녔고 계절로 채우면 졸업돼?", "건축학과 4학년인데 계절로 채우면 졸업돼?"):
+            with self.subTest(message=message):
+                self.assertIn(f"</질문>\n\n{sentence}{self.left()}답 형식", user_text(self.found(self.LEAVE, self.COUNTED, review), message))
+                self.assertIn(f"</질문>\n\n{self.left()}답 형식", user_text(self.found(self.LEAVE, self.COUNTED), message))
+        asked = self.found(self.LEAVE, self.COUNTED, review, search_words="건축학전공 가상 계절수업 졸업")  # 외국어 질문의 전공 이름은 검색어에서 읽는다.
+        self.assertIn(f"{sentence}{self.left()}", user_text(asked, "fictional: architecture, seventh semester. can I graduate after the summer class?", lang="en"))
+        for message in ("7학기째인데 계절로 채우면 졸업돼?", "건축공학전공 7학기째인데 계절로 채우면 졸업돼?"):
+            with self.subTest(message=message):
+                self.assertIn(f"</질문>\n\n{self.left()}답 형식", user_text(self.found(self.LEAVE, self.COUNTED, review), message))
+
+    def test_a_student_who_names_only_the_total_is_told_that_credits_are_not_all(self):
+        # 이 문장이 없으면 「130학점을 채우면 졸업 요건이 완료된다」고 답했다. 들은 학점도 말한 질문에 붙이면, 두 수를 견주어 아직 모자란다고 답했다.
+        more = ai_chat._NOT_ONLY_CREDITS_NOTE
+        self.assertIn("학점 말고도", more)
+        for lang, message, words, registering in (
+            ("ko", "계절학기로 130학점 딱 맞추면 바로 졸업이죠?", "", False), ("ko", "계절로 160학점 채우면 등록금 안 내고 졸업돼?", "", True),
+            ("en", "fictional: 130 credits with a summer class. Is that all I need to graduate?", "계절수업 130학점 졸업", False), ("zh", "虚构：暑期修满130学分就能毕业吗？", "계절수업 졸업", False), ("hi", "काल्पनिक: समर क्लास से 130 क्रेडिट, स्नातक?", "계절수업 졸업", False),
+        ):
+            for markdown in (False, True):
+                with self.subTest(message=message, markdown=markdown):
+                    sent = user_text(self.found(self.LEAVE, self.COUNTED, search_words=words), message, lang=lang, markdown=markdown)
+                    self.assertTrue(sent.endswith(f"\n\n{self.note(registering=registering).rstrip()} {more}\n\n{ai_chat.answer_format(lang, markdown=markdown)}"))
+        for message in (
+            "총 140학점 필요한데 135학점 이수했고 계절로 채우면 졸업돼?", "127/130인데 계절로 채우면 졸업돼?", "지금 127학점인데 계절로 채우면 졸업돼?", "계절로 채우면 졸업돼?",
+            "7학기째인데 계절로 130학점 채우면 졸업돼?", "계절 들어도 130학점이 안 채워지면 졸업은 어떡해?",
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn(more, user_text(self.found(self.LEAVE, self.COUNTED), message))
 
     def test_a_student_who_stays_short_of_credits_is_told_to_register(self):
         # 「계절수업으로 채우면 졸업할 수 있다」고만 적어 보내면, 다 듣고도 학점이 모자란 학생에게 등록하지 않아도 된다고 답한다.
@@ -395,6 +494,7 @@ class SeasonNoteTests(unittest.TestCase):
             # 등록할 학기가 남았거나 다 듣고도 모자란다고 말했으면 그 말이 먼저다.
             ((self.LEAVE, self.COUNTED, most), "7학기째이고 졸업까지 12학점 남았는데 계절 들으면 끝나?", self.left()),
             ((self.LEAVE, self.COUNTED, most), "졸업까지 12학점 남았는데 계절 들어도 3학점이 모자라. 어떡해?", f"{ai_chat._STILL_SHORT_NOTE} 복학한 뒤"),
+            ((self.LEAVE, self.COUNTED, most), "계절 들어도 12학점이 모자라. 졸업은 어떡해?", f"{ai_chat._STILL_SHORT_NOTE} 복학한 뒤"),
         ):
             with self.subTest(articles=articles, message=message):
                 self.assertIn(f"</질문>\n\n{wanted}", user_text(self.found(*articles), message))
@@ -406,6 +506,14 @@ class SeasonNoteTests(unittest.TestCase):
             with self.subTest(message=message, words=words):
                 self.assertNotIn("한 번의 계절수업에서", user_text(self.found(*articles, search_words=words), message, lang="en" if words else "ko"))
 
+
+    def test_two_numbers_that_disagree_only_bring_the_most_a_season_gives(self):
+        # 「친구는 12학점, 저는 3학점 남았는데」를 12학점 모자란 학생으로 읽으면, 졸업할 수 있는 학생에게 못 한다고 답한다.
+        most = ("제5조(가상 한도)", "제5조(가상 한도) 가상 계절수업에서 취득하는 별점은 9학점까지로 한다.")
+        for message, registering in (("친구는 12학점 남았고 저는 3학점 남았는데 여름 계절 들으면 졸업돼?", False), ("친구는 12학점 남았고 저는 3학점 남았는데 계절 들으면 다음 학기 등록 안 해도 돼?", True)):
+            with self.subTest(message=message):
+                sentences = f"{self.note().rstrip()} 한 번의 계절수업에서 딸 수 있는 학점은 9학점까지다(제5조)."
+                self.assertIn(f"</질문>\n\n{sentences}{f' {ai_chat._NOT_REGISTERING_NOTE}' if registering else ''}\n\n답 형식", user_text(self.found(self.LEAVE, self.COUNTED, most), message))
     def test_a_student_with_semesters_left_is_told_that_the_credits_are_not_enough(self):
         # 재학생은 졸업할 수 있다고만 적어 보내면, 7학기째인 학생이나 3학년에게도 바로 졸업한다고 답한다.
         for lang, message, words in (
@@ -438,6 +546,11 @@ class SeasonNoteTests(unittest.TestCase):
             ((self.LEAVE, (path, snippet.replace("가상 77학기 이상 등록하고 ", ""))), "조기졸업하고 싶은데 계절학기로 학점만 채우면 돼?", "", self.left()),
             ((self.LEAVE, (path, "제9조(가상 조기졸업) 가상 77학기 이상 등록하고 평점평균이 9.90 이상인 조기졸업 희망자는 신청서를 낸다.")), "조기졸업하고 싶은데 계절학기로 학점만 채우면 돼?", "", self.left()),
             ((self.LEAVE, self.COUNTED, self.EARLIER), self.ASKED, "", self.note()),
+            # 두 과정을 이어 하는 학생의 평점은 같은 조의 다른 항에 있어서, 조까지만 적는다.
+            ((self.LEAVE, self.EARLIER), "학·석사연계과정인데 계절로 채우면 조기졸업돼?", "", self.left(early="제9조")),
+            ((self.LEAVE, self.EARLIER), "학석사 연계인데 계절로 채우면 조기졸업돼?", "", self.left(early="제9조")),
+            ((self.LEAVE, self.EARLIER), "연계과정 학생인데 계절로 채우면 조기졸업돼?", "", self.left(early="제9조")),
+            ((self.LEAVE, self.EARLIER), "fictional: can I finish my degree early?", "학사 석사 연계과정 졸업", self.left(early="제9조")),
         ):
             with self.subTest(articles=articles, message=message):
                 self.assertIn(f"</질문>\n\n{note}", user_text(self.found(*articles, search_words=words), message, lang="en" if words else "ko"))

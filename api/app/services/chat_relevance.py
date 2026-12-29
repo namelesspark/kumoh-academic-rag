@@ -364,7 +364,7 @@ def keep_topic(question: str, words: str) -> str:
     lost = lost_topics(text, words)
     if (
         _FOREIGN_SEASON.search(text) and has_semesters_left(text) and not has_semesters_left(words)
-        and asks_to_finish(f"{words} {text}")
+        and asks_to_finish(text, words)
     ):
         # 모델은 「第七个学期」를 빼고 「졸업 요건」으로만 옮기기도 한다. 그러면 몇 학기를 등록해야 하는지 적은 조를 찾지 못한다.
         lost += REVIEWED
