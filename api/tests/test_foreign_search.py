@@ -137,6 +137,20 @@ class SearchWordPromptTests(unittest.TestCase):
                     _, queried, _ = localized(transport, message, lang)
                     self.assertEqual(queried, [expected])
 
+    def test_a_topic_the_search_words_lost_is_put_back(self):
+        # 모델은 규정의 이름을 몰라서 비교과 마일리지를 「졸업 학점」으로 옮긴다. 그러면 학점의 조문만 찾는다.
+        questions = {
+            "en": "How many mileage points does a fictional moon student need?",
+            "zh": "虚构的月光学生需要多少里程积分？",
+            "hi": "काल्पनिक चाँदनी छात्र को कितने माइलेज पॉइंट चाहिए?",
+        }
+        for lang, message in questions.items():
+            for word, expected in (("가상 달빛 학점", "비교과 마일리지 가상 달빛 학점"), ("달빛 마일리지", "달빛 마일리지")):
+                with self.subTest(lang=lang, word=word):
+                    transport = CallsTransport(sse(delta(content=word)), sse(delta(content="A fictional answer.")))
+                    _, queried, _ = localized(transport, message, lang)
+                    self.assertEqual(queried, [expected])
+
     def test_only_a_hindi_answer_is_asked_with_the_korean_search_words(self):
         # 힌디어로 답하던 모델은 규정에 없는 신청을 수강신청 조문으로 답하곤 했다. 영어·중국어가 받는 글은 그대로다.
         def asked(message, lang, word):
