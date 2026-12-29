@@ -120,6 +120,9 @@ class Scope:
     whole: str = _NOTHING
     # 목록을 통째로 달라는 말. 이 말이 있으면 다른 기준을 함께 말했어도(「졸업요건 학점 포함해서 다 알려줘」) 이 기준도 물은 것으로 본다.
     listing: str = _NOTHING
+    # 알려 달라는 말 없이 목록을 통째로 물은 말. 받은 질문에서만 찾는다. 모델이 외국어 질문을 「졸업 요건」 넉 자로 옮길 때가 많아, 검색어에서
+    # 찾으면 마일리지만 물은 질문에도 다른 기준의 쪽지가 붙는다.
+    short_listing: str = _NOTHING
     # 질문에 꼭 있어야 하는 말. 외국인 학생에게만 정한 기준처럼, 다른 학생의 질문에 붙으면 안 되는 쪽지에 적는다.
     only_if: str = ""
     # 이 기준을 따르는 첫 입학 연도. 입학 연도로 나뉘지 않으면 0이다.
@@ -180,6 +183,11 @@ _GRADUATION_LIST = (
     r"|(?<!조기)졸업(?:에|하는데)?(?:필요한)?(?:요건|조건|기준).{0,20}(?:전부|모두|다알려|다말해|포함해|포함하여|등등)"
     r"|말고.{0,6}졸업(?:에|하려면|할때|하는데).{0,8}(?:뭐|무엇|또|더)|졸업.{0,20}말고.{0,6}(?:또|더|(?:뭐|무엇).?필요)"
 )
+# 「졸업 조건」, 「졸업하려면 뭐 해야 돼?」처럼 알려 달라는 말 없이 목록을 통째로 물은 말.
+_SHORT_GRADUATION_LIST = (
+    rf"^(?!.*(?:{_GRADUATION_WORDS})).*(?<!조기)졸업(?:(?:필수|필요)?(?:요건|조건|기준)[?!.]*$"
+    r"|을?(?:하려면|할려면|하기위해|에|까지|할때)[는서]?(?:뭐|뭘|무엇|무얼|필수|꼭|어떤(?!학위)).{0,15}$)"
+)
 
 SCOPES: tuple[Scope, ...] = (
     # 제81차 개정(2026-12-24) 부칙. 39학점은 고치기 전 조문이 이름을 적지 않은 전공에 정한 학점이다. 같은 줄의 컴퓨터공학전공은 전부터
@@ -197,9 +205,9 @@ SCOPES: tuple[Scope, ...] = (
         ),
         # 인공지능공학전공은 컴퓨터공학부에 있다. 학부 이름만 말한 질문은 복수전공을 통째로 물은 것으로 본다. 「복수전공 학점」을
         # 붙이면 「공학」이 생기므로 뒤 글자도 본다.
-        others=r"(?<!컴퓨터)공학(?![점생기위])|컴퓨터공학(?!부)|컴공|소프트웨어|자연과학|인문사회|경영",
-        whole=r"(?:복수전공|복전|다전공).*(?:학점|이수|누구|부터|몇|조건|요건|기준)|(?:학점|이수).*(?:복수전공|복전|다전공)",
-        only_if=r"복수전공|복전|다전공|43학점",
+        others=r"(?<!컴퓨터)공학(?![점생기위])|컴퓨터공학(?!부)|컴공|소프트웨어|소웨|솦|자연과학|인문사회|경영",
+        whole=r"(?:(?:복수|이중|제2|다)전공|복전).*(?:학점|이수|누구|부터|몇|조건|요건|기준)|(?:학점|이수).*(?:(?:복수|이중|제2|다)전공|복전)",
+        only_if=r"(?:복수|이중|제2|다)전공|복전|43학점",
         always=Rewrite(
             r"\s*및\s*\S*\s*인공지능공학전공의\s*복수전공은\s*각각\s*(43학점\s*이상),\s*([^,.]*복수전공은)\s*(50학점\s*이상)\s*이수하여야\s*한다\.",
             r"의 복수전공은 신청한 때와 상관없이 \1, \2 신청한 때와 상관없이 \3,",
@@ -229,6 +237,7 @@ SCOPES: tuple[Scope, ...] = (
         others=_GRADUATION_WORDS,
         whole=r"졸업|학위",
         listing=_GRADUATION_LIST,
+        short_listing=_SHORT_GRADUATION_LIST,
         since=2025,
         earlier=Rewrite(
             r"1,000점\s*\(편입생\s*500점\)", "2025년 3월 1일에 남아 있던 학기마다 125점",
@@ -266,6 +275,7 @@ SCOPES: tuple[Scope, ...] = (
         others=_GRADUATION_WORDS,
         whole=r"졸업|학위",
         listing=_GRADUATION_LIST,
+        short_listing=_SHORT_GRADUATION_LIST,
         since=2026,
         earlier=Rewrite(r".+", "‘지도교수 상담’은", "{years}학년도 입학자에게는 적용되지 않습니다. 2026학년도 신입생부터 2회 이상 이수합니다."),
         ko="지도교수 상담 2회는 2026학년도 신입생부터 적용됩니다. 그 전에 입학한 학생에게는 적용되지 않습니다.",
@@ -441,7 +451,7 @@ def ai_notes(citations: Sequence[Mapping], question: str, message: str) -> AiNot
                 orders.append(INSTRUCTION)
                 if "다만" in line:
                     orders.append(EXCEPTION_INSTRUCTION)
-                if re.search(scope.listing, _squeezed(message)) and "졸업학점" in citations[index]["snippet"]:
+                if re.search(f"{scope.listing}|{scope.short_listing}", _squeezed(message)) and "졸업학점" in citations[index]["snippet"]:
                     orders.append(LIST_INSTRUCTION)
     snippets = ["\n".join(rows) for rows in pages]
     changed = any(snippet != citation["snippet"] for snippet, citation in zip(snippets, citations, strict=True))

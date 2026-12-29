@@ -103,7 +103,7 @@ class ReadingGradesTests(unittest.TestCase):
 class WhatIsAskedTests(unittest.TestCase):
     def test_questions_about_retaking(self):
         for question in (
-            "재수강 돼?", "제수강 되나요?", "리수강 되나요?", "재이수 가능?", "재수깡 ㄱㄴ", "재수 되나요", "재수 돼?", "재수 가능?", "재수ㄱ?", "다시 들을 수 있어?", "다시 공부할 수 있습니까?", "다시 배울 수 있어요?", "다시 배우고 싶어요", "또 들어도 돼?", "다시 듣고 싶어", "한 번 더 수강", "다시 이수",
+            "재수강 돼?", "제수강 되나요?", "리수강 되나요?", "재이수 가능?", "재수깡 ㄱㄴ", "재수겅 돼?", "재수 되나요", "재수 돼?", "재수 가능?", "재수ㄱ?", "다시 들을 수 있어?", "다시 공부할 수 있습니까?", "다시 배울 수 있어요?", "다시 배우고 싶어요", "또 들어도 돼?", "다시 듣고 싶어", "한 번 더 수강", "다시 이수",
             "과목 다시 신청해도 돼?", "수업을 다시 신청", "강의 다시 신청", "두 번째 수강", "두번째 듣는 건데", "다시 꼭 들어야 돼?", "다시 굳이 들어야 돼?", "다시 안 들어도 돼?", "다시 한번 들을 수 있나요?", "다시 그 과목 들어도 돼?", "다시 같은 수업을 들어도 돼?", "또 이 강의 들을 수 있어?",
             "다시 못 들어요?", "과목 또 신청해도 돼?", "과목 새로 신청해도 돼?", "새로 들을 수 있나요?", "새로 들어도 돼?", "새로 듣고 싶어", "학점 세탁 돼?", "성적 세탁 돼?", "리테이크 되나", "리트라이 가능?",
             "can I retake it", "I retook it", "can I redo it", "re-enroll", "re-register", "repeat the class", "take it once more", "take it again", "took it again", "study the course again", "do it again", "enroll in it again", "register for it again", "sign up again",
@@ -307,24 +307,81 @@ class ComparingTests(unittest.TestCase):
     def test_question_whether_one_must_retake_gets_one_more_sentence(self):
         extra = " 재수강은 할 수 있는 것이지 해야 하는 것이 아니다."
         for question in (
-            "D+인데 재수강 안 해도 돼?", "D+인데 재수강을 안하면?", "D+인데 재수강 안 했으면?", "D+ 재수강하지 않으면", "D+면 재수강해야 돼?", "D+면 재수강 꼭 해야 돼?", "D+면 재수강을 반드시 해야 돼?", "D+면 재수강 무조건 해야 돼?", "D+면 재이수 필수야?", "D+ 재수강 의무인가요",
-            "D+면 꼭 재수강?", "D+면 반드시 재이수?", "D+면 무조건 다시 듣는 거야?", "D+인데 다시 안 들어도 돼?", "D+인데 다시 듣지 않아도 돼?", "D+면 다시 들어야 돼?", "D+면 다시 꼭 들어야 돼?", "전공필수 D+인데 재수강 안 하면 졸업 못 해?",
-            "I got a D+. Do I have to retake it?", "I got a D+. Do I need to take it again?", "Must I repeat a D+ course?", "If I don't retake a D+, can I graduate?", "Can I graduate without retaking a D+?",
-            "Is retaking a D+ required?", "Is retaking a D+ mandatory?", "Is a retake compulsory with a D+?", "Is retaking a D+ obligatory?", "Is it necessary to retake a D+?",
-            "得了D+必须重修吗", "得了D+一定要重修吗", "D+一定得重修吗", "D+不重修可以吗", "D+要不要重修", "D+需要重修吗", "D+ पर दोबारा लेना ज़रूरी है?", "D+ पर दोबारा लेना जरूरी है?", "D+ पर दोबारा लेना अनिवार्य है?", "D+ पर दोबारा लेना पड़ेगा?", "D+ पर दोबारा लेना पड़ता है?",
+            "D+인데 재수강 안 해도 돼?", "D+인데 재수강을 안하면?", "D+인데 재수강 안 했으면?", "D+ 재수강하지 않으면", "D+면 재수강해야 돼?", "D+면 재수강 꼭 해야 돼?", "D+면 재수강을 반드시 해야 돼?", "D+면 재수강 무조건 해야 돼?", "D+면 재이수 필수야?", "D+ 재수강 의무인가요", "D+ 재수강이 강제야?", "D+는 재수강이 선택이야?",
+            "D+면 꼭 재수강?", "D+면 반드시 재이수?", "D+면 무조건 다시 듣는 거야?", "D+면 의무적으로 재수강?", "D+면 강제로 다시 듣는 거야?", "D+인데 다시 안 들어도 돼?", "D+인데 다시 듣지 않아도 돼?", "D+면 다시 들어야 돼?", "D+면 다시 꼭 들어야 돼?",
+            "D+인데 재수강 안할래", "D+ 재수강 안 한다고 문제 돼?", "D+는 재수강 않해도 ㄱㅊ?", "D+면 재수강을 하지 않아도 되는 거야?", "D+인데 재수강하지 말까?", "D+인데 재수강할지 말지 고민이야", "D+인데 재수강 할지말지 고민이야", "D+인데 재수강하든 말든 상관없지?", "D+면 다시 듣는 것 말고는 방법이 없어?",
+            "D+인데 재수강은 생략할 수 있어?", "D+인데 재수강 스킵 가능?", "D+인데 재수강 패스 가능?", "D+면 재수강 못 피해?", "D+인데 재수강 피하고 싶어", "D+인데 재수강을 피할 수 있어?", "D+인데 재수강 피해도 돼?", "D+는 재수강은 해도 그만이지?",
+            "D+ 재수강은 원하는 사람만 하는 거지?", "D+ 재수강은 자유야?", "D+ 재수강은 내 맘이지?", "D+면 또 들어야 하는 거야?", "D+면 재수강받아야 돼?", "D+인데 재수강할 필요 있어?", "D+면 재수강 확정이야?", "D+면 재수강 빼박이지?", "D+면 재수강이 국룰이야?",
+            "D+인데 재수강하라고 하면 따라야 돼?", "D+인데 다시 들으라는데 진짜야?", "D+인데 재수강하라던데 진짜야?", "D+면 재수강을 굳이 해야 돼?", "D+면 다시 굳이 들어야 돼?", "D+면 다시 수강해야 돼?", "D+면 다시 이수해야 돼?",
+            "D+면 다시 듣는 게 필수야?", "D+면 다시 듣는 거 의무야?", "D+면 다시 듣는 것이 의무야?", "D+면 의무 재수강이야?", "D+면 강제 재수강이야?",
+            *(f"재수강 귀찮은데 D+ {leave} 돼?" for leave in ("그냥 두면", "그냥 둬도", "걍 둘까 해도", "그대로 둔 채 있어도", "이대로 놔둬도", "이 상태로 냅둬도", "그냥 내버려 둬도", "그냥 버려도", "그냥 버리면", "그냥 묻고 가도", "그냥 넘어가도")),
+            "I got a D+. Do I have to retake it?", "I got a D+. Do I need to take it again?", "Must I repeat a D+ course?", "If I don't retake a D+, can I graduate?", "Can I graduate without retaking a D+?", "Can I skip retaking a D+?",
+            "Is retaking a D+ required?", "Is retaking a D+ mandatory?", "Is a retake compulsory with a D+?", "Is retaking a D+ obligatory?", "Am I obliged to retake a D+?", "Is it necessary to retake a D+?", "Is retaking a D+ optional?",
+            "What if I never retake a D+?", "Am I forced to retake a D+?", *(f"Do they make {who} redo a D+?" for who in ("you", "me", "us")), "Got a D+. Any way around taking it again?", "Retaking a D+ sounds awful, can I leave it?", "Retaking a D+ sounds awful, can I live with it?", "Can I ignore the retake for a D+?",
+            "Is retaking a D+ my choice?", "Is retaking a D+ my decision?", "Is retaking a D+ up to me?",
+            "得了D+必须重修吗", "得了D+一定要重修吗", "D+一定得重修吗", "D+不重修可以吗", "D+要不要重修", "D+是否需要重修", "D+是不是一定要重修", "D+是不是一定得重修", "D+是强制重修吗", "D+要重修吗", "D+得重修这门课吗", "D+是不是不用重修", "D+重修是义务吗", "D+的课有没有必要重修", "D+还用得着重修吗", "D+是不是用不着重修", "D+是不是非重修不可", "D+的课重修太累，可以不管吗", "D+ पर दोबारा लेना ज़रूरी है?", "D+ पर दोबारा लेना जरूरी है?", "D+ पर दोबारा लेना अनिवार्य है?", "D+ पर दोबारा लेना पड़ेगा?", "D+ पर दोबारा लेना पड़ता है?",
+            "D+ पर दोबारा लेने की बाध्यता है?", "D+ पर दोबारा लेना मेरी मर्जी है?", "D+ को ऐसे ही रहने दूँ या दोबारा लूँ?", "D+ दोबारा न लूँ तो?", "D+ दुबारा ना लूँ तो?", "D+ फिर से नहीं लूँ तो?", "D+ रीटेक न करूँ तो?", "D+ री-टेक न करूँ तो?", "D+ रिपीट न करूँ तो?",
         ):
             with self.subTest(question=question):
                 self.assertEqual(compare([WHO], question).note, "D+는 「B0 등급 이하」에 든다." + extra)
-        # 재수강할 수 없는 성적이 섞였으면 적지 않는다. 필수 과목에서 F를 받았으면 다시 이수해야 하니 다른 말을 적는다.
-        failed = " F를 받은 필수 과목은 아직 이수하지 못한 과목이다."
+        # 할 수 있는지를 물었거나 재수강할 수 없는 성적이 섞였으면 적지 않는다.
         for question, note in (
+            *((question, "D+는 「B0 등급 이하」에 든다.") for question in ("D+ 재수강 선택과목도 돼?", "D+ 재수강 선택 교과도 돼?", *(f"Can I retake an optional {word} with a D+?" for word in ("course", "class", "subject")), "我想要重修D+的课，可以吗", "D+的课我想要重修可以吗", "D+ दोबारा नहीं ले सकता?", "D+ 재수강 말이야, 돼?", "화면에 D+ 재수강이라고 뜨는데 신청하면 돼?")),
             ("B인데 꼭 재수강해야 돼?", ""), ("B+인데 꼭 재수강해야 돼?", "B+는 B0보다 높아 「B0 등급 이하」에 들지 않는다. B+가 되는지 안 되는지 답에 씁니다."), ("B+랑 D+ 꼭 재수강해야 돼?", "B+는 B0보다 높아 「B0 등급 이하」에 들지 않는다. D+는 「B0 등급 이하」에 든다. B+가 되는지 안 되는지 답에 씁니다."),
-            ("F 받은 교양 꼭 재수강해야 돼?", "F는 「B0 등급 이하」에 든다." + extra),
-            *((f"F인데 {course} 꼭 재수강해야 돼?", "F는 「B0 등급 이하」에 든다." + extra) for course in ("전공필수 아니면", "전필은 아닌데", "교필 말고 다른 과목이면")),
-            *((f"{course} F 받았는데 꼭 재수강해야 돼?", "F는 「B0 등급 이하」에 든다." + failed) for course in ("전공필수", "교양 필수", "필수과목", "필수 교과목", "필수전공", "필수교양", "전필", "교필")),
-            *((f"I failed (F) a {course}. Do I have to retake it?", "F는 「B0 등급 이하」에 든다." + failed) for course in ("required course", "core class", "compulsory subject", "mandatory major course")),
-            *((question, "F는 「B0 등급 이하」에 든다." + failed) for question in ("必修课得了F，必须重修吗", "अनिवार्य विषय में F, दोबारा लेना ज़रूरी?", "अनिवार्य कोर्स में F, दोबारा लेना ज़रूरी?")),
-            ("전공필수 F인데 재수강 돼?", "F는 「B0 등급 이하」에 든다."),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(compare([WHO], question).note, note)
+
+    def test_failed_required_course_must_be_retaken(self):
+        """필수 과목은 이수해야 졸업하므로, F를 받으면 다시 들어야 한다. 필수 과목인지 적지 않았으면 두 경우를 모두 적는다."""
+
+        failed = "F를 받은 필수 과목은 아직 이수하지 못한 과목이라 반드시 재수강해서 이수해야 한다."
+        required, unsaid = f"F는 「B0 등급 이하」에 든다. {failed} 꼭 재수강해야 하는지 답에 씁니다.", f"F는 「B0 등급 이하」에 든다. 재수강은 할 수 있는 것이지 해야 하는 것이 아니다. 다만 {failed}"
+        for note, questions in (
+            (required, (
+                *(f"{course} F 받았는데 꼭 재수강해야 돼?" for course in ("전공필수", "교양 필수", "필수과목", "필수 교과목", "필수전공", "필수교양", "지정 필수", "MSC 필수", "전필", "교필")),
+                *(f"I failed (F) {course}. Do I have to retake it?" for course in ("a required course", "a core class", "two compulsory subjects", "a mandatory major", "a compulsory general course", "a core math class", "my mandatory liberal arts class", "the required first year subject")),
+                "必修课得了F，必须重修吗", *(f"{word} में F, दोबारा लेना ज़रूरी?" for word in ("अनिवार्य विषय", "अनिवार्य कोर्स", "अनिवार्य सामान्य शिक्षा कोर्स", "कोर कोर्स")),
+            )),
+            (unsaid, (
+                "F 받은 교양 꼭 재수강해야 돼?", "F 맞으면 무조건 재수강이야?", *(f"F인데 {course} 꼭 재수강해야 돼?" for course in ("전공필수 아니면", "전필은 아닌데", "교필 말고 다른 과목이면")),
+                "Is it mandatory to retake a course with an F?", "Is it mandatory to retake courses with an F?", "Is retaking an F required, and does the same course count?", "得了F要重修吗",
+                *(f"F आया। दोबारा लेना {word} कोर्स?" for word in ("अनिवार्य है या", "अनिवार्य नहीं तो")), "F आया। क्या अनिवार्य रूप से कोर्स दोबारा लूँ?",
+            )),
+            # 할 수 있는지를 물은 것이다.
+            ("F는 「B0 등급 이하」에 든다.", ("전공필수 F인데 재수강 돼?",)),
+            # 그 과목이 없어졌거나 이제 필수가 아니면 이수하지 않아도 되는 때가 있다. 조문을 읽고 답하게 한다.
+            ("F는 「B0 등급 이하」에 든다.", (
+                *(f"전공필수 F인데 {gone} 꼭 재수강해야 돼?" for gone in (
+                    "과목이 없어졌대.", "과목 자체가 없어진다던데", "수업이 없어질 거래.", "강의가 사라졌어.", "전필이 사라진대.", "교필은 사라질 거래.", "필수가 폐지됐어.", "그 과목도 폐지래.", "과목이 없어지면", "과목은 없어져서", "과목도 사라지면", "과목은 사라져서",
+                    *(f"{plan} {changed}" for plan in ("교육과정이", "교과과정이", "커리큘럼이", "커리가") for changed in ("바뀌었어.", "바뀐 뒤야.", "변경됐어.", "개편됐어.")), "교육과정은 바뀌었어.", "교육과정도 바뀌었어.", "교육과정 바뀌었어.",
+                    "선택으로 바뀌었어.", "선택과목으로 바뀐 거야.", "전선으로 변경됐어.", "교선으로 됐어.", "선택으로 되었어.", "선택으로 된 거야.", "이제 전필이 아니래.", "이제 교필 아니래.", "지금은 필수과목이 아니야.", "지금은 필수 과목이 아니야.", "더 이상 필수가 아닌데", "더이상 필수가 아닌데", "더는 그 과목이 필수가 아니래.",
+                )),
+                *(f"{gone} 과목의 F, 꼭 재수강해야 돼?" for gone in ("없어진", "사라진", "폐지된")),
+                *(f"F in a required course, but it {gone}. Must I retake it?" for gone in (
+                    "is no longer offered", "no longer exists", "is no longer available", "is no longer required", "is no longer a required one", "is no longer mandatory", "is no longer compulsory", "is no longer taught", "was abolished", "was discontinued",
+                    "was removed from the curriculum", "was removed from the program", "is now an elective", "became an elective",
+                )),
+                *(f"F in a required course, but the curriculum {changed}. Must I retake it?" for changed in ("changed", "has changed", "was changed")),
+                *(f"必修课得了F，{gone}，必须重修吗" for gone in ("但是课取消了", "那个科目废除了", "课程已经停开", "这门课被撤销了", "已经改成选修了", "改成了选修", "变成选修了", "变成了选修")), "अनिवार्य विषय में F, वह बंद हो गया, दोबारा लेना ज़रूरी?",
+            )),
+            # 없어진 것이 과목이 아니다.
+            (required, ("전공필수 F인데 이번 학기에 열리는 과목이 없어. 꼭 재수강해야 돼?", "전공필수 재수강 안 하면 F가 없어지지 않아?", "전공필수 F인데 지금은 돈이 문제가 아니야. 꼭 재수강해야 돼?", "F in a required course. Must I retake it so that the F no longer counts?", "必修课得了F，不重修的话F会取消吗")),
+        ):
+            for question in questions:
+                with self.subTest(question=question):
+                    self.assertEqual(compare([WHO], question).note, note)
+        self.assertEqual(compare([WHO], "D+랑 F 꼭 재수강해야 돼?").note, "D+는 「B0 등급 이하」에 든다. " + unsaid)
+
+    def test_passed_required_course_need_not_be_retaken(self):
+        """필수 과목이어도 통과한 성적이면 해야 하는 것이 아니다. 이미 이수했다는 말까지 적으면 재수강 대상이 아니라고 답하므로 적지 않는다."""
+
+        optional = "재수강은 할 수 있는 것이지 해야 하는 것이 아니다."
+        for question, note in (
+            ("전공필수 D+인데 재수강 안 하면 졸업 못 해?", f"D+는 「B0 등급 이하」에 든다. {optional}"),
+            ("교필 C0랑 D+ 꼭 재수강해야 돼?", f"C0는 「B0 등급 이하」에 든다. D+는 「B0 등급 이하」에 든다. {optional}"),
+            # 할 수 있는지를 물은 것이다.
+            ("전공필수 D+인데 재수강 돼?", "D+는 「B0 등급 이하」에 든다."),
         ):
             with self.subTest(question=question):
                 self.assertEqual(compare([WHO], question).note, note)
@@ -403,12 +460,16 @@ class SentTextTests(unittest.TestCase):
         self.assertTrue(sent.endswith(f"</질문>\n\n{ai_chat.answer_format('ko')}"))
 
     def test_other_notes_stay_beside_the_comparison(self):
-        # 과목을 빼는 일의 낱말 풀이
-        change = {**RESULT["citations"][0], "article_path": "제7조(수강신청 변경절차)", "snippet": "제7조(수강신청 변경절차) 변경은 보름에 한다."}
-        result = found(WHO)
-        result["citations"].append(change)
-        sent = user_text(result, "D+ 받은 과목 신청했는데 수강 취소하고 나중에 재수강할 수 있어?")
-        self.assertIn(f"{ai_chat._DROPPING_NOTE}\n\nD+는 「B0 등급 이하」에 든다.\n\n", sent)
+        # 과목을 빼는 일과 전공의 학점을 적은 조의 풀이. 등급이 조건에 들지 않아도 간다.
+        for title, asked, note in (
+            ("제7조(수강신청 변경절차)", "받은 과목 신청했는데 수강 취소하고 나중에 재수강할 수 있어?", ai_chat._DROPPING_NOTE),
+            ("제8조(전공과목의 이수)", "받은 과목 다시 들을 수 있어? 전공은 몇 학점 들어야 해?", ai_chat._MAJOR_CREDITS_NOTE),
+        ):
+            result = found(WHO)
+            result["citations"].append({**RESULT["citations"][0], "article_path": title, "snippet": f"{title} 달빛은 보름에 정한다."})
+            for grade, line in (("D+", "D+는 「B0 등급 이하」에 든다."), ("A0", "A0는 B0보다 높아 「B0 등급 이하」에 들지 않는다.")):
+                with self.subTest(title=title, grade=grade):
+                    self.assertIn(f"{note}\n\n{line}", user_text(result, f"{grade} {asked}"))
         # 누구부터 적용되는지 적은 쪽지
         with mock.patch.object(applies_to, "SCOPES", (TRAINING,)):
             sent = user_text({**RESULT, "citations": [citation(applies_to=[TRAINING.ko]), citation(WHO, "제3조(달빛 과목)")]}, "별빛 훈련은 몇 번 해? D+ 받은 과목은 재수강 돼?")
@@ -533,11 +594,15 @@ class SearchTests(unittest.TestCase):
                 )),
                 *(f"D+重修后{asked}" for asked in ("GPA会提高吗", "原来的呢", "之前的成绩呢", "旧成绩呢", "会取消吗", "会替换吗", "会覆盖吗")), *(f"D+ दोबारा लेने पर {asked}" for asked in ("पुराना ग्रेड?", "पिछला ग्रेड?", "हट जाएगा?")),
             )),
-            # 필수 과목에서 F를 받고 꼭 다시 들어야 하는지 물으면, 필수 과목은 이수하라는 조의 제목도 더한다.
+            # F를 받고 꼭 다시 들어야 하는지 물으면, 필수 과목은 이수하라는 조의 제목도 더한다.
             (who + ("교육과정의", "이수"), (
-                "F 받은 전공필수 꼭 재수강해야 돼?", "교양필수 F인데 재수강 안 하면 졸업 못 해?", "전필 에프 떴는데 재수강 의무야?", "I failed (F) a required course. Do I have to retake it?",
+                "F 받은 전공필수 꼭 재수강해야 돼?", "교양필수 F인데 재수강 안 하면 졸업 못 해?", "전필 에프 떴는데 재수강 의무야?", "I failed (F) a required course. Do I have to retake it?", "F 받은 교양 꼭 재수강해야 돼?", "F인데 전필 아니면 꼭 재수강해야 돼?",
             )),
-            (who, ("D+ 받은 전공필수 꼭 재수강해야 돼?", "F 받은 교양 꼭 재수강해야 돼?", "F 받은 전공필수 재수강 돼?", "F인데 전필 아니면 꼭 재수강해야 돼?")),
+            (who, ("D+ 받은 전공필수 꼭 재수강해야 돼?", "F 받은 전공필수 재수강 돼?", "F 받은 과목이 없어졌는데 재수강 돼?")),
+            # 그 과목이 없어졌으면 교육과정이 바뀐 때를 적은 조를 앞에 오게 한다.
+            (who + ("교육과정의", "이수", "변경시의"), ("F 받은 전공필수가 없어졌는데 꼭 재수강해야 돼?", "The required course I got an F in was discontinued. Must I retake it?")),
+            # 다시 들어서 받을 F는 아직 받은 성적이 아니다.
+            (both, ("D+인데 재수강하면 F가 나올까? 꼭 재수강해야 돼?",)),
             # 예전 성적을 물었으면 받고 싶은 성적은 사정이다. 받을 수 있는 성적을 적은 조까지 보내니 「삭제되지 않습니다」라고 답했다.
             (old, ("재수강해서 A0 받으면 예전 D+는 지워져?", "재수강 후 A+를 취득하면 기존 C0는 삭제돼?", "계절학기로 D+ 재수강해서 A+ 받으면 예전 성적은 지워져?", "If I retake it and get an A0, will my old D+ disappear?")),
             # 재수강한 뒤의 일인데 둘 가운데 무엇인지 모르겠으면 둘 다 더한다. 둘 다 물었을 때도 그렇다.
@@ -569,6 +634,17 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(self.found_first("성적이 D+ 나왔는데 재수강 되나요?"), "제12조")
         self.assertEqual(self.found_first("D+ 받은 거 다시 들을 수 있어?"), "제12조")
 
+    def test_condition_stays_when_the_question_also_asks_what_graduating_takes(self):
+        """졸업에 필요한 것을 통째로 물으면 그 목록을 적은 조만 AI에 보낸다(`graduation_words`). 등급의 재수강도 물었으면 그 조건을 적은 조가 함께 간다."""
+
+        source = STARLIGHT["source"] + "제16조(졸업요건) 달빛 봉사를 마친 자가 졸업한다.\n제17조(졸업학점) 졸업학점은 백 학점으로 한다.\n제18조(수업연한) 수업연한은 여섯 해로 한다.\n"
+        retrieval = build_regulations_retrieval([{**STARLIGHT, "source": source}]).chat_retrieval
+        listed = {"제16조", "제17조", "제18조"}
+        for question, expected in (("졸업요건 알려줘", listed), ("졸업요건 알려줘. D+ 받은 거 다시 들어도 돼?", {"제12조", *listed})):
+            with self.subTest(question=question):
+                citations = retrieval.build_result(question, None, relaxed=True)["citations"]
+                self.assertEqual({re.match(r"제\d+조", citation["article_path"])[0] for citation in citations}, expected)
+
     def test_seasonal_question_about_the_highest_grade_finds_both_articles(self):
         """계절수업의 조가 다섯 자리를 모두 차지해도, 재수강 조건을 적은 조와 받을 수 있는 성적을 적은 조가 함께 든다."""
 
@@ -598,6 +674,13 @@ class SearchTests(unittest.TestCase):
         # 검색어가 다른 일을 가리키면 재수강은 사정일 뿐이다.
         self.assertEqual(keep_retake(question, "재수강 신청 기간"), "재수강 신청 기간")
         self.assertEqual(keep_retake(question, "휴학 재수강 성적"), "휴학 재수강 성적")
+        # 「복수전공 재수강」은 그 전공에서 들은 과목의 재수강이고, 「재수강 복수전공」은 복수전공을 물은 것이다.
+        for words, kept in (
+            *((f"{major} 재수강", True) for major in ("복수전공", "복수 전공", "부전공")), ("부전공 과목 재수강 가능 여부", True),
+            ("재수강 복수전공", False), ("복수전공 신청 재수강", False), ("복수전공 재수강 신청 기간", False),
+        ):
+            with self.subTest(words=words):
+                self.assertEqual(keep_retake(question, words), words + " 수강신청과목" * kept)
         # 휴학 중에 계절학기로 재수강하는 것은 다른 일이 아니다.
         self.assertEqual(keep_retake(question, "휴학 계절학기 재수강"), "휴학 계절학기 재수강 수강신청과목")
         self.assertEqual(keep_retake(question, "휴학 계절학기 재수강 신청 기간"), "휴학 계절학기 재수강 신청 기간")

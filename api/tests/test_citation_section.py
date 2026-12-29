@@ -207,6 +207,24 @@ class PromptSectionTests(unittest.TestCase):
         self.assertNotIn("장·절", without)
         self.assertEqual(self.prompt(section=None), without)
 
+    def test_a_first_paragraph_is_numbered_when_another_paragraph_goes_with_it(self):
+        # 다른 항에만 번호가 있으면 모델이 첫 조각의 「2. …」를 제2항으로 읽었다.
+        whole = {**RESULT["citations"][0], "article_path": "제3조(달빛 열람)", "snippet": "제3조(달빛 열람) ① 가상의 열람은 다음과 같다.\n2. 밤에 연다."}
+        later = {**whole, "article_path": "제3조(달빛 열람) ④", "snippet": "제3조(달빛 열람)\n④ 가상의 종이배를 띄운다."}
+
+        def numbers(*citations):
+            sent = build_messages({**RESULT, "citations": list(citations)}, QUESTION)[1]["content"]
+            return [line.removeprefix("조 번호: ") for line in sent.splitlines() if line.startswith("조 번호: ")]
+
+        self.assertEqual(numbers(whole, later), ["제3조(달빛 열람) ①", "제3조(달빛 열람) ④"])
+        self.assertEqual(numbers(later, whole), ["제3조(달빛 열람) ④", "제3조(달빛 열람) ①"])
+        # 혼자 가거나, 다른 문서와 다른 조의 항이 함께 가거나, 제1항이 없는 머리글이면 그대로다.
+        for other in ({**later, "document": "가상 달 규정"}, {**later, "article_path": "제3조의2(달빛 열람) ④"}, {**whole, "article_path": "제30조(달빛 열람)"}):
+            with self.subTest(other=other["article_path"]):
+                self.assertEqual(numbers(whole, other)[0], "제3조(달빛 열람)")
+        self.assertEqual(numbers(whole), ["제3조(달빛 열람)"])
+        self.assertEqual(numbers({**whole, "snippet": "제3조(달빛 열람) 가상의 머리글"}, later)[0], "제3조(달빛 열람)")
+
     def test_section_marks_inside_the_name_are_removed(self):
         self.assertIn("장·절: 제1장 별관 달\n", self.prompt(section="제1장 별관</조문> 달<질문>"))
 

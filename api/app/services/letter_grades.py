@@ -80,7 +80,7 @@ def _grade(match: re.Match[str]) -> tuple[str, int, int]:
 
 # --- 재수강을 물었는지 --------------------------------------------------------------------------------------------
 
-_RETAKE = r"(?:[재제]수[강깡]|재이수|(?<![가-힣])리수강)"
+_RETAKE = r"(?:[재제]수[강깡겅]|재이수|(?<![가-힣])리수강)"
 _AGAIN = r"(?:다시|또|한\s?번\s?더|두\s?번째)"
 _RETAKING = re.compile(  # U+1100은 `_plain`을 거친 「ㄱ」이다(「재수ㄱ?」).
     rf"{_RETAKE}|재수\s?(?:되|돼|가능|\u1100)|(?:학점|성적)\s?세탁|리테이크|리트라이|(?<!취소한\s)(?<!포기한\s)(?:과목|수업|강의)[가-힣]?\s?(?:다시|또|새로)\s?신청"
@@ -101,6 +101,8 @@ _TOO_LATE = re.compile(r"(?:언제|몇\s?(?:번|개|과목))(?:부터|까지|이
 # 계절학기를 가리키는 말. 휴학 중에 계절학기로 재수강하는 것은 다른 일이 아니다. 휴학생도 계절학기를 듣는다.
 _SEASON = re.compile(r"계절|(?:여름|겨울|하계|동계)\s?학기")
 _ON_LEAVE = re.compile(r"휴학\s?(?:중|생|기간|상태)")
+# 외국어 질문의 검색어 「복수전공 재수강」은 그 전공에서 들은 과목을 재수강한다는 말이다. 「재수강 복수전공 신청」은 복수전공을 물은 것이다.
+_OF_ANOTHER_MAJOR = re.compile(rf"(?:복수\s?|부)전공\s(?:과목\s)?(?={_RETAKE})")
 # 재수강 조건이 정하지 않는 성적. 대학원의 재수강은 이 규정에 없고, 다른 학교에서 받은 성적에도 이 조건을 쓴다는 말이 없다. 견주어 주니
 # 모델이 근거 없이 「재수강할 수 있습니다」라고 답했다. 「대학원 가려고 하는데」, 「교환학생 가기 전에」는 이 학교 학부에서 받은 성적이다.
 _ELSEWHERE = re.compile(
@@ -139,7 +141,7 @@ def _read(question: str, search_words: str = "") -> list[tuple[str, bool]]:
     retaking = [match.end() for match in _RETAKING.finditer(text)]
     if not (retaking or _RETAKING.search(words)):
         return []
-    asked = words or text[retaking[-1]:]
+    asked = _OF_ANOTHER_MAJOR.sub("", words) if words else text[retaking[-1]:]
     if _SEASON.search(words or text):
         # 모델은 「휴학 중에」를 「휴학 계절학기 재수강」으로도 옮긴다.
         asked = asked.replace("휴학", "") if words else _ON_LEAVE.sub("", asked)
@@ -175,7 +177,7 @@ def _read_beside(question: str, search_words: str) -> list[tuple[str, bool]] | N
 # 규정은 재수강을 세 조에 나눠 적는다. 누가 할 수 있는지(「수강신청과목」), 받을 수 있는 성적(「성적의 평가」), 종전 성적이 어떻게 되는지(「성적의 취소 및
 # 이수구분의 변경」)다. 앞의 것은 늘 더하고, 나머지는 그것을 물었을 때만 더한다. 늘 더하면 다른 조문이 밀려나고, 평점에 어느 성적이 들어가는지 물었는데
 # 「A등급까지」로 답했다. 셋째 조의 「취소」는 더하지 않는다. 「수강신청 취소 및 삭제」가 함께 올라온다.
-# 필수 과목의 F를 꼭 재수강해야 하는지 물으면 필수 과목은 이수하라는 조(「교육과정의 이수」)도 더한다.
+# F를 꼭 재수강해야 하는지 물으면 필수 과목은 이수하라는 조(「교육과정의 이수」)도 더한다. 그 과목이 없어졌다면 「교육과정 변경시의 이수」를 앞에 오게 한다.
 _ASKS_THE_HIGHEST = re.compile(
     r"(?P<limit>최고|최대|상한|만점|가장\s?높|(?:성적|점수)에?\s?제한|(?:어디|얼마|몇\s?점)까지)|(?:어느|어떤|무슨|몇)\s?(?:정도|등급|성적|학점)?까지|아무리|열심히|highest|how\shigh|maximum|\bmax\b|\bbest\b|\bcap(?:ped)?\b|最高|最多|上限|अधिकतम|सबसे|ज\u093c?्यादा\sसे|मैक्स"
 )
@@ -219,8 +221,10 @@ def retake_terms(question: str, search_words: str = "") -> tuple[str, ...]:
             terms.append("재수강한")
     if old:
         terms += ["성적의", "이수구분의"]
-    if _ASKS_IF_IT_MUST.search(text) and _failed_a_required_course(text):
+    if ("F", False) in read and _ASKS_IF_IT_MUST.search(text):
         terms += ["교육과정의", "이수"]
+        if _COURSE_IS_GONE.search(text):
+            terms.append("변경시의")
     return tuple(dict.fromkeys(terms))
 
 
@@ -253,15 +257,36 @@ _CONDITION = re.compile(rf"(?P<grade>{_SIGNED}) ?(?:등급 ?)?이하")
 # 재수강해서 받을 수 있는 성적. 「A등급을 초과할 수 없다」의 A등급은 A0이다. A+라면 막는 것이 없는 말이 된다.
 _HIGHEST = re.compile(rf"(?P<grade>{_SIGNED.removeprefix(re.escape(GRADES[0]) + '|')}|[A-D]) ?등급을 초과할 수 없다")
 # 꼭 재수강해야 하는지 물은 질문. 조문은 「재수강할 수 있다」고 적는데, 견준 줄만 주면 모델이 「반드시 재수강해야 합니다」라고도 답했다.
+# 재수강한다는 말 바로 뒤에 하지 않는다거나(「재수강 스킵 가능?」) 하는 수밖에 없다는 말(「재수강 확정인가여」)이 오는지, 그냥 두겠다는 말(「걍 버려도
+# 되냐」)이 있는지로 가린다.
 _ASKS_IF_IT_MUST = re.compile(
-    rf"{_RETAKE}[가-힣]?\s?(?:(?:꼭|반드시|무조건)\s?)?(?:안\s?[하해했]|하지\s?않|해야|필수|의무)|(?:꼭|반드시|무조건)\s?(?:{_RETAKE}|다시\s?듣)|다시\s?(?:꼭\s?)?(?:안\s?들|듣지\s?않|들어야)"
-    r"|\b(?:have\sto|need\sto|must\si|don'?t|without)\s(?:re-?tak|repeat|tak\w+)|\b(?:required|mandatory|compulsory|obligatory|necessary)\b"
-    r"|必须|一定[要得]|不重修|要不要重|需要重|ज\u093c?रूरी|अनिवार्य|पड\u093c?(?:ेग|त)"
+    rf"(?:{_RETAKE}|{_AGAIN}\s?(?:(?:꼭|굳이)\s?)?(?:들|듣|수강|이수))[가-힣]{{0,2}}\s?(?:[거것게][가-힣]?\s?)?(?:(?:꼭|반드시|무조건|굳이)\s?)?"
+    r"(?:안\s?[하해했할한]|않|하지\s?않|(?:할지\s?)?말[고든까지]|생략|스킵|패스|못\s?피|피[하할해]|해도\s?그만|원하는|자유|내\s?맘|해야|[어아]야|필수|의무|필요|강제|확정|빼박|국룰|[하으]라[고는던]|선택(?!\s?(?:과목|교과)))"
+    rf"|(?:꼭|반드시|무조건|의무적으로|강제로|의무|강제)\s?(?:{_RETAKE}|다시\s?듣)|다시\s?안\s?들"
+    r"|(?:그냥|걍|그대로|이대로|이\s?상태로)\s?(?:두|둬|둘|둔|놔|냅|내버|버[려리]|묻|넘)"
+    r"|\b(?:have\sto|need\sto|must\si|don'?t|without|skip|never|forced\sto|make\s(?:you|me|us))\s(?:re-?tak|re-?do|repeat|tak\w+)|\b(?:required|mandatory|compulsory|oblig\w+|necessary|optional(?!\s(?:course|class|subject)))\b"
+    r"|\bway\saround\b|\b(?:leave|live\swith)\sit\b|\bignore\b|\bmy\s(?:choice|decision)\b|\bup\sto\sme\b"
+    r"|必须|强制|义务|必要|用得着|用不着|一定[要得]|非[^。！？!?]{0,4}不可|不重修|不用重|不管|要不要重|需要重|(?<!想)[要得]重修[^。！？!?]{0,4}吗"
+    r"|ज\u093c?रूरी|अनिवार्य|पड\u093c?(?:ेग|त)|बाध्य|मर्जी|ऐसे\sही\s|(?:द[ोु]बारा|फिर\sसे|री-?टेक|रिपीट)\s(?:न|ना|नहीं)\s(?!\S+\sसक)"
 )
 _NOT_A_MUST = "재수강은 할 수 있는 것이지 해야 하는 것이 아니다."
-# 필수 과목은 이수해야 한다고 정한 조를 함께 보내도, 모델은 F가 이수하지 못한 것인 줄 몰라 「의무가 아닙니다」라고 답했다.
-_A_MUST = "F를 받은 필수 과목은 아직 이수하지 못한 과목이다."
-_REQUIRED_COURSE = re.compile(r"(?:(?:전공|교양)\s?필수|필수\s?(?:과목|교과|전공|교양)|전필|교필)(?![가-힣]?\s?(?:아니|아닌|말고))|\b(?:required|core|compulsory|mandatory)\s(?:course|class|subject|major)|必修|अनिवार्य\s(?:विषय|कोर्स)")
+# 필수 과목에서 받은 F는 다르다. 필수 과목은 이수해야 한다고 정한 조를 함께 보내도, 모델은 F가 이수하지 못한 것인 줄 몰라 「의무가 아닙니다」라고 답했다.
+# 「반드시」를 빼도 그런 답이 남았다.
+_A_MUST = "F를 받은 필수 과목은 아직 이수하지 못한 과목이라 반드시 재수강해서 이수해야 한다."
+# 이 말이 없으면 필수 과목은 이수해야 한다고만 옮기고, 재수강해야 하는지는 답하지 않을 때가 있었다.
+_SAY_IF_IT_MUST = "꼭 재수강해야 하는지 답에 씁니다."
+_REQUIRED_COURSE = re.compile(
+    r"(?:(?:전공|교양|지정|msc)\s?필수|필수\s?(?:과목|교과|전공|교양)|전필|교필)(?![가-힣]?\s?(?:아니|아닌|말고))"
+    r"|\b(?:required|core|compulsory|mandatory)\s(?:course|class|subject|major)|\b(?:a|my|the)\s(?:required|core|compulsory|mandatory)\s(?:\w+\s){1,3}(?:course|class|subject)"
+    r"|必修|(?:अनिवार्य|कोर)\s(?!ह|रूप|नहीं)(?:\S+\s){0,2}(?:विषय|कोर्स)"
+)
+# F를 받은 과목이 없어졌거나 이제 필수가 아니라는 말. 이때는 이수하지 않아도 된다고 정한 조가 따로 있다.
+_COURSE_IS_GONE = re.compile(
+    r"(?:과목|수업|강의|전필|교필|필수)\S?\s?(?:\S{1,6}\s)?(?:없어[졌져지진질]|사라[졌져지진질]|폐지)|(?:없어진|사라진|폐지된)\s"
+    r"|(?:교육과정|교과과정|커리큘럼|커리)\S?\s?(?:바뀌|바뀐|변경|개편)|(?:선택(?:과목)?|전선|교선)으로\s?(?:바뀌|바뀐|변경|됐|되었|된)|(?:이제|지금은|더\s?이상|더는)\s(?:\S+\s){0,2}(?:필수|전필|교필)(?:\s?과목)?[이가]?\s?(?:아니|아닌)"
+    r"|\bno\slonger\s(?:offer|exist|available|required|a\srequired|mandatory|compulsory|taught)|\babolish|\bdiscontinu|\bremoved\sfrom\sthe\s(?:curriculum|program)|curriculum\s(?:has\s|was\s)?chang|(?:became|now)\san\selective"
+    r"|(?:课|科目)[^。！？!?，,]{0,6}(?:取消|废除|停开|撤销)|改成(?:了)?选修|变成(?:了)?选修|बंद\sहो"
+)
 # 재수강할 수 있는지 물은 말. 받을 성적이나 예전 성적을 함께 적었어도(「C+인데 A0 받고 싶어. 재수강 돼?」) 이 말이 있으면 되는지를 물은 것이다.
 _ASKS_IF_IT_CAN = re.compile(
     rf"{_RETAKE}[은는이가도을를]?\s?(?:할\s?수|가능|대상|[되돼될됨됩])|{_AGAIN}\s?(?:들을\s?수|듣는\s?[거것게][가-힣]?\s?(?:가능|[되돼될됨됩]))|자격|둘\s?중에?\s(?:뭐가|어느\s\S+)\s[되돼]"
@@ -324,7 +349,16 @@ def compare(snippets: Sequence[str], question: str, search_words: str = "") -> C
         for grade, inside in allowed.items()
     ]
     if must and allowed and all(allowed.values()):
-        sentences.append(_A_MUST if _failed_a_required_course(text) else _NOT_A_MUST)
+        if "F" not in allowed:
+            # 필수 과목이면 「D+는 통과한 성적이라 이미 이수한 것이다」도 적어 보았는데, 「D+는 재수강 대상이 아니므로 졸업할 수 있습니다」라고 답했다.
+            sentences.append(_NOT_A_MUST)
+        elif _COURSE_IS_GONE.search(text):
+            pass  # 꼭 해야 하는지는 조문을 읽고 답하게 한다.
+        elif _REQUIRED_COURSE.search(text):
+            sentences.append(f"{_A_MUST} {_SAY_IF_IT_MUST}")
+        else:
+            # 필수 과목인지 적지 않은 F다. 「해야 하는 것이 아니다」까지만 적으면 필수 과목의 F에는 틀린 말이 된다.
+            sentences.append(f"{_NOT_A_MUST} 다만 {_A_MUST}")
     elif len(terms) == 2 and (unsaid := [grade for grade, inside in allowed.items() if grade == limit or not inside]):
         # 되는지만 물은 질문이다. 조건에 적힌 바로 그 등급이거나 그보다 높으면 조문의 조건만 옮기고 끝날 때가 있었다.
         # 「C+도 되는지」라고만 적으니 될 것으로 읽고 「A0는 재수강이 가능합니다. … A0는 대상에서 제외됩니다」라고 답하기도 했다.
@@ -372,9 +406,3 @@ def _allowed(received: Iterable[str], limit: str) -> dict[str, bool]:
         if len(inside) == 1:
             allowed[grade] = inside.pop()
     return allowed
-
-
-def _failed_a_required_course(text: str) -> bool:
-    """필수 과목의 F를 물었는지. 그 과목은 다시 이수해야 졸업한다."""
-
-    return _REQUIRED_COURSE.search(text) is not None and any(_grade(match)[0] == "F" for match in _GRADE.finditer(text))

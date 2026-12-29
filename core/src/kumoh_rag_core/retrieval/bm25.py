@@ -29,6 +29,8 @@ _SEASON_SHARE = 4.0
 # 순위를 매길 때 계절학기라는 말을 빼므로, 이 몫이 없으면 '겨울 계절을 들어 평점을 올리면 학사경고를 안 받나'의
 # 답을 적은 학사경고 조를 놓친다.
 _SEASON_MENTION_SHARE = 0.3
+# 한 조에서 점수가 두 번째인 항이 이 자리 안에 있을 때만 그 조에서 먼저 실을 항을 다시 고른다. AI가 받는 후보의 수와 같다.
+_PARAGRAPH_REACH = 5
 # 대학원을 가리키는 말.
 _GRADUATE_WORDS = re.compile(r"(?:대학원|석사|박사)(?:생|과정)*")
 # 대학원을 물었을 때 대학원의 조에 더하는 몫. 이 몫이 없으면 '석사 졸업하려면 평점은 얼마 이상이어야 해'에
@@ -119,6 +121,32 @@ class BM25Retriever:
             for term, postings in self._postings.items()
         }
 
+    def _lead_paragraph_first(self, ranked: list[int], query_units: Collection[str]) -> None:
+        """가장 앞선 조가 항마다 나뉘어 있으면 그 조의 맨 앞자리에 실을 항을 다시 고른다. 다른 조의 자리는 그대로다.
+
+        점수는 짧은 글에 후해서, 큰 원칙을 길게 적은 항이 곁가지를 적은 짧은 항에 밀린다. 「복수전공은 몇 학점」에
+        이수학점을 적은 제1항이 아니라 겹치는 과목을 적은 제3항과 제4항이 실렸다. 한 조 안에서는 질문의 글자쌍을 더 많이
+        담은 항을, 똑같이 담았으면 앞의 항을 먼저 싣고, 밀려난 항은 바로 다음 자리에 둔다.
+
+        그 조에서 점수가 두 번째인 항이 앞쪽 `_PARAGRAPH_REACH`자리에 들지 못했으면, 점수가 가장 높은 항이 뚜렷이 앞선 것이라 그대로 둔다.
+        """
+
+        if not ranked:
+            return
+        article = self._articles[ranked[0]]
+        places = [place for place, index in enumerate(ranked) if self._articles[index] == article]
+        if len(places) < 2 or places[1] >= _PARAGRAPH_REACH:
+            return
+        held = {ranked[place]: 0.0 for place in places}
+        for unit in sorted(query_units):
+            for index, _ in self._postings.get((2, unit), ()):
+                if index in held:
+                    held[index] += self._weights[2, unit]
+        # 더하는 차례에 따라 끝자리가 달라져도 똑같이 담은 항은 같게 본다.
+        lead = min(held, key=lambda index: (-round(held[index], 6), self._chunks[index].start))
+        for place, index in zip(places, [lead, *(index for index in held if index != lead)]):
+            ranked[place] = index
+
     def retrieve(
         self,
         query: str,
@@ -137,6 +165,8 @@ class BM25Retriever:
         및 변경'). 질문이 그곳을 말하지 않으면 점수를 절반으로 낮추고, 대학원을 말하면 대학원의 조를
         조금 앞당긴다. 계절학기를 물으면 그 말로는 계절수업 절을 고르기만 하고, 절 안의 순위는 나머지
         낱말로 매긴다.
+
+        가장 앞선 조가 항마다 나뉘어 있으면 그 조에서 먼저 실을 항을 다시 고른다(`_lead_paragraph_first`).
 
         장·절의 이름은 이 두 곳을 가리는 데만 쓰고 조의 낱말로 세지 않는다. 세면 이름이 '휴학'인 절의
         짧은 조들이 한꺼번에 올라와, 휴학을 자세히 적은 학칙의 조를 다섯 자리 밖으로 밀어낸다.
@@ -213,6 +243,7 @@ class BM25Retriever:
             ),
         )
         if per_article is not None:
+            self._lead_paragraph_first(ranked, query_units)
             taken = Counter()
             kept = []
             for index in ranked:

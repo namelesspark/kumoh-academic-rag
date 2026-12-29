@@ -196,6 +196,8 @@ python -m uvicorn api.serve:app --host 127.0.0.1 --port 8000
 3. 지금 쓰는 글과 조 단위로 견줘 무엇이 바뀌었는지 본다. 부칙의 시행일과 경과조치(어느 학년도 입학자부터인지)도 읽는다.
    `api/docs/GRADUATION_RULES.md`에 적은 기준이 바뀌었으면 코드와 검사를 같이 고친다. 누구부터 적용되는지 새로 정한 기준이 있거나
    숫자가 바뀌었으면 `api/app/services/applies_to.py`의 목록도 고친다. 이 목록이 답과 근거 카드의 「적용 대상」이 된다.
+   「졸업요건」, 「졸업학점」, 「수업연한」, 「재학연한」, 「졸업사정」, 「학사학위취득유예」, 「조기졸업」, 「후기졸업」, 「공학교육인증」, 「교육과정의 이수」, 「교양과목의 이수」, 「전공과목의 이수」, 「외국인의 교과이수」라는 조 제목이 바뀌었으면 `api/app/services/graduation_words.py`에도 새 제목을 적는다.
+   복수전공, 부전공, 연계전공, 융합전공의 절에 있는 「이수학점」도 그렇다. 「지원자격」과 「신청 및 선발 절차」는 두 파일(`graduation_words.py`, `chat_relevance.py`)에 있다.
 4. 목록 파일에서 그 규정의 `effective_date`를 새 시행일로 고친다.
 5. 자기 컴퓨터에서 `KUMOH_REGULATION_MANIFEST_PATH`로 새 목록 파일을 가리키고 `python -B api/scripts/eval_retrieval.py`를 돌려
    적중률을 옛 글과 견준다. 맨 끝의 「적용 대상 쪽지」 줄에서 「자리가 없어 붙지 않음」으로 나온 것은 조문의 숫자나 말이 바뀐

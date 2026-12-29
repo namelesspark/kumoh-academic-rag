@@ -538,6 +538,9 @@ class RealListTests(unittest.TestCase):
             ("복수전공 졸업 조건 알려줘", {"인공지능공학", "마일리지", "지도교수 상담"}),
             ("컴퓨터공학전공을 복수전공하려면 몇 학점이야?", set()),
             ("기계공학과 복수전공 학점은?", set()),
+            ("소웨 복전 이수학점", set()),
+            ("이중전공은 몇 학점이야?", {"인공지능공학"}),
+            ("인공지능공학을 제2전공으로 하면 몇 학점이야?", {"인공지능공학"}),
             ("졸업 조건이 뭐야?", {"마일리지", "지도교수 상담"}),
             ("졸업 기준 알려줘", {"마일리지", "지도교수 상담"}),
             ("23학번인데 졸업하려면 뭐가 필요해?", {"마일리지", "지도교수 상담"}),
@@ -609,7 +612,24 @@ class RealListTests(unittest.TestCase):
             with self.subTest(question=question):
                 found = re.search(applies_to._GRADUATION_LIST, applies_to._squeezed(question))
                 self.assertEqual(found is not None, whole)
-        self.assertEqual([name for name, scope in zip(self.NAMES, SCOPES, strict=True) if scope.listing == applies_to._GRADUATION_LIST], ["마일리지", "지도교수 상담"])
+        # 알려 달라는 말 없이 통째로 물은 말
+        for question, whole in (
+            ("졸업 조건", True), ("26학번 졸업요건?", True), ("졸업하려면 뭐 해야 돼?", True), ("졸업에 뭐가 필요해?", True), ("졸업할 때 뭐 필요해요", True), ("졸업하려면 꼭 해야 하는 게 뭐야?", True),
+            ("졸업하려면 어떤 조건이 있어?", True), ("졸업하려면 어떤 학위를 받아야 해?", False),
+            ("조기졸업 조건", False), ("졸업하려면 비교과 뭐 해야 돼?", False), ("졸업하려면 상담 꼭 해야 해?", False), ("졸업하려면 학점 말고 뭐 해야 돼?", False), ("졸업은 언제 해?", False),
+            ("졸업요건이 바뀌었어?", False), ("졸업 후에 뭐 해?", False),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(re.search(applies_to._SHORT_GRADUATION_LIST, applies_to._squeezed(question)) is not None, whole)
+        for given, pattern in (("listing", applies_to._GRADUATION_LIST), ("short_listing", applies_to._SHORT_GRADUATION_LIST)):
+            self.assertEqual([name for name, scope in zip(self.NAMES, SCOPES, strict=True) if getattr(scope, given) == pattern], ["마일리지", "지도교수 상담"])
+
+    def test_short_question_for_the_whole_list_is_read_from_the_message(self):
+        # 모델은 외국어 질문을 「졸업 요건」 넉 자로 옮길 때가 많다. 검색어에서 찾으면 마일리지만 물은 질문도 목록을 통째로 물은 것이 된다.
+        mileage = SCOPES[self.NAMES.index("마일리지")]
+        card = citation("가상 졸업학점을 얻은 학생\n7. 가상 비교과 마일리지 점수의 합이 1,000점(편입생 500점) 넘기", "제195조(가상)", applies_to=[mileage.ko])
+        self.assertEqual(ai_notes([card], "졸업 조건", "졸업 조건").instruction, f"{INSTRUCTION} {LIST_INSTRUCTION}")
+        self.assertEqual(ai_notes([card], "졸업 조건", "How many mileage points do I need?").instruction, INSTRUCTION)
 
     def test_comparison_keeps_the_new_rule_of_the_real_list(self):
         # 줄은 지어냈다. 마일리지는 고친 줄에 새 기준이 남지 않으므로 고치지 않고, 지도교수 상담은 고친 줄에도 남는다.

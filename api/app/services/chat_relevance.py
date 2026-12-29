@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from typing import Protocol, TypeVar
 from unicodedata import normalize
 
+from app.services.graduation_words import graduation_terms, list_article_test, lost_topics
 from app.services.letter_grades import retake_terms
 
 
@@ -52,7 +53,22 @@ _ASKING_PREFIXES = (
 # 이 어미로 끝나는 낱말은 물음이나 요청을 맺는 서술어로 본다.
 _ASKING_ENDINGS = (
     "나요", "가요", "까요", "니까", "는지", "을까", "할까", "될까", "일까",
-    "어요", "아요", "해요", "돼요", "예요", "에요", "세요", "지요", "죠", "줘요", "줘",
+    "어요", "아요", "해요", "돼요", "되요", "예요", "에요", "세요", "지요", "죠", "줘요", "줘",
+)
+# 위 가운데 이름말에 바로 붙는 끝말. 낱말을 통째로 버리면 「졸업돼요?」의 졸업, 「유학생이에요」의 유학생이 검색어에서 사라진다.
+_POLITE_ENDINGS = tuple(sorted(
+    (
+        "이에요", "이예요", "예요", "인가요", "입니까", "이지요", "이죠",
+        "해요", "하죠", "할까", "할까요", "돼요", "되요", "되죠", "될까", "될까요",
+    ),
+    key=len,
+    reverse=True,
+))
+# 끝말만 떼고 남길 이름말. 학적과 신분처럼 무엇을 묻는지 말해 주는 말이다. 다른 말은 예전처럼 통째로 버린다. 모두 남기면
+# 「휴학은 어떻게 신청해요?」의 신청이 수강신청을 적은 조를 끌어온다.
+_POLITE_NOUNS = (
+    "졸업", "조기졸업", "수료", "휴학", "복학", "자퇴", "제적", "퇴학", "유급", "전과", "편입", "재입학", "재수강", "학사경고", "결석", "공결",
+    "유학생", "편입생", "휴학생", "복학생", "신입생", "졸업생", "복수전공", "부전공", "폐강", "환불", "면제", "유예", "상대평가", "절대평가",
 )
 _MIN_WORD_LENGTH = 2
 # 주제 낱말 뒤에 붙어 조건·의무·물음을 맺는 어미. '졸업하려면'의 '하려면'처럼 떼고 남은
@@ -97,7 +113,15 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "졸업시험": ("졸업전공시험",),
     "졸업유예": ("학사학위취득유예",),
     "졸논": ("졸업논문",),
+    "조졸": ("조기졸업",),
+    "졸유": ("학사학위취득유예",),
+    "사봉": ("사회봉사",),
+    "전필": ("전공필수",),
+    "교필": ("교양필수",),
     "복전": ("복수전공",),
+    "이중전공": ("복수전공",),
+    "제2전공": ("복수전공",),
+    "다전공": ("복수전공",),
     "부전": ("부전공",),
     "재학증명서": ("증명서",),
     "성적증명서": ("증명서",),
@@ -132,6 +156,37 @@ _NOT_DROPPING = re.compile(
 )
 # '변경'을 앞에 둔다. '수강신청 변경'으로 이웃하면 제목이 같은 조가 취소를 적은 조를 앞선다.
 _DROPPING_TERMS = ("변경", "수강신청", "취소")
+# 복수전공을 마치는 데 드는 것을 물은 말(「복수전공으로 졸업하려면 몇 학점 필요해?」, 「복수전공 졸업요건」). 졸업이라는 말을 남기면
+# 졸업학점과의 관계를 짧게 적은 항이 이수학점을 적은 항을 밀어낸다. 그래서 졸업이라는 말을 빼고 복수전공만 찾는다.
+_SECOND_MAJOR_WORDS = r"(?:(?:(?<!학)부|복수|이중|제2)\s?전공|다전공|복전|부전)"
+_SECOND_MAJOR = re.compile(_SECOND_MAJOR_WORDS)
+_FINISHES_A_MAJOR = re.compile(
+    rf"{_SECOND_MAJOR_WORDS}(?:(?!포기|취소|그만|변경|바꾸|안\s?하|졸업)[^.?!\n]){{0,12}}"
+    r"(?:졸업|완료)\s?(?:하려|하기|요건|조건|기준|자격|필요|이수)"
+)
+# 주전공과 복수전공에 같은 과목이 있을 때를 물은 말. 규정은 겹치는 과목을 「동일한 경우」라고 적는다. 겹친 학점이 졸업학점에
+# 들어가는지는 다른 항에 있어 고르지 않는다.
+_SAME_COURSE = re.compile(
+    r"겹[치쳐]|중복|이중\s?인정|에도\s?있|똑같|같은\s?(?:전공\s?)?(?:과목|수업|강의)"
+    r"|(?<![것거듯줄])(?<![것거듯줄]\s)같(?:으면|아[요서도])"  # 「못 채울 것 같아요」는 과목이 같다는 말이 아니다.
+)
+# 복수전공이나 부전공을 누가 언제부터 할 수 있는지 물은 말. 규정은 「지원자격」이라는 조에 학년이 아니라 다닌 학기로 적어서, 「학년」으로는
+# 찾지 못한다. 「43학점은 언제부터 적용돼?」와 「4학년 때 몇 학점까지 들어?」는 고르지 않는다.
+_WHO_MAY_APPLY = re.compile(
+    r"몇\s?학년\s?(?:부터|때|에|이)|몇\s?학기를?\s?(?:부터|(?:다녀야|마쳐야|이수해야)[^.?!\n]{0,6}(?:신청|지원|할\s?수))|(?<!\d)[1-4]\s?학년\s?(?:도|부터|때도|때부터|에도)"
+    rf"|[1-4]\s?학년인데\s?{_SECOND_MAJOR_WORDS}\s?(?:신청\s?)?(?:해도|할\s?수|가능|돼|되)"
+    r"|(?:언제\s?부터|누가)\s?(?:할|신청|지원|가능)"
+)
+# 지원한 학생을 무엇으로 뽑는지 물은 말. 규정은 「신청 및 선발 절차」라는 조에 정원을 넘으면 성적으로 고른다고 적는다. 「지원 학점 컷 있어?」처럼
+# 지원에 드는 조건을 함께 묻는 일이 많아 「지원자격」의 조도 찾는다.
+_HOW_CHOSEN = re.compile(
+    r"컷|커트|합격|선발|경쟁|뽑|붙[으을]|떨어[지져질]|정원[^.?!\n]{0,6}(?:초과|넘)|[원청]자[^.?!\n]{0,8}많"
+    r"|(?:신청|지원)(?!하면)[^.?!\n]{0,12}(?:평점|성적)|(?:평점|성적)[^.?!\n]{0,12}(?:신청|지원|넘|이상|제한)"
+)
+# 편입하며 인정받을 학점의 한도를 물은 말. 학생은 「몇 %까지」, 「몇 학점까지」라고 묻고, 규정은 「졸업학점의 2분의 1 이내」라고 적는다. 그 말을 붙이지 않으면
+# 전공학점의 한도만 적은 항이나, 성적은 인정하지 않는다는 한 줄짜리 항이 앞에 온다. 그 항을 받은 모델은 0학점이 인정된다고 답했다(2026-12-29 실제 모델).
+# 전공학점을 콕 집어 물었거나 졸업까지 들을 학점을 물었으면 고르지 않는다.
+_TRANSFER_LIMIT = re.compile(r"편입(?=[^\n]{0,40}학점)(?=[^\n]{0,50}(?:몇|얼마|최대|한도|퍼|프로(?!그램|젝트)|%|절반))(?![^\n]{0,50}(?:전공|들어야|졸업까지))")
 # 계절학기를 가리키는 말. 방학이라는 말만으로는 고르지 않는다. 방학에 듣는 수업이라고 적었을 때만 고른다. 방학에
 # 「들어가는」 날, 방학 때 하는 다음 학기 「수강신청」, 「학점교류」, 「강의실」과 「강의평가」는 계절학기 이야기가 아니다.
 _SEASON = re.compile(
@@ -160,6 +215,13 @@ _TITLE_HINTS = (
     (re.compile(r"어떻게|어떡|방법|어디|서류"), ("절차", "방법", "제출")),
     (re.compile(r"자격|조건|기준|누가|누구"), ("자격", "대상", "요건")),
     (re.compile(r"틀렸|틀린|잘못|고치|고칠|고쳐|이상하|이상한|이상해"), ("정정",)),
+)
+
+
+# 언제 입학했는지 적은 말. 답이 어느 조에 있는지 알려 주지 않고, 그 숫자는 규정 글에서 개정한 날짜와만 겹친다. 「26학번인데 전공 몇 학점?」에
+# 2026년에 고친 현장실습의 항이 나왔다.
+_ENTRANCE_YEAR = re.compile(
+    r"\d{2,4}\s?학번(?:(?:인데|이고|이라|이면|이야|이거|이었|입니|부터|까지)[가-힣]{0,3}(?![가-힣]))?|\d{2,4}\s?(?:학년도|년도|년)(?=에?\s?입학)"
 )
 
 
@@ -193,6 +255,16 @@ def _predicate_stem(word: str) -> str | None:
     return None
 
 
+def _polite_noun(word: str) -> str | None:
+    """「졸업돼요」, 「유학생이에요」에서 끝말을 뗀 이름말. 남길 말이 아니면 None이다."""
+
+    for ending in _POLITE_ENDINGS:
+        if word.endswith(ending):
+            noun = word[: -len(ending)]
+            return noun if noun in _POLITE_NOUNS else None
+    return None
+
+
 def core_words(line: str) -> tuple[str, ...]:
     """질문 한 줄에서 조 번호, 묻는 말, 서술 어미, 조사를 덜어 낸 두 글자 이상 낱말을 고른다."""
 
@@ -207,6 +279,8 @@ def core_words(line: str) -> tuple[str, ...]:
             words.append(stem)
             continue
         if word.endswith(_ASKING_ENDINGS):
+            if noun := _polite_noun(word):
+                words.append(noun)
             continue
         words.append(_without_particle(word))
     return tuple(dict.fromkeys(words))
@@ -224,15 +298,34 @@ def _with_synonyms(words: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _search_words(line: str) -> tuple[str, ...]:
-    """한 줄의 핵심 낱말과 그 동의어. 과목을 빼는 일이나 계절학기를 물은 줄에는 규정이 쓰는 말도 붙인다."""
+    """한 줄의 핵심 낱말과 그 동의어. 과목을 빼는 일, 졸업에 필요한 것, 계절학기를 물은 줄에는 규정이 쓰는 말도 붙인다."""
 
-    text, words = _plain(line), _with_synonyms(core_words(line))
+    text = _plain(line)
+    core = core_words(_ENTRANCE_YEAR.sub(" ", text)) or core_words(line)
+    finishes = _FINISHES_A_MAJOR.search(text)
+    if finishes:
+        core = tuple(word for word in core if not word.startswith(("졸업", "완료")))
+    words = _with_synonyms(core)
     if _asks_to_drop(text):
         words += _DROPPING_TERMS
+    if _SECOND_MAJOR.search(text) and _SAME_COURSE.search(text) and "졸업" not in text:
+        words += ("동일",)
+    if _SECOND_MAJOR.search(text) and _WHO_MAY_APPLY.search(text):
+        words += ("지원자격",)
+    if asks_how_chosen(text):
+        words += ("선발절차", "지원자격")
+    if _TRANSFER_LIMIT.search(text):
+        words += ("졸업학점의", "이내")
     if _SEASON.search(text):
         # 「여름계절」, 「하계학기에」처럼 어떻게 적었든 규정의 말로도 찾는다.
         words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)))
-    return tuple(dict.fromkeys(words))
+    return tuple(dict.fromkeys(words if finishes else (*words, *graduation_terms(text, core))))
+
+
+def asks_how_chosen(text: str) -> bool:
+    """복수전공이나 부전공을 지원한 학생을 무엇으로 뽑는지 물었는지 본다."""
+
+    return bool(_SECOND_MAJOR.search(text) and _HOW_CHOSEN.search(text)) and "졸업" not in text
 
 
 def _asks_to_drop(text: str) -> bool:
@@ -255,6 +348,12 @@ def keep_season(question: str, words: str) -> str:
     if _FOREIGN_SEASON.search(_plain(question)) is None or re.search("계절|여름|겨울|하계|동계", words):
         return words
     return f"계절학기 {words}"
+
+
+def keep_topic(question: str, words: str) -> str:
+    """외국어 질문의 한국어 검색어에서 빠진 주제를 앞에 되살린다. 계절학기, 비교과 마일리지, 지도교수 상담, 유학생의 이수다."""
+
+    return " ".join((*lost_topics(_plain(question), words), keep_season(question, words)))
 
 
 def search_query(query: str) -> str:
@@ -341,12 +440,15 @@ def ai_candidate_test(query: str) -> Callable[[JudgedChunk], bool]:
     # '제165조 설명해줘', '제11조 내용'처럼 조문에 없는 말이 곁에 있어도 번호로 짚은 조는 받는다.
     numbers = set(_ARTICLE_NUMBER.findall(_plain(query)))
     words = {word for line in query.splitlines() for word in _search_words(line)} | set(retake_terms(query))
+    on_the_list = list_article_test(_plain(query), words)
 
     def is_candidate(chunk: JudgedChunk) -> bool:
         text = "".join(_plain(chunk.text).split())
         number = _ARTICLE_NUMBER.match(_plain(chunk.article_path))
         if number and number.group() in numbers:
             return True
+        if on_the_list and not on_the_list(_plain(chunk.article_path), text):
+            return False
         return any(word in text or (len(word) > 2 and word[:-1] in text) for word in words)
 
     return is_candidate

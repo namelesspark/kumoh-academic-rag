@@ -166,6 +166,30 @@ class CoreWordTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(core_words(line), expected)
 
+    def test_a_polite_ending_leaves_the_noun_it_was_attached_to(self):
+        cases = (
+            ("별빛 훈련을 몇 번 해야 졸업돼요?", ("별빛", "훈련", "졸업")),
+            ("2097년에 입학했는데 유학생이에요", ("2097년", "입학", "유학생")),
+            ("구름 시험을 네 번 놓치면 제적인가요?", ("구름", "시험", "놓치면", "제적")),
+            ("달빛 강좌가 폐강될까요", ("달빛", "강좌", "폐강")),
+            ("그러면 졸업되요?", ("그러면", "졸업")), ("별빛 시험이 면제될까", ("별빛", "시험", "면제")), ("이거 재수강이죠?", ("이거", "재수강")),
+            ("저는 신입생이예요", ("저는", "신입생")), ("별빛 성적은 절대평가입니까", ("별빛", "성적", "절대평가")), ("저도 졸업생예요", ("저도", "졸업생")),
+            ("별빛 결석이지요", ("별빛", "결석")), ("다음에 휴학하죠", ("다음", "휴학")), ("별빛 학기에 복학할까요", ("별빛", "학기", "복학")),
+            ("여름에 휴학할까", ("여름", "휴학")), ("별빛 자퇴되죠", ("별빛", "자퇴")), ("가을에 복학해요", ("가을", "복학")),
+            # 무엇을 묻는지 말해 주지 않는 말은 예전처럼 통째로 버린다.
+            ("별빛 훈련은 어떻게 신청해요?", ("별빛", "훈련")), ("별빛 훈련은 뭐예요?", ("별빛", "훈련")), ("별빛 훈련이 필요해요?", ("별빛", "훈련")),
+            ("별빛 훈련도 가능할까요?", ("별빛", "훈련")), ("별빛 훈련은 어떻게 해야돼요?", ("별빛", "훈련")), ("별빛 책이에요", ("별빛",)),
+        )
+        for line, expected in cases:
+            with self.subTest(line=line):
+                self.assertEqual(core_words(line), expected)
+        for noun in (
+            "졸업", "조기졸업", "수료", "휴학", "복학", "자퇴", "제적", "퇴학", "유급", "전과", "편입", "재입학", "재수강", "학사경고", "결석", "공결", "유학생", "편입생",
+            "휴학생", "복학생", "신입생", "졸업생", "복수전공", "부전공", "폐강", "환불", "면제", "유예", "상대평가", "절대평가",
+        ):
+            with self.subTest(noun=noun):
+                self.assertEqual(core_words(f"별빛 {noun}인가요?"), ("별빛", noun))
+
     def test_ending_only_words_and_one_letter_stems_follow_old_rules(self):
         # 어미뿐인 낱말은 버린다.
         for line in ("해야 하나요", "되나요 있나요 없나요", "하려면 되면"):
@@ -179,7 +203,7 @@ class SearchQueryTests(unittest.TestCase):
     def test_endings_are_not_passed_to_the_retriever(self):
         query = search_query(GRADUATION_QUESTION)
 
-        self.assertEqual(query, "졸업 학점 이수")
+        self.assertEqual(query, "졸업 학점 이수 졸업학점")
         for noise in ("하려면", "해야", "하나요", "나요", "려면", "몇", "?"):
             with self.subTest(noise=noise):
                 self.assertNotIn(noise, query)
@@ -214,7 +238,7 @@ class SearchQueryTests(unittest.TestCase):
 
         self.assertIs(cleaned_search(search)(GRADUATION_QUESTION), hits)
         self.assertIs(cleaned_search(search)("졸업은 언제 하나요"), hits)
-        self.assertEqual(queries, [("졸업 학점 이수", ()), ("졸업", ("시기", "기간"))])
+        self.assertEqual(queries, [("졸업 학점 이수 졸업학점", ()), ("졸업", ("시기", "기간"))])
 
     def test_app_judges_support_with_the_original_question(self):
         # 검색기는 정리한 질의만 받고, 근거 판정은 원래 질문의 핵심 낱말로 한다.
@@ -282,6 +306,12 @@ class SynonymTests(unittest.TestCase):
             ("커닝하면 어떻게 돼?", "부정행위"),
             ("등록금 환불돼?", "반환"),
             ("예비군 가면 결석이야?", "공결"),
+            ("이중전공 학점 몇이야?", "복수전공"),
+            ("조졸하려면 학점 몇이어야 돼?", "조기졸업"),
+            ("졸유는 몇 학기까지 돼?", "학사학위취득유예"),
+            ("사봉 안 해도 돼?", "사회봉사"),
+            ("제2전공 신청돼?", "복수전공"),
+            ("다전공은 어떻게 해?", "복수전공"),
         ):
             with self.subTest(question=question):
                 self.assertIn(expected, search_query(question).split())
@@ -318,6 +348,69 @@ class SynonymTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertEqual(search_query(question), expected)
 
+    def test_a_course_in_both_majors_is_looked_up_by_the_word_the_rules_use(self):
+        for question in (
+            "복수전공이랑 주전공 겹치는 과목 몇 학점까지 인정돼?", "복전 중복학점 최대 몇 학점?", "부전공 과목이 주전공이랑 같으면 또 들어야 해?",
+            "복수 전공에 같은 과목이 있어요", "이중전공 과목이 겹쳐요", "복수전공 이중 인정되는 학점이 얼마예요?", "복전이랑 주전공에 똑같은 수업이 있어",
+            "주전공에서 들은 과목이 복수전공에도 있으면 또 들어야 해?", "복수전공 과목이 주전공 과목이랑 똑같은데 어떻게 해?",
+        ):
+            with self.subTest(question=question):
+                self.assertIn("동일", search_query(question).split())
+        for question in (
+            # 겹친 학점이 졸업학점에 들어가는지는 다른 항에 있다.
+            "복수전공 중복 인정 학점은 졸업학점에 들어가?", "같은 학과 안에서 복수전공할 수 있어?", "친구랑 같이 복수전공 신청하려면?",
+            "학부 전공 시험 시간이 겹치면 어떻게 해?", "복수전공 신청은 언제 해?", "복수전공 학점 못 채울 것 같아요", "복수전공 못 할 거 같으면 어떻게 해?", "복수전공이 나은 듯 같아요",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("동일", search_query(question).split())
+
+    def test_who_may_take_a_second_major_is_searched_by_the_title_the_rules_use(self):
+        for question in (
+            "복수전공 몇 학년부터 할 수 있어?", "복전 몇 학년 때 신청해?", "부전공은 몇 학년에 해요?", "복수전공은 몇 학년이 신청해?", "2학년도 복수전공 돼?", "복수전공 2학년부터야?",
+            "2학년때도 부전공 신청돼?", "복수전공 3학년 때부터 하는 거야?", "3학년에도 복수전공 할 수 있어?", "4학년인데 복수전공 해도 돼?", "3학년인데 복수전공 신청 할 수 있어?",
+            "2학년인데 이중전공 가능해?", "1학년인데 부전공 돼?", "2학년인데 복전 되나요?", "복수전공 언제부터 할 수 있어?", "제2전공 언제부터 신청해?", "다전공 언제부터 가능해?",
+            "복수전공은 언제부터 지원해?", "부전공은 누가 할 수 있어?", "복수전공은 누가 신청해?",
+            "복수전공은 몇 학기부터 신청해?", "복전 몇 학기 다녀야 신청할 수 있어?", "부전공은 몇 학기를 이수해야 지원돼?", "복수전공 몇 학기 마쳐야 할 수 있어?",
+        ):
+            with self.subTest(question=question):
+                self.assertIn("지원자격", search_query(question).split())
+        for question in (
+            "복수전공 43학점은 언제부터 적용돼?", "2094학년도 복수전공 학점 알려줘", "복수전공 4학년 때 몇 학점까지 들어?", "4학년인데 복수전공 포기할 수 있어?",
+            "몇 학년부터 수강신청해?", "학부 전공은 몇 학년부터 들어?", "복수전공하면 몇 학기 더 다녀야 해?", "복수전공은 몇 학기 다녀야 졸업해?", "몇 학기부터 전과 신청해?",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("지원자격", search_query(question).split())
+
+    def test_how_second_major_students_are_chosen_is_searched_by_the_title_the_rules_use(self):
+        for question in (
+            "복수전공 컷 있어?", "복전 커트라인 알려줘", "복수전공 합격 기준", "복수전공 선발 기준", "복수전공 경쟁률 높아?", "부전공은 몇 명 뽑아?", "복전 붙으려면 뭐가 필요해?", "복전 붙을 수 있을까?", "복수전공 떨어지면 어떡해?",
+            "부전공도 떨어져?", "복전 떨어질 수도 있어?", "복수전공 정원 초과되면 어떻게 돼?", "제2전공 정원을 넘으면 어떻게 돼?", "복수전공 지원자가 많으면 어떻게 해?", "복전 신청자가 정원보다 많으면?", "복수전공 신청할 때 성적 봐?",
+            "복수전공 지원하려면 평점 몇이야?", "복수전공은 평점 보고 신청받아?", "성적이 좋아야 복수전공 지원돼?", "복수전공 성적 몇 점 넘어야 돼?", "부전공 평점 몇 이상이어야 해?", "부전공 평점 제한 있어?",
+        ):
+            with self.subTest(question=question):
+                self.assertLessEqual({"선발절차", "지원자격"}, set(search_query(question).split()))
+        for question in ("복수전공 신청하면 성적표에 나와?", "복수전공 졸업하려면 평점 몇 이상이어야 해?", "복수전공 몇 학점 이상 들어야 해?", "복수전공 신청은 언제 해?", "장학생 선발 기준", "지원자가 정원보다 많으면?"):
+            with self.subTest(question=question):
+                self.assertNotIn("선발절차", search_query(question).split())
+
+    def test_how_much_credit_a_transfer_student_brings_is_searched_by_the_word_for_a_limit(self):
+        for question in (
+            "편입학하면 가상대학 학점 몇 %까지 인정해줌?", "편입생인데 가상대학 학점 몇 학점까지 인정해주나요?", "편입하면 졸업학점의 절반까지 인정해줘?", "편입 전 학점 얼마나 인정돼?",
+            "편입했는데 전에 들은 거 최대 몇 학점까지 돼요?", "편입하면 인정받는 학점 한도가 있어?", "편입하면 학점 몇 프로까지 가져가?",
+            "편입하면서 학점 최대로 인정받고 싶어", "편입하면 학점 오십 퍼센트까지 인정되나?", "편입하면 학점 오십 프로까지 인정되나?", "편입하면 학점 50%까지 인정돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertLessEqual({"졸업학점의", "이내"}, set(search_query(question).split()))
+        for question in (
+            # 전공학점의 한도와, 편입한 뒤 졸업까지 들을 학점은 다른 항에 있다.
+            "편입하면 전공은 몇 학점까지 인정돼?", "편입생은 졸업까지 몇 학점 들어야 해?", "편입하면 몇 학점 들어야 해?", "편입생은 졸업까지 학점 얼마나 남아?", "편입생도 휴학 돼?", "편입은 몇 학년으로 해?",
+            # 한도를 묻지 않은 말
+            "편입했는데 학점 인정 신청은 어디서 해?", "편입했는데 별빛 프로그램 학점은 어떻게 돼?",
+            "재입학하면 학점 몇 학점까지 인정돼?", "교환학생 학점 최대 몇 학점까지 인정돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse({"졸업학점의", "이내"} & set(search_query(question).split()))
+
     def test_synonyms_of_synonyms_are_not_added(self):
         table = {"별빛학기": ("달빛수업",), "달빛수업": ("햇빛강좌",)}
         with mock.patch.dict(SYNONYMS, table, clear=True):
@@ -344,6 +437,21 @@ class SynonymTests(unittest.TestCase):
         self.assertEqual(
             search_query("계절학기는 몇 학점까지 들을 수 있나요"), "계절학기 학점 들을 계절수업"
         )
+
+    def test_the_entrance_year_is_not_searched(self):
+        # 규정 글에서 그 숫자는 개정한 날짜와만 겹친다.
+        for said in (
+            "97학번 ", "97 학번 ", "2097학번인데 ", "97학번인데요 ", "97학번이고 ", "97학번이라서 ", "97학번이면 ", "97학번이야. ", "97학번이거든요 ", "97학번이었는데 ", "97학번이에요. ", "97학번입니다. ", "97학번은 ", "97학번부터 ", "97학번까지만 ",
+        ):
+            with self.subTest(said=said):
+                self.assertEqual(search_query(f"{said}별빛 열람증 발급"), search_query("별빛 열람증 발급"))
+        for question, words in (
+            ("2097년에 입학했는데 별빛 열람증 발급", "입학 별빛 열람증 발급"), ("2097학년도 입학자 별빛 열람증", "입학자 별빛 열람증"), ("97년도 입학 별빛 열람증", "입학 별빛 열람증"),
+            # 그 말뿐이면 그대로 찾고, 입학한 해가 아닌 해와 그냥 학번은 남긴다.
+            ("97학번", "97학번"), ("2097년 별빛 열람증", "2097년 별빛 열람증"), ("학번 별빛 열람증", "학번 별빛 열람증"), ("97학번이수표 발급", "이수표 발급"),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(search_query(question), words)
 
 
 class DroppingTests(unittest.TestCase):
@@ -653,7 +761,7 @@ class AppAnswerTests(unittest.TestCase):
                 with self.subTest(app=app):
                     queries.clear()
                     self.assert_held(app, GRADUATION_QUESTION)
-                    self.assertEqual(queries, ["졸업 학점 이수"])
+                    self.assertEqual(queries, ["졸업 학점 이수 졸업학점"])
             queries.clear()
             relaxed = built.chat_retrieval.build_result(
                 "망원경은 며칠 전에 예약해야 하나요", None, relaxed=True
