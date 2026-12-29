@@ -445,6 +445,7 @@ class Chunk:
     document: str
     text: str
     headings: tuple[str, ...] = ()
+    student_words: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

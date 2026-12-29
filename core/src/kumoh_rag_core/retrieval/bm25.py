@@ -62,6 +62,10 @@ def _term_counts(text: str) -> Counter[tuple[int, str]]:
     return counts
 
 
+def _two_letters(text: str) -> frozenset[str]:
+    return frozenset(word[start:start + 2] for word in text.split() for start in range(len(word) - 1))
+
+
 class BM25Retriever:
     """원문 한 건에서 나온 조각을 관련도 순으로 찾는다."""
 
@@ -69,6 +73,8 @@ class BM25Retriever:
         self._chunks = tuple(chunks)
         self._article_numbers = []
         self._title_units = []
+        self._student_units = []
+        self._paragraph_units = []
         self._exact_titles = []
         self._graduate = []
         self._seasonal = []
@@ -109,11 +115,18 @@ class BM25Retriever:
             self._graduate.append(any("대학원" in part for part in (title, first_sentence, place)))
             self._seasonal.append("계절수업" in place)
             self._mentions_season.append(_SEASON_WORDS.search(_search_text(chunk.text)) is not None)
-            counts = _term_counts(_search_text(chunk.text))
+            self._student_units.append([_two_letters(_search_text(words)) for words in chunk.student_words])
+            # 나뉜 조의 첫 조각에 적어 둔 말은 조 전체를 가리킨다. 어느 항에 답이 있는지 말해 주지 않으므로 여기서는 뺀다.
+            paragraph_words = chunk.student_words if same_article else ()
+            self._paragraph_units.append(_two_letters(_search_text("\n".join((chunk.text, *paragraph_words)))))
+            counts = _term_counts(_search_text("\n".join((chunk.text, *chunk.student_words))))
             self._lengths.append(sum(counts.values()))
             for term, count in counts.items():
                 self._postings[term].append((index, count))
 
+        self._known_units = frozenset().union(
+            *self._title_units, *(units for phrases in self._student_units for units in phrases)
+        )
         size = len(self._chunks)
         self._average_length = sum(self._lengths) / size if size else 0.0
         self._weights = {
@@ -126,7 +139,8 @@ class BM25Retriever:
 
         점수는 짧은 글에 후해서, 큰 원칙을 길게 적은 항이 곁가지를 적은 짧은 항에 밀린다. 「복수전공은 몇 학점」에
         이수학점을 적은 제1항이 아니라 겹치는 과목을 적은 제3항과 제4항이 실렸다. 한 조 안에서는 질문의 글자쌍을 더 많이
-        담은 항을, 똑같이 담았으면 앞의 항을 먼저 싣고, 밀려난 항은 바로 다음 자리에 둔다.
+        담은 항을, 똑같이 담았으면 앞의 항을 먼저 싣고, 밀려난 항은 바로 다음 자리에 둔다. 학생이 쓰는 말은 둘째 항부터
+        그 항에 적어 둔 것만 함께 센다. 첫 항에 적어 둔 말까지 세면 '상대평가 비율'에 비율을 적은 제2항이 밀린다.
 
         그 조에서 점수가 두 번째인 항이 앞쪽 `_PARAGRAPH_REACH`자리에 들지 못했으면, 점수가 가장 높은 항이 뚜렷이 앞선 것이라 그대로 둔다.
         """
@@ -137,11 +151,10 @@ class BM25Retriever:
         places = [place for place, index in enumerate(ranked) if self._articles[index] == article]
         if len(places) < 2 or places[1] >= _PARAGRAPH_REACH:
             return
-        held = {ranked[place]: 0.0 for place in places}
-        for unit in sorted(query_units):
-            for index, _ in self._postings.get((2, unit), ()):
-                if index in held:
-                    held[index] += self._weights[2, unit]
+        held = {
+            ranked[place]: sum(self._weights[2, unit] for unit in sorted(query_units & self._paragraph_units[ranked[place]]))
+            for place in places
+        }
         # 더하는 차례에 따라 끝자리가 달라져도 똑같이 담은 항은 같게 본다.
         lead = min(held, key=lambda index: (-round(held[index], 6), self._chunks[index].start))
         for place, index in zip(places, [lead, *(index for index in held if index != lead)]):
@@ -153,6 +166,7 @@ class BM25Retriever:
         top_k: int = 5,
         *,
         title_hints: Collection[str] = (),
+        asked_words: Collection[Collection[str]] = (),
         per_article: int | None = None,
     ) -> list[RetrievedChunk]:
         """여러 조각은 일부에만 있는 검색 단위나 일치하는 조 번호로 찾는다.
@@ -160,6 +174,13 @@ class BM25Retriever:
         조각이 하나면 겹치는 검색 단위만으로 찾는다. `title_hints`는 물음의 종류를 나타내는 두 글자
         낱말('시기', '절차')이다. 질문의 주제와 이미 겹치는 제목에만 조금 더한다. `per_article`을
         주면 한 조에서 나온 항 조각을 그 수까지만 싣는다. 질문이 번호로 짚은 조는 제한하지 않는다.
+
+        `asked_words`는 질문의 줄마다 있던 낱말이다. 비슷한말처럼 부르는 쪽이 `query`에 더한 말은 넣지 않는다. 한 줄의
+        낱말이 둘 이상이고 조각에 적어 둔 학생의 말(`student_words`) 하나에 모두 들어 있으면 그 조각을 앞에 둔다. 조 제목도
+        그런 말 하나로 센다. 세지 않으면 '졸업 요건'에 제목이 '졸업요건'인 조가 '졸업요건 확인'이라고 적은 조에 밀린다. 본문만
+        겹친 것으로 세면 '수강신청 최대 학점'에 제목이 '수강신청 …'인 조들이 다섯 자리를 채운다. 그 말이 질문과 같으면
+        제목이 질문과 같은 조만큼 더하고, 질문에 없던 말이 섞여 있을수록 덜 더한다. '재수강 취소'를 물었는데 '재수강해서
+        학고 취소'라고 적은 조가 '재수강 신청 취소'라고 적은 조보다 앞에 오지 않게 한다.
 
         대학원과 계절수업의 조는 보통 학기의 학사과정과 제목이 같고 규칙이 다르다('성적평가', '수강신청
         및 변경'). 질문이 그곳을 말하지 않으면 점수를 절반으로 낮추고, 대학원을 말하면 대학원의 조를
@@ -205,6 +226,15 @@ class BM25Retriever:
                 scores[index] += self._weights[term] * count * (k1 + 1) / denominator
 
         query_units = {unit for (length, unit) in terms if length == 2}
+        asked_lines = []
+        for line in asked_words:
+            asked = _search_text(" ".join(line))
+            if in_season:
+                asked = _SEASON_WORDS.sub(" ", asked)
+            units = _two_letters(asked)
+            # 어느 말에도 없는 글자가 있는 줄은 여기서 뺀다. 줄이 많은 글에서 조각마다 다시 견주지 않게 한다.
+            if units and len(set(asked.split())) > 1 and units <= self._known_units:
+                asked_lines.append(units)
         words = text.split()
         exact_queries = set(words)
         exact_queries.update(left + right for left, right in zip(words, words[1:]))
@@ -219,13 +249,20 @@ class BM25Retriever:
                     scores[index] += score_scale * _SEASON_MENTION_SHARE
         for index in scores:
             overlap = query_units & self._title_units[index]
-            if overlap:
-                coverage = len(overlap) / len(query_units)
-                scores[index] += score_scale * coverage
-                if query_units <= self._title_units[index]:
-                    scores[index] += score_scale
-                if not self._title_units[index].isdisjoint(title_hints):
-                    scores[index] += score_scale * _TITLE_HINT_SHARE
+            said = max((
+                len(asked) / len(units)
+                for asked in asked_lines
+                for units in (self._title_units[index], *self._student_units[index])
+                if asked <= units
+            ), default=0.0)
+            if overlap and query_units <= self._title_units[index]:
+                scores[index] += score_scale * 2
+            elif said:
+                scores[index] += score_scale * (1 + said)
+            elif overlap:
+                scores[index] += score_scale * len(overlap) / len(query_units)
+            if overlap and not self._title_units[index].isdisjoint(title_hints):
+                scores[index] += score_scale * _TITLE_HINT_SHARE
             if self._exact_titles[index] and self._exact_titles[index] in exact_queries:
                 scores[index] += score_scale * _EXACT_TITLE_SHARE
             if self._graduate[index] and graduate_query:

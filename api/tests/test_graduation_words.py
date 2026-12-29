@@ -384,7 +384,7 @@ class GraduationTermTests(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertNotRegex(search_query(question), "유예|재학연한|조기졸업")
-        for question in ("조기 졸업 학위 취득 기간", "학위 취득 유예 기간"):
+        for question in ("조기 졸업 학위 취득 기간", "학위 취득 유예 기간", "졸업논문 몇 학기 안에 끝내야 해?", "재수강은 몇 학기 안에 끝내야 해?"):
             with self.subTest(question=question):
                 self.assertNotIn("재학연한", search_query(question))
 
@@ -396,7 +396,7 @@ class GraduationTermTests(unittest.TestCase):
             "재학연한이 뭐야?", "재학 연한이 몇 년이야?",
         ):
             with self.subTest(question=question):
-                self.assertEqual(search_query(question).split()[-2:], ["재학연한", "수업연한"])
+                self.assertEqual([word for word in search_query(question).split() if word in ("재학연한", "수업연한")], ["재학연한", "수업연한"])
         # 대학원의 재학연한은 햇수로 적혀 있고, 그 기간을 넘기면 어떻게 되는지는 다른 조에 있다.
         for question in (
             "석사는 몇 년까지 다닐 수 있어?", "대학원은 최대 몇 년 다닐 수 있어?", "박사 재학연한이 몇 년이야?",

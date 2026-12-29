@@ -15,6 +15,8 @@ class ArticleChunk:
     end: int
     # 「제13장 …」, 「제2절 …」처럼 바깥부터 적는다. 원문 위치(start, end)와 text에는 들어 있지 않다.
     headings: tuple[str, ...] = field(default=(), kw_only=True)
+    # 학생이 이 조각의 내용을 물을 때 쓰는 말들. 조각을 만든 뒤에 부르는 쪽이 채운다. 순위를 매길 때만 text와 함께 센다.
+    student_words: tuple[str, ...] = field(default=(), kw_only=True)
 
 
 def chunk_articles(source: str, max_chars: int = 1000) -> list[ArticleChunk]:

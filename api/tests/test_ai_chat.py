@@ -1031,7 +1031,7 @@ class LanguageTests(unittest.TestCase):
 
     @without_sockets
     async def test_invalid_translation_and_failure_search_original(self):
-        for text in ("fictional only", "가" * 81, "가상\n검색", "", "가상\r검색"):
+        for text in ("fictional only", "가" * 81, "가상\n검색\n셋째", "", "가상\r검색\r셋째", "fictional\nonly", "가" * 81 + "\nfictional"):
             transport = FakeTransport([sse(delta(content=text))])
             ai = AiChat(SETTINGS, transport=transport)
             queried = []

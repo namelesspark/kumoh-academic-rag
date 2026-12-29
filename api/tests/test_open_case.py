@@ -277,6 +277,27 @@ class OpenCaseTests(unittest.TestCase):
                     system = ai_chat.build_messages({**BROAD, "citations": found, "search_words": words}, QUESTIONS[lang], lang=lang)[0]["content"]
                     self.assertIs(open_case.OPEN_CASE_RULES in system, want)
 
+    def test_a_question_written_without_spaces_is_read_like_the_spaced_one(self):
+        # 한 덩어리로 보면 첫 두 글자(「이사」)만 견주게 되어, 휴학을 물은 줄 모르고 지침을 빠뜨렸다.
+        found = [{**RESULT["citations"][0], "snippet": "제7조(별빛 휴학) 부득이한 사유가 있으면 별지기 모임의 심의를 거쳐 휴학 기간을 늘릴 수 있다."}]
+        for spaced, joined, want in (
+            ("이사 때문에 휴학 더 할 수 있어?", "이사때문에휴학더할수있어?", True), ("이사 때문에 휴학 돼?", "이사때문에 휴학돼?", True),
+            ("이사 때문에 등록금 환불 돼?", "이사때문에등록금환불돼?", False), ("휴학 2번 할 수 있어?", "휴학2번할수있어?", False),
+        ):
+            with self.subTest(joined=joined):
+                self.assertIs(ai_chat.is_open_case(spaced, found), want)
+                self.assertIs(ai_chat.is_open_case(joined, found), want)
+                system, user = (message["content"] for message in ai_chat.build_messages({**BROAD, "citations": found}, joined))
+                self.assertIs(open_case.OPEN_CASE_RULES in system, want)
+                self.assertIn(f"<질문>\n{joined}\n</질문>", user)  # AI에게는 학생이 쓴 그대로 보낸다.
+
+    def test_everyday_wording_is_read_as_the_word_of_the_rule(self):
+        # 「쉬는 걸로 처리」에는 「휴학」이라는 글자가 없어서, 휴학을 물은 줄 모르고 지침을 빠뜨렸다.
+        found = [{**RESULT["citations"][0], "snippet": "제7조(별빛 휴학) 부득이한 사유가 있으면 별지기 모임의 심의를 거쳐 휴학 기간을 늘릴 수 있다."}]
+        self.assertTrue(ai_chat.is_open_case("이사 때문에 이번 학기 그냥 쉬어도 돼?", found))
+        self.assertTrue(ai_chat.is_open_case("안녕하세요\n이사 때문에 이번 학기 그냥 쉬어도 돼?", found))  # 줄마다 본다.
+        self.assertFalse(ai_chat.is_open_case("이사 때문에 학교 쉬는 시간에 나가도 돼?", found))
+
     def test_words_found_in_many_articles_count_only_with_a_reason(self):
         # 「수업」은 여러 조문에 나와서, 규정에 없는 일을 물어도 어느 조문이든 찾아진다.
         found = [{"snippet": "제4조(별빛 수업) 부득이한 사유가 있으면 별지기의 허가를 받아 같은 학기의 수업 과목을 바꿀 수 있다."}]

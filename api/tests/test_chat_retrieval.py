@@ -119,7 +119,7 @@ class RelaxedRetrievalTests(unittest.TestCase):
         documents = []
         hits = []
         for index, text in enumerate(texts):
-            chunk = SimpleNamespace(text=text, start=0, end=len(text), article_path=f"제{index + 1}조", headings=sections[index] if sections else ())
+            chunk = SimpleNamespace(text=text, start=0, end=len(text), article_path=f"제{index + 1}조", headings=sections[index] if sections else (), student_words=())
             document = dict(source=text, document_title=f"가상 문서 {index}", effective_date=date(2099, 1, index + 1), source_url=f"https://example.invalid/{index}")
             documents.append(document)
             chunk.document = document
@@ -138,7 +138,7 @@ class RelaxedRetrievalTests(unittest.TestCase):
         for query, text, expected in (("연장해", "연장은 가능하다", True), ("열어", "열람실", False),
                                       ("제1조", "가상", True), ("제2조", "가상", False),
                                       ("없는말\n연장해", "연장 가능", True)):
-            self.assertEqual(is_ai_candidate(query, SimpleNamespace(text=text, article_path="제1조")), expected)
+            self.assertEqual(is_ai_candidate(query, SimpleNamespace(text=text, article_path="제1조", student_words=())), expected)
 
     def test_rank_budget_and_document_metadata(self):
         for lengths, count in (((1000, 1000, 1000, 10), 3), ((1000, 1000, 1001, 10), 2),

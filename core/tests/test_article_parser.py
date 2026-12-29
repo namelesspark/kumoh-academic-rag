@@ -86,6 +86,18 @@ class ArticleParserTests(unittest.TestCase):
         self.assert_span(text, first, first_article)
         self.assert_span(text, second, second_article)
 
+    def test_title_may_touch_the_bracket_of_a_law_name(self):
+        # 제목과 법 이름 사이에 빈칸이 없는 조. 예전에는 앞 조의 글로 묻혔다.
+        first_article = "제3조(종이 닻) 가상의 닻을 내린다."
+        second_article = "제4조(종이 돛)「가상 항해법」에 따른 돛을 올린다."
+        text = f"{first_article}\n{second_article}"
+
+        first, second = parse_articles(text)
+
+        self.assertEqual(second.label, "제4조(종이 돛)")
+        self.assert_span(text, first, first_article)
+        self.assert_span(text, second, second_article)
+
     def test_decimal_and_four_digit_number_stay_in_body(self):
         text = "제1조(가상 비율)\n1.5배를 적용한다.\n1000. 가상 번호다.\n2. 별을 접는다."
         (article,) = parse_articles(text)

@@ -17,6 +17,9 @@
 (`app/services/applies_to.py`) 가운데 이 규정 글에 자리가 없는 것을 알린다. 규정을 새 개정본으로
 바꾼 뒤 그 목록에서 무엇을 고칠지 여기서 본다.
 
+그 위의 한 줄은 조마다 적어 둔 학생이 쓰는 말(`app/services/student_words.py`) 가운데 규정에 자리가
+없는 것을 알린다. 조 번호나 제목이 바뀌면 그 조의 말이 붙지 않아, 찾던 질문을 다시 놓친다.
+
 실행:
     python -B api/scripts/eval_retrieval.py
 """
@@ -40,10 +43,14 @@ if str(REPO_ROOT) not in sys.path:
 # `api` 폴더도 경로에 둔다(`api.app.`으로 부르면 같은 모듈이 두 번 실린다).
 if str(REPO_ROOT / "api") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "api"))
+# 규정을 조로 나누는 코드는 `core`에 있다.
+if str(REPO_ROOT / "core" / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "core" / "src"))
 
 from api.local_serve import MANIFEST_ENV, create_local_manifest_app
-from app.services import applies_to
+from app.services import applies_to, student_words
 from app.services.chat_retrieval import AI_CANDIDATE_LIMIT
+from kumoh_rag_core.chunking import chunk_articles
 
 
 QUESTIONS_PATH = REPO_ROOT / "api" / "docs" / "retrieval_questions.json"
@@ -202,6 +209,21 @@ def applies_to_line(documents: Sequence[Mapping]) -> str | None:
     return f"적용 대상 쪽지: {total}개 가운데 {len(gone)}개는 규정 글에 자리가 없어 붙지 않음 - {'; '.join(gone)}"
 
 
+def student_words_line(documents: Sequence[Mapping]) -> str | None:
+    """학생이 쓰는 말이 모두 제자리에 붙었는지 알리는 한 줄. 말을 적어 둔 규정이 목록에 하나도 없으면 None이다."""
+
+    total, gone = 0, []
+    for document in documents:
+        title = document["document_title"]
+        total += len(student_words.words_by_place(title))
+        gone += [f"{title} {place}" for place in student_words.without_a_place(chunk_articles(document["source"]), title)]
+    if not total:
+        return None
+    if not gone:
+        return f"학생이 쓰는 말: {total}곳 모두 규정에 자리가 있음"
+    return f"학생이 쓰는 말: {total}곳 가운데 {len(gone)}곳은 규정에 자리가 없어 붙지 않음 - {'; '.join(gone)}"
+
+
 def main(
     environ: Mapping[str, str] | None = None,
     *,
@@ -252,8 +274,9 @@ def main(
     for line in lines:
         print(line, file=out)
     print(summary(hits, len(questions)), file=out)
-    if (line := applies_to_line(documents)) is not None:
-        print(line, file=out)
+    for line in (student_words_line(documents), applies_to_line(documents)):
+        if line is not None:
+            print(line, file=out)
     return 0
 
 

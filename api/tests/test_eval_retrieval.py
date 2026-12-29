@@ -6,6 +6,9 @@
 
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr
@@ -33,7 +36,7 @@ from api.scripts.eval_retrieval import (
     same_document,
 )
 from api.local_serve import MANIFEST_ENV
-from app.services import applies_to
+from app.services import applies_to, student_words
 from app.services.chat_retrieval import AI_CANDIDATE_LIMIT
 
 
@@ -249,6 +252,16 @@ class EvaluateTests(unittest.TestCase):
 
 
 class MainTests(unittest.TestCase):
+    def test_the_tool_starts_on_its_own(self):
+        # 시험을 도는 과정에는 `core` 폴더가 이미 경로에 있어, 도구만 따로 띄울 때 멈추는 잘못이 보이지 않는다.
+        root = Path(eval_retrieval.__file__).resolve().parents[2]
+        environ = {key: value for key, value in os.environ.items() if key not in (MANIFEST_ENV, "PYTHONPATH")}
+        done = subprocess.run(
+            [sys.executable, "-B", str(root / "api" / "scripts" / "eval_retrieval.py")],
+            cwd=root, env={**environ, "PYTHONIOENCODING": "utf-8"}, capture_output=True, text=True, encoding="utf-8", timeout=60,
+        )
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, eval_retrieval.MISSING_TEXT), done.stderr[-500:])
+
     def test_missing_setting_prints_one_line_and_exits_zero(self):
         for environ in ({}, {MANIFEST_ENV: ""}, {MANIFEST_ENV: "  "}):
             with self.subTest(environ=environ):
@@ -303,6 +316,33 @@ class MainTests(unittest.TestCase):
             last_line(rows[1:]),
             f"적용 대상 쪽지: {len(rows)}개 가운데 1개는 규정 글에 자리가 없어 붙지 않음 - 제56조(인공지능공학전공, 43학점, 39학점)",
         )
+
+    def test_a_line_names_the_student_words_that_lost_their_article(self):
+        # 조마다 적어 둔 학생이 쓰는 말은 조 번호와 제목이 맞을 때만 붙는다. 규정이 바뀌어 붙지 못한 말을 여기서 알게 한다.
+        questions = [Question("가상 별빛 훈련", (Expected("가상 별빛 학칙", "제1조"),))]
+
+        def lines(title, table):
+            with tempfile.TemporaryDirectory() as folder, mock.patch.dict(student_words.STUDENT_WORDS, table, clear=True):
+                manifest = Path(folder) / "manifest.json"
+                manifest.write_text(json.dumps({"documents": [{
+                    "path": "rules.txt", "document_title": title, "effective_date": "2099-03-04",
+                    "source_url": "https://example.invalid/regulations/rules",
+                }]}), encoding="utf-8")
+                (manifest.parent / "rules.txt").write_text(
+                    "제1조(별빛 훈련) 가상의 훈련은 밤에 한다.\n제2조(구름 시험) 가상의 시험은 낮에 본다.", encoding="utf-8"
+                )
+                code, out, _ = run_main(environ={MANIFEST_ENV: str(manifest)}, questions=questions)
+            self.assertEqual(code, 0)
+            return [line for line in out.splitlines() if line.startswith("학생이 쓰는 말")]
+
+        both = "제1조(별빛 훈련): 밤에 뛰기\n제2조(구름 시험): 낮에 쪽지 풀기"
+        self.assertEqual(lines("가상 별빛 학칙", {"별빛 학칙": both}), ["학생이 쓰는 말: 2곳 모두 규정에 자리가 있음"])
+        self.assertEqual(
+            lines("가상 별빛 학칙", {"별빛 학칙": f"{both}\n제3조(혜성 봉사): 청소 돕기"}),
+            ["학생이 쓰는 말: 3곳 가운데 1곳은 규정에 자리가 없어 붙지 않음 - 가상 별빛 학칙 제3조(혜성봉사)"],
+        )
+        # 말을 적어 둔 규정이 목록에 없으면 줄을 더하지 않는다.
+        self.assertEqual(lines("가상 구름 지침", {"별빛 학칙": both}), [])
 
     def test_unreadable_manifest_prints_only_a_fixed_line(self):
         code, out, err = run_main(environ={MANIFEST_ENV: str(MISSING_MANIFEST)})

@@ -22,6 +22,7 @@ from app.services.chat_retrieval import (
     RegulationDocument,
     SearchChunk,
 )
+from app.services.student_words import with_student_words
 from kumoh_rag_core.chunking import ArticleChunk, chunk_articles
 from kumoh_rag_core.retrieval import BM25Retriever
 
@@ -82,8 +83,11 @@ def build_regulations_retrieval(
         if not chunks:
             raise ValueError(f"documents[{index}]: 검색할 조각을 찾지 못했습니다.")
         indexed_chunks.extend(
-            _DocumentChunk(chunk.text, chunk.article_path, chunk.start, chunk.end, document, headings=chunk.headings)
-            for chunk in chunks
+            _DocumentChunk(
+                chunk.text, chunk.article_path, chunk.start, chunk.end, document,
+                headings=chunk.headings, student_words=chunk.student_words,
+            )
+            for chunk in with_student_words(chunks, document["document_title"])
         )
 
     chat_retrieval = ChatRetrieval(
@@ -114,7 +118,7 @@ def create_regulation_app(
         raise ValueError("검색할 조각을 찾지 못했습니다.")
 
     chat_retrieval = ChatRetrieval(
-        **_searches(BM25Retriever(chunks)),
+        **_searches(BM25Retriever(with_student_words(chunks, document_title))),
         source=source,
         document_title=document_title,
         effective_date=effective_date,

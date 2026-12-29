@@ -32,14 +32,17 @@ from core.tests.retrieval_cases import (
 
 from app.services.chat_relevance import (
     SYNONYMS,
+    asked_words,
     cleaned_search,
     core_words,
     drops_a_course,
+    everyday_words,
     is_ai_candidate,
     is_supported,
     keep_season,
     keep_supported,
     search_query,
+    short_word_pairs,
     title_hints,
 )
 from app.services.chat_stub import UNANSWERABLE_TEXT
@@ -100,8 +103,8 @@ WOODSHOP = {
 LANTERN_ARTICLE = "제1조(반딧불 등대) 가상의 반딧불등은 등대지기가 켠다."
 
 
-def chunk(text, article_path):
-    return SimpleNamespace(text=text, article_path=article_path)
+def chunk(text, article_path, student_words=()):
+    return SimpleNamespace(text=text, article_path=article_path, student_words=student_words)
 
 
 def demo_chunks():
@@ -203,8 +206,8 @@ class SearchQueryTests(unittest.TestCase):
     def test_endings_are_not_passed_to_the_retriever(self):
         query = search_query(GRADUATION_QUESTION)
 
-        self.assertEqual(query, "졸업 학점 이수 졸업학점")
-        for noise in ("하려면", "해야", "하나요", "나요", "려면", "몇", "?"):
+        self.assertEqual(query, "졸업 학점 이수 졸업학점 졸업몇 몇학점")
+        for noise in ("하려면", "해야", "하나요", "나요", "려면", "?"):
             with self.subTest(noise=noise):
                 self.assertNotIn(noise, query)
 
@@ -232,13 +235,160 @@ class SearchQueryTests(unittest.TestCase):
         queries = []
         hits = [object()]
 
-        def search(query, *, title_hints):
-            queries.append((query, title_hints))
+        def search(query, *, title_hints, asked_words):
+            queries.append((query, title_hints, asked_words))
             return hits
 
         self.assertIs(cleaned_search(search)(GRADUATION_QUESTION), hits)
         self.assertIs(cleaned_search(search)("졸업은 언제 하나요"), hits)
-        self.assertEqual(queries, [("졸업 학점 이수 졸업학점", ()), ("졸업", ("시기", "기간"))])
+        self.assertEqual(queries, [
+            ("졸업 학점 이수 졸업학점 졸업몇 몇학점", (), (("졸업", "학점", "이수"),)),
+            ("졸업", ("시기", "기간"), (("졸업",),)),
+        ])
+
+    def test_giving_up_credits_is_searched_in_the_words_of_the_rule(self):
+        # 규정은 받아 둔 학점을 포기하는 일을 「성적의 취소」라고 적는다. 전공을 포기하는 일은 규정도 「포기」라고 적는다.
+        asked = []
+        search = cleaned_search(lambda query, **options: asked.append((query, options["asked_words"])) or [])
+        for question, words in (
+            ("학점 포기 돼?", ("성적", "취소")), ("성적을 포기할 수 있어?", ("성적", "취소")), ("학점포기제 있어?", ("성적", "취소")),
+            ("학점 포기 제도 있어?", ("성적", "취소", "제도")), ("필수 전공 학점 포기 돼?", ("필수", "전공", "성적", "취소")),
+            ("복수전공 포기하면 학점은?", ("복수전공", "포기", "학점")), ("부전공 학점 포기 돼?", ("부전공", "학점", "포기")),
+        ):
+            with self.subTest(question=question):
+                search(question)
+                query, lines = asked.pop()
+                self.assertEqual((query, lines[0]), (" ".join(words), words))
+        search("학점 포기 돼?\n복수전공 학점 포기 돼?")  # 줄마다 따로 본다.
+        self.assertEqual(asked.pop()[0], "성적 취소\n복수전공 학점 포기")
+
+    def test_skipping_class_is_searched_as_absence(self):
+        # 글자대로 「휴강」으로 찾으면 교수가 수업을 쉬는 조가 붙어, AI가 그 한도를 학생의 결석 한도처럼 답했다.
+        asked = []
+        search = cleaned_search(lambda query, **more: asked.append(query) or [])
+        for question, words in (
+            ("자체휴강 몇 번까지 가능?", "결석"), ("자체 휴강하면 F야?", "결석"), ("자체공강 했어", "결석"),
+            ("수업 땡땡이치면 어떻게 돼?", "수업 결석"), ("휴강 몇 번까지 가능?", "휴강"),
+        ):
+            with self.subTest(question):
+                search(question)
+                found = asked.pop().split()
+                for word in words.split():
+                    self.assertIn(word, found)
+                self.assertEqual("휴강" in found, words == "휴강")
+        absence = SimpleNamespace(text="결석한 날은 세 번까지 별빛으로 채운다.", article_path="제7조(별빛 결석)", student_words=())
+        closed = SimpleNamespace(text="교수가 휴강하면 별빛으로 보충한다.", article_path="제8조(별빛 휴강)", student_words=())
+        self.assertTrue(is_ai_candidate("자체휴강 몇 번까지 가능?", absence))
+        self.assertFalse(is_ai_candidate("자체휴강 몇 번까지 가능?", closed))
+
+    def test_everyday_wording_is_searched_in_the_words_of_the_rule(self):
+        for question, word in (
+            ("이번 학기는 그냥 쉬고 싶은데 뭐 내야 해?", "휴학"), ("1년 쉬고 학교로 돌아가려는데 언제까지 신청해?", "복학"),
+            ("과를 바꾸려면 몇 학년이어야 해?", "전과"), ("학교 그만두려면 어디에 뭘 내?", "퇴학"), ("성적이 몇 번 나쁘면 잘려?", "제적"), ("학교에서 잘렸는데 다시 들어가고 싶어", "제적"),
+            ("성적표 뽑는 데 돈 들어?", "수수료"), ("석사는 몇 년 안에 마쳐야 해?", "재학연한"), ("전공을 하나 더 하고 싶어", "복수전공"),
+            ("다전공 하면 몇 학점 들어?", "복수전공"), ("제2전공 신청 언제야?", "복수전공"), ("이중 전공 할 수 있어?", "복수전공"),
+            ("학비를 나눠서 낼 수 있어?", "분할"), ("21학점 듣고 싶어", "이수학점"), ("다음 학기에 19학점 넣어도 돼?", "학기당"), ("취업 때문에 졸업을 한 학기 미루고 싶어", "유예"),
+            ("과 바꿀까요?", "전과"), ("학점이 이상해요", "정정"), ("점수가 잘못 나온 것 같아요", "정정"),
+            ("대학원 그만두고 싶어", "자퇴"), ("학교 이제 그만두려고요", "자퇴"), ("자퇴했는데 다시 들어갈 수 있어?", "재입학"),
+            ("학교에서 잘렸는데 다시 다니고 싶어", "재입학"), ("박사는 언제까지 마쳐야 해?", "재학연한"), ("박사인데 언제까지 마쳐야 되나요", "재학연한"), ("석사과정생인데 늦어도 언제까지 졸업해야 해?", "재학연한"), ("석사 5학기째인데 논문이 안 끝날 것 같아요. 대학원은 몇 년 안에 마쳐야 하나요?", "재학연한"), ("초과학기인데 성적 나쁘면 잘려?", "제적"), ("학교 최대 몇 년 다닐 수 있어?", "재학연한"),
+            ("입원해서 학교 2주 쉬었는데 어떡해?", "공결"), ("학교 며칠 못 가면 F야?", "결석"), ("2주동안 수업 못 나갔는데 괜찮아?", "공결"), ("작년에 며칠 다니다 이번 학기는 쉬고 싶어", "휴학"),
+            ("이번 학기 쉬는데 동아리는 해도 돼?", "휴학"), ("육아 때문에 학교 쉬는데 뭐 내야 해?", "휴학"), ("지금 쉬고 있는데 계절 들을 수 있나요", "휴학"),
+            ("졸업 못 하고 9년 넘게 다니면 어떻게 돼?", "재학연한"), ("성적이 계속 나쁘면 학교에서 내보내?", "제적"), ("학교에서 내보내는 경우가 뭐야?", "제적"),
+            ("학위를 두 개 받고 싶어", "복수전공"), ("다른 학과 전공도 같이 하고 싶은데 언제부터 돼?", "복수전공"),
+            ("귀가 잘 안 들려서 수업이 힘들어", "장애학생"), ("눈이 안 보이는데 시험은 어떻게 봐?", "장애학생"),
+        ):
+            with self.subTest(question=question):
+                self.assertIn(word, everyday_words(question))
+                self.assertIn(word, search_query(question).split())
+        self.assertEqual(everyday_words("휴학하고 1년 쉬었어"), ())  # 이미 있는 낱말은 더하지 않는다.
+        self.assertEqual(search_query("한 학기 쉬어도 돼?\n고맙습니다").splitlines()[1], "고맙습니다")  # 줄마다 따로 본다.
+
+    def test_a_stray_word_about_something_else_does_not_hide_the_wording(self):
+        # 규칙을 끄는 낱말(교수님, 장학금, 졸업, 논문)이 질문에 함께 있어도, 바로 그 일이 아니면 알아듣는다.
+        for question, word in (
+            ("교수님이 너무 힘들게 해서 이번 학기는 그냥 쉬고 싶어요", "휴학"), ("독감이라 수업 3일 빠졌는데 교수님께 진단서 드리면 되나요?", "공결"), ("방학 끝나고 비행기가 늦어서 수업 이틀 빠졌는데 어떻게 돼요?", "공결"),
+            ("기숙사에 살다가 아파서 수업 이틀 못 갔어요", "공결"), ("장학금도 끊기고 학교에서 잘리는 건 언제예요?", "제적"), ("졸업까지 얼마 안 남아서 21학점 듣고 싶은데 돼?", "학기당"), ("교양이 모자라서 이번에 20학점 들어도 돼?", "학기당"),
+            ("수업은 다 들었는데 논문이 남았어요. 박사는 몇 년 안에 끝내야 해요?", "재학연한"), ("신청은 했는데 논문이 안 끝나요. 석사는 언제까지 마쳐야 해요?", "재학연한"), ("토익 점수는 있고 학교 성적표를 떼야 하는데 얼마야?", "수수료"),
+        ):
+            with self.subTest(question=question):
+                self.assertIn(word, everyday_words(question))
+
+    def test_the_same_letters_about_something_else_add_no_word(self):
+        for question in (
+            "이번 학기 쉬운 과목 추천해줘", "학교 쉬는 시간은 몇 분이야?", "교수님이 이번 학기에 자주 쉬시는데 보강해?", "학교에서 쉴 수 있는 곳 어디야?", "학교에 쉬는데 있어?", "학교에서 쉬는 데 알려줘",
+            "계절학기 쉬는 요일 있어?", "계절수업 이틀 쉬면 F야?",
+            "할머니가 돌아가셔서 학교에 못 갔어", "교환학생 갔다가 학교로 돌아오면 학점 인정돼?", "과목 바꾸고 싶어", "복수전공 과 바꿀 수 있어?",
+            "수강신청에서 인원이 넘쳐 잘리면 어떡해?", "성적이 떨어져서 장학금 잘렸어", "이번 학기는 하루도 못 쉬었어",
+            "어학연수는 몇 학기까지 다녀올 수 있어?", "학교 근로 그만두고 싶어", "성적표 받으려면 얼마나 걸려?", "졸업식이 미뤄졌어?",
+            "복전 과 바꾸고 싶은데 어떻게 해?", "부전공을 다른 과로 바꾸고 싶어", "설날에 학교 쉬어?", "이번 학기 추석에 쉬어?", "학교는 방학 때 얼마나 쉬어?", "평점은 소수 셋째 자리에서 잘려?",
+            "2학년 때가 쉬울까 3학년 때가 쉬울까?", "학교 사이트가 안 돌아가요", "전공 두 개 재수강하고 싶어", "전공 두 개가 폐강됐는데 다른 거 넣어도 돼?",
+            "신청 언제까지예요? 지금 기계공학과 다니고 있습니다", "등록금 언제까지 내야 학교 다닐 수 있어?", "토익 성적표 얼마 이상 내야 돼?",
+            "교수님이 하루 쉬셔서 수업이 없었어", "장학금은 몇 학기까지 다녀도 나와?", "서류 발급 언제까지야 등록금 얼마야?",
+            "장학금 서류 떼야 하는데 얼마나 받을 수 있어?", "수업 듣다 나갔다가 다시 들어오면 돼?", "동아리에서 잘렸는데 다시 들어갈 수 있어?",
+            "졸업 논문 제출 미룰 수 있어?", "학점은 몇 점 이상이어야 해?", "18학점 넘게 듣고 싶어", "120학점 들었어", "대학원은 24학점 들으면 돼?", "교양 20학점 넘으면 어떻게 돼?",
+            # 학교가 아니라 다른 일을 마치는 때, 넘게 신청되어 지워지는 과목, 제적이 아닌 「잘리다」.
+            "학교 강의평가 언제까지 끝내야 해?", "학교 복학 절차 언제까지 끝내야 해?", "대학원 선수과목 언제까지 마쳐야 해?", "재수강 몇 년 안에 마쳐야 돼?",
+            "20학점 신청했는데 초과된 과목은 어떻게 돼?", "21학점 신청하면 초과된 건 자동으로 빠져?", "19학점 신청됐는데 하나 삭제되나요?", "타대학에서 21학점 들으면 다 받아 줘?",
+            "전과 잘렸는데 다시 지원할 수 있어?", "정원 초과되면 잘려?", "수강 인원이 넘으면 과목 잘려?",
+            "교양 20학점 들어도 돼?", "방학에 학교 하루 쉬어?", "교수님이 오늘 수업 못 나오셨어", "토익 성적표 떼는 데 얼마야?", "졸업논문 언제까지 끝내야 졸업해?",
+            "회사 10년 이상 다니면 대학 입학할 때 유리해?", "학교에서 내보내는 문자 그만 받고 싶어", "석사 학위 두 개 가진 교수님도 있어?", "다른 학과 전공 같이 들어도 돼?", "밤늦은 귀가 안 돼?", "마이크 소리가 잘 안 들려",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(everyday_words(question), ())
+
+    def test_a_guessed_word_does_not_push_out_the_other_articles(self):
+        # 재학연한의 조만 보내는 규칙은 질문이 그 일을 뚜렷이 물었을 때 쓴다. 풀어 쓴 말로 짐작했을 때는 다른 조도 남긴다.
+        question = "석사는 언제까지 마쳐야 해? 별빛 심사는 어떻게 해?"
+        self.assertIn("재학연한", everyday_words(question))
+        self.assertTrue(is_ai_candidate(question, chunk("제5조(별빛 심사) 별빛 심사는 보름날에 한다.", "제5조(별빛 심사)")))
+        self.assertFalse(is_ai_candidate("석사는 몇 년까지 다닐 수 있어? 별빛 심사는 어떻게 해?", chunk("제5조(별빛 심사) 별빛 심사는 보름날에 한다.", "제5조(별빛 심사)")))
+        # 짐작했을 때에도 묻지 않은 전공의 재학연한은 보내지 않는다.
+        double = chunk("제6조(재학연한) 복수전공을 하는 학생의 재학연한은 별빛 햇수를 넘지 못한다.", "제6조(재학연한)")
+        self.assertFalse(is_ai_candidate(question, double))
+        self.assertTrue(is_ai_candidate(f"복수전공인데 {question}", double))
+        # 졸업을 미룬 뒤를 물으면 재학연한이 아니라 유예를 찾는다.
+        for question in ("졸업유예하면 최대 몇 학기까지 다닐 수 있어?", "졸업 미루면 언제까지 다닐 수 있어?", "졸업유예 중인데 언제까지 학교 다닐 수 있어?"):
+            with self.subTest(question=question):
+                self.assertNotIn("재학연한", search_query(question).split())
+
+    def test_everyday_wording_finds_the_article_only_for_the_ai(self):
+        article = chunk("제5조(별빛휴학) 별지기에게 휴학원을 낸다.", "제5조(별빛휴학)")
+        self.assertTrue(is_ai_candidate("이번 학기는 그냥 쉬고 싶어", article))
+        self.assertFalse(is_supported("이번 학기는 그냥 쉬고 싶어", article))
+
+    def test_a_word_said_of_oneself_still_finds_its_article(self):
+        # 「편입생인데」를 그대로 견주면 어느 조문에도 없는 낱말이라, 조문이 하나도 붙지 않았다.
+        article = chunk("제4조(편입생의 과목) 편입생은 별빛 과목을 듣는다.", "제4조(편입생의 과목)")
+        for question in ("편입생인데 뭐 들어야 해?", "편입생인데요 뭐 들어요?", "편입생입니다. 뭐 들어요?", "편입생이라서 뭐 들어요?", "편입생이면 뭐 들어?", "나 편입생이야"):
+            with self.subTest(question=question):
+                self.assertTrue(is_ai_candidate(question, article))
+        # 물은 일이 따로 있으면 누구인지 말한 낱말만으로는 고르지 않는다. 그 조는 노트북 이야기가 아니다.
+        for question in ("신입생인데 뭐 들어야 해?", "인데 뭐예요?", "편입생인데 노트북 뭐 사야 해?"):
+            with self.subTest(question=question):
+                self.assertFalse(is_ai_candidate(question, article))
+
+    def test_a_word_said_of_oneself_is_matched_with_the_listed_phrases(self):
+        article = chunk("제8조(대여) 별지기는 물건을 빌려준다.", "제8조(대여)", student_words=("편입생 노트북 빌리는 곳",))
+        self.assertTrue(is_ai_candidate("편입생인데 노트북 어디 있어?", article))
+        self.assertFalse(is_ai_candidate("신입생인데 노트북 어디 있어?", article))
+
+    def test_asked_words_are_only_what_the_student_said(self):
+        for question, expected in (
+            # 동의어(군입대)와 붙인 말(두달)은 학생이 한 말이 아니다.
+            ("군대 두 달 휴학", (("군대", "휴학"),)),
+            # 묻는 말은 적어 둔 말에 없어도 된다.
+            ("별빛 신청 최대 한도가 몇이야?", (("별빛", "신청", "최대", "한도"),)),
+            # 줄마다 따로 돌려준다. 남는 낱말이 없는 줄은 뺀다.
+            ("별빛 신청\n\n종이배 신청", (("별빛", "신청"), ("종이배", "신청"))),
+            ("언제예요?", ()),
+            # 이름이 여럿인 일은 줄임말과 긴 이름으로 바꾼 줄도 함께 돌려준다. 적어 둔 말이 어느 쪽이든 맞춰 볼 수 있다.
+            ("복수전공 별빛", (("복수전공", "별빛"), ("복전", "별빛"))),
+            ("복전생 별빛", (("복전생", "별빛"), ("복수전공생", "별빛"))),
+            ("이중전공 별빛", (("이중전공", "별빛"), ("복전", "별빛"), ("복수전공", "별빛"))),
+            ("부전공 별빛", (("부전공", "별빛"), ("부전", "별빛"))),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(asked_words(question), expected)
 
     def test_app_judges_support_with_the_original_question(self):
         # 검색기는 정리한 질의만 받고, 근거 판정은 원래 질문의 핵심 낱말로 한다.
@@ -270,6 +420,10 @@ class TitleHintTests(unittest.TestCase):
             ("성적이 이상해", ("정정",)),
             ("평점 3.0 이상이면 돼?", ()),
             ("휴학은 몇 학기까지 할 수 있나요?", ()),
+            # 학기가 한참 지났다고 적은 질문은 지금도 되는지, 곧 때를 묻는다.
+            ("학기가 벌써 절반 지났는데 휴학 돼?", ("시기", "기간")),
+            ("개강하고 한참 지났는데 휴학 돼?", ("시기", "기간")),
+            ("한 학기 반 다녔는데 휴학 돼?", ()),
         ):
             with self.subTest(question=question):
                 self.assertEqual(title_hints(question), expected)
@@ -337,7 +491,8 @@ class SynonymTests(unittest.TestCase):
             ("수강신청 취소", "수강신청 취소 변경"),
             ("수강 정정 언제 해?", "수강 정정 수강신청 변경"),
             ("과목 취소 기한", "과목 취소 기한 변경 수강신청"),
-            ("강의 취소 돼?", "강의 취소 변경 수강신청"),
+            # 교수가 수업을 쉰 일일 수도 있어 휴강도 찾는다.
+            ("강의 취소 돼?", "강의 취소 변경 수강신청 휴강"),
             ("수업 취소는 언제까지야?", "수업 취소 변경 수강신청"),
             ("졸업 시험 과목", "졸업 시험 과목 졸업전공시험"),
             # 붙인 말이 표에 없거나 차례가 다르면 그대로다.
@@ -371,11 +526,14 @@ class SynonymTests(unittest.TestCase):
             "2학년인데 이중전공 가능해?", "1학년인데 부전공 돼?", "2학년인데 복전 되나요?", "복수전공 언제부터 할 수 있어?", "제2전공 언제부터 신청해?", "다전공 언제부터 가능해?",
             "복수전공은 언제부터 지원해?", "부전공은 누가 할 수 있어?", "복수전공은 누가 신청해?",
             "복수전공은 몇 학기부터 신청해?", "복전 몇 학기 다녀야 신청할 수 있어?", "부전공은 몇 학기를 이수해야 지원돼?", "복수전공 몇 학기 마쳐야 할 수 있어?",
+            # 연계전공과 융합전공에도 지원자격의 조가 있다. 「언제부터 돼?」와 풀어 쓴 말도 같은 것을 묻는다.
+            "연계전공 언제부터 들을 수 있나요?", "융합전공은 몇 학년 때 신청해?", "융전 언제부터 돼?", "복전 언제부터 돼?", "전공을 하나 더 하고 싶은데 언제부터 돼?",
         ):
             with self.subTest(question=question):
                 self.assertIn("지원자격", search_query(question).split())
         for question in (
             "복수전공 43학점은 언제부터 적용돼?", "2094학년도 복수전공 학점 알려줘", "복수전공 4학년 때 몇 학점까지 들어?", "4학년인데 복수전공 포기할 수 있어?",
+            "연계전공 과목은 언제부터 열려?", "전공 배정은 언제부터 돼?", "계절학기는 언제부터 들을 수 있어?",
             "몇 학년부터 수강신청해?", "학부 전공은 몇 학년부터 들어?", "복수전공하면 몇 학기 더 다녀야 해?", "복수전공은 몇 학기 다녀야 졸업해?", "몇 학기부터 전과 신청해?",
         ):
             with self.subTest(question=question):
@@ -430,13 +588,94 @@ class SynonymTests(unittest.TestCase):
             self.assertFalse(is_ai_candidate("커닝", cheating))
 
     def test_missed_question_form_query(self):
-        # 코어 쪽 테스트가 이 리터럴을 쓴다.
-        self.assertEqual(
-            search_query("계절학기에 몇 학점까지 들을 수 있나요"), "계절학기 학점 들을 계절수업"
-        )
-        self.assertEqual(
-            search_query("계절학기는 몇 학점까지 들을 수 있나요"), "계절학기 학점 들을 계절수업"
-        )
+        for question in ("계절학기에 몇 학점까지 들을 수 있나요", "계절학기는 몇 학점까지 들을 수 있나요"):
+            with self.subTest(question=question):
+                self.assertEqual(search_query(question), "계절학기 학점 들을 계절수업 계절학기몇 몇학점")
+
+
+class WhatIsThereTests(unittest.TestCase):
+    """「장학금 어떤 게 있어?」는 종류를 묻는 말이다. 남는 낱말이 하나뿐일 때만 그 낱말을 더해 찾는다."""
+
+    def test_asking_what_there_is_also_looks_for_the_kinds(self):
+        for question in ("별빛권 어떤 게 있어?", "별빛권은 어떤 것들이 있나요?", "별빛권 뭐뭐 있어?", "별빛권에는 뭐가 있어요?", "별빛권은 무엇이 있나요?"):
+            with self.subTest(question=question):
+                self.assertEqual([word for word in search_query(question).split() if word != "것들"][:2], ["별빛권", "종류"])
+
+    def test_other_questions_do_not(self):
+        for question in (
+            # 무엇이 필요한지를 묻는 말이다.
+            "별빛권 받으려면 뭐가 있어야 해?",
+            # 낱말이 더 있으면 무엇을 묻는지는 그 낱말이 알려 준다.
+            "별빛권 신청 서류 뭐가 있어?",
+            "별빛권 있어?", "뭐 있어?",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("종류", search_query(question).split())
+
+
+class ShortWordPairTests(unittest.TestCase):
+    """한 글자 낱말은 혼자서는 찾는 데 쓰이지 못하므로 옆 낱말에 붙여 함께 찾는다."""
+
+    def test_a_one_letter_word_joins_both_neighbours(self):
+        for line, expected in (
+            ("별빛관 더 쓰기", ("별빛관더", "더쓰기")),
+            # 조사는 떼고 붙인다. 띄어 쓴 꼴이 달라도 같은 말이 된다.
+            ("별빛관을 더 쓰기", ("별빛관더", "더쓰기")),
+            ("종이배 몇 번 접어?", ("종이배몇", "몇번", "번접어")),
+            ("별빛 두 달 뒤", ("별빛두", "두달", "달뒤")),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(short_word_pairs(line), expected)
+
+    def test_long_neighbours_asking_words_and_empty_letters_make_no_pair(self):
+        for line in (
+            # 두 글자 이상끼리는 붙이지 않는다. 검색기가 그대로 찾는다.
+            "별빛관 예약",
+            # 묻는 말('며칠')은 찾는 말이 아니어서 붙일 이웃이 되지 못한다.
+            "별빛관 며칠 더",
+            "별빛 빌릴 수 있어?", "별빛 빌리는 거 돼?", "더", "",
+            # 「1학년때」를 붙이면 그 말을 적어 둔 조가 무엇을 물어도 앞에 온다.
+            "1학년 때 별빛", "방학 때 별빛",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(short_word_pairs(line), ())
+
+    def test_pairs_follow_the_words_of_their_own_line(self):
+        self.assertEqual(search_query("별빛관 더 쓰기\n종이배"), "별빛관 쓰기 별빛관더 더쓰기\n종이배")
+        # 찾을 낱말이 없는 줄은 지금처럼 버린다. 한 글자 낱말끼리만 붙어 남지 않는다.
+        self.assertEqual(search_query("달 별 해"), "")
+
+
+class StudentWordCandidateTests(unittest.TestCase):
+    """조에 적어 둔 학생의 말로 AI 후보를 고르는 규칙. 본문에 질문의 낱말이 하나도 없는 조만 이 말로 가린다."""
+
+    LAMP = chunk("가상의 반딧불등은 등대지기가 켠다.", "제1조(반딧불 등대)", ("밤길이 어두움", "산책로 불 몇 시 켜짐 불몇 몇시 시켜짐"))
+
+    def test_two_words_of_the_question_must_be_there(self):
+        self.assertTrue(is_ai_candidate("밤길이 너무 어두움", self.LAMP))
+        self.assertTrue(is_ai_candidate("산책로 어두움", self.LAMP))
+        # 하나만 맞으면 그 조의 이야기가 아닐 때가 많다.
+        self.assertFalse(is_ai_candidate("산책로 자전거", self.LAMP))
+        self.assertFalse(is_ai_candidate("자전거 종이배", self.LAMP))
+
+    def test_the_only_word_of_the_question_is_enough(self):
+        self.assertTrue(is_ai_candidate("산책로", self.LAMP))
+        self.assertTrue(is_ai_candidate("산책로는 언제예요?", self.LAMP))
+        self.assertFalse(is_ai_candidate("자전거", self.LAMP))
+
+    def test_a_joined_one_letter_word_counts_but_not_alone(self):
+        self.assertTrue(is_ai_candidate("산책로 자전거 몇 시", self.LAMP))
+        self.assertFalse(is_ai_candidate("자전거 종이배 몇 시", self.LAMP))
+
+    def test_each_line_is_counted_alone(self):
+        self.assertFalse(is_ai_candidate("산책로 자전거\n종이배 어두움", self.LAMP))
+        self.assertTrue(is_ai_candidate("종이배 자전거\n산책로 어두움", self.LAMP))
+
+    def test_without_ai_an_article_is_never_quoted_for_its_student_words(self):
+        # AI 없이 조문을 그대로 보일 때는 본문에 낱말이 모두 있는 조만 쓴다.
+        for question in ("산책로 어두움", "산책로"):
+            with self.subTest(question=question):
+                self.assertFalse(is_supported(question, self.LAMP))
 
     def test_the_entrance_year_is_not_searched(self):
         # 규정 글에서 그 숫자는 개정한 날짜와만 겹친다.
@@ -541,28 +780,42 @@ class SeasonWordTests(unittest.TestCase):
         for term, questions in (
             ("출석", ("결석하면 어떻게 돼?", "하루 빠지면?", "한 번 빠져도 돼?", "이틀 빠질 것 같아", "한 번 빠졌어", "빠진 날이 있어", "하루 빼먹으면?")),
             ("재수강", ("에프 받은 과목 다시 들을 수 있어?", "다시 듣고 싶어", "다시 수강해도 돼?")),
+            ("수강료", ("등록금은 언제 내?", "얼마야?", "한 과목에 얼마예요?", "다 해서 얼마 들어?", "얼마 정도 해요?")),
         ):
             for question in questions:
                 for season, added in (("계절학기", True), ("겨울방학에 듣는 수업", True), ("이번 학기", False), ("여름방학", False)):
                     with self.subTest(question=question, season=season):
                         self.assertEqual(term in search_query(f"{season} {question}").split(), added)
         self.assertNotIn("출석", search_query("계절학기 언제 시작해?"))
+        # '얼마'가 돈이 아니라 학점이나 기간을 묻는 말일 때가 있다.
+        for question in (
+            "학점 얼마까지 돼?", "얼마나 들을 수 있어?", "얼마 동안 해?", "기간이 얼마야?", "출석 얼마 이상 해야 돼?", "출석은 얼마야?", "얼마 전에 신청해?",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("수강료", search_query(f"계절학기 {question}").split())
 
     def test_a_foreign_question_keeps_the_season_its_search_words_lost(self):
         for question in (
             "Can I retake it in the Summer  Session?", "winter semester fee", "a seasonal course", "summer classes",
             "之前的课能在暑期学期重修吗", "寒假的课怎么退", "冬季学期", "季节学期", "暑假修的课",
+            "可以先上暑期班吗", "寒假能先修课吗", "暑假想修两门课", "寒假可以上课吗", "暑假期间能不能提前修课", "समर की क्लास", "विंटर के कोर्स",
             "समर सेमेस्टर की फ़ीस", "विंटर क्लास", "सीज़नल सेमेस्टर", "ग्रीष्मकालीन सत्र", "समर में कितने क्रेडिट",
+            "गर्मी की छुट्टियों वाला कोर्स", "सर्दियों की छुट्टियों में होने वाली क्लास", "विंटर वेकेशन वाली क्लास", "समर ब्रेक के कोर्स", "सर्दी की छुट्टी वाले सेमेस्टर",
         ):
             for written in (question, normalize("NFC", question), normalize("NFD", question)):
                 with self.subTest(question=written):
-                    self.assertEqual(keep_season(written, "재수강"), "계절학기 재수강")
-                    # 검색어에 이미 있으면 그대로 둔다.
-                    for words in ("계절수업 재수강", "여름학기 재수강", "겨울 재수강", "하계 재수강", "동계 재수강"):
+                    # 계절만 남고 수업이라는 말이 빠진 검색어에도 붙인다. 「겨울방학」만으로는 계절수업의 조문을 찾지 못한다.
+                    for words in ("재수강", "겨울 재수강", "겨울방학 결석", "하계 재수강"):
+                        self.assertEqual(keep_season(written, words), f"계절학기 {words}")
+                    # 계절학기를 말한 검색어는 그대로 둔다.
+                    for words in ("계절수업 재수강", "여름학기 재수강", "겨울학기 재수강", "하계학기 재수강", "동계 수업 결석"):
                         self.assertEqual(keep_season(written, words), words)
         for question in (
             "Can I retake it?", "Is the library open in summer?", "summer vacation", "a winter internship", "midsummer sessions",
-            "可以重修吗", "暑假图书馆开门吗", "冬天很冷", "क्या मैं दोबारा ले सकता हूँ?", "समर कैंप", "समर में लाइब्रेरी",
+            "可以重修吗", "暑假图书馆开门吗", "冬天很冷", "寒假能提前选课吗", "寒假课外活动", "寒假可以在网上选课吗",
+            "寒假结束后什么时候上课", "暑假结束晚回来一周上不了课算缺勤吗",
+            "समर की छुट्टी", "विंटर के बाद कोर्स बदल सकते हैं?", "क्या मैं दोबारा ले सकता हूँ?", "समर कैंप", "समर में लाइब्रेरी",
+            "गर्मी की छुट्टियों के बाद क्लास कब शुरू होगी?", "गर्मी की छुट्टियों में इंटर्नशिप", "सर्दियों की छुट्टी कब से है?",
         ):
             with self.subTest(question=question):
                 self.assertEqual(keep_season(question, "재수강"), "재수강")
@@ -571,8 +824,10 @@ class SeasonWordTests(unittest.TestCase):
         seasonal = chunk("가상의 계절수업은 달빛 아래에서 한다.", "제1조")
         for question in (
             "여름계절학기 언제야?", "동계계절학기 언제야?", "여름계절 신청돼?", "겨울계절로 가상 학점 채워도 돼?", "계절 듣고 싶어",
-            "하계학기에는 언제 시작해?", "겨울 수업 언제야?", "여름방학에 듣는 과목은?", "계절학기며칠듣다취소하면 얼마돌려받아요",
-            "여름방학 때 들을 수 있어?", "겨울방학에 들어도 돼?", "여름방학 수강 돼?", "겨울방학 때 강의 있어?", "여름방학 학점 몇이야?",
+            "하계학기에는 언제 시작해?", "겨울 수업 언제야?", "여름에 듣는 수업은 언제야?", "여름방학에 듣는 과목은?", "계절학기며칠듣다취소하면 얼마돌려받아요",
+            "여름방학 때 들을 수 있어?", "겨울방학에 들어도 돼?", "겨울방학에 미리 들을 수 있어?", "겨울방학에 선행 수강 돼?", "여름방학 수강 돼?", "겨울방학 때 강의 있어?", "여름방학 학점 몇이야?",
+            "방학에 수업 들을 수 있어?", "방학 때 듣는 수업 환불돼?", "방학에도 수업해?", "방학에 열리는 과목은 언제 신청해?", "방학 때 재수강 돼?",
+            "여름방학에 9학점 들어도 돼?", "겨울방학에 최대 몇 학점 돼?", "방학에 몇 과목까지 들을 수 있어?",
         ):
             with self.subTest(question=question):
                 self.assertIn("계절수업", search_query(question).split())
@@ -580,12 +835,32 @@ class SeasonWordTests(unittest.TestCase):
         for question in (
             "이번 학기 언제야?", "여름방학 언제야?", "겨울에 신청돼?",
             # 방학에 「들어가는」 날과, 방학에 하지만 계절학기가 아닌 일
-            "여름방학 언제 들어가?", "여름방학은 언제부터 들어가요?", "겨울방학 들어가기 전에 신청돼?", "겨울방학 들어간 뒤에 신청돼?", "여름방학 들어갈 때 신청돼?", "겨울방학 들어갔는데 신청돼?",
-            "겨울방학 때 수강신청 놓치면?", "겨울방학에 수강 신청하는 거야?", "여름방학에 학점교류 가도 돼?", "겨울방학에 학점 교류 신청돼?", "겨울방학에 강의실 쓸 수 있어?", "여름방학에 강의평가 해?",
+            "여름방학 언제 들어가?", "여름방학은 언제부터 들어가요?", "겨울방학 들어가기 전에 신청돼?", "겨울방학 들어간 뒤에 신청돼?",
+            "여름방학 들어갈 때 신청돼?", "여름방학 때 들어온 편입생인데 신청돼?", "겨울방학에 들어왔는데 신청돼?", "겨울방학 들어갔는데 신청돼?",
+            "겨울방학 때 수강신청 놓치면?", "겨울방학 때 미리 수강신청 돼?", "겨울방학에 수강 신청하는 거야?", "여름방학에 학점교류 가도 돼?", "겨울방학에 학점 교류 신청돼?",
+            "겨울방학에 강의실 쓸 수 있어?", "여름방학에 강의평가 해?",
+            "방학 언제야?", "방학은 몇 주야?", "방학 때 몇 시까지 열어?", "방학 들어가기 전에 신청돼?", "방학 때 휴학 신청돼?", "방학 중에 다음 학기 수강신청 해?", "방학 때 강의계획서 볼 수 있어?",
+            "방학 때 학점 이의신청 돼?", "방학 때 학점은행제로 들은 거 인정돼?", "방학 때 학점 인정되는 활동 있어?",
         ):
             with self.subTest(question=question):
                 self.assertNotIn("계절수업", search_query(question).split())
                 self.assertFalse(is_ai_candidate(question, seasonal))
+        # 수업을 듣지 않거나 수업이 없다는 말이다. 질문에 「수업」이 있으므로 찾는 말만 본다.
+        for question in ("방학에 수업 안 듣고 인턴해도 돼?", "방학 동안 수업 없는데 휴학 신청돼?", "방학 때 수업이 없으면 뭐 해?"):
+            with self.subTest(question=question):
+                self.assertNotIn("계절수업", search_query(question).split())
+
+    def test_a_long_run_of_digits_is_judged_at_once(self):
+        # 학점 수를 읽는 꼴이 숫자를 여러 갈래로 나누어 보면, 이런 글 하나에 서버가 멈춘다.
+        self.assertNotIn("계절수업", search_query("방학 " + "1" * 300).split())
+
+    def test_a_very_long_line_is_read_at_once(self):
+        # 줄 끝까지 되풀이해 살피면 이런 글 하나에 4초쯤 걸린다.
+        for run in ("학점되", "학교 ", "석사 ", "졸업을 미 ", "하루 못 ", "증명서 돈 "):
+            with self.subTest(run=run):
+                started = perf_counter()
+                everyday_words((run * 20_000)[:20_000])
+                self.assertLess(perf_counter() - started, 0.5)
 
     def test_only_questions_about_money_in_the_season_get_the_word(self):
         for question, added in (
@@ -595,6 +870,25 @@ class SeasonWordTests(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertEqual("수강료" in search_query(question).split(), added)
+
+
+class CancelledClassTests(unittest.TestCase):
+    """「수업 취소」는 학생이 과목을 빼는 일이기도 하고 교수가 수업을 쉰 일이기도 하다. 두 쪽을 다 찾는다."""
+
+    def test_a_class_the_school_cancelled_is_also_searched_as_a_cancelled_lecture(self):
+        for question in (
+            "수업 취소되면 보충해?", "수업 취소야?", "강의 취소 돼?", "교수님이 강의를 취소했는데 어떻게 해?",
+        ):
+            with self.subTest(question=question):
+                words = search_query(question).split()
+                self.assertIn("휴강", words)
+                self.assertIn("수강신청", words)
+
+    def test_a_course_the_student_drops_is_not(self):
+        for question in ("수강신청 취소 언제까지 돼?", "과목 취소하고 싶어", "신청한 수업 취소할 수 있어?", "수업 하나 빼도 돼?", "별빛 예약 취소돼?",
+                         "교수님 수업 취소하고 싶은데 언제까지 돼?", "교수님 강의 취소할 수 있어?", "교수님 수업 취소하는 방법"):
+            with self.subTest(question=question):
+                self.assertNotIn("휴강", search_query(question).split())
 
 
 class SupportTests(unittest.TestCase):
@@ -760,7 +1054,7 @@ class AppAnswerTests(unittest.TestCase):
                 with self.subTest(app=app):
                     queries.clear()
                     self.assert_held(app, GRADUATION_QUESTION)
-                    self.assertEqual(queries, ["졸업 학점 이수 졸업학점"])
+                    self.assertEqual(queries, ["졸업 학점 이수 졸업학점 졸업몇 몇학점"])
             queries.clear()
             relaxed = built.chat_retrieval.build_result(
                 "망원경은 며칠 전에 예약해야 하나요", None, relaxed=True

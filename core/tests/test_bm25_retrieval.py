@@ -1,5 +1,6 @@
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -108,6 +109,83 @@ class BM25RetrievalTests(unittest.TestCase):
         for path in ("제1조(휴학구분)", "제3조(배정시기)"):
             self.assertEqual(scores[path], plain[path])
 
+    def test_a_question_said_in_one_phrase_comes_before_similar_titles(self):
+        # 제목이 「별빛 신청 …」인 조가 여럿이면, 질문이 묻는 값을 적은 조는 제목이 달라 뒤로 밀린다.
+        *applying, limit, other = chunk_articles("\n".join((
+            "제1조(별빛 신청 시기) 가상의 별빛 신청은 보름날에 한다.",
+            "제2조(별빛 신청 방법) 가상의 별빛 신청은 종이배에 적는다.",
+            "제3조(별빛 신청 취소) 가상의 별빛 신청은 구름에 적어 거둔다.",
+            "제4조(하루에 켜는 등) 가상의 반딧불등은 하루에 일곱 개를 넘지 않는다.",
+            "제5조(구름 놀이) 종을 접는다.",
+        )))
+
+        def hits(phrases, *asked_words):
+            retriever = BM25Retriever([*applying, replace(limit, student_words=phrases), other])
+            return retriever.retrieve("별빛 신청 한도", asked_words=asked_words)
+
+        together, apart, asked = ("별빛 신청 한도",), ("별빛 신청", "등불 한도"), ("별빛", "신청", "한도")
+        self.assertNotEqual(hits(together)[0].chunk.article_path, "제4조(하루에 켜는 등)")
+        self.assertEqual(hits(together, asked)[0].chunk.article_path, "제4조(하루에 켜는 등)")
+        # 줄마다 따로 본다. 질문 아래에 다른 줄이 있어도 질문은 그대로 읽는다.
+        self.assertEqual(hits(together, asked, ("고마움", "종이배"))[0].chunk.article_path, "제4조(하루에 켜는 등)")
+        for phrases, words in (
+            # 낱말이 두 말에 나뉘어 있거나, 하나라도 빠졌으면 앞세우지 않는다.
+            (apart, asked), (together, (*asked, "종이배")),
+            # 낱말 하나만으로는 그 말이 든 조가 너무 많다.
+            (together, ("한도",)),
+        ):
+            with self.subTest(phrases=phrases, words=words):
+                self.assertEqual([hit.score for hit in hits(phrases, words)], [hit.score for hit in hits(phrases)])
+
+    def test_a_phrase_close_to_the_question_comes_before_one_with_other_words(self):
+        # 두 조에 적은 말이 모두 질문의 낱말을 담고 있으면, 다른 말이 덜 섞인 쪽을 더 앞에 둔다. 본문에 질문의 낱말이 많아도 그렇다.
+        near, far, other = chunk_articles("\n".join((
+            "제1조(종이배) 가상의 별지기가 종이배를 접는다.",
+            "제2조(구름배) 가상의 별빛 아래에서 별빛 구름배를 접는다.",
+            "제3조(구름 놀이) 종을 울린다.",
+        )))
+        near = replace(near, student_words=("별빛 신청 거두기",))
+        far = replace(far, student_words=("별빛 놀이터 가려고 신청했다가 등불 거두기",))
+
+        def order(*asked_words):
+            hits = BM25Retriever([near, far, other]).retrieve("별빛 거두기", asked_words=asked_words)
+            return [hit.chunk.article_path for hit in hits]
+
+        self.assertEqual(order(), ["제2조(구름배)", "제1조(종이배)"])
+        self.assertEqual(order(("별빛", "거두기")), ["제1조(종이배)", "제2조(구름배)"])
+
+    def test_a_title_counts_as_one_of_the_phrases(self):
+        # 부르는 쪽이 비슷한말을 더해도, 질문의 낱말이 제목에 모두 있는 조가 그 낱말을 곁들여 적은 조보다 앞에 온다.
+        titled, spoken, other = chunk_articles("\n".join((
+            "제1조(등불요건) 가상의 별지기는 등불을 일곱 번 켠다. " + "종이배를 접어 띄운다. " * 6,
+            "제2조(장부 열람) 가상의 별지기는 등불요건을 적은 장부를 본다.",
+            "제3조(구름 놀이) 종을 울린다.",
+        )))
+        retriever = BM25Retriever([titled, replace(spoken, student_words=("내가 채운 등불요건 확인",)), other])
+        hits = retriever.retrieve("등불 요건 달빛학점 종이연한", asked_words=(("등불", "요건"),))
+        self.assertEqual([hit.chunk.article_path for hit in hits], ["제1조(등불요건)", "제2조(장부 열람)"])
+
+    def test_a_line_of_one_letter_words_lifts_no_article(self):
+        # 한 글자 낱말에는 견줄 글자쌍이 없다. 제목을 적지 않은 조가 있어도 그대로 찾는다.
+        titled, other = chunk_articles("제1조(별빛 장부) 가상의 별 달 장부를 적는다.\n제2조(구름 놀이) 종을 울린다.")
+        retriever = BM25Retriever([titled, replace(other, article_path="제2조", text="제2조 가상의 별 달 놀이다.")])
+        self.assertEqual(retriever.retrieve("별 달", asked_words=(("별", "달"),)), retriever.retrieve("별 달"))
+
+    def test_the_season_is_not_one_of_the_words_that_must_be_said(self):
+        # 계절학기라는 말은 절을 고르는 데만 쓴다. 적어 둔 말에 그 말이 없어도 나머지 낱말로 가린다.
+        first, second, outside = chunk_articles(
+            "제1절 계절수업\n제1조(달빛 신청) 가상의 신청은 달빛 아래에서 한다.\n제2조(달빛 놀이) 가상의 놀이는 보름날에 한다.\n"
+            "제2절 구름\n제3조(종이배) 가상의 종이배는 보름날에 띄운다."
+        )
+        retriever = BM25Retriever([first, replace(second, student_words=("노는 시간 길이",)), outside])
+
+        def score(*asked_words):
+            hits = retriever.retrieve("계절학기 노는 시간", asked_words=asked_words)
+            return next(hit.score for hit in hits if hit.chunk.article_path == "제2조(달빛 놀이)")
+
+        self.assertGreater(score(("계절학기", "노는", "시간")), score())
+        self.assertEqual(score(("계절학기", "노는", "시간")), score(("노는", "시간")))
+
     def test_one_article_takes_at_most_the_given_number_of_places(self):
         long_article = "\n".join((
             "제1조(별빛 장부)",
@@ -156,6 +234,15 @@ class BM25RetrievalTests(unittest.TestCase):
         self.assertEqual(self.ranked_with_ledger(("나무",), "별빛 장부함", per_article=2)[0], "제1조 ④")
         # 담은 말의 수가 같으면 다른 조에 드문 말을 담은 항이 먼저다. 쪽수는 어느 조에나 있고 흰색은 제2항에만 있다.
         self.assertEqual(self.ranked_with_ledger(("나무", "바위"), "별빛 장부 쪽수 흰색", per_article=2)[0], "제1조 ②")
+
+    def test_only_phrases_on_a_later_paragraph_help_to_choose_the_paragraph(self):
+        # 첫 항에 적어 둔 말은 조 전체를 가리킨다. 그 말이 질문과 맞아도 종이 이야기를 적은 제2항이 먼저다.
+        chunks = chunk_articles(f"{self.LEDGER}\n제2조(구름 놀이) 종을 울린다.", max_chars=120)
+        for place, lead in ((0, "제1조(가상 규칙) ②"), (2, "제1조(가상 규칙) ③")):
+            with self.subTest(place=place):
+                pieces = [replace(chunk, student_words=("장부 종이 색깔",)) if i == place else chunk for i, chunk in enumerate(chunks)]
+                hits = BM25Retriever(pieces).retrieve("별빛 장부 종이 색깔", per_article=2)
+                self.assertEqual(hits[0].chunk.article_path, lead)
 
     def test_first_article_is_left_alone_when_its_second_paragraph_is_far_behind(self):
         words = ("나무", "바위", "시내", "들판")
@@ -342,6 +429,31 @@ class BM25RetrievalTests(unittest.TestCase):
         results = BM25Retriever(chunks).retrieve("가상의 날씨")
 
         self.assert_first_result(source, results, path, source)
+
+    def test_student_words_find_the_piece_without_changing_it(self):
+        lamp, boat = chunk_articles(
+            "제1조(반딧불 등대) 가상의 반딧불등은 등대지기가 켠다.\n제2조(종이배) 가상의 종이배는 보름날에 띄운다."
+        )
+        spoken = replace(lamp, student_words=("밤길 어두움", "산책로"))
+
+        self.assertEqual(BM25Retriever([lamp, boat]).retrieve("밤길 어두움"), [])
+        (hit,) = BM25Retriever([spoken, boat]).retrieve("밤길 어두움")
+        self.assertIs(hit.chunk, spoken)
+        self.assertEqual((hit.chunk.text, hit.chunk.start, hit.chunk.end), (lamp.text, lamp.start, lamp.end))
+
+    def test_student_words_do_not_decide_which_school_or_season_an_article_is_for(self):
+        # 대학원의 조인지, 계절학기를 적은 조인지는 규정의 글로만 가린다. 말 하나로 점수가 절반이 되거나 앞당겨지면 안 된다.
+        boat, lamp, seasonal = chunk_articles(
+            "제1조(종이배) 가상의 종이배는 보름날에 띄운다.\n제2조(반딧불 등대) 가상의 반딧불등은 등대지기가 켠다.\n"
+            "제2절 계절수업\n제3조(달빛 신청) 가상의 신청은 달빛 아래에서 한다."
+        )
+
+        def score(query, student_words):
+            hits = BM25Retriever([replace(boat, student_words=(student_words,)), lamp, seasonal]).retrieve(query)
+            return next(hit.score for hit in hits if hit.chunk.article_path == "제1조(종이배)")
+
+        self.assertEqual(score("종이배", "대학원생 밤길"), score("종이배", "구름원생 밤길"))
+        self.assertEqual(score("계절학기 종이배", "계절학기 밤길"), score("계절학기 종이배", "구름학기 밤길"))
 
     def test_tied_scores_use_source_order_even_with_reversed_input(self):
         citation = "제1조(별빛 우체국) 종이 별을 봉투에 담는다."

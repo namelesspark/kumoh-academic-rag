@@ -10,6 +10,7 @@ from typing import Protocol, TypedDict
 from app.services.applies_to import card_notes
 from app.services.chat_relevance import ai_candidate_test
 from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
+from app.services.word_spacing import with_spaces
 
 # AI에 보낼 후보 수의 상한. 본문 합계 제한(3000자)에 걸리면 낮은 순위부터 더 뺀다.
 AI_CANDIDATE_LIMIT = 5
@@ -155,11 +156,13 @@ class ChatRetrieval:
         if message is SKIP_SEARCH:
             hits = []  # 검색기를 부르지 않고, 받은 대화 번호만 담은 근거 없는 결과를 만든다.
         elif relaxed:
-            search = self.raw_search or self.search
-            is_candidate = ai_candidate_test(message)
-            hits = _ai_candidates([hit for hit in search(message) if is_candidate(hit.chunk)])
+            search, asked = self.raw_search or self.search, with_spaces(message)
+            is_candidate = ai_candidate_test(asked)
+            hits = _ai_candidates([hit for hit in search(asked) if is_candidate(hit.chunk)])
         else:
-            hits = self.search(message)[:1]
+            # 사진 질문은 아래 줄에 사진에서 읽은 글을 잇는다. 「휴학신청서」 같은 서식의 이름까지 띄우면 그 낱말이 든 조를 답으로 보인다.
+            question, line_break, rest = message.partition("\n")
+            hits = self.search(with_spaces(question) + line_break + rest)[:1]
         answer = refusal_text(lang)
         citations = []
         for hit in hits:
