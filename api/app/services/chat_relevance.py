@@ -13,12 +13,12 @@ from unicodedata import normalize
 
 from app.services.graduation_words import (
     REVIEWED,
-    SEMESTERS,
     asks_to_finish,
     graduation_terms,
     has_semesters_left,
     list_article_test,
     lost_topics,
+    semester_terms,
 )
 
 
@@ -325,9 +325,7 @@ def _search_words(line: str) -> tuple[str, ...]:
         words += ("졸업학점의", "이내")
     if _SEASON.search(text):
         # 「여름계절」, 「하계학기에」처럼 어떻게 적었든 규정의 말로도 찾는다.
-        words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)))
-        if REVIEWED[0] in text or (asks_to_finish(text) and has_semesters_left(text)):
-            words += SEMESTERS
+        words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)), *semester_terms(text))
     return tuple(dict.fromkeys(words if finishes else (*words, *graduation_terms(text, core))))
 
 

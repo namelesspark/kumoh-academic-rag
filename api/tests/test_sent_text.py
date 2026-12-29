@@ -249,6 +249,7 @@ class SeasonNoteTests(unittest.TestCase):
 
     LEAVE = ("제3조(가상 겨울놀이)", "제3조(가상 겨울놀이) ① 가상 계절수업은 원하는 학생이 듣는다.\n② 휴학생이 계절수업 가상 별점으로 요건을 채워도 복학하고 한 학기를 다녀야 졸업할 수 있다.")
     COUNTED = ("제7조의2(가상 별점) ③", "③ 가상 계절수업에서 모은 별점은 졸업소요학점에 포함한다.")
+    EARLIER = ("제9조(가상 조기졸업)", "제9조(가상 조기졸업) ① 가상 77학기 이상 등록하고 평점평균이 9.90 이상인 학생은 조기졸업할 수 있다.\n② 가상 신청은 달이 뜰 때 한다.")
     ASKED = "4학년인데 계절학기로 남은 학점 채우면 졸업돼?"
 
     @staticmethod
@@ -263,11 +264,12 @@ class SeasonNoteTests(unittest.TestCase):
         )
 
     @staticmethod
-    def left(leave="제3조 제2항"):
-        return (
-            "등록한 학기 수가 모자라는 학생은 계절수업으로 졸업에 필요한 학점을 다 채워도 졸업할 수 없다. "
-            f"복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({leave}).\n\n"
+    def left(leave="제3조 제2항", early=""):
+        credits_alone = (
+            f"계절수업으로 졸업에 필요한 학점을 다 채워도 등록한 학기 수와 평점평균까지 기준에 맞아야 조기졸업할 수 있다({early})."
+            if early else "등록한 학기 수가 모자라는 학생은 계절수업으로 졸업에 필요한 학점을 다 채워도 졸업할 수 없다."
         )
+        return f"{credits_alone} 복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({leave}).\n\n"
 
     def test_the_note_says_whose_rule_it_is_right_before_the_answer_format(self):
         for message in (self.ASKED, "막학기인데 여름 계절로 3학점 메꾸면 끝이야?", "계절수업으로 채우면 다음 학기 등록 안 해도 돼?", "8학기째인데 과목 하나 비어. 계절로 채워도 돼?"):
@@ -325,6 +327,21 @@ class SeasonNoteTests(unittest.TestCase):
         for articles, message in (((self.COUNTED,), "7학기째인데 계절로 채우면 졸업돼?"), ((self.LEAVE, self.COUNTED), "7학기째인데 계절학기 몇 학점까지 들어?")):
             with self.subTest(articles=articles, message=message):
                 self.assertNotIn("등록한 학기 수가", user_text(self.found(*articles), message))
+
+    def test_the_grade_average_is_named_when_the_rule_for_graduating_early_goes_along(self):
+        # 조기졸업에는 등록한 학기 말고 평점도 있어야 한다. 그 조가 함께 가지 않으면 평점을 말하지 않는다.
+        path, snippet = self.EARLIER
+        for articles, message, words, note in (
+            ((self.LEAVE, self.COUNTED, self.EARLIER), "조기졸업하고 싶은데 계절학기로 학점만 채우면 돼?", "", self.left(early="제9조 제1항")),
+            ((self.LEAVE, ("제44조의3(가상 조기졸업)", snippet.replace("제9조", "제44조의3").replace("①", "④"))), "계절로 채워서 한 학기 먼저 졸업할래", "", self.left(early="제44조의3 제4항")),
+            ((self.LEAVE, self.EARLIER), "fictional: can I finish early?", "가상 계절수업 졸업", self.left(early="제9조 제1항")),
+            ((self.LEAVE, (path, snippet.replace("평점평균이 9.90 이상인", "가상 별점을 모은"))), "조기졸업하고 싶은데 계절학기로 학점만 채우면 돼?", "", self.left()),
+            ((self.LEAVE, (path, snippet.replace("가상 77학기 이상 등록하고 ", ""))), "조기졸업하고 싶은데 계절학기로 학점만 채우면 돼?", "", self.left()),
+            ((self.LEAVE, (path, "제9조(가상 조기졸업) 가상 77학기 이상 등록하고 평점평균이 9.90 이상인 조기졸업 희망자는 신청서를 낸다.")), "조기졸업하고 싶은데 계절학기로 학점만 채우면 돼?", "", self.left()),
+            ((self.LEAVE, self.COUNTED, self.EARLIER), self.ASKED, "", self.note()),
+        ):
+            with self.subTest(articles=articles, message=message):
+                self.assertIn(f"</질문>\n\n{note}", user_text(self.found(*articles, search_words=words), message, lang="en" if words else "ko"))
 
     def test_no_note_for_another_question_or_without_the_rule(self):
         path, snippet = self.LEAVE

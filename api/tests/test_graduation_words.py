@@ -164,6 +164,7 @@ RULES = """가상 별빛 학사운영 규정
 """
 
 # 계절수업으로 졸업하려는 질문에 함께 가야 하는 조(제2조)가 두 조각으로 나뉘는 지어낸 규정. 다섯 자리 가운데 넷은 계절수업의 조가 차지한다.
+# 조기졸업의 조는 둘이다. 등록한 학기와 평점은 제9조에, 신청서는 제10조에 있다.
 SEASON_RULES = """가상 별빛 학사운영 규정
 
 제1장 별빛
@@ -186,6 +187,12 @@ SEASON_RULES = """가상 별빛 학사운영 규정
 제6조(개설) 계절수업은 달이 밝은 때에 연다.
 제7조(수강료) 계절수업을 듣는 학생은 별빛 수강료를 낸다.
 제8조(휴강) 계절수업은 비가 오면 쉰다.
+
+제3장 보름달
+
+제9조(조기졸업) 66학기 이상 등록하고 전 학년의 별빛 평점평균이 9.90 이상인 학생은 별지기에게 말하고 조기졸업할 수 있다.
+제10조(조기졸업) 조기졸업하려는 학생은 조기졸업신청서를 낸다.
+제11조(졸업) 평점평균이 1.10 이상인 학생은 졸업한다.
 """
 
 
@@ -553,6 +560,16 @@ class FinishingTests(unittest.TestCase):
 class SemestersLeftTests(unittest.TestCase):
     """졸업에 필요한 학기를 아직 다 등록하지 않은 학생의 질문을 알아본다. 이 학생은 학점을 다 채워도 바로 졸업하지 못한다."""
 
+    def found(self, question, words=""):
+        """질문에 함께 가는 조문을 이어 붙인다. 외국어 질문은 한국어 검색어로 찾는다."""
+
+        retrieval = build_regulations_retrieval([{
+            "source": SEASON_RULES, "document_title": "가상 별빛 학사운영 규정", "effective_date": date(2099, 4, 5),
+            "source_url": "https://example.invalid/regulations/starlight",
+        }]).chat_retrieval
+        asked = keep_topic(question, words) if words else question
+        return " ".join(citation["snippet"] for citation in retrieval.build_result(asked, None, relaxed=True)["citations"])
+
     def test_a_student_with_semesters_left_is_seen(self):
         for question in (
             "7학기째인데 계절로 채우면 졸업돼?", "5학기 마쳤어", "2학기째야", "4학년 1학기인데 졸업돼?", "지금 4-1이야", "3-2 다녀", "5학년 1학기야",
@@ -560,7 +577,7 @@ class SemestersLeftTests(unittest.TestCase):
             "3학년까지 다니고 졸업돼?", "3학년만 마치고 바로 졸업돼?", "3학년 끝나고 졸업돼?", "3학년 끝내고 졸업돼?", "3학년만 하고 졸업돼?",
             "3년 만에 졸업돼?", "3년 반 만에 졸업돼?", "7학기 만에 졸업돼?", "일찍 졸업할래", "빨리 졸업할래", "앞당겨 졸업할래", "졸업을 일찍 하고 싶어", "졸업 좀 앞당길래", "조기졸업돼?", "조기 졸업돼?",
             "먼저 졸업돼?", "미리 졸업돼?", "졸업 먼저 할래", "졸업을 당겨 볼래", "졸업 시기를 앞당길래", "졸업 시기 좀 당길래",
-            "한 학기 일찍 끝낼래", "한 학기 빨리 끝낼래", "한 학기 먼저 끝낼래", "두 학기 덜 다닐래", "1학기 앞당길래", "한 학기를 당겨 끝낼래", "한 학기 줄일래",
+            "한 학기 일찍 끝낼래", "한 학기 빨리 끝낼래", "한 학기 먼저 끝낼래", "두 학기 덜 다닐래", "1학기 앞당길래", "한 학기를 당겨 끝낼래", "졸업을 한 학기 당기고 싶어", "한 학기 줄일래",
             "건축학전공 4학년이야", "건축과 8학기째야", "건축 전공 9학기야", "8학기 등록 안 해도 돼?", "8학기 안 다녀도 돼?", "10학기를 다 안 채워도 돼?", "팔학기 덜 채웠어", "막학기 안 하고 끝낼래",
             "마지막 학기 못 다녔어", "마지막 학기 없이 돼?", "마지막 학기는 건너뛸래", "남은 학기 빼고 다 했어", "남은 학기 스킵할래", "4학년 안 다니고 돼?", "5학년 안 다녀도 돼?",
             "한 학기 더 남았어", "두 학기가 남는데", "세 학기 남은 학생", "1학기 남았어", "학기가 아직 남았어", "학기가 남은 학생", "학기 더 남은 사람", "학기가 남은 상태",
@@ -593,22 +610,27 @@ class SemestersLeftTests(unittest.TestCase):
     def test_the_paragraph_that_counts_the_semesters_goes_along(self):
         # 졸업사정의 조는 길어서 두 조각이 된다. 「여부」를 함께 말하면 심사할 것을 늘어놓은 둘째 조각이 먼저 나오는데, 학기 수는 첫 조각에만 있다.
         # 졸업요건을 말한 질문에는 이 조를 보내지 않지만, 등록할 학기가 남은 학생이 계절학기를 물었을 때는 보낸다.
-        retrieval = build_regulations_retrieval([{
-            "source": SEASON_RULES, "document_title": "가상 별빛 학사운영 규정", "effective_date": date(2099, 4, 5),
-            "source_url": "https://example.invalid/regulations/starlight",
-        }]).chat_retrieval
         for question, words in (
-            ("77학기 중에 7학기째인데 계절학기로 학점 채우면 졸업돼?", ""), ("계절로 별빛 학점 다 채우면 한 학기 먼저 졸업할 수 있어?", ""), ("2학년인데 계절학기로 졸업요건 다 채우면 졸업돼?", ""),
+            ("77학기 중에 7학기째인데 계절학기로 학점 채우면 졸업돼?", ""), ("3학년인데 계절로 별빛 학점 다 채우면 졸업할 수 있어?", ""), ("2학년인데 계절학기로 졸업요건 다 채우면 졸업돼?", ""),
             ("I'm in my 7th semester. Can I graduate after the summer session?", "여름학기 졸업 가능 여부"), ("我大三，暑期学期把学分修满就能毕业吗？", "졸업 요건"),
             ("मैं छठे सेमेस्टर में हूँ। समर सेशन के बाद क्या मैं ग्रेजुएट हो सकता हूँ?", "졸업 가능 여부"),
         ):
             with self.subTest(question=question):
-                asked = keep_topic(question, words) if words else question
-                found = [citation["snippet"] for citation in retrieval.build_result(asked, None, relaxed=True)["citations"]]
-                self.assertIn("77학기 이상 등록을 필한", " ".join(found))
+                self.assertIn("77학기 이상 등록을 필한", self.found(question, words))
         for question in ("8학기 다 다녔는데 계절학기로 학점 채우면 졸업돼?", "7학기째인데 계절학기 몇 학점까지 들어?", "7학기째인데 졸업하려면 뭐가 필요해?"):
             with self.subTest(question=question):
                 self.assertNotIn("졸업사정", search_query(question))
+
+    def test_the_grade_average_goes_along_when_they_ask_to_graduate_early(self):
+        for question, words in (
+            ("조기졸업하고 싶은데 계절학기로 학점만 다 따면 되나요?", ""), ("졸업을 한 학기 당기고 싶어요. 계절학기로 가능할까요?", ""), ("계절로 별빛 학점 다 채우면 한 학기 먼저 졸업할 수 있어?", ""),
+            ("계절학기로 졸업요건 채우고 조기졸업 신청하면 돼?", ""), ("Can I graduate early after the summer session?", "조기 졸업"),
+        ):
+            with self.subTest(question=question):
+                self.assertIn("66학기 이상 등록하고", self.found(question, words))
+        for question in ("조기졸업 신청은 언제 해? 계절학기 끝나고 해도 돼?", "계절학기 듣는 중인데 조기졸업은 어떻게 신청해?", "계절학기 듣는 중인데 조기졸업 서류는 뭐야?"):
+            with self.subTest(question=question):
+                self.assertIn("조기졸업신청서를 낸다", self.found(question))
 
     def test_the_foreign_search_words_get_it_back_only_when_they_lost_it(self):
         for question, words, kept in (
