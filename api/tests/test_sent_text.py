@@ -116,6 +116,16 @@ class EnrolledNoteTests(unittest.TestCase):
                 self.assertIn(self.note, user_text(self.found(search_words="휴학 중 가상 겨울놀이"), message, lang=lang))
                 self.assertNotIn(self.note, user_text(self.found(search_words="가상 겨울놀이"), message, lang=lang))
 
+    def test_the_letters_inside_another_word_are_not_about_leave(self):
+        # 「중복학점」과 「반복학습」에는 「복학」이라는 글자가 들어 있다. 그 질문에 휴학생의 자격을 답했다.
+        for message in ("가상 겨울놀이도 중복학점 인정돼?", "반복학습하려고 가상 겨울놀이 또 해도 돼?", "반복학점 때문에 가상 겨울놀이 해도 돼?", "중복학기에 가상 겨울놀이 돼?"):
+            with self.subTest(message=message):
+                self.assertNotIn(self.note, user_text(self.found(), message))
+                self.assertNotIn(self.note, user_text(self.found(search_words=message), "fictional: twice?", lang="en"))
+        for message in ("일반복학하면 가상 겨울놀이 돼?", "제대하고 바로 복학인데 가상 겨울놀이 돼?", "휴복학 사이에 가상 겨울놀이 돼?", "중복학점 때문에 휴학 중에 가상 겨울놀이 해도 돼?"):
+            with self.subTest(message=message):
+                self.assertIn(self.note, user_text(self.found(), message))
+
     def test_both_notes_can_be_sent_together(self):
         result = found(CHANGE)
         result["citations"].append({**RESULT["citations"][0], "snippet": "가상의 겨울놀이는 재적생으로서 원하는 자가 한다."})
@@ -232,6 +242,85 @@ class SeasonMarkTests(unittest.TestCase):
             with self.subTest(lang=lang):
                 self.assertIn(self.MARKED, user_text({**self.found(), "search_words": "휴학 중 가상 겨울놀이"}, message, lang=lang))
                 self.assertNotIn("휴학생 포함", user_text({**self.found(), "search_words": "가상 겨울놀이"}, message, lang=lang))
+
+
+class SeasonNoteTests(unittest.TestCase):
+    """계절수업으로 남은 학점을 채워 졸업하려는 질문에, 한 학기를 더 다녀야 하는 학생이 누구인지 적은 한 줄을 확인한다."""
+
+    LEAVE = ("제3조(가상 겨울놀이)", "제3조(가상 겨울놀이) ① 가상 계절수업은 원하는 학생이 듣는다.\n② 휴학생이 계절수업 가상 별점으로 요건을 채워도 복학하고 한 학기를 다녀야 졸업할 수 있다.")
+    COUNTED = ("제7조의2(가상 별점) ③", "③ 가상 계절수업에서 모은 별점은 졸업소요학점에 포함한다.")
+    ASKED = "4학년인데 계절학기로 남은 학점 채우면 졸업돼?"
+
+    @staticmethod
+    def found(*articles, **extra):
+        return {**RESULT, **extra, "citations": [{**RESULT["citations"][0], "article_path": path, "snippet": snippet} for path, snippet in articles]}
+
+    @staticmethod
+    def note(leave="제3조 제2항", counted="(제7조의2 제3항)"):
+        return (
+            f"계절수업으로 졸업요건을 채우고도 한 학기를 더 이수해야 하는 학생은 휴학 중에 들은 학생뿐이다({leave}). "
+            f"재학 중에 들은 학생은 계절수업의 학점으로 졸업요건을 채우면 졸업할 수 있다{counted}.\n\n"
+        )
+
+    def test_the_note_says_whose_rule_it_is_right_before_the_answer_format(self):
+        for message in (self.ASKED, "막학기인데 여름 계절로 3학점 메꾸면 끝이야?", "계절수업으로 채우면 다음 학기 등록 안 해도 돼?", "8학기째인데 과목 하나 비어. 계절로 채워도 돼?"):
+            for markdown in (False, True):
+                with self.subTest(message=message, markdown=markdown):
+                    result = self.found(self.LEAVE, self.COUNTED)
+                    sent = ai_chat.build_messages(result, message, markdown=markdown)
+                    self.assertTrue(sent[1]["content"].endswith(f"</질문>\n\n{self.note()}{ai_chat.answer_format('ko', markdown=markdown)}"))
+                    # 이 한 줄 말고는 아무것도 달라지지 않는다. 화면의 근거 카드가 쓰는 조문도 그대로다.
+                    with patch.object(ai_chat, "_season_note", lambda result, message: ""):
+                        plain = ai_chat.build_messages(result, message, markdown=markdown)
+                    self.assertEqual([sent[0], sent[1]["content"].replace(self.note(), "")], [plain[0], plain[1]["content"]])
+                    self.assertEqual(result, self.found(self.LEAVE, self.COUNTED))
+
+    def test_the_places_are_read_from_the_articles_that_go_along(self):
+        # 조 번호를 코드에 적어 두면 규정이 바뀔 때 틀린 말이 된다.
+        moved = ("제88조의4(가상 겨울놀이)", self.LEAVE[1].replace("제3조", "제88조의4").replace("②", "⑤"))
+        unnumbered = ("제9조(가상 별점)", "가상 계절수업에서 모은 별점은 졸업소요학점에 포함한다.")
+        for articles, note in (
+            ((moved, self.COUNTED), self.note("제88조의4 제5항")),
+            ((unnumbered, self.LEAVE), self.note(counted="(제9조)")),
+            ((self.LEAVE,), self.note(counted="")),
+            # 포함하지 않는다고 바뀌면 그 조는 근거로 대지 않는다.
+            ((self.LEAVE, ("제9조(가상 별점)", "가상 계절수업에서 모은 별점은 졸업소요학점에 포함하지 않는다.")), self.note(counted="")),
+        ):
+            with self.subTest(articles=articles):
+                self.assertIn(f"</질문>\n\n{note}답 형식", user_text(self.found(*articles), self.ASKED))
+
+    def test_no_note_for_another_question_or_without_the_rule(self):
+        path, snippet = self.LEAVE
+        for articles, message in (
+            ((self.LEAVE, self.COUNTED), "계절학기 몇 학점까지 들을 수 있어?"),
+            ((self.LEAVE, self.COUNTED), "계절학기 하나 더 들을 수 있어?"),
+            ((self.LEAVE, self.COUNTED), "8학기째인데 계절학기 환불 돼?"),
+            ((self.COUNTED,), self.ASKED),
+            (((path, snippet.replace("한 학기", "두 학기")), self.COUNTED), self.ASKED),  # 규정이 바뀌면 풀이가 틀린 말이 된다.
+            (((path, snippet.replace("휴학생이", "가상 학생이")), self.COUNTED), self.ASKED),
+        ):
+            with self.subTest(articles=articles, message=message):
+                self.assertNotIn("학생뿐이다", user_text(self.found(*articles), message))
+
+    def test_a_foreign_question_is_judged_by_itself_and_by_its_korean_search_words(self):
+        for lang, finishing, other in (
+            ("en", "fictional: can I graduate with it?", "fictional: how many?"), ("zh", "虚构：能毕业吗？", "虚构：多少？"), ("hi", "काल्पनिक: स्नातक हो जाऊँगा?", "काल्पनिक: कितने?"),
+        ):
+            for message, words, sent in ((finishing, "가상 계절수업", True), (other, "계절학기 졸업 학점", True), (other, "계절학기 학점", False)):
+                with self.subTest(lang=lang, message=message, words=words):
+                    text = user_text(self.found(self.LEAVE, self.COUNTED, search_words=words), message, lang=lang)
+                    self.assertEqual(self.note() in text, sent)
+
+    def test_an_answer_that_repeats_the_note_keeps_it(self):
+        # 지침을 베낀 문장은 지우지만, 이 풀이는 그대로 옮겨 적어도 정상 답이다.
+        whose, others = self.note().strip().split(". ")
+        answer = f"제3조에 따르면 다음과 같습니다.\n\n- {whose}.\n- {others}"
+        chat = ai_chat.AiChat(SETTINGS, transport=FakeTransport([sse(delta(content=answer))]))
+
+        async def collect():
+            return [event async for event in chat.events(self.found(self.LEAVE, self.COUNTED), self.ASKED, "fast", markdown=True)]
+
+        self.assertEqual(answer_text(run_without_sockets(collect())), answer)
 
 
 if __name__ == "__main__":

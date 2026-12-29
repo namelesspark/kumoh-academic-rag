@@ -36,7 +36,7 @@ from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_topic
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
-from app.services.graduation_words import asks_the_longest_stay, credits_asked
+from app.services.graduation_words import asks_the_longest_stay, asks_to_finish, credits_asked
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
@@ -691,12 +691,14 @@ _ENROLLED_NOTE = "휴학생도 학적이 있는 「재적생」이다. 조문이
 _ENROLLED_MARK = "재적생(휴학생 포함)으로"
 # 규정이 바뀌어 휴학생을 빼면 위의 말은 틀린 말이 된다.
 _LEAVE_EXCLUDED = re.compile(r"휴학[^.\n]*(?:제외|(?:수강|신청)할 수 없)")
+# 「중복학점」과 「반복학습」에도 「복학」이라는 글자가 들어 있다. 그 말만 보고 풀이를 보내니, 휴학 이야기가 없는 질문에 휴학생의 자격을 답했다.
+_LEAVE_WORDS = re.compile("휴학|(?<!중)복학(?![점습])")
 
 
 def _about_leave(result: Mapping, message: str) -> bool:
     """휴학이나 복학을 말한 질문인지. 외국어 질문은 한국어 검색어로 가린다."""
 
-    return re.search("휴학|복학", result.get("search_words") or message) is not None
+    return _LEAVE_WORDS.search(result.get("search_words") or message) is not None
 
 
 def _mark_enrolled(citation: Mapping, snippet: str) -> str:
@@ -705,6 +707,39 @@ def _mark_enrolled(citation: Mapping, snippet: str) -> str:
     if "계절수업" not in (citation.get("section") or "") or _LEAVE_EXCLUDED.search(snippet):
         return snippet
     return snippet.replace(_ENROLLED_TERM, _ENROLLED_MARK, 1)
+
+
+# 계절수업으로 남은 학점을 채워 졸업하려는 질문에 붙이는 풀이. 휴학 중에 들은 학생은 복학하고 한 학기를 더 다녀야 졸업한다고 적은 항이 늘 함께 가는데,
+# 그 글이 질문과 가장 닮았다. 그래서 모델은 재학생에게도 그것만 옮기거나 한 학기를 더 다니라고 답했다(2026-12-29 실제 모델).
+# 조 번호는 함께 가는 조문에서 읽는다. 규정이 바뀌어 그 항이 없어지면 풀이도 나가지 않는다.
+_ON_LEAVE_RULE = re.compile(r"휴학생이 계절수업[^\n]*한 학기[^\n]*졸업할 수 있다")
+_SEASON_CREDITS_RULE = re.compile(r"계절수업[^\n]*졸업소요학점에 포함한다")
+_PARAGRAPH_MARK = re.compile("[①-⑳]")
+
+
+def _place(citations: Sequence[Mapping], rule: re.Pattern) -> str:
+    """그 규칙이 적힌 자리(「제3조 제2항」). 함께 가는 조문에 없으면 빈 글이다."""
+
+    for citation in citations:
+        for line in citation["snippet"].split("\n"):
+            if found := rule.search(line):
+                article = re.split(r"[(\s]", citation["article_path"], maxsplit=1)[0]
+                marks = _PARAGRAPH_MARK.findall(line[: found.start()]) or _PARAGRAPH_MARK.findall(citation["article_path"])
+                return f"{article} 제{ord(marks[-1]) - ord('①') + 1}항" if marks else article
+    return ""
+
+
+def _season_note(result: Mapping, message: str) -> str:
+    """계절수업으로 졸업할 수 있는지 물었고 휴학생의 규칙이 함께 가면, 그 규칙이 누구의 것인지 적은 한 줄을 돌려준다."""
+
+    on_leave = _place(result["citations"], _ON_LEAVE_RULE)
+    if not on_leave or not asks_to_finish(f"{result.get('search_words') or ''} {message}"):
+        return ""
+    counted = _place(result["citations"], _SEASON_CREDITS_RULE)
+    return (
+        f"계절수업으로 졸업요건을 채우고도 한 학기를 더 이수해야 하는 학생은 휴학 중에 들은 학생뿐이다({on_leave}). "
+        f"재학 중에 들은 학생은 계절수업의 학점으로 졸업요건을 채우면 졸업할 수 있다{f'({counted})' if counted else ''}.\n\n"
+    )
 
 
 # 전공이 몇 학점인지 물은 질문에 붙이는 낱말 풀이. 그 조는 「별표 2에 따라 지정된 최소 학점」이라고만 적고, 함께 가는 졸업학점의 조에는 숫자가 있다.
@@ -780,6 +815,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)와, 조문을 받고도 잘못 읽는 세 가지(전공의 학점, 교양의 학점, 복수전공의 선발)에는
     풀이를 한 줄 적는다(`_word_notes`).
     휴학생이 물었으면 계절수업의 조에 적힌 「재적생」 바로 뒤에도 휴학생이 든다고 적는다(`_mark_enrolled`).
+    계절수업으로 남은 학점을 채워 졸업할 수 있는지 물었으면, 한 학기를 더 다녀야 하는 학생이 누구인지 한 줄 적는다(`_season_note`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
     학교를 언제까지 다닐 수 있는지 물었으면 조문의 햇수로 셈한 재학연한을 한 줄 적는다(`_stay_note`).
@@ -814,7 +850,8 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     system, form = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT, answer_format(lang, markdown=markdown)
     if is_open_case(message, result["citations"], result.get("search_words", "")):
         system, form = open_case_prompt(system), form + OPEN_CASE_FORMATS.get(lang, OPEN_CASE_FORMATS["ko"])
-    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{_word_notes(result, message)}{_stay_note(result, message)}{form}"
+    notes_below = _word_notes(result, message) + _season_note(result, message) + _stay_note(result, message)
+    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{notes_below}{form}"
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
 
 
@@ -1661,8 +1698,9 @@ class AiChat:
             foreign = lang in FOREIGN_REFUSALS
             # 지침 문장을 옮겨 적은 문장은 먼저 지운다. 보류 문구만 지우면 그 뒤에 따라 적은 지침이 답으로 남는다.
             source = echo_source(build_messages(result, message, lang=lang, markdown=markdown))
-            # 조문에서 셈한 햇수는 그대로 옮겨 적어도 정상 답이다.
-            source = source.replace(_squeezed(_stay_note(result, message)), "")
+            # 조문에서 셈한 햇수와, 한 학기를 더 다녀야 하는 학생이 누구인지 적은 풀이는 그대로 옮겨 적어도 정상 답이다.
+            for note in (_stay_note(result, message), _season_note(result, message)):
+                source = source.replace(_squeezed(note), "")
             if guided:
                 final = without_echo(answer, source)
                 if refused:

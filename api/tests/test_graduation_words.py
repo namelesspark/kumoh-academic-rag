@@ -8,7 +8,7 @@ from unicodedata import normalize
 from api.regulation_app import build_regulations_retrieval
 
 from app.services.chat_relevance import keep_topic, search_query
-from app.services.graduation_words import list_article_test
+from app.services.graduation_words import asks_to_finish, list_article_test
 
 
 WHOLE = (
@@ -475,6 +475,42 @@ class GraduationTermTests(unittest.TestCase):
                 started = perf_counter()
                 keep_topic(run * (20_000 // len(run)), "학점")
                 self.assertLess(perf_counter() - started, 2)
+
+
+class FinishingTests(unittest.TestCase):
+    """계절수업으로 남은 학점을 채우고 학교를 마칠 수 있는지 물은 말을 알아본다. 졸업이라는 말을 쓰지 않는 학생이 많다."""
+
+    def test_finishing_is_seen_with_or_without_the_word(self):
+        for question in (
+            "계절학기로 채우면 졸업돼?", "겨울 계절 들으면 학위 나와?", "막학기인데 여름 계절로 마무리 돼요?", "마지막 학기 끝나고 계절 하나 들으면 되나요?",
+            "초과학기 말고 계절로 돼?", "계절 들으면 한 학기 더 안 해도 돼?", "학기를 또 다녀야 하나요 계절로 채우면?", "계절로 채우고 더 안 다녀도 되죠?", "가을에 학교 안 와도 돼?",
+            "계절 들으면 다음 학기 등록 안 해도 돼?", "등록은 이미 여덟 번 했고 계절만 들으면 돼?", "내년에 다시 등록해야 해?",
+            "교양 두 과목이 비어서 여름 계절 들으려고요 이러면 끝?", "3학점 모자란데 계절로 때우면 돼?", "남은 학점 겨울 계절로 털어도 돼?", "9학기째인데 계절 들으면 되나",
+            "Will the summer session let me graduate?", "Do I need another semester after the winter session?", "I am short 3 credits, is the summer session enough?",
+            "Two courses are still missing, will the winter session do?", "I am missing one course and feel lost, is the summer session enough?",
+            "暑期学期修完可以毕业吗？", "修完季节学期还要再读一个学期吗？", "大四了，寒假学期补完就行吗？", "还差一门课，暑期学期可以吗？",
+            "विंटर सेशन से डिग्री मिल जाएगी?", "समर क्लास के बाद एक और सेमेस्टर पढ़ना होगा?", "दो क्रेडिट बाकी हैं, समर क्लास चलेगी?",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(asks_to_finish(question))
+
+    def test_another_matter_of_the_season_is_not_finishing(self):
+        for question in (
+            "계절학기 더 들을 수 있어?", "계절 학기 또 신청해도 돼?", "여름학기 더 들어도 돼?", "계절학기 신청 언제야?", "계절학기 몇 학점까지 돼?", "휴학 중에 계절학기 들을 수 있어?",
+            # 처지를 덧붙였을 뿐 다른 일을 물었다.
+            "8학기째인데 계절학기 환불 돼?", "학점이 모자라서 그러는데 계절학기 몇 학점까지 돼?", "남은 과목이 있는데 계절학기 수강료 얼마야?", "한 과목 비는데 계절학기 출석 몇 번까지 빠져도 돼?",
+            "When does the summer session start?", "I am short 3 credits, what is the refund?", "I am short 3 credits, what is the fee?", "暑期学期什么时候报名？", "还差一门课，暑期学期学费多少？", "समर क्लास कब शुरू होगी?", "दो क्रेडिट बाकी हैं, फीस कितनी है?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(asks_to_finish(question))
+
+    def test_a_long_run_of_small_words_is_read_at_once(self):
+        for run in ("학기  ", "계절 학기  ", "학교  ", "학교 안 ", "등록  을  ", "다시  한  번  더  ", "학점 ", "과목 비", "남은  3  ", "몇  학점  ", "9 ", "short a ", "one  more  ", "course  is  still  ", "再", "差", "एक  ", "क्रेडिट "):
+            for tail in ("", "끝"):
+                with self.subTest(run=run, tail=tail):
+                    started = perf_counter()
+                    asks_to_finish(run * (20_000 // len(run)) + tail)
+                    self.assertLess(perf_counter() - started, 2)
 
 
 class GraduationSearchTests(unittest.TestCase):

@@ -153,6 +153,29 @@ _LONGEST_STAY = re.compile(
     rf"(?:(?:유학생|외국인|학부생?|학사|석사|박사|대학원생?|과정|학위|취득|이수|재학|재적|등록(?!{_GAP}기[간한])|최대|최장|가능|초과|추가){_GAP}){{1,8}}"
     rf"(?:기간|기한|연한|학기|햇수)(?:{_GAP}(?:수|연장|제한|한도))?$"
 )
+# 계절수업으로 남은 학점을 채우고 학교를 마칠 수 있는지 물은 말. 「졸업」이라고 하지 않고 「8학기째인데 학점이 비어서」, 「다음 학기 등록 안 해도 됨?」이라고도
+# 묻는다. 그 일을 적은 계절수업의 조가 함께 갈 때만 보므로(`ai_chat._season_note`) 넓게 고른다. 「계절학기 더 들을 수 있어?」는 고르지 않는다.
+_FINISHING = re.compile(
+    rf"졸업|학위|학사모|(?:막|마지막|추가|초과){_GAP}학기|(?<!계절)(?<!계절\s)(?<!여름)(?<!겨울)(?<!하계)(?<!동계)학기{_GAP}[를만]?{_GAP}[더또]"
+    rf"|[더또]{_GAP}(?:안{_GAP})?다[녀니닐]|학교[^.?!\n]{{0,6}}안{_GAP}(?:[오와가]|다[녀니닐])|등록{_GAP}[을은]?{_GAP}(?:[안또더]|다시|이미)|(?:또|다시|한{_GAP}번{_GAP}더){_GAP}등록"
+    r"|graduat|degree|diploma|commencement|(?:another|extra|one\s{1,2}more|additional)\s{1,2}(?:regular\s{1,2})?semester"
+    r"|毕业|畢業|延毕|学位|再[读上多交][^。？?\n]{0,4}学期|स्नातक|ग्रेजु|डिग्री|उपाधि|एक\s{1,2}(?:और\s{1,2})?सेमेस्टर",
+    re.IGNORECASE,
+)
+# 모자란 학점이나 과목, 마지막 학기처럼 처지만 말한 말. 계절수업의 다른 일(환불, 몇 학점까지)을 물으면서 처지를 덧붙였을 때는 고르지 않는다.
+_NEARLY_DONE = re.compile(
+    rf"(?:학점|과목|전공|교양)[^.?!\n]{{0,12}}(?:모자|부족|비[어었네는더]|빵꾸|구멍|남[았은]|[못덜]{_GAP}채|메[꾸우워꿔])"
+    rf"|(?:모자란?|부족한|남은|빠진|나머지|마지막){_GAP}(?:\d{_GAP})?(?:학점|과목|전공|교양)|(?:[89]|1\d){_GAP}학기"
+    r"|(?:last|final)\s{1,2}semester|(?:remaining|missing|short|left)\W{1,3}(?:\w{1,12}\W{1,3}){0,3}(?:credit|course|class)"
+    r"|(?:credit|course|class)(?:e?s)?\s{1,2}(?:(?:is|are|still)\s{1,2}){0,2}(?:short|left|missing|remaining)"
+    r"|大四|最后一?个?学期|[差缺剩][^。？?\n]{0,8}(?:学分|课|门)|(?:आख़िरी|आखिरी|अंतिम)\s{1,2}सेमेस्टर|(?:क्रेडिट|कोर्स)[^।?\n]{0,12}(?:कम|बाकी|बाक़ी|बच)",
+    re.IGNORECASE,
+)
+_ANOTHER_SEASON_MATTER = re.compile(
+    rf"환불|돌려{_GAP}[받주줘]|수강료|수업료|얼마|몇{_GAP}(?:학점|과목|개){_GAP}까지|최대|최고|언제부터|폐강|출석|결석|등급|몇{_GAP}시간|성적{_GAP}언제|취소|바꾸|바꿔|변경"
+    r"|refund|tuition|\bfees?\b|cancel|退|费|फीस|फ़ीस|रिफंड",
+    re.IGNORECASE,
+)
 # 졸업하는 때를 물은 말과, 규정이 그 일을 부르는 이름. 학생은 이 이름을 쓰지 않아 하나도 찾지 못했다.
 _TIMING = (
     # 「졸업 미루고 싶어」, 「졸업 안 하고 한 학기 더 있고 싶어요」
@@ -246,6 +269,12 @@ def asks_the_longest_stay(text: str) -> bool:
     """학교를 언제까지 다닐 수 있는지 물었는지 본다. 외국어 질문은 한국어 검색어를 넣는다."""
 
     return _LONGEST_STAY.search(text) is not None and not _NOT_THE_TIMING.search(text)
+
+
+def asks_to_finish(text: str) -> bool:
+    """남은 학점을 채우고 학교를 마칠 수 있는지 물었는지 본다. 외국어 질문은 질문과 한국어 검색어를 함께 넣는다."""
+
+    return bool(_FINISHING.search(text) or _NEARLY_DONE.search(text) and not _ANOTHER_SEASON_MATTER.search(text))
 
 
 def credits_asked(text: str) -> tuple[bool, bool]:
