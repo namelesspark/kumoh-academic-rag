@@ -32,6 +32,8 @@ MAJOR_CREDITS = ("전공과목의이수", "최소", "졸업학점")
 BOTH_CREDITS = ("교양과목의이수", "전공과목의이수", "최소", "졸업학점")
 # 졸업은 학생이 신청하지 않는다. 학교가 졸업사정을 해서 정한다고 적은 조를 보여 준다.
 REVIEWED = ("졸업사정",)
+# 학점을 다 채워도 등록한 학기가 모자라면 졸업하지 못한다. 몇 학기를 등록해야 하는지는 같은 조의 첫 항에만 있어서, 그 항에 적힌 말도 함께 찾는다.
+SEMESTERS = ("졸업사정", "필한")
 # 1학기를 마치고 8월에 하는 졸업을 규정은 「후기졸업」이라고 적는다.
 IN_AUGUST = ("후기졸업",)
 # 규정은 유학생이 들어야 하는 과목과 학점을 「외국인의 교과이수」에 적고, 유학생이라는 말은 쓰지 않는다.
@@ -153,19 +155,22 @@ _LONGEST_STAY = re.compile(
     rf"(?:(?:유학생|외국인|학부생?|학사|석사|박사|대학원생?|과정|학위|취득|이수|재학|재적|등록(?!{_GAP}기[간한])|최대|최장|가능|초과|추가){_GAP}){{1,8}}"
     rf"(?:기간|기한|연한|학기|햇수)(?:{_GAP}(?:수|연장|제한|한도))?$"
 )
+# 이제 학교를 그만 다녀도 되는지 묻는 말의 끝. 「학교 안 다니는데」, 「안 다니고 있는데」는 휴학한 학생이 처지를 말한 것이라 고르지 않는다.
+_NO_MORE = rf"안{_GAP}(?:(?:와|가|나가|다녀)도|(?:오|가|나가|다니)고(?!{_GAP}있)|다닐|올|갈)"
 # 계절수업으로 남은 학점을 채우고 학교를 마칠 수 있는지 물은 말. 「졸업」이라고 하지 않고 「8학기째인데 학점이 비어서」, 「다음 학기 등록 안 해도 됨?」이라고도
 # 묻는다. 그 일을 적은 계절수업의 조가 함께 갈 때만 보므로(`ai_chat._season_note`) 넓게 고른다. 「계절학기 더 들을 수 있어?」는 고르지 않는다.
 _FINISHING = re.compile(
     rf"졸업|학위|학사모|(?:막|마지막|추가|초과){_GAP}학기|(?<!계절)(?<!계절\s)(?<!여름)(?<!겨울)(?<!하계)(?<!동계)학기{_GAP}[를만]?{_GAP}[더또]"
-    rf"|[더또]{_GAP}(?:안{_GAP})?다[녀니닐]|학교[^.?!\n]{{0,6}}안{_GAP}(?:[오와가]|다[녀니닐])|등록{_GAP}[을은]?{_GAP}(?:[안또더]|다시|이미)|(?:또|다시|한{_GAP}번{_GAP}더){_GAP}등록"
-    r"|graduat|degree|diploma|commencement|(?:another|extra|one\s{1,2}more|additional)\s{1,2}(?:regular\s{1,2})?semester"
+    rf"|[더또]{_GAP}(?:안{_GAP})?다[녀니닐]|(?:학교[^.?!\n]{{0,6}}|(?<!이번)(?<!이번\s)학[년기]{_GAP}[를을은는]?{_GAP}){_NO_MORE}|등록{_GAP}[을은]?{_GAP}(?:[안또더]|다시|이미)|(?:또|다시|한{_GAP}번{_GAP}더){_GAP}등록"
+    r"|graduat|degree|diploma|commencement|(?:another|extra|one\s{1,2}more|additional)\s{1,2}(?:regular\s{1,2})?semester|\bskip\w{0,4}\s{1,2}(?:my|the|an?)\s{1,2}(?:\w{1,8}\s{1,2})?(?:semester|year)"
     r"|毕业|畢業|延毕|学位|再[读上多交][^。？?\n]{0,4}学期|स्नातक|ग्रेजु|डिग्री|उपाधि|एक\s{1,2}(?:और\s{1,2})?सेमेस्टर",
     re.IGNORECASE,
 )
 # 모자란 학점이나 과목, 마지막 학기처럼 처지만 말한 말. 계절수업의 다른 일(환불, 몇 학점까지)을 물으면서 처지를 덧붙였을 때는 고르지 않는다.
 _NEARLY_DONE = re.compile(
-    rf"(?:학점|과목|전공|교양)[^.?!\n]{{0,12}}(?:모자|부족|비[어었네는더]|빵꾸|구멍|남[았은]|[못덜]{_GAP}채|메[꾸우워꿔])"
+    rf"(?:학점|과목|전공|교양)[^.?!\n]{{0,12}}(?:모자|부족|비[어었네는더면]|빵꾸|구멍|남[았은]|[못덜]{_GAP}채|메[꾸우워꿔])"
     rf"|(?:모자란?|부족한|남은|빠진|나머지|마지막){_GAP}(?:\d{_GAP})?(?:학점|과목|전공|교양)|(?:[89]|1\d){_GAP}학기"
+    rf"|(?:들으|채우|따|메[꾸우])면{_GAP}(?:(?:바로|이제|다){_GAP})?끝"  # 「계절 들으면 끝나는 거야?」
     r"|(?:last|final)\s{1,2}semester|(?:remaining|missing|short|left)\W{1,3}(?:\w{1,12}\W{1,3}){0,3}(?:credit|course|class)"
     r"|(?:credit|course|class)(?:e?s)?\s{1,2}(?:(?:is|are|still)\s{1,2}){0,2}(?:short|left|missing|remaining)"
     r"|大四|最后一?个?学期|[差缺剩][^。？?\n]{0,8}(?:学分|课|门)|(?:आख़िरी|आखिरी|अंतिम)\s{1,2}सेमेस्टर|(?:क्रेडिट|कोर्स)[^।?\n]{0,12}(?:कम|बाकी|बाक़ी|बच)",
@@ -176,6 +181,30 @@ _ANOTHER_SEASON_MATTER = re.compile(
     r"|refund|tuition|\bfees?\b|cancel|退|费|फीस|फ़ीस|रिफंड",
     re.IGNORECASE,
 )
+# 「3년 만에 졸업하는 방법 있어?」
+_SOONER = (
+    rf"(?:[1-3]{_GAP}년{_GAP}(?:반{_GAP})?|[5-7]{_GAP}학기{_GAP})만에[^.?!\n]{{0,10}}졸업"
+    rf"|(?:일찍|빨리|앞당겨){_GAP}졸업|졸업[을은]?{_GAP}(?:좀{_GAP})?(?:일찍|빨리|앞당)"
+)
+# 졸업에 필요한 학기를 아직 다 등록하지 않았다고 말한 질문. 「1학기」와 「2학기」는 몇 번째 학기가 아니라 봄 학기와 가을 학기를 부르는 말이고,
+# 「1학년 교양이 비어서」, 「2학년 마치고 군대 갔다가」는 지금 몇 학년인지 말한 것이 아니어서 고르지 않는다. 건축학전공은 5년, 10학기를 다닌다.
+_NOT_TAKEN = rf"(?:(?:다{_GAP})?(?:등록{_GAP}[을은]?{_GAP})?[안못덜]{_GAP}(?:다[니녀녔닐님]|등록|[하해했할]|채[우워웠울])|없이|건너|빼[고면도]|스킵)"
+_SEMESTERS_LEFT = re.compile(
+    rf"{_SOONER}|조기{_GAP}졸업|(?:먼저|미리){_GAP}졸업|졸업[을은]?{_GAP}(?:먼저|미리|당[기겨길긴])|졸업{_GAP}시기[를을]?{_GAP}(?:좀{_GAP})?(?:앞당|당[기겨길긴])|(?:한|두|[12]){_GAP}학기{_GAP}[를만]?{_GAP}(?:일찍|빨리|먼저|덜|앞당|당겨|줄[이여일])"
+    rf"|[3-7]{_GAP}학기(?!{_GAP}휴학)|[12]{_GAP}학기{_GAP}째|(?:4{_GAP}학년{_GAP}1{_GAP}학기|(?<!\d)(?:4{_GAP}-{_GAP}1|[1-3]{_GAP}-{_GAP}[12])(?!\d))(?!{_GAP}때)"
+    rf"|[1-3]{_GAP}학년(?:{_GAP}[12]{_GAP}학기)?{_GAP}(?:이(?![번전후수과])|인데|인{_GAP}학생|예요|입니다|임|생|재학|다니는|(?:까지{_GAP})?만?{_GAP}(?:다니|마치|끝나|끝내|하)고{_GAP}(?:바로{_GAP})?졸업)"
+    rf"|건축(?!{_GAP}공|[^.?!\n]{{0,5}}(?:말고|아니|아닌))[^.?!\n]{{0,12}}(?:4{_GAP}학년|[89]{_GAP}학기)|5{_GAP}학년{_GAP}1{_GAP}학기"
+    rf"|(?:(?:[8팔]|10|막|마지막|남은){_GAP}학기|[45]{_GAP}학년){_GAP}[를을은는]?{_GAP}{_NOT_TAKEN}"
+    rf"|(?:한|두|세|[1-7]){_GAP}학기{_GAP}[가는]?{_GAP}(?:더{_GAP})?남[았는]|학기{_GAP}[가는]?{_GAP}(?:아직{_GAP})?(?:더{_GAP})?남(?:았|은{_GAP}(?:학생|사람|상태))"
+    r"|\b(?:third|fourth|fifth|sixth|seventh|3rd|[4-7]th)[\s-]{1,2}semester|\b(?:a|my)\s{1,2}(?:first|second|third|1st|2nd|3rd)[\s-]{1,2}year\b(?!\s{1,2}(?:course|class|subject|credit))"
+    r"|\b(?:freshman|sophomore|junior)\b(?!\s{1,2}(?:course|class|subject|college))|\bearl(?:y|ier)\b|\bahead\s{1,2}of\s{1,2}(?:time|schedule)|\bin\s{1,2}(?:three|3|3\.5)\s{1,2}years"
+    r"|\b(?:without|skip\w{0,4})\s{1,2}(?:an?|my|the)\s{1,2}(?:8th|eighth|last|final|senior|fourth|4th)\s{1,2}(?:semester|year)|\bsemesters?\s{1,2}(?:still\s{1,2})?(?:left|remaining|to\s{1,2}go)"
+    r"|第?[三四五六七3-7]\s?个?学期|大[一二三](?![^，,。？?\n]{0,4}[的时課课])|大四上|[一二三]年级(?![^，,。？?\n]{0,4}[的时课])|提[前早]|早[点些]?毕业|[不没跳][^，,。？?\n]{0,4}(?:大四|第八个?学期|最后一?个?学期)"
+    r"|(?:तीसरे|चौथे|पांचवें|पाँचवें|छठे|छठवें|सातवें|[3-7](?:rd|th|वें)?)\s{1,2}सेमेस्टर|(?:पहले|दूसरे|तीसरे)\s{1,2}(?:साल|वर्ष)(?!\s{1,2}क[ाेी]\s{1,2}(?!छात्र|विद्यार्थ|स्टूडेंट))|जल्दी|समय\s{1,2}से\s{1,2}पहले",
+    re.IGNORECASE,
+)
+# 학교로 돌아오거나 편입한 뒤에 다닌 학기는 모두 몇 학기를 등록했는지를 말하지 않는다(「복학하고 3학기 다녔어」).
+_SINCE_COMING_BACK = re.compile(rf"(?:휴학|복학|편입|전역|제대)[^.?!\n]{{0,12}}?[1-7]{_GAP}학기(?:{_GAP}째)?")
 # 졸업하는 때를 물은 말과, 규정이 그 일을 부르는 이름. 학생은 이 이름을 쓰지 않아 하나도 찾지 못했다.
 _TIMING = (
     # 「졸업 미루고 싶어」, 「졸업 안 하고 한 학기 더 있고 싶어요」
@@ -184,11 +213,7 @@ _TIMING = (
         rf"|졸업[을은]?{_GAP}안{_GAP}하고[^.?!\n]{{0,12}}(?:더|있)"
     ), "학사학위취득유예"),
     (_LONGEST_STAY, "재학연한"),
-    # 「3년 만에 졸업하는 방법 있어?」
-    (re.compile(
-        rf"(?:[1-3]{_GAP}년{_GAP}(?:반{_GAP})?|[5-7]{_GAP}학기{_GAP})만에[^.?!\n]{{0,10}}졸업"
-        rf"|(?:일찍|빨리|앞당겨){_GAP}졸업|졸업[을은]?{_GAP}(?:좀{_GAP})?(?:일찍|빨리|앞당)"
-    ), "조기졸업"),
+    (re.compile(_SOONER), "조기졸업"),
 )
 _NOT_THE_TIMING = re.compile(rf"휴학(?!생|{_GAP}(?:기간{_GAP})?(?:은|을)?{_GAP}(?:빼|제외|포함|말고))|교환|교류|계절|기숙사|생활관|장학|실습|인턴")
 # 재학연한의 조는 「수업 연한의 2배」라고만 적어서, 햇수를 답하려면 수업연한의 조도 함께 찾아야 한다. 대학원의 재학연한은 햇수로 적혀 있고,
@@ -277,6 +302,12 @@ def asks_to_finish(text: str) -> bool:
     return bool(_FINISHING.search(text) or _NEARLY_DONE.search(text) and not _ANOTHER_SEASON_MATTER.search(text))
 
 
+def has_semesters_left(text: str) -> bool:
+    """졸업에 필요한 학기를 아직 다 등록하지 않은 학생의 질문인지 본다. 외국어 질문은 질문과 한국어 검색어를 함께 넣는다."""
+
+    return _SEMESTERS_LEFT.search(_SINCE_COMING_BACK.sub(" ", text)) is not None
+
+
 def credits_asked(text: str) -> tuple[bool, bool]:
     """교양이 몇 학점인지, 전공이 몇 학점인지 물었는지를 차례로 돌려준다. 외국어 질문은 한국어 검색어를 넣는다."""
 
@@ -303,7 +334,8 @@ def list_article_test(query: str, words: Collection[str]) -> Callable[[str, str]
     졸업이라는 말만 든 조는 근거 카드에 뜰 까닭이 없다. 두세 글자 말은 여러 조에 흩어져 있어 조의 이름에서만 찾고, 「연계전공」처럼 네 글자부터는 본문에서도 찾는다.
 
     졸업사정의 조는 졸업요건의 조가 적은 것을 「…의 이수 여부」로 되풀이한다. 둘을 함께 보내면 모델이 두 목록을 섞어, 복수전공과 부전공까지
-    모두 이수해야 졸업하는 것처럼 적었다. 졸업사정을 물은 말은 가리지 않는다.
+    모두 이수해야 졸업하는 것처럼 적었다. 졸업사정을 물은 말은 가리지 않는다. 등록할 학기가 남은 학생이 계절학기로 졸업할 수 있는지 물었을 때도
+    가리지 않는다. 몇 학기를 등록해야 하는지가 그 조에 있다.
     """
 
     asked = re.sub(r"\s", "", query)
@@ -317,7 +349,7 @@ def list_article_test(query: str, words: Collection[str]) -> Callable[[str, str]
     if "재학연한" in words:
         titles = ("",) if "재학연한" in asked else {"재학연한", *YEARS} & set(words)
         return lambda path, text: of_a_named_major(path, text) and any(title in path for title in titles)
-    if not set(WHOLE_LIST) <= set(words) or re.search("사정|심사", query):
+    if not set(WHOLE_LIST) <= set(words) or re.search("사정|심사", query) or set(SEMESTERS) <= set(words):
         return of_a_named_major if {"졸업학점", "전공과목의이수", "기초교양", "선발절차"} & set(words) else None
     named = [word for word in words if word not in WHOLE_LIST and not word.startswith(_IN_ANY_QUESTION)]
 

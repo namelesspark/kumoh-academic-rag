@@ -262,6 +262,13 @@ class SeasonNoteTests(unittest.TestCase):
             f"재학 중에 들은 학생은 계절수업의 학점으로 졸업요건을 채우면 졸업할 수 있다{counted}.\n\n"
         )
 
+    @staticmethod
+    def left(leave="제3조 제2항"):
+        return (
+            "등록한 학기 수가 모자라는 학생은 계절수업으로 졸업에 필요한 학점을 다 채워도 졸업할 수 없다. "
+            f"복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({leave}).\n\n"
+        )
+
     def test_the_note_says_whose_rule_it_is_right_before_the_answer_format(self):
         for message in (self.ASKED, "막학기인데 여름 계절로 3학점 메꾸면 끝이야?", "계절수업으로 채우면 다음 학기 등록 안 해도 돼?", "8학기째인데 과목 하나 비어. 계절로 채워도 돼?"):
             for markdown in (False, True):
@@ -279,7 +286,10 @@ class SeasonNoteTests(unittest.TestCase):
         # 조 번호를 코드에 적어 두면 규정이 바뀔 때 틀린 말이 된다.
         moved = ("제88조의4(가상 겨울놀이)", self.LEAVE[1].replace("제3조", "제88조의4").replace("②", "⑤"))
         unnumbered = ("제9조(가상 별점)", "가상 계절수업에서 모은 별점은 졸업소요학점에 포함한다.")
+        one_line = (self.LEAVE[0], self.LEAVE[1].replace("\n", " ") + " ③ 가상 별점은 달에 적는다.")
+        titled = ("제7조의2(가상 별점) ③", unnumbered[1])
         for articles, note in (
+            ((one_line, titled), self.note()),
             ((moved, self.COUNTED), self.note("제88조의4 제5항")),
             ((unnumbered, self.LEAVE), self.note(counted="(제9조)")),
             ((self.LEAVE,), self.note(counted="")),
@@ -288,6 +298,33 @@ class SeasonNoteTests(unittest.TestCase):
         ):
             with self.subTest(articles=articles):
                 self.assertIn(f"</질문>\n\n{note}답 형식", user_text(self.found(*articles), self.ASKED))
+
+    def test_the_note_sits_between_the_word_notes_and_the_counted_years(self):
+        enrolled = (self.LEAVE[0], self.LEAVE[1].replace("원하는 학생이", "가상 재적생으로서 원하는 학생이"))
+        longest = ("제8조(가상 연한)", "가상 학생이 다닐 수 있는 재학연한은 수업 연한의 2배까지로 정한다.")
+        text = user_text(self.found(enrolled, self.COUNTED, longest), "복학하고 졸업하려면 몇 년까지 다닐 수 있어?")
+        self.assertIn(f"</질문>\n\n{ai_chat._ENROLLED_NOTE}\n\n{self.note()}{ai_chat._STAY_NOTE}\n\n답 형식", text)
+
+    def test_a_student_with_semesters_left_is_told_that_the_credits_are_not_enough(self):
+        # 재학생은 졸업할 수 있다고만 적어 보내면, 7학기째인 학생이나 3학년에게도 바로 졸업한다고 답한다.
+        for lang, message, words in (
+            ("ko", "7학기째인데 계절학기로 남은 학점 채우면 졸업돼?", ""), ("ko", "계절로 채워서 한 학기 먼저 졸업하고 싶어", ""), ("ko", "2학년인데 계절학기로 다 채우면 졸업돼?", ""),
+            ("en", "fictional: 7th semester, can I graduate?", "가상 계절수업"), ("zh", "虚构：我大三，能毕业吗？", "가상 계절수업"),
+            ("hi", "काल्पनिक: मैं छठे सेमेस्टर में हूँ, स्नातक हो जाऊँगा?", "가상 계절수업"), ("en", "fictional: is it enough?", "7학기 계절수업 졸업"),
+        ):
+            for markdown in (False, True):
+                with self.subTest(message=message, markdown=markdown):
+                    result = self.found(self.LEAVE, self.COUNTED, search_words=words)
+                    sent = user_text(result, message, lang=lang, markdown=markdown)
+                    with patch.object(ai_chat, "_season_note", lambda result, message: ""):
+                        plain = user_text(result, message, lang=lang, markdown=markdown)
+                    self.assertEqual(sent.count(self.left()), 1)
+                    self.assertEqual(sent.replace(self.left(), ""), plain)
+        moved = ("제88조의4(가상 겨울놀이)", self.LEAVE[1].replace("제3조", "제88조의4").replace("②", "⑤"))
+        self.assertIn(self.left("제88조의4 제5항"), user_text(self.found(moved), "7학기째인데 계절로 채우면 졸업돼?"))
+        for articles, message in (((self.COUNTED,), "7학기째인데 계절로 채우면 졸업돼?"), ((self.LEAVE, self.COUNTED), "7학기째인데 계절학기 몇 학점까지 들어?")):
+            with self.subTest(articles=articles, message=message):
+                self.assertNotIn("등록한 학기 수가", user_text(self.found(*articles), message))
 
     def test_no_note_for_another_question_or_without_the_rule(self):
         path, snippet = self.LEAVE
@@ -313,14 +350,16 @@ class SeasonNoteTests(unittest.TestCase):
 
     def test_an_answer_that_repeats_the_note_keeps_it(self):
         # 지침을 베낀 문장은 지우지만, 이 풀이는 그대로 옮겨 적어도 정상 답이다.
-        whose, others = self.note().strip().split(". ")
-        answer = f"제3조에 따르면 다음과 같습니다.\n\n- {whose}.\n- {others}"
-        chat = ai_chat.AiChat(SETTINGS, transport=FakeTransport([sse(delta(content=answer))]))
+        for message, note in ((self.ASKED, self.note()), ("7학기째인데 계절학기로 남은 학점 채우면 졸업돼?", self.left())):
+            first, second = note.strip().split(". ")
+            answer = f"제3조에 따르면 다음과 같습니다.\n\n- {first}.\n- {second}"
+            chat = ai_chat.AiChat(SETTINGS, transport=FakeTransport([sse(delta(content=answer))]))
 
-        async def collect():
-            return [event async for event in chat.events(self.found(self.LEAVE, self.COUNTED), self.ASKED, "fast", markdown=True)]
+            async def collect(chat=chat, message=message):
+                return [event async for event in chat.events(self.found(self.LEAVE, self.COUNTED), message, "fast", markdown=True)]
 
-        self.assertEqual(answer_text(run_without_sockets(collect())), answer)
+            with self.subTest(message=message):
+                self.assertEqual(answer_text(run_without_sockets(collect())), answer)
 
 
 if __name__ == "__main__":

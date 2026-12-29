@@ -8,7 +8,7 @@ from unicodedata import normalize
 from api.regulation_app import build_regulations_retrieval
 
 from app.services.chat_relevance import keep_topic, search_query
-from app.services.graduation_words import asks_to_finish, list_article_test
+from app.services.graduation_words import asks_to_finish, has_semesters_left, list_article_test
 
 
 WHOLE = (
@@ -161,6 +161,31 @@ RULES = """가상 별빛 학사운영 규정
 제23조(이수학점 등) 연계전공의 이수학점은 44학점 이상으로 한다. 이수학점은 졸업학점에 넣는다.
 제24조(복수전공의 이수) 달빛공학전공을 복수전공으로 이수하는 학생은 달빛공학전공 학점 55학점을 이수한다.
 제25조(전공과목의 이수) 전공과목은 학과가 정한 최소 학점 이상을 이수한다.
+"""
+
+# 계절수업으로 졸업하려는 질문에 함께 가야 하는 조(제2조)가 두 조각으로 나뉘는 지어낸 규정. 다섯 자리 가운데 넷은 계절수업의 조가 차지한다.
+SEASON_RULES = """가상 별빛 학사운영 규정
+
+제1장 별빛
+
+제1조(목적) 이 규정은 별빛 학생의 배움을 정한다.
+제2조(졸업사정) ① 졸업은 77학기 이상 등록을 필한 별빛 학생을 두고 보름달 위원회가 심사하며, 별지기가 밤하늘을 보고 정한다.
+② 보름달 위원회는 졸업사정 때 아래의 것을 하나씩 본다.
+""" + "".join(
+    f"{number}. {name} 별자리를 별빛 위원회가 정한 차례대로 모두 찾아 달력에 적고 별지기에게 보여 주었는지 여부\n"
+    for number, name in enumerate(("큰곰", "작은곰", "전갈", "거문고", "백조", "독수리", "사자", "처녀", "천칭", "물병", "염소", "궁수", "쌍둥이", "황소", "고래", "까마귀"), 1)
+) + """17. 별빛 마일리지의 졸업요건 충족 여부
+18. 졸업논문의 합격 여부
+19. 졸업소요학점의 충족 여부
+제3조(졸업증서) 졸업하는 별빛 학생에게 졸업증서를 준다.
+
+제2장 계절수업
+
+제4조(수강자격) 별빛 학생은 계절수업을 듣는다. 휴학생이 계절수업으로 졸업 요건을 채워도 복학하고 한 학기를 더 다녀야 졸업할 수 있다.
+제5조(학점) 계절수업에서 얻은 학점은 졸업소요학점에 포함한다.
+제6조(개설) 계절수업은 달이 밝은 때에 연다.
+제7조(수강료) 계절수업을 듣는 학생은 별빛 수강료를 낸다.
+제8조(휴강) 계절수업은 비가 오면 쉰다.
 """
 
 
@@ -485,10 +510,15 @@ class FinishingTests(unittest.TestCase):
             "계절학기로 채우면 졸업돼?", "겨울 계절 들으면 학위 나와?", "막학기인데 여름 계절로 마무리 돼요?", "마지막 학기 끝나고 계절 하나 들으면 되나요?",
             "초과학기 말고 계절로 돼?", "계절 들으면 한 학기 더 안 해도 돼?", "학기를 또 다녀야 하나요 계절로 채우면?", "계절로 채우고 더 안 다녀도 되죠?", "가을에 학교 안 와도 돼?",
             "계절 들으면 다음 학기 등록 안 해도 돼?", "등록은 이미 여덟 번 했고 계절만 들으면 돼?", "내년에 다시 등록해야 해?",
+            "계절 들으면 학교 다시 안 가도 되죠?", "여름에 채우고 학교 안 나가도 돼?", "계절로 채우고 학교 안 다닐래", "계절로 다 채우면 5학년 안 다녀도 돼?", "계절 듣고 다음 학기는 안 다니고 싶어",
+            "2학점 비면 계절로 채워도 돼?", "이번 여름에 계절 들으면 끝나는 거야?", "겨울에 하나 채우면 바로 끝이야?", "계절로 3학점 메꾸면 이제 끝?", "여름에 두 과목 따면 다 끝나?",
             "교양 두 과목이 비어서 여름 계절 들으려고요 이러면 끝?", "3학점 모자란데 계절로 때우면 돼?", "남은 학점 겨울 계절로 털어도 돼?", "9학기째인데 계절 들으면 되나",
-            "Will the summer session let me graduate?", "Do I need another semester after the winter session?", "I am short 3 credits, is the summer session enough?",
+            "겨울 계절만 들으면 학사모 쓰는 거야?", "Is the summer session enough for my degree?", "Does the winter session get me a diploma?", "Can I join commencement after the summer session?", "Can I skip my senior year with summer sessions?",
+            "It is my last semester, is the summer session enough?", "Will the summer session let me graduate?", "Do I need another semester after the winter session?", "I am short 3 credits, is the summer session enough?",
             "Two courses are still missing, will the winter session do?", "I am missing one course and feel lost, is the summer session enough?",
             "暑期学期修完可以毕业吗？", "修完季节学期还要再读一个学期吗？", "大四了，寒假学期补完就行吗？", "还差一门课，暑期学期可以吗？",
+            "暑期學期修完可以畢業嗎？", "上暑期学期能不延毕吗？", "暑期学期修完能拿学位吗？", "最后一个学期了，暑期学期补完就行吗？",
+            "समर क्लास से स्नातक हो जाऊँगा?", "समर क्लास से ग्रेजुएशन हो जाएगा?", "समर क्लास से उपाधि मिलेगी?", "मेरा आखिरी सेमेस्टर है, समर क्लास चलेगी?",
             "विंटर सेशन से डिग्री मिल जाएगी?", "समर क्लास के बाद एक और सेमेस्टर पढ़ना होगा?", "दो क्रेडिट बाकी हैं, समर क्लास चलेगी?",
         ):
             with self.subTest(question=question):
@@ -496,8 +526,15 @@ class FinishingTests(unittest.TestCase):
 
     def test_another_matter_of_the_season_is_not_finishing(self):
         for question in (
-            "계절학기 더 들을 수 있어?", "계절 학기 또 신청해도 돼?", "여름학기 더 들어도 돼?", "계절학기 신청 언제야?", "계절학기 몇 학점까지 돼?", "휴학 중에 계절학기 들을 수 있어?",
+            "계절학기 더 들을 수 있어?", "계절 학기 또 신청해도 돼?", "여름학기 더 들어도 돼?", "계절학기 신청 언제야?", "계절학기 몇 학점까지 돼?", "휴학 중에 계절학기 들을 수 있어?", "계절학기 언제 끝나?", "계절 수업은 몇 시에 끝나?",
+            # 휴학한 학생이 처지를 말한 것이다.
+            "학교 안 다니는데 계절학기 들을 수 있어?", "학교 안 다니고 있는데 계절 들어도 돼?", "이번 학기 안 다니고 계절만 들어도 돼?", "이번학기 안 다니고 계절만 들어도 돼?",
             # 처지를 덧붙였을 뿐 다른 일을 물었다.
+            *(f"3학점 모자란데 계절학기 {matter}?" for matter in (
+                "빼면 돌려받아", "수강료 있어", "수업료 있어", "한 과목에 얼마야", "최대로 들으면 돼", "최고로 들으면 돼", "언제부터야", "폐강되면 어떡해", "결석해도 돼", "등급은 어떻게 매겨",
+                "하루에 몇 시간 해", "성적 언제 나와", "신청 취소돼", "바꾸면 돼", "과목 바꿔도 돼", "변경돼",
+            )),
+            "I am short 3 credits, how much is the tuition?", "I am short 3 credits, can I cancel a summer class?", "还差一门课，暑期学期能退课吗？", "दो क्रेडिट बाकी हैं, रिफंड मिलेगा?", "दो क्रेडिट बाकी हैं, फ़ीस कितनी है?",
             "8학기째인데 계절학기 환불 돼?", "학점이 모자라서 그러는데 계절학기 몇 학점까지 돼?", "남은 과목이 있는데 계절학기 수강료 얼마야?", "한 과목 비는데 계절학기 출석 몇 번까지 빠져도 돼?",
             "When does the summer session start?", "I am short 3 credits, what is the refund?", "I am short 3 credits, what is the fee?", "暑期学期什么时候报名？", "还差一门课，暑期学期学费多少？", "समर क्लास कब शुरू होगी?", "दो क्रेडिट बाकी हैं, फीस कितनी है?",
         ):
@@ -510,6 +547,87 @@ class FinishingTests(unittest.TestCase):
                 with self.subTest(run=run, tail=tail):
                     started = perf_counter()
                     asks_to_finish(run * (20_000 // len(run)) + tail)
+                    self.assertLess(perf_counter() - started, 2)
+
+
+class SemestersLeftTests(unittest.TestCase):
+    """졸업에 필요한 학기를 아직 다 등록하지 않은 학생의 질문을 알아본다. 이 학생은 학점을 다 채워도 바로 졸업하지 못한다."""
+
+    def test_a_student_with_semesters_left_is_seen(self):
+        for question in (
+            "7학기째인데 계절로 채우면 졸업돼?", "5학기 마쳤어", "2학기째야", "4학년 1학기인데 졸업돼?", "지금 4-1이야", "3-2 다녀", "5학년 1학기야",
+            "3학년인데 졸업돼?", "3학년이고 다 채웠어", "2학년 2학기인데 돼?", "3학년인 학생", "2학년이에요", "3학년예요", "3학년입니다", "3학년임", "1학년생", "3학년 재학 중", "2학년 다니는 중",
+            "3학년까지 다니고 졸업돼?", "3학년만 마치고 바로 졸업돼?", "3학년 끝나고 졸업돼?", "3학년 끝내고 졸업돼?", "3학년만 하고 졸업돼?",
+            "3년 만에 졸업돼?", "3년 반 만에 졸업돼?", "7학기 만에 졸업돼?", "일찍 졸업할래", "빨리 졸업할래", "앞당겨 졸업할래", "졸업을 일찍 하고 싶어", "졸업 좀 앞당길래", "조기졸업돼?", "조기 졸업돼?",
+            "먼저 졸업돼?", "미리 졸업돼?", "졸업 먼저 할래", "졸업을 당겨 볼래", "졸업 시기를 앞당길래", "졸업 시기 좀 당길래",
+            "한 학기 일찍 끝낼래", "한 학기 빨리 끝낼래", "한 학기 먼저 끝낼래", "두 학기 덜 다닐래", "1학기 앞당길래", "한 학기를 당겨 끝낼래", "한 학기 줄일래",
+            "건축학전공 4학년이야", "건축과 8학기째야", "건축 전공 9학기야", "8학기 등록 안 해도 돼?", "8학기 안 다녀도 돼?", "10학기를 다 안 채워도 돼?", "팔학기 덜 채웠어", "막학기 안 하고 끝낼래",
+            "마지막 학기 못 다녔어", "마지막 학기 없이 돼?", "마지막 학기는 건너뛸래", "남은 학기 빼고 다 했어", "남은 학기 스킵할래", "4학년 안 다니고 돼?", "5학년 안 다녀도 돼?",
+            "한 학기 더 남았어", "두 학기가 남는데", "세 학기 남은 학생", "1학기 남았어", "학기가 아직 남았어", "학기가 남은 학생", "학기 더 남은 사람", "학기가 남은 상태",
+            "I am in my 7th semester", "a sixth-semester student", "my fifth semester", "I'm a third-year student", "I am in my second year", "I'm a freshman", "I'm a sophomore", "I'm a junior",
+            "Can I finish early?", "a year earlier than usual", "ahead of schedule", "graduate in three years", "graduate in 3.5 years",
+            "without an 8th semester", "skip my senior year", "skipping the final semester", "I have two semesters left", "semesters still remaining", "one semester to go",
+            "我现在第七个学期", "我是第6学期", "我大三", "大四上学期", "我是三年级", "想提前毕业", "能提早毕业吗", "想早点毕业", "不上大四可以吗", "没读第八个学期", "跳过最后一个学期",
+            "मैं सातवें सेमेस्टर में हूँ", "मैं 7वें सेमेस्टर में हूँ", "मैं तीसरे साल में हूँ", "मैं दूसरे वर्ष का छात्र हूँ", "जल्दी ग्रेजुएट", "समय से पहले डिग्री",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(has_semesters_left(question))
+
+    def test_a_student_who_took_them_all_or_says_something_else_is_not(self):
+        for question in (
+            "8학기 다 다녔는데 졸업돼?", "9학기째야", "10학기 다녔어", "막학기야", "마지막 학기 마쳤어", "4학년이야", "4학년 2학기야", "4-2야", "한 학기 더 다녀야 돼?", "한 학기 더 안 다녀도 돼?",
+            # 「1학기」, 「2학기」는 봄 학기와 가을 학기다. 전화번호와 학년도에 든 숫자도 아니다.
+            "올해 1학기에 복학했어", "2학기 끝나고 계절 들을래", "2099-1학기에 졸업해", "010-0003-1000으로 알려 줘", "14-1번 버스",
+            # 지금 몇 학년인지 말한 것이 아니다.
+            "1학년 교양이 비어", "2학년 마치고 군대 갔다가 복학했어", "3학년 때 휴학했어", "2학년 과목 재수강하면 졸업돼?", "1학년 이후로 안 들었어", "3학년 이수 과목", "2학년까지 다니고 휴학했어", "4학년 1학기 때 들었어",
+            # 돌아오거나 편입한 뒤에 다닌 학기만 말했다.
+            "복학하고 3학기 다녔어", "복학한 지 4학기 지났어", "복학하고 2학기째야", "편입해서 4학기 다녔어", "전역하고 3학기째야", "휴학을 3학기 했어", "3학기 휴학했어",
+            "건축공학전공 4학년이야", "건축학과 말고 다른 과 4학년이야", "건축학전공 아닌 4학년이야", "초과학기 안 다닐래", "8학기 안에 끝낼래", "마지막 학기 못 들은 과목", "마지막 학기 남은 3학점", "이번 학기 먼저 끝낼래", "이번 학기 덜 들은 학점",
+            "졸업까지 2학점 남았어", "졸업 시기는 언제야?", "계절학기로 채우면 졸업돼?",
+            "my last semester", "I finished eight semesters", "my 8th semester", "I missed a first-year course", "a junior course", "without an extra semester", "do I need another semester",
+            "我最后一个学期", "我大四", "第八个学期", "大三的课没过", "大二的时候休学", "再读一个学期吗", "मेरा आखिरी सेमेस्टर है", "मैं आठवें सेमेस्टर में हूँ", "पहले साल का कोर्स", "एक और सेमेस्टर",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(has_semesters_left(question))
+
+    def test_the_paragraph_that_counts_the_semesters_goes_along(self):
+        # 졸업사정의 조는 길어서 두 조각이 된다. 「여부」를 함께 말하면 심사할 것을 늘어놓은 둘째 조각이 먼저 나오는데, 학기 수는 첫 조각에만 있다.
+        # 졸업요건을 말한 질문에는 이 조를 보내지 않지만, 등록할 학기가 남은 학생이 계절학기를 물었을 때는 보낸다.
+        retrieval = build_regulations_retrieval([{
+            "source": SEASON_RULES, "document_title": "가상 별빛 학사운영 규정", "effective_date": date(2099, 4, 5),
+            "source_url": "https://example.invalid/regulations/starlight",
+        }]).chat_retrieval
+        for question, words in (
+            ("77학기 중에 7학기째인데 계절학기로 학점 채우면 졸업돼?", ""), ("계절로 별빛 학점 다 채우면 한 학기 먼저 졸업할 수 있어?", ""), ("2학년인데 계절학기로 졸업요건 다 채우면 졸업돼?", ""),
+            ("I'm in my 7th semester. Can I graduate after the summer session?", "여름학기 졸업 가능 여부"), ("我大三，暑期学期把学分修满就能毕业吗？", "졸업 요건"),
+            ("मैं छठे सेमेस्टर में हूँ। समर सेशन के बाद क्या मैं ग्रेजुएट हो सकता हूँ?", "졸업 가능 여부"),
+        ):
+            with self.subTest(question=question):
+                asked = keep_topic(question, words) if words else question
+                found = [citation["snippet"] for citation in retrieval.build_result(asked, None, relaxed=True)["citations"]]
+                self.assertIn("77학기 이상 등록을 필한", " ".join(found))
+        for question in ("8학기 다 다녔는데 계절학기로 학점 채우면 졸업돼?", "7학기째인데 계절학기 몇 학점까지 들어?", "7학기째인데 졸업하려면 뭐가 필요해?"):
+            with self.subTest(question=question):
+                self.assertNotIn("졸업사정", search_query(question))
+
+    def test_the_foreign_search_words_get_it_back_only_when_they_lost_it(self):
+        for question, words, kept in (
+            ("I'm in my 7th semester. Can I graduate after the summer session?", "졸업 요건", "졸업사정 계절학기 졸업 요건"),
+            ("I'm in my 7th semester. Can I graduate after the summer session?", "여름학기 졸업", "졸업사정 여름학기 졸업"),
+            ("I'm in my 7th semester. Can I graduate after the summer session?", "계절학기 조기 졸업", "계절학기 조기 졸업"),
+            ("I finished 8 semesters. Can I graduate after the summer session?", "졸업 요건", "계절학기 졸업 요건"),
+            ("I'm in my 7th semester. How many credits can I take in the summer session?", "학점", "계절학기 학점"),
+            ("I'm in my 7th semester. Can I graduate?", "졸업 요건", "졸업 요건"),
+        ):
+            with self.subTest(question=question, words=words):
+                self.assertEqual(keep_topic(question, words), kept)
+
+    def test_a_long_run_of_small_words_is_read_at_once(self):
+        for run in ("3  학년  ", "4  학년  1  학기  ", "7  학기  ", "건축 ", "복학 ", "졸업  시기  를  ", "한  학기  를  ", "마지막  학기  를  다  등록  을  ", "semester ", "my  third  ", "大三", "第三个", "तीसरे  साल  का  "):
+            for tail in ("", "끝"):
+                with self.subTest(run=run, tail=tail):
+                    started = perf_counter()
+                    has_semesters_left(run * (20_000 // len(run)) + tail)
                     self.assertLess(perf_counter() - started, 2)
 
 

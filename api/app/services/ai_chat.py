@@ -36,7 +36,7 @@ from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_topic
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
-from app.services.graduation_words import asks_the_longest_stay, asks_to_finish, credits_asked
+from app.services.graduation_words import asks_the_longest_stay, asks_to_finish, credits_asked, has_semesters_left
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
@@ -712,6 +712,8 @@ def _mark_enrolled(citation: Mapping, snippet: str) -> str:
 # 계절수업으로 남은 학점을 채워 졸업하려는 질문에 붙이는 풀이. 휴학 중에 들은 학생은 복학하고 한 학기를 더 다녀야 졸업한다고 적은 항이 늘 함께 가는데,
 # 그 글이 질문과 가장 닮았다. 그래서 모델은 재학생에게도 그것만 옮기거나 한 학기를 더 다니라고 답했다(2026-12-29 실제 모델).
 # 조 번호는 함께 가는 조문에서 읽는다. 규정이 바뀌어 그 항이 없어지면 풀이도 나가지 않는다.
+# 학점을 다 채워도 등록한 학기가 모자라면 졸업하지 못한다. 재학생은 졸업할 수 있다고만 적었더니 「3학년인데 130학점 채우면」, 「7학기째인데」라고 물은
+# 학생에게도 바로 졸업한다고 답했다. 그래서 등록할 학기가 남았다고 말한 학생에게는 다른 글을 보낸다.
 _ON_LEAVE_RULE = re.compile(r"휴학생이 계절수업[^\n]*한 학기[^\n]*졸업할 수 있다")
 _SEASON_CREDITS_RULE = re.compile(r"계절수업[^\n]*졸업소요학점에 포함한다")
 _PARAGRAPH_MARK = re.compile("[①-⑳]")
@@ -730,11 +732,17 @@ def _place(citations: Sequence[Mapping], rule: re.Pattern) -> str:
 
 
 def _season_note(result: Mapping, message: str) -> str:
-    """계절수업으로 졸업할 수 있는지 물었고 휴학생의 규칙이 함께 가면, 그 규칙이 누구의 것인지 적은 한 줄을 돌려준다."""
+    """계절수업으로 졸업할 수 있는지 물었고 휴학생의 규칙이 함께 가면, 그 규칙이 누구의 것인지 적은 글을 돌려준다."""
 
+    asked = f"{result.get('search_words') or ''} {message}"
     on_leave = _place(result["citations"], _ON_LEAVE_RULE)
-    if not on_leave or not asks_to_finish(f"{result.get('search_words') or ''} {message}"):
+    if not on_leave or not asks_to_finish(asked):
         return ""
+    if has_semesters_left(asked):
+        return (
+            "등록한 학기 수가 모자라는 학생은 계절수업으로 졸업에 필요한 학점을 다 채워도 졸업할 수 없다. "
+            f"복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({on_leave}).\n\n"
+        )
     counted = _place(result["citations"], _SEASON_CREDITS_RULE)
     return (
         f"계절수업으로 졸업요건을 채우고도 한 학기를 더 이수해야 하는 학생은 휴학 중에 들은 학생뿐이다({on_leave}). "

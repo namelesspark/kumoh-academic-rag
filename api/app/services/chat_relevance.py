@@ -11,7 +11,15 @@ from collections.abc import Callable, Sequence
 from typing import Protocol, TypeVar
 from unicodedata import normalize
 
-from app.services.graduation_words import graduation_terms, list_article_test, lost_topics
+from app.services.graduation_words import (
+    REVIEWED,
+    SEMESTERS,
+    asks_to_finish,
+    graduation_terms,
+    has_semesters_left,
+    list_article_test,
+    lost_topics,
+)
 
 
 class JudgedChunk(Protocol):
@@ -318,6 +326,8 @@ def _search_words(line: str) -> tuple[str, ...]:
     if _SEASON.search(text):
         # 「여름계절」, 「하계학기에」처럼 어떻게 적었든 규정의 말로도 찾는다.
         words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)))
+        if REVIEWED[0] in text or (asks_to_finish(text) and has_semesters_left(text)):
+            words += SEMESTERS
     return tuple(dict.fromkeys(words if finishes else (*words, *graduation_terms(text, core))))
 
 
@@ -350,9 +360,17 @@ def keep_season(question: str, words: str) -> str:
 
 
 def keep_topic(question: str, words: str) -> str:
-    """외국어 질문의 한국어 검색어에서 빠진 주제를 앞에 되살린다. 계절학기, 비교과 마일리지, 지도교수 상담, 유학생의 이수다."""
+    """외국어 질문의 한국어 검색어에서 빠진 주제를 앞에 되살린다. 계절학기, 비교과 마일리지, 지도교수 상담, 유학생의 이수, 졸업에 필요한 학기다."""
 
-    return " ".join((*lost_topics(_plain(question), words), keep_season(question, words)))
+    text = _plain(question)
+    lost = lost_topics(text, words)
+    if (
+        _FOREIGN_SEASON.search(text) and has_semesters_left(text) and not has_semesters_left(words)
+        and asks_to_finish(f"{words} {text}")
+    ):
+        # 모델은 「第七个学期」를 빼고 「졸업 요건」으로만 옮기기도 한다. 그러면 몇 학기를 등록해야 하는지 적은 조를 찾지 못한다.
+        lost += REVIEWED
+    return " ".join((*lost, keep_season(question, words)))
 
 
 def search_query(query: str) -> str:
