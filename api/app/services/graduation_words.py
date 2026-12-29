@@ -352,6 +352,12 @@ def asks_to_finish(text: str) -> bool:
     )
 
 
+def asks_another_season_matter(text: str) -> bool:
+    """계절수업의 돈, 때, 과목처럼 졸업이 아닌 일을 물었는지 본다. 등록도 말했으면(「여름에 채우면 9학기 등록은 언제 해요?」) 남은 학기를 물은 것으로 본다."""
+
+    return _ANOTHER_SEASON_MATTER.search(text) is not None and REGISTERING.search(text) is None
+
+
 def stays_short(text: str) -> bool:
     """계절수업을 듣고도 졸업할 학점이 모자란다고 말했는지 본다."""
 
