@@ -123,7 +123,7 @@ class ComparingTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertIn("성적의", retake_terms(question, "재수강"))
                 self.assertEqual(compare([WHO, HIGHEST], question, "재수강").note, "D+는 「B0 등급 이하」에 든다.")
-        self.assertEqual(compare([WHO, HIGHEST], "D+인데 꼭 재수강해야 돼? 예전 성적은 없어져?").note, f"D+는 「B0 등급 이하」에 든다. {letter_grades._NOT_A_MUST}")
+        self.assertEqual(compare([WHO, HIGHEST], "D+인데 꼭 재수강해야 돼? 예전 성적은 없어져?").note, f"D+는 「B0 등급 이하」에 든다. {letter_grades._NOT_A_MUST} {letter_grades._SAY_IF_IT_MUST}")
 
     def test_the_grade_in_the_condition_and_the_higher_ones_are_to_be_named_in_the_answer(self):
         # 답이 「B0 등급 이하인 과목만 재수강할 수 있습니다」로 끝나면 B0가 되는지, B+가 안 되는지 헷갈린다. 「B+도 되는지 답에 씁니다」라고 적으니 될 것으로
@@ -137,7 +137,7 @@ class ComparingTests(unittest.TestCase):
             ("C+ 받은 과목 재수강 돼?", "C+는 「B0 등급 이하」에 든다."),
             # 받을 성적이나 예전 성적을 물었어도, 재수강할 수 없는 등급이면 그것부터 알려야 한다. 조건에 적힌 등급은 되니 적지 않는다.
             *((question, above + " A0가 되는지 안 되는지 답에 씁니다.") for question in ("A0 재수강하면 A+ 받을 수 있어?", "A0 재수강하면 예전 성적은 없어져?", "A0 재수강 돼? 되면 A+ 받을 수 있어?")), ("B0인데 재수강 돼? 예전 성적은 없어져?", "B0는 「B0 등급 이하」에 든다."),
-            ("B0 받았는데 꼭 재수강해야 돼?", f"B0는 「B0 등급 이하」에 든다. {letter_grades._NOT_A_MUST}"),
+            ("B0 받았는데 꼭 재수강해야 돼?", f"B0는 「B0 등급 이하」에 든다. {letter_grades._NOT_A_MUST} {letter_grades._SAY_IF_IT_MUST}"),
         ):
             with self.subTest(question=question):
                 self.assertEqual(compare([WHO, HIGHEST], question).note, note)
@@ -145,7 +145,7 @@ class ComparingTests(unittest.TestCase):
         self.assertEqual(compare([WHO], "B0, may I enroll a second time?", "재수강 가능 여부").note, named)
 
     def test_question_whether_one_must_retake_gets_one_more_sentence(self):
-        extra = " 재수강은 할 수 있는 것이지 해야 하는 것이 아니다."
+        extra = " 재수강은 할 수 있는 것이지 해야 하는 것이 아니다. 꼭 재수강해야 하는지 답에 씁니다."
         for question in (
             "D+인데 재수강 안 해도 돼?", "D+인데 재수강을 안하면?", "D+인데 재수강 안 했으면?", "D+ 재수강하지 않으면", "D+면 재수강해야 돼?", "D+면 재수강 꼭 해야 돼?", "D+면 재수강을 반드시 해야 돼?", "D+면 재수강 무조건 해야 돼?", "D+면 재이수 필수야?", "D+ 재수강 의무인가요", "D+ 재수강이 강제야?", "D+는 재수강이 선택이야?",
             "D+면 꼭 재수강?", "D+면 반드시 재이수?", "D+면 무조건 다시 듣는 거야?", "D+면 의무적으로 재수강?", "D+면 강제로 다시 듣는 거야?", "D+인데 다시 안 들어도 돼?", "D+인데 다시 듣지 않아도 돼?", "D+면 다시 들어야 돼?", "D+면 다시 꼭 들어야 돼?",
@@ -201,7 +201,7 @@ class ComparingTests(unittest.TestCase):
     def test_passed_required_course_need_not_be_retaken(self):
         """필수 과목이어도 통과한 성적이면 해야 하는 것이 아니다. 이미 이수했다는 말까지 적으면 재수강 대상이 아니라고 답하므로 적지 않는다."""
 
-        optional = "재수강은 할 수 있는 것이지 해야 하는 것이 아니다."
+        optional = "재수강은 할 수 있는 것이지 해야 하는 것이 아니다. 꼭 재수강해야 하는지 답에 씁니다."
         for question, note in (
             ("전공필수 D+인데 재수강 안 하면 졸업 못 해?", f"D+는 「B0 등급 이하」에 든다. {optional}"),
             ("교필 C0랑 D+ 꼭 재수강해야 돼?", f"C0는 「B0 등급 이하」에 든다. D+는 「B0 등급 이하」에 든다. {optional}"),

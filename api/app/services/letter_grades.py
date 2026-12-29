@@ -33,7 +33,7 @@ _NOT_A_MUST = "재수강은 할 수 있는 것이지 해야 하는 것이 아니
 # 필수 과목에서 받은 F는 다르다. 필수 과목은 이수해야 한다고 정한 조를 함께 보내도, 모델은 F가 이수하지 못한 것인 줄 몰라 「의무가 아닙니다」라고 답했다.
 # 「반드시」를 빼도 그런 답이 남았다.
 _A_MUST = "F를 받은 필수 과목은 아직 이수하지 못한 과목이라 반드시 재수강해서 이수해야 한다."
-# 이 말이 없으면 필수 과목은 이수해야 한다고만 옮기고, 재수강해야 하는지는 답하지 않을 때가 있었다.
+# 이 말이 없으면 조문의 조건이나 필수 과목은 이수해야 한다는 말만 옮기고, 재수강해야 하는지는 답하지 않을 때가 있었다.
 _SAY_IF_IT_MUST = "꼭 재수강해야 하는지 답에 씁니다."
 
 
@@ -93,7 +93,7 @@ def compare(snippets: Sequence[str], question: str, search_words: str = "") -> C
     if reading.must and allowed and all(allowed.values()):
         if "F" not in allowed:
             # 필수 과목이면 「D+는 통과한 성적이라 이미 이수한 것이다」도 적어 보았는데, 「D+는 재수강 대상이 아니므로 졸업할 수 있습니다」라고 답했다.
-            sentences.append(_NOT_A_MUST)
+            sentences.append(f"{_NOT_A_MUST} {_SAY_IF_IT_MUST}")
         elif reading.required:
             sentences.append(f"{_A_MUST} {_SAY_IF_IT_MUST}")
         else:

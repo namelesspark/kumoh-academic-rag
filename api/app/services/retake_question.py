@@ -529,11 +529,11 @@ _A_GRADE_WORD = re.compile(r"[a-df][+0]?(?:학점|등급|성적)?")  # 등급은
 # 외국어 질문에 이런 말이 있으면 글자가 과목의 성적이 아니거나(「F on the final」), 재수강 조건만으로 답이 되지 않는 사정이다. 장학금이나 등록금을
 # 물은 질문은 검색어에서 걸리므로 적지 않는다. 신청 학점은 검색어의 「학점」이 성적을 뜻하기도 해서 적는다.
 _FOREIGN_OUTSIDE = re.compile(
-    r"\b(?:exams?|tests?|quiz\w*|midterms?|finals?|placement|visas?|levels?|section|average|homework|assignments?|projects?|essays?|credits?|plagiari\w+|cheat\w+"
+    r"\b(?:exams?|tests?|quiz\w*|mid[-\s]?terms?|finals?|placement|visas?|levels?|section|average|homework|assignments?|projects?|essays?|credits?|plagiari\w+|cheat\w+"
     r"|audit\w*|drop\w*|withdr\w+|transfer\w*|dismiss\w*|expel\w*|graduated|after\s(?:i\s)?graduat\w+|alumn\w+|readmi\w+|switch\w*|chang\w+|quit\w*|giv\w+\sup(?!\s(?:another|my|a)\s(?:semester|year|summer|winter|vacation|job))|cancel\w*|abolish\w*|discontinu\w*|curriculum|no\slonger|any\s?more|(?:not|isn'?t|stopped)\soffer\w*"
     r"|(?:grad(?:uate)?|master'?s|ph\.?d\.?|doctoral)\s(?:student|course|class|school|program)\w*|(?:other|another|previous|former|old|home)\s(?:school|college|universit\w+))\b|\ba\s(?:zero|plus|minus)\b|\bgpa\s(?:is|was|of)\s(?:an?\s)?[b-d](?![a-z])"
     r"|平均(?!绩点)|绩点是\s?[a-d]|签证|等级是|水平|考试|测[验试]|补考|期[中末]|作业|学分|转专业|放弃|退学|开除|复学|研究生|硕士|博士|毕业了|取消(?!吗)|停开|停课|不开了|废[除止]|撤销|没有了|改成|变成|现在是|在(?:其他|别的|原来的?|以前的?|之前的?)(?:学校|大学)"
-    r"|लेवल|टेस्ट|परीक्षा|मिडटर्म|फाइनल|औसत\s(?:ग्रेड|[a-d])|वीज\u093c?ा|असाइनमेंट|क्रेडिट|विभाग|(?<!औसत\s)निकाल|बंद|स्नातकोत्तर|(?:मास्टर|पीएच\S*)\sमें|(?:दूसर|पिछल)\S*\s(?:विश्वविद्यालय|यूनिवर्सिटी|कॉलेज)"
+    r"|लेवल|टेस्ट|परीक्षा|मिड[-\s]?टर्म|फाइनल|औसत\s(?:ग्रेड|[a-d])|वीज\u093c?ा|असाइनमेंट|क्रेडिट|विभाग|(?<!औसत\s)निकाल|बंद|स्नातकोत्तर|(?:मास्टर|पीएच\S*)\sमें|(?:दूसर|पिछल)\S*\s(?:विश्वविद्यालय|यूनिवर्सिटी|कॉलेज)"
 )
 # F를 꼭 재수강해야 하는지 물은 외국어 질문에 이런 말이 있으면, 그 과목이 아직 필수인지 알 수 없다. 통과한 성적이면 필수 과목이든 아니든 의무가 아니다.
 _FOREIGN_CONDITION = re.compile(r"\b(?:but|however|although|though|since|now|major\sin|double|minor|not\s(?:a|in)|done|finished|isn'?t|passed)\b|但|可是|不过|双|辅修|(?<!是)不是|लेकिन|मगर|अब\s|माइनर|डबल")
