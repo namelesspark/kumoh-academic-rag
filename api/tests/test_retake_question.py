@@ -8,6 +8,7 @@ import re
 import time
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 from api.regulation_app import build_regulations_retrieval
 
@@ -379,13 +380,19 @@ class SureQuestionTests(unittest.TestCase):
                 self.assertEqual(level(question, "필수과목 재수강 의무"), expected)
 
     def test_a_very_long_question_is_read_at_once(self):
-        # 질문의 길이에는 제한이 없다. 등급이나 글자마다 앞뒤의 글을 끝까지 다시 읽으면 그런 질문 하나가 서버를 멈춘다. 그래서 3,000자가 넘으면
-        # 읽지 않고, 그보다 짧은 글은 무엇을 되풀이해 적었든 금방 읽는다.
+        # 등급이나 글자마다 앞뒤의 글을 끝까지 다시 읽으면 글이 길수록 훨씬 오래 걸린다. 그래서 3,000자가 넘으면 읽지 않고, 그보다 짧은 글은 무엇을
+        # 되풀이해 적었든 금방 읽는다.
         self.assertEqual(level("D+ 재수강 돼? " + "별" * 2990), "확실")
         self.assertEqual(level("D+ 재수강 돼? " + "별" * 2991), "모름")
+        # 「㈜」는 고르게 바꾸면 「(주)」 세 글자가 된다. 길어진 글의 길이도 보고, 처음부터 긴 글은 바꾸기 전에 그만둔다.
+        self.assertEqual(level("D+ 재수강 돼? " + "㈜" * 996), "확실")
+        self.assertEqual(level("D+ 재수강 돼? " + "㈜" * 997), "모름")
+        with patch("app.services.retake_question.normalize", side_effect=AssertionError("긴 글을 바꾸었다")):
+            self.assertIsNone(read("D+ 재수강 돼? " + "별" * 2991))
         long = (
             "재수강하면 A+ " * 5000, "retake D+ " * 5000, "다시 들으면 D+ " * 5000, "重修D+" * 10000, "재수강 D+ " + "A랑" * 10000, "재수강 " + "씨쁠 " * 10000, "D+ 재수강 " + "가" * 50000, "D+ 재수강 " + "받을수있는과목" * 8000, "D+ 재수강 " + "이제 필수 " * 8000,
             "재수강 D+ " + "별빛천문학 과목 " * 5000, "D+ 재수강 " + "\n" * 50000, "D+ 재수강 " + "까 " * 20000, "D+ दोबारा " + "न " * 20000,
+            "재수강 d+ " + "पीएच" * 10000, "재수강 d+ " + "दूसर" * 10000, "재수강 d+ " + "पिछल" * 10000,
         )
         started = time.perf_counter()
         for text in (*long, *(text[:3000] for text in long)):

@@ -482,8 +482,8 @@ def read(question: str, search_words: str = "") -> Reading | None:
     외국어 질문은 모델이 만든 한국어 검색어(`search_words`)로도 본다. 검색어가 없는 외국어 질문은 읽지 않는다.
     """
 
-    text = plain(question)
-    if len(text) > _LONGEST_QUESTION or not (grades := written_grades(text)):
+    # 글자를 고르게 바꾸면(`plain`) 글이 길어지기도 한다. 「㈜」는 「(주)」가 된다. 그래서 바꾸기 전과 뒤의 길이를 모두 본다.
+    if len(question) > _LONGEST_QUESTION or len(text := plain(question)) > _LONGEST_QUESTION or not (grades := written_grades(text)):
         return None
     return _read_korean(text, grades) if re.search("[가-힣]", text) else _read_foreign(text, grades, plain(search_words))
 
