@@ -90,7 +90,7 @@ AI가 꺼진 상태에서 외국어 질문이 오면 한국어로 질문할 것�
 {
   "session_id": "uuid",
   "answer": "졸업에 필요한 130학점을 모두 채웠습니다.\n\n· 전공: 모두 채웠습니다(75/75학점).\n· 교양·MSC: 모두 채웠습니다(36/36학점).\n\n학점 말고도 남은 요건: 취업진로 1회, 비교과 마일리지 20점.",
-  "citations": [{ "article_path": "제64조(졸업학점) …", "document": "…학칙", "effective_date": "2026-11-01", "snippet": "…", "source_url": "https://…" }],
+  "citations": [{ "article_path": "제64조(졸업학점) …", "document": "…학칙", "effective_date": "2026-12-28", "snippet": "…", "source_url": "https://…" }],
   "answered": true,
   "personalized": true,
   "latency_ms": { "retrieval": 0, "generation": 0, "total": 0 },
@@ -101,7 +101,7 @@ AI가 꺼진 상태에서 외국어 질문이 오면 한국어로 질문할 것�
     "shortages": [],
     "unchecked": [],
     "actions": [{ "key": "biskit", "label": "BISKIT에서 비교과 찾기", "url": "https://biskit.kumoh.ac.kr/" }],
-    "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제53조, 제64조", "source_url": "https://…", "checked_on": "2026-12-28" }]
+    "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제53조, 제64조", "source_url": "https://…", "checked_on": "2027-01-01" }]
   }
 }
 ```
@@ -504,7 +504,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
     "terms": [{ "id": "2026-1", "label": "2026학년도 1학기", "gpa": "1.50" }, { "id": "2026-2", "label": "2026학년도 2학기", "gpa": "1.50" }],
     "threshold": "1.75", "dismissal_total": 4, "credit_cap": 15,
     "steps": ["성적 확정일부터 수강신청 전날까지 학생상담센터(학생회관 202호)나 AX교수학습센터에서 한 번 이상 상담받아야 합니다."],
-    "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제41조, 제57조", "source_url": "https://…", "checked_on": "2026-12-28" }]
+    "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제41조, 제57조", "source_url": "https://…", "checked_on": "2027-01-01" }]
   },
   "terms": [
     {
@@ -513,7 +513,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
     }
   ],
   "actions": [{ "key": "counseling_center", "label": "학생상담센터 열기", "url": "https://consult.kumoh.ac.kr/" }],
-  "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제53조, 제56조, 제64조", "source_url": "https://…", "checked_on": "2026-12-28" }]
+  "basis": [{ "applied_rule": "학사 공통 기준", "source_title": "국립금오공과대학교 학칙 제53조, 제56조, 제64조", "source_url": "https://…", "checked_on": "2027-01-01" }]
 }
 ```
 

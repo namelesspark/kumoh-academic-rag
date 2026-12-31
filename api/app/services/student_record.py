@@ -58,7 +58,7 @@ from app.services.record_phrases import LABELS, listed, say, sentences
 
 Term = tuple[int, int]  # (연도, 학기)
 
-# 학칙(2026-11-01 개정본)과 학사운영 규정(2026-12-24 개정본)에서 조 번호와 숫자만 옮겼다. 2026-12-28에 읽었다.
+# 학칙(2026-12-28 개정본)과 학사운영 규정(2026-12-24 개정본)에서 조 번호와 숫자만 옮겼다. 2027-01-01에 다시 견줬다.
 REQUIRED_GPA = Decimal("2.00")   # 학칙 제64조. 전 학년 평점평균
 GPA_SCALE = "4.50"               # 학칙 제56조
 WARNING_GPA = Decimal("1.75")    # 학칙 제57조 ①. 한 학기 평점평균이 이 값 미만이면 학사경고
@@ -69,7 +69,7 @@ TERM_CREDITS = 18                # 학칙 제53조 ①. 정규학기에 들을 �
 MILEAGE_SINCE_2025 = 1000        # 학사운영 규정 제195조 ① 7호. 2025학년도 입학자부터(2024학년도 이전은 잔여 학기마다 125점)
 STUDY_TERMS = 8                  # 학사과정 4년
 
-REGULATIONS_CHECKED_ON = date(2026, 12, 28)
+REGULATIONS_CHECKED_ON = date(2027, 1, 1)
 ACADEMIC_REGULATIONS_URL = "https://www.kumoh.ac.kr/ko/sub01_04.do?mode=view&articleNo=512974"
 AFFAIRS_REGULATIONS_URL = "https://www.kumoh.ac.kr/ko/sub01_04.do?mode=view&articleNo=469801"
 
