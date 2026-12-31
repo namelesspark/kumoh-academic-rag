@@ -35,6 +35,7 @@ from app.schemas.chat import Citation
 from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import (
     SHORT_NAME, asks_from_when, asks_how_chosen, counts_absences, drops_a_course, everyday_words, graduates_late, keep_topic, names_siblings,
+    transfer_asked,
 )
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
@@ -1072,6 +1073,18 @@ _ANOTHER_CHILD_NOTE = (
 )
 _LATE_TITLE = "후기졸업"
 _LATE_NOTE = "「후기졸업」은 1학기가 끝나는 8월에 하는 졸업이다. 다음 해 2월에 하는 졸업이 아니다."
+# 전과를 언제, 몇 학년부터 할 수 있는지. 조문은 학교가 학기마다 언제 공고하는지와 지정된 기간에 신청하라는 것만 적고 학년은 적지 않았다. 모델은 「전과는 몇 학년부터
+# 할 수 있어?」에 공고하는 때를 신청하는 때라고 답했고(스무 번에 열다섯 번), 규정에 학년이 없다고는 한 번도 말하지 않았다. 「전과하려면 몇 학기 다녀야 돼?」에는 이수 기간의
+# 제한이 없다고 단정했다(여덟 번 모두, 2027-01-01 실제 모델).
+# 공고하는 때는 조문에서 읽는다. 규정이 바뀌어 전과의 조에 학년이나 학기 수가 적히면 학년의 풀이는 붙지 않는다.
+# 첫 문장은 모델이 답에 그대로 옮겨 적기도 한다. 그래서 답의 말투로 적고, 베낀 지침으로 보아 지우지 않는다.
+_TRANSFER_NOTICE = re.compile(r"총장은\s(매\s?학기\s.{1,12}\s전)에\s.{0,60}전과.{0,60}공고")
+_YEAR_IN_RULE = re.compile(r"\d\s?학년|\d\s?개?\s?학기")
+_NO_TRANSFER_YEAR = "전과를 몇 학년에 할 수 있는지, 몇 학기를 마쳐야 하는지는 규정에 적혀 있지 않습니다."
+_TRANSFER_YEAR_NOTE = _NO_TRANSFER_YEAR + " 그렇다고 알려 주고, 학교가 {when}에 내는 전과 공고에서 확인하라고 답한다."
+# 모델이 그 말을 보류 문구(`REFUSAL_PREFIX`)로 적으면 답 전체가 가려졌다. 이 질문에는 규정에 없다는 것이 곧 답이라, 그때는 서버가 이 글로 답한다.
+_TRANSFER_YEAR_ANSWER = _NO_TRANSFER_YEAR + " {article}에 따르면 학교가 {when}에 전과를 공고하므로, 그 공고에서 확인해야 합니다."
+_TRANSFER_WHEN_NOTE = "「{when}」은 학교가 전과를 공고하는 때이지 학생이 신청하는 때가 아니다. 신청은 지정된 기간에 하고, 그 기간은 학교의 전과 공고에서 확인하라고 답한다."
 _WORK_CREDIT = "현장실습"
 _WORK_CREDIT_NOTE = f"회사에서 일하고 학점을 받는 과목을 규정은 「{_WORK_CREDIT}」이라고 적는다. 「해외인턴십」은 외국 회사에서 일할 때만이다."
 # 어느 학년이 되는 데 필요한 학점. 조문은 학년을 마치는 학점만 적어서, 「3학년 올라가려면 몇 학점 필요해?」에 3학년을 마치는 학점으로 답했다(2026-12-30 실제 모델, 열두 번에 여섯 번 넘게).
@@ -1148,6 +1161,19 @@ def _credits_before_year(citations: Sequence[Mapping], year: int) -> str:
     return f"졸업학점이 {', '.join(parts)}이다. " if parts else ""
 
 
+def _transfer_notice(citations: Sequence[Mapping], said: str) -> tuple[str, dict[str, str]]:
+    """전과를 언제(「때」), 몇 학년에(「학년」) 할 수 있는지 물었고 공고하는 때를 적은 조문이 함께 가면, 물은 것과 그 때와 조를 돌려준다."""
+
+    asked = {transfer_asked(line) for line in said.splitlines()}
+    about = [citation for citation in citations if "전과" in citation["snippet"]]
+    found = next(((citation, notice) for citation in about if (notice := _TRANSFER_NOTICE.search(citation["snippet"]))), None)
+    # 규정이 바뀌어 전과의 조에 학년이나 학기 수가 적히면 「적혀 있지 않다」는 틀린 말이 된다.
+    if found is None or asked <= {""} or "학년" in asked and any(_YEAR_IN_RULE.search(citation["snippet"]) for citation in about):
+        return "", {}
+    article = re.search(r"제\d+조(?:의\d+)?", found[0]["article_path"])
+    return "학년" if "학년" in asked else "때", {"when": found[1][1], "article": article[0]}
+
+
 def _misread_notes(citations: Sequence[Mapping], said: str) -> list[str]:
     """질문과 조문을 함께 보고, 잘못 읽는다고 확인한 일의 풀이만 모은다."""
 
@@ -1166,6 +1192,9 @@ def _misread_notes(citations: Sequence[Mapping], said: str) -> list[str]:
         notes.append(
             f"{year}학년이 되는 데 필요한 학점은 제{year - 1}학년의 수료학점이다. {_credits_before_year(citations, year)}제{year}학년의 수료학점은 {year}학년을 마칠 때의 학점이다."
         )
+    asked, notice = _transfer_notice(citations, said)
+    if asked:
+        notes.append((_TRANSFER_YEAR_NOTE if asked == "학년" else _TRANSFER_WHEN_NOTE).format(**notice))
     if _WORK_CREDIT in titles and any(_WORK_CREDIT in everyday_words(line) for line in said.splitlines()):
         notes.append(_WORK_CREDIT_NOTE)
     return notes
@@ -2156,6 +2185,9 @@ class AiChat:
             source = echo_source(build_messages(result, message, lang=lang, markdown=markdown))
             # 조문에서 셈한 햇수는 그대로 옮겨 적어도 정상 답이다.
             source = source.replace(_squeezed(_stay_note(result, message)), "")
+            # 전과의 학년이 규정에 없다는 문장도 그렇다. 지웠더니 「공고에서 확인해야 한다」만 남았다(2027-01-01 실제 모델). 외국어 답에 섞인 한국어 문장은 지운다.
+            if not foreign:
+                source = source.replace(_squeezed(_NO_TRANSFER_YEAR), "")
             if guided:
                 final = without_echo(answer, source)
                 if refused:
@@ -2179,6 +2211,11 @@ class AiChat:
                 held = held or (foreign and not evidence)
                 # 적혀 있지 않다는 말뿐인 답은 보류한다. 그 조문은 답의 근거가 아니다. 「제한 있어?」에는 그 말이 곧 답이라 그대로 둔다.
                 held = held or (open_case and not asks_for_a_limit(message) and says_nothing(final, lang))
+            # 전과의 학년을 물었으면 규정에 없다는 것이 곧 답이다. 모델이 그 말을 보류 문구로 적었거나, 그 말만 남고 확인할 곳이 없으면 서버가 답한다.
+            if (held or refused or final.strip() == _NO_TRANSFER_YEAR) and not foreign:
+                asked, notice = _transfer_notice(result["citations"], with_spaces(message))
+                if asked == "학년":
+                    final, held = _TRANSFER_YEAR_ANSWER.format(**notice), False
             if held:
                 yield "answer", {"text": refusal_text(lang), "replace": True}
                 done["answered"] = False

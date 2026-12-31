@@ -218,6 +218,112 @@ class MisreadNoteTests(unittest.TestCase):
             "여름 계절학기로 채우면 언제 졸업하나요?",
         )
 
+    TRANSFER = "총장은 매 학기 가상 달빛 전에 전과(아래에서는 “전과”라고 적는다.)를 어떻게 하는지 정하여 공고한다."
+    # 전과를 말했지만 이미 전과한 뒤의 일이거나 다른 일을 물은 질문. 학년의 풀이도 때의 풀이도 붙지 않는다.
+    ABOUT_ANOTHER = (
+        "전과 조건 알려줘", "3학년인데 전과하면 1학년부터 다시 다닐 수 있어?", "3학년인데 전과하면 1학년부터 다닐 수 있어?", "전과해서 몇 학년으로 들어가?", "전과하려는데 몇 학년 과정을 들어?", "전과하려는데 몇 학기 더 다녀?", "전과하면 몇 학년으로 들어가?", "전과하면 몇 학기 더 다녀야 해?", "전과했는데 몇 학년이야?", "전과한 4학년인데 뭐가 돼?",
+        "전과하고 한 학기 다니면 돌아갈 수 있어?", "전과되면 1학년도 돼?", "전과 뒤에는 1학년도 돼?", "전과 후에는 언제 돼?", "2학년인데 과를 옮기면 뭐가 가능해?", "과를 바꾸고 나서 2학년도 돼?", "2학년 때 과를 옮겼는데 돼?", "전과 신청해서 과를 옮겼는데 2학년도 돼?",
+        "2학년 때 과를 옮긴 사람도 돼?", "2학년 때 과를 바꿨는데 돼?", "2학년 때 과를 바꾼 사람도 돼?",
+        *(f"2학년인데 전과 {asked} 돼?" for asked in (
+            "필수", "전필", "과목", "수업", "강의", "졸업", "재학연한", "재학 기간", "등록금", "학비", "장학금", "휴학", "복학", "계절", "수강", "교환학생", "인턴", "실습",
+            "학점", "성적", "평점", "면접", "심사", "경쟁률", "합격", "떨어지면", "낙방하면", "서류", "어디서", "어떻게", "어떡하면", "방법", "누구한테", "얼마나", "몇 명", "정원", "인원", "다시", "또", "취소", "포기", "결과", "발표", "공고", "공지", "모집",
+        )),
+        "전과는 2학년 때가 쉬울 수 있어?", "전과는 2학년 때가 쉬워지는 게 돼?", "전과는 2학년 때가 쉬운 거 돼?", "2학년인데 전과하는 게 나을 수 있어?", "2학년인데 전과가 나은 거 돼?", "2학년인데 전과가 나아 돼?", "2학년인데 전과가 유리해 돼?", "2학년인데 전과가 불리해 돼?",
+        "전과목 몇 학년부터 들어?", "전과정 몇 학년부터야?", "전과자도 몇 학년부터 돼?", "전과 같이 몇 학년부터 돼?", "전과 달리 몇 학년부터 돼?", "전과 달라진 게 몇 학년부터 돼?", "전과 다르게 몇 학년부터 돼?", "전과 똑같이 몇 학년부터 돼?", "전과 비슷하게 몇 학년부터 돼?", "이전과 몇 학년부터 돼?",
+        "석사인데 전과 몇 학년부터 돼?", "복수전공이랑 전과 중에 2학년도 되는 거 있어?", "전과하고 싶어요. 복수전공은 몇 학년부터 돼요?", "전과 말고 휴학은 몇 학기까지 돼?",
+        "2학년 전과 이야기야.", "전과 21학년도 돼?", "나 지금 몇 학년인데 전과 그거 뭐야?", "나 지금 몇 학년이고 전과 그거 뭐야?", "전과하는 사람은 몇 학기 동안 배워?", "전과는 몇 학기 안에 끝나?", "전과까지 몇 학기 남았어?", "전과하려는데 몇 학기 걸려?",
+    )
+
+    def test_the_year_for_a_transfer_is_not_in_the_rules(self):
+        # 모델은 「학년 제한 없이 할 수 있습니다」라고 단정하거나, 학교가 공고하는 때를 신청하는 때로 답했다.
+        note = ai_chat._TRANSFER_YEAR_NOTE.format(when="매 학기 가상 달빛 전")
+        self.check(
+            note, self.sent(self.TRANSFER, "제7조(가상 전과시기)"),
+            ("전과는 몇 학년부터 할 수 있어?", "전과는 어느 학년부터 가능해?", "전과는 어떤 학년부터 돼?", "전과하려면 몇 학기 다녀야 돼?", "전과에 학년 제한 있어?", "전과는 학년 상관없어?", "전과는 학년 무관이야?",
+             "전과 2학년부터 돼?", "신입생도 전과돼?", "새내기도 전과돼?", "저학년도 전과돼?", "고학년도 전과돼?", "한 학기만 다니고 전과돼?", "두 학기를 다닌 뒤에 전과돼?", "3학기 다녔는데 전과돼?",
+             "세 학기 마치고 전과돼?", "네 학기 마친 다음에 전과돼?", "2개 학기를 마쳤는데 전과돼?", "한 학기 마쳐야 전과돼?", "1학기만 끝났는데 전과돼?", "첫 학기 마치고 전과돼?", "한 학기 후에 전과돼?", "한 학기 뒤에 전과돼?", "한 학기 지나면 전과돼?", "한 학기 지난 뒤에 전과돼?", "한 학기가 지났는데 전과돼?", "1년이 지났는데 전과돼?", "두 학기 이수하고 전과돼?",
+             "일 년 다니고 전과돼?", "1년만 다닌 학생도 전과돼?", "한 년을 다녔는데 전과돼?", "2년 마치고 전과돼?", "1년을 마친 후 전과돼?", "1년 마쳤는데 전과돼?", "1년 마쳐야 전과돼?", "1년 끝나고 전과돼?",
+             "1학년도 전과 가능해?", "내 학년에도 전과 가능해?", "제 학년에도 전과돼요?", "지금 학년에도 전과돼?", "최종 학년도 전과돼?", "막학기인데 전과돼?", "마지막 학년인데 전과돼?", "마지막 학기에도 전과돼?", "마지막 해에도 전과돼?", "졸업반도 전과돼?", "졸업 학년도 전과돼?", "졸업 예정자도 전과돼?", "졸업 전에 전과돼?", "4학년은 전과 제한 있어?", "4학년인데 전과할 수 있어?", "4학년인데 전과할 수 없어?", "2학년인데 전과되나요?", "2학년인데 전과될까?", "2학년인데 전과할까?", "2학년인데 전과 신청해도 괜찮아?", "2학년은 전과 못 해?", "2학년은 전과 못 하나요?",
+             "전과하고 싶은데 3학년이면 늦었나요?", "4학년도 전과 신청 받아줘?", "3학년인데 전과하면 안 돼?", "3학년인데 전과하면 안 되나요?", "3학년인데 전과하면 안 될까?", "3학년인데 과를 옮기면 안 돼?", "3학년인데 과를 옮기면 안 되나요?", "3학년인데 과를 옮기면 안 될까?", "3학년인데 과를 바꾸면 안 돼?",
+             "2학년입니다. 전과 가능한가요?", "전과하고 싶어요. 몇 학년부터 돼요?", "과를 옮기고 싶은데 몇 학년부터 돼?", "과를 바꾸고 싶은데 몇 학년부터 돼?", "전과는몇학년부터돼?", "전과한다면 몇 학년부터 돼?",
+             "1학년 또는 2학년도 전과돼?", "전과는 몇 학년까지 가능해? 학점 많이 따면 못 해?",
+             "4학년이라서 전과 못 하나요? 학점만 따면 되나요?", "성적이 낮아요. 4학년도 과를 옮길 수 있어요?", "성적이 낮은데, 4학년도 전과돼?", "성적이 낮아요! 4학년도 과를 옮길 수 있어요?", "경쟁률이 높다는데 전과는 몇 학년부터 돼?"),
+            (*self.ABOUT_ANOTHER, "전과 언제 신청해?"),
+            "전과를 몇 학년부터 할 수 있나요?",
+        )
+        # 규정이 바뀌어 학년이나 학기 수가 적히면 「적혀 있지 않다」는 틀린 말이 된다.
+        for rule in ("가상 달빛은 전과할 때 2학년부터 한다.", "전과는 2개 학기를 다닌 뒤에 한다.", "전과는 2 학기를 다닌 뒤에 한다."):
+            with self.subTest(rule=rule):
+                result = self.sent(self.TRANSFER)
+                result["citations"].append({**result["citations"][0], "snippet": rule})
+                self.assertNotIn("규정에 적혀 있지 않습니다", user_text(result, "전과는 몇 학년부터 할 수 있어?"))
+        # 전과를 적지 않은 조문의 학년은 세지 않는다.
+        result = self.sent(self.TRANSFER)
+        result["citations"].append({**result["citations"][0], "snippet": "가상 별빛은 1학년 말에 정한다."})
+        self.assertIn(note, user_text(result, "전과는 몇 학년부터 할 수 있어?"))
+
+    def test_an_answer_that_repeats_the_missing_year_keeps_it(self):
+        # 지침을 베낀 문장은 지우지만, 규정에 학년이 없다는 문장은 그대로 옮겨 적어도 맞는 답이다. 외국어 답에 섞인 한국어 문장은 지운다.
+        result = {**self.sent(self.TRANSFER), "search_words": "전과시기", "translated": "전과는 몇 학년부터 할 수 있나요?\n전과시기"}
+        year, how = ai_chat._TRANSFER_YEAR_NOTE.format(when="매 학기 가상 달빛 전").split(". ")
+        for lang, question, written, shown in (
+            ("ko", "전과는 몇 학년부터 할 수 있어?", f"{year}. 가상 공고를 봅니다. {how}", f"{year}. 가상 공고를 봅니다."),
+            ("en", "fictional: ?", f"According to Article 7 (제7조), see the notice. {year}.", "According to Article 7 (제7조), see the notice."),
+        ):
+            with self.subTest(lang=lang):
+                self.assertIn(f"{year}. {how}", user_text(result, question, lang=lang))
+                chat = ai_chat.AiChat(SETTINGS, transport=FakeTransport([sse(delta(content=written))]))
+
+                async def collect():
+                    return [event async for event in chat.events(result, question, "fast", lang=lang)]
+
+                self.assertEqual(answer_text(run_without_sockets(collect())), shown)
+
+    def test_a_refusal_about_the_missing_year_becomes_the_answer(self):
+        # 모델이 「…근거를 찾지 못했어요」라고 끝맺으면 답 전체가 가려졌다. 이 질문에는 규정에 없다는 것이 곧 답이다.
+        told = "전과를 몇 학년에 할 수 있는지, 몇 학기를 마쳐야 하는지는 규정에 적혀 있지 않습니다. 제7조의2에 따르면 학교가 매 학기 가상 달빛 전에 전과를 공고하므로, 그 공고에서 확인해야 합니다."
+        refusal, year = "규정 문서에서 근거를 찾지 못했어요.", "전과는 몇 학년부터 할 수 있어?"
+        for lang, question, written, shown in (
+            ("ko", year, refusal, told),
+            ("ko", year, f"제7조에 따르면 가상 별빛은 {refusal} 가상 공고를 봅니다.", told),
+            ("ko", year, f"제7조에 따르면 가상 달빛 전에 공고합니다. 가상 별빛은 {refusal}", told),
+            ("ko", "4학년인데 전과할 수 있어?", "4학년이 되는지는 조문에 적혀 있지 않습니다.", told),  # 적혀 있지 않다는 말뿐인 답도 가려졌다.
+            ("ko", year, ai_chat._TRANSFER_YEAR_NOTE.format(when="매 학기 가상 달빛 전"), told),  # 지침을 통째로 베끼면 첫 문장만 남는다.
+            ("ko", year, "제7조에 따르면 가상 공고를 봅니다.", "제7조에 따르면 가상 공고를 봅니다."),
+            ("ko", "전과 언제 신청해?", refusal, ai_chat.refusal_text()),
+            ("ko", "전과 조건 알려줘", refusal, ai_chat.refusal_text()),
+            ("en", year, ai_chat.FOREIGN_REFUSALS["en"], ai_chat.refusal_text("en")),  # 영어 화면에서 한국어로 물어도 한국어 글을 넣지 않는다.
+        ):
+            with self.subTest(lang=lang, question=question, written=written):
+                result = self.sent(self.TRANSFER + " 부득이한 사유가 있으면 총장이 따로 정한다.", "제3장 가상 > 제7조의2(가상 전과시기)")
+                if lang == "en":
+                    result.update(search_words="전과시기", translated="전과는 몇 학년부터 할 수 있나요?\n전과시기")
+                chat = ai_chat.AiChat(SETTINGS, transport=FakeTransport([sse(delta(content=written))]))
+
+                async def collect():
+                    return [event async for event in chat.events(result, question, "fast", lang=lang)]
+
+                events = run_without_sockets(collect())
+                self.assertEqual(answer_text(events), shown)
+                self.assertEqual(events[-1][1].get("answered", True), shown != ai_chat.refusal_text(lang))
+
+    def test_the_time_of_the_notice_is_not_the_time_to_apply(self):
+        self.check(
+            ai_chat._TRANSFER_WHEN_NOTE.format(when="매 학기 가상 달빛 전"), self.sent(self.TRANSFER, "제7조(가상 전과시기)"),
+            ("전과 언제 신청해?", "전과 서류 언제까지 내?", "성적이 낮은데 전과하면 불리해? 전과는 언제 해?", "성적이 낮은데, 전과 언제 신청해?", *(f"전과하면 졸업이 늦어져? {word} 언제야?" for word in ("신청은", "지원은", "접수는", "기간은", "시기는", "날짜는", "그럼 신청은", "그러면 신청은", "근데 신청은", "그런데 신청은", "혹시 신청은")),
+             "전과하면 졸업이 늦어져? 언제 신청해?", "아무 때나 전과돼?", "전과 시기가 있어?", "전과 신청 기간 알려줘", "전과 기간이 어떻게 되나요?", "전과 기간은 어떻게 돼?", "전과 신청 기간 어떻게 돼?", "전과 시기가 어떻게 돼?", "전과 시기는 어떻게 돼?", "전과 신청 날짜 알려줘", "전과 신청 며칠까지야?", "전과는 몇 월에 해?", "과 바꾸는 거 언제 신청해?"),
+            (*self.ABOUT_ANOTHER, "전과는 몇 학년부터 할 수 있어?", "2학년인데 언제 전과할 수 있어?", "언제 신청해?", "전과하면 졸업이 늦어져? 달빛 신청은 언제야?", "전과하면 졸업이 늦어져? 신청은 어디서 언제 해?"),
+            "전과는 언제 신청할 수 있나요?",
+        )
+        # 학년이 적힌 조문이 함께 가도, 때를 물은 답은 그대로다.
+        result = self.sent(self.TRANSFER)
+        result["citations"].append({**result["citations"][0], "snippet": "가상 달빛은 전과할 때 2학년부터 한다."})
+        self.assertIn("학교가 전과를 공고하는 때이지", user_text(result, "전과 언제 신청해?"))
+        # 공고하는 때를 적은 조문이 없으면 그 때를 지어내지 않는다.
+        for rule in ("전과는 매 학기 가상 달빛 전에 한다.", "총장은 매 학기 가상 달빛 전에 별빛을 공고한다.", "총장은 전과의 시행을 공고한다."):
+            with self.subTest(rule=rule):
+                self.assertNotIn("학교가 전과를 공고하는 때이지", user_text(self.sent(rule), "전과 언제 신청해?"))
+
     def test_credits_for_work_have_a_name_in_the_rules(self):
         self.check(
             ai_chat._WORK_CREDIT_NOTE, self.sent(path="제7조(가상 현장실습)"),
@@ -259,7 +365,7 @@ class MisreadNoteTests(unittest.TestCase):
 
     def test_only_the_students_own_wedding_is_written_as_a_reason(self):
         self.check(
-            ai_chat._FAMILY_WEDDING_NOTE, self.sent("본인이 결혼하는 경우 달빛 출석으로 한다. 그 밖에 총장이 부득이하다고 인정하는 경우에도 같다."),
+            ai_chat._FAMILY_WEDDING_NOTE, self.sent("본인이 결혼하는 경우 달빛 출석으로 한다. 총장이 부득이하다고 본 일도 같다."),
             ("누나 결혼식 때문에 빠지는데 공결 돼?", "형 결혼식인데 공결 되나요?", "사촌 형 결혼식이라 수업 빠져야 하는데 어떻게 해?", "친한 친구가 이번 주 토요일에 결혼해서 빠지면 공결이야?",
              "여동생이 이번 토요일에 달빛마을에서 식을 올리는데 공결 돼?", "오빠 장가가는 날 빠지면 공결이야?", "언니 시집가는 날 빠지면 공결이야?", "동기 결혼식 때문에 빠져도 돼?", "조카 결혼식 때문에 빠져도 돼?", "동창 결혼식 때문에 빠져도 돼?", "룸메 결혼식 때문에 빠져도 돼?", "제가 누나 결혼식에 가야 하는데 공결 돼?",
              *(f"누나 결혼식 때문에 {asked}?" for asked in ("결석이면", "출석은", "하루 빠지면", "빠질 건데", "빠졌는데", "빠진 날은", "빠져도 돼", "수업은", "강의는", "시험은", "못 가는데", "못 갔는데", "못 간 날은", "못 갈 것 같아", "못 나가면", "안 가면", "하루 쉬면", "하루 쉴까", "휴가 돼", "며칠 돼", "어떡해", "어떻게 해"))),
@@ -316,7 +422,7 @@ class MisreadNoteTests(unittest.TestCase):
 
 
 class MoreLeaveNoteTests(unittest.TestCase):
-    result = {**RESULT, "citations": [{**RESULT["citations"][0], "snippet": "가상 별빛 쉼은 휴학기간이 만료된 이후에도 달빛 모임이 정하면 늘린다."}]}
+    result = {**RESULT, "citations": [{**RESULT["citations"][0], "snippet": "가상 별빛 쉼은 휴학기간이 만료된 이후로도 달빛 모임이 정하면 늘린다."}]}
     note = ai_chat._MORE_LEAVE_NOTE + "\n\n"
 
     def test_a_plain_question_about_more_leave_gets_both_ways(self):
@@ -528,7 +634,7 @@ class LeaveCountNoteTests(unittest.TestCase):
 
 
 class GeneralLeaveNameTests(unittest.TestCase):
-    article = "가상 쉼은 제28조제1항제1호에 따라 휴학기간이 만료된 이후에도 달빛 모임이 정하면 늘린다."
+    article = "가상 쉼은 제28조제1항제1호에 따라 휴학기간이 만료된 이후로도 달빛 모임이 정하면 늘린다."
     named = article.replace("제1호에", "제1호(일반휴학)에")
 
     def result(self, snippet=article, **extra):
@@ -549,7 +655,7 @@ class GeneralLeaveNameTests(unittest.TestCase):
 
     def test_other_questions_and_articles_stay_as_they_are(self):
         self.assertIn(self.article, user_text(self.result(), "휴학 더 하고 싶은데 어떻게 해?"))
-        for snippet in ("가상 쉼은 제28조제1항제1호에 따른다.", "가상 쉼은 제28조제1항제2호에 따라 휴학기간이 만료된 이후에도 늘린다."):
+        for snippet in ("가상 쉼은 제28조제1항제1호에 따른다.", "가상 쉼은 제28조제1항제2호에 따라 휴학기간이 만료된 이후로도 늘린다."):
             with self.subTest(snippet=snippet):
                 self.assertIn(snippet, user_text(self.result(snippet), "육아휴학 다 썼는데 더 돼?"))
 

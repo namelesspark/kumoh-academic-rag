@@ -725,6 +725,16 @@ class SynonymTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertNotIn("지원자격", search_query(question).split())
 
+    def test_when_a_transfer_is_possible_is_searched_by_the_title_the_rules_use(self):
+        # 「1학년도 전과 가능해?」에는 「시기」라는 말이 없어서, 공고하는 때를 적은 조가 다섯 조문에 들지 않았다.
+        for question in ("1학년도 전과 가능해?", "전과는 몇 학년부터 할 수 있어?", "한 학기만 다니고 과 옮길 수 있어?", "과 바꾸는 거 언제 신청해?", "전과몇학년때부터할수있어"):
+            with self.subTest(question=question):
+                self.assertIn("전과시기", search_query(question).split())
+        # 아주 긴 글은 앞의 500자만 본다. 채팅은 글의 길이를 막지 않는다.
+        for question in ("전과하려면 학점 몇 점 필요해?", "2학년인데 전과하면 필수 과목 다시 들어?", "휴학은 언제 신청해?", "대학원생인데 언제 전과할 수 있어?", "가상 달빛 " * 100 + "전과 언제 신청해?"):
+            with self.subTest(question=question):
+                self.assertNotIn("전과시기", search_query(question).split())
+
     def test_how_second_major_students_are_chosen_is_searched_by_the_title_the_rules_use(self):
         for question in (
             "복수전공 컷 있어?", "복전 커트라인 알려줘", "복수전공 합격 기준", "복수전공 선발 기준", "복수전공 경쟁률 높아?", "부전공은 몇 명 뽑아?", "복전 붙으려면 뭐가 필요해?", "복전 붙을 수 있을까?", "복수전공 떨어지면 어떡해?",

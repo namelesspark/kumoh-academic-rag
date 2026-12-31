@@ -249,7 +249,7 @@ class OpenCaseTests(unittest.TestCase):
         )
         closed = (
             "열람은 세 번을 넘을 수 없다.", "제3조에 따라 별지기가 내준다.", "열람증은 보름날에만 쓴다. 기타 악기는 별지기가 맡는다.", "별빛 논문심사에 합격하여야 한다.",
-            "별빛 사정은 다음 각 호의 사항을 심사하여야 한다.", "",
+            "별빛 사정은 아래 달빛 사항을 심사한다.", "",
         )
         for want, snippets in ((True, broad), (False, closed)):
             for snippet in snippets:

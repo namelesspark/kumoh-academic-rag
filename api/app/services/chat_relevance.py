@@ -428,6 +428,25 @@ _WHO_MAY_APPLY = re.compile(
     r"(?<!\d)[1-4]\s?학년\s?(?:도|때도|에도)|누가\s?(?:할|들을|신청|지원|가능|돼|되)"
     rf"|[1-4]\s?학년인데\s?{_SECOND_MAJOR_WORDS}\s?(?:신청\s?)?(?:해도|할\s?수|가능|돼|되)"
 )
+# 전과를 언제, 몇 학년부터 할 수 있는지 물은 말. 규정에는 학년이 없어서 그렇다고 알려 주어야 한다(`transfer_asked`). 「전과자」, 「전과 같이」는 아니다.
+_TRANSFER = re.compile(r"(?<![가-힣])전과(?![정자]|\s?(?:같|달[라리]|다르|똑|비슷))")
+_WHICH_YEAR = re.compile(r"(?:몇|어느|어떤)\s?학년(?!\s?(?:으로|과정|인데|이고))|몇\s?학기(?!\s?(?:더|동안|안에|남|걸))|학년\s?(?:제한|상관|무관)")
+_IN_THAT_YEAR = re.compile(
+    r"(?<!\d)[1-5]\s?학년|(?:내|제|지금|최종)\s?학년|신입생|새내기|저학년|고학년|막학기|마지막\s?(?:학[년기]|해)|졸업\s?(?:반|학년|예정|전)"
+    r"|(?:(?:[첫한두세네]|[1-8]\s?개?)\s?학기|[일한1-4]\s?년)(?:만|[을를]|이|가)?\s?(?:다[니닌녔]|마[치친쳤쳐]|끝|이수|후|뒤|지[나난났])"
+)
+_MAY_IT = re.compile(r"가능|제한|수\s?[있없]|[돼되될]|할까|해도|못\s?[하해]|늦|받아")
+_TRANSFER_WHEN = re.compile(r"언제|아무\s?때|시기|기간|날짜|며칠|몇\s?월")
+# 이미 전과한 뒤의 일이거나 다른 일을 물은 말. 「3학년인데 전과하면 1학년 필수부터 들어야 해?」, 「전과하고 한 학기 뒤에 돌아갈 수 있어?」
+_AFTER_TRANSFER = re.compile(
+    r"전과\s?(?:하면(?!\s?안\s?[돼되될])|했|한(?!다)|하고(?!\s?싶)|되면|뒤|후)|(?:옮기|바꾸)(?:면(?!\s?안\s?[돼되될])|고(?!\s?싶))|옮[겼긴]|바[꿨꾼]"
+    r"|필수|전필|과목|수업|강의|졸업(?!\s?(?:반|학년|예정|전))|재학\s?(?:연한|기간)|등록금|학비|장학|휴학|복학|계절|수강|교환|인턴|실습"
+)
+_TRANSFER_ELSE = re.compile(
+    r"학점|성적|평점|면접|심사|경쟁|쉬[울운워]|합격|떨어|낙방|어디|(?<!기간[이은]\s)(?<!기간\s)(?<!시기[가는]\s)어떻게|어떡|방법|누구|얼마|몇\s?명|정원|인원|다시|또(?!는)|나을|나[아은]|유리|불리|취소|포기|결과|발표|공고|공지|모집"
+)
+# 앞 문장에 이어 때만 물은 문장. 「전과하면 졸업이 늦어지나요? 신청은 언제 해요?」
+_THEN_WHEN = re.compile(r"^\s?(?:(?:그럼|그러면|근데|그런데|혹시)\s)?(?:신청|지원|접수|기간|시기|날짜|언제)")
 # 연계전공과 융합전공에도 지원자격의 조가 따로 있다.
 _ANOTHER_MAJOR = re.compile(rf"{_SECOND_MAJOR_WORDS}|(?:연계|융합)\s?전공|융전")
 # 지원한 학생을 무엇으로 뽑는지 물은 말. 규정은 「신청 및 선발 절차」라는 조에 정원을 넘으면 성적으로 고른다고 적는다. 「지원 학점 컷 있어?」처럼
@@ -586,6 +605,8 @@ def _search_words(line: str) -> tuple[str, ...]:
         words += ("동일",)
     if asks_from_when(line) or _asks_who_may_apply(line):
         words += ("지원자격",)
+    if transfer_asked(line):
+        words += ("전과시기",)
     if asks_how_chosen(text):
         words += ("선발절차", "지원자격")
     if _TRANSFER_LIMIT.search(text):
@@ -605,6 +626,28 @@ def asks_from_when(line: str) -> bool:
 
 def _asks_who_may_apply(line: str) -> bool:
     return _WHO_MAY_APPLY.search(_plain(line)) is not None and _names_another_major(line)
+
+
+def transfer_asked(line: str) -> str:
+    """전과를 몇 학년부터, 몇 학기를 마치고 할 수 있는지 물었으면 「학년」을, 신청하는 때를 물었으면 「때」를 돌려준다. 다른 일을 물었으면 빈 글을 돌려준다."""
+
+    text = _plain(line)[:500]
+    if not _names_transfer(text) or _GRADUATE.search(text):
+        return ""
+    # 문장과 쉼표마다 본다. 「성적이 낮은데 전과하면 불리할까요? 신청은 언제 해요?」는 때를 물은 것이다. 다른 일을 말한 자리가 없으면 글을 통째로도 본다.
+    parts = re.split("[.?!,]", text)
+    about_it = [part for part in parts if _AFTER_TRANSFER.search(part) is None and _ANOTHER_MAJOR.search(part) is None]
+    clear = [part for part in about_it if _TRANSFER_ELSE.search(part) is None]
+    asking = [text] if len(clear) == len(parts) else [part for part in clear if _names_transfer(part)]
+    if any(map(_WHICH_YEAR.search, about_it)) or any(_IN_THAT_YEAR.search(part) and _MAY_IT.search(part) and "서류" not in part for part in asking):
+        return "학년"
+    return "때" if any(map(_TRANSFER_WHEN.search, (*asking, *filter(_THEN_WHEN.search, clear)))) else ""
+
+
+def _names_transfer(text: str) -> bool:
+    """전과를 말했는지 본다. 「과를 옮기고 싶은데」처럼 풀어 쓴 말도 본다."""
+
+    return _TRANSFER.search(text) is not None or "전과" in everyday_words(text)
 
 
 def _names_another_major(line: str) -> bool:

@@ -166,7 +166,7 @@ class SearchWordPromptTests(unittest.TestCase):
 
     def test_the_question_line_tells_that_a_student_wants_more_leave(self):
         # 검색어는 「휴학 기간」으로 줄어도, 옮긴 질문에 「더」가 있으면 더 쉬는 두 경우의 풀이가 간다.
-        result = {**RESULT, "citations": [{**RESULT["citations"][0], "snippet": "가상 쉼은 휴학기간이 만료된 이후에도 달빛 모임이 정하면 늘린다."}]}
+        result = {**RESULT, "citations": [{**RESULT["citations"][0], "snippet": "가상 쉼은 휴학기간이 만료된 이후로도 달빛 모임이 정하면 늘린다."}]}
         for asked, expected in (("한 해 쉬었는데 더 쉴 수 있나요?", True), ("얼마나 쉴 수 있나요?", False)):
             with self.subTest(asked=asked):
                 transport = CallsTransport(sse(delta(content=f"→ {asked}\n→ 휴학 기간")), sse(delta(content="A fictional answer.")))
