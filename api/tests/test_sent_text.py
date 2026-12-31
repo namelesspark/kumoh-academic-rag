@@ -256,6 +256,13 @@ class SeasonNoteTests(unittest.TestCase):
     def found(*articles, **extra):
         return {**RESULT, **extra, "citations": [{**RESULT["citations"][0], "article_path": path, "snippet": snippet} for path, snippet in articles]}
 
+    def with_season(self, *articles, **extra):
+        """계절수업의 절에 있는 조가 함께 갈 때"""
+
+        result = self.found(*articles, **extra)
+        result["citations"][0]["section"] = "제9장 가상 운영 제2절 계절수업"  # 하나만 있으면 된다.
+        return result
+
     @staticmethod
     def note(leave="제3조 제2항", counted="(제7조의2 제3항)", registering=False):
         return (
@@ -512,6 +519,65 @@ class SeasonNoteTests(unittest.TestCase):
             with self.subTest(message=message, words=words):
                 self.assertNotIn("한 번의 계절수업에서", user_text(self.found(*articles, search_words=words), message, lang="en" if words else "ko"))
 
+    def test_a_student_who_fills_up_by_retaking_a_passed_course_is_told_that_credits_do_not_grow(self):
+        # 재수강하면 앞서 딴 학점이 취소된다. 재학생은 채우면 졸업할 수 있다고만 적어 보내면, 재수강으로도 학점이 채워진다고 답한다.
+        cancelled = ("제7조의2(가상 별점) ④", "④ 가상 재수강하였을 경우 그 이전에 취득한 학점 및 별점은 달이 질 때 취소한다.")
+        self.assertIn("늘지 않는다", ai_chat._RETAKEN_CREDITS_NOTE)
+
+        def note(place="제7조의2 제4항", leave=" 복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다(제3조 제2항)."):
+            return f"{ai_chat._RETAKEN_CREDITS_NOTE}({place}). 모자란 학점은 아직 학점을 따지 못한 과목으로 채운다.{leave}\n\n"
+
+        for lang, message, words in (
+            ("ko", "127학점인데 여름 계절에 C 받은 3학점짜리 재수강하면 졸업돼?", ""), ("ko", "3학점 모자란데 이미 들은 과목 계절로 다시 들으면 졸업돼?", ""),
+            ("en", "fictional: I'm 3 credits short. Can I retake a class I got a C in this summer and graduate?", "가상 계절수업"), ("zh", "虚构：还差3学分，暑期重修一门拿过C的课能毕业吗？", "가상 계절수업"),
+            ("hi", "काल्पनिक: 3 क्रेडिट कम हैं, समर में C वाला कोर्स दोबारा करके ग्रेजुएट हो जाऊँगा?", "가상 계절수업"),
+        ):
+            for markdown in (False, True):
+                with self.subTest(message=message, markdown=markdown):
+                    sent = user_text(self.found(self.LEAVE, self.COUNTED, cancelled, search_words=words), message, lang=lang, markdown=markdown)
+                    self.assertTrue(sent.endswith(f"\n\n{note()}{ai_chat.answer_format(lang, markdown=markdown)}"))
+        most = ("제5조(가상 한도)", "제5조(가상 한도) 가상 계절수업에서 취득하는 별점은 9학점까지로 한다.")
+        moved = ("제88조의4(가상 별점)", "가상 재수강하였을 경우 그 이전에 취득한 학점은 취소하지 아니할 수 없다.")
+        retaking = "3학점 모자란데 C 받은 과목 계절에 재수강하면 졸업돼?"
+        for articles, message, wanted in (
+            ((self.LEAVE, moved), retaking, note("제88조의4")),
+            # 그 규칙이 함께 가지 않으면 아무 글도 보내지 않는다. 맨 위의 글은 이 학생에게 틀린 말이다.
+            ((self.LEAVE, self.COUNTED), retaking, "답 형식"),
+            ((self.LEAVE, self.COUNTED, ("제9조(가상 별점)", "가상 재수강하였을 경우 그 이전에 취득한 학점도 함께 센다.")), retaking, "답 형식"),
+            # F를 받은 과목은 재수강하면 학점이 는다.
+            ((self.LEAVE, self.COUNTED, cancelled), "3학점 모자란데 F 받은 과목 계절에 재수강하면 졸업돼?", self.note()),
+            # 등록할 학기가 남았거나 한 번에 딸 수 있는 것보다 많이 모자란다고 말했으면 그 말이 먼저다.
+            ((self.LEAVE, self.COUNTED, cancelled), "7학기째이고 3학점 모자란데 C 받은 과목 계절에 재수강하면 졸업돼?", self.left()),
+            ((self.LEAVE, most, cancelled), "12학점 모자란데 C 받은 과목 계절에 재수강하면 졸업돼?", "한 번의 계절수업에서"),
+        ):
+            with self.subTest(articles=articles, message=message):
+                self.assertIn(f"</질문>\n\n{wanted}", user_text(self.found(*articles), message))
+        self.assertIn(f"</질문>\n\n{note(leave='')}", user_text(self.with_season(self.COUNTED, cancelled), retaking))
+        # 외국어 질문의 검색어는 우리가 만든 말이라 학생이 재수강한다고 한 것이 아니다.
+        self.assertIn(f"</질문>\n\n{self.note()}", user_text(self.found(self.LEAVE, self.COUNTED, cancelled, search_words=f"계절수업 {retaking}"), "fictional: can I graduate?", lang="en"))
+
+    def test_a_student_with_more_credits_than_needed_is_not_told_that_they_lack_some(self):
+        # 「졸업은 130학점인데 지금 142학점」을 12학점이 모자란다고 읽고 졸업할 수 없다는 글을 보냈다.
+        most = ("제5조(가상 한도)", "제5조(가상 한도) 가상 계절수업에서 취득하는 별점은 9학점까지로 한다.")
+        for lang, message, words in (
+            ("ko", "졸업은 130학점인데 지금 142학점이고 필수 하나만 남았어요. 여름 계절로 들으면 졸업돼요?", ""), ("ko", "이미 142학점인데 130학점이면 되잖아요. 계절로 필수 하나 들으면 졸업이죠?", ""),
+            ("en", "fictional: I need 130 credits and I'm at 142. Can I take the last required class in summer and graduate?", "가상 계절수업"), ("zh", "虚构：毕业要130学分，我现在有142学分，暑期修完必修课能毕业吗？", "가상 계절수업"),
+            ("hi", "काल्पनिक: 130 क्रेडिट चाहिए और मेरे पास 142 हैं, समर में एक कोर्स करके ग्रेजुएट हो जाऊँगा?", "가상 계절수업"),
+        ):
+            with self.subTest(message=message):
+                self.assertIn(f"\n\n{self.note()}", user_text(self.found(self.LEAVE, self.COUNTED, most, search_words=words), message, lang=lang))
+        # 어느 쪽이 들은 학점인지 모르면 졸업할 수 없다고 하지 않고 한도만 함께 적는다.
+        sentences = f"{self.note().rstrip()} 한 번의 계절수업에서 딸 수 있는 학점은 9학점까지다(제5조)."
+        self.assertIn(f"</질문>\n\n{sentences}\n\n답 형식", user_text(self.found(self.LEAVE, self.COUNTED, most), "학점이 142랑 130인데 계절로 필수 하나 들으면 졸업돼?"))
+
+    def test_a_student_who_says_they_are_taking_time_off_is_not_taken_for_an_enrolled_one(self):
+        # 휴학이라는 말이 없어도 휴학생이다. 휴학생의 규칙이 함께 가지 않으면, 재학생은 졸업할 수 있다는 말만 남아 거꾸로 답한다.
+        for resting in ("쉬는 중인데", "쉬는중인데", "쉬고 있는데", "쉬고있는데", "쉬는 동안", "쉬는 학기인데", "쉬면서 일하는데"):
+            with self.subTest(resting=resting):
+                message = f"지금 학교 {resting} 계절로 3학점 채우면 졸업돼?"
+                self.assertIn("</질문>\n\n답 형식", user_text(self.with_season(self.COUNTED), message))
+                self.assertIn(f"</질문>\n\n{self.note()}", user_text(self.found(self.LEAVE, self.COUNTED), message))
+        self.assertIn("재학 중에 들은 학생은", user_text(self.with_season(self.COUNTED), "쉬지 않고 다녔는데 계절로 3학점 채우면 졸업돼?"))
 
     def test_two_numbers_that_disagree_only_bring_the_most_a_season_gives(self):
         # 「친구는 12학점, 저는 3학점 남았는데」를 12학점 모자란 학생으로 읽으면, 졸업할 수 있는 학생에게 못 한다고 답한다.
@@ -520,6 +586,7 @@ class SeasonNoteTests(unittest.TestCase):
             with self.subTest(message=message):
                 sentences = f"{self.note().rstrip()} 한 번의 계절수업에서 딸 수 있는 학점은 9학점까지다(제5조)."
                 self.assertIn(f"</질문>\n\n{sentences}{f' {ai_chat._NOT_REGISTERING_NOTE}' if registering else ''}\n\n답 형식", user_text(self.found(self.LEAVE, self.COUNTED, most), message))
+
     def test_a_student_with_semesters_left_is_told_that_the_credits_are_not_enough(self):
         # 재학생은 졸업할 수 있다고만 적어 보내면, 7학기째인 학생이나 3학년에게도 바로 졸업한다고 답한다.
         for lang, message, words in (
@@ -563,11 +630,7 @@ class SeasonNoteTests(unittest.TestCase):
 
     def test_each_sentence_goes_with_its_own_article_when_the_rule_for_students_on_leave_does_not(self):
         # 휴학생의 규칙은 물은 말이 조금만 달라도 다섯 조문에서 밀려난다. 나머지 문장까지 함께 빠지면, 모델은 등록금의 조를 읽고 또 등록하라고 답한다.
-        def with_season(*articles, **extra):
-            result = self.found(*articles, **extra)
-            result["citations"][0]["section"] = "제9장 가상 운영 제2절 계절수업"  # 하나만 있으면 된다.
-            return result
-
+        with_season = self.with_season
         tuition = ("제6조(등록금)", "제6조(등록금) ③ 가상 66학기 이하 등록하는 학생은 가상 별점을 모두 낸다.")
         most = ("제5조(가상 한도)", "제5조(가상 한도) 가상 계절수업에서 취득하는 별점은 9학점까지로 한다.")
         opened = ("제4조(가상 과목)", "제4조(가상 과목) 가상 과목은 달이 뜨면 연다.")

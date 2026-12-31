@@ -9,8 +9,8 @@ from api.regulation_app import build_regulations_retrieval
 
 from app.services.chat_relevance import keep_topic, search_query
 from app.services.graduation_words import (
-    EARLIER, asks_another_season_matter, asks_to_finish, finishes_in_the_vacation, graduation_terms, has_semesters_left, lacks_more_than, list_article_test, names_only_the_total,
-    names_the_five_year_major, semester_terms, stays_short, takes_a_later_semester,
+    EARLIER, asks_another_season_matter, asks_to_finish, fills_up_by_retaking, finishes_in_the_vacation, graduation_terms, has_semesters_left, lacks_more_than, list_article_test,
+    names_only_the_total, names_the_five_year_major, semester_terms, stays_short, takes_a_later_semester,
 )
 
 
@@ -944,7 +944,7 @@ class LacksMoreThanTests(unittest.TestCase):
             # 학점이 앞에 있다.
             "학점 12개 모자라요", "학점 12개가 모자라", "학점이 12 부족해", "학점은 12개 남았는데", "학점 12개 정도 비어요", "학점 12쯤 남음", "학점 12개나 못 채웠어", "학점 12개는 더 들어야 돼",
             # 졸업학점과 지금까지 들은 학점을 말하면 그 차이만큼 모자란 것이다.
-            "130학점 중에 118학점밖에 안 돼요", "지금 118학점이고 130학점이 졸업이야", "101학점에서 169학점까지", "I have 118 out of 130 credits", "已修118学分，毕业要130学分", "130 में से 118 क्रेडिट",
+            "130학점 중에 118학점밖에 안 돼요", "지금 118학점이고 130학점이 졸업이야", "지금 101학점이고 졸업은 169학점", "I have 118 out of 130 credits", "已修118学分，毕业要130学分", "130 में से 118 क्रेडिट",
             # 따로 말한 학점이 모자란 학점보다 앞에 있다.
             "이번 학기 18학점 듣고도 12학점이 모자라요", "이번 학기에 다 들었는데 12학점 부족해",
         ):
@@ -1555,6 +1555,73 @@ class EveryWordTests(unittest.TestCase):
             no=(
                 ("_8학점 모자라", "4./5"), ("8학점_ 3학점 모자라", " 들었고/ 들은 뒤/ 듣고/ 땄고/ 이수했고/ 채웠고/ 채우고"), ("남은 _ 8학점 들을래", "학기에/시간에/기간에"), ("130학점인데 _", "137학점 들었어/137학점 들은 상태/137학점 이수/137학점 땄어/137학점 딴 상태/137학점 취득/137학점 채웠어/137학점 채운 상태/137학점이나 들었어/137학점 정도 들었어/137학점쯤 들었어/137학점 넘게 들었어/137학점을 들었어/137학점은 들었어/137학점까지 들었어"),
                 ("The total is 130 and I _ 137 credits", "have/had/earned/took/completed/finished/got/have taken"), ("I've _ 137 credits, the total is 130", "taken"), ("总共130学分，我修_137学分", "了/满/完"), ("8학점 남았는데 _", "현장실습/현장 실습도 해/사회봉사"), ("8 credits short with _", "an internship/field practice/field training/volunteering"), ("差8学分，还有_", "实习/社会服务"), ("8 क्रेडिट कम, _", "इंटर्नशिप"),
+            ),
+        )
+
+    def test_which_of_two_totals_has_been_taken(self):
+        """들은 학점과 졸업학점을 함께 말하면 곁의 말로 가린다. `#`이 들은 학점이다. 118학점이면 12학점이 모자라고, 142학점이면 이미 넘겼다."""
+        for template, words in (
+            # 들은 학점 곁의 말
+            ("#학점_, 130학점", " 들었어/ 들은 상태/ 이수/ 이수했어/ 취득/ 취득했어/ 땄어/ 딴 상태/ 채웠어/ 채운 상태/ 모았어/ 모은 상태/밖에 없어/ 있고/ 있는데"),
+            ("#_ 들었어, 130학점", "/학점/ 학점/이나/학점이나/학점 정도/학점쯤/학점 넘게/학점을/학점은/학점까지"),
+            ("_ #학점, 130학점", "지금/현재/이제/이미/벌써/여태/지금까지/지금까지 모두"),
+            ("I _ # credits, 130 credits", "have/had/earned/took/have taken/completed/finished/got/am done with/am at/am currently on/am now on/am already on"),
+            ("She _ # credits, 130 credits", "has"), ("Credits _: #, 130 credits", "taken/earned/completed"), ("I_ # credits, 130 credits", "'ve/’ve"),
+            ("_#学分，130学分", "现在/目前/已/已经/我修满/修了/修完/修满了/有/有了/拿/拿了"), ("_ # क्रेडिट, 130 क्रेडिट", "अभी/फिलहाल/अब तक/मेरे पास/मैंने"),
+            # 졸업학점 곁의 말
+            ("#학점, _ 130학점", "졸업/졸업은/졸업이/졸업에/졸업학점/졸업 학점은/졸업에 필요한 학점/졸업이수학점/졸업에 필요한 이수학점/졸업요건/졸업기준/졸업하려면/졸업까지/졸업 총/졸업에 최소"),
+            ("#학점, _ 130학점", "필요학점/필요 학점은/필요한 학점/기준/기준은/기준이/최소"), ("#_130", "/"),
+            ("#학점, 130_", " 필요해/학점 필요해/학점이 필요해/학점은 필요해/학점을 필요로 해/학점만 필요해/학점 이상 필요해"),
+            ("#학점, 130학점_", " 중/ 졸업/ 넘으면/을 맞추면/을 맞춰서/만 채우면/ 채워야/ 채워져서/ 채워지면/ 이수 필요/ 취득 필요/ 이수 기준/ 기준/ 이수해야/ 취득해야/ 해야"),
+            ("#학점, 130학점_", " 이수하면/ 취득하면/ 하면/ 들어야/ 따야/ 있어야/ 들으면/ 따면/ 있으면/ 돼서/ 되면"),
+            ("# credits, _ 130 credits", "need/she needs/needed/they require/it requires/required/the requirement is/at least/out of/of"), ("I am at # credits, I _ 130 credits", "have to have/have to earn"),
+            ("# credits, 130 credits _", "required/are needed/to graduate"), ("#学分，_130学分", "毕业/毕业需要/需/需要/须/须要/要/要求/满"),
+            ("# क्रेडिट, 130 क्रेडिट _", "चाहिए/ज़रूरी/जरूरी/में से"), ("# क्रेडिट, _ 130 क्रेडिट", "डिग्री/ग्रेजुएट"),
+        ):
+            for word in (words,) if words == "/" else words.split("/"):
+                for taken, expected in (("118", True), ("142", False)):
+                    question = template.replace("_", word).replace("#", taken)
+                    with self.subTest(question=question):
+                        self.assertIs(lacks_more_than(question, 9), expected)
+        # 「지금 필요 학점」, 「at least」, 「이수해야」에는 들은 학점의 말과 같은 글자가 있지만 졸업학점을 말한 것이다.
+        for question in (
+            "지금 졸업학점 130, 118학점", "지금 필요 학점 130, 118학점", "지금 기준이 130, 118학점", "at least 130 credits, 118 credits", "118 credits, needed 130 credits",
+            "130학점 이수하려는데 이미 118학점이고", "130학점 이수 필요, 이미 118학점", "130학점 이수해야 하는데 이미 118학점", "130학점 이수하면 끝인데 이미 118학점", "130학점 이수 기준인데 이미 118학점",
+        ):
+            with self.subTest(question=question):
+                self.assertIs(lacks_more_than(question, 9), True)
+        # 곁의 말이 없거나 두 수에 똑같이 붙었으면 어느 쪽인지 모른다.
+        for question in ("118학점, 130학점", "142학점, 130학점", "118 credits, 130 credits", "118 credits, a total of 130 credits", "지금 118학점, 이미 130학점", "118학점 필요, 130학점 필요"):
+            with self.subTest(question=question):
+                self.assertIsNone(lacks_more_than(question, 9))
+        # 어느 쪽인지 몰라도, 둘의 차이만큼은 한 번에 딸 수 있으면 모자라는 학점이 많지 않다.
+        for question in ("121학점, 130학점", "130학점, 121학점", "지금 118학점이고 졸업학점도 118학점"):
+            with self.subTest(question=question):
+                self.assertIs(lacks_more_than(question, 9), False)
+
+    def test_filling_up_by_retaking(self):
+        self.check(
+            fills_up_by_retaking,
+            yes=(
+                ("C 받은 과목 _ 3학점 채우면 졸업돼?", "재수강해서/재 수강해서/재이수해서/다시 들어서/다시 들으면/다시 듣고/다시 수강해서/다시 이수해서"),
+                ("_ 받은 과목 재수강하면 3학점 채워져?", "A+/B/B0/C/C+/d0/비쁠/디 제로"), ("_ 과목 재수강하면 3학점 채워져?", "통과했던/통과한/이미 들은/이미 딴/이미 들었던/이미 이수한"),
+                ("C 받은 과목 재수강하면 _?", "3학점 더해져/3 학점 더해져/학점이 채워져/학점을 채우나/모자란 게 없어져/부족한 게 없어져/130 돼/졸업학점 167 돼"),
+                ("If I _ a 3-credit class with a C, do I graduate?", "retake/re-take/am retaking"), ("I _ a 3-credit class with a D again, do I graduate?", "take/am taking"),
+                ("I _ it. If I retake it, do I get 3 credits?", "already passed/already took/have already taken/previously passed"), ("I got a class _. If I retake it, do I get 3 credits?", "with a B/with an A"),
+                ("I got a C. If I retake it, do I get _?", "3 credits/1 credit/3 more credits/a 3-credit gain"),
+                ("_一门拿过C的3学分课能毕业吗？", "重修/再修/重新修"), ("我_这门课，重修能加3学分吗？", "已修过/已经修过/已通过/已经及格"), ("重修_C的3学分课能毕业吗？", "拿过/得过"), ("重修拿过C的课，能加_吗？", "3学分/3个学分"),
+                ("C वाला 3 क्रेडिट का कोर्स _ करूँ तो?", "दोबारा/फिर से"), ("कोर्स _, दोबारा करूँ तो 3 क्रेडिट मिलेंगे?", "पास कर चुका हूँ/पास हो गया/पास किया है"),
+            ),
+            no=(
+                # F를 받은 과목은 딴 학점이 없으니 재수강하면 늘어난다.
+                ("_ 재수강하면 3학점 채워져? C 받은 건 둘게", "F 받은 과목/f 받은 과목/에프 과목/낙제한 과목"), ("I _ a 3-credit class with a D. Can I retake it?", "failed"),
+                ("我_一门3学分课，拿过C的不管，重修能毕业吗？", "挂了/不及格"), ("C वाला नहीं, _ वाला 3 क्रेडिट का कोर्स दोबारा करूँ तो?", "फेल"),
+                # 평점을 올리려는 재수강이다.
+                ("C 받은 3학점 과목 재수강해서 _ 올리면 졸업돼?", "평점/평균/GPA/2.0까지"), ("重修拿过C的3学分课，_够了能毕业吗？", "绩点"), ("C वाला 3 क्रेडिट का कोर्स दोबारा करके _ बढ़ाऊँ?", "औसत"),
+                # 성적이 아닌 글자다.
+                ("_ 재수강하면 3학점 채워져?", "C언어/C 언어/C프로그래밍/D-2 비자인데/3D 설계/BC카드/C반 수업/C++"), ("If I retake my class with a _, do I get 3 credits?", "Dr. Kim/B2 level"), ("重修拿过_的3学分课能毕业吗？", "CPA"), ("BC वाला 3 क्रेडिट का _ करूँ तो?", "दोबारा"),
+                # 재수강, 이미 딴 성적, 채울 학점 가운데 하나가 없다.
+                ("C 받은 과목 _ 3학점 채우면 졸업돼?", "말고 다른 걸로/두고"), ("_ 재수강하면 3학점 채워져?", "두 과목/전필"), ("C 받은 과목 재수강하면 _?", "졸업돼/8월에 졸업돼/1300명 돼/2130명 돼"),
             ),
         )
 

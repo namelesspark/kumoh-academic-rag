@@ -37,8 +37,8 @@ from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_to
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
 from app.services.graduation_words import (
-    REGISTERING, asks_another_season_matter, asks_the_longest_stay, asks_to_finish, credits_asked, has_semesters_left, lacks_more_than,
-    names_only_the_total, names_the_five_year_major, stays_short, takes_a_later_semester, will_not_register,
+    REGISTERING, asks_another_season_matter, asks_the_longest_stay, asks_to_finish, credits_asked, fills_up_by_retaking, has_semesters_left,
+    lacks_more_than, names_only_the_total, names_the_five_year_major, stays_short, takes_a_later_semester, will_not_register,
 )
 from app.services.letter_grades import compare
 from app.services.open_case import (
@@ -760,6 +760,9 @@ _STILL_SHORT_NOTE = "계절수업을 듣고도 졸업에 필요한 학점이 모
 # 한 번에 몇 학점까지 듣는지 적은 말(제206조). 이보다 많은 학점이 모자란다고 말한 학생(「졸업까지 10학점 남았는데」)은 계절수업 한 번으로 졸업하지 못한다.
 # 위의 글만 보내면 모델은 두 숫자를 견주지 않고, 10학점이 남은 학생에게도 졸업할 수 있다고 답했다.
 _SEASON_LIMIT_RULE = re.compile(r"계절수업에서 취득[^\n]{0,16}?(\d+)학점까지")
+# 이미 딴 과목을 재수강해 모자란 학점을 채우려는 학생에게 맨 위의 글을 보내면, 학점이 채워지니 졸업할 수 있다고 답했다(2027-01-01 실제 모델).
+_RETAKEN_CREDITS_RULE = re.compile(r"재수강하였을 경우 그 이전에 취득한 학점[^\n]*취소")
+_RETAKEN_CREDITS_NOTE = "이미 학점을 딴 과목을 재수강하면 앞서 딴 학점은 취소되므로 졸업에 필요한 학점이 늘지 않는다"
 
 
 def _place(citations: Sequence[Mapping], rule: re.Pattern) -> str:
@@ -774,6 +777,9 @@ def _place(citations: Sequence[Mapping], rule: re.Pattern) -> str:
     return ""
 
 
+_RESTING = re.compile(r"쉬(?:고\s?있|는\s?(?:중|동안|학기)|면서)")
+
+
 def _only_for_enrolled(result: Mapping, message: str) -> bool:
     """휴학생의 규칙이 함께 가지 않아도 재학생에게 맞는 문장을 보낼 질문인지 본다."""
 
@@ -781,7 +787,8 @@ def _only_for_enrolled(result: Mapping, message: str) -> bool:
     # 계절수업의 조가 졸업을 말하는데 우리가 아는 말이 아니면 규정이 바뀐 것이다. 그때는 재학생의 문장도 맞는지 알 수 없다.
     if not season or any("졸업할 수 있다" in snippet for snippet in season):
         return False
-    return not _about_leave(result, message) and not asks_another_season_matter(message)
+    # 휴학이라고 하지 않고 「지금 학교 쉬는 중인데」라고 말한 학생도 재학생이 아니다.
+    return not _about_leave(result, message) and not _RESTING.search(message) and not asks_another_season_matter(message)
 
 
 def _season_note(result: Mapping, message: str) -> str:
@@ -818,6 +825,9 @@ def _season_note(result: Mapping, message: str) -> str:
         return (
             f"{at_most} 그보다 많은 학점이 모자라는 학생은 계절수업을 듣고도 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다.{whose_rule}\n\n"
         )
+    if fills_up_by_retaking(message):
+        cancelled = _place(result["citations"], _RETAKEN_CREDITS_RULE)
+        return f"{_RETAKEN_CREDITS_NOTE}({cancelled}). 모자란 학점은 아직 학점을 따지 못한 과목으로 채운다.{whose_rule}\n\n" if cancelled else ""
     later = takes_a_later_semester(message)
     if later and REGISTERING.search(asked):
         # 「3월에 복학해서 3학점짜리 하나만 들을 건데 그 학기 등록금 전액 내야 하나요?」는 계절수업으로 졸업하는 학생의 질문이 아니다. 아래의 글을 보내니

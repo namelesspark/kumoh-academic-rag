@@ -10,6 +10,8 @@
 import re
 from collections.abc import Callable, Collection, Sequence
 
+from app.services.retake_question import plain, written_grades
+
 
 # 목록을 통째로 물으면 학점과 수업연한을 적은 조도 함께 찾는다. 졸업요건의 조는 이 둘을 숫자 없이 다른 조의 번호로만 가리킨다.
 WHOLE_LIST = ("졸업요건", "졸업학점", "수업연한")
@@ -573,9 +575,21 @@ _ADDED_UP = re.compile(rf"(?<!\d)([1-4]?\d){_GAP}학점{_GAP}(?:이?랑|하고|[
 _COURSES_OF_THE_SAME_SIZE = re.compile(rf"(?<!\d)([1-4]){_GAP}학점{_GAP}(?:짜리|씩){_GAP}(?:(?:과목|수업|전공|교양){_GAP})?(두|세|네|다섯|[2-5]){_GAP}(?:과목|개)")
 # 졸업학점과 지금까지 들은 학점. 「130학점 중에 121학점밖에 안 돼요」는 둘의 차이만큼 모자란다는 말이다.
 _ALL_CREDITS = re.compile(r"(?<![\d,])1(?:0[1-9]|[1-6]\d)(?!,?\d)")
-# 「졸업학점 130인데 137학점 들었어요」는 모자란다는 말이 아니다. 두 수 가운데 큰 수를 이미 들었다고 말했는지 본다.
+# 두 수 가운데 어느 것이 들은 학점이고 어느 것이 졸업학점인지는 곁의 말로 안다. 큰 수를 늘 졸업학점으로 여겼더니, 「졸업은 130학점인데 지금 138학점이고
+# 전공필수 하나만 F예요」를 8학점이 모자란 학생의 말로 읽고 졸업할 수 없다는 글을 보냈다.
 _TAKEN_ALREADY = re.compile(
-    rf"(1\d\d){_GAP}(?:학점)?{_GAP}(?:이나|정도|쯤|넘게|[을은]|까지)?{_GAP}(?:들[었은]|이수|땄|딴|취득|채[웠운])|\b(?:have|had|earned|took|taken|completed|finished|got)\b[^.?!\d\n]{{0,16}}(1\d\d)|修[了满完]{_GAP}(1\d\d)",
+    rf"(1\d\d){_GAP}(?:학점)?{_GAP}(?:이나|정도|쯤|넘게|[을은]|까지)?{_GAP}(?:들[었은]|(?:이수|취득)(?!{_GAP}(?:해야|하면|하려|필요|기준))|땄|딴|채[웠운]|모[았은]|밖에|있[고는])"
+    rf"|(?:지금|현재|이제|이미|벌써|여태)(?:까지)?(?:(?!졸업|필요|기준)[^.?!\n\d]){{0,8}}(1\d\d)"
+    r"|(?:\b(?:have|has|had|earned|took|taken|completed|finished|got|done|at(?!\s{1,2}least)|currently|now|already)\b|['’]ve)[^.?!\d\n]{0,16}(1\d\d)"
+    r"|(?:现在|目前|已经?|我修满|修(?:满了|[了完])|[有拿]了?)[^。？?\n\d，,]{0,6}(1\d\d)|(?:अभी|फिलहाल|अब\s{1,2}तक|मेरे\s{1,2}पास|मैंने)[^।?\n\d]{0,16}(1\d\d)",
+    re.IGNORECASE,
+)
+_CREDITS_REQUIRED = re.compile(
+    rf"(?:졸업{_GAP}(?:에{_GAP}필요한{_GAP})?(?:이수{_GAP})?(?:학점|요건|하려면|까지)?|필요{_GAP}(?:한{_GAP})?학점|기준|최소){_GAP}[은이에]?{_GAP}총?{_GAP}(1\d\d)|/{_GAP}(1\d\d)"
+    rf"|(1\d\d){_GAP}(?:학점)?{_GAP}(?:이상)?{_GAP}[을은이만]?{_GAP}(?:중|졸업|넘(?!게)|맞[추춰]|채(?:우면|워[야져지])|(?:이수|취득)?{_GAP}(?:필요|기준|해야|하면)|(?:들어|따|있어)야|(?:들으|따|있으)면|돼서|되면)"
+    r"|(?:\b(?:need|needs|needed|requires?|required|requirement|at\s{1,2}least|have\s{1,2}to)|(?<!\btotal\s)\bof)\b[^.?!\d\n]{0,16}(1\d\d)"
+    r"|(1\d\d)[^.,?!\d\n]{0,14}\b(?:required|needed|to\s{1,2}graduate)"
+    r"|(?:毕业|[需须]要?|(?<!修)满|要求?)[^。？?\n\d，,]{0,6}(1\d\d)|(1\d\d)[^।?\n\d]{0,14}(?:चाहिए|ज़रूर|जरूर|में\s{1,2}से)|(?:डिग्री|ग्रेजु)[^।?\n\d]{0,20}(1\d\d)",
     re.IGNORECASE,
 )
 # 한 번에 딸 수 있는 학점의 한도에 들지 않는 과목(제206조 단서). 이미 들었다고 했으면 남은 학점과 상관없다.
@@ -626,12 +640,38 @@ def lacks_more_than(text: str, most: int) -> bool | None:
     whole = [(int(found[0]), found.end()) for found in _ALL_CREDITS.finditer(text)]
     said += [one for one in planned if one[0] > most]
     if not said and len(whole) == 2:
-        taken = _TAKEN_ALREADY.search(text)
-        if not taken or int(next(filter(None, taken.groups()))) < max(whole)[0]:
-            said.append((abs(whole[0][0] - whole[1][0]), whole[1][1]))
+        taken, needed = ({int(next(filter(None, found.groups()))) for found in rule.finditer(text)} for rule in (_TAKEN_ALREADY, _CREDITS_REQUIRED))
+        # 들은 학점이라는 말만 붙은 수는 1, 졸업학점이라는 말만 붙은 수는 -1이다.
+        (first, one), (second, other) = ((credits, (credits in taken) - (credits in needed)) for credits, _ in whole)
+        if one == other:
+            return None if abs(first - second) > most else False  # 어느 쪽이 들은 학점인지 모른다.
+        said.append((second - first if one > other else first - second, whole[1][1]))
     # 「친구는 9학점 남았고 저는 3학점 남았는데」처럼 두 수가 갈리면 어느 것이 묻는 학생의 학점인지 읽지 못한다.
     over = {credits > most and not _SOME_FIRST.search(_IN_THE_SEASON.sub(" ", text[end:])) for credits, end in said}
     return over.pop() if len(over) == 1 else None if over else False
+
+
+# 이미 딴 과목을 재수강해서 모자란 학점을 채우려는 말(「127학점인데 C 받은 3학점짜리를 재수강하면 130 되나요?」). 재수강하면 앞서 딴 학점이 취소되므로
+# 학점은 늘지 않는다. F를 받은 과목은 딴 학점이 없어서 늘어나고, 평점을 올리려는 재수강은 학점을 묻는 것이 아니다.
+_RETAKING = re.compile(
+    rf"재{_GAP}(?:수강|이수)|다시{_GAP}(?:들[으어]|듣|수강|이수)|\bre-?tak|\btak(?:e|ing)\b[^.?!\n]{{0,30}}\bagain\b|重修|再修|重新修|दोबारा|फिर\s{{1,2}}से", re.IGNORECASE,
+)
+_PASSED_BEFORE = re.compile(
+    rf"통과{_GAP}(?:했던|한)|이미{_GAP}(?:들은|딴|들었던|이수한)|\b(?:already|previously)\s{{1,2}}(?:passed|took|taken)\b|\bwith\s{{1,2}}an?\s{{1,2}}[A-D]\b"
+    rf"|已经?(?:修过|通过|及格)|[拿得]过{_GAP}[A-D](?![A-Za-z])|(?<![A-Za-z\d])[A-D]\s{{1,2}}वाल|पास\s{{1,2}}(?:कर|हो|किय)", re.IGNORECASE,
+)
+_FAILED_BEFORE = re.compile(r"낙제|\bfail|挂|不及格|फेल", re.IGNORECASE)
+_ABOUT_THE_AVERAGE = re.compile(r"평점|평균|\bGPA\b|绩点|औसत|\d\.\d", re.IGNORECASE)
+_FILLING_CREDITS = re.compile(rf"\d{_GAP}(?:학점|个?学分|-?(?:more\s{{1,2}})?credits?|क्रेडिट)|채[우워]|모자|부족|(?<!\d)1[0-6]\d(?!\d)", re.IGNORECASE)
+
+
+def fills_up_by_retaking(text: str) -> bool:
+    """이미 학점을 딴 과목을 재수강해서 졸업에 필요한 학점을 채우려는 질문인지 본다."""
+
+    if not _RETAKING.search(text) or not _FILLING_CREDITS.search(text) or _FAILED_BEFORE.search(text) or _ABOUT_THE_AVERAGE.search(text):
+        return False
+    grades = {grade for grade, _, _ in written_grades(plain(text))}
+    return "F" not in grades and (bool(grades) or _PASSED_BEFORE.search(text) is not None)
 
 
 # 건축학전공은 4년 반이나 9학기째도 다 다닌 것이 아니다. 전공 이름과 떨어져 있어도(「저희는 5년제인데 4년 반 만에도 졸업시켜 주나요?」) 찾는다.
