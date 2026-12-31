@@ -39,7 +39,10 @@ from app.services.chat_relevance import (
 )
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
-from app.services.graduation_words import asks_the_longest_stay, credits_asked
+from app.services.graduation_words import (
+    A_LOT, REGISTERING, asks_another_season_matter, asks_the_longest_stay, asks_to_finish, credits_asked, fills_up_by_retaking, has_semesters_left,
+    lacks_more_than, names_only_the_total, names_the_five_year_major, stays_short, takes_a_later_semester, will_not_register,
+)
 from app.services.letter_grades import compare
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
@@ -929,13 +932,15 @@ _ENROLLED_NOTE = "휴학생도 학적이 있는 「재적생」이다. 조문이
 _ENROLLED_MARK = "재적생(휴학생 포함)으로"
 # 규정이 바뀌어 휴학생을 빼면 위의 말은 틀린 말이 된다.
 _LEAVE_EXCLUDED = re.compile(r"휴학[^.\n]*(?:제외|(?:수강|신청)할 수 없)")
+# 「중복학점」과 「반복학습」에도 「복학」이라는 글자가 들어 있다. 그 말만 보고 풀이를 보내니, 휴학 이야기가 없는 질문에 휴학생의 자격을 답했다.
+_LEAVE_WORDS = re.compile("휴학|(?<!중)복학(?![점습])")
 
 
 def _about_leave(result: Mapping, message: str) -> bool:
     """휴학이나 복학을 말한 질문인지. 「학교 쉬고 있는데」처럼 풀어 쓴 말도 본다. 외국어 질문은 옮긴 한국어로 가린다."""
 
     question = result.get("translated") or result.get("search_words") or with_spaces(message)
-    return any(re.search("휴학|복학", " ".join((line, *everyday_words(line)))) for line in question.splitlines())
+    return any(_LEAVE_WORDS.search(" ".join((line, *everyday_words(line)))) for line in question.splitlines())
 
 
 def _from_when(result: Mapping, message: str) -> bool:
@@ -945,12 +950,146 @@ def _from_when(result: Mapping, message: str) -> bool:
     return any(asks_from_when(line) for line in question.splitlines())
 
 
+# 지금 휴학 중인 학생인지. 이미 돌아왔거나(「작년 9월 복학」) 휴학한 적이 없는 학생도 휴학을 말한다.
+_NOW_ON_LEAVE = re.compile(
+    r"휴학\s?(?:중|상태)(?!\s?(?:에|이었|이던|였|[은이가]?\s?아니))|휴학생(?:인데|이고|이에요|예요|입니다|이라|임)|(?:지금|현재)\s?(?:은\s?)?휴학|복학\s?(?:예정|하기\s?전|전에)|(?<!not )(?<!no longer )\bon\s(?:a\s)?leave\b"
+)
+_NOT_AWAY = re.compile(
+    r"복학(?!\s?(?:하면|할|해야|하려|안|못|전|신청|시|때|[은을도]|인데|이[고라에]))|(?:작년|지난|올해)[^.?!\n]{0,10}복학|돌아[와왔온]|다녀[와왔온]|갔다\s?[와왔온]|휴학\s?(?:했었|했다가|끝|마[치쳤]|(?:[은을도]\s?)?(?:한\s?(?:적|번도)|안\s?[했하]|없)|(?:중|생|상태)?[은이가]?\s?아니)"
+    r"|(?:\b(?:came|got|am|been|be)|['’]m)\s(?:now\s)?back\b|\breturned\b|\bnever\b[^.?!\n]{0,20}\bleave\b|\b(?:not|no\slonger)\son\s(?:a\s)?leave\b|复学|返校|回[来到]|没有?休|从未休|लौट|वापस",
+    re.IGNORECASE,
+)
+
+
+def _on_leave_now(result: Mapping, message: str) -> bool:
+    """지금 휴학 중이라고 말한 질문인지."""
+
+    return _about_leave(result, message) and (_NOW_ON_LEAVE.search(message) is not None or _NOT_AWAY.search(message) is None)
+
+
 def _mark_enrolled(citation: Mapping, snippet: str) -> str:
     """계절수업의 조가 재적생에게 허락한 일이면, 그 말 뒤에 휴학생도 든다고 적은 글."""
 
     if "계절수업" not in (citation.get("section") or "") or _LEAVE_EXCLUDED.search(snippet):
         return snippet
     return snippet.replace(_ENROLLED_TERM, _ENROLLED_MARK, 1)
+
+
+# 계절수업으로 남은 학점을 채워 졸업하려는 질문에 붙이는 풀이. 휴학 중에 들은 학생은 복학하고 한 학기를 더 다녀야 졸업한다고 적은 항이 늘 함께 가는데,
+# 그 글이 질문과 가장 닮았다. 그래서 모델은 재학생에게도 그것만 옮기거나 한 학기를 더 다니라고 답했다(2026-12-29 실제 모델).
+# 조 번호는 함께 가는 조문에서 읽는다. 규정이 바뀌어 그 항의 말이 달라지면 풀이도 나가지 않는다.
+# 학점을 다 채워도 등록한 학기가 모자라면 졸업하지 못한다. 재학생은 졸업할 수 있다고만 적었더니 「3학년인데 130학점 채우면」, 「7학기째인데」라고 물은
+# 학생에게도 바로 졸업한다고 답했다. 그래서 등록할 학기가 남았다고 말한 학생에게는 다른 글을 보낸다. 조기졸업의 조가 함께 가면 평점도 말한다.
+_ON_LEAVE_RULE = re.compile(r"휴학생이 계절수업[^\n]*한 학기[^\n]*졸업할 수 있다")
+_SEASON_CREDITS_RULE = re.compile(r"계절수업[^\n]*졸업소요학점에 포함한다")
+_EARLIER_RULE = re.compile(r"등록[^\n]*평점평균[^\n]*조기졸업할 수 있다")
+_JOINT_COURSE = re.compile(r"학\W{0,2}석사|연계과정")
+# 건축학전공 학생이 「4년 다녔고」라고 물으면, 같은 항에 나란히 적힌 조기졸업의 학기 수를 건축학전공의 것으로 읽었다(2026-12-30 실제 모델).
+_FIVE_YEAR_RULE = re.compile(r"건축학전공은 (\d+)학기 이상 등록")
+_PARAGRAPH_MARK = re.compile("[①-⑳]")
+# 규정은 등록을 학생이 학기마다 하는 일이라고 적는다(학칙 제34조). 졸업하면 다음 학기에 등록하지 않는다는 말은 너무 당연해서 따로 없다. 그런데 등록금의 조에
+# 「8학기 이하에 등록하는 자는 전액」이라고 적혀 있어서, 모델은 계절학기로 졸업할 학생에게도 다음 학기 등록금을 내라고 답했다(2026-12-29 실제 모델).
+# 그래서 등록이나 등록금을 말한 질문과 그 조가 함께 가는 질문에는 한 문장을 더한다.
+_TUITION_TITLE = "(등록금)"
+_NOT_REGISTERING_NOTE = "등록금은 등록하는 학기에만 낸다. 졸업요건을 채워 졸업하는 학생은 다음 학기에 등록하지 않는다."
+# 휴학 중에 들은 학생은 거꾸로다. 위의 문장을 빼기만 하면 「8학기는 다 다녔고 휴학 중에 들을 건데 등록금 또 내야 해요?」에 등록금의 조만 옮겼다.
+_REGISTERING_AGAIN_NOTE = "휴학 중에 들은 학생은 복학해서 이수하는 학기에 등록하고 등록금도 낸다."
+# 졸업학점만 채우면 되는 줄 아는 질문(「계절학기로 130학점 딱 맞추면 바로 졸업이죠?」)에 더한다. 이 말이 없으면 130학점을 채우면 졸업 요건이 끝난다고 답했다.
+# 들은 학점도 말한 질문에는 붙이지 않는다. 「총 140학점 필요한데 135학점 이수했습니다」에 붙이니 계절수업을 듣고도 안 된다고 답했다(2026-12-30 실제 모델).
+_NOT_ONLY_CREDITS_NOTE = "졸업요건에는 학점 말고도 평점과 졸업논문처럼 따로 채워야 하는 것이 있다."
+# 계절수업을 듣고도 학점이 모자란다고 말한 학생(「계절학기로 3학점을 들어도 3학점이 더 모자라요」)에게 위의 글을 보내면, 등록하지 않아도 된다고 답했다.
+_STILL_SHORT_NOTE = "계절수업을 듣고도 졸업에 필요한 학점이 모자라는 학생은 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다."
+# 한 번에 몇 학점까지 듣는지 적은 말(제206조). 이보다 많은 학점이 모자란다고 말한 학생(「졸업까지 10학점 남았는데」)은 계절수업 한 번으로 졸업하지 못한다.
+# 위의 글만 보내면 모델은 두 숫자를 견주지 않고, 10학점이 남은 학생에게도 졸업할 수 있다고 답했다.
+_SEASON_LIMIT_RULE = re.compile(r"계절수업에서 취득[^\n]{0,16}?(\d+)학점까지")
+# 이미 딴 과목을 재수강해 모자란 학점을 채우려는 학생에게 재학생은 채우면 졸업할 수 있다는 글을 보내면, 재수강으로도 채워진다고 답했다(2027-01-01 실제 모델).
+_RETAKEN_CREDITS_RULE = re.compile(r"재수강하였을 경우 그 이전에 취득한 학점[^\n]*취소")
+_RETAKEN_CREDITS_NOTE = "이미 학점을 딴 과목을 재수강하면 앞서 딴 학점은 취소되므로 졸업에 필요한 학점이 늘지 않는다"
+
+
+def _place(citations: Sequence[Mapping], rule: re.Pattern) -> str:
+    """그 규칙이 적힌 자리(「제3조 제2항」). 함께 가는 조문에 없으면 빈 글이다."""
+
+    for citation in citations:
+        for line in citation["snippet"].split("\n"):
+            if found := rule.search(line):
+                article = re.split(r"[(\s]", citation["article_path"], maxsplit=1)[0]
+                marks = _PARAGRAPH_MARK.findall(line[: found.start()]) or _PARAGRAPH_MARK.findall(citation["article_path"])
+                return f"{article} 제{ord(marks[-1]) - ord('①') + 1}항" if marks else article
+    return ""
+
+
+_RESTING = re.compile(r"쉬(?:고\s?있|는\s?(?:중|동안|학기)|면서)")
+
+
+def _only_for_enrolled(result: Mapping, message: str) -> bool:
+    """휴학생의 규칙이 함께 가지 않아도 재학생에게 맞는 문장을 보낼 질문인지 본다."""
+
+    season = [citation["snippet"] for citation in result["citations"] if "계절수업" in (citation.get("section") or "")]
+    # 계절수업의 조가 졸업을 말하는데 우리가 아는 말이 아니면 규정이 바뀐 것이다. 그때는 재학생의 문장도 맞는지 알 수 없다.
+    if not season or any("졸업할 수 있다" in snippet for snippet in season):
+        return False
+    # 휴학이라고 하지 않고 「지금 학교 쉬는 중인데」라고 말한 학생도 재학생이 아니다.
+    return not _about_leave(result, message) and not _RESTING.search(message) and not asks_another_season_matter(message)
+
+
+def _season_note(result: Mapping, message: str) -> str:
+    """계절수업으로 졸업할 수 있는지 물었으면, 휴학생의 규칙이 누구의 것이고 재학생은 어떻게 되는지 적은 글을 돌려준다."""
+
+    asked = f"{result.get('search_words') or ''} {message}"
+    if not asks_to_finish(message, result.get("search_words") or ""):
+        return ""
+    on_leave = _place(result["citations"], _ON_LEAVE_RULE)
+    # 말을 조금만 바꿔 물어도 그 항은 다섯 조문에서 밀려나곤 한다. 나머지 문장은 저마다 다른 조문에 있으니 그 항이 없어도 보낸다.
+    if not on_leave and not _only_for_enrolled(result, message):
+        return ""
+    whose_rule = f" 복학한 뒤 한 학기를 더 이수하라는 규칙은 휴학 중에 계절수업을 들은 학생에게만 적용된다({on_leave})." if on_leave else ""
+    if has_semesters_left(asked):
+        early = _place(result["citations"], _EARLIER_RULE)
+        if _JOINT_COURSE.search(asked):
+            early = early.split(" ")[0]  # 이 과정의 평점은 같은 조의 다른 항에 있다.
+        credits_alone = (
+            f"계절수업으로 졸업에 필요한 학점을 다 채워도 등록한 학기 수와 평점평균까지 기준에 맞아야 조기졸업할 수 있다({early})."
+            if early else "등록한 학기 수가 모자라는 학생은 계절수업으로 졸업에 필요한 학점을 다 채워도 졸업할 수 없다."
+        )
+        if will_not_register(asked):
+            # 이 문장이 없으면 「이번이 8학기째인데 들을 과목이 없어요」에 이미 8학기를 채운 학생이라고 답했다(2026-12-30 실제 모델).
+            credits_alone += " 등록하지 않은 학기는 등록한 학기 수에 들지 않는다."
+        needed = names_the_five_year_major(asked) and next(filter(None, (_FIVE_YEAR_RULE.search(citation["snippet"]) for citation in result["citations"])), None)
+        longer = f"건축학전공은 {needed[1]}학기 이상 등록해야 졸업할 수 있다({_place(result['citations'], _FIVE_YEAR_RULE)}). " if needed else ""
+        return f"{longer}{credits_alone}{whose_rule}\n\n"
+    if stays_short(message):
+        return f"{_STILL_SHORT_NOTE}{whose_rule}\n\n"
+    limit = next(filter(None, (_SEASON_LIMIT_RULE.search(citation["snippet"]) for citation in result["citations"])), None)
+    at_most = limit and f"한 번의 계절수업에서 딸 수 있는 학점은 {limit[1]}학점까지다({_place(result['citations'], _SEASON_LIMIT_RULE)})."
+    over = lacks_more_than(message, int(limit[1]) if limit else A_LOT)
+    if over is not False and not limit:
+        return ""  # 몇 학점까지 들을 수 있는지 적은 조가 없다. 아래의 글을 보내면 모자란 학점을 다 채워 졸업할 수 있다고 답한다.
+    if over:
+        return (
+            f"{at_most} 그보다 많은 학점이 모자라는 학생은 계절수업을 듣고도 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다.{whose_rule}\n\n"
+        )
+    if fills_up_by_retaking(message):
+        cancelled = _place(result["citations"], _RETAKEN_CREDITS_RULE)
+        return f"{_RETAKEN_CREDITS_NOTE}({cancelled}). 모자란 학점은 아직 학점을 따지 못한 과목으로 채운다.{whose_rule}\n\n" if cancelled else ""
+    later = takes_a_later_semester(message)
+    if later and REGISTERING.search(asked):
+        # 「3월에 복학해서 3학점짜리 하나만 들을 건데 그 학기 등록금 전액 내야 하나요?」는 계절수업으로 졸업하는 학생의 질문이 아니다. 아래의 글을 보내니
+        # 등록금의 조를 잘못 옮기곤 했다(2027-01-01 실제 모델).
+        return ""
+    counted = _place(result["citations"], _SEASON_CREDITS_RULE)
+    if not on_leave and not counted:
+        return ""  # 학점이 어떻게 되는지 적은 조가 없으면 등록금 이야기만 남는다. 그것만 보내니 답이 나아지지 않았다(2026-12-30 실제 모델).
+    notes = [f"계절수업으로 졸업요건을 채우고도 한 학기를 더 이수해야 하는 학생은 휴학 중에 들은 학생뿐이다({on_leave})."] if on_leave else []
+    notes.append(f"재학 중에 들은 학생은 계절수업의 학점으로 졸업요건을 채우면 졸업할 수 있다{f'({counted})' if counted else ''}.")
+    if over is None:
+        notes.append(at_most)  # 모자란 학점을 두 가지로 말해서 어느 것이 맞는지 모른다. 한도만 알려 준다.
+    registering = REGISTERING.search(asked) or any(_TUITION_TITLE in citation["article_path"] for citation in result["citations"])
+    if registering and not later:
+        notes.append(_REGISTERING_AGAIN_NOTE if _on_leave_now(result, message) else _NOT_REGISTERING_NOTE)
+    if names_only_the_total(message):
+        notes.append(_NOT_ONLY_CREDITS_NOTE)
+    return f"{' '.join(notes)}\n\n"
 
 
 # 전공이 몇 학점인지 물은 질문에 붙이는 낱말 풀이. 그 조는 「별표 2에 따라 지정된 최소 학점」이라고만 적고, 함께 가는 졸업학점의 조에는 숫자가 있다.
@@ -1277,6 +1416,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     규정의 말이 학생의 말과 다르거나 모델이 조문을 받고도 잘못 읽는 일에는 풀이를 한 줄 적는다(`_word_notes`). 어떤 일인지는 풀이마다 옆에 적었다.
     성적 등급을 대고 재수강을 물었으면 조문의 「C+ 등급 이하」를 풀어 적고, 질문의 등급이 거기에 드는지 한 줄 적는다(`letter_grades`).
     휴학생이 물었으면 계절수업의 조에 적힌 「재적생」 바로 뒤에도 휴학생이 든다고 적는다(`_mark_enrolled`).
+    계절수업으로 남은 학점을 채워 졸업할 수 있는지 물었으면, 한 학기를 더 다녀야 하는 학생이 누구인지 한 줄 적는다(`_season_note`).
     대학원생이 물었거나 일반휴학이 아닌 휴학을 말했으면, 휴학연장의 조가 번호로만 적은 휴학의 이름을 적는다(`_name_general_leave`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
@@ -1324,7 +1464,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     words = _word_notes(result, message, barred=bool(grades and grades.barred))
     if grades and grades.note:
         words += f"{grades.note}\n\n"
-    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{words}{_stay_note(result, message)}{form}"
+    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{words}{_season_note(result, message)}{_stay_note(result, message)}{form}"
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
 
 
@@ -2218,8 +2358,9 @@ class AiChat:
             foreign = lang in FOREIGN_REFUSALS
             # 지침 문장을 옮겨 적은 문장은 먼저 지운다. 보류 문구만 지우면 그 뒤에 따라 적은 지침이 답으로 남는다.
             source = echo_source(build_messages(result, message, lang=lang, markdown=markdown))
-            # 조문에서 셈한 햇수는 그대로 옮겨 적어도 정상 답이다.
-            source = source.replace(_squeezed(_stay_note(result, message)), "")
+            # 조문에서 셈한 햇수와, 한 학기를 더 다녀야 하는 학생이 누구인지 적은 풀이는 그대로 옮겨 적어도 정상 답이다.
+            for note in (_stay_note(result, message), _season_note(result, message)):
+                source = source.replace(_squeezed(note), "")
             # 전과의 학년이 규정에 없다는 문장도 그렇다. 지웠더니 「공고에서 확인해야 한다」만 남았다(2027-01-01 실제 모델). 외국어 답에 섞인 한국어 문장은 지운다.
             if not foreign:
                 source = source.replace(_squeezed(_NO_TRANSFER_YEAR), "")

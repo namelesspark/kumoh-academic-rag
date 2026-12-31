@@ -166,6 +166,43 @@ class RelaxedRetrievalTests(unittest.TestCase):
         self.assertEqual([c["article_path"] for c in relaxed["citations"]][-1], "제5조")
         self.assertEqual([c["snippet"] for c in strict["citations"]], texts[:1])
 
+    def test_the_article_that_holds_the_answer_is_always_there(self):
+        """한 번에 몇 학점까지 듣는지 적은 조가 밀려나 있으면 따로 찾아 맨 앞에 두고, 이미 와 있으면 아무것도 바꾸지 않는다."""
+        from types import SimpleNamespace
+        season, other = ("제2장 가상", "제2절 계절수업"), ("제2장 가상", "제1절 정규학기")
+        text = "가상 계절수업의 학점은 졸업에 든다"
+
+        def hit(path, headings=season):
+            return SimpleNamespace(chunk=SimpleNamespace(text=text, start=0, end=len(text), article_path=path, headings=headings))
+
+        a, b, c, d, e = (hit(f"제{number}조(놀이)") for number in range(1, 6))
+        out, limit, same_name = hit("제20조(놀이)", other), hit("제9조(수강학점) ①"), hit("제30조(수강학점)", other)
+        asked = "졸업까지 12학점 남았는데 여름 계절로 채우면 졸업돼?"
+        for question, found, apart, wanted in (
+            (asked, [a, b, c, d, out], [same_name, limit], [limit, a, b, c, d]),
+            (asked, [a, b, c, d, e, out, limit], [limit], [limit, a, b, c, d]),
+            (asked, [a, b], [limit], [limit, a, b]),
+            # 다섯째 자리에 있다가 계절수업이 아닌 조에 밀려나도 다시 넣는다.
+            (asked, [a, b, c, d, limit, out], [limit], [limit, a, b, c, d]),
+            (asked, [a, b, limit, c, d, out], None, [a, b, limit, c, out]),
+            (asked, [a, b, c, d, out], [same_name, a], [a, b, c, d, out]),
+            (asked, [a, b, c, d, out], [], [a, b, c, d, out]),
+            ("졸업까지 3학점 남았는데 여름 계절로 채우면 졸업돼?", [a, b, c, d, out], None, [a, b, c, d, out]),
+            ("계절수업은 언제 해?", [a, b, c, d, out], None, [a, b, c, d, out]),
+        ):
+            with self.subTest(question=question, wanted=[each.chunk.article_path for each in wanted]):
+                searched = []
+
+                def search(query):
+                    searched.append(query)
+                    return apart if query == "계절수업 수강학점" else found
+
+                document = dict(source=text, document_title="가상 문서", effective_date=date(2099, 1, 1), source_url="https://example.invalid/1")
+                retrieval = ChatRetrieval(search=lambda query: self.fail("엄격한 검색은 쓰지 않는다"), raw_search=search, document_for_chunk=lambda chunk: document, **document)
+                result = retrieval.build_result(question, None, relaxed=True)
+                self.assertEqual([citation["article_path"] for citation in result["citations"]], [each.chunk.article_path for each in wanted])
+                self.assertEqual(searched[1:], [] if apart is None else ["계절수업 수강학점"])
+
     def test_the_last_seat_goes_to_an_article_outside_the_seasonal_section(self):
         season, other = ("제2장 가상", "제2절 계절 수업"), ("제1장 가상", "제1절 수강신청")
         for sections, expected in (
