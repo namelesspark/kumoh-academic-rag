@@ -37,10 +37,12 @@ from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_to
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
 from app.services.graduation_words import asks_the_longest_stay, credits_asked
+from app.services.letter_grades import compare
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
 )
+from app.services.retake_question import with_retake_terms
 
 
 BASE_URL_ENV = "AI_BASE_URL"
@@ -613,12 +615,14 @@ def is_open_case(message: str, citations: Sequence[dict], search_words: str = ""
 
     숫자를 대고 물은 질문(「5번으로 나눠 낼 수 있어?」)은 조문의 숫자와 견주면 답이 나오므로 아니다. 물은 일이 조문에 나오지 않아도
     아니다. 외국어 질문은 한국어 검색어(`search_words`)로 보고, 검색어가 없으면 이 확인은 건너뛴다.
+    성적 등급을 대고 재수강을 물은 질문도 등급을 견주면 답이 나오므로 아니다(`letter_grades.compare`).
     """
 
     asked = question_language(message)
     return (
         asks_whether(message, asked) and not compares_a_number(message, asked) and leaves_open(citations)
         and names_the_matter(message, citations, asked, search_words)
+        and not ((grades := compare([citation["snippet"] for citation in citations], message, search_words)) and grades.asked)
     )
 
 
@@ -751,14 +755,18 @@ def _stay_note(result: Mapping, message: str) -> str:
     return f"{note}\n\n"
 
 
-def _word_notes(result: Mapping, message: str) -> str:
-    """질문이 그 풀이에 걸리고 풀이할 조문이 함께 갈 때만 돌려준다. 외국어 질문은 한국어 검색어로 가린다."""
+def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
+    """질문이 그 풀이에 걸리고 풀이할 조문이 함께 갈 때만 돌려준다. 외국어 질문은 한국어 검색어로 가린다.
+
+    재수강할 수 없는 등급이면(`barred`) 휴학 중인지와 상관없이 안 되므로 「재적생」은 풀이하지 않는다. 「휴학생도 할 수 있다」까지 적으니
+    영어와 중국어로 「Yes, you can repeat the class because B0 is not C+ or lower」라고 답했다.
+    """
 
     question, citations = result.get("search_words") or message, result["citations"]
     notes = []
     if drops_a_course(question) and any(_DROPPING_TITLE in citation["article_path"] for citation in citations):
         notes.append(_DROPPING_NOTE)
-    if _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
+    if not barred and _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
         notes.append(_ENROLLED_NOTE)
     general, major = credits_asked(question)
     if major and any(_MAJOR_CREDITS_TITLE in citation["article_path"] for citation in citations):
@@ -779,6 +787,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     예, 아니요로 답할 것을 물었는데 조문이 넓게만 적었으면(`is_open_case`) 지침과 답 형식 줄에 `OPEN_CASE_…` 글을 더한다. 다른 질문이 받는 글은 그대로다.
     규정의 말이 학생의 말과 다른 두 가지(「수강 취소」, 휴학생의 자격)와, 조문을 받고도 잘못 읽는 세 가지(전공의 학점, 교양의 학점, 복수전공의 선발)에는
     풀이를 한 줄 적는다(`_word_notes`).
+    성적 등급을 대고 재수강을 물었으면 조문의 「C+ 등급 이하」를 풀어 적고, 질문의 등급이 거기에 드는지 한 줄 적는다(`letter_grades`).
     휴학생이 물었으면 계절수업의 조에 적힌 「재적생」 바로 뒤에도 휴학생이 든다고 적는다(`_mark_enrolled`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
@@ -795,7 +804,8 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
         ]
     result = {**result, "citations": _mark_first_paragraphs(result["citations"])}
     notes = ai_notes(result["citations"], result.get("search_words") or message, message)
-    snippets = notes.snippets
+    grades = compare(notes.snippets, message, result.get("search_words", ""))
+    snippets = grades.snippets if grades else notes.snippets
     if _about_leave(result, message):
         snippets = [_mark_enrolled(citation, snippet) for citation, snippet in zip(result["citations"], snippets)]
     articles = "\n\n".join(_article_text({**citation, "snippet": snippet}) for citation, snippet in zip(result["citations"], snippets))
@@ -814,7 +824,10 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     system, form = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT, answer_format(lang, markdown=markdown)
     if is_open_case(message, result["citations"], result.get("search_words", "")):
         system, form = open_case_prompt(system), form + OPEN_CASE_FORMATS.get(lang, OPEN_CASE_FORMATS["ko"])
-    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{_word_notes(result, message)}{_stay_note(result, message)}{form}"
+    words = _word_notes(result, message, barred=bool(grades and grades.barred))
+    if grades and grades.note:
+        words += f"{grades.note}\n\n"
+    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{words}{_stay_note(result, message)}{form}"
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
 
 
@@ -1603,7 +1616,7 @@ class AiChat:
                 except AiUnavailable:
                     pass
             # 검색어가 없으면 검색 생략 표지를 넘긴다. 요청을 아는 쪽(build_result)이 대화 번호를 담는다.
-            result = search(SKIP_SEARCH if query is None else query)
+            result = search(SKIP_SEARCH if query is None else with_retake_terms(message, query))
             if query is not None and query != message:
                 result = {**result, "search_words": query}  # AI에게 보내는 글과, 지침을 더 보낼지 고르는 데만 쓴다(build_messages, is_open_case). 화면에는 보내지 않는다.
             if understood is not None:

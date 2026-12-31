@@ -201,7 +201,8 @@ python -m uvicorn api.serve:app --host 127.0.0.1 --port 8000
 4. 목록 파일에서 그 규정의 `effective_date`를 새 시행일로 고친다.
 5. 자기 컴퓨터에서 `KUMOH_REGULATION_MANIFEST_PATH`로 새 목록 파일을 가리키고 `python -B api/scripts/eval_retrieval.py`를 돌려
    적중률을 옛 글과 견준다. 맨 끝의 「적용 대상 쪽지」 줄에서 「자리가 없어 붙지 않음」으로 나온 것은 조문의 숫자나 말이 바뀐
-   기준이다. 부칙을 읽고 3번의 목록을 고친다. 서버도 띄워 `/api/v1/health`의 `chunk_count`를 적어 둔다.
+   기준이다. 부칙을 읽고 3번의 목록을 고친다. 그 앞의 「재수강 등급」 줄에 「읽지 못함」이 있으면 규정이 재수강 조건을 적는 법이 바뀐 것이다.
+   그대로 올리면 「D+ 받은 과목 재수강할 수 있어?」에 다시 거꾸로 답할 수 있으니 `api/app/services/letter_grades.py`를 먼저 고친다. 서버도 띄워 `/api/v1/health`의 `chunk_count`를 적어 둔다.
 6. Render 대시보드에서 서비스를 고르고 **Environment**의 **Secret Files**에서 **Edit**를 누른다. 규정 글 파일 이름 옆의 눈 모양
    버튼을 눌러 안의 글을 모두 지우고 새 글을 붙여 넣은 뒤 **Done**을 누른다. 목록 파일도 같은 방법으로 바꾼다. **파일 이름은 그대로 둔다.**
 7. 두 파일을 모두 바꾼 다음 저장 버튼 옆의 화살표에서 **Save and deploy**를 고른다. 한 파일만 바꾸고 저장하면 옛 시행일이
