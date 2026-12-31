@@ -743,7 +743,7 @@ def has_semesters_left(text: str) -> bool:
 def semester_terms(text: str) -> tuple[str, ...]:
     """계절수업을 물은 줄에 더 붙일 말. 등록할 학기가 남은 학생이 졸업할 수 있는지 물었으면 몇 학기를 등록해야 하는지 적은 조를 찾는다.
 
-    학점이 많이 모자란 학생이 물었으면 한 번에 몇 학점까지 들을 수 있는지 적은 조를 찾는다.
+    학점이 많이 모자란 학생이 물었으면 한 번에 몇 학점까지 들을 수 있는지 적은 조를, 이미 통과한 과목을 재수강해 채우려는 학생이 물었으면 앞서 딴 학점이 취소된다고 적은 조를 찾는다.
     """
 
     if REVIEWED[0] in text:
@@ -751,7 +751,9 @@ def semester_terms(text: str) -> tuple[str, ...]:
     if not asks_to_finish(text):
         return ()
     if not has_semesters_left(text):
-        return (*LIMIT_OF_A_SEASON, *FINISHING_IN_THE_SEASON) if lacks_more_than(text, A_LOT) is not False else ()
+        if lacks_more_than(text, A_LOT) is not False:
+            return (*LIMIT_OF_A_SEASON, *FINISHING_IN_THE_SEASON)
+        return FINISHING_IN_THE_SEASON if fills_up_by_retaking(text) else ()
     if not _EARLIER.search(text):
         return SEMESTERS
     return () if _HOW_TO_APPLY.search(text) else EARLIER

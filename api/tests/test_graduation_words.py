@@ -1023,6 +1023,16 @@ class LacksMoreThanTests(unittest.TestCase):
                 self.assertNotIn("수강학점", search_query(question).split())
         self.assertNotIn("수강학점", search_query("7학기째인데 12학점 남았어. 계절로 채우면 졸업돼?").split())
 
+    def test_the_rule_on_credits_of_a_retaken_course_is_looked_for(self):
+        # 앞서 딴 학점이 취소된다고 적은 조가 다섯 조문에 들지 않으면, 재수강해도 학점이 늘지 않는다는 글을 보낼 수 없다.
+        for question in ("졸업까지 5학점 부족한데 예전에 C+ 받은 과목 두 개 여름 계절에 재수강하면 그걸로 채워져?", "3학점 모자란데 이미 통과한 과목을 계절로 재수강해서 채우면 졸업돼?"):
+            with self.subTest(question=question):
+                self.assertEqual(semester_terms(question), ("졸업요건", "졸업소요학점"))
+                self.assertTrue({"계절수업", "졸업요건", "졸업소요학점"} <= set(search_query(question).split()))
+        for question in ("3학점 모자란데 F 받은 과목을 계절로 재수강해서 채우면 졸업돼?", "C+ 받은 과목을 계절에 재수강할 수 있어?", "평점 때문에 C+ 받은 과목을 계절로 재수강하면 졸업돼?"):
+            with self.subTest(question=question):
+                self.assertEqual(semester_terms(question), ())
+
     def test_credits_written_in_words_are_read(self):
         ones = (("", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"), ("", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"))
         tens = (("", "십", "이십", "삼십", "사십"), ("", "열", "스물", "서른", "마흔"))
