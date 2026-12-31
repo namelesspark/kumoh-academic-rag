@@ -24,7 +24,7 @@
 .hand-head { position: relative; display: flex; align-items: center; height: 46px; padding: 0 var(--hand-inset, 9px); cursor: grab; touch-action: none; }
 .hand[data-moving] .hand-head { cursor: grabbing; }
 .hand-head::before { content: ""; position: absolute; top: 0; left: calc(50% - 27px); width: 54px; height: 6px; background: var(--card-mark); transform: skewX(-32deg); pointer-events: none; }
-.hand-title { flex: 1; margin: 0; font-size: .95rem; font-weight: 700; white-space: nowrap; }
+.hand-title { flex: 1; min-width: 0; margin: 0; font-size: .95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hand-tool { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 44px; padding: 0; border: 0; border-radius: var(--corner); background: none; color: var(--ink); cursor: pointer; }
 .hand-tool svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 120ms ease-out; }
 .hand-tool:not(:disabled):hover { color: var(--link-ink); }
@@ -80,7 +80,6 @@
 @keyframes hand-wait { 0%, 70%, 100% { opacity: .25; } 30% { opacity: 1; } }
 
 /* 창이 열린 동안 손글씨 버튼은 눌린 모양이다. 질문 추천 버튼과 같다. */
-#handwriting-button { border: 1.5px solid var(--edge-strong); }
 #handwriting-button[aria-expanded="true"] { border-color: var(--focus-ink); background: var(--tint); box-shadow: var(--deboss); }
 /* 채팅 화면에서는 창이 가린 높이(--hand-cover)만큼 대화 끝을 비워, 답의 마지막 줄까지 창 위로 올려 볼 수 있다. */
 body[data-view="chat"] .transcript { padding-bottom: calc(20px + var(--hand-cover, 0px)); }
@@ -92,4 +91,7 @@ body[data-view="chat"] .transcript { padding-bottom: calc(20px + var(--hand-cove
 @media (forced-colors: active) {
   .hand-face { border: 1px solid CanvasText; clip-path: none; }
   .hand-shade { display: none; }
+  /* 윈도우의 고대비 화면. 바탕은 시스템 색으로 바뀌는데 SVG 선은 그대로라 글씨가 묻힌다. */
+  .hand-ink { stroke: CanvasText; }
+  .hand-wait i { background: CanvasText; forced-color-adjust: none; }
 }

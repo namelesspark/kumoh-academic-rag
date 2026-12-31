@@ -435,9 +435,9 @@ test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전�
   // 세 버튼은 줄에 나란히 있고 단계마다 제 버튼만 가리킨다.
   const targets = title => [...app.steps.find(step => step.title === title).target];
   assert.deepEqual(["질문 추천", "사진으로 묻기", "손글씨로 쓰기"].map(targets), [[".picks-button"], ["#photo-attach"], ["#handwriting-button"]]);
-  // 손글씨 단계는 쓰는 법, 저절로 보내지 않는다는 것, 창을 옮기는 법, 그림을 저장하지 않는다는 것을 알린다.
+  // 손글씨 단계는 쓰는 법, 저절로 보내지 않는다는 것, 쓰다 멈추면 글씨 그림이 AI에게 간다는 것, 창을 옮기는 법을 알린다.
   const write = app.steps.find(step => step.title === "손글씨로 쓰기").text;
-  for (const word of ["마우스나 손가락으로", "보내기를 누르기 전까지는 보내지 않아요", "끌면 옮길 수", "저장하지 않아요"]) assert.ok(write.includes(word), word);
+  for (const word of ["마우스나 손가락으로", "글씨 그림이 AI에게 가고", "보내기를 눌러야 보내져요", "끌면 옮길 수"]) assert.ok(write.includes(word), word);
   // 기능 카드 단계: 카드를 누르면 그 기능이 열린다고만 적는다(네 카드는 바로 기능을 부르고, 두 카드만 그 자리에 패널을 편다).
   assert.equal(app.steps.find(step => step.title === "기능 바로가기").text, "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요.");
   assert.doesNotMatch(script, /그 자리에 기능이 펼쳐져요|"빠른 실행"/);

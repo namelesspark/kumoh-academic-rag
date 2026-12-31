@@ -13,7 +13,7 @@
   // 손을 멈춘 뒤 읽기까지 기다리는 시간과, 서버를 기다리는 한도(서버는 15초에 끊는다).
   const restMs = 1200, waitMs = 20_000;
   // 창과 화면 가장자리·입력 줄 사이의 간격, 창 너비, 종이 높이의 처음 값과 가장 낮은 값.
-  const edge = 8, gap = 8, wide = 480, paperHeight = 172, paperLeast = 96;
+  const edge = 8, gap = 8, wide = 480, paperHeight = 172, paperLeast = 56;
   // 보내는 그림: 글씨 둘레 여백, 선 굵기, 가장 긴 변.
   const margin = 20, line = 3.4, longest = 1024;
   const svgNs = "http://www.w3.org/2000/svg";
@@ -70,12 +70,13 @@
   doc.body.append(pad);
 
   // strokes는 획마다의 점과 선이다. text는 지금 글씨를 읽은 글이고, 글씨가 바뀌면 null이 된다. asking은 읽는 중인 요청이다.
-  let open = false, strokes = [], drawingNow = null, text = null, note = null, asking = null, timer = 0, putAfter = false, moved = null, penSeen = false;
+  // drawn은 지금 글씨를 쓴 종이의 크기, shrink는 종이가 그보다 작아졌을 때 글씨를 줄여 보이는 비율이다.
+  let open = false, strokes = [], drawingNow = null, text = null, note = null, asking = null, timer = 0, putAfter = false, moved = null, penSeen = false, drawn = null, shrink = 1;
 
   // ── 쓰기 ──
   const spot = event => {
     const box = ink.getBoundingClientRect();
-    return [Math.round((event.clientX - box.left) * 10) / 10, Math.round((event.clientY - box.top) * 10) / 10];
+    return [Math.round((event.clientX - box.left) / shrink * 10) / 10, Math.round((event.clientY - box.top) / shrink * 10) / 10];
   };
   // 점과 점의 가운데를 지나는 곡선. 점 하나는 둥근 점으로 찍힌다.
   function curve(points) {
@@ -93,19 +94,29 @@
     asking = null;
     text = note = null;
     putAfter = false;
-    if (strokes.length && !drawingNow) timer = setTimeout(ask, restMs);
+    if (open && strokes.length && !drawingNow) timer = setTimeout(ask, restMs);
     show();
   }
   paper.addEventListener("pointerdown", event => {
-    if (event.pointerType === "pen") penSeen = true;
+    if (event.pointerType === "pen") {
+      penSeen = true;
+      // 펜보다 먼저 닿은 손바닥이 획을 긋고 있었으면 그 획을 버리고 펜으로 쓴다.
+      if (drawingNow?.type === "touch") drop(1);
+    }
     // 펜을 쓰는 동안 닿은 손바닥, 두 번째 손가락, 마우스 오른쪽 버튼은 획이 아니다.
     if (drawingNow || !event.isPrimary || event.button !== 0 || (penSeen && event.pointerType === "touch")) return;
     event.preventDefault();
     paper.setPointerCapture?.(event.pointerId);
+    // 마우스로 쓸 때는 초점을 창에 둔다. 쓰고 나서 Enter를 누르면 넣기이고, Tab은 창의 버튼으로 간다.
+    if (!coarse()) pad.focus({ preventScroll: true });
+    if (!strokes.length) drawn = null;
+    fit();
+    // 줄여 보이는 동안 쓰면 그만큼 넓은 종이에 쓰는 셈이다.
+    if (drawn) drawn = { width: Math.max(drawn.width, paper.clientWidth / shrink), height: Math.max(drawn.height, paper.clientHeight / shrink) };
     const path = doc.createElementNS(svgNs, "path"), points = [spot(event)];
     path.setAttribute("d", curve(points));
     ink.append(path);
-    drawingNow = { id: event.pointerId, points, path };
+    drawingNow = { id: event.pointerId, type: event.pointerType, points, path };
     strokes.push(drawingNow);
     changed();
   });
@@ -133,6 +144,15 @@
   }
   undo.addEventListener("click", () => drop(1));
   wipe.addEventListener("click", () => drop(strokes.length));
+
+  // 종이가 글씨를 쓴 때보다 작아지면(자판이 올라왔거나 휴대전화를 돌렸다) 글씨를 줄여 모두 보이게 한다. 보내는 그림은 달라지지 않는다.
+  function fit() {
+    const { width, height } = ink.getBoundingClientRect();
+    if (!width || !height || drawingNow) return;
+    drawn = { width: Math.max(width, drawn?.width ?? 0), height: Math.max(height, drawn?.height ?? 0) };
+    shrink = strokes.length ? Math.min(1, width / drawn.width, height / drawn.height) : 1;
+    ink.setAttribute("viewBox", `0 0 ${width / shrink} ${height / shrink}`);
+  }
 
   // ── 읽기 ──
   // 글씨가 있는 자리만 잘라 흰 바탕에 검은 선으로 그린다. 종이 색과 테마는 그림에 들어가지 않는다.
@@ -192,6 +212,7 @@
     // 손가락으로 쓰는 화면에서 질문 칸에 초점을 주면 자판이 올라와 창을 가린다.
     if (!coarse()) input.focus({ preventScroll: true });
   }
+  pad.addEventListener("keydown", event => { if (event.key === "Enter" && event.target === pad && !event.repeat && strokes.length) { event.preventDefault(); put.click(); } });
   put.addEventListener("click", () => {
     if (text) { insert(); return; }
     putAfter = true;
@@ -224,35 +245,57 @@
   }
 
   // ── 창 자리 ──
-  // 지금 보이는 칸. 화면을 확대했거나 자판이 올라왔으면 보이는 칸(visualViewport)을 쓴다.
+  // 지금 보이는 칸. 자판이 올라왔으면 남은 칸(visualViewport)을 쓴다. 두 손가락으로 확대한 화면은 원래 칸을 쓴다. 확대한 만큼 창이 좁아지면 닫기 버튼이 잘린다.
   function viewport() {
     const view = window.visualViewport;
-    return view?.width > 0 && view.height > 0 ? { left: view.offsetLeft, top: view.offsetTop, width: view.width, height: view.height } : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    return view?.width > 0 && view.height > 0 && !(view.scale > 1.01) ? { left: view.offsetLeft, top: view.offsetTop, width: view.width, height: view.height } : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   }
-  // 입력 줄에 왼쪽을 맞추고 줄 바로 아래나 위의 넓은 쪽에 연다. 입력 줄은 가리지 않는다. 종이의 양 끝은 줄 안쪽 버튼의 끝과 같다. 자리가 낮으면 종이를 줄인다.
-  // 화면을 굴려 입력 줄이 화면 밖으로 나가면 창도 따라 나간다(지도를 가리지 않는다). 끌어서 옮긴 창은 그 자리에 둔다.
-  function place() {
-    if (!open) return;
+  // 줄 아래에서 창이 비켜야 할 끝. 고른 사진을 빼는 버튼이나 알림이 줄 아래에 있으면 그 아래다.
+  const meta = doc.querySelector(".composer-meta");
+  const under = anchor => { const box = meta?.getBoundingClientRect(); return box?.height > 0 ? Math.max(anchor.bottom, box.bottom) : anchor.bottom; };
+  // 입력 줄에 왼쪽을 맞춘다. 채팅 화면에서는 들어가면 줄 위에, 첫 화면에서는 들어가면 줄 아래에, 아니면 위아래 가운데 넓은 쪽에 연다.
+  // 종이의 양 끝은 줄 안쪽 버튼의 끝과 같다. 자리가 낮으면 종이를 줄인다. 화면을 굴려 입력 줄이 화면 밖으로 나가면 창도 따라 나간다(지도를 가리지 않는다).
+  // 끌어서 옮긴 창은 그 자리에 둔다. 창이 줄을 덮었으면 true를 돌려준다.
+  function settle() {
     const anchor = row.getBoundingClientRect(), view = viewport(), width = Math.min(wide, view.width - 2 * edge, Math.max(anchor.width, 280));
-    const above = anchor.top - view.top - gap - edge, below = view.top + view.height - anchor.bottom - gap - edge, room = moved ? view.height - 2 * edge : Math.max(above, below);
+    const bottom = under(anchor), above = anchor.top - view.top - gap - edge, below = view.top + view.height - bottom - gap - edge;
     const first = (row.firstElementChild ?? button).getBoundingClientRect(), frame = head.offsetHeight + foot.offsetHeight + 6;
+    const chatting = doc.body.getAttribute("data-view") === "chat" && above >= frame + paperLeast, room = moved ? view.height - 2 * edge : chatting ? above : Math.max(above, below);
     pad.style.setProperty("--hand-inset", `${Math.max(4, first.left - anchor.left - 1.5)}px`);
     pad.style.setProperty("--hand-width", `${Math.floor(width)}px`);
     pad.style.setProperty("--hand-paper", `${Math.round(Math.max(paperLeast, Math.min(paperHeight, room - frame)))}px`);
-    const height = pad.offsetHeight;
-    const x = moved ? moved.x : anchor.left;
-    const y = moved ? moved.y : below >= height || below >= above ? anchor.bottom + gap : anchor.top - gap - height;
-    pad.style.setProperty("--hand-x", `${Math.round(Math.max(view.left + edge, Math.min(x, view.left + view.width - width - edge)))}px`);
+    const height = pad.offsetHeight, up = chatting || (below < height && below < above);
+    const x = moved ? moved.x : anchor.left, y = moved ? moved.y : up ? anchor.top - gap - height : bottom + gap;
     const away = !moved && (anchor.bottom <= view.top || anchor.top >= view.top + view.height);
+    pad.style.setProperty("--hand-x", `${Math.round(Math.max(view.left + edge, Math.min(x, view.left + view.width - width - edge)))}px`);
     pad.style.setProperty("--hand-y", `${Math.round(away ? y : Math.max(view.top + edge, Math.min(y, view.top + view.height - height - edge)))}px`);
-    cover(moved || y > anchor.top ? 0 : height + gap);
+    fit();
+    cover(moved || !up ? 0 : height + gap);
+    // 대화 칸이 비울 높이보다 낮으면(옆으로 돌린 휴대전화) 비운 만큼 입력 줄이 밀려난다. 그때는 비우지 않는다.
+    if (Math.abs(row.getBoundingClientRect().top - anchor.top) > 1) cover(0);
+    const box = pad.getBoundingClientRect();
+    return !away && box.bottom > anchor.top && box.top < bottom && box.right > anchor.left && box.left < anchor.right;
+  }
+  function place(clear) {
+    if (!open) return;
+    // 창을 열거나 입력 줄이 커진 때, 첫 화면의 위아래 어디에도 다 들어가지 않으면 모자란 만큼 화면을 굴려 줄 아래에 자리를 만든다. 옆으로 돌린 휴대전화에서 필요하다.
+    if (clear === true && !moved && doc.body.getAttribute("data-view") !== "chat") {
+      const anchor = row.getBoundingClientRect(), view = viewport(), full = head.offsetHeight + foot.offsetHeight + 6 + paperHeight + gap + edge;
+      const lack = under(anchor) + full - view.top - view.height;
+      if (lack > 0 && anchor.top - view.top < full) window.scrollBy(0, Math.max(0, Math.min(lack, anchor.top - view.top - edge)));
+    }
+    // 질문 칸에 글을 치는데 자판이 올라와 창 놓을 자리가 없으면 창을 닫는다. 글씨는 남는다.
+    if (settle() && doc.activeElement === input && !grab && (!moved || coarse())) closePad();
   }
   // 대화의 끝을 보고 있었으면 창 위로 올려 준다. 답이 만들어지는 중이면 chat.js가 따라가므로 두고 본다.
+  // chat.js는 자기가 맞춘 자리(followedScrollTop)와 지금 자리가 다르면 학생이 굴린 것으로 보고 따라가기를 멈춘다. 비운 높이가 바뀌어 옮겨진 자리는 학생이 굴린 것이 아니므로 그 값도 맞춘다.
   function cover(size) {
-    if (transcript.style.getPropertyValue("--hand-cover") === `${size}px`) return;
-    const atEnd = transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 2;
+    if ((transcript.style.getPropertyValue("--hand-cover") || "0px") === `${size}px`) return;
+    const from = transcript.scrollTop, atEnd = transcript.scrollHeight - transcript.clientHeight - from < 2;
+    const followed = followedScrollTop !== null && Math.abs(from - followedScrollTop) <= 2;
     transcript.style.setProperty("--hand-cover", `${size}px`);
     if (size && atEnd && !activeConversation?.pending) transcript.scrollTop = transcript.scrollHeight;
+    if (followed) followedScrollTop = transcript.scrollTop;
   }
   let grab = null;
   head.addEventListener("pointerdown", event => {
@@ -276,6 +319,12 @@
   window.visualViewport?.addEventListener("resize", place);
   window.visualViewport?.addEventListener("scroll", place);
   doc.addEventListener("scroll", place, true);
+  // 질문이 길어져 입력 줄이 커지거나 고른 사진의 버튼이 줄 아래에 생기면 자리를 다시 잡는다.
+  const form = doc.querySelector("#composer");
+  if (typeof ResizeObserver === "function") {
+    const grown = new ResizeObserver(() => place(true));
+    for (const node of [row, meta, form]) if (node) grown.observe(node);
+  }
 
   // ── 열고 닫기 ──
   const drawerOpened = () => doc.body.getAttribute("data-conversation-drawer") === "open";
@@ -288,12 +337,13 @@
     button.setAttribute("aria-expanded", "true");
     if (coarse()) input.blur();
     show();
-    place();
+    place(true);
     if (byKey) pad.focus({ preventScroll: true });
     if (strokes.length && text === null) timer = setTimeout(ask, restMs);
   }
   // 닫아도 쓰던 글씨는 남겨 다시 열면 이어 쓴다. forget이면 지운다.
   function closePad(forget = false) {
+    drawingNow = null;
     if (forget) drop(strokes.length); else { clearTimeout(timer); asking?.abort(); asking = null; putAfter = false; }
     if (!open) return;
     open = false;
@@ -307,15 +357,17 @@
   // 메뉴·서랍·확인 창이 먼저 닫히고, 그것들이 쓰지 않은 Esc만 창을 닫는다.
   doc.addEventListener("keydown", event => { if (open && event.key === "Escape" && !event.defaultPrevented && !event.isComposing) { event.preventDefault(); closePad(); } });
   // 질문을 보냈거나, 새 대화를 열었거나, 학생이 바뀌었으면 글씨도 지운다.
-  // chat.js는 받아들인 질문만 칸에서 비운다. 보내지지 않은 질문이면 글씨도 창도 그대로 둔다.
+  // chat.js는 받아들인 질문과 사진만 칸에서 비운다. 보내지지 않은 질문이면 글씨도 창도 그대로 둔다.
   let sending = false;
-  const form = doc.querySelector("#composer");
   form?.addEventListener("submit", () => { sending = Boolean(input.value.trim() || photoFile.files?.length); }, true);
-  form?.addEventListener("submit", () => { if (sending && !input.value.trim()) closePad(true); });
-  doc.querySelector("#new-conversation")?.addEventListener("click", () => closePad(true));
-  onStudentChange(() => closePad(true));
+  form?.addEventListener("submit", () => { if (sending && !input.value.trim() && !photoFile.files?.length) closePad(true); });
+  onNewConversation(() => closePad(true));
+  // 화면 언어만 바꿔도 불린다(이름표를 새로 받는다). 학생이 그대로면 글씨를 남긴다.
+  let who = selectedStudent?.id;
+  onStudentChange(() => { if (selectedStudent?.id !== who) { who = selectedStudent?.id; closePad(true); } });
   for (const other of ["#question-picks-button", "#guide-button"]) doc.querySelector(other)?.addEventListener("click", () => closePad());
-  new MutationObserver(() => closePad()).observe(doc.body, { attributes: true, attributeFilter: ["data-view", "data-conversation-drawer"] });
+  // 화면 바뀜, 대화 목록 서랍, 학적 정보 판, 기능 카드.
+  new MutationObserver(() => closePad()).observe(doc.body, { attributes: true, attributeFilter: ["data-view", "data-conversation-drawer", "data-student-panel", "data-feature-direction"] });
   new MutationObserver(() => { if (screen.hidden) closePad(true); }).observe(screen, { attributes: true, attributeFilter: ["hidden"] });
   onLangChange(() => { label(); place(); });
   label();
