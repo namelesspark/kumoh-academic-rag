@@ -7,7 +7,7 @@ from unicodedata import normalize
 
 from api.regulation_app import build_regulations_retrieval
 
-from app.services.chat_relevance import keep_topic, search_query
+from app.services.chat_relevance import keep_topic, needed_article, search_query
 from app.services.graduation_words import (
     EARLIER, asks_another_season_matter, asks_to_finish, fills_up_by_retaking, finishes_in_the_vacation, graduation_terms, has_semesters_left, lacks_more_than, list_article_test,
     names_only_the_total, names_the_five_year_major, semester_terms, stays_short, takes_a_later_semester,
@@ -1008,30 +1008,58 @@ class LacksMoreThanTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertFalse(lacks_more_than(question, 9))
 
-    def test_the_limit_of_one_season_is_looked_for(self):
-        """한 번에 들을 수 있는 학점보다 많이 모자라거나 얼마가 모자란지 모르면, 그 한도를 적은 조의 말로도 찾는다."""
-        words = ("수강학점", "졸업요건", "졸업소요학점")
-        for question in ("130 중 122인데 여름 계절만 들어서 졸업 가능?", "121/130이면 계절 한번 듣고 졸업하나요", "7학점 남았는데 계절로 채우면 졸업돼?", "12학점 남았는데 8학점은 가을에 듣고 나머지는 계절로 채우면 졸업돼?"):
-            with self.subTest(question=question):
-                self.assertEqual(semester_terms(question), words)
-                self.assertTrue({"계절수업", *words} <= set(search_query(question).split()))
+    def test_the_article_that_holds_the_answer_is_named(self):
+        """많이 모자라거나 얼마가 모자란지 모르면 한 번의 한도를 적은 조가, 이미 딴 과목을 재수강해 채우려 하면 앞서 딴 학점이 취소된다고 적은 조가 꼭 있어야 한다."""
         for question in (
-            "6학점 남았는데 계절로 채우면 졸업돼?", "130 중 124인데 여름 계절 들으면 졸업 가능?", "계절로 채우면 졸업돼?", "계절에 7학점 들어도 돼?", "7학점 남았는데 여름이랑 겨울 계절로 채우면 졸업돼?", "졸업은 130인데 138학점 들었고 전공필수 하나 계절로 들으면 졸업돼?",
+            "130 중 122인데 여름 계절만 들어서 졸업 가능?", "121/130이면 계절 한번 듣고 졸업하나요", "7학점 남았는데 계절로 채우면 졸업돼?", "12학점 남았는데 8학점은 가을에 듣고 나머지는 계절로 채우면 졸업돼?",
+            "12학점 모자란데 방학에 수업 들어서 채우면 졸업돼?", "졸업 9학점 계절컷?",
         ):
             with self.subTest(question=question):
-                self.assertEqual(semester_terms(question), ())
-                self.assertNotIn("수강학점", search_query(question).split())
-        self.assertNotIn("수강학점", search_query("7학기째인데 12학점 남았어. 계절로 채우면 졸업돼?").split())
-
-    def test_the_rule_on_credits_of_a_retaken_course_is_looked_for(self):
-        # 앞서 딴 학점이 취소된다고 적은 조가 다섯 조문에 들지 않으면, 재수강해도 학점이 늘지 않는다는 글을 보낼 수 없다.
+                self.assertEqual(needed_article(question), "수강학점")
         for question in ("졸업까지 5학점 부족한데 예전에 C+ 받은 과목 두 개 여름 계절에 재수강하면 그걸로 채워져?", "3학점 모자란데 이미 통과한 과목을 계절로 재수강해서 채우면 졸업돼?"):
             with self.subTest(question=question):
-                self.assertEqual(semester_terms(question), ("졸업요건", "졸업소요학점"))
-                self.assertTrue({"계절수업", "졸업요건", "졸업소요학점"} <= set(search_query(question).split()))
-        for question in ("3학점 모자란데 F 받은 과목을 계절로 재수강해서 채우면 졸업돼?", "C+ 받은 과목을 계절에 재수강할 수 있어?", "평점 때문에 C+ 받은 과목을 계절로 재수강하면 졸업돼?"):
+                self.assertEqual(needed_article(question), "성적인정")
+        for question in (
+            "6학점 남았는데 계절로 채우면 졸업돼?", "130 중 124인데 여름 계절 들으면 졸업 가능?", "계절로 채우면 졸업돼?", "계절에 7학점 들어도 돼?", "7학점 남았는데 여름이랑 겨울 계절로 채우면 졸업돼?", "졸업은 130인데 138학점 들었고 전공필수 하나 계절로 들으면 졸업돼?",
+            "7학기째인데 12학점 남았어. 계절로 채우면 졸업돼?", "3학점 모자란데 F 받은 과목을 계절로 재수강해서 채우면 졸업돼?", "C+ 받은 과목을 계절에 재수강할 수 있어?", "평점 때문에 C+ 받은 과목을 계절로 재수강하면 졸업돼?",
+            # 계절수업을 묻지 않았다.
+            "졸업학기인데 9학점만 들어도 돼?", "막학기라 남은 7학점만 신청했어. 졸업돼?", "D0 받은 과목을 재수강하면 졸업학점 3학점 채워져?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(needed_article(question), "")
+
+    def test_the_search_words_stay_as_they_were(self):
+        # 제목을 검색어에 더하면 그 조가 이미 와 있던 질문에서도 조문의 차례가 바뀐다.
+        for question in ("130 중 122인데 여름 계절만 들어서 졸업 가능?", "3학점 모자란데 이미 통과한 과목을 계절로 재수강해서 채우면 졸업돼?"):
             with self.subTest(question=question):
                 self.assertEqual(semester_terms(question), ())
+                self.assertFalse({"수강학점", "성적인정", "졸업소요학점"} & set(search_query(question).split()))
+
+    def test_an_amount_that_cannot_be_read_is_unclear(self):
+        # 얼마가 모자란지 모르면 모자라지 않는다고 여겨, 전공 네 과목이 남은 학생에게도 채우면 졸업한다고 답했다(2027-01-01 실제 모델).
+        for question in (
+            "졸업 9학점 계절컷?", "졸업 12 학점 계절컷?", "전공 네 과목 남았어요. 다 3학점짜리예요", "전공 네과목 남았어요", "세 과목 남았어요", "다섯 과목 남았어요", "여섯 과목 남았어요", "일곱 과목 남았어요", "여덟 과목 남았어요", "3과목 남았어요", "9 과목 남았어요",
+            "3학점 3개랑 2학점 2개만 더 들으면 끝인데", "3 학점 4 개만 들으면 끝인데", "124인 줄 알았는데 다시 세보니까 120이네요. 130 맞춰야 되는데",
+            "only 9 credits and I'm done", "three classes left", "three major classes left", "3 courses left", "four courses left", "five classes left", "six classes left", "6 classes left",
+            "还有三门课", "还有四门课", "还有五门课", "还有六门课", "还有3门课", "还有6门课", "9学分搞定就毕业", "9个学分搞定就毕业", "3 कोर्स बचे हैं", "तीन कोर्स बचे हैं", "चार क्लास बची हैं", "पाँच कोर्स बचे हैं", "पांच कोर्स बचे हैं", "6 विषय बचे हैं", "9 क्रेडिट और डिग्री",
+        ):
+            with self.subTest(question=question):
+                self.assertIsNone(lacks_more_than(question, 6))
+        for question in (
+            "졸업 6학점 계절컷?", "졸업 5학점 계절컷?", "평점 3.7학점인데", "전공 두 과목 남았어요", "한 과목 남았어요", "2과목 남았어요", "13과목 들었어요", "3학점 2개만 더 들으면 끝인데", "졸업 130학점 채우면 끝인데", "124인데 130 맞춰야 되는데",
+            "only 3 credits and I'm done", "two classes left", "one class left", "2 classes left", "13 courses done", "还有两门课", "还有2门课", "3学分搞定就毕业", "2 कोर्स बचे हैं", "दो कोर्स बचे हैं", "3 क्रेडिट और डिग्री",
+        ):
+            with self.subTest(question=question):
+                self.assertIs(lacks_more_than(question, 6), False)
+        self.assertIs(lacks_more_than("졸업 9학점 계절컷?", 9), False)
+        # 모자란 학점을 읽었으면 그 수를 본다.
+        self.assertIs(lacks_more_than("3학점 모자란데 이번 학기에 세 과목 들었어요", 6), False)
+
+    def test_a_total_written_in_words_is_read(self):
+        for question in ("지금까지 백이십삼 학점을 들었고 백삼십 학점이면 졸업인데", "졸업은 백삼십학점인데 백 이십삼학점 들었어요", "졸업은 백삼십학점인데 백이십 삼학점 들었어요", "졸업은 백서른 학점인데 백스물세 학점 들었어요"):
+            with self.subTest(question=question):
+                self.assertIs(lacks_more_than(question, 6), True)
+                self.assertIs(lacks_more_than(question, 7), False)
 
     def test_credits_written_in_words_are_read(self):
         ones = (("", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"), ("", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"))
@@ -1262,8 +1290,8 @@ class SemestersLeftTests(unittest.TestCase):
 class EveryWordTests(unittest.TestCase):
     """규칙에 적은 낱말을 하나씩 넣어 본다. 빈자리(`_`)에 들어갈 말은 `/`로 나눈다. 규칙에서 낱말 하나를 지우면 그 줄이 실패한다."""
 
-    def check(self, seen, *, yes=(), no=()):
-        for expected, rows in ((True, yes), (False, no)):
+    def check(self, seen, *, yes=(), no=(), unclear=()):
+        for expected, rows in ((True, yes), (False, no), (None, unclear)):
             for template, words in rows:
                 for word in words.split("/"):
                     question = template.replace("_", word)
@@ -1589,8 +1617,10 @@ class EveryWordTests(unittest.TestCase):
             ),
             no=(
                 ("I need _ more credits", "three/four/five/six"), ("还差_学分", "一个/二/两个/三个/四个/五个/六个"), ("मुझे _ क्रेडिट और चाहिए", "तीन/चार/पांच/पाँच/छह"), ("121학점_ 3학점 남음", "이고"), ("8학점 남았는데 사회봉사 2학점은 _", "했고"),
-                ("9학점 남았는데 2학기에 3학점 _ 겨울에 6학점 들을래", "신청했고/신청해서/신청했는데/수강 중/수강중"), ("복전 9학점 모자란데 _ 계절 3학점만 채우고 졸업돼?", "포기하면/포기하고"), ("계절학기로 지금까지 12학점 _ 졸업돼?", "들었는데/들은 상태인데/이수했는데"), ("계절에 6학점 _ 졸업돼?", "들으면"), ("Can I take 9 credits this _ and a winter class?", "semester/term/fall/spring"),
+                ("9학점 남았는데 2학기에 3학점 _ 겨울에 6학점 들을래", "신청했고/신청해서/신청했는데/수강 중/수강중"), ("복전 9학점 모자란데 _ 계절 3학점만 채우고 졸업돼?", "포기하면/포기하고"), ("계절에 6학점 _ 졸업돼?", "들으면"),
             ),
+            # 모자란 학점이 아닌 수다. 한도보다 큰 수라서 얼마가 모자란지는 알 수 없다고 본다.
+            unclear=(("계절학기로 지금까지 12학점 _ 졸업돼?", "들었는데/들은 상태인데/이수했는데"), ("Can I take 9 credits this _ and a winter class?", "semester/term/fall/spring")),
         )
 
     def test_how_many_credits_are_missing(self):
@@ -1608,9 +1638,10 @@ class EveryWordTests(unittest.TestCase):
                 ("130학점 중에 120학점_ 했어", "/이나 이수/정도 이수/쯤 이수/넘게 이수/을 이수/까지 이수"), ("여름 겨울 나눠서 듣는데 8학점 남았고 _", "등록 안 해/등록금 안 내/등록을 안 해/등록은 안 해/안 등록해/등록 없이/등록 않고/다니지 않고"), ("8 credits short, summer and winter, without _", "registering/enrolling/enrolment"), ("差8学分，暑期和寒假补，_", "不用注册/不再注册/不注册"),
             ),
             no=(
-                ("_8학점 모자라", "4./5"), ("8학점_ 3학점 모자라", " 들었고/ 들은 뒤/ 듣고/ 땄고/ 이수했고/ 채웠고/ 채우고"), ("남은 _ 8학점 들을래", "학기에/시간에/기간에"), ("130학점인데 _", "137학점 들었어/137학점 들은 상태/137학점 이수/137학점 땄어/137학점 딴 상태/137학점 취득/137학점 채웠어/137학점 채운 상태/137학점이나 들었어/137학점 정도 들었어/137학점쯤 들었어/137학점 넘게 들었어/137학점을 들었어/137학점은 들었어/137학점까지 들었어"),
+                ("_8학점 모자라", "4./5"), ("8학점_ 3학점 모자라", " 들었고/ 들은 뒤/ 듣고/ 땄고/ 이수했고/ 채웠고/ 채우고"), ("130학점인데 _", "137학점 들었어/137학점 들은 상태/137학점 이수/137학점 땄어/137학점 딴 상태/137학점 취득/137학점 채웠어/137학점 채운 상태/137학점이나 들었어/137학점 정도 들었어/137학점쯤 들었어/137학점 넘게 들었어/137학점을 들었어/137학점은 들었어/137학점까지 들었어"),
                 ("The total is 130 and I _ 137 credits", "have/had/earned/took/completed/finished/got/have taken"), ("I've _ 137 credits, the total is 130", "taken"), ("总共130学分，我修_137学分", "了/满/完"), ("8학점 남았는데 _", "현장실습/현장 실습도 해/사회봉사"), ("8 credits short with _", "an internship/field practice/field training/volunteering"), ("差8学分，还有_", "实习/社会服务"), ("8 क्रेडिट कम, _", "इंटर्नशिप"),
             ),
+            unclear=(("남은 _ 8학점 들을래", "학기에/시간에/기간에"),),
         )
 
     def test_which_of_two_totals_has_been_taken(self):

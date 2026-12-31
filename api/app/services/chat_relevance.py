@@ -20,6 +20,7 @@ from app.services.graduation_words import (
     has_semesters_left,
     list_article_test,
     lost_topics,
+    needed_in_the_season,
     semester_terms,
 )
 from app.services.retake_question import retake_terms
@@ -334,6 +335,13 @@ def _search_words(line: str) -> tuple[str, ...]:
         # 「여름계절」, 「하계학기에」처럼 어떻게 적었든 규정의 말로도 찾는다.
         words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)), *semester_terms(text))
     return tuple(dict.fromkeys(words if finishes else (*words, *graduation_terms(text, core))))
+
+
+def needed_article(question: str) -> str:
+    """이 질문에 답하려면 꼭 있어야 하는 계절수업의 조 제목. 없으면 빈 글이다."""
+
+    text = _plain(question)
+    return needed_in_the_season(text) if _SEASON.search(text) or finishes_in_the_vacation(text) else ""
 
 
 def asks_how_chosen(text: str) -> bool:
