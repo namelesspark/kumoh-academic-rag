@@ -354,6 +354,8 @@ function askPage(route, { timeoutSignal = null } = {}) {
     citationCard: () => node("div"),
     // 사진 질문의 후속 답(읽은 글자로 묻기)에 필요한 화면 조각. 사진 처리 자체는 이 테스트 밖이다.
     statusLine: node("p"), photoNote: node("p"),
+    // 진행 문구는 채팅 화면에서만 보인다(showProgress가 chatView를 본다). 이 검사들은 채팅 화면에서 묻는다.
+    chatView: true,
     photoMessages: { asking: "가상 묻는 중", disconnected: "가상 연결 실패", textFailed: "가상 처리 실패", textRejected: "가상 거절" },
     failureBox: message => { const box = node("div"); box.className = "error"; box.textContent = message; return box; },
     runPhotoRequest() {}, textAnswer: () => [node("section"), "가상 요약"],
