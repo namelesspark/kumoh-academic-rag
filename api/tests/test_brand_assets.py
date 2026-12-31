@@ -2315,9 +2315,11 @@ class TestScreenAssetReferences(unittest.TestCase):
 
     def test_composer_addresses_are_allowed(self):
         html = ('<link rel="stylesheet" href="/chat-assets/composer.css">'
-                '<script src="/chat-assets/question-picks.js" defer></script>')
+                '<link rel="stylesheet" href="/chat-assets/handwriting.css">'
+                '<script src="/chat-assets/question-picks.js" defer></script>'
+                '<script src="/chat-assets/handwriting.js" defer></script>')
         names = html_asset_names(html)
-        self.assertEqual(names, ["composer.css", "question-picks.js"])
+        self.assertEqual(sorted(names), ["composer.css", "handwriting.css", "handwriting.js", "question-picks.js"])
         self.assertEqual(unlisted(names), [])
 
     def test_every_address_the_screen_requests_is_served(self):

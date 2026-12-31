@@ -245,7 +245,7 @@ class TestChatWeb(unittest.TestCase):
 
         by_id = {attributes["id"]: (owner, tag, attributes) for owner, tag, attributes in composer.found if "id" in attributes}
 
-        # 밝은 상자 한 줄: 사진 버튼, 입력창, 답변 모드, 보내기. 질문 추천 버튼은 question-picks.js가 맨 앞에 넣는다. 펜 버튼과 필기 패드는 2026-12-22에 없앴다.
+        # 밝은 상자 한 줄: 사진 버튼, 입력창, 답변 모드, 보내기. 질문 추천 버튼은 question-picks.js가 맨 앞에, 손글씨 버튼은 handwriting.js가 사진 버튼 다음에 넣는다.
         # 태블릿 펜 글씨는 기기가 질문 칸(진짜 textarea)에서 바로 글자로 바꾼다.
         self.assertEqual(ids("composer-row"), ["photo-attach", "question", "ai-mode-button", "send"])
         _, tag, question = by_id["question"]
@@ -966,6 +966,8 @@ class TestChatWeb(unittest.TestCase):
         tags = {
             "composer.css": '<link rel="stylesheet" href="/chat-assets/composer.css">',
             "question-picks.js": '<script src="/chat-assets/question-picks.js"></script>',
+            "handwriting.css": '<link rel="stylesheet" href="/chat-assets/handwriting.css">',
+            "handwriting.js": '<script src="/chat-assets/handwriting.js"></script>',
         }
         files = {name: f"fictional {name}".encode() for name in tags}
         index_path = CHAT_WEB_DIR / "index.html"
@@ -1213,7 +1215,7 @@ class TestChatWeb(unittest.TestCase):
                 self.assertEqual(response.headers['cache-control'], 'no-cache')
 
     def test_composer_assets_have_media_types_and_missing_files_return_404(self):
-        media_types = {"composer.css": "text/css", "question-picks.js": "text/javascript"}
+        media_types = {"composer.css": "text/css", "question-picks.js": "text/javascript", "handwriting.css": "text/css", "handwriting.js": "text/javascript"}
         for name, media_type in media_types.items():
             with self.subTest(name=name):
                 self.assertEqual(web_main.CHAT_WEB_MEDIA_TYPES[name], media_type)
@@ -1436,17 +1438,16 @@ class TestChatWeb(unittest.TestCase):
                       "© OpenStreetMap contributors", credit)
         self.assertIn("SRTM 30 m", credit)
 
-    def test_web_page_no_longer_calls_the_handwriting_endpoint_but_the_server_keeps_it(self):
-        # 저장소 소유자 지적(2026-12-22): 원한 것은 따로 여는 필기 패드가 아니라 질문 칸에 펜으로 바로 쓰는 입력이었다.
-        # 웹 화면의 펜 버튼·필기 패드(#134~#194)를 없앴으므로, 화면 파일 어디에도 그 주소와 패드 이름이 없다.
-        # 서버 주소 POST /api/v1/handwriting은 다른 클라이언트가 쓸 수 있게 그대로 둔다(test_handwriting.py가 계약을 본다).
+    def test_only_the_handwriting_window_calls_the_handwriting_endpoint(self):
+        # 손글씨 창(handwriting.js)은 저장소 소유자 요청으로 2027-01-01에 다시 넣었다. 서버 주소를 부르는 곳은 이 파일 하나다.
+        # 서버 주소 POST /api/v1/handwriting의 계약은 test_handwriting.py가 본다. 앱도 이 주소를 쓴다.
+        window = (CHAT_WEB_DIR / "assets/handwriting.js").read_text(encoding="utf-8")
+        self.assertEqual(window.count('fetch("/api/v1/handwriting"'), 1)
         for name in ("index.html", "assets/chat.js", "assets/chat.css", "assets/question-picks.js", "assets/composer.css",
                      "assets/student-record.js", "assets/student-panel.js", "assets/student-ring.js", "assets/student.css",
                      "assets/lang-hi.js"):
             with self.subTest(file=name):
                 served = (CHAT_WEB_DIR / name).read_text(encoding="utf-8")
                 self.assertNotIn("/api/v1/handwriting", served)
-                self.assertNotIn("handwriting", served)
-                self.assertNotIn("손글씨", served)
         routes = {(route.path, method) for route in app.routes for method in getattr(route, "methods", None) or ()}
         self.assertIn(("/api/v1/handwriting", "POST"), routes)

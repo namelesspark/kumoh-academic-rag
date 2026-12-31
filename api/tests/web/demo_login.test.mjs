@@ -41,18 +41,18 @@ test("시연 계정 일곱 개와 비밀번호 입력란, 둘러보기 진입을
 });
 
 test("문서 안 실행 코드와 스타일, 외부 라이브러리를 추가하지 않는다", () => {
-  // 스크립트는 답변 서식 묶음, 관련 공지 묶음, 학생 기록 묶음, 힌디어 화면 글, chat.js, 그 뒤의 질문 추천, 학적 정보 판과 프로필 원형 메뉴, 캠퍼스 지도 넷(CPU로 그리기, 말풍선 자리 고르기, 식단, 지도)이다.
+  // 스크립트는 답변 서식 묶음, 관련 공지 묶음, 학생 기록 묶음, 힌디어 화면 글, chat.js, 그 뒤의 질문 추천, 손글씨 창, 학적 정보 판과 프로필 원형 메뉴, 캠퍼스 지도 넷(CPU로 그리기, 말풍선 자리 고르기, 식단, 지도)이다.
   // 모두 같은 출처 파일이고 순서대로 실행된다(defer).
   assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]), [
     '<script src="/chat-assets/rich-text.js" defer>', '<script src="/chat-assets/related-notices.js" defer>', '<script src="/chat-assets/student-record.js" defer>',
     '<script src="/chat-assets/lang-hi.js" defer>',
-    '<script src="/chat-assets/chat.js" defer>', '<script src="/chat-assets/question-picks.js" defer>',
+    '<script src="/chat-assets/chat.js" defer>', '<script src="/chat-assets/question-picks.js" defer>', '<script src="/chat-assets/handwriting.js" defer>',
     '<script src="/chat-assets/student-panel.js" defer>', '<script src="/chat-assets/student-ring.js" defer>',
     '<script src="/chat-assets/campus-map-soft.js" defer>', '<script src="/chat-assets/campus-map-seats.js" defer>', '<script src="/chat-assets/campus-map-menus.js" defer>', '<script src="/chat-assets/campus-map.js" defer>',
   ]);
   assert.match(html, /<script src="\/chat-assets\/chat.js" defer><\/script>/);
   assert.doesNotMatch(html, /\sstyle\s*=|<style\b|\son\w+\s*=/i);
-  // 스타일은 좌표 변수만 쓴다. 과목별 진단의 진행 막대 길이는 --path-progress 변수다. 손글씨 패드의 --handwriting- 변수는 2026-12-22에 패드와 함께 없앴다.
+  // 스타일은 좌표 변수만 쓴다. 과목별 진단의 진행 막대 길이는 --path-progress 변수다.
   assert.doesNotMatch(script, /document\.cookie|\.src\s*=|\.style\b(?!\??\.(?:setProperty|removeProperty)(?:\?\.)?\(["`]--(?:techmo|conversation-menu|choice-menu|guide|lettering|page-scroll|path)-)/);
   assert.match(script, /setTimeout/);
   assert.equal([...script.matchAll(/prefers-reduced-motion/g)].length, 1);

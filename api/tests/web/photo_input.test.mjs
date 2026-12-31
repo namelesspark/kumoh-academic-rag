@@ -295,7 +295,7 @@ test("입력창 안에 사진 첨부 칸이 있고, 별도의 현수막 칸과 �
   assert.match(composer, /<input type="file" id="photo-file" accept="image\/jpeg,image\/png"/);
   assert.match(composer, /<button type="button"[^>]*id="photo-clear" hidden>/);
   assert.match(composer, /<p[^>]*id="photo-note" role="status">/);
-  // 문서의 입력 줄에는 사진 버튼, 입력창, 답변 모드, 보내기 순서로 놓인다. 펜 버튼(#134)은 2026-12-22에 필기 패드와 함께 없앴다.
+  // 문서의 입력 줄에는 사진 버튼, 입력창, 답변 모드, 보내기 순서로 놓인다. 손글씨 버튼은 handwriting.js가 사진 버튼 다음에 넣는다.
   assert.match(
     composer,
     /<div class="composer-row">\s*<button type="button" class="attach-button" id="photo-attach" aria-label="사진 첨부" aria-describedby="photo-hint"><svg\b[\s\S]*?<\/svg><\/button>\s*<textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기"><\/textarea>\s*<button type="button" id="ai-mode-button"[^>]*>[\s\S]*?<\/button>\s*<button type="submit" class="primary" id="send" disabled>보내기<\/button>\s*<\/div>/,

@@ -1,0 +1,95 @@
+/* 손글씨 창(handwriting.js). 화면을 어둡게 덮지 않는 작은 창이다. 면·테두리·사선 귀는 입력 줄과 같고, 위 끝의 파란 평행사변형은 기능 카드와 같다.
+   색은 chat.css의 이름표만 쓴다. 자리(--hand-x·y), 너비(--hand-width), 종이 높이(--hand-paper)는 handwriting.js가 정한다. */
+.hand {
+  --hand-cut: polygon(var(--cut-row) 0, 100% 0, 100% calc(100% - var(--cut-row)), calc(100% - var(--cut-row)) 100%, 0 100%, 0 var(--cut-row));
+  position: fixed;
+  left: var(--hand-x, 8px);
+  top: var(--hand-y, 8px);
+  z-index: 29;
+  width: var(--hand-width, 480px);
+  color: var(--ink);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 140ms ease-out, translate 140ms ease-out;
+}
+.hand[hidden] { display: none; }
+@starting-style { .hand { opacity: 0; translate: 0 6px; } }
+/* 테두리와 그림자만 그리는 층. 글씨를 쓰는 동안 다시 그려지지 않게 종이와 떼어 놓았다. */
+.hand-shade { position: absolute; inset: 0; filter: var(--plate-cast) drop-shadow(0 10px 24px var(--shadow-panel)); }
+.hand-shade::before { content: ""; position: absolute; inset: 0; background: var(--control-line); clip-path: var(--hand-cut); }
+.hand-face { position: relative; margin: 1.5px; background: var(--popup); clip-path: var(--hand-cut); }
+
+/* 머리. 끌면 창이 옮겨 간다. 가운데의 평행사변형이 손잡이 노릇을 한다. 제목·읽은 글·닫기 그림의 바깥 끝은 모두 종이의 좌우 끝(--hand-inset)에 선다. */
+.hand-head { position: relative; display: flex; align-items: center; height: 46px; padding: 0 var(--hand-inset, 9px); cursor: grab; touch-action: none; }
+.hand[data-moving] .hand-head { cursor: grabbing; }
+.hand-head::before { content: ""; position: absolute; top: 0; left: calc(50% - 27px); width: 54px; height: 6px; background: var(--card-mark); transform: skewX(-32deg); pointer-events: none; }
+.hand-title { flex: 1; margin: 0; font-size: .95rem; font-weight: 700; white-space: nowrap; }
+.hand-tool { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 44px; padding: 0; border: 0; border-radius: var(--corner); background: none; color: var(--ink); cursor: pointer; }
+.hand-tool svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 120ms ease-out; }
+.hand-tool:not(:disabled):hover { color: var(--link-ink); }
+.hand-tool:not(:disabled):hover svg { transform: scale(1.12); }
+.hand-tool:disabled { color: var(--muted); opacity: .5; cursor: default; }
+.hand-tool:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+/* 닫기. 그림의 오른쪽 끝을 종이 끝에 맞춘다. 앞의 얇은 사선이 지우는 두 버튼과 닫는 버튼을 나눈다. */
+.hand-close { width: 48px; justify-items: end; }
+.hand-close svg { margin-right: -4px; }
+.hand-close::before { content: ""; position: absolute; left: 12px; top: 12px; width: 1px; height: 20px; background: var(--control-line); transform: skewX(-32deg); }
+@media (hover: hover) {
+  .hand-tool:not(:disabled):is(:hover, :focus-visible)::after {
+    content: attr(aria-label); position: absolute; top: calc(100% + 4px); right: 0; z-index: 1; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--corner);
+    background: var(--navy); color: var(--white); font-size: .78rem; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none;
+  }
+}
+
+/* 종이. 질문 칸과 같은 오목한 면이고, 입력 줄 안쪽 여백과 같은 너비로 선다. 옅은 두 줄이 글씨 크기를 잡아 준다. 손가락이 화면을 굴리지 않게 이 자리에서만 touch-action을 끈다. */
+.hand-paper {
+  height: var(--hand-paper, 172px);
+  margin: 0 var(--hand-inset, 9px);
+  border: 1.5px solid var(--edge-strong);
+  border-radius: var(--corner);
+  background:
+    linear-gradient(var(--content-line), var(--content-line)) 50% 47% / calc(100% - 28px) 1px no-repeat,
+    linear-gradient(var(--content-line), var(--content-line)) 50% 92% / calc(100% - 28px) 1px no-repeat,
+    var(--well);
+  box-shadow: var(--deboss);
+  cursor: crosshair;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.hand-ink { display: block; width: 100%; height: 100%; overflow: hidden; fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+.hand-foot { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px var(--hand-inset, 9px); }
+.hand-read { flex: 1; min-width: 0; margin: 0; font-size: .95rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.hand-read[data-kind="note"] { color: var(--muted); font-weight: 400; }
+/* 넣기. 글씨가 없으면 납작하게 잠기고, 글씨가 있으면 솟은 버튼, 읽은 글이 있으면 보내기와 같은 파란 버튼이다. 읽기 전에 누르면 읽는 대로 넣는다. */
+.hand .hand-foot .hand-put {
+  position: relative; flex: none; min-width: 72px; min-height: 44px; padding: 0 18px; border: 1.5px solid var(--edge-strong); border-radius: var(--corner);
+  background: var(--relief-surface); color: var(--ink); font: inherit; font-size: .95rem; font-weight: 700; white-space: nowrap; box-shadow: var(--emboss-low); cursor: pointer;
+}
+.hand .hand-foot .hand-put:not(:disabled):hover { border-color: var(--focus-ink); background: var(--tint); }
+.hand .hand-foot .hand-put:disabled { border-color: var(--content-line); background: none; color: var(--muted); box-shadow: none; opacity: .8; cursor: default; }
+.hand .hand-foot .hand-put[data-ready], .hand .hand-foot .hand-put[data-ready]:hover { border-color: var(--control-edge); background: linear-gradient(135deg, var(--control-start), var(--control-end)); color: var(--white); }
+.hand .hand-foot .hand-put[aria-busy="true"] { border-color: var(--focus-ink); box-shadow: var(--deboss); }
+.hand-put:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* 읽는 동안 도는 표시. 카드의 평행사변형 셋이 차례로 짙어진다. */
+.hand-wait { display: inline-flex; gap: 5px; margin: 0 10px 0 3px; vertical-align: 1px; }
+.hand-wait i { width: 11px; height: 7px; background: var(--card-mark); transform: skewX(-32deg); animation: hand-wait 900ms ease-in-out infinite; }
+.hand-wait i:nth-child(2) { animation-delay: 150ms; }
+.hand-wait i:nth-child(3) { animation-delay: 300ms; }
+@keyframes hand-wait { 0%, 70%, 100% { opacity: .25; } 30% { opacity: 1; } }
+
+/* 창이 열린 동안 손글씨 버튼은 눌린 모양이다. 질문 추천 버튼과 같다. */
+#handwriting-button { border: 1.5px solid var(--edge-strong); }
+#handwriting-button[aria-expanded="true"] { border-color: var(--focus-ink); background: var(--tint); box-shadow: var(--deboss); }
+/* 채팅 화면에서는 창이 가린 높이(--hand-cover)만큼 대화 끝을 비워, 답의 마지막 줄까지 창 위로 올려 볼 수 있다. */
+body[data-view="chat"] .transcript { padding-bottom: calc(20px + var(--hand-cover, 0px)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hand, .hand-tool svg { transition: none; }
+  .hand-wait i { animation: none; }
+}
+@media (forced-colors: active) {
+  .hand-face { border: 1px solid CanvasText; clip-path: none; }
+  .hand-shade { display: none; }
+}

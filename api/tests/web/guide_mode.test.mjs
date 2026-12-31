@@ -23,7 +23,7 @@ const homeBoxes = {
   // 화면 설정 묶음(언어·테마)은 2026-12-20부터 머리글 버튼 묶음 안에 있다(저장소 소유자 요청).
   "#main-display-settings": box(1050, 18, 100, 44), ".masthead-actions": box(1040, 16, 200, 48), "#main-site-footer": box(0, 600, 1280, 200),
 };
-// 손글씨 단계는 2026-12-22에 펜 버튼·필기 패드와 함께 없앴다. 펜 글씨 안내는 질문 입력 단계의 마지막 문장이다.
+// 태블릿 펜 글씨 안내는 질문 입력 단계의 마지막 문장이다. 손글씨 창의 단계(#handwriting-button)는 그 버튼이 있는 화면에서만 나온다.
 const homeTitles = ["질문 입력", "사진으로 묻기", "답변 모드", "기능 바로가기", "화면 설정", "새 대화·로그인", "교내 주요 사이트"];
 const edgeBox = box(0, 344, 14, 112);
 
@@ -427,16 +427,17 @@ test("버튼 이름과 열려 있는 단계의 글은 언어를 따라 바뀐다
 
 test("단계의 제목·설명과 카드 버튼 글은 영어·중국어 사전에 모두 있다", () => {
   const app = page();
-  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "질문 추천", ...homeTitles.slice(1, 4), "공지 지도", "지도 움직이기", "지난 대화", "지난 대화", "홈", ...homeTitles.slice(4, 6), "내 정보", ...homeTitles.slice(6), "테크모", "사용법 다시 보기"]);
+  assert.deepEqual([...app.steps].map(step => step.title), [homeTitles[0], "질문 추천", homeTitles[1], "손글씨로 쓰기", ...homeTitles.slice(2, 4), "공지 지도", "지도 움직이기", "지난 대화", "지난 대화", "홈", ...homeTitles.slice(4, 6), "내 정보", ...homeTitles.slice(6), "테크모", "사용법 다시 보기"]);
   // 로그인한 화면에만 있는 프로필 버튼을 가리킨다. 누르면 무엇을 볼 수 있는지와, 고른 것이 이 브라우저에만 남는다는 것을 알린다.
   const mine = app.steps.find(step => step.title === "내 정보");
   assert.deepEqual([...mine.target], ["#profile-button"]);
   for (const word of ["학적 정보", "성적", "졸업 요건", "비교과 성향", "즐겨찾기", "이 브라우저에만"]) assert.ok(mine.text.includes(word), word);
-  // 두 버튼은 줄에 나란히 있고 단계마다 제 버튼만 가리킨다.
+  // 세 버튼은 줄에 나란히 있고 단계마다 제 버튼만 가리킨다.
   const targets = title => [...app.steps.find(step => step.title === title).target];
-  assert.deepEqual(["질문 추천", "사진으로 묻기"].map(targets), [[".picks-button"], ["#photo-attach"]]);
-  // 손글씨 단계와 펜 버튼은 2026-12-22에 없앴다. 어느 단계도 없는 버튼을 가리키지 않는다.
-  assert.equal(app.steps.some(step => step.title === "손글씨로 입력" || step.target.some(selector => selector.includes("handwriting"))), false);
+  assert.deepEqual(["질문 추천", "사진으로 묻기", "손글씨로 쓰기"].map(targets), [[".picks-button"], ["#photo-attach"], ["#handwriting-button"]]);
+  // 손글씨 단계는 쓰는 법, 저절로 보내지 않는다는 것, 창을 옮기는 법, 그림을 저장하지 않는다는 것을 알린다.
+  const write = app.steps.find(step => step.title === "손글씨로 쓰기").text;
+  for (const word of ["마우스나 손가락으로", "보내기를 누르기 전까지는 보내지 않아요", "끌면 옮길 수", "저장하지 않아요"]) assert.ok(write.includes(word), word);
   // 기능 카드 단계: 카드를 누르면 그 기능이 열린다고만 적는다(네 카드는 바로 기능을 부르고, 두 카드만 그 자리에 패널을 편다).
   assert.equal(app.steps.find(step => step.title === "기능 바로가기").text, "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요.");
   assert.doesNotMatch(script, /그 자리에 기능이 펼쳐져요|"빠른 실행"/);

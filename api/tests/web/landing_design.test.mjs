@@ -307,7 +307,7 @@ test("라이트·다크와 밝고 어두운 사진 양쪽에서 글자 대비가
     [".site-footer .campus-site-label", ".site-footer"], [".site-footer p", ".site-footer"],
     [".login-submit",".login-submit"],[".primary",".primary"],[".primary:not(:disabled):hover",".primary:not(:disabled):hover"],[".pet-says",".pet-says"],["#login-pet-line","#login-pet-line"],
   ]);
-  // 손글씨 필기 패드(#134)는 2026-12-22에 없앴다. 패드의 면·글자 규칙은 CSS에 남아 있지 않다.
+  // 손글씨 창의 규칙은 handwriting.css에만 있다.
   assert.equal(rules.some(rule => rule.selectors.some(selector => /handwriting/.test(selector))), false);
   // 카드와 패널의 설명 글(.card-text·.panel-text)은 화면에서 뺐다(저장소 소유자 요청 2026-12-21). 그 글을 담던 요소도, 글자색을 주던 규칙도 남아 있지 않다.
   assert.equal(rules.some(rule => rule.selectors.some(selector => /\.(?:card|panel)-text\b/.test(selector))), false);
