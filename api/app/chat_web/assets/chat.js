@@ -1157,6 +1157,8 @@ let techmoNarrow = null;
 let openedCard = null;
 let panelTransition = null;
 let panelChange = 0;
+// 학사 일정·캠퍼스 안내가 아직 불러오는 중인 요청. 다 받기 전에 그 패널을 닫으면 끊는다(dropPanelRequest).
+let panelRequest = null;
 const demoLogin = document.querySelector("#demo-login");
 const demoStudents = document.querySelector("#demo-students");
 const demoStudentList = document.querySelector("#demo-student-list");
@@ -1262,6 +1264,9 @@ function switchHistoryAccount(account) {
   conversations = loadConversations(historyStorage(), historyAccount)
     .map(record => ({ ...record, saved: true, committedMessages: record.messages.slice() }));
   activeConversation = null;
+  // 앞 계정의 대화가 남긴 진행 문구를 지운다. 두면 다음에 들어온 사람에게 「사진에서 글자를 읽는 중…」이 계속 보인다.
+  // 2026-12-30부터는 화면이 놓일 때 setChatView도 상태 줄을 다시 맞춘다. 이 호출은 그보다 먼저 맞춘다.
+  showProgress();
   archiveOpen = false;
   closeMenu(false);
   setChatView(false, false);
@@ -1368,9 +1373,25 @@ function setChatView(next, push = true) {
     applied = true;
     row = composer.getBoundingClientRect?.();
     const focusInList = Boolean(sidebar?.contains?.(document.activeElement));
+    // 초점을 쥔 것이 이 이동으로 사라지면 초점이 갈 곳을 잃는다. 머리글의 홈 버튼, 채팅 화면의 뒤로·목록 버튼, 대화 내용 안의 버튼이 그렇다.
+    // 누른 버튼에 초점을 주는 브라우저(Windows의 Chrome·Edge 등)에서는 머리글의 홈 버튼으로 돌아올 때마다 그랬고,
+    // 답 안의 버튼이나 링크가 초점을 쥔 채 브라우저의 뒤로 가기로 돌아올 때도 그랬다.
+    // 그러면 열어 둔 패널을 Esc로 닫을 수 없었다. 그때는 뒤로 버튼으로 돌아올 때와 같은 자리로 보낸다.
+    // 이 이동보다 먼저 초점을 잃은 경우는 여기서 다루지 않는다. 누른 버튼에 초점을 주지 않는 브라우저(macOS의 Safari 등)에서 마우스로 누른 홈 버튼,
+    // 누르면 잠기거나 사라지는 버튼(「다시 답하기」, 사진 답의 「다시 시도」)이 그렇다. 그때 초점은 이미 본문에 있다.
+    // 대화 내용 자리(transcript) 자체는 첫 화면에도 남으므로 빼고, 첫 화면에서는 그 안에 카드가 있으므로 채팅 화면을 떠날 때만 본다.
+    const held = document.activeElement;
+    const inChatOnly = held === homeButton || held === drawerToggle || Boolean(chatBar?.contains?.(held))
+      || (chatView && held !== transcript && Boolean(transcript.contains?.(held)));
+    const focusLeaves = !next && Boolean(held) && inChatOnly;
     if (next && !chatView) {
       transcript.replaceChildren();
-    } else if (!next && chatView) transcript.replaceChildren(...(homeNodes || [empty]));
+    } else if (!next && chatView) {
+      // 접어 둔 것 가운데 지금도 살아 있는 것만 되돌린다. 카드 묶음(empty)이거나 지금 열려 있는 졸업 화면이다.
+      // 접어 둔 뒤에 닫았거나, 다시 받아 새 화면이 됐거나, 로그아웃해 버린 화면을 되돌리면 「뒤로」와 Esc로도 닫히지 않는 화면이 남는다.
+      const alive = (homeNodes || []).filter(node => node === empty || node === graduationTurn);
+      transcript.replaceChildren(...(alive.length ? alive : [graduationTurn ?? empty]));
+    }
     chatView = next;
     document.body?.setAttribute("data-view", next ? "chat" : "home");
     // 채팅 화면은 바닥을 숨긴다. 첫 화면으로 돌아오면 카드 줄을 다시 잰다.
@@ -1387,15 +1408,23 @@ function setChatView(next, push = true) {
     if (next) renderActiveConversation();
     closeDrawer(false);
     updateSend();
+    // 진행 문구는 채팅 화면에서만 보인다. 첫 화면으로 가면 비우고, 그 대화로 돌아오면 다시 보여 준다.
+    // 화면을 놓는 바로 이 자리에서 맞춘다. 바꿔 달라고 한 때나 움직임이 끝난 때에 맞추면, 그 사이에 보이는 화면과 문구가 어긋난다.
+    showProgress();
     techmoBubble();
     // 화면 전환과 서랍 닫기로 inert가 모두 풀린 뒤에 초점을 옮긴다. 숨거나 inert가 된 목록에
     // 초점이 남은 경우도 같은 자리에서 두 화면 모두에 있는 입력창으로 보낸다.
     if (focusInputAfterView || (focusInList && !listVisible())) {
       focusInputAfterView = false;
       input.focus?.();
-    } else if (focusHomeAfterView && !next) {
-      // 뒤로 버튼으로 돌아온 첫 화면. 졸업·비교과 화면이 열려 있었으면 그 제목, 아니면 규정 질문 카드로 초점을 보낸다.
-      (graduationTurn ? graduationShown?.title : featureCards.find(card => card.dataset.feature === "ask"))?.focus?.({ preventScroll: true });
+    } else if ((focusHomeAfterView || focusLeaves) && !next) {
+      // 뒤로 버튼으로 돌아왔거나, 초점을 쥔 것이 이 이동으로 사라진 첫 화면. 열려 있던 화면이 있으면 그 제목으로, 없으면 규정 질문 카드로 초점을 보낸다.
+      // 학사 일정·캠퍼스 안내가 열려 있으면 카드 줄이 숨어 있다. 그때 카드로 보낸 초점은 받는 곳이 없어 사라진다.
+      const panel = featurePanels.find(node => !node.hidden && node.dataset.panel === openedCard?.dataset.feature);
+      const target = graduationTurn ? graduationShown?.title
+        : panel ? panel.querySelector("[data-panel-title]")
+        : featureCards.find(card => card.dataset.feature === "ask");
+      target?.focus?.({ preventScroll: true });
     }
     focusHomeAfterView = false;
   };
@@ -1458,6 +1487,7 @@ function openConversation(record) {
   persistConversations();
   setChatView(true);
   renderConversations();
+  showProgress();
 }
 function isArchived(record) {
   return record?.archived === true;
@@ -1727,8 +1757,12 @@ function removeConversation(record) {
   if (toastRecord === record) dismissConversationToast();
   if (activeConversation === record) {
     activeConversation = null; renderActiveConversation();
+    // 지운 대화의 진행 문구가 상태 줄에 남지 않게 한다. 사진을 읽는 요청은 끊을 수 없어 대화를 지운 뒤에도 끝까지 간다.
+    showProgress();
   }
   persistConversations(); renderConversations(); updateSend();
+  // 사진을 읽는 요청은 끊을 수 없어, 대화를 지워도 끝까지 간다. 지운 대화를 기다리며 「찾아보는 중」으로 남지 않게 여기서 살핀다.
+  restAssistant();
 }
 function confirmDialog() {
   if (confirmScrim) return;
@@ -1856,7 +1890,9 @@ function startNewConversation() {
   input.value = "";
   photoFile.value = "";
   photoNote.textContent = "";
-  statusLine.textContent = "";
+  // 보는 대화가 없어진다. 상태 줄은 직접 비우지 않고 showProgress에 맡긴다. 잠금을 건 요청이 도는 중이면 그 문구를 남겨야 한다.
+  // 전에는 여기서 바로 비워, 학사 일정을 불러오는 중에 목록의 「새 대화」나 테크모를 누르면 보내기는 잠긴 채 이유를 적은 문구만 사라졌다.
+  showProgress();
   setChatView(true); renderConversations(); input.focus();
 }
 document.querySelector("#new-conversation")?.addEventListener("click", startNewConversation);
@@ -1869,6 +1905,8 @@ clearButton?.addEventListener("click", () => openConfirm({
     dismissConversationToast();
     for (const record of conversations) record.chatAbort?.abort();
     conversations = []; activeConversation = null; renderConversations(); renderActiveConversation(); updateSend();
+    showProgress();
+    restAssistant();
   },
   restore: () => (listVisible() ? clearButton : input).focus(),
 }));
@@ -2106,8 +2144,14 @@ function leaveStudent() {
   selectedStudent = null;
   switchHistoryAccount("browse");
   rememberStudent(null);
+  // 졸업 요건 진단 화면을 연 채 질문을 보냈으면 그 화면은 접어 둔 첫 화면(homeNodes)에 들어 있다. 채팅 화면에서 로그아웃하면
+  // 화면이 바뀌는 순간에 그것이 되돌아와, 다음에 들어온 사람에게 앞 학생의 진단이 닫히지 않는 채로 보였다. 접어 둔 것을 카드 묶음으로 바꾼다.
+  homeNodes = [empty];
+  // 아직 불러오는 중이었으면 요청을 끊고 잠금을 푼다. 두면 다음에 들어온 사람의 카드와 보내기가 그 요청이 끝날 때까지(길면 30초) 잠겨 있다.
+  dropGraduationRequest(graduationShown, graduationTurn);
   graduationTurn?.remove();
   graduationTurn = null;
+  graduationShown = null;
   if (!transcript.children.length) {
     changeFeature(null, { animate: false, focus: false });
     transcript.append(empty);
@@ -2382,12 +2426,26 @@ function moveCard(source, direction, screen, update, animate = true) {
   if (transition && current()) panelTransition = { transition, finish, direction };
 }
 
+// 학사 일정·캠퍼스 안내가 아직 불러오는 중인 요청을 버린다. 그 패널을 닫거나 다른 패널로 옮길 때 부른다.
+// 요청을 끊고, 그 요청이 건 잠금도 여기서 푼다. 답이 올 때까지 두면 돌아온 카드가 잠긴 채 흐리게 보이고,
+// 바로 연 다른 패널은 조회하지 못한 채 「다른 요청을 마친 뒤 다시 시도해 주세요.」를 보였다.
+// 요청을 끊을 수 없는 브라우저(AbortController 없음)에서는 전처럼 그 요청이 끝날 때 풀린다.
+function dropPanelRequest() {
+  const request = panelRequest;
+  panelRequest = null;
+  if (!request?.stop || request.released) return;
+  request.stop.abort();
+  request.released = true;
+  setBusy(false);
+}
+
 function changeFeature(card, { animate = true, focus = true } = {}) {
   const previous = openedCard;
   const panel = featurePanels.find(node => node.dataset.panel === card?.dataset.feature);
   if (card && (!panel || !featureList)) return;
   if (!selectedStudent && ["graduation", "biskit"].includes(card?.dataset.feature)) { openStudents("이 기능은 로그인한 뒤 쓸 수 있어요"); return; }
   if (animate && card === openedCard) return;
+  dropPanelRequest();
   openedCard = card;
   const shown = panel ?? featurePanels.find(node => node.dataset.panel === previous?.dataset.feature);
   moveCard(card ?? previous, card ? "open" : "back", () => shown, change => {
@@ -2558,18 +2616,50 @@ function setBusy(pending, message = "서버에 질문을 보내는 중…") {
   for (const reask of transcript.querySelectorAll(".reask")) reask.disabled = pending;
   // 요청이 시작되면 찾는 중으로 바꾼다. 잠금을 풀 때는 요청이 남긴 축하·보류·오류 상태를 그대로 둔다.
   // 결과를 남기지 않고 끝난 요청이 있을 때만 평소로 돌려 대기 점이 남지 않게 한다.
+  // 그때에도 답을 기다리는 대화가 남아 있으면 찾는 중으로 둔다(2026-12-30). 보고 있지 않은 대화나 보관한 대화여도 같다(restAssistant와 같은 조건).
+  // 불러오던 학사 일정·캠퍼스 안내를 닫으면 잠금이 결과 없이 풀리는데, 전에는 그때 평소로 돌려 답을 기다리는 중인데도
+  // 「궁금한 점을 물어보세요」가 됐다. 기다리던 답이 끝나면 요청이 남긴 표시나 restAssistant가 정리한다.
   if (pending) showAssistant("searching");
-  else if (assistantState === "searching") showAssistant("idle");
+  else if (assistantState === "searching" && !conversations.some(record => record.pending)) showAssistant("idle");
   updateSend();
+  // 잠금이 풀렸다. 채팅 화면에서 보고 있는 대화가 아직 사진을 기다리는 중이면 그 진행 문구를 다시 보여 준다(첫 화면이면 비운다).
+  if (!pending) showProgress();
+}
+// 대화의 답은 잠금(setBusy)을 걸지 않고 기다린다. 그 요청이 테크모를 바꾸지 않고 끝났을 때 「찾아보는 중」과 대기 점이 남지 않게 한다.
+// 보고 있지 않은 대화의 답이 실패했을 때와, 답을 기다리던 대화를 지웠을 때가 그렇다. 전에는 다음 요청 때까지 남았다.
+// 아직 답을 기다리는 대화나 잠금을 건 요청이 있으면 그대로 둔다. 요청이 남긴 찾음·보류·오류·답변 표시도 건드리지 않는다.
+function restAssistant() {
+  if (assistantState !== "searching" || busy) return;
+  if (conversations.some(record => record.pending)) return;
+  showAssistant("idle");
+}
+// 상태 줄의 진행 문구(「사진에서 글자를 읽는 중…」, 「읽은 글자로 답을 찾는 중…」)는 보고 있는 대화의 것만 보여 준다(2026-12-29).
+// 사진 요청은 문구를 대화에 적어 두고(record.progress), 보는 대화가 바뀌거나 사라질 때마다 showProgress가 상태 줄을 다시 맞춘다.
+// 전에는 사진을 읽는 동안 다른 대화를 열거나, 그 대화를 지우거나, 로그아웃해도 문구가 남았고 요청이 끝난 뒤에도 지워지지 않았다.
+// 잠금을 건 요청의 문구가 있는 동안에는 건드리지 않는다. 잠금이 풀리면 setBusy가 이 함수를 불러 보고 있는 대화의 문구로 맞춘다.
+// 첫 화면에는 대화가 보이지 않는다. 「뒤로」·머리글의 홈 버튼과 로고·브라우저의 뒤로 가기·학생 패널(goHome)로 첫 화면에 오면 보던 대화는
+// 그대로지만(activeConversation), 그 문구는 채팅 화면에서만 보여 준다(2026-12-30). 전에는 사진을 읽는 동안 첫 화면의 지도 아래에
+// 「사진에서 글자를 읽는 중…」이 남았다. 화면이 놓일 때마다 setChatView가 이 함수를 불러, 그 대화로 돌아오면 지금 단계의 문구가 다시 보인다.
+// 바꿔 달라고 한 화면(requestedChatView)이 아니라 놓여 있는 화면(chatView)으로 정한다. 화면이 움직이며 바뀔 때는 새 화면이 놓이기 전까지 앞의 화면이 아직 보인다.
+function showProgress() {
+  if (busy) return;
+  const message = chatView && activeConversation?.pending ? activeConversation.progress ?? "" : "";
+  // 같은 글이면 다시 쓰지 않는다. 다시 쓰면 화면 읽기 도구가 같은 안내를 한 번 더 읽는다.
+  if (statusLine.textContent !== tr(message)) say(statusLine, message);
+}
+function setProgress(record, message) {
+  record.progress = message;
+  showProgress();
 }
 
 // 사진 요청과 글자 요청이 이어지는 동안 잠금을 한 번만 걸고 한 번만 푼다.
-async function whileBusy(message, work) {
+// request를 주면, 도중에 그 요청을 버리면서 잠금을 이미 풀었을 때(request.released) 여기서 다시 풀지 않는다.
+async function whileBusy(message, work, request = null) {
   setBusy(true, message);
   try {
     await work();
   } finally {
-    setBusy(false);
+    if (!request?.released) setBusy(false);
     scrollToLatest();
   }
 }
@@ -2579,7 +2669,7 @@ async function runPhotoRequest(record, message, work) {
   if (record.pending) return;
   record.pending = true;
   const account = historyAccount;
-  if (record === activeConversation) say(statusLine, message);
+  setProgress(record, message);
   showAssistant("searching");
   updateSend(); renderConversations();
   for (const turn of record.turns || []) {
@@ -2597,12 +2687,14 @@ async function runPhotoRequest(record, message, work) {
     }
   } finally {
     record.pending = false;
+    restAssistant();
     for (const turn of record.turns || []) {
       for (const selector of [".reask", ".retry"]) {
         for (const button of turn.querySelectorAll(selector)) button.disabled = false;
       }
     }
-    if (record === activeConversation) statusLine.textContent = "";
+    // 이 대화의 요청이 끝났다. 보고 있는 대화의 문구로 상태 줄을 맞춘다(이 대화를 보고 있었으면 비운다).
+    showProgress();
     updateSend(); renderConversations(); scrollToLatest();
   }
 }
@@ -3139,13 +3231,24 @@ function screenHead(card, name, back) {
   head.append(button, title);
   return { head, title };
 }
+// 졸업·비교과 화면의 요청을 끊는다. 아직 불러오는 중이었으면(data-fill="wait") 그 요청이 건 잠금도 여기서 푼다.
+// 끊긴 요청이 풀어 줄 때까지 두면, 닫은 뒤 돌아온 카드가 잠긴 채 흐리게 보이고 초점도 받지 못한다.
+// 풀었다고 적어 두어(released), 뒤늦게 끝난 그 요청이 새로 시작한 요청의 잠금을 풀지 않게 한다.
+// 요청을 끊을 수 없는 브라우저(AbortController 없음)에서는 전처럼 그 요청이 끝날 때 풀린다.
+function dropGraduationRequest(shown, turn) {
+  if (!shown || !turn || shown.turn !== turn) return;
+  shown.stop?.abort();
+  if (!shown.stop || shown.released || turn.dataset?.fill !== "wait") return;
+  shown.released = true;
+  setBusy(false);
+}
 // 졸업·비교과 화면을 닫고 카드 목록으로 돌아간다. 결과를 받는 중이면 요청을 끊는다. 초점은 화면을 연 카드로 돌려준다.
 function closeGraduation() {
   const shown = graduationShown, turn = graduationTurn;
   if (!turn) return;
   graduationTurn = null;
   graduationShown = null;
-  shown?.stop?.abort();
+  dropGraduationRequest(shown, turn);
   moveCard(shown?.card, "back", () => turn, () => {
     turn.remove();
     if (!transcript.children.length) transcript.append(empty);
@@ -3220,7 +3323,7 @@ async function showGraduation(card) {
   graduationTurn = turn;
   const stop = typeof AbortController === "function" ? new AbortController() : null;
   // 결과를 받으면 아래에서 lang을 적어, 화면 언어를 바꿀 때 결과까지 다시 받게 한다.
-  graduationShown = { turn, title, reply, studentId, kind, card, stop, lang: null };
+  const shown = graduationShown = { turn, title, reply, studentId, kind, card, stop, lang: null, released: false };
   focusTitle(title);
 
   setBusy(true, loading);
@@ -3242,6 +3345,8 @@ async function showGraduation(card) {
     if (!current()) return;
     if (result?.profile?.id !== studentId) throw new Error("Student mismatch");
     const record = await recordRequest;
+    // 그사이 화면을 닫았으면 닫히는 움직임이 끝나기를 기다리지 않는다. 기다리는 동안 잠금이 풀리지 않는다.
+    if (!current()) return;
     await moveRest(panelTransition);
     if (!current()) return;
     reply.replaceChildren(...graduationParts(result, record, kind));
@@ -3251,6 +3356,7 @@ async function showGraduation(card) {
     // 받는 사이 화면 언어를 바꿨으면 그 언어로 한 번 더 받는다.
     if (uiLang !== lang) void relocalizeGraduation();
   } catch {
+    if (!current()) return;
     await moveRest(panelTransition);
     if (!current()) return;
     // 오류 문구와 다시 시도 버튼은 say로 넣어, 화면 언어를 바꾸면 함께 바뀐다.
@@ -3266,7 +3372,8 @@ async function showGraduation(card) {
     turn.dataset.fill = "show";
     showAssistant("error");
   } finally {
-    setBusy(false);
+    // 닫으면서 이미 푼 잠금은 다시 풀지 않는다. 그사이 새로 시작한 요청의 잠금일 수 있다.
+    if (!shown.released) setBusy(false);
   }
 }
 
@@ -3467,7 +3574,8 @@ async function answerFromText(question, recognized, answer, record = null) {
   // 되돌리는 것은 앞서 받은 답뿐이다. 「다시 시도」로 연 경우 앞의 오류 상자(문구와 다시 시도 버튼)는 이미 끝난 실패라 되살리지 않는다.
   const failed = node => node?.className === "error" || node?.classList?.contains?.("error") === true;
   const previous = controller ? Array.from(answer.childNodes ?? answer.children ?? []).filter(node => !failed(node)) : [];
-  say(statusLine, photoMessages.asking);
+  if (record) setProgress(record, photoMessages.asking);
+  else say(statusLine, photoMessages.asking);
   photoNote.textContent = "";
   answer.replaceChildren();
   if (controller) { record.chatAbort = controller; updateSend(); }
@@ -3613,7 +3721,8 @@ function photoReading(result, question, record = null) {
 // 사진은 여기서 한 번만 보낸다. 행사가 확인되지 않으면 읽은 글자만 글자 주소로 넘긴다.
 async function readPhoto(photo, type, question, reply, record = null) {
   const account = historyAccount;
-  say(statusLine, photoMessages.reading);
+  if (record) setProgress(record, photoMessages.reading);
+  else say(statusLine, photoMessages.reading);
   photoNote.textContent = "";
   reply.replaceChildren();
 
@@ -4707,6 +4816,7 @@ async function ask(question, reply, record = activeConversation, revise = null, 
       delete record.chatAbort;
       record.pending = false;
     }
+    if (record) restAssistant();
     if (valid()) {
       let focusedConversationId;
       if (revise && !controller?.signal.aborted &&
@@ -4798,6 +4908,9 @@ composer.addEventListener("submit", event => {
     conversations.unshift(activeConversation);
     conversations = conversations.sort((a, b) => b.time - a.time).slice(0, 20);
     if (chatView && requestedChatView) renderActiveConversation();
+    // 첫 화면에서 보낸 질문은 새 대화가 된다. 앞서 보던 대화의 진행 문구를 새 대화에 남기지 않는다.
+    // 2026-12-30부터는 화면이 놓일 때 setChatView도 상태 줄을 다시 맞춘다. 이 호출은 그보다 먼저 맞춘다.
+    showProgress();
   }
   const record = activeConversation;
   // 입력 검사를 통과해 전송을 받아들인 이 시점에만 보관을 푼다. 위에서 돌려보낸 전송은 보관을 유지한다.
@@ -5906,13 +6019,21 @@ async function loadFeaturePanel(panel, change) {
     fill(failureBox("다른 요청을 마친 뒤 다시 시도해 주세요.", retry));
     return;
   }
+  // 「다시 시도」로 다시 받을 때는 그 버튼이 화면에서 사라진다. 초점이 패널의 내용 안에 있었으면 패널의 제목으로 옮긴다.
+  // 그대로 두면 초점이 갈 곳을 잃어 Esc로 패널을 닫을 수 없다. 졸업 요건 진단·비교과 추천의 다시 시도도 그 화면의 제목으로 보낸다.
+  const focusInside = Boolean(content.contains?.(document.activeElement));
   content.replaceChildren(element("p", "hint", t("안내를 찾는 중이에요…")));
   panel.dataset.fill = "wait";
+  if (focusInside) panel.querySelector("[data-panel-title]")?.focus?.({ preventScroll: true });
+  // 다 받기 전에 이 패널을 닫거나 다른 패널로 옮기면 요청을 끊고 잠금을 푼다(dropPanelRequest).
+  const stop = typeof AbortController === "function" ? new AbortController() : null;
+  const request = panelRequest = { stop, released: false };
   await whileBusy("안내를 찾는 중…", async () => {
     const calendar = panel.dataset.panel === "calendar";
     const path = calendar ? `/api/v1/academic-calendar/${calendarScope.year}/${calendarScope.semester}` : "/api/v1/campus-guide";
     let shownLang = uiLang;
-    const response = await requestJson(withLang(path, shownLang), { method: "GET", signal: AbortSignal.timeout(30_000) }, "서버가 안내를 불러오지 못했어요.");
+    const response = await requestJson(withLang(path, shownLang), { method: "GET", signal: chatSignal(stop?.signal ?? null, 30_000) }, "서버가 안내를 불러오지 못했어요.");
+    if (!current()) return;
     await moveRest(panelTransition);
     if (!current()) return;
     if (response.failure) {
@@ -5942,7 +6063,7 @@ async function loadFeaturePanel(panel, change) {
       fill(failureBox("서버 안내의 형식이 맞지 않아요.", retry));
       showAssistant("error");
     }
-  });
+  }, request).finally(() => { if (panelRequest === request) panelRequest = null; });
 }
 
 // 그래픽 준비가 실패해도 다른 화면 기능은 계속 초기화한다.

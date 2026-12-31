@@ -207,6 +207,12 @@ function page({
     send: get("#send"),
     statusLine: get("#status"),
     graduationTurn: null,
+    // 뒤로 버튼으로 돌아올 때 setChatView가 열려 있는 학사 일정·캠퍼스 안내를 본다. 검사가 필요할 때 채운다.
+    featurePanels: [],
+    openedCard: null,
+    // 찾는 중인 요청이 남지 않았을 때 테크모를 평소로 돌리는 함수다. 이 꾸러미의 테크모는 부른 상태만 적는 가짜라 비워 둔다.
+    restAssistant() {
+    },
     // 로그인하지 않은 화면이다. 내 기록 답의 바로 가기 버튼은 student_record.test.mjs가 본다.
     selectedStudent: null,
     recordLinks: () => null,
@@ -300,7 +306,9 @@ function page({
     script.indexOf("function motionPreference("),
     script.indexOf("function changeFeature("),
   );
-  runInNewContext(langCode + titleCode + updateSendCode + controller + asking + submitting + motionCode, context);
+  // 상태 줄의 진행 문구를 보고 있는 대화의 것으로 맞추는 도우미(showProgress, setProgress).
+  const progressCode = script.slice(script.indexOf("function showProgress("), script.indexOf("// 사진 요청과 글자 요청이 이어지는 동안"));
+  runInNewContext(langCode + titleCode + updateSendCode + controller + asking + submitting + motionCode + progressCode, context);
   // 이 화면 조각에는 화면 전환, 선택 표시, 깊이 생각 효과 구독이 포함된다.
   assert.equal(motionChanges.length, 3);
   return {
@@ -467,15 +475,31 @@ test("채팅 화면 위의 뒤로 버튼은 첫 화면으로 돌아가 규정 �
   const card = p.get("#fake-ask-card"), title = p.get("#fake-screen-title"), bar = p.get("#chat-bar");
   card.dataset.feature = "ask";
   p.run('featureCards = [document.querySelector("#fake-ask-card")]; graduationShown = { title: document.querySelector("#fake-screen-title") };');
-  for (const [open, target] of [["graduationTurn = null", card], ["graduationTurn = {}", title]]) {
+  // 학사 일정·캠퍼스 안내가 열려 있으면 카드 줄이 숨어 있다. 그때는 그 패널의 제목으로 간다.
+  const panelTitle = p.get("#fake-panel-title");
+  p.run(`fakePanel = { hidden: false, dataset: { panel: "calendar" }, querySelector: selector => selector === "[data-panel-title]" ? document.querySelector("#fake-panel-title") : null };
+    featurePanels = [{ hidden: true, dataset: { panel: "campus" }, querySelector: () => null }, fakePanel];`);
+  const calendarOpen = 'graduationTurn = null; fakePanel.hidden = false; openedCard = { dataset: { feature: "calendar" } }';
+  for (const [open, target] of [
+    ["graduationTurn = null; openedCard = null", card],
+    ["graduationTurn = {}; openedCard = null", title],
+    [calendarOpen, panelTitle],
+    // 패널이 숨어 있으면 그 제목은 초점을 받지 못한다. 카드로 보낸다.
+    [calendarOpen.replace("fakePanel.hidden = false", "fakePanel.hidden = true"), card],
+    // 열린 카드가 없으면 보이는 패널이 있어도 카드로 보낸다.
+    [calendarOpen.replace('openedCard = { dataset: { feature: "calendar" } }', "openedCard = null"), card],
+  ]) {
     p.run(`${open}; setChatView(true)`);
     assert.equal(bar.hidden, false);
+    // 초점이 이미 그 자리에 있어서 통과하는 일이 없게, 돌아오기 전에 다른 곳에 둔다.
+    p.get("#question").focus();
     p.get("#chat-back").click();
     assert.equal(p.document.body.attributes.get("data-view"), "home");
     assert.equal(bar.hidden, true);
-    assert.equal(p.focus(), target);
+    assert.equal(p.focus(), target, open);
     assert.equal(target.focusOptions.preventScroll, true);
   }
+  p.run("openedCard = null; featurePanels = []; graduationTurn = null");
   // 머리글의 홈 버튼과 브라우저의 뒤로 가기는 초점을 옮기지 않는다.
   for (const leave of [() => p.get("#home-button").click(), () => { p.window.location.hash = ""; p.windowEvents.get("popstate")(); }]) {
     p.run("setChatView(true)");
@@ -484,6 +508,59 @@ test("채팅 화면 위의 뒤로 버튼은 첫 화면으로 돌아가 규정 �
     assert.equal(p.document.body.attributes.get("data-view"), "home");
     assert.equal(p.focus(), p.get("#question"));
   }
+  // 다만 초점을 쥔 버튼이 이 이동으로 숨으면 초점이 갈 곳을 잃는다. 글쇠로 누른 홈 버튼이 그렇고, 누른 버튼에 초점을 주는 브라우저
+  // (Windows의 Chrome·Edge 등)에서는 마우스로 누른 홈 버튼도 그렇다. 그때는 뒤로 버튼으로 돌아올 때와 같은 자리로 보낸다.
+  // 브라우저의 뒤로 가기로 돌아올 때도 같다.
+  bar.append(p.get("#chat-back"));
+  p.run("featurePanels = [fakePanel]");
+  for (const held of ["#home-button", "#conversation-toggle", "#chat-back"]) {
+    for (const [open, target] of [["graduationTurn = null; openedCard = null", card], ["graduationTurn = {}; openedCard = null", title], [calendarOpen, panelTitle]]) {
+      for (const leave of [() => p.get("#home-button").click(), () => { p.window.location.hash = ""; p.windowEvents.get("popstate")(); }]) {
+        p.run(`${open}; setChatView(true)`);
+        p.get(held).focus();
+        leave();
+        assert.equal(p.document.body.attributes.get("data-view"), "home");
+        assert.equal(p.focus(), target, `${held} ${open}`);
+        assert.equal(target.focusOptions.preventScroll, true);
+      }
+    }
+  }
+  // 대화 내용 안의 버튼도 채팅 화면과 함께 사라진다. 답 안의 버튼이 초점을 쥔 채 브라우저의 뒤로 가기로 돌아올 때가 그렇다.
+  const transcript = p.get("#transcript");
+  for (const [open, target] of [["graduationTurn = null; openedCard = null", card], ["graduationTurn = {}; openedCard = null", title], [calendarOpen, panelTitle]]) {
+    for (const leave of [() => p.get("#home-button").click(), () => { p.window.location.hash = ""; p.windowEvents.get("popstate")(); }]) {
+      p.run(`${open}; setChatView(true)`);
+      const inTurn = p.get("#in-turn");
+      transcript.append(inTurn);
+      inTurn.focus();
+      leave();
+      assert.equal(p.document.body.attributes.get("data-view"), "home");
+      assert.equal(p.focus(), target, `대화 내용 안 ${open}`);
+      assert.equal(target.focusOptions.preventScroll, true);
+    }
+  }
+  // 대화 내용 자리 자체는 첫 화면에도 남는다(글쇠로 넘기려고 초점을 받는 자리다). 거기 있던 초점은 옮기지 않는다.
+  p.run("graduationTurn = null; openedCard = null; setChatView(true)");
+  transcript.focus();
+  p.window.location.hash = ""; p.windowEvents.get("popstate")();
+  assert.equal(p.document.body.attributes.get("data-view"), "home");
+  assert.equal(p.focus(), transcript);
+  // 첫 화면에서는 대화 내용 자리 안에 카드가 있다. 이미 첫 화면일 때 다시 첫 화면으로 가도(로고 누르기) 그 안의 초점은 옮기지 않는다.
+  const onHome = p.get("#on-home");
+  transcript.append(onHome);
+  onHome.focus();
+  p.run("setChatView(false)");
+  assert.equal(p.focus(), onHome);
+  // 채팅 화면으로 갈 때는 숨는 버튼이 없다. 그 버튼들이 초점을 쥐고 있어도 옮기지 않는다.
+  // 누른 것이 초점을 받지 않는 브라우저에서, 뒤로 버튼에 초점을 둔 채 목록의 다른 대화를 눌러 열 때가 그렇다.
+  for (const held of ["#home-button", "#conversation-toggle", "#chat-back"]) {
+    p.run(`${calendarOpen}; setChatView(true)`);
+    p.get(held).focus();
+    p.run("setChatView(true)");
+    assert.equal(p.document.body.attributes.get("data-view"), "chat");
+    assert.equal(p.focus(), p.get(held), held);
+  }
+  p.run("openedCard = null; featurePanels = []; graduationTurn = null");
 });
 
 test("움직임 줄이기는 전환 API를 호출하지 않는다", () => {
@@ -1853,4 +1930,21 @@ test("목록이 숨은 뒤 확인 창을 취소하면 숨은 목록 대신 입�
   escape(p);
   assert.equal(scrimNode(p).hidden, true);
   assert.equal(p.focus(), p.get("#question"));
+});
+
+// 브라우저의 앞으로 가기로 돌아올 때 방문 기록을 또 쌓도록 바꿔도 통과하던 빈 곳을 메운다(2026-12-30의 검토가 찾았다).
+test("브라우저의 앞으로 가기로 채팅 화면에 돌아올 때는 방문 기록을 새로 쌓지 않는다", () => {
+  const p = page();
+  p.run("setChatView(true)");
+  assert.deepEqual(p.pushes, ["#chat"]);
+  // 브라우저의 뒤로 가기: 주소에서 #chat이 빠지고 popstate가 온다.
+  p.window.location.hash = "";
+  p.windowEvents.get("popstate")();
+  assert.equal(p.document.body.attributes.get("data-view"), "home");
+  // 브라우저의 앞으로 가기: 주소가 다시 #chat이 되고 popstate가 온다. 화면만 바꾼다.
+  // 여기서 기록을 또 쌓으면 #chat이 둘이 되어, 뒤로 가기를 두 번 눌러야 첫 화면으로 간다.
+  p.window.location.hash = "#chat";
+  p.windowEvents.get("popstate")();
+  assert.equal(p.document.body.attributes.get("data-view"), "chat");
+  assert.deepEqual(p.pushes, ["#chat"]);
 });
