@@ -358,6 +358,9 @@ class SeasonNoteTests(unittest.TestCase):
                 text = user_text(self.found(*articles), message)
                 self.assertIn(f"</질문>\n\n{note}답 형식", text)
                 self.assertEqual(ai_chat._NOT_REGISTERING_NOTE in text, ai_chat._NOT_REGISTERING_NOTE in note)
+        # 앞 질문에 이어 물어 고쳐 쓴 말에 등록금이 빠졌어도, 학생이 적은 말에 있으면 등록금을 물은 것이다.
+        later = self.found(self.LEAVE, self.COUNTED, tuition, search_words="가상 계절수업 졸업")
+        self.assertNotIn("재학 중에 들은 학생은", user_text(later, "계절로 3학점 채우고 남은 3학점은 2학기에 들으려는데 등록금 다 내야 해?"))
         for articles, message in (((self.LEAVE, self.COUNTED, tuition), "계절학기 등록 언제 해?"), ((self.COUNTED, tuition), "계절학기로 채우면 다음 학기 등록 안 해도 돼?")):
             with self.subTest(articles=articles, message=message):
                 self.assertNotIn(ai_chat._NOT_REGISTERING_NOTE, user_text(self.found(*articles), message))

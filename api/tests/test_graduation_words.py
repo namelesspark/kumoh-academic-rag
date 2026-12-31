@@ -9,7 +9,7 @@ from api.regulation_app import build_regulations_retrieval
 
 from app.services.chat_relevance import keep_topic, search_query
 from app.services.graduation_words import (
-    EARLIER, asks_another_season_matter, asks_to_finish, finishes_in_the_vacation, has_semesters_left, lacks_more_than, list_article_test, names_only_the_total,
+    EARLIER, asks_another_season_matter, asks_to_finish, finishes_in_the_vacation, graduation_terms, has_semesters_left, lacks_more_than, list_article_test, names_only_the_total,
     names_the_five_year_major, semester_terms, stays_short, takes_a_later_semester,
 )
 
@@ -1171,7 +1171,7 @@ class SemestersLeftTests(unittest.TestCase):
                 self.assertLessEqual(set(season), set(search_query(question).split()))
         for question in ("방학 때 수강신청 언제 해?", "방학 지나고 1학기에 3학점만 들으면 졸업돼?", "다른 대학에서 방학에 3학점 들으면 졸업돼?"):
             with self.subTest(question=question):
-                self.assertTrue(set(season).isdisjoint(search_query(question).split()))
+                self.assertFalse(finishes_in_the_vacation(question))
         # 계절학기라고 말한 질문의 검색어는 그대로다.
         self.assertNotIn("졸업소요학점", search_query("계절학기로 3학점 들으면 졸업돼?"))
 
@@ -1180,7 +1180,7 @@ class SemestersLeftTests(unittest.TestCase):
         self.assertIn("학사학위취득유예", search_query("계절 들으면 졸업인데 한 학기 미루고 싶어요"))
         for question in ("계절로 채우면 졸업을 늦추지 않아도 돼?", "장학금 때문에 졸업을 늦추고 싶어요"):
             with self.subTest(question=question):
-                self.assertNotIn("학사학위취득유예", search_query(question))
+                self.assertNotIn("학사학위취득유예", graduation_terms(question, ()))
 
     def test_the_foreign_search_words_get_it_back_only_when_they_lost_it(self):
         for question, words, kept in (
