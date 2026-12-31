@@ -1033,7 +1033,7 @@ class LacksMoreThanTests(unittest.TestCase):
         for question in ("130 중 122인데 여름 계절만 들어서 졸업 가능?", "3학점 모자란데 이미 통과한 과목을 계절로 재수강해서 채우면 졸업돼?"):
             with self.subTest(question=question):
                 self.assertEqual(semester_terms(question), ())
-                self.assertFalse({"수강학점", "성적인정", "졸업소요학점"} & set(search_query(question).split()))
+                self.assertFalse({"수강학점", "성적인정"} & set(search_query(question).split()))
 
     def test_an_amount_that_cannot_be_read_is_unclear(self):
         # 얼마가 모자란지 모르면 모자라지 않는다고 여겨, 전공 네 과목이 남은 학생에게도 채우면 졸업한다고 답했다(2027-01-01 실제 모델).

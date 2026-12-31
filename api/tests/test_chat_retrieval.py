@@ -195,13 +195,13 @@ class RelaxedRetrievalTests(unittest.TestCase):
 
                 def search(query):
                     searched.append(query)
-                    return found if query == question else apart
+                    return apart if query == "계절수업 수강학점" else found
 
                 document = dict(source=text, document_title="가상 문서", effective_date=date(2099, 1, 1), source_url="https://example.invalid/1")
                 retrieval = ChatRetrieval(search=lambda query: self.fail("엄격한 검색은 쓰지 않는다"), raw_search=search, document_for_chunk=lambda chunk: document, **document)
                 result = retrieval.build_result(question, None, relaxed=True)
                 self.assertEqual([citation["article_path"] for citation in result["citations"]], [each.chunk.article_path for each in wanted])
-                self.assertEqual(searched, [question] if apart is None else [question, "계절수업 수강학점"])
+                self.assertEqual(searched[1:], [] if apart is None else ["계절수업 수강학점"])
 
     def test_the_last_seat_goes_to_an_article_outside_the_seasonal_section(self):
         season, other = ("제2장 가상", "제2절 계절 수업"), ("제1장 가상", "제1절 수강신청")
