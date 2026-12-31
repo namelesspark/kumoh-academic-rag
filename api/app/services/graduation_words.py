@@ -36,6 +36,9 @@ REVIEWED = ("졸업사정",)
 SEMESTERS = ("졸업사정", "필한")
 # 조기졸업은 등록한 학기와 함께 전 학년의 평점도 본다. 그 두 가지를 적은 학칙의 조에만 있는 말도 함께 찾는다. 이름이 같은 다른 조는 신청서만 적었다.
 EARLIER = ("조기졸업", "평점평균")
+PUT_OFF = ("학사학위취득유예",)
+# 계절수업의 학점이 졸업에 드는지는 제203조와 제210조에 있다. 계절수업의 절에서 이 두 말은 그 두 조에만 나온다.
+FINISHING_IN_THE_SEASON = ("졸업요건", "졸업소요학점")
 # 1학기를 마치고 8월에 하는 졸업을 규정은 「후기졸업」이라고 적는다.
 IN_AUGUST = ("후기졸업",)
 # 규정은 유학생이 들어야 하는 과목과 학점을 「외국인의 교과이수」에 적고, 유학생이라는 말은 쓰지 않는다.
@@ -174,6 +177,10 @@ _FINISHING = re.compile(
     r"|स्नातक|ग्रेजु|डिग्री|उपाधि|एक\s{1,2}(?:और\s{1,2})?सेमेस्टर|नौवें\s{1,2}सेमेस्टर|के\s{1,2}बाद\s{1,2}अगले\s{1,2}सेमेस्टर[^।?\n]{0,12}(?:रजिस्ट|फीस|फ़ीस)|अगले\s{1,2}सेमेस्टर[^।?\n]{0,12}(?:रजिस्ट|फीस|फ़ीस)[^।?\n]{0,12}नहीं",
     re.IGNORECASE,
 )
+# 「계절까지 들으면 졸업요건이 다 차는데 졸업을 좀 늦추고 싶어요」. 「늦추고 싶지 않아서」와 「미루기 싫은데」는 아니다.
+_WANTS_TO_PUT_OFF = re.compile(
+    rf"졸업(?:[을은도]|인데|이지만)?{_GAP}(?:(?:좀|조금|일부러|(?:한|두|반|[12]){_GAP}(?:학기|년){_GAP}(?:만|정도|쯤)?){_GAP}){{0,2}}(?:늦추|미루|연기하)(?:고{_GAP}싶(?![지진])|려(?!는{_GAP}[게건]{_GAP}아[니닌]))"
+)
 # 졸업을 미루는 학생은 졸업요건을 이미 채웠다. 등록금도 따로 정해져 있어서(제37조 제9항) 졸업하면 등록하지 않는다는 글이 맞지 않는다.
 _PUTTING_OFF = re.compile(rf"유예(?!{_GAP}(?:말고|없이|안{_GAP}하))|(?<!without )(?<!n['’]t want to )\b(?:defer|postpon)|(?:推迟|暂缓)[^，,。？?\n]{{0,4}}(?:毕业|学位)", re.IGNORECASE)
 # 대학원생은 학점을 채워도 시험과 논문이 남고, 자퇴하거나 제적된 학생은 다시 입학해야 하고, 다른 학교 학생의 졸업은 그 학교가 정한다. 학부 재학생의 글이 맞지 않는다.
@@ -194,7 +201,7 @@ _DID_NOT_REGISTER = re.compile(
 # 학점을 다 채워도 졸업논문이나 졸업인증이 남았으면 졸업하지 못한다.
 _REQUIREMENT = rf"(?:논문|졸논|졸작|졸업{_GAP}(?:작품|시험)|토익|토플|어학|(?:영어|인증|상담|봉사)(?!{_GAP}(?:교양|수업|\d))|마일리지|비교과)"
 _ANOTHER_REQUIREMENT_LEFT = re.compile(
-    rf"{_REQUIREMENT}(?:(?!냈|썼|통과(?!{_GAP}[못안])|합격|끝|제출했|채웠|다{_GAP}[했됐]|학점|과목)[^.?!\n]){{0,12}}(?:남[아았은는]|떨어|탈락|불합격|미통과|미달|없[는어으]|모자|부족|빵꾸|[안못]{_GAP}(?:[냈낸내써썼쓴했한]|통과|채[웠우]|따|땄|받))|(?:취업|진로){_GAP}교육[^.?!\n]{{0,8}}(?:[안못]{_GAP}(?:들|했|한)|미이수|남[아았은는]|없[는어으])"
+    rf"{_REQUIREMENT}(?:(?!냈|썼|통과(?![를은는가도]?{_GAP}(?:아직{_GAP})?[못안])|합격|끝|제출했|채웠|다{_GAP}[했됐]|학점|과목)[^.?!\n]){{0,12}}(?:남[아았은는]|떨어|탈락|불합격|미통과|미달|없[는어으]|모자|부족|빵꾸|[안못]{_GAP}(?:[냈낸내써썼쓴했한됐]|통과|채[웠우]|따|땄|받))|(?:취업|진로){_GAP}교육[^.?!\n]{{0,8}}(?:[안못]{_GAP}(?:들|했|한)|미이수|남[아았은는]|없[는어으])"
     r"|\b(?:thesis|toeic|toefl)\b(?:(?!credit|course|class|passed|done)[^.?!\n]){0,24}\b(?:fail|reject|not\s{1,2}pass|didn['’]?t\s{1,2}pass|left|missing|remain)|\bfail\w{0,3}\b[^.?!\n]{0,16}\bthesis"
     r"|论文[^，,。？?\n]{0,8}(?:没|未|不)(?:有?通?过|合格|及格|写|交)|(?:थीसिस|शोध)[^।?\n]{0,16}(?:फेल|रिजेक्ट|पास\s{1,2}नहीं|बाकी)"
     r"|\bmileage\b(?:(?!\bbut\b|\band\b|credit|\benough\b|\bdone\b|\bmet\b)[^.?!\n]){0,20}(?:\b(?:short|low|lack|missing|insufficient|below|not\s{1,2}(?:enough|met))|n['’]t\s{1,2}enough)|(?:\b(?:short\s{1,2}(?:of|on)|low\s{1,2}on|lack\w{0,3}|missing|insufficient|not\s{1,2}enough)|n['’]t\s{1,2}(?:have\s{1,2}enough|mee?t))\b(?:(?!credit)[^.?!\n]){0,16}\bmileage"
@@ -257,6 +264,14 @@ _SENTENCES = re.compile(r"[^.?!。？！।\n]+[?？]?")
 # 계절수업을 듣고도 학점이나 과목이 모자란다고 말한 질문(「계절로 채워도 2학점이 비는데」). 이 학생은 졸업하지 못하고 다음 학기에 등록해야 한다.
 # 「이번 학기 다 들어도 3학점 모자라서 계절로 채우려고요」는 고르지 않는다. 계절수업을 말한 뒤에 모자란다는 말이 올 때만 본다.
 _SEASON = r"(?:계절|여름|겨울|방학|썸머|윈터)"
+# 계절수업을 방학이라고만 부른 말(「겨울방학에 3학점짜리 하나 들으면 2월에 졸업할 수 있을까요?」). 처음 보는 사람이 지은 한국어 질문 56개 가운데 11개가 그랬다.
+# 방학이라는 말만으로는 계절수업이 아니어서(「방학 때 수강신청 언제 해?」) 졸업할 수 있는지 물은 질문에서만 본다. 「방학 지나고 1학기에 들으면」도 아니다.
+_IN_THE_VACATION = re.compile(
+    rf"(?:방학|여름|겨울|썸머|윈터)(?:(?!졸업|지나|끝나고|전에|전까지|[후뒤]에|학기|신청|논문|실습|인턴|토익|토플|어학|입[대사]|취[업직]|[했갔왔됐])[^.?!\n]){{0,24}}"
+    rf"(?:듣|들(?!어{_GAP}[가간갈갔오온올와왔])|채[우워웠운울]|메[꾸우꿔워]|때[우워]|따[면고서]|이수|재수강|해결|끝내|수업|과목|강의(?!실|평가))"
+)
+# 다른 학교에서 듣고 학점을 인정받는 일은 따로 적힌 조가 있다.
+_ANOTHER_PLACE = re.compile(rf"(?:다른|타){_GAP}(?:대학|학교)|타대|교류|교환|연수|해외|학점{_GAP}은행|mooc", re.IGNORECASE)
 _LACKING = rf"(?:모자(?:[라랄람]|란[데다대가지])|모잘(?:라|란[데다대])|부족(?!한(?![데다대가지]))|미달|빵꾸|구멍|[못덜안]{_GAP}(?:채(?!운)|메[꾸우꿔워])|(?:학점|과목|전공|교양|[교전]필|전선|하나|개)[^.?!\n]{{0,8}}(?:남[아는았음]|비[어네는지면]|빕))"
 # 자리나 시간, 평점이 모자란다는 말은 아니다. 「계절로 채우면 졸논 하나만 남는데」도 학점이 모자란 것은 아니다.
 _OF_CREDITS = r"(?:(?!자리|정원|인원|시간|출석|평점|성적|점수|논문|졸논|토익|영어|인증|마일리지|상담|되[나냐죠]|될까|돼요|가능)[^.?!\n])"
@@ -353,7 +368,7 @@ _SINCE_TRANSFER = re.compile(rf"[3-5](?={_GAP}학기(?!{_GAP}[가는]?{_GAP}(?:�
 _SINCE_TRANSFER_ABROAD = re.compile(r"\b(?:fourth|fifth|[45]th)[\s-]{1,2}semester|[四五45]\s?个?学期|(?:चौथ|पांचव|पाँचव|[45])\S{0,3}\s{1,2}सेमेस्टर", re.IGNORECASE)
 # 졸업에 필요한 여덟 학기를 다 다녔다고 말한 곳. 「7학기까지는 다 들었는데 막학기에 F가 떠서」처럼 지난 학기를 함께 말해도 남은 학기가 있는 학생이 아니다.
 _SEMESTERS_DONE = re.compile(
-    rf"(?:(?<!\d)[8팔]|여덟|막){_GAP}학기{_GAP}(?:까지|동안|[를을은는도])?{_GAP}(?:(?:이미|벌써|등록(?:금{_GAP}[을은도]?)?){_GAP})?(?:(?:다|모두|전부){_GAP})?"
+    rf"(?:(?<!\d)[8팔]|여덟|막){_GAP}학기{_GAP}(?:까지|동안|[를을은는도])?{_GAP}(?:(?:이미|벌써|등록금?{_GAP}[을은도]?){_GAP})?(?:(?:다|모두|전부){_GAP})?"
     rf"(?:다[녔닌]|마[쳤친]|끝[났난냈낸]|채[웠운]|이수했|[했냈]|(?:다니|마치|끝나|끝내|채우|하|내)고(?!{_GAP}싶))"
     rf"|막{_GAP}학기(?:에|때)[^.?!\n]{{0,16}}(?:(?<![A-Za-z])F(?![A-Za-z])|에프|낙제|떨어[졌진져])"
     r"|\b(?:finish|complet|attend|register|enroll?)ed\s{1,2}(?:for\s{1,2}|in\s{1,2})?(?:all\s{1,2})?(?:of\s{1,2})?(?:my\s{1,2}|the\s{1,2})?(?:8|eight)\s{1,2}semesters\b|\b(?:8|eight)\s{1,2}semesters\s{1,2}(?:are\s{1,2}|have\s{1,2}been\s{1,2})?(?:done|over|finished|completed)\b"
@@ -366,7 +381,7 @@ _TIMING = (
     (re.compile(
         rf"졸업[을은도]?{_GAP}(?:(?:좀|또|더|[한두12]{_GAP}(?:학기|번|년)(?:{_GAP}(?:만|정도|쯤))?){_GAP})?(?:미루|미뤄|미룰|늦추|늦춰|늦출|늦게|연기|유예|뒤로)"
         rf"|졸업[을은]?{_GAP}안{_GAP}하고[^.?!\n]{{0,12}}(?:더|있)"
-    ), "학사학위취득유예"),
+    ), PUT_OFF[0]),
     (_LONGEST_STAY, "재학연한"),
     (re.compile(_SOONER), "조기졸업"),
 )
@@ -432,7 +447,10 @@ _FOREIGN_TOPICS = (
 def graduation_terms(text: str, words: Sequence[str]) -> tuple[str, ...]:
     """졸업이나 유학생의 이수에 필요한 것을 물은 줄이면 더 찾을 말을, 아니면 빈 묶음을 돌려준다. `words`는 그 줄의 핵심 낱말이다."""
 
-    if not _NOT_THE_TIMING.search(text) and (timing := tuple(name for said, name in _TIMING if said.search(text))):
+    another = _NOT_THE_TIMING.search(text)
+    if another and another[0] == "계절" and _WANTS_TO_PUT_OFF.search(text):
+        return PUT_OFF  # 계절수업까지 들으면 졸업요건이 다 차는 학생이 졸업을 늦추려고 한다.
+    if not another and (timing := tuple(name for said, name in _TIMING if said.search(text))):
         return (*timing[:1], *(YEARS if timing[0] == "재학연한" and not _NOT_THE_NORMAL_YEARS.search(text) else ()))
     terms = _list_terms(text, words)
     if _AUGUST.search(text):
@@ -451,9 +469,15 @@ def asks_the_longest_stay(text: str) -> bool:
     return _LONGEST_STAY.search(text) is not None and not _NOT_THE_TIMING.search(text)
 
 
+# 그 학기에는 듣지 않는다는 말. 「2학기 동안 들으면」의 「동안」은 아니다.
+_SKIPPING = rf"(?<!동)[안못]{_GAP}(?:다니|듣|들|하|해)|없이|빼|건너"
 # 마지막 학기를 다닐 것이라고 말한 곳(「여름에 미리 들어 두면 막학기 때는 한 과목만 듣고 졸업해도 돼?」). 학기는 모자라지 않는다.
 _TAKING_THE_LAST_ONE = re.compile(
     rf"(?:(?<!\d)[8팔]|막|남은){_GAP}학기{_GAP}(?:때|에|엔)(?:(?!계절|여름|겨울|방학|안{_GAP}[듣들])[^.?!\n]){{0,16}}(?:만{_GAP}(?:듣|들|신청|다니)|듣고|들으면|다니고|다니면)"
+    # 지금이 7학기째이고 다음 학기도 다닌다는 말(「4학년 1학기인데 … 여름 계절, 2학기, 겨울 계절까지 쉬지 않고 들으면」, 「여름 계절 듣고 2학기에 졸업할 수 있어?」).
+    # 「3학년 2학기에 듣고」는 지난 학기다.
+    rf"|(?:(?<!\d)4{_GAP}(?:학년|-){_GAP}1|(?<!\d)7{_GAP}학기)[^\n]{{0,80}}?(?<![1-3]학년)(?<![1-3]학년\s)(?<!\d)(?:[28]|다음|가을|막){_GAP}학기(?!{_GAP}(?:에|엔|때){_GAP}(?:계절|여름|겨울|방학))"
+    rf"(?:{_GAP}(?:에|때){_GAP}졸업|(?:(?!{_SKIPPING}|졸업)[^.?!\n]){{0,24}}(?:(?:듣|다니)고(?!{_GAP}싶)|들으면|다니면|(?:들으|다니)려|(?:들을|다닐){_GAP}[건거]))"
 )
 
 
@@ -472,7 +496,7 @@ def asks_to_finish(question: str, search_words: str = "") -> bool:
     """
 
     text = f"{search_words} {question}".strip()
-    if _asks_only_a_price(text) or _PUTTING_OFF.search(text) or any(words.search(question) for words in _NOT_THIS_STUDENT):
+    if _asks_only_a_price(text) or _PUTTING_OFF.search(text) or _WANTS_TO_PUT_OFF.search(text) or any(words.search(question) for words in _NOT_THIS_STUDENT):
         return False
     return bool(
         _FINISHING.search(text)
@@ -480,6 +504,18 @@ def asks_to_finish(question: str, search_words: str = "") -> bool:
         or _NEARLY_DONE.search(text) and not _ANOTHER_SEASON_MATTER.search(text)
         or _STILL_SHORT.search(text)
     )
+
+
+def finishes_in_the_vacation(text: str) -> bool:
+    """방학에 듣는 수업으로 졸업할 수 있는지 물었는지 본다. 계절수업이라고 하지 않아도 계절수업의 조를 찾아야 하는 질문이다."""
+
+    return _IN_THE_VACATION.search(text) is not None and _ANOTHER_PLACE.search(text) is None and asks_to_finish(text)
+
+
+def takes_a_later_semester(text: str) -> bool:
+    """남은 과목을 앞으로 다닐 정규학기에 듣는다고 말했는지 본다. 이 학생은 그 학기에 등록하고 등록금도 낸다."""
+
+    return _THE_REST_LATER.search(text) is not None
 
 
 def asks_another_season_matter(text: str) -> bool:
@@ -495,6 +531,11 @@ def stays_short(text: str) -> bool:
     return found is not None and _ANOTHER_SEASON.search(text, found.end()) is None and _ONE_TOO_MANY.search(text, found.end()) is None
 
 
+# 「계절로 3학점 채우고 남은 3학점은 2학기에 들으려는데 등록금 전액 내야 해?」. 「2학기에 들으려던 과목을 계절로 채우면」은 아니다.
+_THE_REST_LATER = re.compile(
+    rf"(?:복학(?:해서|하고|한{_GAP}[뒤후])|(?<!\d)(?:다음|봄|가을|정규|추가|초과|[129]){_GAP}학기{_GAP}(?:에|때|엔)|(?<!\d)[39]월에)"
+    rf"(?:(?!계절|여름|겨울|방학|{_SKIPPING})[^.?!\n]){{0,24}}(?:(?:들으|다니)려(?!{_GAP}[던다]|고{_GAP}했)|(?:들을|다닐){_GAP}[건거])"
+)
 # 몇 학점이 모자란다고 말한 곳. 이미 들은 학점(「15학점만 들었는데」)은 아니고, 50학점부터는 졸업학점이나 모두 합친 학점을 말한 것으로 본다.
 _NUMBER = r"(?<![\d.])([1-4]?\d)"
 _STILL_NEEDED = rf"(?:모자|모잘|부족|남[았은는아음]|비[어었네는]|빠[져졌진지]|미달|[빵펑]꾸|펑크|구멍|[못덜]{_GAP}(?:채|들었|들은|땄|딴)|더{_GAP}(?:들|따|채|필요|이수|있어야))"
@@ -506,7 +547,7 @@ _CREDITS_LEFT = re.compile(
     rf"|\b{_NUMBER}\s{{1,2}}(?:short\b|(?:more|remaining|missing|extra|additional)\s{{1,2}}(?:\w{{1,10}}\s{{1,2}})?credits?\b)"
     rf"|\b(?:short|missing|lack(?:ing)?|remaining|still\s{{1,2}}need|need\s{{1,2}}another)\s{{1,2}}(?:\w{{1,8}}\s{{1,2}}){{0,2}}{_NUMBER}\s{{1,2}}(?:\w{{1,10}}\s{{1,2}})?credits?\b"
     rf"|(?:[差缺欠剩]|还(?:需|得|要))[^。？?\n\d]{{0,4}}{_NUMBER}\s?个?学分|{_NUMBER}\s?个?学分[^。？?\n\d]{{0,3}}(?:没[修拿补上]|未[修拿完]|不够)"
-    rf"|{_NUMBER}\s{{1,2}}(?:और\s{{1,2}})?क्रेडिट[^।?\n\d]{{0,12}}?(?:कम|बाकी|बाक़ी|बच|शेष|चाहिए|छूट)|(?:बचे|बाकी|बाक़ी|शेष)\s{{1,2}}{_NUMBER}\s{{1,2}}क्रेडिट",
+    rf"|{_NUMBER}\s{{1,2}}(?:और\s{{1,2}})?(?:क्रेडिट|credits?)[^।?\n\d]{{0,12}}?(?:कम|बाकी|बाक़ी|बच|शेष|चाहिए|छूट)|(?:बचे|बाकी|बाक़ी|शेष)\s{{1,2}}{_NUMBER}\s{{1,2}}(?:क्रेडिट|credit)",
     re.IGNORECASE,
 )
 # 말로 적은 학점 수(「스무 학점」, 「학점 십육개」). 숫자로 바꿔 놓고 읽는다.

@@ -346,6 +346,9 @@ class SeasonNoteTests(unittest.TestCase):
                 text = user_text(self.found(self.LEAVE, self.COUNTED, search_words=words), message, lang=lang)
                 self.assertEqual(text.count(self.note(registering=True)), 1)
         for articles, message, note in (
+            # 남은 과목을 다음 정규학기에 듣는 학생은 그 학기에 등록한다. 등록금을 물었으면 졸업의 글도 맞지 않는다.
+            ((self.LEAVE, self.COUNTED, tuition), "계절로 3학점 채우고 남은 3학점은 2학기에 들으려는데 등록금 다 내야 해?", ""),
+            ((self.LEAVE, self.COUNTED, tuition), "계절로 3학점 채우고 남은 3학점은 2학기에 들으려는데 졸업돼?", self.note()),
             ((self.LEAVE, self.COUNTED, tuition), self.ASKED, self.note(registering=True)),  # 말하지 않아도 등록금의 조가 함께 가면 그 조로 답한다.
             ((self.LEAVE, self.COUNTED, ("제6조(가상 등록금 돌려주기)", tuition[1])), self.ASKED, self.note()),
             ((self.LEAVE, self.COUNTED), self.ASKED, self.note()),

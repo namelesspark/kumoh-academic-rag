@@ -38,7 +38,7 @@ from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
 from app.services.graduation_words import (
     REGISTERING, asks_another_season_matter, asks_the_longest_stay, asks_to_finish, credits_asked, has_semesters_left, lacks_more_than,
-    names_only_the_total, names_the_five_year_major, stays_short, will_not_register,
+    names_only_the_total, names_the_five_year_major, stays_short, takes_a_later_semester, will_not_register,
 )
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
@@ -814,6 +814,11 @@ def _season_note(result: Mapping, message: str) -> str:
         return (
             f"{at_most} 그보다 많은 학점이 모자라는 학생은 계절수업을 듣고도 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다.{whose_rule}\n\n"
         )
+    later = takes_a_later_semester(message)
+    if later and REGISTERING.search(asked):
+        # 「3월에 복학해서 3학점짜리 하나만 들을 건데 그 학기 등록금 전액 내야 하나요?」는 계절수업으로 졸업하는 학생의 질문이 아니다. 아래의 글을 보내니
+        # 등록금의 조를 잘못 옮기곤 했다(2027-01-01 실제 모델).
+        return ""
     counted = _place(result["citations"], _SEASON_CREDITS_RULE)
     if not on_leave and not counted:
         return ""  # 학점이 어떻게 되는지 적은 조가 없으면 등록금 이야기만 남는다. 그것만 보내니 답이 나아지지 않았다(2026-12-30 실제 모델).
@@ -822,7 +827,7 @@ def _season_note(result: Mapping, message: str) -> str:
     if over is None:
         notes.append(at_most)  # 모자란 학점을 두 가지로 말해서 어느 것이 맞는지 모른다. 한도만 알려 준다.
     registering = REGISTERING.search(asked) or any(_TUITION_TITLE in citation["article_path"] for citation in result["citations"])
-    if registering:
+    if registering and not later:
         notes.append(_REGISTERING_AGAIN_NOTE if _on_leave_now(result, message) else _NOT_REGISTERING_NOTE)
     if names_only_the_total(message):
         notes.append(_NOT_ONLY_CREDITS_NOTE)

@@ -12,8 +12,10 @@ from typing import Protocol, TypeVar
 from unicodedata import normalize
 
 from app.services.graduation_words import (
+    FINISHING_IN_THE_SEASON,
     REVIEWED,
     asks_to_finish,
+    finishes_in_the_vacation,
     graduation_terms,
     has_semesters_left,
     list_article_test,
@@ -323,7 +325,11 @@ def _search_words(line: str) -> tuple[str, ...]:
         words += ("선발절차", "지원자격")
     if _TRANSFER_LIMIT.search(text):
         words += ("졸업학점의", "이내")
-    if _SEASON.search(text):
+    in_the_vacation = _SEASON.search(text) is None and finishes_in_the_vacation(text)
+    if in_the_vacation:
+        # 계절수업이라는 말이 없는 질문에서는 졸업을 적은 두 조가 계절수업의 다른 조에 밀려나곤 한다. 두 조에만 있는 말도 함께 찾는다.
+        words += FINISHING_IN_THE_SEASON
+    if in_the_vacation or _SEASON.search(text):
         # 「여름계절」, 「하계학기에」처럼 어떻게 적었든 규정의 말로도 찾는다.
         words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)), *semester_terms(text))
     return tuple(dict.fromkeys(words if finishes else (*words, *graduation_terms(text, core))))

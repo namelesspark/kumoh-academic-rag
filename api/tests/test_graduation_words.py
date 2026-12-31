@@ -9,8 +9,8 @@ from api.regulation_app import build_regulations_retrieval
 
 from app.services.chat_relevance import keep_topic, search_query
 from app.services.graduation_words import (
-    EARLIER, asks_another_season_matter, asks_to_finish, has_semesters_left, lacks_more_than, list_article_test, names_only_the_total, names_the_five_year_major, semester_terms,
-    stays_short,
+    EARLIER, asks_another_season_matter, asks_to_finish, finishes_in_the_vacation, has_semesters_left, lacks_more_than, list_article_test, names_only_the_total,
+    names_the_five_year_major, semester_terms, stays_short, takes_a_later_semester,
 )
 
 
@@ -1164,6 +1164,24 @@ class SemestersLeftTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertIn("조기졸업신청서를 낸다", self.found(question))
 
+    def test_a_vacation_brings_the_articles_of_the_season(self):
+        season = ("계절수업", "졸업요건", "졸업소요학점")
+        for question in ("겨울방학에 3학점짜리 하나 들으면 2월에 졸업할 수 있을까요?", "방학에 그거까지 들으면 진짜 졸업인가요?", "막학기인데 방학 수업으로 해결이 되나요?"):
+            with self.subTest(question=question):
+                self.assertLessEqual(set(season), set(search_query(question).split()))
+        for question in ("방학 때 수강신청 언제 해?", "방학 지나고 1학기에 3학점만 들으면 졸업돼?", "다른 대학에서 방학에 3학점 들으면 졸업돼?"):
+            with self.subTest(question=question):
+                self.assertTrue(set(season).isdisjoint(search_query(question).split()))
+        # 계절학기라고 말한 질문의 검색어는 그대로다.
+        self.assertNotIn("졸업소요학점", search_query("계절학기로 3학점 들으면 졸업돼?"))
+
+    def test_putting_the_degree_off_is_found_next_to_the_season(self):
+        self.assertIn("학사학위취득유예", search_query("계절까지 들으면 요건이 다 차는데 졸업을 좀 늦추고 싶어요"))
+        self.assertIn("학사학위취득유예", search_query("계절 들으면 졸업인데 한 학기 미루고 싶어요"))
+        for question in ("계절로 채우면 졸업을 늦추지 않아도 돼?", "장학금 때문에 졸업을 늦추고 싶어요"):
+            with self.subTest(question=question):
+                self.assertNotIn("학사학위취득유예", search_query(question))
+
     def test_the_foreign_search_words_get_it_back_only_when_they_lost_it(self):
         for question, words, kept in (
             ("I'm in my 7th semester. Can I graduate after the summer session?", "졸업 요건", "졸업사정 계절학기 졸업 요건"),
@@ -1270,6 +1288,8 @@ class EveryWordTests(unittest.TestCase):
                 ("_ 연계과정인데 계절로 채우면 졸업돼요?", "학석사/학 석사/학·석사"), ("교환학생_ 계절로 채우면 졸업돼?", " 갔다 왔는데/ 가려는데/ 가서 듣고/ 가고 싶은데/ 갈 건데/ 다녀왔는데/으로 갔다가"),
                 ("I start my master's _. Can I graduate after the summer class?", "next year/later/after this"), ("졸업유예_ 계절로 채워서 졸업하려고요", " 말고/ 없이/ 안 하고"), ("I begin a master's _. Can I graduate after the summer class?", "next year/later/after this"), ("_인데 계절로 채우면 졸업돼요?", "학석사/학·석사/학 석사"),
                 ("Can I graduate with a summer class _?", "without deferring/if I don't want to postpone it/if I don’t want to postpone it"),
+                ("계절로 채우면 졸업돼요? 졸업을 _", "늦추고 싶지 않아요/늦추고 싶진 않아요/미루려는 게 아니에요/미루려는 건 아니고요/미루려는 건 아닌데요/미루기 싫어요"),
+                ("논문 통과_ 전공 하나 남았는데 계절로 채우면 졸업돼?", "했고/는 했고/도 했고"),
                 ("영어_ 하나 남았는데 계절로 채우면 졸업돼?", "과목/교과목/교양/ 수업/ 3학점짜리"), ("논문 _ 하나 남았는데 계절로 채우면 졸업돼?", "냈고/썼고/통과했고/합격했고/끝났고/제출했고/다 했고/다 됐고"),
                 ("My thesis _, two are left. Can I graduate after summer?", "is passed/is done"), ("I registered. I didn't register for _ yet. Can I graduate with one?", "the summer class/a winter class/any summer class/summer classes/the season class/the summer session/the winter session/the season"),
             ),
@@ -1279,6 +1299,9 @@ class EveryWordTests(unittest.TestCase):
                 ("我是_，暑期修满学分能毕业吗？", "交换生/硕士/博士/研究生/退学的学生/被除籍的学生/再入学的学生"), ("我的_在国外，暑期修满学分能毕业吗？", "原学校/原来的大学"),
                 ("मैं _ हूँ, समर क्लास से ग्रेजुएट हो सकता हूँ?", "एक्सचेंज स्टूडेंट/विनिमय छात्र/मास्टर्स का छात्र/पीएचडी छात्र/परास्नातक छात्र/स्नातकोत्तर छात्र"),
                 ("졸업_ 계절 더 들어도 돼요?", "유예 중인데/ 유예했는데"), ("I want to _ my graduation. Can I take a summer class?", "defer/postpone"), ("我想_，还能上暑期课吗？", "推迟毕业/暂缓授予学位"),
+                ("계절 들으면 요건은 차는데 졸업_ 싶어요", "을 늦추고/은 늦추고/도 늦추고/ 늦추고/을 미루고/을 연기하고/을 좀 늦추고/을 조금 늦추고/을 일부러 늦추고/을 한 학기 늦추고/을 두 학기 늦추고/을 반년 늦추고/을 1년 늦추고/을 2년 늦추고/을 1년만 늦추고/을 1년 정도 늦추고/을 1년쯤 늦추고/을 좀 한 학기 늦추고/인데 한 학기 미루고/이지만 한 학기 미루고"),
+                ("계절 들으면 요건은 차는데 졸업을 _", "늦추려고요/미루려는데 되나요/연기하려면 뭐 해요"),
+                ("논문 통과_ 계절로 학점 채우면 졸업돼?", "를 못 했는데/은 못 했는데/는 못 했는데/가 안 됐는데/도 못 했는데/를 아직 못 했는데/ 아직 못 했는데"),
                 ("이번 학기 _ 계절로 채우면 졸업돼?", "등록을 안 했는데/등록 못 했는데/등록금 안 냈는데/등록 안 한 상태인데/등록금 못 낸 상태인데"), ("지금 등록 _ 계절로 채우면 졸업돼?", "안 했는데/못 했는데"),
                 ("등록_ 계절로 채우면 졸업돼?", " 깜빡했는데/ 깜박했는데/을 까먹었는데/를 까먹었는데/은 잊어버렸는데/ 잊었는데/기간 놓쳤는데/기간을 놓친 상태인데/ 놓쳐서"), ("미등록 상태인데 계절로 채우면 _?", "졸업돼"),
                 ("I _ this semester. Can I graduate with a summer class?", "didn't register/didn’t register/didnt enroll/did not enrol/forgot to register"), ("我_，暑期修满学分能毕业吗？", "忘记注册了/忘了注册/没注册/没有注册"),
@@ -1316,6 +1339,34 @@ class EveryWordTests(unittest.TestCase):
                 ("必修课_，暑期上别的课可以毕业吗？", "没修/没有修/没上/没过/没选/没拿到/未修/未过/差一门/缺一门/欠一门/挂了一门"), ("我_必修课，暑期上别的课可以毕业吗？", "没修/没有修/没上/没过/没选/没拿到/未修/未过/差一门/缺一门/欠一门/挂了一门"),
                 ("必修课挂了一门，暑期_可以毕业吗？", "修别的课/上别的课/选别的课/用别的课补/拿别的学分/上其他课/上其它课/上另外的课/上选修课/上门选修课/上一门选修课"),
                 ("एक अनिवार्य विषय बाकी है, अगर मैं _ तो क्या डिग्री मिलेगी? समर में।", "दूसरा कोर्स कर लूँ/दूसरे विषय ले लूँ/दूसरी क्लास ले लूँ/अन्य सब्जेक्ट पढ़ लूँ/अन्य विषय से क्रेडिट लूँ"),
+            ),
+        )
+
+    def test_a_class_in_the_vacation_is_the_season(self):
+        self.check(
+            finishes_in_the_vacation,
+            yes=(
+                ("_에 3학점 들으면 졸업돼?", "방학/여름/겨울/썸머/윈터"),
+                ("방학에 _ 졸업돼?", "듣고/들으면/들어도/3학점 채우면/3학점 채워서/3학점 채웠는데/3학점 채운 셈인데/3학점 채울 건데/3학점 메꾸면/3학점 메우면/3학점 메꿔서/3학점 메워서/3학점 때우면/3학점 때워서/3학점 따면/3학점 따고/3학점 따서/3학점 이수하면/3학점 재수강하면/3학점 해결하면/3학점 끝내면/수업 하나면/과목 하나면/강의 하나면"),
+                ("_ 방학에 3학점 들으면 졸업돼?", "토익은 땄고/실습은 끝났고/은행에 취업했는데"),
+            ),
+            no=(
+                ("방학_ 3학점 들으면 졸업돼?", " 지나고/ 끝나고/ 전에/ 전까지/ 후에/ 뒤에"), ("여름 다음 _에 3학점 들으면 졸업돼?", "학기"),
+                ("여름_ 3학점 들으면 졸업돼?", " 졸업인데"), ("여름에 _ 3학점 들으면 졸업돼?", "신청하고/논문 내고/실습 나가고/인턴 하고/토익 보고/토플 보고/어학 점수 내고/입대하는데/입사하는데/취업하는데/취직하는데/수술했는데/나갔는데/쉬고 왔는데/이사 가게 됐는데"),
+                ("방학에 _ 졸업돼?", "들어가면/들어간 뒤로/들어갈 때/들어갔는데/들어오면/들어온 뒤로/들어올 때/들어와도/들어왔는데/강의실 쓰면/강의평가 안 하면"),
+                ("_에서 방학에 3학점 들으면 졸업돼?", "다른 대학/다른 학교/타 대학/타 학교/타대/교류 대학/교환 간 곳/연수 간 곳/해외 대학/학점은행/학점 은행/K-MOOC/mooc"), ("방학에 _?", "3학점 들을 수 있어"),
+            ),
+        )
+
+    def test_the_rest_is_taken_in_a_later_semester(self):
+        self.check(
+            takes_a_later_semester,
+            yes=(
+                ("남은 3학점은 _ 들을 건데", "복학해서/복학하고/복학한 뒤/복학한 후/다음 학기에/봄학기에/가을 학기에/정규 학기에/추가 학기에/초과학기에/1학기에/2학기에/9학기에/2학기 때/2학기엔/3월에/9월에/2학기에 한 학기 동안"),
+                ("남은 3학점은 2학기에 _", "들으려고요/들으려는데/들을 건데/들을 거예요/다니려고요/다닐 건데/다닐 거예요"),
+            ),
+            no=(
+                ("2학기에 _ 과목을 계절로 채우면 졸업돼?", "들으려던/들으려다 만/들으려고 했던/다니려던"), ("2학기에 _ 들을 건데", "계절/여름 수업/겨울 수업/방학 수업/안 다니고 그냥/등록 안 하고 그냥/등록은 안 해도 그냥/안 듣고 나중에/못 듣고 나중에/안/등록 없이 그냥/전공은 빼고/한 번 건너뛰고"), ("_에 들을 건데", "12학기/13월"),
             ),
         )
 
@@ -1388,9 +1439,13 @@ class EveryWordTests(unittest.TestCase):
             has_semesters_left,
             yes=(
                 ("_에 4학년 올라가는데", "내년/다음 학기"), ("다음 학기_ 막학기야", "가/면/에"), ("다음 학기가 _야", "4학년/8학기/팔학기/막학기/4학년 2학기"), ("4학년_ 올라가", "/에/으로"), ("_ 안 다니고 졸업할래", "4학년 2학기/8학기째/막학기인데 등록/8학기째 등록"), ("4학년 1학기야. 마지막 학기엔 수업 _ 졸업할래", "안 듣고/안 들으면"), ("내년에 _야", "4학년/8학기/막학기"), ("我_大四", "不报/不交"), ("2024-2학기인데 빨리 졸업하고 싶어_", ""),
+                ("4학년 1학기인데 계절 듣고 2학기_ 졸업돼?", " 안 다니고/ 안 다니면/ 못 다니고/는 등록 안 하고 뭘 들으면/는 안 해도 뭘 들으면/에 하나도 안 듣고/에 안 들으면/에 못 들으면/ 없이 듣고/ 빼고 들으면/ 건너뛰고 들으면/ 전에 졸업하려고 뭐 들으면/ 다니고 싶지 않은데/ 다니고 싶은데/에 계절 듣고/에 여름 과목 들으면/때 겨울 과목 들으면/엔 방학 수업만 들으면"), ("4학년 1학기인데 _ 2학기에 듣고 F 받은 과목을 계절로 채우면 졸업돼?", "1학년/2학년/3학년"), ("4학년 1학기인데 _2학기에 듣고 F 받은 과목을 계절로 채우면 졸업돼?", "1학년/2학년/3학년"),
+                ("4학년 1학기인데 계절로 채우고 _학기에 놀아도 졸업돼?", "2"), ("4학년 1학기인데 _학기에 들으면 졸업돼?", "12"),
                 ("2학년_ 계절 들을래", "이고/이구/이며/이니까/이죠/이지만/이네/이면/이요/이라/이야/이에요/이거든/임"), ("건축학전공 9학기째인데 빨리 졸업하고 싶어_", ""), ("我_大四", "不上/没去/跳过/不用读/没再修/不想念"), ("我_最后一个学期", "不注册"),
             ),
             no=(
+                ("_인데 여름 계절 듣고 2학기에 들으면 졸업돼?", "4학년 1학기/4-1/7학기"), ("4학년 1학기인데 여름 계절 듣고 _학기까지 다니면 졸업돼?", "2/8/다음 /가을/막"), ("4학년 1학기인데 여름 계절 듣고 2학기 _안 들으면 졸업돼?", "동"),
+                ("4학년 1학기인데 계절 듣고 2학기_ 졸업돼?", "에 9학점 듣고/에 9학점 들으면/에 9학점 들으려는데/에 9학점 들을 건데/에 9학점 들을 거면/도 다니고/도 다니면/도 다니려는데/도 다닐 건데/도 다닐 거면/에/ 때"),
                 ("_ 하루라도 빨리 졸업하고 싶어", "8학기째인데/팔학기째인데/9학기인데/10학기라/12학기인데/막학기라/막학기인데/초과학기라/추가학기인데/4학년 2학기인데/4-2라/5학년이라/5학년 1학기인데/5학년 2학기라"), ("막학기_ 빨리 졸업하고 싶어", "이고/이라/이에요/야/임/예요/에요/입니다/ 재학 중이고/ 다니는 중인데/를 다니는데"), ("_ 빨리 졸업하고 싶어", "9학기생인데"), ("_ 안 다녀도 돼?", "10학기/5학년/5학년 2학기/9학기"), ("조기졸업_ 계절로 채울래", "은 안 했고/ 안 하고/ 안 할 거고/ 말고/이 아니고/ 신청은 안 했고/ 신청을 안 했고/ 신청이 아니고"), ("5학년_ 다니는 중인데 빨리 졸업하고 싶어", "을/를"),
                 ("_ 3학기 다녔어", "휴학하고/복학하고/전역하고/제대하고"), ("편입_ 이번이 4학기째야", "했고/생이고/생이에요."), ("편입생인데 _", "4학기 다녔어/4학기 다 다녔어/5학기째야/5학기 등록 안 할래/2학기 등록 안 할래/1학기에 들을래"), ("I _. This is my fourth semester", "transferred/transfered/am a transfer student"), ("I transferred here. This is my _ semester", "fourth/fifth/4th/5th"), ("我是_，这是第四学期", "插班生/转学生"), ("我是插班生，这是第_学期", "四个/五个/四/五/4/5"), ("मैं ट्रांसफर स्टूडेंट हूँ, _ सेमेस्टर में हूँ", "चौथे/पांचवें/पाँचवें/4th/5वें"), ("大二_挂了一门", "时/的时候"), ("这是第_个学期，想早点毕业", "八/8/九/9"), ("It_ my last semester. Can I graduate early?", "'s/’s"),
                 ("2학년 _ 과목을 아직 못 들었어", "이산수학/이라크 역사/이야기/임베디드시스템/생산관리/생물/생명과학/생태학/생활영어"), ("_ 1학기인데 졸업돼?", "5학년"), ("This _ my last semester. Can I graduate early?", "is/was"), ("It's my _ semester. Can I graduate early?", "last/final/8th/eighth/9th/ninth"), ("I'm in my last semester. Can I graduate early_", "?"),
@@ -1452,11 +1507,11 @@ class EveryWordTests(unittest.TestCase):
         )
 
     def test_a_student_who_finished_every_semester(self):
-        left = "7학기까지는 꽉 채웠고 {}"
+        left = "6학기까지는 꽉 채웠고 {}"
         self.check(
             lambda said: has_semesters_left(left.format(said)),
             no=(
-                ("_학기 다 다녔어", "8/팔/여덟 /막/마지막 "), ("8학기_ 마쳤어", "/까지/동안/를/을/은/는/도"), ("8학기 _ 했어", "이미/벌써/등록/등록금/등록금을/등록금은/등록금도/다/모두/전부"),
+                ("_학기 다 다녔어", "8/팔/여덟 /막/마지막 "), ("8학기_ 마쳤어", "/까지/동안/를/을/은/는/도"), ("8학기 _ 했어", "이미/벌써/등록/등록을/등록은/등록도/등록은 다/등록금/등록금을/등록금은/등록금도/다/모두/전부"),
                 ("8학기 _", "다녔어/다닌 뒤야/마쳤어/마친 뒤야/끝났어/끝난 뒤야/끝냈어/끝낸 뒤야/채웠어/채운 뒤야/등록했어/이수했어/했어/냈어/다니고 졸업할래/마치고 졸업할래/끝나고 졸업할래/끝내고 졸업할래/채우고 졸업할래/하고 졸업할래/내고 졸업할래"),
                 ("_에 F 나왔어", "막학기/마지막 학기"), ("막학기_ F 나왔어", "에/때"), ("막학기에 _", "F 나왔어/f 나왔어/에프 나왔어/낙제했어/떨어졌어/떨어진 거 있어/떨어져서 비어"),
                 ("I _ 8 semesters", "finished/completed/attended/registered for/enrolled in/enroled in"), ("I finished _ 8 semesters", "all/all of my/all the/my/the"), ("I finished _ semesters", "8/eight"), ("8 semesters _", "done/over/finished/completed/are done/have been completed"), ("_ semesters are done", "8/eight"),
@@ -1493,7 +1548,7 @@ class EveryWordTests(unittest.TestCase):
                 ("8학점 _", "모자라/모잘라/부족해/남았어/남은/남는데/남아/남음/비어/비었어/비네/비는데/빠져/빠졌어/빠진/빠지는데/미달/빵꾸/펑꾸/펑크/구멍/못 채워/덜 채워/못 들었어/덜 들은/못 땄어/못 딴/더 들어/더 따/더 채워/더 필요해/더 이수해/더 있어야 해"),
                 ("학점_ 비어", " 8/이 8/은 8/ 8개/ 8개 정도/ 8개쯤/이 8개가/이 8개나/이 8개는"), ("_ 8학점 있어", "모자란/모자라는/부족한/남은/비는/빠진/못 채운/나머지/졸업까지"), ("_ 학점 8", "모자란/부족한/남은"), ("모자란 학점_ 8", "/은/이"), ("졸업까지 _", "-8학점"),
                 ("I am 8 credits _", "short/left/missing/behind/away/to go"), ("8 credits _", "remain"), ("8 _", "short/more credits/remaining credits/missing credits/extra credits/additional credits/more major credits"), ("8 _ short", "credits/major credits/credit"), ("I am _ 8 credits", "short/missing/lacking/remaining"), ("I lack _", "8 credits/about 8 credits/8 major credits"), ("I _ 8 credits", "still need/need another"),
-                ("_8学分", "差/缺/欠/剩/还需要/还得修/还要"), ("8学分_", "没修/没拿/没补/没上/未修/未拿/未完成/不够"), ("8个学分_", "没修"), ("8 क्रेडिट _", "कम/बाकी/बाक़ी/बचे/शेष/चाहिए/छूटे/और कम"), ("8 और क्रेडिट _", "चाहिए"), ("_ 8 क्रेडिट", "बचे/बाकी/बाक़ी/शेष"),
+                ("_8学分", "差/缺/欠/剩/还需要/还得修/还要"), ("8学分_", "没修/没拿/没补/没上/未修/未拿/未完成/不够"), ("8个学分_", "没修"), ("8 क्रेडिट _", "कम/बाकी/बाक़ी/बचे/शेष/चाहिए/छूटे/और कम"), ("8 और क्रेडिट _", "चाहिए"), ("_ 8 क्रेडिट", "बचे/बाकी/बाक़ी/शेष"), ("graduation के लिए 8 _ बचे हैं", "credit/credits"), ("बाकी 8 _", "credits"),
                 ("_ 못 채웠어", "3학점짜리 세 과목/3학점짜리 네 과목/3학점짜리 다섯 과목/3학점짜리 3과목/3학점씩 세 개/3학점짜리 전공 세 개/3학점짜리 교양 세 과목/3학점짜리 수업 세 개"), ("4학점짜리 _ 과목 남았어", "두/2/5"),
                 ("130학점 중에 120학점_ 했어", "/이나 이수/정도 이수/쯤 이수/넘게 이수/을 이수/까지 이수"), ("여름 겨울 나눠서 듣는데 8학점 남았고 _", "등록 안 해/등록금 안 내/등록을 안 해/등록은 안 해/안 등록해/등록 없이/등록 않고/다니지 않고"), ("8 credits short, summer and winter, without _", "registering/enrolling/enrolment"), ("差8学分，暑期和寒假补，_", "不用注册/不再注册/不注册"),
             ),
