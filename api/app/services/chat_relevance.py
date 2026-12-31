@@ -11,7 +11,18 @@ from collections.abc import Callable, Sequence
 from typing import Protocol, TypeVar
 from unicodedata import normalize
 
-from app.services.graduation_words import graduation_terms, list_article_test, lost_topics
+from app.services.graduation_words import (
+    FINISHING_IN_THE_SEASON,
+    REVIEWED,
+    asks_to_finish,
+    finishes_in_the_vacation,
+    graduation_terms,
+    has_semesters_left,
+    list_article_test,
+    lost_topics,
+    needed_in_the_season,
+    semester_terms,
+)
 from app.services.retake_question import retake_terms
 
 
@@ -316,10 +327,21 @@ def _search_words(line: str) -> tuple[str, ...]:
         words += ("선발절차", "지원자격")
     if _TRANSFER_LIMIT.search(text):
         words += ("졸업학점의", "이내")
-    if _SEASON.search(text):
+    in_the_vacation = _SEASON.search(text) is None and finishes_in_the_vacation(text)
+    if in_the_vacation:
+        # 계절수업이라는 말이 없는 질문에서는 졸업을 적은 두 조가 계절수업의 다른 조에 밀려나곤 한다. 두 조에만 있는 말도 함께 찾는다.
+        words += FINISHING_IN_THE_SEASON
+    if in_the_vacation or _SEASON.search(text):
         # 「여름계절」, 「하계학기에」처럼 어떻게 적었든 규정의 말로도 찾는다.
-        words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)))
+        words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)), *semester_terms(text))
     return tuple(dict.fromkeys(words if finishes else (*words, *graduation_terms(text, core))))
+
+
+def needed_article(question: str) -> str:
+    """이 질문에 답하려면 꼭 있어야 하는 계절수업의 조 제목. 없으면 빈 글이다."""
+
+    text = _plain(question)
+    return needed_in_the_season(text) if _SEASON.search(text) or finishes_in_the_vacation(text) else ""
 
 
 def asks_how_chosen(text: str) -> bool:
@@ -351,9 +373,17 @@ def keep_season(question: str, words: str) -> str:
 
 
 def keep_topic(question: str, words: str) -> str:
-    """외국어 질문의 한국어 검색어에서 빠진 주제를 앞에 되살린다. 계절학기, 비교과 마일리지, 지도교수 상담, 유학생의 이수다."""
+    """외국어 질문의 한국어 검색어에서 빠진 주제를 앞에 되살린다. 계절학기, 비교과 마일리지, 지도교수 상담, 유학생의 이수, 졸업에 필요한 학기다."""
 
-    return " ".join((*lost_topics(_plain(question), words), keep_season(question, words)))
+    text = _plain(question)
+    lost = lost_topics(text, words)
+    if (
+        _FOREIGN_SEASON.search(text) and has_semesters_left(text) and not has_semesters_left(words)
+        and asks_to_finish(text, words)
+    ):
+        # 모델은 「第七个学期」를 빼고 「졸업 요건」으로만 옮기기도 한다. 그러면 몇 학기를 등록해야 하는지 적은 조를 찾지 못한다.
+        lost += REVIEWED
+    return " ".join((*lost, keep_season(question, words)))
 
 
 def search_query(query: str) -> str:

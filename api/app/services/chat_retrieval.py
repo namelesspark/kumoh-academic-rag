@@ -8,7 +8,7 @@ from datetime import date
 from typing import Protocol, TypedDict
 
 from app.services.applies_to import card_notes
-from app.services.chat_relevance import ai_candidate_test
+from app.services.chat_relevance import ai_candidate_test, needed_article
 from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
 from app.services.retake_question import seats_beside_season
 
@@ -129,6 +129,17 @@ class ChatRetrieval:
             citation["applies_to"] = notes
         return citation
 
+    def _with_needed(self, hits: list[SearchHit], title: str) -> list[SearchHit]:
+        """꼭 있어야 하는 계절수업의 조가 다섯 자리에 들지 못했으면 따로 찾아 맨 앞에 두고 맨 뒤의 조를 뺀다. 이미 들었으면 그대로 둔다."""
+
+        def is_needed(hit: SearchHit) -> bool:
+            return title in hit.chunk.article_path and _is_seasonal(hit.chunk)
+
+        if not title or any(map(is_needed, hits)):
+            return hits
+        found = next(filter(is_needed, (self.raw_search or self.search)(f"계절수업 {title}")), None)
+        return hits if found is None else [found, *hits][:AI_CANDIDATE_LIMIT]
+
     def find_article(
         self, document: str, article: str, title: str, paragraph: str = "", *, lang: str = "ko",
     ) -> dict | None:
@@ -159,6 +170,7 @@ class ChatRetrieval:
             search = self.raw_search or self.search
             is_candidate = ai_candidate_test(message)
             hits = _ai_candidates([hit for hit in search(message) if is_candidate(hit.chunk)], seats_beside_season(message))
+            hits = self._with_needed(hits, needed_article(message))
         else:
             hits = self.search(message)[:1]
         answer = refusal_text(lang)
