@@ -12,6 +12,7 @@ from typing import Protocol, TypeVar
 from unicodedata import normalize
 
 from app.services.graduation_words import graduation_terms, list_article_test, lost_topics
+from app.services.retake_question import retake_terms
 
 
 class JudgedChunk(Protocol):
@@ -731,7 +732,10 @@ def search_query(query: str) -> str:
         if _FINISHES_A_MAJOR.search(text):  # 앞에서 뺀 「졸업」이 「졸업몇」으로 되돌아오지 않게 한다.
             pairs = tuple(pair for pair in pairs if not pair.startswith("졸업"))
         lines.append(" ".join(dict.fromkeys((*terms, *pairs))))
-    return "\n".join(lines)
+    # 등급과 재수강은 두 줄에 나눠 적기도 한다(「성적이 D+ 나왔어요」, 「다시 들을 수 있나요?」). 그래서 질문 전체에서 읽는다.
+    known = {word for line in lines for word in line.split()}
+    lines.append(" ".join(term for term in retake_terms(query) if term not in known))
+    return "\n".join(filter(None, lines))
 
 
 def _in_other_name(word: str, which: int) -> str:
@@ -916,7 +920,7 @@ def ai_candidate_test(query: str) -> Callable[[JudgedChunk], bool]:
     asks_if_gone, graduate = _ASKS_IF_GONE.search(query) is not None, _GRADUATE.search(query) is not None
     searched = {word for line in query.splitlines() for word in _search_words(line)}
     everyday = {word for line in query.splitlines() for word in everyday_words(line)} - searched
-    words = searched | everyday | {word for line in query.splitlines() for word in _being(line)}
+    words = searched | everyday | {word for line in query.splitlines() for word in _being(line)} | set(retake_terms(query))
     # 풀어 쓴 말에서 짐작한 낱말은 질문에 적힌 것처럼 본다. 그 낱말만으로 다른 조를 모두 빼면, 잘못 짐작했을 때 맞는 조까지 사라진다.
     on_the_list = list_article_test(" ".join((_plain(query), *sorted(everyday))), words)
     asked = [

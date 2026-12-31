@@ -13,9 +13,9 @@
 출력에는 질문, 기대 문서·조, 상위 `TOP_K`개 문서·조, 적중 여부, 적중률만 싣는다. 규정 원문,
 파일 경로, 예외 내용, 오류 추적 정보(traceback)는 싣지 않는다.
 
-학사운영 규정이 목록에 있으면 맨 아래에 한 줄을 더한다. 누구부터 적용되는지 적어 둔 쪽지
-(`app/services/applies_to.py`) 가운데 이 규정 글에 자리가 없는 것을 알린다. 규정을 새 개정본으로
-바꾼 뒤 그 목록에서 무엇을 고칠지 여기서 본다.
+학사운영 규정이 목록에 있으면 맨 아래에 두 줄을 더한다. 규정을 새 개정본으로 바꾼 뒤 무엇을 고칠지
+여기서 본다. 앞줄은 재수강할 수 있는 성적의 조건을 이 규정 글에서 읽었는지(`app/services/letter_grades.py`),
+뒷줄은 누구부터 적용되는지 적어 둔 쪽지(`app/services/applies_to.py`) 가운데 자리가 없는 것을 알린다.
 
 그 위의 한 줄은 조마다 적어 둔 학생이 쓰는 말(`app/services/student_words.py`) 가운데 규정에 자리가
 없는 것을 알린다. 조 번호나 제목이 바뀌면 그 조의 말이 붙지 않아, 찾던 질문을 다시 놓친다.
@@ -48,7 +48,7 @@ if str(REPO_ROOT / "core" / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "core" / "src"))
 
 from api.local_serve import MANIFEST_ENV, create_local_manifest_app
-from app.services import applies_to, student_words
+from app.services import applies_to, letter_grades, student_words
 from app.services.chat_retrieval import AI_CANDIDATE_LIMIT
 from kumoh_rag_core.chunking import chunk_articles
 
@@ -197,12 +197,19 @@ def summary(hits: int, total: int) -> str:
     return f"적중률: {hits}/{total} ({hits / total:.1%})"
 
 
-def applies_to_line(documents: Sequence[Mapping]) -> str | None:
-    """적용 대상 쪽지가 규정 글과 맞는지 알리는 한 줄. 그 규정이 목록에 없으면 None이다."""
+def retake_line(source: str) -> str:
+    """규정 글에서 읽은 재수강 조건을 알리는 한 줄. 읽지 못하면 등급을 대고 물은 질문에 견준 결과를 알려 주지 못한다."""
 
-    source = next((d["source"] for d in documents if d["document_title"].endswith(applies_to.DOCUMENT)), None)
-    if source is None:
-        return None
+    limit, highest = letter_grades.conditions(source)
+    return (
+        f"재수강 등급: 종전 성적은 {f'「{limit}」' if limit else '읽지 못함'}, "
+        f"재수강해서 받는 성적은 {f'{highest}까지' if highest else '읽지 못함'}"
+    )
+
+
+def applies_to_line(source: str) -> str:
+    """적용 대상 쪽지가 규정 글과 맞는지 알리는 한 줄."""
+
     total, gone = len(applies_to.SCOPES), applies_to.out_of_date(source)
     if not gone:
         return f"적용 대상 쪽지: {total}개 모두 규정 글에 자리가 있음"
@@ -274,9 +281,13 @@ def main(
     for line in lines:
         print(line, file=out)
     print(summary(hits, len(questions)), file=out)
-    for line in (student_words_line(documents), applies_to_line(documents)):
-        if line is not None:
-            print(line, file=out)
+    words = student_words_line(documents)
+    if words is not None:
+        print(words, file=out)
+    source = next((d["source"] for d in documents if d["document_title"].endswith(applies_to.DOCUMENT)), None)
+    if source is not None:
+        print(retake_line(source), file=out)
+        print(applies_to_line(source), file=out)
     return 0
 
 

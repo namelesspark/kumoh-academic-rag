@@ -293,27 +293,11 @@ class MainTests(unittest.TestCase):
                     self.assertNotIn(sentence, out)
 
     def test_last_line_names_the_notes_that_no_longer_fit_the_regulation(self):
-        # 목록에 학사운영 규정이 있을 때만 한 줄을 더한다. 쪽지마다 그 기준이 적힌 줄이 글에 있는지 본다.
+        # 목록에 학사운영 규정이 있을 때만 더하는 줄이다. 쪽지마다 그 기준이 적힌 줄이 글에 있는지 본다.
         rows = [" ".join(scope.places[0][1]) for scope in applies_to.SCOPES]
-        questions = [Question("가상 별빛 훈련", (Expected("가상 학사운영 규정", "제1조"),))]
-
-        def last_line(kept):
-            with tempfile.TemporaryDirectory() as folder:
-                manifest = Path(folder) / "manifest.json"
-                manifest.write_text(json.dumps({"documents": [{
-                    "path": "rules.txt", "document_title": "가상 학사운영 규정", "effective_date": "2099-03-04",
-                    "source_url": "https://example.invalid/regulations/rules",
-                }]}), encoding="utf-8")
-                (manifest.parent / "rules.txt").write_text(
-                    "제1조(가상 별빛 훈련) 훈련은 밤에 한다.\n" + "\n".join(kept), encoding="utf-8"
-                )
-                code, out, _ = run_main(environ={MANIFEST_ENV: str(manifest)}, questions=questions)
-            self.assertEqual(code, 0)
-            return out.splitlines()[-1]
-
-        self.assertEqual(last_line(rows), f"적용 대상 쪽지: {len(rows)}개 모두 규정 글에 자리가 있음")
+        self.assertEqual(self.lines_on_the_rules(rows)[-1], f"적용 대상 쪽지: {len(rows)}개 모두 규정 글에 자리가 있음")
         self.assertEqual(
-            last_line(rows[1:]),
+            self.lines_on_the_rules(rows[1:])[-1],
             f"적용 대상 쪽지: {len(rows)}개 가운데 1개는 규정 글에 자리가 없어 붙지 않음 - 제56조(인공지능공학전공, 43학점, 39학점)",
         )
 
@@ -343,6 +327,36 @@ class MainTests(unittest.TestCase):
         )
         # 말을 적어 둔 규정이 목록에 없으면 줄을 더하지 않는다.
         self.assertEqual(lines("가상 구름 지침", {"별빛 학칙": both}), [])
+
+    def test_line_before_it_tells_whether_the_grades_for_retaking_could_be_read(self):
+        who, highest = "종전 성적이 B0 등급 이하인 별빛 과목만 재수강할 수 있다.", "재수강한 별빛 과목의 성적은 B등급을 초과할 수 없다."
+        other = "추가시험의 성적은 B+ 등급 이하로 준다. 별빛 과목의 성적은 A0등급을 초과할 수 없다."
+        for kept, line in (
+            ((other, who, highest), "재수강 등급: 종전 성적은 「B0 등급 이하」, 재수강해서 받는 성적은 B0까지"),
+            ((who.replace("B0 등급 이하", "B0 등급보다 낮은 등급"), highest), "재수강 등급: 종전 성적은 읽지 못함, 재수강해서 받는 성적은 B0까지"),
+            ((who,), "재수강 등급: 종전 성적은 「B0 등급 이하」, 재수강해서 받는 성적은 읽지 못함"),
+        ):
+            with self.subTest(kept=kept):
+                self.assertEqual(self.lines_on_the_rules(kept)[-2], line)
+
+    def lines_on_the_rules(self, kept):
+        """가상 학사운영 규정에 이 줄들을 넣고 돌린 출력"""
+
+        with tempfile.TemporaryDirectory() as folder:
+            manifest = Path(folder) / "manifest.json"
+            manifest.write_text(json.dumps({"documents": [{
+                "path": "rules.txt", "document_title": "가상 학사운영 규정", "effective_date": "2099-03-04",
+                "source_url": "https://example.invalid/regulations/rules",
+            }]}), encoding="utf-8")
+            (manifest.parent / "rules.txt").write_text(
+                "제1조(가상 별빛 훈련) 훈련은 밤에 한다.\n" + "\n".join(kept), encoding="utf-8"
+            )
+            code, out, _ = run_main(
+                environ={MANIFEST_ENV: str(manifest)},
+                questions=[Question("가상 별빛 훈련", (Expected("가상 학사운영 규정", "제1조"),))],
+            )
+        self.assertEqual(code, 0)
+        return out.splitlines()
 
     def test_unreadable_manifest_prints_only_a_fixed_line(self):
         code, out, err = run_main(environ={MANIFEST_ENV: str(MISSING_MANIFEST)})

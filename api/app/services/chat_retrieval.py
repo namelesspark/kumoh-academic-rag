@@ -10,6 +10,7 @@ from typing import Protocol, TypedDict
 from app.services.applies_to import card_notes
 from app.services.chat_relevance import ai_candidate_test
 from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
+from app.services.retake_question import seats_beside_season
 from app.services.word_spacing import with_spaces
 
 # AI에 보낼 후보 수의 상한. 본문 합계 제한(3000자)에 걸리면 낮은 순위부터 더 뺀다.
@@ -76,17 +77,17 @@ def _is_seasonal(chunk: SearchChunk) -> bool:
     return "계절수업" in "".join("".join(chunk.headings[-1:]).split())
 
 
-def _ai_candidates(hits: Sequence[SearchHit]) -> list[SearchHit]:
-    """앞에서부터 정한 수만큼 고른다. 모두 계절수업 절의 조면 마지막 한 자리는 그 밖에서 가장 앞선 조에 준다.
+def _ai_candidates(hits: Sequence[SearchHit], beside: int) -> list[SearchHit]:
+    """앞에서부터 정한 수만큼 고른다. 모두 계절수업 절의 조면 마지막 `beside` 자리는 그 밖에서 가장 앞선 조에 준다.
 
     계절학기를 물으면 검색기가 계절수업 절의 조를 앞세우는데, 답이 그 절에 없는 물음도 있다. 다른 대학에서 딴
-    학점이나 예비군 공결은 다른 절에 적혀 있다.
+    학점이나 예비군 공결은 다른 절에 적혀 있다. 자리는 보통 하나이고, 재수강해서 받을 성적을 물었으면 둘이다.
     """
 
     chosen = list(hits[:AI_CANDIDATE_LIMIT])
     if all(_is_seasonal(hit.chunk) for hit in chosen):
-        outside = [hit for hit in hits[AI_CANDIDATE_LIMIT:] if not _is_seasonal(hit.chunk)]
-        chosen[-1:] = outside[:1] or chosen[-1:]
+        outside = [hit for hit in hits[AI_CANDIDATE_LIMIT:] if not _is_seasonal(hit.chunk)][:beside]
+        chosen[len(chosen) - len(outside):] = outside
     return chosen
 
 
@@ -158,7 +159,7 @@ class ChatRetrieval:
         elif relaxed:
             search, asked = self.raw_search or self.search, with_spaces(message)
             is_candidate = ai_candidate_test(asked)
-            hits = _ai_candidates([hit for hit in search(asked) if is_candidate(hit.chunk)])
+            hits = _ai_candidates([hit for hit in search(asked) if is_candidate(hit.chunk)], seats_beside_season(message))
         else:
             # 사진 질문은 아래 줄에 사진에서 읽은 글을 잇는다. 「휴학신청서」 같은 서식의 이름까지 띄우면 그 낱말이 든 조를 답으로 보인다.
             question, line_break, rest = message.partition("\n")

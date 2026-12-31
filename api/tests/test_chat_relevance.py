@@ -975,7 +975,8 @@ class SeasonWordTests(unittest.TestCase):
     def test_only_questions_about_the_season_get_the_words(self):
         for term, questions in (
             ("출석", ("결석하면 어떻게 돼?", "하루 빠지면?", "한 번 빠져도 돼?", "이틀 빠질 것 같아", "한 번 빠졌어", "빠진 날이 있어", "하루 빼먹으면?")),
-            ("재수강", ("에프 받은 과목 다시 들을 수 있어?", "다시 듣고 싶어", "다시 수강해도 돼?")),
+            # 성적 등급을 대고 물으면 어느 학기든 이 말이 붙는다(`test_letter_grades.py`).
+            ("재수강", ("떨어진 과목 다시 들을 수 있어?", "다시 듣고 싶어", "다시 수강해도 돼?")),
             ("수강료", ("등록금은 언제 내?", "얼마야?", "한 과목에 얼마예요?", "다 해서 얼마 들어?", "얼마 정도 해요?")),
         ):
             for question in questions:

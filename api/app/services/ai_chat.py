@@ -40,10 +40,12 @@ from app.services.chat_relevance import (
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
 from app.services.graduation_words import asks_the_longest_stay, credits_asked
+from app.services.letter_grades import compare
 from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
 )
+from app.services.retake_question import with_retake_terms
 from app.services.word_spacing import with_spaces
 
 
@@ -636,14 +638,16 @@ def is_open_case(message: str, citations: Sequence[dict], search_words: str = ""
     숫자를 대고 물은 질문(「5번으로 나눠 낼 수 있어?」)은 조문의 숫자와 견주면 답이 나오므로 아니다. 물은 일이 조문에 나오지 않아도
     아니다. 외국어 질문은 한국어 검색어(`search_words`)로 보고, 검색어가 없으면 이 확인은 건너뛴다. 붙여 쓴 질문은 낱말을 띄워서 보고,
     풀어 쓴 말(「한 학기 쉬어도 돼?」)은 그 말이 가리키는 규정의 낱말(「휴학」)로도 본다.
+    성적 등급을 대고 재수강을 물은 질문도 등급을 견주면 답이 나오므로 아니다(`letter_grades.compare`).
     """
 
-    message = with_spaces(message)
+    original, message = message, with_spaces(message)
     asked = question_language(message)
     everyday = (word for line in message.splitlines() for word in everyday_words(line))
     return (
         asks_whether(message, asked) and not compares_a_number(message, asked) and leaves_open(citations)
         and names_the_matter(" ".join((message, *everyday)), citations, asked, search_words)
+        and not ((grades := compare([citation["snippet"] for citation in citations], original, search_words)) and grades.asked)
     )
 
 
@@ -1200,12 +1204,15 @@ def _misread_notes(citations: Sequence[Mapping], said: str) -> list[str]:
     return notes
 
 
-def _word_notes(result: Mapping, message: str) -> str:
+def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
     """질문이 그 풀이에 걸리고 풀이할 조문이 함께 갈 때만 돌려준다.
 
     외국어 질문은 한국어 검색어로 가린다. 휴학, 복수전공의 때, 계절학기의 학점은 검색어만으로는 알 수 없어 옮긴 질문도 함께 본다.
 
     「초과학기」는 규정에 없는 말이라 어느 조문이 가든 뜻을 적는다.
+
+    재수강할 수 없는 등급이면(`barred`) 휴학 중인지와 상관없이 안 되므로 「재적생」은 풀이하지 않는다. 「휴학생도 할 수 있다」까지 적으니
+    영어와 중국어로 「Yes, you can repeat the class because B0 is not C+ or lower」라고 답했다.
     """
 
     question, citations = result.get("search_words") or message, result["citations"]
@@ -1230,7 +1237,7 @@ def _word_notes(result: Mapping, message: str) -> str:
         if any(_REMOVED_TITLE in citation["article_path"] for citation in citations):
             notes.append(_REMOVED_NOTE)
         notes.append(_DROPPING_NOTE)
-    if _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
+    if not barred and _about_leave(result, message) and any(_ENROLLED_TERM in citation["snippet"] for citation in citations):
         notes.append(_ENROLLED_NOTE)
     general, major = credits_asked(question)
     if major and any(_MAJOR_CREDITS_TITLE in citation["article_path"] for citation in citations):
@@ -1257,6 +1264,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     `result`에 검색어(`search_words`)가 있으면 힌디어 답에는 그것을 질문 아래에 적고, 조문이 그 주제가 아니면 보류하라고 한 줄 더 적는다.
     예, 아니요로 답할 것을 물었는데 조문이 넓게만 적었으면(`is_open_case`) 지침과 답 형식 줄에 `OPEN_CASE_…` 글을 더한다. 다른 질문이 받는 글은 그대로다.
     규정의 말이 학생의 말과 다르거나 모델이 조문을 받고도 잘못 읽는 일에는 풀이를 한 줄 적는다(`_word_notes`). 어떤 일인지는 풀이마다 옆에 적었다.
+    성적 등급을 대고 재수강을 물었으면 조문의 「C+ 등급 이하」를 풀어 적고, 질문의 등급이 거기에 드는지 한 줄 적는다(`letter_grades`).
     휴학생이 물었으면 계절수업의 조에 적힌 「재적생」 바로 뒤에도 휴학생이 든다고 적는다(`_mark_enrolled`).
     대학원생이 물었거나 일반휴학이 아닌 휴학을 말했으면, 휴학연장의 조가 번호로만 적은 휴학의 이름을 적는다(`_name_general_leave`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
@@ -1277,7 +1285,8 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
         citations = _without_the_board(citations)
     result = {**result, "citations": citations}
     notes = ai_notes(result["citations"], result.get("search_words") or message, message)
-    snippets = notes.snippets
+    grades = compare(notes.snippets, message, result.get("search_words", ""))
+    snippets = grades.snippets if grades else notes.snippets
     if _about_leave(result, message):
         snippets = [_mark_enrolled(citation, snippet) for citation, snippet in zip(result["citations"], snippets)]
     if _names_another_leave(message, result.get("translated", "")):
@@ -1301,7 +1310,10 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     system, form = MARKDOWN_SYSTEM_PROMPT if markdown else SYSTEM_PROMPT, answer_format(lang, markdown=markdown)
     if _leaves_it_open(result, message):
         system, form = open_case_prompt(system), form + OPEN_CASE_FORMATS.get(lang, OPEN_CASE_FORMATS["ko"])
-    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{_word_notes(result, message)}{_stay_note(result, message)}{form}"
+    words = _word_notes(result, message, barred=bool(grades and grades.barred))
+    if grades and grades.note:
+        words += f"{grades.note}\n\n"
+    user = f"<조문>\n{articles}\n</조문>\n\n<질문>\n{question}\n</질문>\n\n{topic}{words}{_stay_note(result, message)}{form}"
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
 
 
@@ -2124,7 +2136,9 @@ class AiChat:
                 except AiUnavailable:
                     pass
             # 찾을 것이 없으면 검색 생략 표지를 넘긴다. 요청을 아는 쪽(build_result)이 대화 번호를 담는다.
-            result = search(query or SKIP_SEARCH)
+            # 등급을 대고 재수강을 물었으면 그 조의 제목을 더해 찾는다. 검색어(`words`)만 보고 정하고, 더한 말은 `search_words`에 넣지 않는다.
+            added = with_retake_terms(message, words).removeprefix(words) if words else ""
+            result = search(query + added if query else SKIP_SEARCH)
             if words:
                 # 옮긴 글(두 줄)과 그 둘째 줄인 검색어. AI에게 보내는 글과, 지침을 더 보낼지 고르는 데만 쓴다(build_messages, is_open_case). 화면에는 보내지 않는다.
                 result = {**result, "search_words": words, "translated": query}
