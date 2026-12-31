@@ -187,6 +187,8 @@ class RelaxedRetrievalTests(unittest.TestCase):
             (asked, [a, b, limit, c, d, out], None, [a, b, limit, c, out]),
             (asked, [a, b, c, d, out], [same_name, a], [a, b, c, d, out]),
             (asked, [a, b, c, d, out], [], [a, b, c, d, out]),
+            # 붙여 쓴 질문은 띄워서 본다. 붙은 채로는 「열두 학점」이 몇 학점인지 읽지 못한다.
+            ("졸업까지열두학점남았는데계절로채우면졸업돼?", [a, b, c, d, out], [limit], [limit, a, b, c, d]),
             ("졸업까지 3학점 남았는데 여름 계절로 채우면 졸업돼?", [a, b, c, d, out], None, [a, b, c, d, out]),
             ("계절수업은 언제 해?", [a, b, c, d, out], None, [a, b, c, d, out]),
         ):

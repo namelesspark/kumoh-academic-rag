@@ -171,7 +171,7 @@ class ChatRetrieval:
             search, asked = self.raw_search or self.search, with_spaces(message)
             is_candidate = ai_candidate_test(asked)
             hits = _ai_candidates([hit for hit in search(asked) if is_candidate(hit.chunk)], seats_beside_season(message))
-            hits = self._with_needed(hits, needed_article(message))
+            hits = self._with_needed(hits, needed_article(asked))
         else:
             # 사진 질문은 아래 줄에 사진에서 읽은 글을 잇는다. 「휴학신청서」 같은 서식의 이름까지 띄우면 그 낱말이 든 조를 답으로 보인다.
             question, line_break, rest = message.partition("\n")
