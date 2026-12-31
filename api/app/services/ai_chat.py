@@ -45,7 +45,7 @@ from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
 )
-from app.services.retake_question import with_retake_terms
+from app.services.retake_question import keep_retake, may_ask_to_retake, with_retake_terms
 from app.services.word_spacing import with_spaces
 
 
@@ -207,6 +207,7 @@ _TRANSLATION_NAMES = (
     "readmission after dismissal·退学后重新入学→재입학, make-up exam·补考→추가시험, tuition waiver·学费减免→등록금 감면, "
     "master's/PhD·硕士/博士→석사/박사과정, international student·留学生→유학생, academic warning/probation·学业警告→학사경고"
 )
+_NAMES_HEAD = "- 학교 제도의 이름은 이렇게 옮긴다: "
 _TRANSLATION_EXAMPLES = (
     "What are the requirements to graduate?\n→ 졸업하려면 무엇이 필요해요?\n→ 졸업 요건\n"
     "可以休学多长时间？\n→ 휴학은 얼마나 오래 할 수 있어요?\n→ 휴학 기간\n"
@@ -218,7 +219,7 @@ TRANSLATION_PROMPT = (
     f"글에 없는 말은 더하지 않는다. 최대 {MAX_SEARCH_LINE_CHARS}자.\n"
     "- 둘째 줄: 그 주제를 찾을 검색어. 규정이 쓰는 한국어 낱말 1~4개를 띄어 쓴 것이다. 설명, 따옴표, 마침표를 붙이지 않는다. "
     "「규정」「학칙」「대학」「한국어」처럼 어느 조문에나 있는 낱말은 넣지 않는다.\n"
-    f"- 학교 제도의 이름은 이렇게 옮긴다: {_TRANSLATION_NAMES}.\n"
+    f"{_NAMES_HEAD}{_TRANSLATION_NAMES}.\n"
     "- 졸업, 휴학, 복학, 수강신청, 학점, 성적, 재수강, 출석, 평점평균, 학사경고, 전과, 복수전공, 부전공, 등록금, "
     "장학금, 자퇴, 제적, 재입학, 편입학, 계절학기처럼 학사 제도나 학교 생활에 닿는 글이면 반드시 두 줄을 쓴다.\n"
     f"- 인사, 잡담, 자기소개 요청, 날씨나 농담처럼 학교와 무관한 말, 뜻 없는 글자일 때만 {NO_QUERY}만 답하라.\n"
@@ -239,6 +240,16 @@ HINDI_TRANSLATION_PROMPT = TRANSLATION_PROMPT.replace("영어나 중국어로", 
     "ग्रेजुएशन के लिए क्या-क्या ज़रूरी है?\n→ 졸업하려면 무엇이 필요해요?\n→ 졸업 요건\n"
     "पढ़ाई से कितने समय की छुट्टी ले सकते हैं?\n→ 휴학은 얼마나 오래 할 수 있어요?\n→ 휴학 기간\n"
     f"नमस्ते\n→ {NO_QUERY}",
+)
+# 글에 과목의 성적(「D+」)이 있을 때만(may_ask_to_retake) `_NAMES_HEAD` 앞에 끼워 넣는 줄. 시험이나 과제의 성적을 적은 글에도 보내니 「퀴즈에서 F가 나왔는데
+# 한 번 더 볼 수 있나요?」를 재수강으로 옮겼다. 모델은 등급을 대고 재수강을 물은 글의 검색어에서 「재수강」을 빠뜨리곤 한다
+# (「전공 필수 과목 성적 기준」). 그러면 등급을 견준 줄(letter_grades)이 붙지 않아, 다시 듣지 않아도 되는데 「다시 들어야 합니다」라고 답했다.
+# 검색어 넷은 `retake_question`이 아는 낱말로만 적는다. 예전 성적을 「재수강 성적 반영」이라고 적으니, 꼭 들어야 하는지 물은 글에도 그 말을 썼다.
+_GRADED_TRANSLATION = (
+    "- 글에 과목의 성적(A+, B0, F 따위)이 있다. 그 과목을 다시 들을 수 있는지 물었으면 둘째 줄을 「재수강 가능 여부」, "
+    "꼭 다시 들어야 하는지, 그대로 두어도 되는지, 이제 끝난 것인지 물었으면 「재수강 의무 여부」, "
+    "다시 들으면 몇 점까지 받는지 물었으면 「재수강 성적 상한」, 다시 들으면 예전 성적이 지워지는지 물었으면 「재수강 이전 성적」으로 쓴다. "
+    "다른 일을 물었으면 그 일의 검색어를 쓴다.\n"
 )
 # 이어 묻는 짧은 질문(「그럼 군대 가면요?」)을 앞 질문과 합쳐 온전한 질문으로 바꾸는 지시.
 # 규정 검색은 질문 한 줄만 보므로, 주제가 빠진 질문은 조문이 있어도 찾지 못했다. 앞 답은 보내지 않는다.
@@ -1320,8 +1331,11 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
 def translation_messages(message: str) -> list[dict]:
     """외국어 질문을 한국어 두 줄로 옮겨 달라는 글. 질문을 구획에 싸서, 답할 글이 아니라 바꿀 자료로 읽게 한다."""
 
+    prompt = HINDI_TRANSLATION_PROMPT if question_language(message) == "hi" else TRANSLATION_PROMPT
+    if may_ask_to_retake(message):
+        prompt = prompt.replace(_NAMES_HEAD, _GRADED_TRANSLATION + _NAMES_HEAD, 1)
     return [
-        {"role": "system", "content": HINDI_TRANSLATION_PROMPT if question_language(message) == "hi" else TRANSLATION_PROMPT},
+        {"role": "system", "content": prompt},
         {"role": "user", "content": f"<질문>\n{_clean(message)}\n</질문>"},
     ]
 
@@ -1331,11 +1345,16 @@ def translation_messages(message: str) -> list[dict]:
 _PARENTAL_LEAVE = re.compile(r"(?:부모|육아)\s*휴[학직]")
 
 
+def _says_no_query(line: str) -> bool:
+    return line.rstrip(_FULL_STOPS).upper() == NO_QUERY
+
+
 def read_translation(text: str) -> tuple[str, str] | None:
     """옮긴 글을 (한국어 질문, 검색어)로 나눈다. 찾을 것이 없다는 글이면 둘 다 빈 글이고, 시킨 모양이 아니면 None이다.
 
     한 줄만 왔으면 검색어로 본다. 질문 줄만 쓸 수 있으면 그 줄이 검색어를 겸한다. 옮긴 질문 아래에 `NO_QUERY`를 적기도 한다
-    (「학교 축제는 언제 열려요?」 / NONE). 학사 규정에 없는 일이라는 뜻이라 이때도 찾지 않는다.
+    (「학교 축제는 언제 열려요?」 / NONE). 학사 규정에 없는 일이라는 뜻이라 이때도 찾지 않는다. 두 줄을 다 옮기고 그 아래에 하나 더 적은
+    `NO_QUERY`는 버린다. 「전공필수에서 D0를 받았는데 이제 끝난 거죠?」를 바르게 옮기고도 그렇게 적었다.
     받은 지시를 먼저 되풀이하고 그 아래에 화살표를 붙여 두 줄로 옮기기도 한다. 이때는 화살표를 붙인 줄만 읽는다.
     """
 
@@ -1344,7 +1363,9 @@ def read_translation(text: str) -> tuple[str, str] | None:
     if len(marked := [part for part in parts if part.startswith("→")]) == 2:
         parts = marked
     lines = [line for part in parts if (line := part.removeprefix("→").strip())]
-    if any(line.rstrip(_FULL_STOPS).upper() == NO_QUERY for line in lines):
+    if len(lines) == 3 and _says_no_query(lines[2]):
+        lines = lines[:2]
+    if any(map(_says_no_query, lines)):
         return "", ""
     if not 1 <= len(lines) <= 2:
         return None
@@ -2130,7 +2151,7 @@ class AiChat:
                     if translated is not None:
                         question, words = translated
                         if words:
-                            words = keep_topic(message, words)
+                            words = keep_topic(message, keep_retake(message, question, words))
                         # 옮긴 질문과 검색어 두 줄로 찾는다. 빈 글이면 인사·잡담이다. 검색하지 않고 안내 모드로 보낸다.
                         query = "\n".join(dict.fromkeys(line for line in (question, words) if line))
                 except AiUnavailable:

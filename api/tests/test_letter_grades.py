@@ -349,21 +349,30 @@ class SentTextTests(unittest.TestCase):
         self.assertEqual(answer_text(run_without_sockets(collect())), answer)
 
     def test_foreign_question_reaches_the_search_with_the_added_words(self):
-        searched = []
+        for question, translated, query in (
+            ("I got a D+. Can I take it again?", "재수강 학점 인정", "재수강 학점 인정 수강신청과목"),
+            # 옮긴 질문에만 다시 듣는다고 적혀 있어도 같다. 검색어에 「재수강」을 되살려야 등급을 견준다.
+            (
+                "I got a D+ in the moon course. Is it a pass, or must I take it again?", "달빛 과목에서 D+를 받으면 다시 수강해야 하나요?\n→ 과목 성적 기준",
+                "달빛 과목에서 D+를 받으면 다시 수강해야 하나요?\n재수강 과목 성적 기준 수강신청과목",
+            ),
+        ):
+            searched = []
 
-        def search(query):
-            searched.append(query)
-            return found(WHO)
+            def search(text):
+                searched.append(text)
+                return found(WHO)
 
-        transport = CallsTransport(sse(delta(content="재수강 학점 인정")), sse(delta(content="According to Article 3, you can.")))
-        chat = AiChat(SETTINGS, transport=transport)
+            transport = CallsTransport(sse(delta(content=translated)), sse(delta(content="According to Article 3, you can.")))
+            chat = AiChat(SETTINGS, transport=transport)
 
-        async def collect():
-            return [event async for event in chat.localized_events("I got a D+. Can I take it again?", "fast", search, lang="en")]
+            async def collect():
+                return [event async for event in chat.localized_events(question, "fast", search, lang="en")]
 
-        run_without_sockets(collect())
-        self.assertEqual(searched, ["재수강 학점 인정 수강신청과목"])
-        self.assertIn("D+는 「B0 등급 이하」에 든다.", transport.calls[1]["messages"][1]["content"])
+            with self.subTest(question=question):
+                run_without_sockets(collect())
+                self.assertEqual(searched, [query])
+                self.assertIn("D+는 「B0 등급 이하」에 든다.", transport.calls[1]["messages"][1]["content"])
 
 
 if __name__ == "__main__":

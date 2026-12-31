@@ -11,7 +11,7 @@ import unittest
 from api.tests.asgi_harness import run_without_sockets
 from api.tests.test_ai_chat import QUESTION, RESULT, SETTINGS, CallsTransport, answer_text, delta, sse
 
-from app.services import ai_chat
+from app.services import ai_chat, retake_question
 from app.services.ai_chat import AiChat
 from app.services.chat_retrieval import SKIP_SEARCH
 
@@ -101,6 +101,38 @@ class SearchWordPromptTests(unittest.TestCase):
             with self.subTest(lang=lang):
                 self.assertEqual(ai_chat.translation_messages(message)[0]["content"], expected)
 
+    def test_only_a_question_with_a_grade_gets_the_line_about_retaking(self):
+        plain, hindi = ai_chat.TRANSLATION_PROMPT, ai_chat.HINDI_TRANSLATION_PROMPT
+        for message, prompt in (
+            ("I got a D+ in fictional moon studies. Am I done with it?", plain), ("月光课得了D+，还要再上一遍吗？", plain), ("चाँद विषय में D+ आया है, अब क्या करूँ?", hindi),
+        ):
+            with self.subTest(message=message):
+                before, line, after = ai_chat.translation_messages(message)[0]["content"].partition(ai_chat._GRADED_TRANSLATION)
+                # 끼워 넣은 줄 말고는 다른 질문에 보내는 지시와 같다.
+                self.assertEqual((line, before + after), (ai_chat._GRADED_TRANSLATION, prompt))
+                self.assertTrue(before.endswith("\n") and after.startswith("- 학교 제도의 이름은 이렇게 옮긴다: "))
+        for message in (
+            # 시험이나 과제의 성적, 등급 모양의 다른 말이면 보내지 않는다.
+            "I got an F on a fictional moon quiz. May I take it again?", "月光作业得了C+，可以重新交吗？", "टेस्ट में F आया है, फिर से दे सकते हैं?",
+            *FOREIGN.values(), "Where is the C++ class?", "I have an F visa. May I take a leave of absence?", "我想学C语言，怎么选课？",
+            # 끝없이 긴 글은 등급을 찾지 않는다.
+            "I got a D+. " + "fictional " * 2000,
+        ):
+            with self.subTest(message=message[:40]):
+                self.assertIn(ai_chat.translation_messages(message)[0]["content"], (plain, hindi))
+
+    def test_the_search_words_asked_for_are_the_ones_the_retake_rule_knows(self):
+        asked = re.findall("「(재수강 [^」]+)」", ai_chat._GRADED_TRANSLATION)
+        self.assertEqual(asked, ["재수강 가능 여부", "재수강 의무 여부", "재수강 성적 상한", "재수강 이전 성적"])
+        for words in (*asked, "재수강 가능 여부, 재수강 성적 상한"):
+            with self.subTest(words=words):
+                reading = retake_question.read("I got a D+ in fictional moon studies. Am I done with it?", words)
+                self.assertTrue(reading is not None and reading.sure)
+                # 꼭 들어야 하는지를 물었다고 적은 검색어일 때는 의무가 아니라는 말까지 붙는다.
+                self.assertTrue(reading.must or "의무" not in words)
+        # 규정의 기준(어느 등급까지 되는지)은 적지 않는다. 규정 내용은 조문 구획으로만 보낸다.
+        self.assertEqual(re.findall(r"[A-F][+0]?", ai_chat._GRADED_TRANSLATION), ["A+", "B0", "F"])
+
     def test_the_two_lines_are_read_as_a_question_and_search_words(self):
         for text, expected in (
             ("달빛열람증은 누가 내주나요?\n달빛열람증 발급", ("달빛열람증은 누가 내주나요?", "달빛열람증 발급")),
@@ -116,6 +148,9 @@ class SearchWordPromptTests(unittest.TestCase):
             ("달빛열람증은 누가 내주나요?\nmoon permit", ("달빛열람증은 누가 내주나요?", "달빛열람증은 누가 내주나요?")),
             # 옮긴 질문 아래에 NONE을 적으면 학사 규정에 없는 일이라는 뜻이다.
             ("NONE", ("", "")), ("→ none.", ("", "")), ("별빛 축제는 언제 열려요?\n→ NONE", ("", "")), ("NONE\n(인사)", ("", "")),
+            # 두 줄을 다 옮기고 NONE을 하나 더 적었으면 옮긴 두 줄로 찾는다.
+            ("달빛열람증은 누가 내주나요?\n→ 달빛열람증 발급\nNONE", ("달빛열람증은 누가 내주나요?", "달빛열람증 발급")),
+            ("별빛 축제는 언제 열려요?\nNONE\nNONE", ("", "")), ("NONE\n별빛 축제\n별빛", ("", "")),
             # 「parental leave」는 글자 그대로 옮기거나 회사의 제도로 옮기기도 한다. 규정의 이름으로 고친다.
             ("부모휴학을 다 썼는데 더 되나요?\n→ 부모 휴학 기간", ("육아휴학을 다 썼는데 더 되나요?", "육아휴학 기간")),
             ("육아휴직은 어떻게 받나요?\n→ 육아 휴직", ("육아휴학은 어떻게 받나요?", "육아휴학")),
