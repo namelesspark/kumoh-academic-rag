@@ -502,8 +502,7 @@ class SeasonNoteTests(unittest.TestCase):
             ((most, tuition, self.LEAVE), "졸업까지 12학점 남았는데 계절 들으면 등록금 안 내도 돼?", note()),
             ((self.LEAVE, self.COUNTED, most), "졸업까지 9학점 남았는데 여름 계절 들으면 끝나?", self.note()),
             ((self.LEAVE, self.COUNTED, most), "졸업까지 12학점 남았는데 여름이랑 겨울 계절 들으면 끝나?", self.note()),
-            ((self.LEAVE, self.COUNTED), "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", self.note()),  # 한도를 적은 조가 함께 가지 않으면 말하지 않는다.
-            ((self.LEAVE, self.COUNTED, ("제5조(가상 한도)", "가상 정규학기에서 취득하는 별점은 9학점까지로 한다.")), "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", self.note()),
+            ((self.LEAVE, self.COUNTED), "졸업까지 6학점 남았는데 여름 계절 들으면 끝나?", self.note()),
             # 등록할 학기가 남았거나 다 듣고도 모자란다고 말했으면 그 말이 먼저다.
             ((self.LEAVE, self.COUNTED, most), "7학기째이고 졸업까지 12학점 남았는데 계절 들으면 끝나?", self.left()),
             ((self.LEAVE, self.COUNTED, most), "졸업까지 12학점 남았는데 계절 들어도 3학점이 모자라. 어떡해?", f"{ai_chat._STILL_SHORT_NOTE} 복학한 뒤"),
@@ -511,6 +510,11 @@ class SeasonNoteTests(unittest.TestCase):
         ):
             with self.subTest(articles=articles, message=message):
                 self.assertIn(f"</질문>\n\n{wanted}", user_text(self.found(*articles), message))
+        # 한도를 적은 조가 함께 가지 않으면 아무 글도 보내지 않는다. 재학생은 채우면 졸업한다고만 보내니 12학점을 다 채워 졸업할 수 있다고 답했다.
+        for articles in ((self.LEAVE, self.COUNTED), (self.LEAVE, self.COUNTED, ("제5조(가상 한도)", "가상 정규학기에서 취득하는 별점은 9학점까지로 한다."))):
+            for message in ("졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", "졸업까지 7학점 남았는데 여름 계절 들으면 끝나?", "졸업까지 12학점 남았는데 8학점은 가을에 듣고 나머지는 계절 들으면 끝나?"):
+                with self.subTest(articles=articles, message=message):
+                    self.assertNotIn("계절수업", user_text(self.found(*articles), message).split("</질문>")[1])
         for articles, message, words in (
             ((self.COUNTED, most), "졸업까지 12학점 남았는데 여름 계절 들으면 끝나?", ""),
             # 외국어 질문의 검색어는 우리가 만든 말이라 학생이 모자란다고 한 것이 아니다.
@@ -541,7 +545,7 @@ class SeasonNoteTests(unittest.TestCase):
         retaking = "3학점 모자란데 C 받은 과목 계절에 재수강하면 졸업돼?"
         for articles, message, wanted in (
             ((self.LEAVE, moved), retaking, note("제88조의4")),
-            # 그 규칙이 함께 가지 않으면 아무 글도 보내지 않는다. 맨 위의 글은 이 학생에게 틀린 말이다.
+            # 그 규칙이 함께 가지 않으면 아무 글도 보내지 않는다. 재학생은 채우면 졸업할 수 있다는 글은 이 학생에게 틀린 말이다.
             ((self.LEAVE, self.COUNTED), retaking, "답 형식"),
             ((self.LEAVE, self.COUNTED, ("제9조(가상 별점)", "가상 재수강하였을 경우 그 이전에 취득한 학점도 함께 센다.")), retaking, "답 형식"),
             # F를 받은 과목은 재수강하면 학점이 는다.
@@ -577,7 +581,7 @@ class SeasonNoteTests(unittest.TestCase):
                 message = f"지금 학교 {resting} 계절로 3학점 채우면 졸업돼?"
                 self.assertIn("</질문>\n\n답 형식", user_text(self.with_season(self.COUNTED), message))
                 self.assertIn(f"</질문>\n\n{self.note()}", user_text(self.found(self.LEAVE, self.COUNTED), message))
-        self.assertIn("재학 중에 들은 학생은", user_text(self.with_season(self.COUNTED), "쉬지 않고 다녔는데 계절로 3학점 채우면 졸업돼?"))
+        self.assertIsNone(ai_chat._RESTING.search("한 학기도 쉬지 않고 다녔는데"))
 
     def test_two_numbers_that_disagree_only_bring_the_most_a_season_gives(self):
         # 「친구는 12학점, 저는 3학점 남았는데」를 12학점 모자란 학생으로 읽으면, 졸업할 수 있는 학생에게 못 한다고 답한다.

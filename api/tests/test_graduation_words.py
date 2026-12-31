@@ -971,12 +971,57 @@ class LacksMoreThanTests(unittest.TestCase):
             "12 क्रेडिट कम हैं, समर और विंटर दोनों", "12 क्रेडिट कम हैं, विंटर और समर दोनों", "12 क्रेडिट कम हैं, दो बार लूँ?", "12 क्रेडिट कम हैं, दो सीज़न", "12 क्रेडिट कम हैं, दो सीजन",
             # 얼마는 정규학기에 먼저 듣는다.
             "12학점 모자란데 8학점은 듣고", "12학점 모자란데 8학점을 따고", "12학점 모자란데 8학점만 채우고", "12학점 모자란데 8학점 정도 하고", "12학점 모자란데 8학점 이수하고", "12학점 모자란데 일부는 정규학기, 나머지는 계절",
-            "12학점 남았는데 이번 학기 수강 중", "12학점 남았는데 이번 학기에 듣는 게 있어", "12 credits left, the rest in winter", "12 credits left, the others in winter", "12 credits left, the other in winter", "12 credits left, some this semester", "12 credits left, some this term",
-            "差12学分，剩下的寒假修", "差12学分，其余寒假修", "差12学分，余下的寒假修", "差12学分，这学期修一些", "差12学分，本学期修一些", "12 क्रेडिट कम हैं, कुछ इस सेमेस्टर में", "12 क्रेडिट कम हैं, बाकी विंटर में",
+            "12학점 남았는데 이번 학기 수강 중", "12학점 남았는데 이번 학기에 듣는 게 있어", "12 credits left, the others in winter", "12 credits left, the other in winter", "12 credits left, some this semester", "12 credits left, some this term",
+            "差12学分，这学期修一些", "差12学分，本学期修一些", "12 क्रेडिट कम हैं, कुछ इस सेमेस्टर में",
             "계절학기 몇 학점까지 돼?", "How many credits can I take?",
         ):
             with self.subTest(question=question):
                 self.assertFalse(lacks_more_than(question, 9))
+
+    def test_the_rest_is_everything_that_is_missing(self):
+        # 「나머지」를 늘 일부로 읽으면, 12학점이 모자란 학생에게 채우면 졸업한다는 글을 보낸다(2027-01-01 실제 모델이 그대로 답했다).
+        for question in (
+            "현재 이수학점은 118학점이고 졸업 기준은 130학점입니다. 정규학기 등록 없이 동계 계절수업만으로 나머지를 채워서 졸업할 수 있을까요?", "12학점 남았어요. 나머지 다 여름 계절로 채우면 졸업돼요?",
+            "졸업은 130학점인데 118학점 듣고 나머지를 계절로 채울래", "I have 118 credits and need 130. Can I finish the rest in one summer session?", "I'm 12 credits short. Can I take summer classes for the rest?",
+            "我有118学分，毕业要130学分，剩下的都在暑期学期修完可以吗？", "差12学分，其余寒假修", "差12学分，余下的寒假修", "12 क्रेडिट कम हैं, बाकी विंटर में", "12학점 남았는데 나머지를 채우고 절반은 쉴래",
+            "학점 12개 모자란 막학기인데 겨울계절 9 듣고 나머지 3은 언제 들어야 졸업해?",
+        ):
+            with self.subTest(question=question):
+                self.assertIs(lacks_more_than(question, 9), True)
+        for part in (
+            "8학점은 가을에", "8 학점은 가을에", "2과목은 가을에", "2 과목은 가을에", "한 과목은 가을에", "두 과목은 가을에", "세과목은 가을에", "일부는 가을에", "절반은 가을에", "다음 학기에 듣고", "가을 학기에 조금 따고", "정규학기에 좀 채우고", "다음 학기에 수강하고",
+        ):
+            with self.subTest(part=part):
+                self.assertIsNone(lacks_more_than(f"12학점 남았는데 {part} 나머지는 계절로 채울래", 9))
+                self.assertIsNone(lacks_more_than(f"12학점 남았는데 {part} 나머지 2과목은 계절로 채울래", 9))
+        for part in ("8 credits in fall", "2 classes in fall", "2 courses in fall", "I take 8 in fall", "I'm taking 8 in fall", "some in fall", "half in fall", "one class in fall", "two courses in fall", "three classes in fall"):
+            with self.subTest(part=part):
+                self.assertIsNone(lacks_more_than(f"I'm 12 credits short: {part}, the rest in winter", 9))
+        for question in (
+            "差12学分，秋天修8学分，剩下的寒假修", "差12学分，秋天修8个学分，其余寒假修", "差12学分，秋天修2门，余下的寒假修", "差12学分，秋天修一些，剩下的寒假修", "差12学分，秋天修一部分，剩下的寒假修", "差12学分，秋天修一门，剩下的寒假修", "差12学分，秋天修两门，剩下的寒假修",
+            "12 क्रेडिट कम हैं, पतझड़ में 8 क्रेडिट लेकर विंटर में बाकी सब", "12 क्रेडिट कम हैं, कुछ पतझड़ में, बाकी विंटर में", "12 क्रेडिट कम हैं, आधे पतझड़ में, बाकी विंटर में", "12 क्रेडिट कम हैं, आधा पतझड़ में, बाकी विंटर में",
+        ):
+            with self.subTest(question=question):
+                self.assertIsNone(lacks_more_than(question, 9))
+        # 남은 학점의 수를 뒤에서 다시 말하면 그 수를 본다.
+        for question in ("8학점은 듣는 중이고 나머지 3학점은 계절로", "12학점 가운데 9학점은 가을에 듣고 나머지 3학점이 남았는데 계절로"):
+            with self.subTest(question=question):
+                self.assertFalse(lacks_more_than(question, 9))
+
+    def test_the_limit_of_one_season_is_looked_for(self):
+        """한 번에 들을 수 있는 학점보다 많이 모자라거나 얼마가 모자란지 모르면, 그 한도를 적은 조의 말로도 찾는다."""
+        words = ("수강학점", "졸업요건", "졸업소요학점")
+        for question in ("130 중 122인데 여름 계절만 들어서 졸업 가능?", "121/130이면 계절 한번 듣고 졸업하나요", "7학점 남았는데 계절로 채우면 졸업돼?", "12학점 남았는데 8학점은 가을에 듣고 나머지는 계절로 채우면 졸업돼?"):
+            with self.subTest(question=question):
+                self.assertEqual(semester_terms(question), words)
+                self.assertTrue({"계절수업", *words} <= set(search_query(question).split()))
+        for question in (
+            "6학점 남았는데 계절로 채우면 졸업돼?", "130 중 124인데 여름 계절 들으면 졸업 가능?", "계절로 채우면 졸업돼?", "계절에 7학점 들어도 돼?", "7학점 남았는데 여름이랑 겨울 계절로 채우면 졸업돼?", "졸업은 130인데 138학점 들었고 전공필수 하나 계절로 들으면 졸업돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(semester_terms(question), ())
+                self.assertNotIn("수강학점", search_query(question).split())
+        self.assertNotIn("수강학점", search_query("7학기째인데 12학점 남았어. 계절로 채우면 졸업돼?").split())
 
     def test_credits_written_in_words_are_read(self):
         ones = (("", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"), ("", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"))

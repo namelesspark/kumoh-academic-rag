@@ -41,6 +41,11 @@ EARLIER = ("조기졸업", "평점평균")
 PUT_OFF = ("학사학위취득유예",)
 # 계절수업의 학점이 졸업에 드는지는 제203조와 제210조에 있다. 계절수업의 절에서 이 두 말은 그 두 조에만 나온다.
 FINISHING_IN_THE_SEASON = ("졸업요건", "졸업소요학점")
+# 한 번의 계절수업에서 몇 학점까지 들을 수 있는지 적은 조의 제목. 「130 중 122인데 여름 계절만 들어서 졸업 가능?」에서는 이 조가 다섯 조문에 들지 않아서,
+# 8학점을 채우면 졸업할 수 있다고 답했다(2027-01-01 실제 모델).
+LIMIT_OF_A_SEASON = ("수강학점",)
+# 이보다 많이 모자란다고 말하면 그 조를 함께 찾는다. 한도는 규정에서 읽고, 이 수는 찾을지 정할 때와 그 조가 없을 때만 쓴다.
+A_LOT = 6
 # 1학기를 마치고 8월에 하는 졸업을 규정은 「후기졸업」이라고 적는다.
 IN_AUGUST = ("후기졸업",)
 # 규정은 유학생이 들어야 하는 과목과 학점을 「외국인의 교과이수」에 적고, 유학생이라는 말은 쓰지 않는다.
@@ -613,8 +618,15 @@ _PLANNED = re.compile(
     re.IGNORECASE,
 )
 _SOME_FIRST = re.compile(
-    rf"\d{_GAP}학점{_GAP}(?:[은을만]|정도)?{_GAP}(?:듣고|따고|채우고|하고|이수하고|신청했고|신청해서|신청했는데|수강{_GAP}중)|포기|나머지(?!{_GAP}\d)|이번{_GAP}학기[^.?!\n]{{0,6}}(?:수강|듣)"
-    r"|\bthe\s{1,2}(?:rest|others?)\b|\bthis\s{1,2}(?:semester|term)\b|(?:剩下|其余|余下)(?!的?\s?\d)|[这本]学期|इस\s{1,2}सेमेस्टर|बाकी(?!\s{1,2}(?:\d|है|रह))",
+    rf"\d{_GAP}학점{_GAP}(?:[은을만]|정도)?{_GAP}(?:듣고|따고|채우고|하고|이수하고|신청했고|신청해서|신청했는데|수강{_GAP}중)|포기|이번{_GAP}학기[^.?!\n]{{0,6}}(?:수강|듣)"
+    r"|\bthe\s{1,2}others?\b|\bthis\s{1,2}(?:semester|term)\b|[这本]学期|इस\s{1,2}सेमेस्टर",
+    re.IGNORECASE,
+)
+# 「118학점이고 졸업은 130학점인데 계절로 나머지를 채우면」의 나머지는 모자란 12학점 전부다. 다른 몫을 먼저 말했으면 얼마인지 모른다.
+_THE_REST = re.compile(r"나머지|\bthe\s{1,2}rest\b|剩下|其余|余下|बाकी", re.IGNORECASE)
+_ANOTHER_PART = re.compile(
+    rf"\d{_GAP}(?:학점|과목|credits?|class|course|个?学分|门|क्रेडिट)|[한두세]{_GAP}과목|일부|절반|학기에[^.?!\n]{{0,12}}(?:듣|따|채우|수강하)고"
+    r"|\btak(?:e|ing)\s{1,2}\d|\b(?:some|half)\b|\b(?:one|two|three)\s{1,2}(?:class|course)|一些|一部分|[一两]门|कुछ|आध[ाे]",
     re.IGNORECASE,
 )
 
@@ -647,8 +659,17 @@ def lacks_more_than(text: str, most: int) -> bool | None:
             return None if abs(first - second) > most else False  # 어느 쪽이 들은 학점인지 모른다.
         said.append((second - first if one > other else first - second, whole[1][1]))
     # 「친구는 9학점 남았고 저는 3학점 남았는데」처럼 두 수가 갈리면 어느 것이 묻는 학생의 학점인지 읽지 못한다.
-    over = {credits > most and not _SOME_FIRST.search(_IN_THE_SEASON.sub(" ", text[end:])) for credits, end in said}
+    over = {credits > most and _all_in_the_season(_IN_THE_SEASON.sub(" ", text[end:])) for credits, end in said}
     return over.pop() if len(over) == 1 else None if over else False
+
+
+def _all_in_the_season(after: str) -> bool | None:
+    """모자란 학점을 모두 계절수업에서 들으려는지 본다. 몇 학점인지 모를 몫을 따로 말했으면 알 수 없다(None)."""
+
+    if _SOME_FIRST.search(after):
+        return False
+    rest = _THE_REST.search(after)
+    return None if rest and _ANOTHER_PART.search(after, 0, rest.start()) else True
 
 
 # 이미 딴 과목을 재수강해서 모자란 학점을 채우려는 말(「127학점인데 C 받은 3학점짜리를 재수강하면 130 되나요?」). 재수강하면 앞서 딴 학점이 취소되므로
@@ -720,12 +741,17 @@ def has_semesters_left(text: str) -> bool:
 
 
 def semester_terms(text: str) -> tuple[str, ...]:
-    """계절수업을 물은 줄에 더 붙일 말. 등록할 학기가 남은 학생이 졸업할 수 있는지 물었으면 몇 학기를 등록해야 하는지 적은 조를 찾는다."""
+    """계절수업을 물은 줄에 더 붙일 말. 등록할 학기가 남은 학생이 졸업할 수 있는지 물었으면 몇 학기를 등록해야 하는지 적은 조를 찾는다.
+
+    학점이 많이 모자란 학생이 물었으면 한 번에 몇 학점까지 들을 수 있는지 적은 조를 찾는다.
+    """
 
     if REVIEWED[0] in text:
         return SEMESTERS  # 외국어 질문에는 `chat_relevance.keep_topic`이 이 말을 되살려 둔다.
-    if not (asks_to_finish(text) and has_semesters_left(text)):
+    if not asks_to_finish(text):
         return ()
+    if not has_semesters_left(text):
+        return (*LIMIT_OF_A_SEASON, *FINISHING_IN_THE_SEASON) if lacks_more_than(text, A_LOT) is not False else ()
     if not _EARLIER.search(text):
         return SEMESTERS
     return () if _HOW_TO_APPLY.search(text) else EARLIER

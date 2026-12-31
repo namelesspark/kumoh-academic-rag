@@ -37,7 +37,7 @@ from app.services.chat_relevance import asks_how_chosen, drops_a_course, keep_to
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
 from app.services.graduation_words import (
-    REGISTERING, asks_another_season_matter, asks_the_longest_stay, asks_to_finish, credits_asked, fills_up_by_retaking, has_semesters_left,
+    A_LOT, REGISTERING, asks_another_season_matter, asks_the_longest_stay, asks_to_finish, credits_asked, fills_up_by_retaking, has_semesters_left,
     lacks_more_than, names_only_the_total, names_the_five_year_major, stays_short, takes_a_later_semester, will_not_register,
 )
 from app.services.letter_grades import compare
@@ -760,7 +760,7 @@ _STILL_SHORT_NOTE = "계절수업을 듣고도 졸업에 필요한 학점이 모
 # 한 번에 몇 학점까지 듣는지 적은 말(제206조). 이보다 많은 학점이 모자란다고 말한 학생(「졸업까지 10학점 남았는데」)은 계절수업 한 번으로 졸업하지 못한다.
 # 위의 글만 보내면 모델은 두 숫자를 견주지 않고, 10학점이 남은 학생에게도 졸업할 수 있다고 답했다.
 _SEASON_LIMIT_RULE = re.compile(r"계절수업에서 취득[^\n]{0,16}?(\d+)학점까지")
-# 이미 딴 과목을 재수강해 모자란 학점을 채우려는 학생에게 맨 위의 글을 보내면, 학점이 채워지니 졸업할 수 있다고 답했다(2027-01-01 실제 모델).
+# 이미 딴 과목을 재수강해 모자란 학점을 채우려는 학생에게 재학생은 채우면 졸업할 수 있다는 글을 보내면, 재수강으로도 채워진다고 답했다(2027-01-01 실제 모델).
 _RETAKEN_CREDITS_RULE = re.compile(r"재수강하였을 경우 그 이전에 취득한 학점[^\n]*취소")
 _RETAKEN_CREDITS_NOTE = "이미 학점을 딴 과목을 재수강하면 앞서 딴 학점은 취소되므로 졸업에 필요한 학점이 늘지 않는다"
 
@@ -820,7 +820,9 @@ def _season_note(result: Mapping, message: str) -> str:
         return f"{_STILL_SHORT_NOTE}{whose_rule}\n\n"
     limit = next(filter(None, (_SEASON_LIMIT_RULE.search(citation["snippet"]) for citation in result["citations"])), None)
     at_most = limit and f"한 번의 계절수업에서 딸 수 있는 학점은 {limit[1]}학점까지다({_place(result['citations'], _SEASON_LIMIT_RULE)})."
-    over = lacks_more_than(message, int(limit[1])) if limit else False
+    over = lacks_more_than(message, int(limit[1]) if limit else A_LOT)
+    if over is not False and not limit:
+        return ""  # 몇 학점까지 들을 수 있는지 적은 조가 없다. 아래의 글을 보내면 모자란 학점을 다 채워 졸업할 수 있다고 답한다.
     if over:
         return (
             f"{at_most} 그보다 많은 학점이 모자라는 학생은 계절수업을 듣고도 졸업할 수 없다. 다음 학기에 등록해 남은 학점을 채운다.{whose_rule}\n\n"
