@@ -278,6 +278,8 @@ _PUTS_OFF_GRADUATION = (
     r".*(?:유예|졸유|졸업(?:[을은도]|\s)?\s*(?:미루(?!지)|미[룬룰뤄]|늦추(?!지)|늦[춘출춰]))"
 )
 _GRADUATION_PUT_OFF = re.compile(_PUTS_OFF_GRADUATION)
+# 돌아온 학생의 등록금에서 따로 정한 일. 장학금, 미룬 졸업, 계절학기, 대학원, 돌려받는 돈, 나누어 내는 돈, 내는 때의 답은 다른 항에 있다.
+_ANOTHER_TUITION_RULE = r"장학|국장|유예|계절|대학원|석사|박사|환불|반환|돌려|분납|분할|나[눠누]|언제"
 # 규정의 낱말 대신 풀어 쓴 말 -> 그 일을 적은 조의 낱말. 「학교 그만두려면 뭘 내야 해?」에는 「자퇴」가 없어서 그 조를 찾지 못했다.
 # 사정을 길게 적은 질문일수록 적어 둔 「학생이 쓰는 말」과 맞지 않으므로, 자주 쓰는 말씨는 여기서 잇는다. 같은 글자가 다른 일을
 # 가리키는 꼴(「쉬는 시간」, 「할머니가 돌아가셔서」, 「수강신청에서 잘렸어」)은 고르지 않는다.
@@ -380,7 +382,14 @@ _EVERYDAY = tuple((re.compile(pattern), words) for pattern, words in (
     (r"^(?:(?=.*학교(?:에서|서|도)?\s*(?:[잘짤쫓]|내보))|(?!.*(?:수강|신청|지원|선발|배정|면접|추첨|교환|근로|실습|인턴|스터디|인원|정원|전과|초과(?!\s*학기)|선착|(?:과목|수업|강의)\S?\s*[잘짤]|기숙사|생활관|장학|동아리|알바|회사|직장|사진|화면|글자|소수))).*(?<![가-힣])(?:[잘짤][리릴려렸린]|쫓겨[나난날났]|내보(?:내(?!는(?!\s*(?:거|건|경우)))|낼|냈))", ("제적",)),
     (
         r"^(?!.*(?:교환|파견|연수|휴학|기숙사|동아리|알바|회사|직장))(?=.*(?:자퇴|제적|퇴학|[잘짤][렸린려]|쫓겨|그만\s*[둔뒀두]|관[둔뒀]|학교\S{0,2}\s*나[갔간]))"
-        r".*다시\s*(?:학교\S{0,2}\s*)?(?:(?:들어|돌아)[가간갈갔오온올와왔]|다니|다닐|다녀|받아)",
+        r".*다시\s*(?:학교\S{0,2}\s*)?(?:못\s*)?(?:(?:들어|돌아)[가간갈갔오온올와왔]|다니|다닐|다녀|받아)",
+        ("재입학",),
+    ),
+    # 「제적됐는데 다시 공부할 수 있어?」도 그 학교에 다시 들어오는 일이다. 제적의 조만 앞에 가면 못 한다고 답하곤 했다(2027-01-01 실제 모델).
+    # 「제적 안 당하려면 다시 공부해야 해?」와 「자퇴하고 수능 다시 공부할 건데」는 아니다.
+    (
+        r"^(?!.*(?:수능|반수|재수(?!강)|편입|다른|알바|회사|직장))"
+        r".*(?:제적|퇴학|자퇴|[잘짤]렸|쫓겨)(?!\s*[을를]?\s*(?:안|피)).*(?:다시\s*(?:학교\S{0,2}\s*)?공부\s*(?:못\s*)?[하할해]|돌아[갈올]\s*수)",
         ("재입학",),
     ),
     (
@@ -464,6 +473,20 @@ _EVERYDAY = tuple((re.compile(pattern), words) for pattern, words in (
         r"^(?!.*(?:장학|국장|유예|계절|방학|대학원|석사|박사|환불|반환|분납|초과|추가|졸업|(?<!\d)(?:9|1\d)\s?학기|[5-9]\s?학?년))"
         r"(?=.*(?:(?<!\d)[1-4]\s?학년|(?<!\d)[3-8]\s?학기째|신입생|새내기))(?=.*(?:얼마|전액|전부|다\s?내|반만|반으로|절반|덜|줄[어여]|깎|싸|저렴|비싸|감면|할인))"
         r"(?=.*(?:얼마|전액|전부|다\s?내|반만|반으로|절반|덜|줄[어여]|학점|과목|수업(?!료)|강의)).*(?:등록금|학비|수업료)",
+        ("관계없이",),
+    ),
+    # 몇 학기째인지 말하지 않은 막학기나 남은 학점의 등록금. 앞의 두 항이 모두 답이라, 두 항에만 있는 말을 하나씩 잇는다(`ai_chat._fee_either_way`).
+    # 「이번 학기 졸업 예정이고 학점이 3개일 때 등록금은 얼마인가요?」에 9학기부터의 항만 찾아, 8학기째인 학생에게 맞는 답이 없었다.
+    (
+        r"^(?!.*(?:장학|국장|유예|미[루뤄룬]|계절|방학|여름|겨울|대학원|석사|박사|편입|환불|반환|돌려|분납|분할|나[눠누]|고지서|언제|휴학|복수|복전|대출|형편|가난|성적|평점|장애|유공|보훈|감면|면제|할인|초과|추가|(?:학기|년)\s?더|더\s?다[니녀닐]|졸업[^.?!]{0,6}못|\d\s?학기|(?<!\d)\d\s?학?년))"
+        r"(?=.*(?:(?:막|끝)\s?학기|졸업\s?(?:학기|까지|예정)|남[은았][^.?!]{0,4}(?:학점|과목)|(?:학점|과목)[^.?!]{0,6}(?:남[은았]|뿐)))"
+        r"(?=.*(?:얼마|전액|전부|다\s?[내낸냄]|반만|반값|절반|\d분의|덜|줄[어여]|깎|싸|저렴|똑같|그대로|계산|어떻게\s?(?:돼|되|정))).*(?:등록금|학비|수업료)",
+        ("관계없이", "해당액"),
+    ),
+    # 돌아온 학생이 얼마를 내는지. 금액을 정해 알린다는 항이 먼저 와서 「휴학했다가 복학하면 등록금 얼마예요?」에 확인할 수 없다고 답했다.
+    # 다시 내는지 물은 질문은 `_everyday_of`가 본다.
+    (
+        rf"^(?!.*(?:{_ANOTHER_TUITION_RULE}))(?=.*(?:복학|돌아[오와온]))(?=.*(?:얼마|전액)).*(?:등록금|학비|수업료)",
         ("관계없이",),
     ),
     # 학점을 말하지 않고 깎아 달라고만 하면 감면을 물은 것이다. 「신입생인데 등록금 깎아줘?」에 신입생의 등록을 적은 조들만 찾아, 감면의 조가 다섯 밖으로 밀렸다.
@@ -612,7 +635,24 @@ _NAMES_THE_SEASON = re.compile(r"계절|(?:여름|겨울|하계|동계)\s*(?:학
 # 외국어 질문이 계절학기를 말한 꼴. 「summer」만으로는 고르지 않는다. 방학 이야기일 수 있다.
 # 졸업을 스스로 미룬다는 외국어. 「延」은 「延期毕业」과 「延毕」에 든다.
 _FOREIGN_PUT_OFF = re.compile(r"defer|postpon|delay|(?:put|push|hold)\w{0,4}\s(?:\S+\s){0,3}(?:off|back)\b|延|推[迟遲]|[缓緩]|स्थगित|टाल|देर|आगे\sबढ")
+# 졸업하지 못했다는 외국어. 「暂时不想毕业」, 「I don't want to graduate yet」는 스스로 미루는 말이라 아니다.
+_FOREIGN_UNFINISHED = re.compile(
+    r"[没沒未][^想]{0,3}(?:毕业|畢業|学位|學位)|[毕畢]不了[业業]|(?:(?<!能)不能|[无無]法)\S{0,2}(?:毕业|畢業)"
+    r"|(?:(?:haven|hasn|didn|couldn|can)['’]?t|cannot|(?:have|did|can)\snot|unable\sto|not\sable\sto)\s(?:\S{1,15}\s){0,3}(?:graduat|degree)"
+    r"|(?:डिग्री|उपाधि)\s(?:\S{1,15}\s){0,3}नहीं\sमिल|(?:ग्र[ेै]जु\S{0,8}|स्नातक)\s(?:\S{1,15}\s){0,2}नहीं\s(?:हो(?!ना)|हु|कर\sपा)"
+)
 _PUT_OFF_NAMED = re.compile(r"졸업\s?유예")
+# 등록금을 깎아 주는 제도를 말한 외국어. 이런 말이 없는데 옮긴 글에 「감면」이 있으면, 모델이 「学费会便宜吗」를 그렇게 옮긴 것이다.
+_FOREIGN_TUITION_AID = re.compile(
+    r"reduction|waive|exempt|discount|scholar|\bgrants?\b|\baid\b|financ|support|afford|[免优優奖獎]|助学|資助|资助|补助|困[难難]"
+    r"|छूट|माफ|वृत्ति|स्कॉलर|सहायता|आर्थिक", re.IGNORECASE,
+)
+_AID_IN_WORDS = re.compile(r"감면(?:\s*(?:조건|기준|자격|대상|여부))?")
+# 몇 학기째이거나 몇 학점을 듣는다고 말한 등록금 질문. 깎아 주는 제도를 찾거나 덜 낼 다른 까닭을 댔으면 뺀다.
+_FEE_OF_A_TERM = re.compile(
+    r"^(?!.*(?:방법|신청(?!한\s?학점)|자격|대상|제도|혜택|지원|장학|면제|성적|평점|형편|가난|소득|경제|수급|차상위|장애|유공|보훈|북한|탈북|형제|자매|남매|가족|외국인|유학생|국제))"
+    r"(?=.*(?:등록금|학비|수업료)).*(?:학점|과목|학기|학년|신입생)"
+)
 _FOREIGN_SEASON = re.compile(
     r"\b(?:summer|winter|seasonal)\s+(?:session|semester|term|school|class|course)"
     r"|(?:暑[期假]|寒假|[夏冬]季|季节)的?\s*(?:学期|课(?!外)|修|班)"
@@ -908,15 +948,51 @@ def keep_topic(question: str, words: str) -> str:
 
 
 def keep_unfinished(question: str, asked: str, words: str) -> tuple[str, str]:
-    """졸업을 미룬다고 하지 않은 외국어 질문을 「졸업유예」로 옮겼으면, 졸업하지 못해 더 다니는 일로 고친다. 옮긴 질문과 검색어를 돌려준다.
+    """졸업하지 못했다는 외국어 질문을 「졸업유예」로 옮겼으면, 졸업하지 못해 더 다니는 일로 고친다. 옮긴 질문과 검색어를 돌려준다.
 
     모델은 「我已经读了8个学期还没毕业，下学期学费怎么算？」를 「8학기 졸업 유예 상태에서 다음 학기 등록금은 …」으로 옮기곤 했다(2027-01-01 실제 모델).
-    졸업유예는 졸업할 수 있는 학생이 신청하는 일이고, 내는 등록금도 다르다.
+    졸업유예는 졸업할 수 있는 학생이 신청하는 일이고, 내는 등록금도 다르다. 「想晚一年毕业」, 「graduate a semester later」처럼 미룬다는 말은
+    여러 가지라서, 졸업하지 못했다고 말했을 때만 고친다.
     """
 
-    if _FOREIGN_PUT_OFF.search(_plain(question)) or _PUT_OFF_NAMED.search(asked) is None:
+    text = _plain(question)
+    if _FOREIGN_UNFINISHED.search(text) is None or _FOREIGN_PUT_OFF.search(text):
         return asked, words
     return _PUT_OFF_NAMED.sub("졸업하지 못한", asked), _PUT_OFF_NAMED.sub("초과학기", words)
+
+
+def keep_fee(question: str, asked: str, words: str) -> tuple[str, str]:
+    """몇 학점을 들으면 등록금이 싸지는지 물은 외국어 질문을 「등록금 감면」으로 옮겼으면, 그 말을 덜어 낸다. 옮긴 질문과 검색어를 돌려준다.
+
+    모델은 「大三只修10学分，学费会便宜吗？」의 검색어를 「등록금 감면 기준」이라고 적는다. 그러면 성적이 좋거나 형편이 어려운 학생의 감면을 적은 조가 앞에 서고,
+    몇 학점을 들어도 전액을 낸다는 항을 받고도 형편에 따라 다르다고 답했다(2027-01-01 실제 모델). 학생이 깎아 주는 제도를 말했으면 그대로 둔다.
+    """
+
+    if not _FEE_OF_A_TERM.search(asked) or _FOREIGN_TUITION_AID.search(_plain(question)):
+        return asked, words
+    return asked.replace("감면", "할인"), " ".join(_AID_IN_WORDS.sub(" ", words).split()) or asked
+
+
+# 쉬다가 돌아온 학생이 등록금을 다시 내는지 묻는 말과, 내야 하는지 묻는 말. 냈거나 안 냈다고 말한 학생과 때나 곳을 묻는 학생의 답은 다른 항에 있다.
+_PAYS_AGAIN = re.compile(
+    rf"^(?!.*(?:{_ANOTHER_TUITION_RULE}|냈|낸|(?:납부|지불)[한했]|내[고놓]|안\s?내|어디))(?=.*(?:복학|돌아[오와온]))(?=.*(?:다시|또)\s?내(?!년)).*(?:등록금|학비|수업료)"
+)
+_MUST_PAY = re.compile(r"^(?!.*(?:장학|국장|언제|냈|낸|(?:납부|지불)[한했]|내[고놓]|안\s?내|어디))(?=.*내[나야]).*(?:등록금|학비|수업료)")
+
+
+def _everyday_of(line: str, query: str) -> tuple[str, ...]:
+    """질문 `query`의 한 줄이 가리키는 규정의 낱말. `everyday_words`에, 쉬다가 돌아온 학생이 등록금을 내야 하는지 물었을 때의 말을 더한다.
+
+    「휴학하고 돌아오면 등록금 다시 내요?」와 「육아휴학 끝나고 돌아오면 등록금 내야 하나요?」에 휴학 전에 안 낸 학생만 낸다고 답했다. 뒤의 질문은 보탠 「복학」 때문에
+    복학의 조들이 먼저 와서 등록금의 항이 밀린 것이다. 질문에 「복학」이 있으면 내야 하는지만 물은 말은 그대로 둔다. 「복학하면 등록금 내야 하나요?」는
+    조문의 차례가 바뀌면 복학하는 때만 답했다.
+    두 줄은 옮긴 외국어 질문이다. 「我已经交了学费 … 还要再交吗？」를 옮기면서 이미 냈다는 말이 빠지곤 해서, 거기에는 더하지 않는다.
+    """
+
+    words, text = everyday_words(line), _plain(line)[:500]
+    if "\n" not in query.strip() and (_PAYS_AGAIN.search(text) or "복학" in words and _MUST_PAY.search(text)):
+        return *words, "관계없이"
+    return words
 
 
 def search_query(query: str, *, spoken: bool = True) -> str:
@@ -933,7 +1009,7 @@ def search_query(query: str, *, spoken: bool = True) -> str:
     for line in query.splitlines():
         text = _plain(line)
         terms = (*_ARTICLE_NUMBER.findall(text), *_search_words(line, spoken=spoken))
-        everyday = everyday_words(line) if spoken else ()
+        everyday = _everyday_of(line, query) if spoken else ()
         if abroad:  # 외국어 질문을 옮긴 둘째 줄에는 「인턴십 학점 인정」만 남는다.
             everyday = tuple(word for word in everyday if word != "현장실습")
         if not terms and not everyday:
@@ -999,8 +1075,9 @@ def everyday_words(line: str) -> tuple[str, ...]:
     text = _plain(line)[:500]
     words = [word for pattern, words in _EVERYDAY if pattern.search(text) for word in words]
     # 얼마나 빠지면 F인지. 규정은 결석이라 하지 않고 출석한 비율이 모자라면 「F등급」이라고 적는다. 「결석 얼마나 하면 에프야?」로는 그 항을 찾지 못했다.
-    if _GETS_AN_F.search(text) and asks_how_much_missed(text):
-        words += ["F등급", "출석"]
+    # 몇 주까지 빠져도 되는지 물으면 「주」 때문에 수업일수를 2주 줄이는 조가 앞에 섰다. 몇 번까지인지 물은 질문은 지금도 맞는 항을 찾는다.
+    if asks_how_much_missed(text):
+        words += ["F등급", "출석"] if _GETS_AN_F.search(text) else ["출석"] if re.search(r"몇\s?주", text) else []
     return tuple(word for word in words if word not in text)
 
 
@@ -1213,7 +1290,7 @@ def ai_candidate_test(query: str) -> Callable[[JudgedChunk], bool]:
     numbers = set(_ARTICLE_NUMBER.findall(_plain(query)))
     asks_if_gone, graduate = _ASKS_IF_GONE.search(query) is not None, _GRADUATE.search(query) is not None
     searched = {word for line in query.splitlines() for word in _search_words(line)}
-    everyday = {word for line in query.splitlines() for word in everyday_words(line)} - searched
+    everyday = {word for line in query.splitlines() for word in _everyday_of(line, query)} - searched
     words = searched | everyday | {word for line in query.splitlines() for word in _being(line)} | set(retake_terms(query))
     # 풀어 쓴 말에서 짐작한 낱말은 질문에 적힌 것처럼 본다. 그 낱말만으로 다른 조를 모두 빼면, 잘못 짐작했을 때 맞는 조까지 사라진다.
     on_the_list = list_article_test(" ".join((_plain(query), *sorted(everyday))), words)

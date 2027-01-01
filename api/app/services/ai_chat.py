@@ -36,7 +36,7 @@ from app.schemas.chat import Citation
 from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import (
     SHORT_NAME, by_the_rulebook, asks_from_when, asks_how_chosen, asks_how_long_to_recover, asks_how_much_missed, counts_absences, drops_a_course, everyday_words, graduates_late, keep_topic,
-    keep_unfinished, names_siblings, names_transfer, names_tuition_aid, puts_off_graduation, share_missed, transfer_asked, weighs_the_cost, works_abroad,
+    keep_fee, keep_unfinished, names_siblings, names_transfer, names_tuition_aid, puts_off_graduation, share_missed, transfer_asked, weighs_the_cost, works_abroad,
 )
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
@@ -786,17 +786,25 @@ _NO_SEMESTER_NOTE = "질문한 학생이 몇 학기째인지 적혀 있지 않�
 
 
 # 지금 몇 학기째인지 말한 것. 「9학기째」, 「3학년 2학기」, 「8학기 다녔는데」(지금은 9학기째), 「2학년」(3학기째나 4학기째). 지난 일(「1학년 때」)과 몇 학기까지인지는 아니다.
-_TERM_IN_YEAR = re.compile(r"(?<!\d)([1-5])\s?학년\s?([12])\s?학기(?!\s?때)")
-_TERM_COUNTED = re.compile(
-    r"(?<!\d)(?<!학년)(?<!학년\s)(\d{1,2})\s?학기(?!\s?째?\s?(?:때|이상|이하|이내|안에|까지|부터|남|넘|초과))(?:\S{0,2}\s?(?:(?:다|모두|전부|꽉)\s?)?(다녔|다닌|이수|마[치쳤친]|끝[나냈났낸]|채[우웠운]))?"
-)
-_YEAR_ALONE = re.compile(r"(?<!\d)([1-5])\s?학년(?!\s?(?:때|[12]\s?학기|까지|부터|이상|이하))")
+# 그 학기나 학년을 마쳤다는 말이 뒤따르면 그다음 학기다. 「4학년 다 마쳤는데 6학점 모자라요. 등록금 얼마예요?」를 아직 4학년인 학생으로 읽고 전액이라는 항만 보냈다.
+_DONE = r"(?:다녔|다닌|이수(?=했|한|하였|하고(?!\s?있)|\s?완료)|(?:마[치쳤친]|끝[나냈났낸])(?!기\s?전|려|\s?[가갈감])|채[우웠운])"
+_TERM_DONE = rf"(?:\S{{0,2}}\s?(?:(?:다|모두|전부|꽉)\s?)?({_DONE}))?"
+_UNTIL = rf"까지(?!\s?(?:(?:다|모두|전부|꽉)\s?)?{_DONE})"  # 「8학기까지 다 다녔는데」는 8학기를 마친 학생이다.
+# 지나간 학기를 말한 「때」. 「4학년 1학기 때 9학점만 들으면 장학금 받을 수 있나요?」, 「2학년 때 과목이 두 개면 등록금 줄어요?」는 그 학기를 물은 말이다.
+# 「1학년 때 들은 과목을 재수강하면」, 「신입생 때 놀다가 지금 9학점이면」은 지난 일이다.
+_PAST_THING = r"\s?(?:\S{1,6}\s)?(?:못\s?)?(?:들은|받은|맞은|이수한|수강한|딴|낸|망친|\S{0,3}[았었했]던)"
+_BACK_THEN = rf"\s?때(?:(?={_PAST_THING})|(?!(?:(?!다가|[는은인던]데|지만)[^.?!\n]){{0,20}}(?:하|[이개]|(?<![았었했])으)면))"
+_TERM_IN_YEAR = re.compile(rf"(?<!\d)([1-5])\s?학년\s?([12])\s?학기(?!{_BACK_THEN}){_TERM_DONE}")
+_TERM_COUNTED = re.compile(rf"(?<!\d)(\d{{1,2}})\s?학기(?!\s?째?{_BACK_THEN}|\s?째?\s?(?:이상|이하|이내|안에|{_UNTIL}|부터|남|넘|초과)){_TERM_DONE}")
+_YEAR_ALONE = re.compile(rf"(?<!\d)([1-5])\s?학년(?!{_BACK_THEN}|\s?(?:[12]\s?학기|{_UNTIL}|부터|이상|이하)){_TERM_DONE}")
 _TERM_UNCLEAR = re.compile("휴학|쉬[고었는]|쉰")
-_FRESHMAN = re.compile(r"(?:신입생|새내기)(?!\s?때)")
+_FRESHMAN = re.compile(rf"(?:신입생|새내기)(?!{_BACK_THEN})")
 _SEMESTERS_NAMED = re.compile(r"(?<!\d)(\d{1,2})\s?학기")
 _LAST_TERM = re.compile(r"(?:막|마지막)\s?학기")
 # 5학년은 건축학전공에만 있는데, 졸업이 늦어진 학생도 제 학년을 이렇게 적는다.
 _FIFTH_YEAR = re.compile(r"(?<!\d)5\s?(?:년\s?(?:째|차)|학년)")
+# 학교에 다니지 않은 때가 있었거나 아직 4학년 안이라는 말. 「군대 다녀와서 5년째 다니고 있는데 4학년이에요」는 수업연한을 넘긴 학생이 아니다.
+_AWAY_FROM_SCHOOL = re.compile(r"휴학|쉬[고었는]|쉰|군대|군\s?복무|입대|전역|제대|교환\s?학생|복학|[1-4]\s?학년|돌아[왔온오와]|유학(?!생)|워킹")
 
 
 def _semester_now(question: str) -> tuple[int, int] | None:
@@ -804,18 +812,49 @@ def _semester_now(question: str) -> tuple[int, int] | None:
 
     if _TERM_UNCLEAR.search(question):
         return None
-    terms = {(2 * (int(year) - 1) + int(half),) * 2 for year, half in _TERM_IN_YEAR.findall(question)}
+    terms = {(2 * (int(year) - 1) + int(half) + bool(done),) * 2 for year, half, done in _TERM_IN_YEAR.findall(question)}
     terms |= {(int(count) + bool(done),) * 2 for count, done in _TERM_COUNTED.findall(question) if int(count) > 2}  # 「2학기」는 해마다 있다.
-    terms = terms or {(2 * int(year) - 1, 2 * int(year)) for year in _YEAR_ALONE.findall(question)} or {(1, 2) for _ in _FRESHMAN.findall(question)}
+    years = {(2 * int(year) - 1 + 2 * bool(done), 2 * int(year) + bool(done)) for year, done in _YEAR_ALONE.findall(question)}
+    if any(term < first or end < 7 and term > end for first, end in years for term, _ in terms):  # 「친구는 9학기째인데 저는 3학년이에요」. 4학년은 9학기째일 수 있다.
+        return None
+    terms = terms or years or {(1, 2) for _ in _FRESHMAN.findall(question)}
     return terms.pop() if len(terms) == 1 else None
+
+
+def _finished_a_term(question: str) -> bool:
+    """어느 학기나 학년을 마쳤다고 말했는지. `_semester_now`는 그다음 학기로 센다."""
+
+    return any(found[-1] for rule in (_TERM_IN_YEAR, _TERM_COUNTED, _YEAR_ALONE) for found in rule.findall(question))
+
+
+def _with_next_term(question: str, now: tuple[int, int]) -> tuple[int, int]:
+    """다음 학기를 물었으면 한 학기를 더한다. 「7학기를 마쳤는데 다음 학기」는 이미 8학기째로 셌다."""
+
+    more = _NEXT_TERM.search(question) is not None and not _finished_a_term(question)
+    return now[0] + more, now[1] + more
 
 
 # 졸업을 미룬 학생의 등록금을 적은 항. 졸업할 수 있는 학생의 일이라, 졸업하지 못한다고 말한 학생에게는 맞지 않는다.
 _DEFERRED_FEE = re.compile("유예자는 등록금의")
-_CANNOT_GRADUATE = re.compile(r"졸업(?:을|은|도|이)?\s?(?:하지\s?)?(?:못|안\s?[되돼])")
+_CANNOT_GRADUATE = re.compile(r"졸업(?:을|은|도|이)?\s?(?:(?:하지\s?)?(?:못|안\s?[되돼])|할\s?수\s?없)")
+# 졸업까지 들을 것이 남았다는 말. 졸업을 미루는 학생은 요건을 이미 다 채운 사람이라, 그 등록금은 이 학생의 답이 아니다.
+_COURSES_LEFT = re.compile(
+    r"^(?![\s\S]*(?:없|안\s?남|다\s?[채들]|미[루뤄룬]|연기|늦[추춰]))[\s\S]*(?:(?:학점|과목|하나|전공|교양|[전교]필)[^.?!]{0,6}(?:남[은았]|모자|부족)"
+    r"|남[은았][^.?!]{0,4}(?:학점|과목|전공|교양)|졸업(?:하려면|까지|\s?전에?)[^.?!]{0,3}(?:한|두|\d)\s?(?:과목|학점))"
+)
 # 지금 학기가 아니라 그 뒤의 학기를 물은 말
 _NEXT_TERM = re.compile(r"(?:다음|담)\s?학기|(?:한|1)\s?학기\s?더")
-_BEYOND_YEARS = re.compile(r"(?:초과|추가)\s?학기|더\s?(?:다니|다녀|다닐|등록)|졸업(?:을|은|도|이)?\s?(?:하지\s?)?(?:못|안\s?[하해되돼])")
+_BEYOND_YEARS = re.compile(r"(?:초과|추가)\s?학기|더\s?(?:다니|다녀|다닐|등록)|졸업(?:을|은|도|이)?\s?(?:(?:하지\s?)?(?:못|안\s?[하해되돼])|할\s?수\s?없)")
+# 마지막 학년에 학점이 모자라거나 졸업이 늦어졌다는 말. 지금 학기를 물었는지 그 뒤의 학기를 물었는지 알 수 없어 등록금의 항을 모두 보낸다.
+_SHORT_OF_CREDITS = re.compile(r"학점[^.?!\n]{0,8}(?:모자|부족|못\s?[채따땄딴])|(?:모자|부족)[^.?!\n]{0,6}학점|졸업[^.?!\n]{0,10}(?:늦|밀[려렸리])|추가로")
+# 졸업을 미루지 않는다는 말. 「졸업 유예 안 하고 4학년 2학기에 9학점만 들으면 장학금 되나요?」
+_NOT_PUTTING_OFF = re.compile(r"(?:유예|졸유)\S{0,2}\s?(?:안\s?[하할해]|하지\s?않|말고|대신|아니|없이|빼고|취소)|미루지\s?(?:않|말)|안\s?미[루뤄룰룬]")
+
+
+def _puts_off(question: str) -> bool:
+    """졸업을 미루었거나 미루려는 학생의 일인지. 미루지 않는다고 말한 것은 아니다."""
+
+    return puts_off_graduation(question) and _NOT_PUTTING_OFF.search(question) is None
 
 
 def _fee_term(question: str, later: int) -> tuple[int, int] | None:
@@ -828,22 +867,46 @@ def _fee_term(question: str, later: int) -> tuple[int, int] | None:
     if now is None or now[1] >= later:
         return now
     if _NEXT_TERM.search(question):
-        more = not any(done for _, done in _TERM_COUNTED.findall(question))  # 「7학기를 마쳤는데 다음 학기」는 8학기째다.
-        return now[0] + more, now[1] + more
-    if _BEYOND_YEARS.search(question) or puts_off_graduation(question):
+        return _with_next_term(question, now)
+    if _BEYOND_YEARS.search(question) or _puts_off(question):
         return (later, later) if now == (later - 1, later - 1) else None
-    return now
+    # 모자란 학점을 한 학기 더 다니며 채울 수도 있다. 계절학기로 채운다는 학생에게 학점에 따라 내는 항을 보내니, 계절수업의 수강료를 그 항으로 답했다.
+    return None if now[1] == later - 1 and _SHORT_OF_CREDITS.search(question) and not _IN_SEASON.search(question) else now
+
+
+# 졸업을 미루기 전의 장학금을 물은 말. 지금 학기의 장학금이나 이미 받은 장학금은 미룬 뒤의 일이 아니다. 「8학기째인데 졸업유예하려고 해요. 이번 학기 장학금은 받을 수 있나요?」
+_BEFORE_PUTTING_OFF = re.compile(r"이번\s?학기|지금\s?(?:[1-5]\s?학년|\d\s?학기|장학|받)|이미|받[은던]|받고\s?있|돌려|반환|뱉|취소|그대로")
+_PUT_OFF_ALREADY = re.compile(r"(?:유예|졸유)\S{0,2}\s?(?:중|상태|했|생|된)")
+
+
+def _after_putting_off(question: str) -> bool:
+    """졸업을 미룬 뒤의 장학금을 물었는지. 이 학생은 수업연한을 넘긴 학생이다."""
+
+    return _puts_off(question) and (_BEFORE_PUTTING_OFF.search(question) is None or _PUT_OFF_ALREADY.search(question) is not None)
+
+
+def _aid_semester(question: str) -> tuple[int, int] | None:
+    """장학금을 물은 학기. 다음 학기를 물었으면 한 학기 뒤다."""
+
+    now = _semester_now(question)
+    return now and _with_next_term(question, now)
 
 
 def _aid_term(question: str, last: int) -> int | None:
-    """학점이 장학금마다 다른 학기(0), 학점이 정해진 학기(1), 수업연한을 넘긴 학기(2) 가운데 어디인지. `last`는 장학금마다 다른 마지막 학기다."""
+    """학점이 장학금마다 다른 학기(0), 학점이 정해진 학기(1), 수업연한을 넘긴 학기(2) 가운데 어디인지. `last`는 장학금마다 다른 마지막 학기다.
 
-    if puts_off_graduation(question):  # 수업연한을 넘긴 학생이다(`_EXTRA_DEFERRED`).
-        return 2
-    if (terms := _semester_now(question)) is None:
+    그 마지막 학기(지금은 7학기째)에 다닌다고만 말했으면 어느 쪽인지 정하지 않는다. 그 학기의 장학금은 장학금마다 다르지만, 그 학기에 딴 학점으로 받는
+    다음 학기의 장학금은 학점이 정해져 있다. 「4학년 1학기에 9학점 들었는데 장학금 못 받나요?」에 장학금마다 다르다고만 적어 보냈다.
+    """
+
+    if _puts_off(question):
+        return 2 if _after_putting_off(question) else None
+    if (terms := _aid_semester(question)) is None:
         return 1 if _LAST_TERM.search(question) else None
     first, end = terms
-    return 0 if end <= last else None if first != end else 1 if end == last + 1 else 2
+    if end < last or end == last and (_NEXT_TERM.search(question) or _finished_a_term(question)):  # 「6학기째인데 … 다음 학기 장학금」은 7학기째의 장학금이다.
+        return 0
+    return None if first != end or end == last else 1 if end == last + 1 else 2
 
 
 def _explain_aid_limits(snippet: str, question: str) -> str:
@@ -851,7 +914,7 @@ def _explain_aid_limits(snippet: str, question: str) -> str:
 
     other, architect = _OTHER_YEARS.search(question), _ARCHITECTURE.search(question)
     if not other:
-        snippet = _EXTRA_LISTED.sub((_EXTRA_ARCHITECT if architect else _EXTRA_MEANING) + (_EXTRA_DEFERRED if puts_off_graduation(question) else ""), snippet)
+        snippet = _EXTRA_LISTED.sub((_EXTRA_ARCHITECT if architect else _EXTRA_MEANING) + (_EXTRA_DEFERRED if _after_putting_off(question) else ""), snippet)
     if not (found := _LEAST_CREDITS.search(snippet)):
         return snippet
     semesters, major, longer, credits = found.groups()
@@ -887,6 +950,50 @@ _ASKS_LEAST_CREDITS = re.compile(
 )
 
 
+# 과목을 여럿 듣는다는 말. 「9학기째인데 3학점 과목 네 개 들으면」을 3학점으로 읽고 등록금의 6분의 1이라고 적어 보냈다.
+_SEVERAL_COURSES = re.compile(
+    r"(?:(?<![가-힣])(?:한두|두|세|서너|네|다섯|여섯|일곱)|(?<!\d)[2-9])\s?(?:개(?!\s?(?:월|년|학기))|과목|강의|강좌|가지)|(?:과목|강의|강좌)\S{0,2}\s?(?:둘|셋|넷)|여러|각각|학점\S{0,2}\s?씩"
+    r"|\b(?:(?:two|three|four|five|six|seven)(?:\s+[\w-]+){0,3}|[2-9](?:\s+(?!credits?\b)[\w-]+){0,2})\s+(?:courses|classes|subjects)\b|[两二三四五六七2-9]\s?门|(?:दो|तीन|चार|पाँच|पांच|[2-9])\s+(?:\S+\s+){0,2}(?:कोर्स|विषय|क्लास|सब्जेक्ट)",
+    re.IGNORECASE,
+)
+# 말한 학점이 들을 학점이 아닌 질문. 「3학점 취소하면 장학금 못 받아요?」, 「8학점 못 채우면 …?」
+_CREDITS_LOST = re.compile(r"학점(?!\s?밖에)(?:(?!장학|국장)[^.?!\n]){0,12}(?:(취소|드[랍롭]|빼|뺐|뺀|포기|철회)|(?<![A-Za-z])F(?![A-Za-z])|에프|날[리려렸]|미만|이하|못\s?[채따들]|안\s?[채되돼])", re.IGNORECASE)
+
+
+# 모자라는 학점을 다시 말한 것. 「5학점이 모자라서 한 학기 더 다녀요. 5학점만 들으면」은 모두 5학점이다. 「전공 3학점 남았고 교양 3학점만」은 아니다.
+_SAID_AGAIN = re.compile(r"(?<!\d)(\d{1,2})\s?학점\S{0,2}\s?(?:더\s?)?(?:모자|부족|남[았은아]|뿐)(?:(?!전공|교양|과목|재수강|고\s)[^\n]){0,30}?(?<!\d)\1\s?학점만")
+
+
+def _credits_named(result: Mapping, message: str) -> list[int]:
+    """질문에 적힌 학점을 나온 차례로 돌려준다. 외국어 질문은 옮긴 글의 첫 줄에 없을 때만 학생이 쓴 글에서 찾는다."""
+
+    return [int(count) for count in _ASKED_CREDITS.findall(_asked_line(result, message)) or _FOREIGN_CREDITS.findall(message)]
+
+
+def _credits_taken(result: Mapping, message: str) -> int | None:
+    """한 학기에 듣는 학점으로 읽어도 되는 수. 학점을 여러 번 말했거나 과목이 여럿이거나 듣지 않을 학점이면 None이다.
+
+    외국어 질문의 과목 수는 학생이 쓴 글에서 본다. 모델은 「only 4 credits」를 「학점 4개」나 「과목 4개」로 옮기기도 한다.
+    """
+
+    counts, said = _credits_named(result, message), _asked_line(result, message)
+    if _SAID_AGAIN.search(said):
+        counts = counts[1:]
+    if len(counts) != 1 or _SEVERAL_COURSES.search(message if result.get("translated") else said) or _CREDITS_LOST.search(said):
+        return None
+    return counts[0]
+
+
+# 졸업하는 데 모자라는 학점만 말한 질문. 그만큼 듣는다는 뜻인지 알 수 없다.
+_STILL_TO_EARN = re.compile(r"^(?![\s\S]*(?:신청|듣|들[어으었을]|수강|이수))[\s\S]*(?:모자|부족)")
+# 학기나 학점을 견주어서는 답이 나오지 않는 장학금 질문. 징계를 받은 학생은 따로 빠지고, 밖에서 주는 장학금은 주는 곳이 따로 정할 수 있다.
+# 이미 받은 장학금을 돌려주는 일과 돈이 나오는 때도 다른 일이다.
+_AID_BY_ANOTHER_RULE = re.compile(r"징계|정학|근신|이미\s?받|돌려|반환|뱉|언제\s?(?:나[오와]|들어|입금|지급)")
+# 졸업을 미루려는 학생이 이번 학기의 장학금이 어떻게 되는지 물은 말. 「졸업유예 신청하면 이번 학기 국가장학금 취소되나요?」
+_ASKS_IF_KEPT = re.compile(r"취소|영향|끊|유지|그대로|계속|문제")
+_AID_BY_ANOTHER_GIVER = re.compile(r"외부|교외|민간|사설|지자체|재단|기탁|근로")
+
+
 def _asks_about_aid(result: Mapping, message: str) -> bool:
     """장학금을 물었는지 본다. 외국어 질문을 옮긴 글은 첫 줄만 본다.
 
@@ -902,7 +1009,7 @@ def _compares_aid_credits(result: Mapping, message: str, given: tuple[re.Pattern
 
     asked = f"{message} {result.get('translated') or ''}"
     named = any(words.search(asked) for words in given) or _FOREIGN_CREDITS.search(message) is not None
-    if not named or _ASKS_IF_COUNTED.search(asked) or not _asks_about_aid(result, message):
+    if not named or any(rule.search(asked) for rule in (_ASKS_IF_COUNTED, _AID_BY_ANOTHER_RULE, _AID_BY_ANOTHER_GIVER)) or not _asks_about_aid(result, message):
         return False
     return any(_LEAST_CREDITS.search(citation["snippet"]) for citation in result["citations"])
 
@@ -935,28 +1042,43 @@ def _aid_note(result: Mapping, message: str) -> str:
 
     question, citations = f"{message} {result.get('translated') or ''}", result["citations"]
     limits = next(filter(None, (_LEAST_CREDITS.search(citation["snippet"]) for citation in citations)), None)
-    if limits is None or not _asks_about_aid(result, message) or _OTHER_YEARS.search(question) or _ASKS_IF_COUNTED.search(question):
+    if limits is None or not _asks_about_aid(result, message) or any(rule.search(question) for rule in (_OTHER_YEARS, _ASKS_IF_COUNTED, _AID_BY_ANOTHER_RULE)):
         return ""
     semesters, major, longer, credits = limits.groups()
     architect, place = bool(major and _ARCHITECTURE.search(question)), _place(citations, _LEAST_CREDITS)
     last = int(longer if architect else semesters)
-    asked, term = {int(count) for count in _ASKED_CREDITS.findall(question) or _FOREIGN_CREDITS.findall(message)}, _aid_term(question, last)
-    if term == 2:
-        who = "졸업을 유예한 학생" if puts_off_graduation(question) else f"{_semester_now(question)[0]}학기째 학생"
+    named, asked, term = _credits_named(result, message), _credits_taken(result, message), _aid_term(question, last)
+    another = _AID_BY_ANOTHER_GIVER.search(question) is not None
+    extra = _EXTRA_SEMESTER.search(question) is not None
+    if term == 2 or another and extra:
+        who = "졸업을 유예한 학생" if _puts_off(question) else "초과학기에 다니는 학생" if extra else f"{_aid_semester(question)[0]}학기째 학생"
+        if another:  # 다른 법규가 있거나 기탁자가 따로 정한 장학금에는 이 규정을 쓰지 않는다(장학금 규정 제2조). 글이 없으면 9학기째가 수업연한 안이라고 답했다(세 번 모두).
+            return f"{who}은 「{_EXTRA_TERM}」이라 이 규정의 장학생에서는 제외한다({place}). 다른 법규가 있거나 장학금을 주는 곳이 따로 정한 장학금은 그 기준을 따른다. 두 가지를 다 답한다."
         return f"{who}은 장학생이 될 수 없다. 수업연한을 다 채우고 더 다니는 「{_EXTRA_TERM}」이라, 몇 학점을 들어도 장학생 선정 대상에서 제외한다({place}). 이것을 먼저 답한다."
-    if term is None and major and not architect and _FIFTH_YEAR.search(question) and not _TERM_UNCLEAR.search(question):
+    if term is None and major and not architect and _FIFTH_YEAR.search(question) and not _AWAY_FROM_SCHOOL.search(question):
         return f"5년째 다니는 학생은 4년제 전공이면 「{_EXTRA_TERM}」이라 장학생 선정 대상에서 제외한다. {major}전공이면 아직 수업연한 안이다({place}). 이것을 먼저 답한다."
-    if term not in (0, 1) or not (asked or _ASKS_LEAST_CREDITS.search(question)):
+    if another:
+        return ""
+    if _puts_off(question) and _ASKS_IF_KEPT.search(question):  # 이 글이 없으면 8학기째가 수업연한을 이미 넘긴 학기라며 빠진다고 답했다(세 번 모두).
+        return f"졸업유예를 신청하면 이번 학기의 장학금이 어떻게 되는지는 조문에 적혀 있지 않다. 이것을 먼저 답한다. 졸업을 미룬 뒤의 학기에는 「{_EXTRA_TERM}」이라 장학생 선정 대상에서 제외한다({place})."
+    if term is None and puts_off_graduation(question) and not _puts_off(question) and _NEXT_TERM.search(question):  # 「졸유 말고 그냥 한 학기 더 등록하려는데 장학금 돼?」
+        return f"졸업을 미루지 않아도, 수업연한을 다 채우고 더 다니는 학기에는 「{_EXTRA_TERM}」이라 장학생 선정 대상에서 제외한다({place}). 이것을 먼저 답한다."
+    against = "" if asked is None or _STILL_TO_EARN.search(question) else "적다" if asked < int(credits.removesuffix("학점")) else "적지 않다"
+    if term is None and named and _semester_now(question):
+        # 이번 학기의 장학금인지 다음 학기의 장학금인지에 따라 다르다. 하나로 답할 수 없다고만 적으니 정한 학점이 6학점보다 적어야 유지된다고 거꾸로 답하기도 했다(2027-01-01 실제 모델).
+        compared = f" 질문한 {asked}학점은 {credits}보다 {against}." if against else ""
+        return f"{last}학기째의 장학금은 장학금마다 정한 학점이 다르고, {last + 1}학기째의 장학금은 {credits} 이상 취득해야 한다({place}).{compared} 몇 학기째의 장학금인지에 따라 다르므로 두 경우를 나누어 답한다."
+    if term not in (0, 1) or not (named or _ASKS_LEAST_CREDITS.search(question)):
         return ""
     if term == 0:
         # 학점을 말하지 않은 3학년에게는 학년을 마치는 학점(85학점)을 답했다. 그래서 그 수가 이 조문들에 없다고 적는다. 「다른 조문의 학점으로 답하지 않는다」고 적으니 그 말까지 답에 옮겨 적었다.
-        seen = "말한 학점으로 되는지는 그 장학금의 지급기준을 보아야 안다." if asked else "그 수는 이 조문들이 아니라 그 장학금의 지급기준에 있다."
+        seen = "말한 학점으로 되는지는 그 장학금의 지급기준을 보아야 안다." if named else "그 수는 이 조문들이 아니라 그 장학금의 지급기준에 있다."
         return f"이 학생이 몇 학점을 취득해야 하는지는 장학금마다 다르다({place}). {seen} 이것을 먼저 답한다."
-    compared = ""
-    if len(asked) == 1:
-        count = asked.pop()
-        compared = f" 질문한 {count}학점은 그보다 {'적다' if count < int(credits.removesuffix('학점')) else '적지 않다'}."
-    return f"{last + 1}학기째는 {credits} 이상 취득해야 한다({place}).{compared} 이것을 먼저 답한다."
+    compared = f" 질문한 {asked}학점은 그보다 {against}." if against else ""
+    if not against and (lost := _CREDITS_LOST.search(question)) and lost[1]:  # 「3학점 드랍해도 장학금 나와요?」를 3학점만 듣는다고 읽었다.
+        compared = " 과목을 빼고 나서 취득한 학점이 그보다 적으면 장학생에서 빠진다."
+    moved = f"다음 학기는 {last + 1}학기째다. " if _aid_semester(question) != _semester_now(question) else ""
+    return f"{moved}{last + 1}학기째는 {credits} 이상 취득해야 한다({place}).{compared} 이것을 먼저 답한다."
 
 
 # 휴학을 더 할 수 있는지 물은 질문에 붙이는 풀이. 휴학연장의 조는 기간을 다 쓴 뒤의 예외(위원회의 심의)를 길게 적는다. 이 풀이가 없으면
@@ -966,7 +1088,7 @@ _MORE_LEAVE = re.compile(r"더(?!라|니)|또(?!는|한)|추가|연장|늘[리�
 _MORE_OF_ANOTHER = re.compile(
     r"신청\s*기[간한]|서류|추가\s*학기|(?:재학|수업)\s*연한|더\s*(?:빨리|일찍|늦게|먼저|많|자세|좋|나[은을]|편|쉽|알|내야|필요)"
     r"|(?:기숙사|생활관|대출|도서관|비자|체류|보험|계약|계절\s?(?:학기|수업)?|졸업\S{0,3})\s*(?:더|또|연장|추가|계속)"
-    r"|(?:알바|아르바이트|근로|수업|과목|강의|학점|공부|장학금|등록금)\S?\s*(?:좀\s*|조금\s*)?(?:더|또|추가)"
+    r"|(?:알바|아르바이트|근로|수업|과목|강의|학점|공부|장학금|등록금|학비|수업료)\S?\s*(?:좀\s*|조금\s*)?(?:더|또|추가)"
 )
 _ON_LEAVE = re.compile("휴학|육휴|쉬(?!운|워|웠)|쉴|쉰")
 _LEAVE_USED_UP = "휴학기간이 만료된 이후"
@@ -989,6 +1111,7 @@ _CARING = re.compile(
     r"간병|병\s?간호|병수발|간호하|돌[보봐볼봤]"
     r"|(?:엄마|아빠|어머니|아버지|어머님|아버님|부모님?|할머니|할아버지|가족|동생|(?<![가-힣])형(?:이|님)|누나|언니|오빠|남편|아내|와이프|배우자)\S{0,3}\s*(?:[가-힣]{1,6}\s+){0,2}"
     r"(?:아프|아파|아픈|편찮|입원|수술|쓰러|다치|다쳐|다쳤|다친|암[이을에]|병[이을에]|투병|치매|치료|사고)"
+    r"|(?:조카|이모|고모|삼촌|숙모|사촌|손주|손자|손녀|친구|여친|남친|애인|장인|장모)\S{0,2}(?:가|이|께서|도)\s*(?:[가-힣]{1,6}\s+){0,2}(?:아프|아파|아픈|편찮|입원|수술|쓰러|다치|다쳐|다쳤|다친|투병|치료)"
 )
 # 병이 이미 나은 학생. 「병은 다 나았는데 1년 더 쉬고 싶어요」는 일반휴학을 물은 것인데, 진단서를 다시 내라고 답했다(2027-01-01 실제 모델).
 _RECOVERED = re.compile(
@@ -1000,6 +1123,11 @@ _NOT_YET_WELL = re.compile(
     r"아직|덜\s?나|안\s?나|나[을으]?면|줄\s?알았|재발|(?:다시|또)\s?아[프파픈팠]|(?:완치|완쾌|회복)[^.?!\n]{0,6}(?:때까지|까지|되면|하면|못|안\s)"
     r"|\byet\b|\b(?:not|never|until|once|when|if)\b[^.?!\n]{0,16}\b(?:recovered|healed|better|healthy|fine|okay)\b|还没|没有?(?:完全)?(?:好|康复|痊愈)|(?:等|如果|直到)[^。？！\n]{0,8}(?:好了|康复|痊愈)|अभी तक|जब तक|नहीं हु",
     re.IGNORECASE,
+)
+# 군대에 가기 전이나 전역한 뒤에 쉬려는 말. 이때 더 하려는 것은 군입대휴학이 아니라 일반휴학이다. 「군대 가기 전에 한 학기 더 쉬고 싶은데 돼요?」
+_NOT_IN_SERVICE = re.compile(
+    r"(?:군대|입대|입영|복무)\S{0,2}\s?(?:[가하]기\s?)?전(?:에|까지|부터|이|인)|(?:전역|제대|소집\s?해제)\S{0,2}\s?(?:후|뒤|다음|하고|하면)"
+    r"|^(?![\s\S]*(?:늦|미[뤄루뤘]|연기|밀[려렸]|길어))[\s\S]*(?:(?:의무|복무)\S{0,2}\s?(?:\d{1,2}\s?월에\s?)?마(?:친|치고|치면|쳤)|(?:(?:전역|제대)[^.?!\n]{0,8}\d{1,2}\s?월|\d{1,2}\s?월에\s?(?:전역|제대))[^.?!\n]{0,12}내년)"
 )
 # 군대에 간 사람이 학생이 아니라 가족이나 친구인 말. 「동생이 군대 가서 제가 가게를 봐야 해요」
 _KIN_IN_SERVICE = re.compile(r"(?:동생|(?<![가-힣])형|오빠|남친|친구|남편)\S{0,2}\s*(?:[가-힣]{1,6}\s+)?(?:군대|입대|군\s?복무|전역|제대)")
@@ -1081,16 +1209,18 @@ _CHILD_IS = rf"(?<![가-힣]){_CHILD}(?:이|가|은|는|도)?\s?(?:(?:이제|벌
 _CHILD_YEAR = re.compile(
     r"(?:초등(?:학교|학생)?|초딩)\s?(?P<school>[1-6])(?!\d)"
     rf"|(?<![가-힣])초\s?(?P<short>[1-6])(?=\s?(?:학년|짜리|인|{_CHILD}))|{_CHILD_IS}(?P<year>[1-6])\s?학년"
-    rf"|(?P<older>(?:중학생|고등학생|(?<![가-힣])[중고]\s?[1-3])(?:인|이?\s?된)?\s?{_CHILD}|{_CHILD_IS}(?:중학|고등|[중고]\s?[1-3](?!\d)|1\d\s?살))"
+    rf"|(?P<older>(?:중학생|고등학생|(?:중|고등)학교(?:\s?[1-3]\s?학년)?|1\d\s?살|(?<![가-힣])[중고]\s?[1-3])(?:인|이?\s?된|\s?다니는|\s?먹은)?\s?{_CHILD}|{_CHILD_IS}(?:중학|고등|[중고]\s?[1-3](?!\d)|1\d\s?살))"
 )
 _CHILD_AT_SCHOOL = re.compile("초등|초딩")
 _YOUNGEST_YEARS = re.compile(r"초등\s?(\d)학년 이하")
+# 아직 그 학년이 아닌 아이. 「아이가 곧 초등학교 3학년이 되는데 지금 휴학 더 할 수 있나요?」에 아이가 커서 더 할 수 없다고 적어 보냈다.
+_NOT_YET_THAT_OLD = re.compile(r"내년|내후년|곧|다음\s?(?:달|학기|해)|올라[가갈]|학년\S{0,2}\s?(?:되는|될|돼요|됩니다)|예정")
 _CHILD_AGE_NOTE = "육아휴학은 조문에 적힌 아이({0})를 돌볼 때만 할 수 있다. 질문한 아이가 거기에 드는지부터 답한다."
 _CHILD_TOO_OLD_NOTE = "질문한 아이는 조문에 적힌 아이({0})보다 커서 육아휴학을 더 할 수 없다. 이것을 먼저 답한다. 이때는 일반휴학이 남아 있어야 더 쉴 수 있다."
 # 아픈 사람이 아이인 질문. 「애가 아파서 한 학기 더 쉬어야 할 것 같아요」에 학생이 아플 때의 질병휴학으로 답했다(2027-01-01 실제 모델, 두 번 모두).
 # 「아이 낳고 아파서」, 「아이를 돌보다 다쳐서」는 학생이 아픈 것이라 고르지 않는다.
 _CHILD_IS_ILL = re.compile(_CHILD_ILL)
-_CHILD_IS_ILL_NOTE = "아픈 아이를 돌보려고 학생이 쉬는 것은 육아휴학이다. 이것을 먼저 답한다. 질병휴학은 학생이 아플 때만이다."
+_CHILD_IS_ILL_NOTE = "아픈 아이를 돌보려고 학생이 쉬는 것은 육아휴학이다.{0} 이것을 먼저 답한다. 질병휴학은 학생이 아플 때만이다."
 _NOT_CHILD_LEAVE = re.compile(rf"{_GRADUATE_OR_BUSINESS}|일반\s?휴학", re.IGNORECASE)
 _CHILD_LEAVE_NOTE = (
     "아이를 낳거나 돌보려고 쉬면 임신·출산·육아휴학이고, {0}까지 할 수 있다. {0}가 되지 않았으면 증빙자료를 붙여 휴학원을 다시 내고 총장의 허가를 받는다. "
@@ -1158,7 +1288,7 @@ def _leave_text(message: str, question: str) -> str:
     """어느 휴학을 말했는지 볼 글. 이미 다녀온 군대나 가족이 간 군대는 지우고, 가족이 아프거나 이미 나은 병이면 병을 가리키는 말도 지운다."""
 
     text = _SERVICE_DONE.sub(" ", f"{message}\n{question}")
-    if _KIN_IN_SERVICE.search(text):
+    if _KIN_IN_SERVICE.search(text) or _wants_more_leave(question) and _NOT_IN_SERVICE.search(f"{message}\n{question}"):
         text = re.sub(_FOR_SERVICE, " ", text)
     return re.sub(_FOR_ILLNESS, " ", text) if _well_again(text) or _CARING.search(text) else text
 
@@ -1177,8 +1307,10 @@ def _wants_more_leave(question: str) -> bool:
 
 
 def _too_old(child: str, question: str) -> bool | None:
-    """아이의 학년을 말했으면 조문에 적힌 아이(`child`)보다 큰지 돌려준다. 학년을 말하지 않았거나 조문에서 학년을 읽지 못하면 None이다."""
+    """아이의 학년을 말했으면 조문에 적힌 아이(`child`)보다 큰지 돌려준다. 학년을 말하지 않았거나 아직 그 학년이 아니거나 조문에서 학년을 읽지 못하면 None이다."""
 
+    if _NOT_YET_THAT_OLD.search(question):
+        return None
     youngest = _YOUNGEST_YEARS.search(child)
     years = [99 if found["older"] else int(found["school"] or found["short"] or found["year"]) for found in _CHILD_YEAR.finditer(question)]
     return min(years) > int(youngest[1]) if youngest and years else None
@@ -1200,7 +1332,7 @@ def _needed_leave_note(result: Mapping, message: str) -> str:
         if child and too_old is None and (_CHILD_YEAR.search(question) or _CHILD_AT_SCHOOL.search(question)):
             notes.append(_CHILD_AGE_NOTE.format(child))
         if _CHILD_IS_ILL.search(question):
-            notes.append(_CHILD_IS_ILL_NOTE)
+            notes.append(_CHILD_IS_ILL_NOTE.format(f" 조문에 적힌 아이({child})일 때만 할 수 있다." if child else ""))
         return " ".join((*notes, _CHILD_LEAVE_NOTE.format(term), *((_LEAVE_BOARD_NOTE,) if _ASKS_BOARD.search(question) else ())))
     # 아직 군에 있는데 복학하라거나 휴학이 끝났다는 연락을 받은 학생도 얼마나 더 쉴 수 있는지를 물은 것이다. 서버가 찾을 때 더한 낱말로 알아본다.
     # 병으로 얼마나 쉴 수 있는지 물은 질문에도 서버가 그 낱말을 더한다.
@@ -1209,7 +1341,8 @@ def _needed_leave_note(result: Mapping, message: str) -> str:
         return ""
     if not any(_NEEDED_TERM in snippet for snippet in snippets) or _DEFERRED.search(question):
         return ""
-    if _CAREER_SERVICE.search(text):
+    # 장교나 부사관도 의무로 복무하는 동안은 군입대휴학이다. 글이 없으면 직업 군인이라 안 된다고 답했다(세 번에 두 번).
+    if _CAREER_SERVICE.search(text) and re.search(r"의무\s?복무(?!\S{0,2}\s?(?:끝|마[치친]|다\s|이?후|뒤))", question) is None:
         return f"{_CAREER_NOTE} {_LEAVE_BOARD_NOTE}" if any(_CAREER_TERM in snippet for snippet in snippets) else ""
     proof, papers = (next(filter(None, map(rule.search, snippets)), None) for rule in (_ILLNESS_PROOF, _SERVICE_PROOF))
     named = {"proof": proof[1] if proof else "증빙자료", "papers": papers[1] if papers else "증빙자료"}
@@ -1256,6 +1389,21 @@ def _without_the_board(citations: Sequence[Mapping]) -> list[Mapping]:
     ]
 
 
+_FIVE_YEARS_OR_MORE = re.compile(r"(?<!\d)[5-9]\s?(?:학년|년)")
+# 들은 과목을 다시 듣는다는 말과, 그 일로 학교를 더 다닌다는 말.
+_TAKES_AGAIN = re.compile(r"재수강|다시\s?(?:듣|들[어으을])")
+_STAYS_LONGER = re.compile(rf"졸업|(?:학기|년)\s?더|한\s?학기|더\s?다[니녀닐]|{_FIVE_YEARS_OR_MORE.pattern}|막\s?학기|마지막|남[은았아]|초과|추가\s?학기|계절|방학|여름|겨울")
+# 다시 들을 과목만 듣는다는 말. 이 학생은 학점에 따라 내는 학기일 수 있다. 「재수강 3학점만 들으면 등록금 얼마예요?」
+_TAKES_ONLY_THAT = re.compile(r"(?:학점|과목|하나|개|필수|전필|교필|재수강|[거것])만|학점(?:을|으로)?\s?[듣들]")
+
+
+def _retakes_while_enrolled(question: str, later: int) -> bool:
+    """과목을 다시 듣는 등록금을 물었고, 학점에 따라 내는 학기(`later`째부터)의 학생일 수 있다는 말이 없는지."""
+
+    named = max(map(int, _SEMESTERS_NAMED.findall(question)), default=0)
+    return _TAKES_AGAIN.search(question) is not None and named < later and not any(words.search(question) for words in (_STAYS_LONGER, _TAKES_ONLY_THAT))
+
+
 def _fee_of_the_semester(result: Mapping, message: str, citations: Sequence[Mapping]) -> list[Mapping]:
     """전액을 내는 학기의 항과 학점에 따라 내는 학기의 항 가운데, 물은 학기에 맞지 않는 항을 뺀다. 맞는 항이 함께 없어도 뺀다.
 
@@ -1264,20 +1412,28 @@ def _fee_of_the_semester(result: Mapping, message: str, citations: Sequence[Mapp
     """
 
     question = result.get("translated") or with_spaces(message)
-    if _CANNOT_GRADUATE.search(question) and not puts_off_graduation(question):  # 「졸업 못 하면 등록금 얼마야?」에 등록금의 8분의 1이라는 말부터 했다.
+    if (_CANNOT_GRADUATE.search(question) or _COURSES_LEFT.search(question)) and not puts_off_graduation(question):
+        # 「졸업 못 하면 등록금 얼마야?」와 「졸업까지 한 과목 남았는데 휴학했다가 들으면 등록금 얼마예요?」에 등록금의 8분의 1이라고 답했다.
         citations = [citation for citation in citations if not _DEFERRED_FEE.search(citation["snippet"])] or citations
     since, until = (next(filter(None, (rule.search(citation["snippet"]) for citation in citations)), None) for rule in (_EXTRA_FEE_SINCE, _FULL_FEE_RULE))
+    in_season = _finished_a_term(question) and _IN_SEASON.search(question) and not (weighs_the_cost(question) or _NEXT_TERM.search(question) or _BEYOND_YEARS.search(question))
+    if in_season and any(_SEASON_FEE_RULE.search(citation["snippet"]) for citation in citations):
+        # 다닐 학기를 다 마치고 계절학기만 듣는 학생은 정규 학기에 등록하지 않는다. 「8학기 다 다녔는데 2학점 모자라요. 계절학기로 들으면 등록금 얼마예요?」에 전액이라고 답했다(세 번 모두).
+        return [citation for citation in citations if not (_EXTRA_FEE_SINCE.search(citation["snippet"]) or _FULL_FEE_RULE.search(citation["snippet"]))]
     lost = [since, until].count(None)
     if lost == 2 or lost and weighs_the_cost(question):  # 계절학기와 값을 견준 질문에는 몇 학기째부터 학점에 따라 내는지도 답이다(`_cost_note`).
         return list(citations)
     architect = _ARCHITECTURE.search(question) is not None
     later = int(since[3 if architect else 1]) if since else int(until[2 if architect else 1]) + 1
     terms = _fee_term(question, later)  # 다음 학기를 물었으면 지금 몇 학기째인지 말한 것은 견주지 않는다.
-    named = [int(count) for count in _SEMESTERS_NAMED.findall(question)] if terms == _semester_now(question) else []
+    named = [int(count) for count in _SEMESTERS_NAMED.findall(question)] if terms == _semester_now(question) and not _finished_a_term(question) else []
     if terms and max((terms[1], *named)) < later:
         others, own = (_EXTRA_FEE_SINCE, _DEFERRED_FEE), _FULL_FEE_RULE
     elif terms and min((terms[0], *named)) >= later or getattr(_extra_fee({**result, "citations": citations}, message), "rows", ()):
         others, own = (_FULL_FEE_RULE,), _EXTRA_FEE_SINCE
+    elif terms is None and until and _retakes_while_enrolled(question, later):
+        # 「F 맞은 전필 다시 들으면 등록금 따로 얼마 더 내야 돼?」에 9학기째부터의 값을 재수강하면 더 내는 돈이라고 답했다(세 번 모두).
+        others, own = (_EXTRA_FEE_SINCE,), _FULL_FEE_RULE
     else:
         return list(citations)
     return [citation for citation in citations if own.search(citation["snippet"]) or not any(rule.search(citation["snippet"]) for rule in others)] or list(citations)
@@ -1525,10 +1681,10 @@ _FOREIGN_STUDENT = re.compile(r"외국인|유학생|foreign|international studen
 
 
 def _stay_note(result: Mapping, message: str) -> str:
-    """학교를 언제까지 다닐 수 있는지 물었고 재학연한의 조가 함께 가면, 셈한 햇수를 적은 한 줄을 돌려준다. 외국어 질문은 한국어 검색어로 가린다."""
+    """학교를 언제까지 다닐 수 있는지 물었고 재학연한의 조가 함께 가면, 셈한 햇수를 적은 한 줄을 돌려준다. 외국어 질문은 옮긴 질문과 검색어로 가린다."""
 
-    question, citations = result.get("search_words") or message, result["citations"]
-    if not asks_the_longest_stay(question) or not any(_TWICE.search(citation["snippet"]) for citation in citations):
+    question, citations = result.get("translated") or result.get("search_words") or message, result["citations"]
+    if not any(map(asks_the_longest_stay, question.splitlines())) or not any(_TWICE.search(citation["snippet"]) for citation in citations):
         return ""
     note = _STAY_NOTE
     if years := [(name, int(count)) for citation in citations for name, count in _NORMAL_YEARS.findall(citation["snippet"])]:
@@ -1609,9 +1765,10 @@ def _leaves_it_open(result: Mapping, message: str) -> bool:
     질병휴학에 드는 진단서의 주수도 그렇다.
     """
 
-    if _season_credits_note(result, message) or _needed_leave_note(result, message) or _certified_weeks_note(result, message) or _compares_aid_credits(result, message) or _aid_note(result, message) or _extra_fee(result, message) or _pays_in_full(result, message) or _drop_aid_note(result, message):
+    if _season_credits_note(result, message) or _needed_leave_note(result, message) or _certified_weeks_note(result, message) or _compares_aid_credits(result, message) or _aid_note(result, message) or _fee_told(result, message) or _pays_in_full(result, message) or _drop_aid_note(result, message):
         return False
-    if share_missed(_asked_line(result, message)) and _least_attended(result, message):
+    asked = _asked_line(result, message)
+    if share_missed(asked) and not _EXCUSED.search(f"{message}\n{asked}") and _least_attended(result, message):
         return False
     said = result.get("translated") or with_spaces(message)
     if _marries(said, message) and any(_OWN_WEDDING.search(citation["snippet"]) for citation in result["citations"]) or _no_transfer_notes(result["citations"], said, message):
@@ -1654,20 +1811,28 @@ _TIMES_MISSED_NOTE = (
 # 얼마나 빠지면 F인지 물은 질문(`asks_how_much_missed`)에 붙인다. 조문은 출석한 비율로 적는데 모델은 「결석이 4분의 3을 넘으면 F」라고 뒤집어 답하기도 했다
 # (2027-01-01 실제 모델). 그래서 빠질 수 있는 비율을 서버가 셈해 적는다.
 _LEAST_ATTENDED = re.compile(r"(\d{1,2})분의\s?(\d{1,2})\s?미만 출석한 자의 성적은 F")
-_SHARE_MISSED_NOTE = "조문의 「{0}분의 {1}」은 빠진 비율이 아니라 출석한 비율이다. 빠진 시간이 수업 시간의 {0}분의 {2}까지면 F등급이 아니고, 그보다 많으면 F등급이다."
+# 많이 빠진 쪽을 먼저 적는다. 「4분의 1까지면 이 조항으로 F등급이 되지는 않고, 그보다 많으면」으로 적으니 「출석 비율이 25% 이하인 경우 F」라고 답했다(세 번 모두).
+_SHARE_MISSED_NOTE = "조문의 「{0}분의 {1}」은 빠진 비율이 아니라 출석한 비율이다. 정당한 절차 없이 빠진 시간이 수업 시간의 {0}분의 {2}보다 많으면 F등급이다. {0}분의 {2}까지는 이 조항으로 F등급이 되지 않는다."
+# 공결이나 출석 인정을 받을 수 있는 까닭을 댄 질문. 이 학생이 빠진 비율을 견주어 적으면 「정당한 절차 없이」라는 조건을 빼고 F등급이라고 답하게 된다.
+_EXCUSED = re.compile(
+    r"입원|수술|병원|진단서|아[파프픈팠]|다[쳐친치쳤]|병[이가을]\s|병결|질병|부상|확진|격리|취업|취직|입사|인턴|공결|(?:출석|결석)\s?인정|장례|돌아가|예비군|동원|입대|전역|출산|결혼|면접|대회|학회|행사|봉사|실습"
+    # 옮긴 글에는 까닭이 자주 빠진다. 「I was hospitalized and missed 30%」를 「결석률 30%로 F를 받나요?」로 옮겼다. 그래서 학생이 쓴 글에서도 찾는다.
+    r"|hospital(?!ity)|surgery|\b(?:sick|ill)\b|illness|injur|medical|doctor(?!al|ate)|funeral|\bjob\b|\bintern(?:ship)?\b|住院|手术|病|受伤|实习|就业|अस्पताल|बीमार|ऑपरेशन|चोट|डॉक्टर|नौकरी|इंटर्न",
+    re.IGNORECASE,
+)
 
 
-def _share_missed_note(said: str, allowed: Fraction) -> str:
+def _share_missed_note(said: str, allowed: Fraction, message: str) -> str:
     """빠진 비율을 말했으면(「3분의 1쯤 안 나갔어요」) 빠져도 되는 비율과 견주어 적은 글을 돌려준다.
 
     견주어 주지 않으면 「늦잠이 정당한 사유인지는 적혀 있지 않습니다」라고만 답하거나, 공결의 한도로 답했다(2027-01-01 실제 모델).
     """
 
     share = share_missed(said)
-    if share is None:
+    if share is None or _EXCUSED.search(f"{message}\n{said}"):
         return ""
     if share.missed == allowed:
-        compared = "을 넘으면 F등급이다" if share.more else "까지는 F등급이 아니다"
+        compared = "을 넘으면 F등급이다" if share.more else "까지는 이 조항으로 F등급이 되지 않는다"
     else:
         compared = f"은 {allowed.denominator}분의 {allowed.numerator}보다 {'많다' if share.missed > allowed else '적다'}"
     return f" 질문한 학생이 빠진 비율({share.name}){compared}. 이것을 먼저 답한다."
@@ -1713,6 +1878,8 @@ _NO_TRANSFER_NAMES = {
 # 그 예외 둘. 취업이나 창업으로 휴학한 학생은 IT융합학과로 옮길 수 있고, 자율전공학부로 입학한 학생은 전공을 고른 뒤에 한 번 옮길 수 있다.
 _INTO_IT_RULE = re.compile(r"취업 또는 창업으로 인하여 (\d)년간 휴학 후에도[^\n]{0,60}IT융합학과로 전과할 수 있다")
 _ONCE_AFTER_MAJOR_RULE = re.compile(r"자율전공학부로 입학한 학생은 전공 선택 후 1회에 한하여[^\n]{0,30}전과심사 없이")
+# 자율전공학부로 옮기려는 말. 전공을 고른 뒤에 옮길 수 있다는 예외는 그 학부 학생의 것이라, 「컴공에서 자율전공학부로 전과할 수 있어요?」에는 맞지 않는다.
+_INTO_THE_OPEN_MAJOR = re.compile(rf"(?:자율\s?전공\S{{0,2}}|{SHORT_NAME})(?:으로|로|에(?!서))(?!\s?(?:입학|들어[왔온와오]|다니|재학|있|소속))")
 _NO_TRANSFER_NOTE = "{names}는 다른 학과와 서로 전과할 수 없다고 적혀 있다({place}). 언제, 몇 학년에 전과하는지보다 이것을 먼저 답한다."
 _INTO_IT_NOTE = "취업이나 창업으로 {years}년 휴학한 뒤에도 원래 학과의 과목을 이수하기 어려운 학생은 총장의 허가를 받아 IT융합학과로 전과할 수 있다({place})."
 _ONCE_AFTER_MAJOR_NOTE = (
@@ -1811,11 +1978,30 @@ _UNWRITTEN_REASON = re.compile(rf"(?:{_UNWRITTEN})\S{{0,2}}\s*(?:때문|땜|공�
 _UNWRITTEN_ASKED = re.compile(
     rf"({_UNWRITTEN})[^.?!\n]{{0,30}}(?:몇|급|점|필요|있어야|있으면|있을|없[으이어]|안\s?[되돼]|못|어떻|어떠|어떡|괜찮|얼마|연장|취소|유지|기준|면제|내야|제출|남[아는]|끊|만료|[되돼]|가능)", re.IGNORECASE,
 )
+# 비자는 처지로만 말하고 규정의 일을 물은 질문. 「외국인인데 비자 만료 전에 휴학 신청 언제까지 해야 돼요?」에 규정에서 찾지 못했다고 답하라고 적어 보냈다.
+# 한국에 얼마나 있을 수 있는지 물었으면(「비자가 D-2인데 휴학하면 얼마나 더 있을 수 있어요?」) 비자를 물은 것이다.
+_ASKS_TO_STAY = re.compile(r"있을\s?수|머[물무]|출국|추방|불법")
+_AFTER_VISA = re.compile(r"^[\s\S]*(?:비자|체류)([\s\S]*)")  # 마지막으로 말한 비자의 뒤
+_RULE_MATTERS = "휴학|복학|자퇴|등록|수강|신청|졸업|장학|시험|출석|결석|전과|학점|재입학|증명"
+_THEN_A_RULE = re.compile(
+    rf"[^?!\n]{{0,24}}?(?:데|[어아해와워여]서|져|니까|\s전에|지만|[다요]\.)[\s,][\s\S]*(?:{_RULE_MATTERS})"
+    # 「D-2 비자를 가진 학생은 휴학을 몇 학기까지 할 수 있나요?」. 「휴학하면 어떻게 되나요」는 비자가 어떻게 되는지 물은 것일 수 있다.
+    rf"|\S?\s?(?:가[진지]|소지|보유|있는|로\s?(?:온|다니))[\s\S]*(?:{_RULE_MATTERS})(?!\S{{0,2}}\s?하면)"
+)
+
+
+def _visa_aside(said: str) -> bool:
+    """비자를 처지로만 말하고 규정의 일을 물었는지."""
+
+    after = _AFTER_VISA.search(said)
+    return after is not None and _ASKS_TO_STAY.search(said) is None and _THEN_A_RULE.match(after[1]) is not None
+
+
 # 학자금 대출도 규정에 한 번도 나오지 않는다. 「새내기인데 등록금 대출 받을 수 있어?」에 등록금을 나누어 내는 법으로 답했다(2027-01-01 실제 모델, 네 번 모두).
 # 대출은 사정으로만 말하고 다른 일을 물은 질문에는 붙이지 않는다(「학자금 대출 안 되면 등록금 분할납부 돼요?」, 「대출 받을 건데요. 등록은 언제까지예요?」).
 _LOAN = "대출"
 _ASKS_LOAN = re.compile(
-    r"^(?!.*대출[^.?!]{0,10}(?:데[\s,요.]|려고|[았었했]|받고|하고|[아어해]서|때문|땜|갚|상환|늦))(?!.*(?:분할|나눠|나누어|감면|증명|휴학|복학|자퇴|제적|환불|반환|돌려))"
+    r"^(?!.*대출[^.?!]{0,10}(?:데[\s,요]|려고|[았었했]|받고|하고|[아어해]서|때문|땜|갚|상환|늦))(?!.*(?:분할|나눠|나누어|감면|증명|휴학|복학|자퇴|제적|환불|반환|돌려|장학|국장|등록\s?기[간한](?!\s?연장)))"
     r".*(?:학자금|등록금|학비|수업료|학생)\S{0,2}\s?대출[^.?!]{0,16}(?:받을|받으|받아|돼|되[나는면]|될|가능|신청|어떻|어디|언제|있[어나]|없|얼마|한도|이자|못|조건|자격|나[오와]|하[는려]|알려)"
     r"[^.?!~]*[.?!~\sㅠㅜㅋㅎ]*$"
 )
@@ -1834,13 +2020,25 @@ _STAY_TITLE = "재학연한"
 _THESIS_TITLE = "(졸업논문)"
 _THESIS_CHAPTER = re.compile("졸업논문|졸업전공시험")
 # 그 조를 쓰지 말라고 풀이로 적어도 세 번 모두 2년이라고 답해서, 대학원의 논문을 물으면 그 조를 AI에 보내지 않는다. 화면의 근거 카드는 그대로다.
-_GRADUATE_THESIS = re.compile(r"^(?![\s\S]*학\W?석사)[\s\S]*(?:(?:대학원|석사|박사|석박)[\s\S]*논문|논문[\s\S]*(?:대학원|석사|박사|석박))")
+_GRADUATE_THESIS = re.compile(r"^(?![\s\S]*학\W?석사)(?=[\s\S]*논문)(?=[\s\S]*(?:대학원|석사|박사|석박))")
+# 대학원은 앞으로의 계획이거나 다른 사람의 일이고 묻는 것은 학부의 졸업논문인 말. 「대학원 진학할 건데 학부 졸업논문 꼭 써야 해요?」에 그 논문을 적은 조를 모두 빼고 보냈다.
+_BACHELORS_THESIS = re.compile(
+    r"학부(?!\s?때)|^(?![\s\S]*(?:학위|석사|박사|대학원)\s?논문)[\s\S]*(?:대학원|석사|박사|석박)(?:(?!졸업|수료)\S){0,5}\s?(?:(?![가-힣]{0,3}(?:졸업|수료|논문))[가-힣]{1,4}\s){0,2}"
+    r"(?:진학|합격|붙[었은으]|입학|지원|준비|예정|갈|갔|가려|가고|가기|가는|가면|가서|오라|오면)"
+    r"|^(?![\s\S]*(?:대학원생|석사생|박사생|(?:대학원|석사|박사)\S{0,3}\s?(?:\d\s?(?:년|학기)\S{0,4}\s?)?(?:졸업|학위|과정|논문|수료|재학|다니)))[\s\S]*졸업\s?논문"
+)
 # 휴학하기 전에 낸 등록금. 조문은 내지 않은 학생의 일만 적었는데, 이미 낸 학생에게도 다시 내야 한다고 답했다(2027-01-01 실제 모델).
 _UNPAID_RULE = "휴학 전 등록금 미납자"
 _PAID_BEFORE_LEAVE = re.compile(
     r"^(?![\s\S]*(?:돌려|환불|반환|장학|계절|수강\s?신청|안\s?(?:냈|내고\s?휴학)))(?=[\s\S]*(?:휴학|쉬[고다었게]|군대|입대))(?=[\s\S]*(?:복학|돌아[오온올와]))"
     r"(?=[\s\S]*(?:등록금|학비|수업료)[^.?!\n]{0,12}(?:냈|낸|내고|납부[하한했])|[\s\S]*(?<!\w)돈\S?\s?(?:이미\s?|다\s?)?(?:냈|낸|내고|내놓)[\s\S]*(?:등록금|학비))[\s\S]*(?:또|다시|이월|그대로|넘어[가간갈]|안\s?내도|사라|날[리라아]|없어[지져]|유효|올[랐라]|오른|더\s?(?:내|뱉))"
 )
+
+
+def _asks_graduate_thesis(said: str) -> bool:
+    """대학원의 학위논문을 물었는지."""
+
+    return _GRADUATE_THESIS.search(said) is not None and _BACHELORS_THESIS.search(said) is None
 
 
 def _about_the_bachelors_thesis(citation: Mapping) -> bool:
@@ -1868,9 +2066,10 @@ def _paid_as_written(message: str) -> bool:
     return all(said.search(message) for said in _PAID_WRITTEN) and _MONEY_BACK_WRITTEN.search(message) is None
 
 
-# 신입생의 오리엔테이션에 빠지는 일을 물은 말. 전공을 배정하며 여는 설명회, 동아리의 모임, 수업의 첫 시간(「수업 오티」)은 아니다.
+# 신입생의 오리엔테이션에 빠지는 일을 물은 말. 전공을 배정하며 여는 설명회, 동아리의 모임, 수업의 첫 시간(「수업 오티」), 기숙사나 현장실습의 오리엔테이션은 아니다.
+# 등록금까지 내지 않는 학생에게는 입학 허가의 취소가 답이므로 아래의 풀이를 붙이지 않는다.
 _SKIPS_ORIENTATION = re.compile(
-    r"^(?![\s\S]*(?:전공|배정|수업|강의|교양|과목|첫\s?주|동아리|[결출]석))"
+    r"^(?![\s\S]*(?:전공|배정|수업|강의|교양|과목|첫\s?주|동아리|[결출]석|기숙|생활관|실습|인턴|계절|인증|교환|대학원|석사|박사|재입학|복학|근로|튜터|멘토|봉사|캠프|특강|학생회|등록금|학비|안\s?[내낸냈]|미납|학적부))"
     r"(?=[\s\S]*(?:오리엔테이션|신(?:입)?생\s?설명회|(?<![가-힣])오티(?![티스])|(?<![A-Za-z])OT(?![A-Za-z])))"
     r"[\s\S]*(?:[안못]\s?[가간갈]|빠[지진질져졌]|불참|불이익|꼭|필참|필수|의무|무조건|반드시|참[석가]\S{0,4}\s?(?:안|못|해야|하지))",
     re.IGNORECASE,
@@ -1889,16 +2088,19 @@ def _not_written_notes(citations: Sequence[Mapping], said: str, titles: str, mes
 
     notes, snippets = [], "\n".join(citation["snippet"] for citation in citations)
     asked = _UNWRITTEN_ASKED.search(said)
-    if asked and not _UNWRITTEN_REASON.search(said) and asked[1].replace(" ", "").lower() not in snippets.replace(" ", "").lower():
+    if asked and not _UNWRITTEN_REASON.search(said) and not _visa_aside(said) and asked[1].replace(" ", "").lower() not in snippets.replace(" ", "").lower():
         notes.append(f"「{asked[1]}」에 관한 것은 조문에 적혀 있지 않다. 졸업요건에 그 말이 없다고 해서 필요 없다고 답하지 않고, 조문의 다른 숫자를 그 답처럼 쓰지 않는다. 규정에서 찾지 못했다고 답한다.")
     if _FEE_TITLE in titles and _ASKS_PRICE.search(said) and "증명" in said and not re.search(r"\d\s?원", snippets):
         notes.append("증명서의 수수료는 조문에 이름이 적힌 다른 규칙을 따른다. 그 규칙의 이름으로 답하고, 얼마인지는 조문에 적혀 있지 않다고 덧붙인다.")
     if _STAY_TITLE in titles and _COMES_BACK.search(said) and _WITHIN.search(said):
         notes.append(f"「{_STAY_TITLE}」은 학교에 다닐 수 있는 햇수이지 재입학하는 기한이 아니다. 재입학의 조문에 적힌 횟수와 조건으로 답하고, 몇 년 안에 해야 하는지는 적혀 있지 않다고 덧붙인다.")
-    if _GRADUATE_THESIS.search(said) and re.search(r"언제|기한|안에|이내|몇\s?(?:년|학기)", said):
+    if _asks_graduate_thesis(said) and re.search(r"언제|기한|안에|이내|몇\s?(?:년|학기)", said):
         notes.append("석사와 박사의 학위논문을 언제까지 내야 하는지는 조문에 적혀 있지 않다.")
     if _UNPAID_RULE in snippets and (_PAID_BEFORE_LEAVE.search(said) or _paid_as_written(message)):
-        notes.append("조문은 휴학하기 전에 등록금을 내지 않은 학생의 일만 적었다. 이미 낸 등록금을 복학할 때 쓸 수 있는지는 적혀 있지 않다. 다시 내야 한다거나 안 내도 된다고 단정하지 않는다.")
+        # 「이번 학기 등록금을 납부한 뒤에 휴학하면 돌아올 때 또 내야 하나요?」에 다섯 번 모두 확인할 수 없다고 답해서, 조 번호와 함께 답하라고 적었다.
+        # 외국어 질문에 그렇게 적으면 오히려 확인할 수 없다고 답했다(2027-01-01 실제 모델).
+        told = "단정하지 않는다." if is_foreign_question(message) else "단정하지 않고, 적혀 있지 않다는 것을 그 조 번호와 함께 답한다."
+        notes.append(f"조문은 휴학하기 전에 등록금을 내지 않은 학생의 일만 적었다. 이미 낸 등록금을 복학할 때 쓸 수 있는지는 적혀 있지 않다. 다시 내야 한다거나 안 내도 된다고 {told}")
     return notes
 
 
@@ -1971,7 +2173,7 @@ def _moving_up(said: str) -> tuple[int, str, str] | None:
     total = _GRADUATION_TOTAL.search(said)
     rest = _GRADUATION_TOTAL.sub(" ", said)
     moves = _MOVES_UP.search(said)
-    if moves is None or "학점" not in said or "졸업" in rest or _PER_SEMESTER.search(said):
+    if moves is None or "학점" not in said or "졸업" in rest or _PER_SEMESTER.search(said) or re.search(r"(?:전공|교양|기초|전필|전선|교필)[^.?!\n]{0,3}학점", said):  # 학년을 마치는 학점은 모든 과목을 합친 것이다.
         return None
     earned = set(_ASKED_CREDITS.findall(rest))
     return int(moves[1] or moves[2]), (total["after"] or total["before"]) if total else "", earned.pop() if len(earned) == 1 else ""
@@ -2021,9 +2223,10 @@ def _no_transfer_notes(citations: Sequence[Mapping], said: str, message: str = "
         return []
     notes, place = [], _place(citations, _NO_TRANSFER_RULE)
     once = _place(citations, _ONCE_AFTER_MAJOR_RULE)
-    if _FULL_NAME in named and once:
+    into_it_all = _FULL_NAME in named and _INTO_THE_OPEN_MAJOR.search(said) is not None
+    if _FULL_NAME in named and once and not into_it_all:
         notes.append(_ONCE_AFTER_MAJOR_NOTE.format(place=place, once=once))
-    others = [name for name in named if name != _FULL_NAME]
+    others = [name for name in named if name != _FULL_NAME or into_it_all]
     if others:
         note = _NO_TRANSFER_NOTE.format(names="·".join(others), place=place)
         into_it = next(filter(None, (_INTO_IT_RULE.search(citation["snippet"]) for citation in citations)), None) if "IT융합학과" in others else None
@@ -2094,12 +2297,13 @@ _ASKS_HOW_MUCH = re.compile(r"얼마|전액|전부|다\s?(?:내|낸|냄|납부|�
 # 등록금을 덜 내는 다른 까닭. 이 까닭을 댄 학생에게는 학점 이야기를 먼저 하지 않는다.
 _ANOTHER_CUT = re.compile(r"유공|보훈|장애|형제|자매|남매|수급|차상위|탈북|새터|북한|형편|가난|면제|성적")
 _NTH_SEMESTER = re.compile(r"(?<!\d)(9|1\d)\s?학기")
+_ONE_MORE_TERM = re.compile(r"(?:학기|년)\s?더")
 # 모델이 「졸업까지 학점 5단위 남았을 때」처럼 옮기기도 해서, 외국어 질문은 학생이 쓴 글에서도 읽는다.
 _NTH_SEMESTER_WRITTEN = re.compile(r"(?<!\d)(9|1\d)(?:st|nd|rd|th)\s(?:semester|term)|第\s?(9|1\d)\s?个?学期|(?<!\d)(9|1\d)\s?(?:वाँ|वां|वें|वे)\s?सेमेस्टर", re.IGNORECASE)
 # 학점마다 얼마인지 적은 줄 하나. 괄호는 개정 날짜를 뺀 글이다. 쪽지가 붙으면(`ai_notes`) 날짜가 지워져서, 날짜까지 견주니 네 줄이 모두 빠졌다.
 _FEE_ROW = re.compile(r"^[^\S\n]*\d\.[^\S\n]*(\d{1,2}학점(?:부터 \d{1,2}학점까지|[^\S\n]*이상)는?은? 당해 학기 등록금의 [^\n<]*)[^\n]*\n?", re.MULTILINE)
 # 다른 돈이나 다른 학생의 일. 졸업을 미룬 학생과 대학원생의 등록금은 따로 정해져 있다.
-_ANOTHER_FEE = re.compile(r"유예|미[루뤄룬]|계절|여름|겨울|방학|장학|국장|대학원|석사|박사|복수|복전|휴학|환불|반환|돌려|분납|나[눠누]|고지서|언제")
+_ANOTHER_FEE = re.compile(r"유예|미[루뤄룬]|계절|여름|겨울|방학|장학|국장|대학원|석사|박사|복수|복전|휴학|환불|반환|돌려|분납|분할|나[눠누]|고지서|언제")
 
 
 @dataclass(frozen=True)
@@ -2108,6 +2312,29 @@ class _Fee:
 
     note: str
     rows: tuple[str, ...]  # 다른 줄까지 보내면 「9학점부터 9학점까지는 2분의 1」로 시작하는 답이 나왔다(2027-01-01 실제 모델).
+
+
+def _fee_rows(result: Mapping) -> tuple[str, ...]:
+    """함께 가는 조문에서 학점마다 얼마인지 적은 줄."""
+
+    return tuple(row[1].strip() for citation in result["citations"] for row in _FEE_ROW.finditer(citation["snippet"]))
+
+
+def _fee_row_of(rows: Sequence[str], count: int) -> str:
+    """그 학점이 드는 줄. 없으면 빈 글이다."""
+
+    for row in rows:
+        step, full = _FEE_STEP.search(row), _FEE_IN_FULL.search(row)
+        if step and int(step[1]) <= count <= int(step[2]) or full and count >= int(full[1]):
+            return row
+    return ""
+
+
+def _fee_share(row: str) -> str:
+    """그 줄에 적힌 몫(「3분의 1」이나 「전액」)."""
+
+    step = _FEE_STEP.search(row)
+    return step[3] if step else "전액"
 
 
 def _extra_fee(result: Mapping, message: str) -> _Fee | None:
@@ -2122,6 +2349,8 @@ def _extra_fee(result: Mapping, message: str) -> _Fee | None:
         terms = {now[0]}
     else:
         terms = {int(count) for count in _NTH_SEMESTER.findall(said) or map("".join, _NTH_SEMESTER_WRITTEN.findall(message))}
+        if _YEAR_ALONE.search(said) and re.search("친구|선배|동기|룸메", said):  # 「친구는 9학기째인데 저는 2학년이에요」. 그 학기는 다른 학생의 것이다.
+            return None
     if len(terms) != 1 or not _ASKS_TUITION.search(said) or _ANOTHER_FEE.search(said):
         return None
     term, place = terms.pop(), _place(result["citations"], _EXTRA_FEE_SINCE)
@@ -2130,23 +2359,59 @@ def _extra_fee(result: Mapping, message: str) -> _Fee | None:
         # 학점마다 적은 줄이 함께 가면 그 줄을 따라 3분의 1이라고 답했다. 이 학생에게 맞는 줄은 없다.
         note = f"{since[2]}은 {since[3]}학기째부터 학점에 따라 낸다. 그 전에는 몇 학점을 들어도 등록금의 전액을 낸다({place}). 이것을 먼저 답한다."
         return _Fee(note, ())
-    asked = {int(count) for count in _ASKED_CREDITS.findall(said) or _FOREIGN_CREDITS.findall(message)}
-    if term < int(since[1]) or len(asked) > 1:
+    if term < int(since[1]) or len(set(_credits_named(result, message))) > 1:
         return None
-    if not asked:
+    count = _credits_taken(result, message)
+    if count is None:
         # 이 글이 없으면 「9학기 등록금 전액 내나요?」에 네 번 모두 전액이라고 답했다. 「10학기째」를 10학점으로 읽기도 해서 얼마부터 얼마까지인지 적는다(2027-01-01 실제 모델).
         # 모델이 첫 문장으로 그대로 옮겨 적곤 해서 답의 말투로 적는다.
         least, full = _FEE_STEP.search(text), _FEE_IN_FULL.search(text)
         if not least or not full or not _ASKS_HOW_MUCH.search(said) or _ANOTHER_CUT.search(said):
             return None
-        return _Fee(f"{term}학기째 등록금은 신청한 학점에 따라 {least[3]}부터 전액까지 다릅니다({place}). 이것을 먼저 답한다.", tuple(row[1].strip() for row in _FEE_ROW.finditer(text)))
-    count = asked.pop()
-    for row in _FEE_ROW.finditer(text):
-        step, full = _FEE_STEP.search(row[0]), _FEE_IN_FULL.search(row[0])
-        if step and int(step[1]) <= count <= int(step[2]) or full and count >= int(full[1]):
-            note = f"{term}학기째는 신청한 학점에 따라 낸다. {count}학점을 신청하면 등록금의 {step[3] if step else '전액'}이다({place}). 이것을 먼저 답한다."
-            return _Fee(note, (row[1].strip(),))
-    return None
+        return _Fee(f"{term}학기째 등록금은 신청한 학점에 따라 {least[3]}부터 전액까지 다릅니다({place}). 이것을 먼저 답한다.", _fee_rows(result))
+    if not (row := _fee_row_of(_fee_rows(result), count)):
+        return None
+    return _Fee(f"{term}학기째는 신청한 학점에 따라 낸다. {count}학점을 신청하면 등록금의 {_fee_share(row)}이다({place}). 이것을 먼저 답한다.", (row,))
+
+
+# 몇 학기째인지 모르는 채 막학기나 들을 학점을 말하며 등록금을 물은 질문. 전액을 내는 학기의 항과 학점에 따라 내는 학기의 항이 함께 가도 모델은 한쪽만 답했다.
+# 「졸업까지 6학점 남았는데 등록금 다 내요?」에 3분의 1만 내면 된다고 하고, 「막학기인데 6학점만 들으면 등록금 반만 내나요?」에는 전액이라고만 했다(2027-01-01 실제 모델).
+_NEAR_THE_END = re.compile(r"(?:막|끝)\s?학기|졸업\s?(?:학기|까지|예정)")
+_FEWER_CREDITS = re.compile(r"학점(?!\S{0,2}\s?(?:낮|높|안\s?좋|나쁘))|과목")
+# 감면받을 자격을 물은 말. 학점에 따라 내는 일과 다른 일이라, 막학기라고 말하지 않았으면 두 경우를 적지 않는다.
+_ASKS_A_WAIVER = re.compile(r"감면|할인|혜택|후보|대상")
+
+
+def _fee_either_way(result: Mapping, message: str) -> _Fee | None:
+    """몇 학기째인지 말하지 않고 등록금을 물었고 두 항이 함께 가면, 두 경우를 모두 적은 글을 돌려준다."""
+
+    said, citations = _asked_line(result, message), _fee_of_the_semester(result, message, result["citations"])  # 답을 다듬을 때는 맞지 않는 항을 빼기 전의 조문을 받는다.
+    since, until = (next(filter(None, (rule.search(citation["snippet"]) for citation in citations)), None) for rule in (_EXTRA_FEE_SINCE, _FULL_FEE_RULE))
+    if since is None or until is None or not (_ASKS_TUITION.search(said) and _ASKS_HOW_MUCH.search(said)) or _ANOTHER_CUT.search(said) or _ANOTHER_FEE.search(said) or _OTHER_YEARS.search(said):
+        return None
+    few = _FEWER_CREDITS.search(said) or _TAKES_AGAIN.search(said) and (_TAKES_ONLY_THAT.search(said) or _FIVE_YEARS_OR_MORE.search(said))
+    if not (_NEAR_THE_END.search(said) or few and not _ASKS_A_WAIVER.search(said)):
+        return None
+    if _SEMESTERS_NAMED.search(said) or _BEYOND_YEARS.search(said) or _ONE_MORE_TERM.search(said):
+        return None
+    if _ARCHITECTURE.search(said):
+        whole, by_credits = f"{until[2]}학기째까지", f"{since[3]}학기째부터"
+    else:
+        whole, by_credits = f"{until[1]}학기째까지({since[2]}은 {until[2]}학기째까지)", f"{since[1]}학기째({since[2]}은 {since[3]}학기째)부터"
+    rows, count, share = _fee_rows(result), _credits_taken(result, message), ""
+    if count is not None and (row := _fee_row_of(rows, count)):
+        rows, share = (row,), f" {count}학점을 신청하면 등록금의 {_fee_share(row)}이다."
+    return _Fee(
+        f"등록금은 {whole} 몇 학점을 들어도 전액을 낸다({_place(result['citations'], _FULL_FEE_RULE)}). "
+        f"{by_credits}는 신청한 학점에 따라 낸다({_place(result['citations'], _EXTRA_FEE_SINCE)}).{share} 몇 학기째인지 모르므로 두 경우를 한 문장씩 모두 답한다.",
+        rows,
+    )
+
+
+def _fee_told(result: Mapping, message: str) -> _Fee | None:
+    """등록금을 물은 질문에 함께 적을 글과 남길 줄."""
+
+    return _extra_fee(result, message) or _fee_either_way(result, message)
 
 
 def _pays_in_full(result: Mapping, message: str) -> bool:
@@ -2198,7 +2463,7 @@ def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
     if _EXTRA_SEMESTER.search(question) and not season_note and not _stay_note(result, message):
         asks_aid = "장학" in question and any(_EXTRA_TERM in citation["snippet"] for citation in citations)
         notes.append(_EXTRA_AID_NOTE if asks_aid else _EXTRA_NOTE)
-    notes += filter(None, (_cost_note(result, message), getattr(_extra_fee(result, message), "note", ""), _aid_note(result, message) or _no_semester_note(result, message) or _drop_aid_note(result, message)))
+    notes += filter(None, (_cost_note(result, message), getattr(_fee_told(result, message), "note", ""), _aid_note(result, message) or _no_semester_note(result, message) or _drop_aid_note(result, message)))
     if _SHORT_NAME.search(message) and any(_FULL_NAME in citation["snippet"] for citation in citations):
         asks_placing = _PLACING in everyday_words(message) or _MAJOR_PLACING.search(message) is not None  # 질문에 있는 말은 `everyday_words`가 되풀이하지 않는다.
         own = any(f"{_FULL_NAME}의 전공{_PLACING}" in citation["snippet"] for citation in citations)
@@ -2216,7 +2481,7 @@ def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
         notes.append(_TIMES_MISSED_NOTE)
     elif least := _least_attended(result, message):
         whole, present = int(least[1]), int(least[2])
-        notes.append(_SHARE_MISSED_NOTE.format(whole, present, whole - present) + _share_missed_note(_asked_line(result, message), Fraction(whole - present, whole)))
+        notes.append(_SHARE_MISSED_NOTE.format(whole, present, whole - present) + _share_missed_note(_asked_line(result, message), Fraction(whole - present, whole), message))
         if meetings := _ALL_MEETINGS.search(said):
             count, unit = int(meetings[1] or meetings[3]), meetings[2] or meetings[4]
             notes[-1] += f" 수업이 모두 {count}{unit}이면 {count * (whole - present) // whole}{unit}까지 빠질 수 있다."
@@ -2278,7 +2543,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     대학원생이 물었거나 일반휴학이 아닌 휴학을 말했으면, 휴학연장의 조가 번호로만 적은 휴학의 이름을 적는다(`_name_general_leave`).
     장학금을 물었으면, 장학생에서 빼는 학생을 적은 조의 학점과 수업연한을 풀어 쓴다(`_explain_aid_limits`).
     어느 학년이 되려면 몇 학점이 있어야 하는지 물었으면 학년 수료의 표를 한 줄에 졸업학점 하나씩 풀어 쓴다(`_explain_year_table`).
-    9학기째부터의 등록금을 학점까지 대고 물었으면 그 학점의 줄만 남긴다(`_extra_fee`).
+    9학기째부터의 등록금을 학점까지 대고 물었으면 그 학점의 줄만 남긴다(`_extra_fee`). 몇 학기째인지 모르면 전액을 내는 학기와 학점에 따라 내는 학기를 모두 적는다(`_fee_either_way`).
     한국어가 아닌 답에는 조문의 분수를 %로 고쳐 보낸다(`_percent_fractions`). 그대로 보내면 모델이 「4분의 3」을
     「4/3」으로 뒤집어 옮기거나, 「수업일수 1/2」을 「반나절」로 옮겼다(2026-12-28 실제 모델). 화면의 조문은 원문 그대로다.
     학교를 언제까지 다닐 수 있는지 물었으면 조문의 햇수로 셈한 재학연한을 한 줄 적는다(`_stay_note`).
@@ -2296,7 +2561,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     if (needed := _needed_leave_note(result, message)) and not any(note in needed for note in (_LEAVE_BOARD_NOTE, _ILL_AND_USED_UP_NOTE)):
         citations = _without_the_board(citations)
     citations = _fee_of_the_semester(result, message, citations)
-    if _GRADUATE_THESIS.search(result.get("translated") or with_spaces(message)):
+    if _asks_graduate_thesis(result.get("translated") or with_spaces(message)):
         citations = [citation for citation in citations if not _about_the_bachelors_thesis(citation)] or citations
     if _ABOUT_ABSENCE.search(_asked_line(result, message)) and any("공결" in f"{citation['article_path']}{citation['snippet']}" for citation in citations):
         citations = [citation for citation in citations if not _ILLNESS_PROOF.search(citation["snippet"])]
@@ -2313,7 +2578,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     said = result.get("translated") or with_spaces(message)
     if moves := _moving_up(said):
         snippets = [_explain_year_table(snippet, moves[1]) for snippet in snippets]
-    if fee := _extra_fee(result, message):
+    if fee := _fee_told(result, message):
         snippets = [_FEE_ROW.sub(lambda row: row[0] if row[1].strip() in fee.rows else "", snippet) for snippet in snippets]
     articles = "\n\n".join(_article_text({**citation, "snippet": snippet}) for citation, snippet in zip(result["citations"], snippets))
     if lang in LANGUAGE_NAMES:
@@ -2358,6 +2623,8 @@ def translation_messages(message: str) -> list[dict]:
 # 「parental leave」, 「育儿假」를 모델은 「부모휴학」이나 회사의 「육아휴직」으로 옮긴다. 그러면 육아휴학을 물은 줄 모르고 일반휴학의 예외로 답했다
 # (2026-12-29 실제 모델). 지시에 짝을 더 적으면 다른 질문의 옮긴 말까지 달라지므로, 받은 글에서 고친다.
 _PARENTAL_LEAVE = re.compile(r"(?:부모|육아)\s*휴[학직]")
+# 「大四上学期」를 「대4 1학기」로, 「大二」를 「대二年级」로 옮기기도 한다. 그대로 두면 몇 학년인지 읽지 못해, 4학년에게 9학기째부터의 등록금을 답했다(2027-01-01 실제 모델).
+_YEAR_HALF_TRANSLATED = re.compile(r"(?<![가-힣\d])[대大]\s?(?:([1-5])|([一二三四五]))(?:\s?(?:학년|年级|年級))?(로)?(?![\d.]|\s?학[기점])")
 
 # 「여름학기에 남은 학점을 채우면 졸업되나요?」를 검색어로 줄이며, 모델이 묻지 않은 「졸업 유예」를 적곤 한다(질문 1,080개 가운데 10개, 2027-01-01 실제 모델).
 # 그러면 졸업을 미루는 조를 찾고, 계절학기로 졸업하는 일의 풀이도 빠진다. 옮긴 질문이 졸업하려는 말이고 미룬다는 말이 없을 때만 뺀다.
@@ -2381,6 +2648,7 @@ def read_translation(text: str) -> tuple[str, str] | None:
     """
 
     text = _PARENTAL_LEAVE.sub("육아휴학", text)
+    text = _YEAR_HALF_TRANSLATED.sub(lambda year: f"{year[1] or '一二三四五'.index(year[2]) + 1}학년{'으로' if year[3] else ''}", text)
     parts = [part.strip() for part in text.splitlines()]
     if len(marked := [part for part in parts if part.startswith("→")]) == 2:
         parts = marked
@@ -3173,7 +3441,7 @@ class AiChat:
                         await self._short_answer(message, started, 4 * MAX_SEARCH_LINE_CHARS, translating=True)
                     )
                     if translated is not None:
-                        question, words = keep_unfinished(message, *translated)
+                        question, words = keep_fee(message, *keep_unfinished(message, *translated))
                         if words:
                             words = keep_topic(message, keep_retake(message, question, words))
                         # 옮긴 질문과 검색어 두 줄로 찾는다. 빈 글이면 인사·잡담이다. 검색하지 않고 안내 모드로 보낸다.
@@ -3244,11 +3512,14 @@ class AiChat:
             # 지침 문장을 옮겨 적은 문장은 먼저 지운다. 보류 문구만 지우면 그 뒤에 따라 적은 지침이 답으로 남는다.
             source = echo_source(build_messages(result, message, lang=lang, markdown=markdown))
             # 조문에서 셈한 햇수와, 한 학기를 더 다녀야 하는 학생이 누구인지, 낼 등록금이 얼마인지, 진단서가 짧은지 적은 풀이는 그대로 옮겨 적어도 정상 답이다.
-            for note in (_stay_note(result, message), _season_note(result, message), getattr(_extra_fee(result, message), "note", ""), _certified_weeks_note(result, message)):
+            for note in (_stay_note(result, message), _season_note(result, message), getattr(_fee_told(result, message), "note", ""), _certified_weeks_note(result, message)):
                 source = source.replace(_squeezed(note), "")
-            # 전과의 학년이 규정에 없다는 문장도 그렇다. 지웠더니 「공고에서 확인해야 한다」만 남았다(2027-01-01 실제 모델). 외국어 답에 섞인 한국어 문장은 지운다.
+            # 전과의 학년이 규정에 없다는 문장도 그렇다. 지웠더니 「공고에서 확인해야 한다」만 남았다(2027-01-01 실제 모델). 장학금과 일반휴학의 풀이에서는 사실을 적은 문장만 남긴다.
+            # 지웠더니 「휴학 2년 연속으로 할 수 있어?」에 「가능합니다」만 남았다. 외국어 답에 섞인 한국어 문장은 지운다.
             if not foreign:
-                source = source.replace(_squeezed(_NO_TRANSFER_YEAR), "")
+                told = [fact for note in (_aid_note(result, message), _MORE_LEAVE_NOTE) for fact in note.split(". ") if "답한다" not in fact]
+                for fact in (_NO_TRANSFER_YEAR, *told):
+                    source = source.replace(_squeezed(fact), "")
             if guided:
                 final = without_echo(answer, source)
                 if refused:

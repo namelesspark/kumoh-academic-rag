@@ -145,6 +145,10 @@ class ExtraSemesterNoteTests(unittest.TestCase):
         for message, who in (("졸업유예 중인데 가상 별빛 장학금 돼?", self.meaning), ("졸업 미루면 가상 별빛 장학금 못 받아?", self.meaning), ("건축학인데 졸유하면 가상 장학금 끝이야?", self.architect)):
             with self.subTest(message=message):
                 self.assertIn(explained.replace(self.meaning, f"{who}과 졸업을 유예한 학생"), user_text(result, message))
+        # 미루기 전이나 미루지 않는 학생에게 이 말을 적으면, 지금 학기의 장학금까지 받을 수 없다고 답했다.
+        for message in ("6학기째인데 졸업유예하려고 해요. 이번 학기 가상 장학금은 받을 수 있나요?", "졸업유예 신청하면 이미 받은 가상 장학금은?", "졸업유예 말고 그냥 한 학기 더 다녀도 가상 장학금 돼?"):
+            with self.subTest(message=message):
+                self.assertNotIn("졸업을 유예한 학생", user_text(result, message))
         translated = {**result, "search_words": "장학금 자격", "translated": "9학기째인데 장학금을 받을 수 있나요?\n장학금 자격"}
         self.assertIn(explained, user_text(translated, "fictional: my 9th semester?", lang="en"))
         self.assertEqual(result["citations"][0]["snippet"], listed)
@@ -205,6 +209,13 @@ class LeastCreditsTests(unittest.TestCase):
         sent = user_text(self.result(self.article.replace("(가상별빛은 8학기)", "")), "가상 장학금 받으려면 몇 학점 들어야 해?")
         self.assertIn(self.rest + self.split.format("5학기째(3학년 1학기)까지", "6학기째(3학년 2학기)") + "\n</조문>", sent)
 
+    def test_both_rows_go_before_graduation_is_put_off(self):
+        # 졸업을 미루기 전의 장학금이면 몇 학기째인지 모른다. 마지막 학기의 줄만 보내면 그 학점으로 답한다.
+        rows = self.split.format("5학기째(3학년 1학기)까지", "6학기째(3학년 2학기)")
+        for message, goes in (("졸업유예 신청하려는데 이번 학기 가상 장학금은 몇 학점 들어야 해?", True), ("졸업 미루려고 하는데 지금 받는 가상 장학금은 몇 학점 들어야 해?", True), ("졸업유예 중인데 가상 장학금 받으려면 몇 학점이야?", False)):
+            with self.subTest(message=message):
+                self.assertIs(rows in user_text(self.result(self.article.replace("(가상별빛은 8학기)", "")), message), goes)
+
     def test_a_student_with_other_years_gets_the_words_of_the_rule_or_only_their_own(self):
         # 편입생과 대학원생은 몇 학기째인지로 풀 수 없고, 건축학 학생에게는 건축학의 학기만 적는다.
         whole = self.article.replace("가상별빛", "건축학")
@@ -257,7 +268,7 @@ class LeastCreditsTests(unittest.TestCase):
             ("6학기 7학점 가상 장학 되는지", then, "6학기째는 7학점 이상 취득해야 한다(제3조). 질문한 7학점은 그보다 적지 않다. 이것을 먼저 답한다."),
             ("5학기 다녔고 이번에 6학점이면 가상 장학금 돼?", then, "6학기째는 7학점 이상 취득해야 한다(제3조). 질문한 6학점은 그보다 적다. 이것을 먼저 답한다."),
             ("막학기라 남은 6학점만 신청했어 가상 장학금 나올까?", then, "6학기째는 7학점 이상 취득해야 한다(제3조). 질문한 6학점은 그보다 적다. 이것을 먼저 답한다."),
-            ("건축학 4학년인데 10학점이면 가상 장학금 돼?", first, varies),
+            ("건축학 3학년인데 10학점이면 가상 장학금 돼?", first, varies),
             ("건축학 9학기째인데 6학점이면 가상 장학금 돼?", fixed.format("건축학 9학기째(5학년 1학기)"), "9학기째는 7학점 이상 취득해야 한다(제3조). 질문한 6학점은 그보다 적다. 이것을 먼저 답한다."),
             ("7학기째인데 12학점이면 가상 장학금 돼?", "", f"7학기째 학생{over}"), ("6학기를 다 다녔는데 가상 장학금 또 돼?", "", f"7학기째 학생{over}"), ("졸업유예하면 가상 장학금 끝이야?", "", f"졸업을 유예한 학생{over}"), ("졸업 미룬 학생도 가상 장학금 줘?", "", f"졸업을 유예한 학생{over}"),
             ("졸업유예하고 12학점 들으면 가상 장학금 줘?", "", f"졸업을 유예한 학생{over}"),
@@ -271,6 +282,158 @@ class LeastCreditsTests(unittest.TestCase):
                         self.assertFalse(ai_chat._leaves_it_open(result, message))
         translated = {**result, "search_words": "장학금", "translated": "7학기째에 12학점을 신청했는데 장학금을 받을 수 있나요?\n장학금"}
         self.assertIn(f"7학기째 학생{over}", user_text(translated, "fictional: 12 credits?", lang="zh"))
+        for message, row, note in (
+            ("2학년인데 4학점 과목 세 개 들으면 가상 장학금 돼?", first, varies), ("4학년인데 9학기째예요. 가상 장학금 돼?", "", f"9학기째 학생{over}"),
+            ("3학년이고 6학기째인데 12학점 들으면 가상 장학금 돼?", then, "6학기째는 7학점 이상 취득해야 한다(제3조). 질문한 12학점은 그보다 적지 않다. 이것을 먼저 답한다."), ("졸업유예 안 하고 7학기째 다니는데 가상 장학금 돼?", "", f"7학기째 학생{over}"),
+            ("5학기째인데 이번에 9학점만 들으면 다음 학기 가상 장학금 돼?", then, "다음 학기는 6학기째다. 6학기째는 7학점 이상 취득해야 한다(제3조). 질문한 9학점은 그보다 적지 않다. 이것을 먼저 답한다."),
+            # 4학기째에 딴 학점으로 받는 5학기째의 장학금은 장학금마다 다르다.
+            ("4학기째인데 9학점 들으면 다음 학기 가상 장학금 돼?", first, varies), ("4학기를 마쳤는데 9학점 들었어요. 가상 장학금 돼?", first, varies), ("2학년을 마쳤는데 9학점 들었어요. 가상 장학금 돼?", first, varies), ("2학년 2학기를 마쳤는데 9학점 들었어요. 가상 장학금 돼?", first, varies),
+            ("3학년 1학기를 마쳤는데 6학점 들었어요. 가상 장학금 돼?", then, "6학기째는 7학점 이상 취득해야 한다(제3조). 질문한 6학점은 그보다 적다. 이것을 먼저 답한다."),
+            ("6학기째인데 다음 학기 가상 장학금 돼?", "", f"7학기째 학생{over}"), ("3학년 다 마쳤는데 가상 장학금 돼?", "", f"7학기째 학생{over}"), ("졸업유예 중인데 이번 학기 가상 장학금 돼?", "", f"졸업을 유예한 학생{over}"),
+            # 졸업을 미루지 않는다고 했다.
+            *((f"{said} 3학년 2학기에 9학점만 들으면 가상 장학금 돼?", then, "6학기째는 7학점 이상 취득해야 한다(제3조). 질문한 9학점은 그보다 적지 않다. 이것을 먼저 답한다.")
+              for said in ("졸업 유예 안 하고", "졸업유예 말고", "졸업유예 없이", "졸업유예하지 않고", "졸업유예 대신", "졸업을 미루지 않고", "졸업 안 미루고")),
+        ):
+            with self.subTest(message=message):
+                sent = user_text(result, message)
+                self.assertIn(self.rest + (f"{row}\n" if row else "") + "</조문>", sent)
+                self.assertIn(f"</질문>\n\n{note}\n\n답 형식:", sent)
+
+    def test_credits_that_may_not_be_all_the_student_takes_are_not_compared(self):
+        # 「8학기째인데 3학점 세 과목 들으면 장학금 받을 수 있어?」에 3학점은 8학점보다 적다고 적어 보냈다. 모두 9학점이다.
+        rule = "</질문>\n\n6학기째는 7학점 이상 취득해야 한다(제3조). 이것을 먼저 답한다.\n\n"
+        result = self.result(self.article.replace("가상별빛", "건축학"))
+        for message in (
+            *(f"6학기째인데 3학점 {several} 들으면 가상 장학금 돼?" for several in ("세 과목", "과목 세 개", "두 개", "강의 4개", "과목 둘", "과목 여러 개", "과목을 한두 개", "두 가지")),
+            "6학기째인데 재수강 3학점, 전공 3학점, 교양 3학점 들으면 가상 장학금 돼?", "6학기째인데 3학점씩 들으면 가상 장학금 돼?", "6학기째인데3학점두과목들으면가상장학금돼?", "6학기째인데 전공이랑 교양 각각 3학점 들으면 가상 장학금 돼?",
+            # 듣지 않을 학점이거나 견줄 기준을 말했다.
+            *(f"6학기째인데 3학점 {lost} 가상 장학금 못 받아?" for lost in ("F 받으면", "에프 나오면", "날리면", "날려서")),
+            "6학기째인데 7학점 못 채우면 가상 장학금 못 받아?", "6학기째인데 7학점이 안 되면 가상 장학금 못 받아?", "6학기째인데 7학점 미만이면 가상 장학금 못 받아?", "6학기째인데 6학점 이하면 가상 장학금 못 받아?",
+            "6학기째인데 6학점이 모자라요. 가상 장학금 돼?", "6학기째인데 6학점 부족해요. 가상 장학금 돼?",  # 그만큼 듣는다는 뜻인지 알 수 없다.
+        ):
+            with self.subTest(message=message):
+                self.assertIn(rule, user_text(result, message))
+        # 빼는 학점을 듣는 학점으로 읽고 「3학점만 취득하면 제외됩니다」라고 답했다.
+        for lost in ("취소하면", "드랍해도", "드롭하면", "빼면", "뺐는데", "뺀 뒤에도", "포기하면", "철회하면"):
+            with self.subTest(lost=lost):
+                self.assertIn("6학기째는 7학점 이상 취득해야 한다(제3조). 과목을 빼고 나서 취득한 학점이 그보다 적으면 장학생에서 빠진다. 이것을 먼저 답한다.", user_text(result, f"6학기째인데 3학점 {lost} 가상 장학금 못 받아?"))
+        for written in ("fictional: two 3-credit courses?", "fictional: two 3 credit courses?", "fictional: 2 classes, 3 credits?", "虚构：两门3学分的课？", "काल्पनिक: दो 3 क्रेडिट कोर्स?"):
+            with self.subTest(written=written):
+                translated = {**result, "search_words": "장학금", "translated": "6학기째에 3학점 과목을 들으면 장학금을 받을 수 있나요?\n장학금"}
+                self.assertIn(rule, user_text(translated, written, lang="en"))
+        translated = {**result, "search_words": "장학금 6학점 취소", "translated": "6학기째에 수업을 하나 빼고 6학점만 들으면 장학금을 받을 수 있나요?\n장학금 6학점 취소"}
+        self.assertIn("질문한 6학점은 그보다 적다.", user_text(translated, "fictional: drop one and keep 6 credits?", lang="en"))  # 찾는 말에 적힌 「취소」
+        for message in ("6학기째라 6학점인데 가상 장학금 포기해야 해?", "6학기째인데 6학점만 들으면 가상 국장 취소돼?", "6학기째인데 6학점 한 과목만 들으면 가상 장학금 돼?", "6학기째라 남은 졸업학점이 6학점뿐이에요. 6학점만 신청해도 가상 장학금 돼?", "6학기째인데 6학점이 부족해서 6학점만 들어요. 가상 장학금 돼?", "6학기째인데 6학점밖에 안 돼요. 가상 장학금 돼?", "6학기째인데 6학점밖에 못 들어요. 가상 장학금 돼?", "6학기째인데 남은 6학점만 들으면 가상 장학금 돼?", "6학기째인데 졸업까지 6학점 남았어요. 가상 장학금 돼?",
+                        *(f"6학기째인데 6학점이 모자라서 6학점 수업을 {take} 가상 장학금 돼?".replace("6학점 수업", "그만큼") for take in ("신청하면", "듣는데", "들으면", "들었는데", "들어도", "들을 건데", "수강하면", "이수하면")),
+                        "6학기째인데 2개 학기 전부터 6학점이에요. 가상 장학금 돼?"):
+            with self.subTest(message=message):
+                self.assertIn("질문한 6학점은 그보다 적다.", user_text(result, message))
+        for asked in ("6학기째에 6학점을 들으면 장학금을 받을 수 있나요?", "6학기째에 학점 6개만 들으면 장학금을 받을 수 있나요?", "6학기째에 과목 6개를 들으면 장학금을 받을 수 있나요?"):  # 모델은 학점을 개수나 과목으로 옮기기도 한다.
+            with self.subTest(asked=asked):
+                self.assertIn("질문한 6학점은 그보다 적다.", user_text({**result, "search_words": "장학금", "translated": f"{asked}\n장학금"}, "fictional: only 6 credits of classes?", lang="en"))
+
+    def test_aid_for_one_more_semester_without_putting_graduation_off(self):
+        # 「졸유 말고 그냥 한학기 더 등록하려는데 그때도 성적장학 대상에 들어가?」에 등록금만 내면 된다는 답이 섞였다.
+        result, note = self.result(), "졸업을 미루지 않아도, 수업연한을 다 채우고 더 다니는 학기에는 「수업연한을 초과한 학생」이라 장학생 선정 대상에서 제외한다(제3조). 이것을 먼저 답한다."
+        for message, goes in (
+            ("졸유 말고 그냥 한 학기 더 등록하려는데 그때도 가상 장학금 돼?", True), ("졸업유예 안 하고 한 학기 더 다니면 가상 장학금 나와?", True),
+            ("졸업유예하고 한 학기 더 다니면 가상 장학금 나와?", False), ("한 학기 더 다니면 가상 장학금 나와?", False), ("졸업유예 안 하면 가상 장학금 나와?", False), ("졸업유예 안 하고 6학기째인데 다음 학기 가상 장학금 나와?", False),
+            ("졸업유예하려고 하는데 다음 학기 가상 장학금 나와?", False), ("졸업유예 안 하고 5학기째인데 다음 학기 가상 장학금 나와?", False),
+            ("졸업유예 할지 한 학기 더 다닐지 고민인데 이번 학기 가상 장학금 조건이 뭐야?", False),
+        ):
+            with self.subTest(message=message):
+                self.assertIs(f"</질문>\n\n{note}\n\n" in user_text(result, message), goes)
+
+    def test_the_aid_of_this_semester_before_graduation_is_put_off(self):
+        # 「4학년 2학기인데 졸업유예 신청하면 이번 학기 국가장학금 취소되나요?」에 8학기째는 수업연한을 이미 넘겼다며 빠진다고 답했다.
+        result, note = self.result(), "졸업유예를 신청하면 이번 학기의 장학금이 어떻게 되는지는 조문에 적혀 있지 않다. 이것을 먼저 답한다. 졸업을 미룬 뒤의 학기에는 「수업연한을 초과한 학생」이라 장학생 선정 대상에서 제외한다(제3조)."
+        for message, goes in (
+            *((f"3학년 2학기인데 졸업유예 신청하면 이번 학기 가상 장학금 {what}?", True) for what in ("취소돼", "영향 있어", "끊겨", "유지돼", "그대로 나와", "계속 나와", "문제 없어")),
+            ("3학년 2학기인데 졸업유예 신청하려고 해. 이번 학기 가상 장학금 받을 수 있어?", False), ("졸업유예하면 다음 학기 가상 장학금 끊겨?", False), ("졸업유예하고 계속 가상 장학금 받을 수 있어?", False), ("졸업유예 중인데 이번 학기 가상 장학금 끊겨?", False),
+            ("졸업유예하면 지금 받고 있는 가상 장학금은 끊겨?", True), ("졸업유예하려는데 가상 장학금은 그대로 나와?", True), ("졸업유예하면 가상 장학금 취소돼?", True),
+            ("졸업유예 말고 다니면 이번 학기 가상 장학금 유지돼?", False), ("3학년 2학기인데 이번 학기 가상 장학금 취소돼?", False), ("졸업유예 신청하면 이미 받은 가상 장학금 취소돼?", False),
+        ):
+            with self.subTest(message=message):
+                self.assertIs(f"</질문>\n\n{note}\n\n" in user_text(result, message), goes)
+
+    def test_a_fact_repeated_from_the_note_stays_in_the_answer(self):
+        # 「졸업유예하면 이번 학기 장학금은 그대로 유지되죠?」에 조문에 적혀 있지 않다고 맞게 쓴 문장을, 베낀 지침으로 보고 지웠다. 답하는 법을 이르는 문장은 지운다.
+        unwritten = "졸업유예를 신청하면 이번 학기의 장학금이 어떻게 되는지는 조문에 적혀 있지 않다."
+        either = "5학기째의 장학금은 장학금마다 정한 학점이 다르고, 6학기째의 장학금은 7학점 이상 취득해야 한다(제3조)."
+        left, used_up = "휴학할 수 있는 기간이 남았으면 위원회의 심의 없이 그 안에서 휴학원을 다시 내면 된다.", "그 기간을 다 썼으면 위원회의 심의를 받는다."
+        rule, leave = "제3조에 따르면 가상 장학생은 달빛으로 정합니다.", MoreLeaveNoteTests.result
+        for result, message, lang, written, shown in (
+            (self.result(), "졸업유예하면 이번 학기 가상 장학금은 그대로 나와?", "ko", f"{unwritten} {rule}", f"{unwritten} {rule}"),
+            (self.result(), "5학기째인데 9학점 들으면 가상 장학금 돼?", "ko", f"{either} {rule} 몇 학기째의 장학금인지에 따라 다르므로 두 경우를 나누어 답한다.", f"{either} {rule}"),
+            (leave, "휴학 더 할 수 있어?", "ko", f"제3조에 따르면 가능합니다. {left} {used_up}", f"제3조에 따르면 가능합니다. {left} {used_up}"),
+            (leave, "fictional: more leave?", "en", f"According to Article 3 (제3조), yes. {left}", "According to Article 3 (제3조), yes."),
+        ):
+            with self.subTest(message=message):
+                if lang == "en":
+                    result = {**result, "search_words": "휴학 연장", "translated": "휴학을 더 할 수 있나요?\n휴학 연장"}
+                chat = ai_chat.AiChat(SETTINGS, transport=FakeTransport([sse(delta(content=written))]))
+
+                async def collect(chat=chat, result=result, message=message, lang=lang):
+                    return [event async for event in chat.events(result, message, "fast", lang=lang)]
+
+                self.assertEqual(answer_text(run_without_sockets(collect())), shown)
+
+    def test_credits_are_not_judged_while_the_semester_of_the_aid_is_open(self):
+        # 이번 학기의 장학금인지 다음 학기의 장학금인지에 따라 다르다. 두 줄만 보내면 「7학기 등록했는데 9학점 듣고 있어요. 장학금 짤리나요?」에 조건을 채우지 못해 제외된다고 답했다(세 번 모두).
+        result = self.result(self.article.replace("가상별빛", "건축학"))
+        either = "{}학기째의 장학금은 장학금마다 정한 학점이 다르고, {}학기째의 장학금은 7학점 이상 취득해야 한다(제3조).{} 몇 학기째의 장학금인지에 따라 다르므로 두 경우를 나누어 답한다."
+        note = either.format(5, 6, " 질문한 9학점은 7학점보다 적지 않다.")
+        for message, expected in (
+            ("건축학 8학기째인데 9학점 들으면 가상 장학금 돼?", either.format(8, 9, " 질문한 9학점은 7학점보다 적지 않다.")), ("5학기째인데 6학점 들으면 가상 장학금 돼?", either.format(5, 6, " 질문한 6학점은 7학점보다 적다.")),
+            ("5학기째인데 7학점 들으면 가상 장학금 돼?", either.format(5, 6, " 질문한 7학점은 7학점보다 적지 않다.")),
+            # 모두 몇 학점을 듣는지 모른다.
+            ("5학기째인데 3학점 과목 두 개 들으면 가상 장학금 돼?", either.format(5, 6, "")), ("5학기째인데 졸업에 6학점 모자라. 가상 장학금 돼?", either.format(5, 6, "")), ("5학기째인데 졸업학점이 6학점 부족해. 가상 장학금 돼?", either.format(5, 6, "")),
+        ):
+            with self.subTest(message=message):
+                self.assertIn(f"</질문>\n\n{expected}\n\n", user_text(result, message))
+        for message, goes in (
+            ("5학기 등록했는데 9학점 듣고 있어요. 가상 장학금 짤려?", True), ("3학년 1학기에 9학점 들었는데 가상 장학금 못 받아?", True), ("3학년인데 9학점 들으면 가상 장학금 돼?", True),
+            ("5학기째인데 가상 장학금 돼?", False), ("4학기째인데 9학점 들으면 가상 장학금 돼?", False), ("6학기째인데 9학점 들으면 가상 장학금 돼?", False), ("건축학 5학기째인데 9학점 들으면 가상 장학금 돼?", False), ("9학점 들으면 가상 장학금 돼?", False),
+            ("5학기째인데 편입생이고 9학점 들어요. 가상 장학금 돼?", False),
+            # 「때」는 지나간 학기를 말할 때가 많지만, 그 학기에 하면 어떤지 물을 때도 쓴다.
+            ("3학년 1학기 때 9학점만 들으면 가상 장학금 돼?", True), ("3학년 때 9학점만 수강하면 가상 장학금 돼?", True), ("5학기 때 9학점만 신청하면 가상 장학금 돼?", True), ("5학기째 때 9학점만 신청하면 가상 장학금 돼?", True),
+            *((f"{when} 때 9학점 {said} 가상 장학금 돼?", False) for when in ("3학년 1학기", "3학년", "5학기") for said in ("들었으면", "받았으면", "수강했으면", "들었는데", "들었어요. 이번에 하면")),
+        ):
+            with self.subTest(message=message):
+                sent = user_text(result, message)
+                self.assertIs(f"</질문>\n\n{note}\n\n" in sent, goes)
+                self.assertIs("두 경우를 나누어 답한다" in sent, goes)
+        translated = {**result, "search_words": "장학금", "translated": "3학년 1학기에 9학점만 신청하면 장학금을 받을 수 있나요?\n장학금"}
+        self.assertIn(note, user_text(translated, "fictional: only nine credits in my third year?", lang="en"))
+
+    def test_aid_that_another_rule_decides_gets_no_note(self):
+        # 밖에서 주는 장학금은 주는 곳이 따로 정할 수 있는데, 9학기째면 어느 장학금도 받을 수 없다고 적어 보냈다.
+        result = self.result(self.article.replace("가상별빛", "건축학"))
+        for what in ("외부", "교외", "민간", "사설", "지자체", "재단", "기탁", "근로"):
+            for message, who in ((f"7학기째 등록하면 가상 {what} 장학금도 못 받아?", "7학기째 학생"), (f"졸업유예하면 가상 {what} 장학금도 못 받아?", "졸업을 유예한 학생")):
+                with self.subTest(message=message):
+                    self.assertIn(
+                        f"{who}은 「수업연한을 초과한 학생」이라 이 규정의 장학생에서는 제외한다(제3조). 다른 법규가 있거나 장학금을 주는 곳이 따로 정한 장학금은 그 기준을 따른다. 두 가지를 다 답한다.",
+                        user_text(result, message),
+                    )
+            with self.subTest(what=what):
+                self.assertIn("초과학기에 다니는 학생은 「수업연한을 초과한 학생」이라 이 규정의 장학생에서는 제외한다(제3조). 다른 법규가", user_text(result, f"초과학기인데 가상 {what} 장학금은 받을 수 있어?"))
+            for message in (f"2학년인데 12학점 들으면 가상 {what} 장학금 돼?", f"이번에 12학점 들었는데 가상 {what} 장학금 돼?", f"가상 {what} 장학금 돼?", f"5학기째인데 12학점 들으면 가상 {what} 장학금 돼?"):
+                with self.subTest(message=message):
+                    sent = user_text(result, message)
+                    self.assertNotIn("이것을 먼저 답한다", sent)
+                    self.assertNotIn(ai_chat._NO_SEMESTER_NOTE, sent)
+                    self.assertNotIn("두 경우를 나누어 답한다", sent)
+                    self.assertNotIn("두 가지를 다 답한다", sent)
+        self.assertNotIn("초과학기에 다니는 학생은", user_text(result, "초과학기인데 가상 장학금은 받을 수 있어?"))  # 이 말의 뜻을 풀어 주는 글이 따로 간다.
+        self.assertIn("「수업연한을 초과한 학생」이라 이 규정의 장학생에서는 제외한다", user_text({**result, "search_words": "장학금", "translated": "7학기째 학생도 교외 장학금을 받을 수 있나요?\n장학금"}, "fictional: a grant from outside?", lang="en"))
+        self.assertNotIn(ai_chat._NO_SEMESTER_NOTE, user_text(result, "이번에 12학점 들었는데 징계 받았어요. 가상 장학금 돼?"))
+        for message in (
+            "징계 받았는데 2학년이고 12학점 들었어요. 가상 장학금 돼?", "정학 당했는데 2학년이고 12학점 들었어요. 가상 장학금 돼?", "근신 중인데 2학년이고 12학점 들었어요. 가상 장학금 돼?", "2학년인데 12학점 들었어요. 이미 받은 가상 장학금 어떻게 돼?",
+            "2학년인데 9학점으로 줄이면 가상 장학금 돌려줘야 해?", "2학년인데 9학점으로 줄이면 가상 장학금 반환해?", "2학년인데 9학점으로 줄이면 가상 장학금 뱉어내?", "2학년이고 12학점 들었는데 가상 장학금 언제 들어와?",
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn("이것을 먼저 답한다", user_text(result, message))
 
     def test_dropping_a_course_is_answered_by_the_credits_that_are_left(self):
         # 과목을 빼는 일의 풀이를 보내면 학교가 지우는 과목의 차례로 답하고, 아무것도 보내지 않으면 휴학하면 수강신청이 취소된다는 항으로 답했다(2027-01-01 실제 모델).
@@ -315,7 +478,9 @@ class LeastCreditsTests(unittest.TestCase):
         note = "5년째 다니는 학생은 4년제 전공이면 「수업연한을 초과한 학생」이라 장학생 선정 대상에서 제외한다. 건축학전공이면 아직 수업연한 안이다(제3조). 이것을 먼저 답한다."
         result = self.result(self.article.replace("가상별빛", "건축학"))
         for message, goes in (
-            ("5년째 다니는데 가상 장학금 돼?", True), ("5학년인데 가상 장학금 받아?", True), ("건축학 5년째인데 가상 장학금 돼?", False), ("건축학 5학년인데 가상 장학금 돼?", False), ("휴학해서 5년째 다니는데 가상 장학금 돼?", False), ("5년째 다니는데 가상 휴학 돼?", False),
+            ("5년째 다니는데 가상 장학금 돼?", True), ("5학년인데 가상 장학금 받아?", True), ("건축학 5년째인데 가상 장학금 돼?", False), ("건축학 5학년인데 가상 장학금 돼?", False),
+            *((f"{away} 5년째 다니는데 가상 장학금 돼?", False) for away in ("군대 다녀와서", "군복무하고", "전역하고", "제대하고", "입대했다가", "교환학생 갔다가", "복학해서", "1년 쉬고", "일 년 쉬는 바람에", "좀 쉬었다가", "1년 쉰 뒤", "유학 갔다가", "워킹홀리데이 갔다가", "잠깐 떠났다 돌아와서")),
+            ("5년째 다니는데 4학년이에요. 가상 장학금 돼?", False), ("유학생인데 5년째예요. 가상 장학금 돼?", True), ("휴학해서 5년째 다니는데 가상 장학금 돼?", False), ("5년째 다니는데 가상 휴학 돼?", False),
         ):
             with self.subTest(message=message):
                 self.assertIs(note in user_text(result, message), goes)
@@ -325,6 +490,13 @@ class LeastCreditsTests(unittest.TestCase):
         result = self.result(self.article.replace("가상별빛", "건축학"))
         for message in (
             "3학년인데 12학점 들으면 가상 장학금 돼?",  # 5학기째면 장학금마다 다르고, 6학기째면 정해져 있다.
+            # 5학기째에 딴 학점은 학점이 정해진 다음 학기의 장학금에 쓰인다. 「4학년 1학기에 9학점 들었는데 장학금 못 받나요?」에 장학금마다 다르다고만 적어 보냈다.
+            "5학기째인데 9학점 들으면 가상 장학금 돼?", "3학년 1학기에 9학점 들었는데 가상 장학금 못 받아?", "건축학 4학년인데 10학점이면 가상 장학금 돼?",
+            # 학생 둘의 학기가 섞였다.
+            "친구는 7학기째인데 저는 2학년이에요. 12학점 들으면 가상 장학금 돼?",
+            # 졸업을 미루기 전의 장학금이다. 미룬 뒤의 일로 읽으면 지금 학기의 장학금까지 받을 수 없다고 답한다.
+            "6학기째인데 졸업유예하려고 해요. 이번 학기 가상 장학금은 받을 수 있나요?", "졸업유예 신청하면 이미 나온 가상 장학금은?", "졸업 미루려고 하는데 지금 3학년 2학기 가상 장학금은 나와?",
+            "졸업유예하면 받은 가상 장학금은 어떻게 돼?",
             "1학년 때 9학점 들었는데 가상 장학금 못 받아?", "1학년 2학기 때 9학점 들었는데 가상 장학금 못 받아?", "6학기까지 9학점씩 들으면 가상 장학금 돼?", "2학년인데 9학점이면 가상 별빛 동아리 돼?", "휴학 3학기 했고 2학년인데 12학점이면 가상 장학금 돼?", "2학년이었다가 3학년 되는데 9학점이면 가상 장학금 돼?", "가상 장학금은 몇 학기까지 나와? 6학기 넘게 다니면?",
             "편입해서 2학년인데 9학점이면 가상 장학금 돼?", "2학년인데 재수강도 가상 장학금 9학점에 포함돼?", "2학년인데 9학점이면 가상 휴학 돼?", "2학기에 9학점이면 가상 장학금 돼?",
         ):
@@ -332,6 +504,20 @@ class LeastCreditsTests(unittest.TestCase):
                 sent = user_text(result, message)
                 self.assertNotIn("이것을 먼저 답한다", sent)
                 self.assertNotIn(self.rest + "</조문>", sent)
+
+    def test_the_semester_is_read_from_the_students_own_words(self):
+        for said, terms in (
+            ("7학기째인데", (7, 7)), ("4학년 1학기인데", (7, 7)), ("3학년 5학기째인데", (5, 5)), ("3학년 6학기째인데", (6, 6)), ("4학년 9학기째인데", (9, 9)), ("3학년인데", (5, 6)), ("새내기인데", (1, 2)),
+            ("7학기 다 다녔는데", (8, 8)), ("4학년 1학기 마쳤는데", (8, 8)), ("3학년 마쳤는데", (7, 7)),
+            *((f"4학년까지 {all_of_it}마쳤는데", (9, 9)) for all_of_it in ("", "다 ", "모두 ", "전부 ", "꽉 ")), *((f"8학기까지 {all_of_it}채웠는데", (9, 9)) for all_of_it in ("", "다 ", "모두 ", "전부 ", "꽉 ")),
+            # 학년과 학기가 맞지 않는다. 편입했거나 다른 학생의 학기다.
+            ("4학년 3학기인데", None), ("4학년인데 6학기째인데", None), ("3학년인데 4학기째인데", None), ("3학년인데 7학기째인데", None),
+            # 지금 몇 학기째인지를 말한 것이 아니다.
+            *((f"7학기{words}", None) for words in ("까지 다니면", " 이상 다니면", " 이하로 다니면", " 이내에 끝내면", " 안에 끝내면", "부터는", " 남았는데", " 넘게 다니면", " 초과하면")),
+            *((f"3학년{words}", None) for words in ("까지 다니면", " 이상이면", " 이하면", "부터는")), ("2024학년 1학기에는", None), ("2024학년에는", None), ("2026학기에는", None),
+        ):
+            with self.subTest(said=said):
+                self.assertEqual(ai_chat._semester_now(f"{said} 가상 장학금 돼?"), terms)
 
     def test_other_questions_and_other_articles_stay_as_they_are(self):
         self.assertIn(self.article, user_text(self.result(), "새내기인데 가상 휴학 돼?"))
@@ -385,6 +571,11 @@ class ShortNameNoteTests(unittest.TestCase):
             *((rule, message) for message in (
                 "신입생 오티 언제야?", "신입생 등록금 꼭 내야 돼?", "전공 오리엔테이션 꼭 가야 돼?", "학과 배정 오리엔테이션 꼭 가야 돼?", "수업 오티 안 가도 돼?", "강의 오티 안 가도 돼?", "교양 오티 안 가도 돼?",
                 "과목 오티 안 가도 돼?", "첫 주 오티 빠져도 돼?", "동아리 오티 안 가도 돼?", "오티 안 가면 결석이야?", "오티 안 가면 출석 점수 깎여?", "오티티 보느라 안 가도 돼?", "오티스 승강기 꼭 타야 돼?", "초코오티 꼭 먹어야 돼?",
+                # 신입생의 오리엔테이션이 아니거나, 등록금까지 내지 않아 입학 허가의 취소가 답인 질문
+                *(f"{what} 오리엔테이션 안 가면 어떻게 돼?" for what in (
+                    "기숙사", "생활관", "현장실습", "인턴", "계절학기", "공학인증", "교환학생", "대학원", "석사", "박사", "재입학", "복학생", "근로장학", "튜터", "멘토링", "봉사단", "캠프", "특강", "학생회",
+                )),
+                *(f"신입생 오티 안 가고 {unpaid} 어떻게 돼?" for unpaid in ("등록금도 안 내면", "등록금도 못 내면", "학비도 못 내면", "수업료를 못 내면", "돈도 안 내면", "안 낸 돈이 있으면", "납부도 안 냈으면", "미납이면", "학적부도 안 쓰면")),
                 "OTP 꼭 있어야 돼?", "NOT 꼭 써야 돼?", "장학금 설명회 꼭 가야 돼?",
             )),
         ):
@@ -476,21 +667,51 @@ class MisreadNoteTests(unittest.TestCase):
     def test_the_share_that_may_be_missed_is_counted_by_the_server(self):
         # 조문은 출석한 비율을 적는데, 모델은 「결석이 4분의 3을 넘으면 F」라고 뒤집어 읽기도 했다.
         result = self.sent("가상 까닭 없이 달빛 시간의 5분의 3 미만 출석한 자의 성적은 F등급으로 처리한다.")
-        note = "조문의 「5분의 3」은 빠진 비율이 아니라 출석한 비율이다. 빠진 시간이 수업 시간의 5분의 2까지면 F등급이 아니고, 그보다 많으면 F등급이다."
+        note = "조문의 「5분의 3」은 빠진 비율이 아니라 출석한 비율이다. 정당한 절차 없이 빠진 시간이 수업 시간의 5분의 2보다 많으면 F등급이다. 5분의 2까지는 이 조항으로 F등급이 되지 않는다."
         for message in ("결석 얼마나 하면 에프야?", "몇 번까지 빠져도 돼?", "수업 얼마나 빠지면 F 나와?", "자체휴강 몇 번까지 돼?", "최대 몇 번 결석할 수 있어?", "교수님이 그러는데 몇 번 빠지면 F예요?", "몇 주 안 나가면 F야?", "결석몇번까지괜찮아", "안 나간 게 3분의 1쯤인데 살아남을 수 있어?", "수업 절반 안 갔는데 학점 나와?", "30% 빠졌는데 F야?"):
             with self.subTest(message=message):
                 self.assertEqual(user_text(result, message).count(note), 1)
         # 모두 몇 번인지 말했으면 몇 번까지인지도 셈한다. 나누어떨어지지 않으면 내린다.
         for message, told in (
             ("안 나간 게 2분의 1쯤인데 살아남을 수 있어?", "(2분의 1)은 5분의 2보다 많다"), ("결석이 3분의 1이면 F야?", "(3분의 1)은 5분의 2보다 적다"), ("수업 절반 안 갔는데 학점 나와?", "(절반)은 5분의 2보다 많다"), ("30% 빠졌는데 F야?", "(30%)은 5분의 2보다 적다"),
-            ("결석 40%까지 괜찮아?", "(40%)까지는 F등급이 아니다"), ("5분의 2 넘게 빠지면 F야?", "(5분의 2)을 넘으면 F등급이다"), ("출석 80%고 20% 결석인데 F야?", "(20%)은 5분의 2보다 적다"), ("3분의 1밖에 안 나갔어. F야?", "(3분의 2)은 5분의 2보다 많다"),
+            ("결석 40%까지 괜찮아?", "(40%)까지는 이 조항으로 F등급이 되지 않는다"), ("5분의 2 넘게 빠지면 F야?", "(5분의 2)을 넘으면 F등급이다"), ("출석 80%고 20% 결석인데 F야?", "(20%)은 5분의 2보다 적다"), ("3분의 1밖에 안 나갔어. F야?", "(3분의 2)은 5분의 2보다 많다"),
         ):
             with self.subTest(message=message):
-                self.assertIn(f"그보다 많으면 F등급이다. 질문한 학생이 빠진 비율{told}. 이것을 먼저 답한다.\n\n", user_text(result, message))
+                self.assertIn(f"F등급이 되지 않는다. 질문한 학생이 빠진 비율{told}. 이것을 먼저 답한다.\n\n", user_text(result, message))
                 with patch.object(ai_chat, "is_open_case", return_value=True):  # 견준 일은 조문이 정한 일이다.
                     self.assertFalse(ai_chat._leaves_it_open(result, message))
+        # 공결을 받을 수 있는 까닭을 댔으면 견주지 않는다. 「입원해서 3분의 1 빠졌는데 F 받나요?」에 비율만 견주어 F라고 적어 보냈다.
+        for why in (
+            "입원해서", "수술 받느라", "병원 다니느라", "진단서 있는데", "아파서", "아픈 바람에", "다쳐서", "다친 바람에", "병이 나서", "병결로", "질병으로", "부상으로", "확진돼서", "격리돼서", "조기취업해서", "취직해서", "입사해서", "인턴 하느라",
+            "공결 냈는데", "출석 인정 신청했는데", "장례 치르느라", "할머니가 돌아가셔서", "예비군 가느라", "동원 가느라", "출산해서", "결혼해서", "면접 보느라", "대회 나가느라", "학회 가느라", "학교 행사로", "봉사 가느라", "실습 가느라",
+        ):
+            with self.subTest(why=why):
+                text = user_text(result, f"{why} 3분의 2 빠졌는데 F야?")
+                self.assertNotIn("질문한 학생이 빠진 비율", text)
+                with patch.object(ai_chat, "is_open_case", return_value=True):
+                    self.assertTrue(ai_chat._leaves_it_open(result, f"{why} 3분의 2 빠졌는데 F야?"))
+        self.assertIn("질문한 학생이 빠진 비율(3분의 2)은 5분의 2보다 많다", user_text(result, "늦잠 자서 3분의 2 빠졌는데 F야?"))
         with patch.object(ai_chat, "is_open_case", return_value=True):
             self.assertTrue(ai_chat._leaves_it_open(result, "몇 번까지 빠져도 돼?"))
+        # 옮긴 글에는 까닭이 자주 빠진다. 그래서 학생이 쓴 글에서도 찾는다.
+        for written in (
+            "fictional: I was hospitalized.", "Hospitalized, fictional.", "fictional: I had surgery.", "fictional: I was sick.", "fictional: I was ill.", "fictional: an illness.", "fictional: I got injured.", "fictional: I have a medical note.", "fictional: my doctor said so.",
+            "fictional: I went to a funeral.", "fictional: I got a job.", "fictional: I am an intern.", "fictional: my internship kept me busy.", "虚构：我住院了。", "虚构：我做了手术。", "虚构：我生病了。", "虚构：我受伤了。", "虚构：我在实习。", "虚构：我就业了。",
+            "काल्पनिक: अस्पताल में था।", "काल्पनिक: बीमार था।", "काल्पनिक: ऑपरेशन हुआ।", "काल्पनिक: चोट लगी।", "काल्पनिक: डॉक्टर ने कहा।", "काल्पनिक: नौकरी मिली।", "काल्पनिक: इंटर्न हूँ।",
+        ):
+            with self.subTest(written=written):
+                sent = user_text({**result, "search_words": "결석 학점", "translated": "결석률 30%로 F학점을 받나요?\n결석 학점"}, written, lang="en")
+                self.assertIn("F등급이다.", sent)
+                self.assertNotIn("질문한 학생이 빠진 비율", sent)
+                with patch.object(ai_chat, "is_open_case", return_value=True):
+                    self.assertTrue(ai_chat._leaves_it_open({**result, "search_words": "결석 학점", "translated": "결석률 30%로 F학점을 받나요?\n결석 학점"}, written))
+        only_translated = {**result, "search_words": "결석 학점", "translated": "대회 참가로 결석률이 30%이면 F학점을 받나요?\n결석 학점"}
+        self.assertNotIn("질문한 학생이 빠진 비율", user_text(only_translated, "虚构：参加比赛。", lang="zh"))
+        with patch.object(ai_chat, "is_open_case", return_value=True):
+            self.assertTrue(ai_chat._leaves_it_open(only_translated, "虚构：参加比赛。"))
+        for written in ("fictional: I still missed 30%.", "fictional: I am an international student.", "fictional: a hospitality class.", "fictional: I am a doctoral student.", "fictional: a doctorate class.", "fictional: my skill class.", "fictional: a Jobs biography class."):
+            with self.subTest(written=written):
+                self.assertIn("질문한 학생이 빠진 비율", user_text({**result, "search_words": "결석 학점", "translated": "결석률 30%로 F학점을 받나요?\n결석 학점"}, written, lang="en"))
         # 옮긴 글의 둘째 줄에는 묻지 않은 「출석 인정」이 들기도 한다. 무엇을 물었는지는 첫 줄로 본다.
         asked = {"search_words": "출석 인정 횟수", "translated": "총 30회 중 최대 몇 회까지 결석하면 F인가요?\n출석 인정 횟수"}
         self.assertIn("수업이 모두 30회이면 12회까지 빠질 수 있다.", user_text({**result, **asked}, "fictional: 30 meetings", lang="en"))
@@ -500,12 +721,14 @@ class MisreadNoteTests(unittest.TestCase):
             ("30명 수업인데 몇 번까지 빠져도 돼?", ""), ("가상 과목이 총 3개인데 몇 번까지 빠져도 돼?", ""), ("최대 몇 번까지 빠져도 돼?", ""),
         ):
             with self.subTest(message=message):
-                self.assertIn(f"그보다 많으면 F등급이다.{told}\n\n", user_text(result, message))
+                self.assertIn(f"F등급이 되지 않는다.{told}\n\n", user_text(result, message))
         for message in ("세 번 빠졌는데 F야?", "생리로 몇 번까지 빠져도 돼?", "공결은 최대 며칠까지 빠져도 돼?", "조퇴 몇 번 하면 결석이야?", "시험 몇 번 빠지면 F야?", "교수님이 몇 번이나 안 오셨는데 괜찮아?", "결석하면 공결 어떻게 해?", "장학금 얼마나 받아?",
                         "시험 절반 이상 틀렸는데 결석은 없어. 학점 나와?", "학생 절반이 빠졌는데 휴강이야?", "정원 50% 넘게 빠지면 폐강돼?", "과제가 30% 반영인데 빠지면 F야?"):
             with self.subTest(message=message):
                 self.assertNotIn("빠진 비율이 아니라", user_text(result, message))
         self.assertNotIn("빠진 비율이 아니라", user_text(self.sent(), "결석 얼마나 하면 에프야?"))
+        with patch.object(ai_chat, "is_open_case", return_value=True):  # 출석해야 하는 비율을 적은 조문이 없으면 견준 것이 없다.
+            self.assertTrue(ai_chat._leaves_it_open(self.sent(), "늦잠 자서 3분의 2 빠졌는데 F야?"))
         # 외국어로 답할 때는 조문의 분수를 %로 적으므로 풀이도 같게 적는다.
         asked = {**result, "search_words": "결석", "translated": "수업을 얼마나 빠지면 F인가요?\n결석"}
         self.assertIn(note.replace("5분의 3", "60%").replace("5분의 2", "40%"), user_text(asked, "fictional: ?", lang="en"))
@@ -628,6 +851,7 @@ class MisreadNoteTests(unittest.TestCase):
         self.assertIn(f"{told('IT융합학과')} 예외는 하나다. {opened}", sent("IT융합학과로 전과돼?", when, exception))
         self.assertIn(f"</질문>\n\n{opened} 그 밖에는 IT융합학과와 다른 학과가 서로 전과할 수 없다(제7조 제3항).", sent("창업해서 쉬었는데 IT융합학과로 전과돼?", when, exception))
         self.assertNotIn("예외는 하나다", sent("글로컬융합학부인데 전과돼?", when, exception))
+        self.assertNotIn("전공을 골랐는지에 따라", sent("IT융합학과로 전과돼?", when, exception, chosen))  # 자율전공학부의 예외는 그 학부를 말한 학생에게만 적는다.
         # 자율전공학부는 전공을 고른 뒤에 한 번 옮길 수 있다. 그 조문이 없으면 안 된다고만 적게 되므로 붙이지 않는다.
         split = (
             "자율전공학부 학생은 전공을 고르기 전에는 다른 학과와 서로 전과할 수 없다(제7조 제3항). 전공을 고른 뒤에는 한 번만, 전과심사 없이 전과를 허가받을 수 있다(제8조 제4항). "
@@ -637,6 +861,16 @@ class MisreadNoteTests(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertIn(split, sent(message, when, barred, chosen))
                 self.assertNotIn("서로 전과할 수 없다", sent(message, when, barred))
+        # 그 학부로 옮기려는 학생에게는 전공을 고른 뒤의 예외가 맞지 않는다.
+        for message in ("기계공학과에서 자율전공학부로 전과할 수 있어?", "자전으로 전과돼?", "자율전공에 전과하고 싶은데 돼?"):
+            for citations in ((when, barred, chosen), (when, barred)):
+                with self.subTest(message=message, citations=len(citations)):
+                    text = sent(message, *citations)
+                    self.assertIn(told("자율전공학부"), text)
+                    self.assertNotIn("전공을 골랐는지에 따라", text)
+        for message in ("자율전공학부로 입학했는데 전과돼?", "자전으로 들어왔는데 전과돼?", "자율전공에 다니는데 전과돼?", "자율전공에 재학 중인데 전과돼?", "자율전공에 있는데 전과돼?", "자율전공에 소속돼 있는데 전과돼?", "자율전공에서 기계공학과로 전과돼?"):
+            with self.subTest(message=message):
+                self.assertIn(split, sent(message, when, barred, chosen))
         text = sent("자율전공학부는 전과 언제 신청해?", when, barred, chosen)  # 신청하는 때의 답은 이 학생에게도 쓸모가 있다.
         self.assertIn(split, text)
         self.assertIn(notices[1], text)
@@ -695,17 +929,38 @@ class MisreadNoteTests(unittest.TestCase):
         for message in ("비자 때문에 재학증명서가 필요해요", "비자 연장하려는데 어떤 서류를 내야 해요?", "토픽 공부하려고 휴학하면 안 돼요?", "토픽 준비 때문에 휴학돼요?", "비자를 새로 받았어요. 휴학은 어떻게 해요?", "가상 달빛은 몇 급이 필요해요?"):
             with self.subTest(message=message):
                 self.assertNotIn(unwritten, user_text(self.sent(), message))
+        # 비자는 처지로만 말하고 규정의 일을 물었다. 「외국인인데 비자 만료 전에 휴학 신청 언제까지 해야 돼요?」에 규정에서 찾지 못했다고 답하라고 적어 보냈다.
+        for message in (
+            "외국인인데 비자 만료 전에 휴학 신청 언제까지 해야 돼요?", "비자 발급이 늦어서 개강 후에 입국했는데 수강신청 언제까지 할 수 있어요?", "비자가 곧 만료되는데 휴학 신청은 언제까지인가요?", "비자가 D-2인데 휴학은 몇 학기까지 할 수 있나요?",
+            "비자가 6월에 끊겨요. 등록은 언제까지 해요?", "비자가 만료되니까 졸업을 언제 할 수 있는지 알려 주세요", "비자가 얼마 안 남았거든요. 시험은 언제예요?", "비자는 연장했지만 장학금은 못 받나요?", "체류 기간이 끝나가는데 자퇴는 어떻게 해요?", "비자가 얼마 안 남았어요.\n\n휴학 신청은 언제까지 해요?", "비자 발급이 늦어져 수업을 빠졌을 때 결석으로 처리되는 게 취소되나요?",
+            # 비자를 가졌다고만 했다. 「휴학을 몇 학기까지 할 수 있나요?」에 규정에서 찾지 못했다고 답했다.
+            *(f"D-2 비자{holds} 학생은 휴학을 몇 학기까지 할 수 있나요?" for holds in ("를 가진", "를 가지고 있는", "를 소지한", " 소지한", "를 보유한", "가 있는", "로 온", "로 다니는", "로 공부하는")),
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn(unwritten, user_text(self.sent(), message))
+        for message in (
+            "비자가 D-2인데 휴학하면 얼마나 더 있을 수 있어요?", "비자가 만료되는데 휴학하면 출국해야 돼요?", "비자가 얼마 안 남았는데 휴학하면 한국에 머물러도 돼요?", "휴학하려는데 비자 연장돼요?", "비자가 끊기는데 휴학하면 비자 다시 받아야 돼요?",
+            "D-2 비자를 가진 학생이 휴학하면 어떻게 되나요?", "D-2 비자를 가진 학생이 자퇴를 하면 어떻게 되나요?", "D-2 비자를 가진 학생이 휴학하면 비자가 취소되나요?", "D-2 비자 소지자가 휴학하면 한국에 얼마나 더 있을 수 있나요?",
+            "비자가 만료되는데 어떡해요?", "휴학 신청은 했는데 비자가 어떻게 돼요?", "휴학 신청은 했어요. 비자는 연장돼요?",
+        ):
+            with self.subTest(message=message):
+                self.assertIn(f"「비자」{unwritten}", user_text(self.sent(), message))
         # 대출도 규정에 없다. 등록금을 나누어 내는 법이나 감면으로 답하곤 했다.
         for message in (
-            "새내기인데 등록금 대출 받을 수 있어?", "학자금 대출 받으면 장학금 못 받아?", "등록금 대출 어떻게 신청해?", "학자금대출 언제부터 돼?", "학비 대출 한도 알려줘", "2학년이에요.\n학자금 대출 되나요?", "학자금 대출 조건이 뭐예요?ㅠㅠ", "3학년인데 학자금 대출 가능해요?", "수업료 대출은 어디서 하나요",
+            # 등록 기간이나 납부를 미루는 일도 규정에 없다. 등록금을 나누어 내는 항으로 답했다.
+            "등록금 대출받으면 등록 기간 연장 가능해?", "등록금 대출받으면 납부 연장돼?", "학자금 대출 연장 가능해?",
+            "새내기인데 등록금 대출 받을 수 있어?", "등록금 대출 어떻게 신청해?", "학자금대출 언제부터 돼?", "학비 대출 한도 알려줘", "2학년이에요.\n학자금 대출 되나요?", "학자금 대출 조건이 뭐예요?ㅠㅠ", "3학년인데 학자금 대출 가능해요?", "수업료 대출은 어디서 하나요",
         ):
             with self.subTest(message=message):
                 self.assertEqual(user_text(self.sent(), message).count(ai_chat._LOAN_NOTE), 1)
                 self.assertNotIn(ai_chat._LOAN_NOTE, user_text(self.sent("가상 대출은 달빛으로 정한다."), message))
         for message in (
+            # 장학금이나 등록 기간의 조문으로 답할 일이다. 「학자금 대출 말고 장학금은 어떻게 신청해요?」에 장학금의 조문으로 답하지 말라고 적어 보냈다.
+            "학자금 대출 말고 장학금은 어떻게 신청해?", "학자금 대출 외에 신청할 수 있는 장학금은 뭐가 있어?", "학자금 대출 받으면 국장 못 받아?", "학자금 대출 받은 상태에서 장학금도 받을 수 있어?", "학자금 대출 받으면 장학금 못 받아?",
+            "등록금 대출받으면 등록 기한 지나도 돼?",
             "학자금 대출 받았는데 장학금도 받을 수 있어?", "학자금 대출 받고 등록금 내도 돼?", "학자금 대출 때문에 등록을 늦게 해도 돼?", "도서관 책 대출 언제까지 돼?", "노트북 대출 돼?", "등록금 언제 내?",
             "학자금 대출 안 되면 등록금 분할납부 돼?", "학자금 대출 못 받으면 등록금 나눠 내도 돼?", "학자금 대출 못 받으면 감면되나요?", "학자금 대출 신청하려면 재학증명서는 어디서 떼?", "휴학하면 학자금 대출 못 받아?", "자퇴하면 학자금 대출 어떻게 돼?",
-            "학자금 대출 신청했는데 등록은 언제까지 해?", "학자금 대출 되는데 등록금은 언제까지 내?", "학자금 대출 받으려고 성적표 떼면 돼?", "학자금 대출 신청했으면 등록은 안 해도 돼?", "학자금 대출 때문에 성적표가 필요한데 어디서 떼?", "학자금 대출 받으려고 하는데 등록은 어떻게 해?", "학자금 대출 받을 건데요. 등록금은 언제까지 내요?", "학자금 대출 돼요?\n그리고 등록은 언제까지예요?", "학자금 대출이 늦게 나오면 어떻게 해?",
+            "학자금 대출 신청했는데 등록은 언제까지 해?", "학자금 대출 가능한데. 등록은 언제까지야?", "학자금 대출 되는데 등록금은 언제까지 내?", "학자금 대출 받으려고 성적표 떼면 돼?", "학자금 대출 신청했으면 등록은 안 해도 돼?", "학자금 대출 때문에 성적표가 필요한데 어디서 떼?", "학자금 대출 받으려고 하는데 등록은 어떻게 해?", "학자금 대출 받을 건데요. 등록금은 언제까지 내요?", "학자금 대출 돼요?\n그리고 등록은 언제까지예요?", "학자금 대출이 늦게 나오면 어떻게 해?",
             "학자금 대출 못 갚으면 졸업 안 돼?", "학자금 대출 상환은 언제부터 해?", "등록금을 학자금 대출로 냈어요. 환불은 어떻게 돼요?",
         ):
             with self.subTest(message=message):
@@ -748,6 +1003,20 @@ class MisreadNoteTests(unittest.TestCase):
                 self.assertNotIn(rule, text)
                 self.assertIn("가상 학위는 달빛으로 정한다.", text)
                 self.assertEqual(unwritten in text, asks_when)
+        for message in (
+            # 대학원은 앞으로의 계획이거나 다른 사람의 일이다. 「대학원 진학할 건데 학부 졸업논문 꼭 써야 해요?」에 졸업논문의 조를 모두 빼고 보냈다.
+            "대학원 진학할 건데 학부 졸업논문 꼭 써야 해?", "대학원 갈 건데 졸업논문 대신 시험 봐도 돼?", "대학원 붙었는데 졸업논문 언제까지 내?", "석사 진학 예정인데 졸업논문 언제까지 내?", "졸업논문 지도교수님이 대학원 오라고 하시는데 언제까지 내?",
+            "대학원 연구실에 들어가고 싶은데 졸업논문 언제까지 내?", "대학원 면접 준비하는데 논문 언제까지 내?", "석사 과정 지원하려는데 논문 언제까지 내?", "학부생인데 대학원 논문처럼 언제까지 내?",
+        ):
+            with self.subTest(message=message):
+                text = user_text(both, message)
+                self.assertIn(rule, text)
+                self.assertNotIn(unwritten, text)
+        for message in ("대학원생인데 졸업논문 언제까지 내?", "석사 2년차인데 졸업논문 언제까지 내?", "석사 졸업논문 준비는 언제까지 해?", "대학원 입학하면 학위논문 언제까지 내?", "박사 수료하고 논문 준비 중인데 몇 년 안에 내?", "학부 때 논문 안 썼는데 석사 논문은 언제까지 내?"):
+            with self.subTest(message=message):
+                text = user_text(both, message)
+                self.assertNotIn(rule, text)
+                self.assertIn(unwritten, text)
         for message in ("졸업논문 언제까지 내?", "학석사 연계인데 졸업논문 안 써도 돼?", "학·석사 연계인데 졸업논문 안 써도 돼?", "석사 휴학 몇 학기까지 돼?"):
             with self.subTest(message=message):
                 text = user_text(both, message)
@@ -883,7 +1152,7 @@ class MisreadNoteTests(unittest.TestCase):
             ("3학년 올라가려면 몇 학점 필요해?", "3학년으로 올라가려고 하는데 학점 얼마나 따야 해?", "3학년으로 진급하려면 몇 학점이야?", "3학년에 승급하려면 몇 학점이야?", "3학년이 되려면 몇 학점이야?", "3 학년 되려는데 몇 학점이야?", "3학년 올라갈 수 있는 학점이 얼마야?", "3학년 되는 데 몇 학점 필요해?",
              "3학년 진급 학점 얼마야?", "3학년 승급 학점 얼마야?", "3학년 진급 조건이 몇 학점이야?", "3학년 진급 기준 몇 학점이야?",
              *(f"학점 얼마나 {how}?" for how in ("따야 3학년 돼", "따야 3학년이 되나요", "따면 3학년 올라가", "따면 3학년으로 진급해", "따면 3학년에 승급해", "따면 3학년 될까", "이수해야 3학년 됨"))),
-            ("3학년 마치려면 몇 학점 필요해?", "3학년인데 몇 학점 들어야 해?", "내년에 3학년 되는데 몇 학점까지 들어?", "학점 안 보고 3학년도 되나요?", "1학년 되려면 몇 학점이야?", "3학년 올라가려면 뭐 해야 해?", "3학년 올라가려면 몇 학점이야? 졸업은?", "6학년 되려면 몇 학점이야?",
+            ("3학년 마치려면 몇 학점 필요해?", "3학년인데 몇 학점 들어야 해?", "내년에 3학년 되는데 몇 학점까지 들어?", "학점 안 보고 3학년도 되나요?", "1학년 되려면 몇 학점이야?", "3학년 되려면 전공학점 몇 학점 필요해?", "3학년 되려면 교양 학점 몇 학점이야?", "3학년 되려면 전필 몇 학점이야?", "3학년 올라가려면 뭐 해야 해?", "3학년 올라가려면 몇 학점이야? 졸업은?", "6학년 되려면 몇 학점이야?",
              # 한 학기에 몇 학점까지 신청할 수 있는지를 물었다.
              "복학하면 3학년 되는데 몇 학점까지 들을 수 있어?", "이번에 복학하면 3학년 되는데 몇 학점 신청돼요?", "내년이면 3학년 되는데 최대 몇 학점 가능해요?", "3학년 되려는데 이번 학기 몇 학점이야?", "방학이 지나면 3학년 되는데 학점은 얼마나 들어?",
              "학점 몇 점까지 들어야 3학년 돼? 한도는?"),
@@ -943,7 +1212,14 @@ class MisreadNoteTests(unittest.TestCase):
             ("en", "My tuition fee is paid. If I take a semester off, is it still good when I return?"), ("hi", "मैंने फ़ीस भर दी है लेकिन छुट्टी लेनी है। लौटने पर फिर से देनी होगी?"),
         ):
             with self.subTest(message=message):
-                self.assertIn("이미 낸 등록금을 복학할 때 쓸 수 있는지는 적혀 있지 않다", user_text(result, message, lang=lang))
+                sent = user_text(result, message, lang=lang)
+                self.assertIn("이미 낸 등록금을 복학할 때 쓸 수 있는지는 적혀 있지 않다. 다시 내야 한다거나 안 내도 된다고 단정하지 않는다.", sent)
+                self.assertNotIn("그 조 번호와 함께 답한다", sent)
+        # 한국어로 물으면 조 번호와 함께 답하라고 적는다. 적지 않으면 확인할 수 없다고만 답하곤 했다.
+        self.assertIn(
+            "다시 내야 한다거나 안 내도 된다고 단정하지 않고, 적혀 있지 않다는 것을 그 조 번호와 함께 답한다.",
+            user_text(self.sent("가상 2. 휴학 전 등록금 미납자는 가상으로 낸다.", path="제7조(가상 등록금)"), "가상 등록금을 낸 뒤에 휴학하면 돌아올 때 또 내야 하나요?"),
+        )
         for lang, message in (
             ("zh", "学费已经交了，休学的话可以退吗？等我回来再交可以吗？"), ("zh", "我要休学，复学的时候学费多少？"), ("en", "I paid my tuition. Can I get a refund if I take a leave and come back later?"), ("en", "I paid my tuition. Where is the library?"),
             ("en", "Do I pay tuition when I come back from leave?"), ("hi", "फ़ीस कब भरनी है?"),
@@ -1100,7 +1376,7 @@ class MoreLeaveNoteTests(unittest.TestCase):
 
     def test_a_plain_question_about_more_leave_gets_both_ways(self):
         for message in (
-            "휴학 연장 신청 어떻게 해?", "휴학 더 하고 싶은데 어떻게 해?", "작년에 쉬었는데 올해 또 쉬려면 어떻게 해?", "휴학을 늘리려면 무엇을 내?",
+            "휴학 연장 신청 어떻게 해?", "휴학 더 하고 싶은데 어떻게 해?", "작년에 쉬었는데 올해 또 쉬려면 어떻게 해?", "두 학기 쉬고 이어서 두 학기 또 내려면 어떻게 해?", "휴학을 늘리려면 무엇을 내?",
             "휴학 연달아 하려면 어떻게 해?", "휴학 계속하려면 어떻게 해?", "휴학 중인데 다음 학기에도 휴학하려면 어떻게 해?",
             "군대 갔다 왔는데 휴학 더 하려면 어떻게 해?", "전역했는데 휴학 연장 어떻게 해?",  # 군대에 다녀온 학생이 묻는 것은 일반휴학이다.
         ):
@@ -1137,6 +1413,7 @@ class MoreLeaveNoteTests(unittest.TestCase):
             *((self.result, message) for message in (
                 "휴학하면 재학연한 늘어나?", "휴학 신청 기간 연장돼?", "휴학 더 빨리 신청할 수 있어?", "휴학하려면 서류 추가로 내야 해?", "휴학 중에 알바 더 할 수 있어?", "추가 학기 다니는 중인데 휴학 돼?",
                 "휴학하면 기숙사 연장돼?", "휴학하면 가상 도서 대출 연장돼?", "휴학 기간이 끝났는데 계속 복학 절차를 밟지 않으면 어떻게 돼?", "휴학 중에 계절학기 또 들어도 돼?",
+                "1년 휴학하고 돌아오는데 학비 또 내야 돼요?", "휴학하고 돌아오면 수업료를 또 내요?",
             )),
         ):
             with self.subTest(message=message):
@@ -1174,6 +1451,36 @@ class NeededLeaveNoteTests(unittest.TestCase):
         # 학기 수는 적지 않는다. 규정이 바뀌면 틀린 말이 된다.
         self.assertNotRegex(f"{self.illness}{self.service}", r"\d")
         self.assertIn("전역이 늦어지면", self.service)  # 이 말이 없으면 「전역이 늦어져서」를 일반휴학의 예외로 답했다.
+
+    def test_neither_before_nor_after_the_service_is_it_the_leave_for_service(self):
+        # 「군대 가기 전에 한 학기 더 쉬고 싶은데 돼요?」에 의무 복무를 마칠 때까지 쉴 수 있다고 적어 보냈다. 이때 더 하는 것은 일반휴학이다.
+        for message in (
+            "군대 가기 전에 한 학기 더 쉬고 싶은데 돼?", "군대 가기 전까지 휴학 더 하려면 어떻게 해?", "입대 전에 휴학 더 해도 돼?", "입영 전인데 휴학 더 해도 돼?", "전역 후 여행 가려고 휴학 더 하고 싶어", "전역 뒤에 휴학 더 하려면 어떻게 해?", "전역하고 휴학 더 하고 싶어",
+            "전역하면 휴학 더 할 수 있어?", "제대한 다음에 휴학 더 해도 돼?", "소집해제 후 휴학 더 해도 돼?", "군 제대가 5월인데 내년까지 휴학 더 할 수 있어?", "군 복무를 마치고 휴학 더 하고 싶어", "군 복무를 3월에 마쳤는데 휴학 더 돼?", "5월에 전역하는데 내년까지 휴학 연장돼?", "5월에 제대하는데 내년까지 휴학 연장돼?",
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn("군입대휴학이고", user_text(self.result, message))
+                self.assertIn(ai_chat._MORE_LEAVE_NOTE, user_text({**self.result, "citations": MoreLeaveNoteTests.result["citations"]}, message))
+        # 더 쉬려는 질문이 아니면 군대의 말을 그대로 둔다.
+        for message, kept in (
+            ("전역하면 바로 복학할 수 있어?", True), ("전역하면 휴학 더 할 수 있어?", False),
+            # 「My military discharge is in May. Can I extend my leave until next year?」를 옮긴 글. 군입대휴학으로 내년까지 쉴 수 있다고 답했다.
+            ("병역 의무를 마친 5월에 다음 해까지 휴학을 연장할 수 있나요?", False), ("병역 의무를 마치고 휴학 더 할 수 있나요?", False), ("병역 의무 마쳤는데 휴학 더 할 수 있나요?", False), ("병역 의무를 3월에 마쳤을 때 휴학을 더 할 수 있나요?", False), ("병역 의무를 3월에 마치면 휴학을 더 할 수 있나요?", False),
+            *((f"전역이 {late} 병역 의무를 5월에 마치면 휴학을 더 할 수 있나요?", True) for late in ("늦어져", "미뤄져", "미루어져", "미뤘는데", "연기돼", "밀려", "밀렸는데", "길어져")), ("병역 의무를 마칠 때까지 휴학을 연장할 수 있나요?", True),
+        ):
+            with self.subTest(message=message):
+                self.assertIs(re.search("전역|병역", ai_chat._leave_text(message, message)) is not None, kept)
+        for message in ("5월에 전역하려다 늦어졌는데 내년까지 휴학 연장돼?", "내년 5월에 전역인데 휴학 연장돼?", "전역이 내년 5월인데 휴학 연장돼?", "전역이 5월로 미뤄졌는데 내년까지 휴학 연장돼?", "전역이 늦어져서 5월인데 내년까지 휴학 연장돼?", "입대가 연기됐는데 휴학 연장 어떻게 해?", "복무 중인데 휴학 연장 어떻게 해?", "제대가 밀려서 5월인데 내년까지 휴학 연장돼?"):
+            with self.subTest(message=message):
+                self.assertIn(self.service, user_text(self.result, message))
+
+    def test_a_relative_or_a_friend_who_is_ill_is_not_the_student(self):
+        for who in ("조카가", "이모가", "고모가", "삼촌이", "외숙모가", "사촌이", "손주가", "손자가", "손녀가", "친구가", "여자친구도", "여친이", "남친이", "애인이", "장인께서", "장모님께서"):
+            with self.subTest(who=who):
+                self.assertNotIn("질병휴학이고", user_text(self.result, f"{who} 많이 아파서 휴학 더 하려면 어떻게 해?"))
+        for message in ("친구랑 놀다가 다쳐서 휴학 더 하려면 어떻게 해?", "제가 아파서 휴학 더 하려면 어떻게 해?"):
+            with self.subTest(message=message):
+                self.assertIn(self.illness, user_text(self.result, message))
 
     def test_the_certificate_is_read_from_the_article_and_compared_with_the_one_in_the_question(self):
         # 2주 진단서로는 질병휴학을 할 수 없는데, 풀이를 받은 모델은 증빙자료를 내면 된다고 답했다. 주수는 조문에서 읽는다.
@@ -1334,6 +1641,14 @@ class NeededLeaveNoteTests(unittest.TestCase):
                 self.assertTrue(user_text(barred, message).endswith(f"</질문>\n\n{ai_chat._CAREER_NOTE} {ai_chat._LEAVE_BOARD_NOTE}\n\n{ai_chat.answer_format('ko')}"))
                 self.assertNotIn(self.note, user_text(self.result, message))  # 직업 군인을 뺀다고 적은 조문이 없으면 아무 풀이도 붙이지 않는다.
                 self.assertNotIn("직업 군인은 뺀다", user_text(self.result, message))
+        # 장교와 부사관도 의무로 복무하는 동안은 군입대휴학이다. 아무 글도 보내지 않으니 직업 군인이라 안 된다고 답했다.
+        for message in ("장교로 의무복무 중인데 휴학 더 할 수 있어?", "부사관으로 의무 복무 4년인데 군휴학 연장돼?"):
+            with self.subTest(message=message):
+                self.assertIn(self.service, user_text(barred, message))
+                self.assertNotIn(ai_chat._CAREER_NOTE, user_text(barred, message))
+        for message in ("장교 의무복무 끝나고 더 남기로 했는데 휴학 연장돼?", "부사관 의무복무를 마치고 더 있는데 휴학 연장돼?", "장교 의무복무 다 했는데 더 남으면 휴학 연장돼?", "부사관 의무복무 후에 더 남는데 휴학 연장돼?", "부사관 의무 복무 이후에 더 남는데 휴학 연장돼?", "의무복무 마친 부사관인데 휴학 연장돼?", "부사관 의무복무 뒤에 더 남는데 휴학 연장돼?"):
+            with self.subTest(message=message):
+                self.assertIn(ai_chat._CAREER_NOTE, user_text(barred, message))
         for message in ("전역이 늦어져서 휴학 연장해야 하는데 어떻게 해?", "가상장교육관 공사 때문에 전역이 늦어졌는데 휴학 연장돼?"):
             with self.subTest(message=message):
                 self.assertIn(self.service, user_text(barred, message))
@@ -1425,7 +1740,10 @@ class NeededLeaveNoteTests(unittest.TestCase):
         # 조문이 학년으로 적었고 질문에도 학년이 있으면 서버가 견준다. 조건만 적어 보냈더니 모델은 일곱 살 아이도 안 된다고 답했다.
         graded = {**RESULT, "citations": [{**kept("9학기"), "snippet": "4. 임신‧출산‧육아(초등 5학년 이하의 자녀): 9학기"}, board]}
         nine, age = ai_chat._CHILD_LEAVE_NOTE.format("9학기"), "초등 5학년 이하의 자녀"
-        for child in ("초등학교 6학년 아이", "초6 딸", "초 6학년 딸", "아이가 이제 6학년인데", "중학생 아들", "아들이 중학교 가는데", "고2 딸", "딸이 12살인데"):
+        for child in (
+            "초등학교 6학년 아이", "초6 딸", "초 6학년 딸", "아이가 이제 6학년인데", "중학생 아들", "아들이 중학교 가는데", "고2 딸", "딸이 12살인데",
+            "13살 딸", "13살 먹은 딸", "중학교 1학년 아들", "고등학교 2학년 딸", "중학교 다니는 아들", "중학교 1학년 아들이 아픈데",
+        ):
             with self.subTest(child=child):
                 text = user_text(graded, f"{child} 때문에 육아휴학 연장 어떻게 해?")
                 self.assertIn(f"</질문>\n\n{ai_chat._CHILD_TOO_OLD_NOTE.format(age)} {ai_chat._LEAVE_BOARD_NOTE}\n\n", text)
@@ -1438,13 +1756,21 @@ class NeededLeaveNoteTests(unittest.TestCase):
             with self.subTest(child=child):
                 self.assertTrue(user_text(graded, f"{child} 때문에 육아휴학 연장 어떻게 해?").endswith(f"</질문>\n\n{nine}\n\n{ai_chat.answer_format('ko')}"))
         self.assertIn(f"{ai_chat._CHILD_AGE_NOTE.format(age)} {nine}", user_text(graded, "초등학생 아이 때문에 육아휴학 연장 어떻게 해?"))
+        # 아직 그 학년이 아닌 아이를 벌써 큰 아이로 읽고 더 쉴 수 없다고 적어 보냈다.
+        for child in (
+            "아이가 곧 초등학교 6학년이 되는데", "내년에 초등학교 6학년 되는 아이", "아이가 내년에 초등학교 6학년인데", "내후년에 초등학교 6학년인 아이", "다음 달에 초등학교 6학년인 아이", "초등학교 6학년 올라가는 아이", "초등학교 6학년이 될 아이", "초등학교 6학년 예정인 아이",
+        ):
+            with self.subTest(child=child):
+                text = user_text(graded, f"{child} 때문에 육아휴학 연장 어떻게 해?")
+                self.assertIn(f"</질문>\n\n{ai_chat._CHILD_AGE_NOTE.format(age)} {nine}\n\n", text)
+                self.assertNotIn("보다 커서", text)
         # 아픈 사람이 아이인지 학생인지
         for asked in ("아기가 아파서 휴학 더 하려면 어떻게 해?", "딸이 많이 아파서 휴학 더 하려면 어떻게 해?", "애가 입원해서 휴학 더 하려면 어떻게 해?"):
             with self.subTest(message=asked):
-                self.assertIn(f"</질문>\n\n{ai_chat._CHILD_IS_ILL_NOTE} {note}\n\n", user_text(result, asked))
+                self.assertIn(f"</질문>\n\n{ai_chat._CHILD_IS_ILL_NOTE.format(' 조문에 적힌 아이(가상 나이의 자녀)일 때만 할 수 있다.')} {note}\n\n", user_text(result, asked))
         for asked in ("아이 낳고 아파서 휴학 더 하려면 어떻게 해?", "아이를 돌보다 다쳐서 휴학 더 하려면 어떻게 해?"):
             with self.subTest(message=asked):
-                self.assertNotIn(ai_chat._CHILD_IS_ILL_NOTE, user_text(result, asked))
+                self.assertNotIn("아픈 아이를 돌보려고", user_text(result, asked))
         # 아이의 일이 아닌데 글자만 같은 말. 이 풀이가 붙으면 자격증을 따려는 학생에게 육아휴학을 답하고, 심의를 적은 항까지 뺀다.
         for asked in ("자격증 딸 때까지 휴학 더 하려면 어떻게 해?", "영어 실력 키우려고 휴학 더 하려면 어떻게 해?", "가게를 키우느라 휴학 더 하려면 어떻게 해?", "취업 준비하느라 애를 먹어서 휴학 더 하려면 어떻게 해?", "발목이 다 낳을 때까지 휴학 더 하려면 어떻게 해?", "병이 낳지 않아서 휴학 더 하려면 어떻게 해?", "아이디어 공모전 때문에 휴학 더 하려면 어떻게 해?", "면허를 딸 거라 휴학 더 하려면 어떻게 해?"):
             with self.subTest(message=asked):
@@ -1827,9 +2153,24 @@ class ExtraFeeNoteTests(unittest.TestCase):
                 self.assertEqual([row for row in rows if row in sent], rows)
         asked = self.found(search_words="등록금", translated="이번이 11학기인데 등록금을 전액 내야 하나요?\n등록금")
         self.assertIn("신청한 학점에 따라 2/9부터 전액까지 다릅니다", user_text(asked, "fictional: full tuition?", lang="en"))
+        # 과목이 여럿이거나 학점을 여러 번 말했으면 모두 몇 학점인지 알 수 없다. 「9학기째인데 3학점 과목 네 개 들으면」에 등록금의 6분의 1이라고 적어 보냈다.
+        for message in ("11학기째인데 3학점 과목 네 개 들으면 등록금 전액 내?", "11학기인데 3학점 두 개 들으면 등록금 얼마야?", "11학기째인데 재수강 3학점이랑 전공 3학점 들으면 등록금 얼마야?", "11학기째인데 3학점 취소하면 등록금 얼마야?",
+                        *(f"11학기째인데 {first} 3학점 남{link} {then} 3학점만 들으면 등록금 얼마야?" for first, link, then in (("졸업까지", "았고", "이번에"), ("교양", "았는데", "전공"), ("전공", "았는데", "교양"), ("전공", "았는데", "재수강으로"), ("전공", "았는데", "한 과목")))):
+            with self.subTest(message=message):
+                sent = user_text(self.found(), message)
+                self.assertIn("11학기째 등록금은 신청한 학점에 따라 9분의 2부터 전액까지 다릅니다(제5조 제4항). 이것을 먼저 답한다.\n\n", sent)
+                self.assertEqual([row for row in rows if row in sent], rows)
+        for message in (
+            "11학기째인데 3학점 한 과목만 들으면 등록금 얼마야?", "10학기를 다 다녔는데 3학점이 모자라서 한 학기 더 다녀야 해요. 3학점만 들어도 등록금 다 내?", "11학기째인데 3학점 남았어요. 3학점만 들으면 등록금 얼마야?", "11학기째인데 3학점 더 남아서 3학점만 들으면 등록금 얼마야?",
+        ):
+            with self.subTest(message=message):
+                self.assertIn("3학점을 신청하면 등록금의 9분의 2이다", user_text(self.found(), message))
         for lost in (rows[:2], rows[2:]):  # 얼마부터 얼마까지인지 조문에서 읽지 못하면 적지 않는다.
             with self.subTest(lost=lost):
                 self.assertNotIn("이것을 먼저 답한다", user_text(self.found((self.FEE[0], "\n".join((self.FEE[1].split("\n")[0], *lost)))), "11학기째인데 등록금 얼마야?"))
+
+    def test_a_friend_with_the_same_semester_changes_nothing(self):
+        self.assertIn("11학기째 등록금은 신청한 학점에 따라", user_text(self.found(), "친구랑 쉬었다가 이제 11학기째예요. 등록금 얼마야?"))
 
     def test_the_rows_are_found_without_the_dates_of_the_amendments(self):
         # 부칙 쪽지가 붙으면 개정 날짜를 지우고 보낸다. 날짜까지 견주니 네 줄이 모두 빠져, 모델이 학점마다 얼마인지를 지어냈다(2027-01-01 실제 모델).
@@ -1848,15 +2189,17 @@ class ExtraFeeNoteTests(unittest.TestCase):
             ("11학기째인데 등록금 다 내야 돼?", "11학기째 등록금은 신청한 학점에 따라 9분의 2부터 전액까지 다릅니다(제5조 제4항)."),
             ("11학기째인데 5학점만 들으면 등록금 얼마야?", "11학기째는 신청한 학점에 따라 낸다. 5학점을 신청하면 등록금의 9분의 2이다(제5조 제4항)."),
             ("가상건축학전공 11학기째인데 등록금 얼마야?", "가상건축학전공은 13학기째부터 학점에 따라 낸다. 그 전에는 몇 학점을 들어도 등록금의 전액을 낸다(제5조 제4항)."),
+            ("막학기인데 5학점만 들으면 등록금 다 내요?", f"{self.BOTH} 5학점을 신청하면 등록금의 9분의 2이다."),
         ):
+            articles = (self.FULL, self.FEE) if told.startswith(self.BOTH) else (self.FEE,)
             answer = f"{told}\n\n- 가상 고지서를 보고 냅니다."
             chat = ai_chat.AiChat(SETTINGS, transport=FakeTransport([sse(delta(content=answer))]))
 
-            async def collect(chat=chat, message=message):
-                return [event async for event in chat.events(self.found(), message, "fast", markdown=True)]
+            async def collect(chat=chat, message=message, articles=articles):
+                return [event async for event in chat.events(self.found(*articles), message, "fast", markdown=True)]
 
             with self.subTest(message=message):
-                self.assertIn(told, user_text(self.found(), message))
+                self.assertIn(told, user_text(self.found(*articles), message))
                 self.assertEqual(answer_text(run_without_sockets(collect())), answer)
 
     def test_the_semester_and_the_credits_are_read_from_the_students_own_words(self):
@@ -1907,23 +2250,64 @@ class ExtraFeeNoteTests(unittest.TestCase):
             ("10학기째인데 다음 학기 등록금 얼마야?", 11), ("10학기째인데 담학기 등록금 얼마야?", 11), ("10학기째인데 한 학기 더 다니면 등록금 얼마야?", 11), ("10학기째인데 1학기 더 들으면 등록금 얼마야?", 11),
             ("5학년 2학기인데 졸업 못 하면 등록금 얼마 내?", 11), ("10학기째인데 졸업이 안 되면 등록금 얼마야?", 11), ("10학기째인데 초과학기 다니면 등록금 얼마야?", 11), ("10학기째인데 더 다니면 등록금 얼마야?", 11),
             ("10학기를 다 다녔는데 다음 학기 등록금 얼마야?", 11), ("11학기째인데 다음 학기 등록금 얼마야?", 11), ("가상건축학전공 12학기째인데 다음 학기 등록금 얼마야?", 13),
+            # 「4학년 다 마쳤는데 6학점 모자라요. 등록금 얼마예요?」를 아직 4학년인 학생으로 읽고 전액이라는 항만 보냈다.
+            ("5학년 다 마쳤는데 학점이 모자라요. 등록금 얼마야?", 11), ("5학년을 마친 뒤에 더 다니면 등록금 얼마야?", 11), ("5학년 2학기까지 다녔는데 학점이 모자라요. 등록금 얼마야?", 11), ("5학년까지 다 다녔는데 학점이 모자라요. 등록금 얼마야?", 11), ("10학기까지 마쳤는데 학점이 모자라요. 등록금 얼마야?", 11), ("5학년 2학기를 끝냈는데 학점이 모자라요. 등록금 얼마야?", 11),
+            ("5학년 꽉 채웠는데 학점이 모자라요. 등록금 얼마야?", 11), ("10학기 이수했는데 학점이 모자라요. 등록금 얼마야?", 11), ("10학기를 이수하고 더 다니면 등록금 얼마야?", 11), ("10학기 이수 완료했는데 등록금 얼마야?", 11),
+            ("5학년인데 11학기째예요. 등록금 얼마야?", 11), ("10학기째인데 졸업할 수 없으면 등록금 얼마야?", 11), ("5학년 2학기 다닌 다음 학기 등록금 얼마야?", 11),
         ):
             with self.subTest(message=message):
                 self.assertEqual(self.goes(message, self.FULL, self.FEE), ["학점"])
                 self.assertIn(f"{term}학기째 등록금은 신청한 학점에 따라", user_text(self.found(self.FULL, self.FEE), message))
         for message in (
             "9학기를 다 다녔는데 다음 학기 등록금 얼마야?", "3학년인데 다음 학기 등록금 얼마야?", "9학기째인데 한 학기 더 다니면 등록금 얼마야?", "가상건축학전공 10학기째인데 다음 학기 등록금 얼마야?",
-            "가상건축학전공 11학기를 다 다녔는데 다음 학기 등록금 얼마야?", "신입생인데 5학점만 들으면 등록금 반만 내?", "새내기 등록금 얼마야?", "신입생인데 다음 학기 등록금 얼마야?",
+            "가상건축학전공 11학기를 다 다녔는데 다음 학기 등록금 얼마야?", "신입생인데 5학점만 들으면 등록금 반만 내?",
+            "5학년 끝나기 전에 등록금 얼마야?", "5학년 끝나가는데 등록금 얼마야?", "5학년 마치려면 등록금 얼마야?", "5학년 이수학점만 들으면 등록금 얼마야?", "10학기를 이수하고 있는데 등록금 얼마야?", "5학년 이수 중인데 등록금 얼마야?",
+            "10학기째인데 5학점 남아서 5학점만 들으면 등록금 얼마야?", "9학기째인데 학점이 모자라요. 등록금 얼마야?", "졸업유예 안 하고 10학기째 등록금 얼마야?", "새내기 등록금 얼마야?", "신입생인데 다음 학기 등록금 얼마야?", "3학년 6학기째예요. 등록금 얼마야?",
         ):
             with self.subTest(message=message):
                 self.assertEqual(self.goes(message, self.FULL, self.FEE), ["전액"])
         for message in (
             "3학년인데 초과학기 다니면 등록금 얼마야?", "9학기째인데 졸업 못 하면 등록금 얼마야?", "5학년인데 다음 학기 등록금 얼마야?", "9학기에서 11학기로 넘어가면 등록금 얼마야?", "신입생 때 등록금 얼마였어?",
+            # 마지막 학년인데 학점이 모자라거나 졸업이 늦어졌다. 지금 학기를 물었는지 그 뒤를 물었는지 알 수 없다.
+            "10학기째인데 학점이 모자라요. 등록금 얼마야?", "5학년인데 졸업학점이 부족해요. 등록금 얼마야?", "5학년인데 부족한 학점이 많아요. 등록금 얼마야?", "5학년인데 학점을 못 채웠어요. 등록금 얼마야?", "5학년인데 학점을 못 땄어요. 등록금 얼마야?",
+            "5학년인데 졸업이 늦어져요. 등록금 얼마야?", "5학년인데 졸업이 한 학기 밀렸어요. 등록금 얼마야?", "5학년인데 추가로 다니면 등록금 얼마야?", "5학년인데 졸업할 수 없습니다. 등록금은 얼마인가요?", *(f"{who} 11학기째인데 저는 2학년이에요. 등록금 얼마야?" for who in ("친구는", "선배는", "동기는", "룸메는")),
             "등록금은 9학기 째까지 전액이야?", "11학기째인데 10학기까지랑 등록금 내는 법이 달라?",
         ):
             with self.subTest(message=message):  # 몇 학기째의 일인지 하나로 정할 수 없으면 두 항을 모두 보낸다.
                 self.assertEqual(self.goes(message, self.FULL, self.FEE), ["전액", "학점"])
                 self.assertNotIn("이것을 먼저 답한다", user_text(self.found(self.FULL, self.FEE), message))
+
+    def test_a_semester_is_told_from_something_done_in_it(self):
+        # 중국어 「大一下学期只上两门课，学费可以打折吗？」를 「1학년 2학기 때 과목이 두 개뿐이면」으로 옮기면 지난 일로 읽어 두 항을 모두 보냈고, 9학기째부터의 값을 답했다(2027-01-01 실제 모델).
+        for message in ("2학년 1학기 때 과목이 두 개뿐이면 등록금 줄어?", "2학년 때 과목이 두 개면 등록금 줄어?", "새내기 때 한 과목이면 등록금 줄어?", "3학기 때 5학점이면 등록금 줄어?", "2학년 때 5학점만 신청하면 등록금 줄어?", "2학년 때 과목이 적으면 등록금 줄어?"):
+            with self.subTest(message=message):
+                self.assertEqual(self.goes(message, self.FULL, self.FEE), ["전액"])
+        for done in ("들은 과목이", "F 받은 과목이", "C+ 맞은 과목이", "이수한 과목이", "수강한 과목이", "딴 학점이", "낸 돈이", "망친 과목이", "들었던 과목이", "좋아했던 과목이", "받았던 점수가", "못 들은 과목이", "못들은 과목이", "교양 못 들은 과목이"):
+            with self.subTest(done=done):  # 그때 한 일을 말했을 뿐, 지금 몇 학년인지는 말하지 않았다.
+                self.assertEqual(self.goes(f"2학년 때 {done} 많으면 등록금 얼마야?", self.FULL, self.FEE), ["전액", "학점"])
+        for border in ("놀다가", "놀았는데", "좋은데", "초반인데", "많던데", "좋았지만"):
+            with self.subTest(border=border):  # 앞마디에서 지난 일을 말하고 뒷마디에서 지금의 일을 물었다.
+                self.assertEqual(self.goes(f"2학년 때 {border} 지금 5학점이면 등록금 얼마야?", self.FULL, self.FEE), ["전액", "학점"])
+        for message in ("2학년 때 5학점 들었으면 등록금 얼마야?", "2학년 때 그 별 과목을 너무나 힘들게 배워서 지금은 5학점이면 등록금 얼마야?"):
+            with self.subTest(message=message):
+                self.assertEqual(self.goes(message, self.FULL, self.FEE), ["전액", "학점"])
+
+    def test_a_student_who_fills_the_credits_in_a_seasonal_class_gets_no_row_by_credits(self):
+        # 「4학년인데 3학점이 모자라요. 계절학기로 채우려는데 등록금은 얼마예요?」에 9학기째부터 학점에 따라 내는 항으로, 계절수업의 수강료가 등록금의 6분의 1이라고 답했다.
+        for season in ("계절학기로", "방학에", "여름에", "겨울에", "동계 학기로", "하계 학기로"):
+            with self.subTest(season=season):
+                self.assertEqual(self.goes(f"5학년인데 3학점이 모자라요. {season} 채우려는데 등록금은 얼마야?", self.FULL, self.FEE), ["전액"])
+        self.assertEqual(self.goes("5학년인데 3학점이 모자라요. 계절학기 말고 한 학기 더 다니면 등록금은 얼마야?", self.FULL, self.FEE), ["전액", "학점"])
+        # 다닐 학기를 다 마치고 계절학기만 듣는 학생은 정규 학기에 등록하지 않는다. 수강료를 적은 조가 함께 갈 때만 두 항을 뺀다.
+        season = ("제9조(가상 수강료)", "① 가상 계절수업의 수강료는 학점당 가상 구슬로 낸다.")
+        for message, articles, kept in (
+            ("10학기 다 다녔는데 3학점 모자라요. 계절학기로 들으면 등록금 얼마야?", (self.FULL, self.FEE, season), []), ("5학년까지 다 마쳤는데 여름 계절학기 들으려고요. 등록금 또 내야 해?", (self.FEE, season, self.OTHER), ["고지"]),
+            ("10학기 다 다녔는데 3학점 모자라요. 계절학기로 들으면 등록금 얼마야?", (self.FEE, self.OTHER), ["학점", "고지"]), ("10학기 다 다녔는데 3학점 모자라요. 등록금 얼마야?", (self.FEE, season), ["학점"]),
+            ("10학기 다 다녔는데 3학점 모자라요. 계절학기 말고 한 학기 더 다니면 등록금 얼마야?", (self.FULL, self.FEE, season), ["학점"]), ("10학기 다 다녔는데 계절학기 말고 정규로 더 다니면 등록금 얼마야?", (self.FEE, season), ["학점"]), ("10학기 다 다녔고 계절학기 듣는데 다음 학기 등록금 얼마야?", (self.FEE, season), ["학점"]),
+            ("5학년인데 3학점이 모자라요. 계절학기로 들으면 등록금 얼마야?", (self.FULL, self.FEE, season), ["전액"]), ("10학기 다 다녔는데 계절학기로 졸업하는 게 더 싸요?", (self.FEE, season), ["학점"]),
+        ):
+            with self.subTest(message=message, articles=[path for path, _ in articles]):
+                self.assertEqual(self.goes(message, *articles), kept)
 
     def test_a_fee_that_does_not_fit_is_left_out_even_alone(self):
         # 「How much is the tuition for a sophomore?」에 학점에 따라 내는 항만 찾아져, 세 번 모두 1학점부터 3학점까지는 6분의 1이라고 답했다(2027-01-01 실제 모델).
@@ -1942,6 +2326,114 @@ class ExtraFeeNoteTests(unittest.TestCase):
         both = ("제5조(가상 등록금)", f"{self.FULL[1]}\n{self.FEE[1]}")  # 두 항이 한 조각에 있으면 맞는 항도 그 안에 있으므로 빼지 않는다.
         self.assertEqual(self.goes("2학년 등록금 얼마야?", both, self.OTHER), ["전액", "학점", "고지"])
 
+    BOTH = (
+        "등록금은 10학기째까지(가상건축학전공은 12학기째까지) 몇 학점을 들어도 전액을 낸다(제5조 제3항). "
+        "11학기째(가상건축학전공은 13학기째)부터는 신청한 학점에 따라 낸다(제5조 제4항)."
+    )
+    NOT_KNOWN = " 몇 학기째인지 모르므로 두 경우를 한 문장씩 모두 답한다.\n\n"
+
+    def test_both_cases_are_told_when_the_semester_is_not_known(self):
+        # 「졸업까지 6학점 남았는데 등록금 다 내요?」에 3분의 1만 내면 된다고만 답하고, 「막학기인데 6학점만 들으면 등록금 반만 내나요?」에는 전액이라고만 답했다(2027-01-01 실제 모델).
+        rows = self.FEE[1].split("\n")[1:]
+        for message in (
+            "막학기인데 등록금 다 내야 돼요?", "막 학기 등록금 얼마예요?", "마지막 학기 학비 얼마나 나와?", "마지막학기에 두 과목만 들어도 등록금 감면받을 수 있나요?", "끝학기인데 등록금 반만 내?", "졸업학기 등록금 얼마야?", "졸업 학기 등록금 얼마야?", "졸업까지 얼마 안 남았는데 등록금 다 내?", "졸업 예정인데 등록금 다 내?", "졸업예정인데 등록금 다 내?",
+            "학점 적게 들으면 등록금 줄어요?", "과목 하나만 들으면 등록금 얼마야?", "다음 학기에 학점 조금만 들으면 등록금 덜 내?", "2학점 과목 세 개 들으면 등록금 얼마야?", "막학기에 재수강 하나만 들으면 등록금 다 내야 돼요?",
+        ):
+            with self.subTest(message=message):
+                sent = user_text(self.found(self.FULL, self.FEE), message)
+                self.assertIn(self.BOTH + self.NOT_KNOWN, sent)
+                self.assertEqual([row for row in rows if row in sent], rows)
+                for alone in (self.FULL, self.FEE):  # 한 항만 가면 다른 경우를 알려 줄 조문이 없다.
+                    self.assertNotIn("두 경우를 한 문장씩", user_text(self.found(alone, self.OTHER), message))
+        for message, credits, share, kept in (
+            ("막학기인데 5학점만 들으면 등록금 반만 내나요?", 5, "9분의 2", rows[:1]), ("졸업까지 6학점 남았는데 등록금 다 내요?", 6, "7분의 3", rows[1:2]), ("15학점 들으면 등록금 전액이에요?", 15, "전액", rows[2:]),
+            ("신입생 때 놀다가 지금 막학기인데 8학점이면 등록금 반만 내요?", 8, "7분의 3", rows[1:2]), ("5학년인데 5학점이 모자라요. 등록금 다 내요?", 5, "9분의 2", rows[:1]),  # 지어낸 규정은 5학년까지 전액이다.
+        ):
+            with self.subTest(message=message):
+                sent = user_text(self.found(self.FULL, self.FEE), message)
+                self.assertIn(f"{self.BOTH} {credits}학점을 신청하면 등록금의 {share}이다.{self.NOT_KNOWN}", sent)
+                self.assertEqual([row for row in rows if row in sent], kept)
+                self.assertIn(self.FULL[1], sent)
+        architect = user_text(self.found(self.FULL, self.FEE), "가상건축학전공 막학기인데 5학점이면 등록금 얼마야?")
+        self.assertIn(f"등록금은 12학기째까지 몇 학점을 들어도 전액을 낸다(제5조 제3항). 13학기째부터는 신청한 학점에 따라 낸다(제5조 제4항). 5학점을 신청하면 등록금의 9분의 2이다.{self.NOT_KNOWN}", architect)
+        abroad = self.found(self.FULL, self.FEE, search_words="등록금", translated="이번이 마지막 학기인데 5학점만 들으면 등록금을 전액 내야 하나요?\n등록금")
+        self.assertIn("5학점을 신청하면 등록금의 2/9이다. 몇 학기째인지 모르므로", user_text(abroad, "fictional: last semester, 5 credits, full tuition?", lang="en"))
+        # 첫 학점이 하나뿐이고 드는 줄이 없으면 얼마인지는 적지 않는다.
+        self.assertIn(self.BOTH + self.NOT_KNOWN, user_text(self.found(self.FULL, self.FEE), "막학기인데 1학점만 들으면 등록금 얼마야?"))
+
+    def test_both_cases_are_not_told_of_another_matter(self):
+        for message in (
+            # 몇 학기째인지 말했거나 한 학기를 더 다닌다
+            "2학년인데 5학점만 들으면 등록금 줄어?", "4학년 2학기에 5학점만 들으면 등록금 반만 내?", "11학기째인데 5학점만 들으면 등록금 얼마야?", "10학기까지는 학점 적게 들어도 등록금 전액이에요?", "10학기에서 11학기로 넘어가면 학점에 따라 등록금 줄어?", "4학년 2학기인데 5학점이 모자라요. 등록금 다 내요?",
+            "초과학기에 5학점 들으면 등록금 반만 내요?", "추가 학기에 5학점 들으면 등록금 반만 내요?", "5학점 때문에 더 다니면 등록금 다 내요?", "한 학기 더 해야 하는데 5학점이면 등록금 얼마예요?", "1년 더 해야 하는데 5학점이면 등록금 얼마예요?", "1년더 해야 하는데 5학점이면 등록금 얼마예요?", "졸업 못 하면 등록금 다 내요? 5학점 모자라요",
+            # 다른 돈, 다른 학생, 등록금을 덜 내는 다른 까닭
+            "막학기에 계절로 5학점 들으면 등록금 얼마예요?", "막학기에 졸업유예하면 등록금 얼마예요?", "막학기에 휴학하면 등록금 얼마예요?", "복수전공 막학기 등록금 얼마예요?", "대학원 마지막 학기 등록금 얼마예요?", "편입생인데 막학기 등록금 다 내요?", "막학기 등록금 분납하면 얼마씩 내요?", "막학기 등록금 분할하면 얼마씩 내요?", "막학기에 장학금 받으면 등록금 얼마예요?",
+            "형편이 어려운데 막학기 등록금 깎아줘요?", "장애가 있는데 5학점만 들으면 등록금 반만 내요?", "막학기에 성적이 좋으면 등록금 깎아줘요?",
+            # 학점이 성적을 뜻하거나, 감면받을 자격을 물었거나, 얼마인지 묻지 않았다
+            "학점 낮으면 등록금 다 내요?", "학점이 낮으면 등록금 얼마예요?", "학점이 높으면 등록금 덜 내요?", "학점 안 좋으면 등록금 전액 내요?", "학점이 안좋으면 등록금 전액 내요?", "학점이 나쁘면 등록금 다 내요?",
+            "5학점 들으면 등록금 감면 얼마나 돼요?", "5학점 들으면 등록금 할인 얼마나 돼요?", "몇 학점 들어야 등록금 혜택이 얼마예요?", "14학점이면 등록금 전액 후보예요?", "5학점 들으면 등록금 반값 대상이에요?",
+            "막학기 등록금 어디서 내요?", "막학기인데 5학점 들으면 얼마나 바빠요?", "등록금 얼마예요?",
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn("두 경우를 한 문장씩", user_text(self.found(self.FULL, self.FEE), message))
+        # 옮긴 글에서 빠진 학기는 학생이 쓴 글에서 읽는다.
+        for message, told in (("fictional: it is my 11th semester, last one, full tuition?", False), ("fictional: it is my last semester, full tuition?", True)):
+            asked = self.found(self.FULL, self.FEE, search_words="등록금", translated="마지막 학기인데 등록금을 전액 내야 하나요?\n등록금")
+            with self.subTest(message=message):
+                self.assertIs("두 경우를 한 문장씩" in user_text(asked, message, lang="en"), told)
+
+    def test_both_cases_are_settled_by_the_articles(self):
+        # 조문이 두 경우를 모두 정했다. 적혀 있지 않은 일을 다루는 지침을 함께 보내지 않는다.
+        with patch.object(ai_chat, "is_open_case", lambda *args: True):
+            self.assertFalse(ai_chat._leaves_it_open(self.found(self.FULL, self.FEE), "학점 적게 들으면 등록금 줄어요?"))
+            self.assertTrue(ai_chat._leaves_it_open(self.found(self.FEE), "학점 적게 들으면 등록금 줄어요?"))
+            # 한쪽 항을 빼고 보내는 질문이면, 빼기 전의 조문을 받아도 두 경우를 적은 질문으로 보지 않는다. 지침을 보냈는지 두 번 묻는데 답이 달랐다.
+            self.assertTrue(ai_chat._leaves_it_open(self.found(self.FULL, self.FEE), "D+ 과목을 재수강하면 등록금 얼마 더 내요?"))
+
+    def test_a_plain_retake_is_not_sent_the_fee_by_credits(self):
+        # 「F맞은 전필 다시 들으면 등록금 따로 얼마 더 내야돼?」에 9학기째부터 학점에 따라 내는 값을, 재수강하면 더 내는 돈이라고 답했다(2027-01-01 실제 모델, 세 번 모두).
+        for again in ("F 맞은 별 과목 다시 들으면", "D+ 과목을 재수강하면", "그 과목 다시 들을 때", "별 과목 다시 들어도", "F 나온 과목 다시 듣는데"):
+            with self.subTest(again=again):
+                self.assertEqual(self.goes(f"{again} 등록금 얼마 더 내야 돼?", self.FULL, self.FEE, self.OTHER), ["전액", "고지"])
+                self.assertEqual(self.goes(f"{again} 등록금 얼마 더 내야 돼?", self.FEE, self.OTHER), ["학점", "고지"])  # 맞는 항이 없으면 빼지 않는다.
+        for longer in (
+            "재수강 때문에 졸업이 늦어지면", "재수강하려고 1학기 더 하면", "재수강하려고 학기 더 다니면", "F 하나 재수강하려고 한 학기 다니면", "재수강하느라 더 다니면", "재수강하느라 더 다녀야 하면", "재수강하느라 더 다닐 때", "마지막 과목을 재수강하면",
+            "막학기에 재수강하면", "막 학기에 재수강하면", "재수강으로 5학년까지 다니면", "재수강으로 5 학년까지 가면", "5년째인데 재수강하면", "6년 차인데 재수강하면", "재수강 때문에 1년 더 걸리면", "재수강 때문에 1년더 걸리면", "재수강 하나만 남은 상태면", "남은 F 과목 다시 들으면", "재수강이 남았으면", "재수강할 게 남아서", "재수강하려고 초과로 다니면", "재수강하려고 추가 학기를 다니면", "계절수업에서 재수강하면", "방학에 재수강하면", "여름에 재수강하면", "겨울에 재수강하면",
+        ):
+            with self.subTest(longer=longer):  # 그 일로 학교를 더 다니는지 알 수 없으면 두 항을 모두 보낸다.
+                self.assertEqual(self.goes(f"{longer} 등록금 얼마 더 내야 돼?", self.FULL, self.FEE), ["전액", "학점"])
+        self.assertEqual(self.goes("11학기째인데 재수강하면 등록금 얼마야?", self.FULL, self.FEE), ["학점"])
+        self.assertEqual(self.goes("5학년인데 다음 학기에 재수강하면 등록금 얼마야?", self.FULL, self.FEE), ["전액", "학점"])
+        # 쉰 학기가 있거나 학기를 둘 말하면 몇 학기째인지 정하지 못한다. 그래도 학점에 따라 내는 학기를 말했으면 그 항을 빼지 않는다.
+        for message, kept in (
+            ("1년 쉬고 11학기째인데 F 맞은 과목 재수강하면 등록금 더 내?", ["전액", "학점"]), ("11학기째인데 9학기째에 F 받은 과목 재수강하면 등록금 얼마야?", ["전액", "학점"]),
+            ("1년 쉬고 10학기째인데 F 맞은 과목 재수강하면 등록금 더 내?", ["전액"]), ("3학기째에 F 받은 과목을 9학기째에 재수강하면 등록금 얼마야?", ["전액"]),
+            ("2025년에 F 맞은 과목 재수강하면 등록금 얼마야?", ["전액"]),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(self.goes(message, self.FULL, self.FEE), kept)
+        # 다시 들을 과목만 듣는 학생은 학점에 따라 내는 학기일 수 있다. 「재수강 3학점만 들으면 등록금 얼마예요?」에 전액이라는 항만 보냈다.
+        for few in ("재수강 5학점만 하면", "F 맞은 한 과목만 다시 들으면", "재수강 하나만 들으면", "재수강 두 개만 하면", "필수만 다시 들으면", "전필만 다시 들으면", "교필만 다시 들으면", "재수강만 하면", "F 맞은 거만 다시 들으면", "F 맞은 것만 다시 들으면",
+                    "재수강으로 5학점 들으면", "재수강으로 5학점을 들으면", "재수강하는 과목 5학점으로 듣는데", "재수강 5학점들으면"):
+            with self.subTest(few=few):
+                self.assertEqual(self.goes(f"{few} 등록금 얼마야?", self.FULL, self.FEE), ["전액", "학점"])
+                self.assertIn("두 경우를 한 문장씩", user_text(self.found(self.FULL, self.FEE), f"{few} 등록금 얼마야?"))
+        for fifth in ("5년째 다니는데 F 하나 재수강하면", "6년 차인데 하나 다시 들으면"):
+            with self.subTest(fifth=fifth):  # 「5년째 다니는데 F 하나 재수강하면 등록금 얼마예요?」에 10학점 이상의 줄을 골라 전액이라고 답했다(네 번 모두).
+                self.assertIn("두 경우를 한 문장씩", user_text(self.found(self.FULL, self.FEE), f"{fifth} 등록금 얼마야?"))
+        for extra in ("F 맞은 5학점짜리 다시 들으면 등록금 더 내?", "재수강할 때 등록금만 더 내면 돼?", "재수강하면 학점마다 등록금 더 내?"):
+            with self.subTest(extra=extra):
+                self.assertEqual(self.goes(extra, self.FULL, self.FEE), ["전액"])
+        for other in ("하나만 물어볼게요. 등록금 얼마예요?", "재수강 때문에 졸업이 늦어지면 등록금 얼마예요?", "재수강 하나만 하면 등록금 감면 얼마나 돼요?"):
+            with self.subTest(other=other):  # 듣는 과목이 적다고 말하지 않았거나, 감면받을 자격을 물었다.
+                self.assertNotIn("두 경우를 한 문장씩", user_text(self.found(self.FULL, self.FEE), other))
+        # 다음 학기가 어느 쪽인지 알 수 없는 학생에게도 두 항을 모두 보낸다.
+        sixth, seventh = ((title, text.replace("10학기 이하", "6학기 이하").replace("11학기 이상", "7학기 이상")) for title, text in (self.FULL, self.FEE))
+        sent = user_text(self.found(sixth, seventh), "3학년인데 다음 학기에 재수강하면 등록금 얼마야?")
+        self.assertIn(sixth[1], sent)
+        self.assertIn(seventh[1].split("\n")[0], sent)
+        self.assertEqual(self.goes("등록금 얼마 더 내야 돼?", self.FULL, self.FEE), ["전액", "학점"])
+
     def test_the_fee_of_a_postponed_graduation_goes_only_to_those_who_postpone(self):
         # 졸업유예는 졸업할 수 있는 학생의 일이다. 「7학기째인데 한 학기 더 다니면 등록금 얼마야?」에 세 번 모두 등록금의 8분의 1이라고 답했다(2027-01-01 실제 모델).
         for message, kept in (
@@ -1952,6 +2444,19 @@ class ExtraFeeNoteTests(unittest.TestCase):
         ):
             with self.subTest(message=message):
                 self.assertEqual(self.goes(message, self.FULL, self.FEE, self.DEFERRED, self.OTHER), kept)
+        for left in (  # 들을 과목이 남은 학생은 졸업을 미루는 학생이 아니다. 한 과목 남은 학생에게 등록금의 8분의 1이라고 답했다(세 번 모두).
+            "졸업까지 한 과목 남았는데 휴학했다가 들으면", "졸업까지 5학점이 모자라는데", "졸업까지 학점 부족해서", "졸업에 전필이 아직 남았는데", "졸업에 교필 남은 학생인데", "졸업에 과목이 남았는데", "졸업에 학점이 모자라는데", "졸업에 전공 남았는데", "졸업에 교양 남았는데", "졸업까지 딱 하나 남았는데",
+            "졸업까지 남은 학점은 다섯인데", "졸업까지 남은 과목은 하나예요.", "졸업까지 남은 전공이 있어요.", "졸업까지 남은 교양이 있어요.", "졸업까지 아직 남았어 5학점", "졸업하려면 한 과목 더 들어야 해요.", "졸업하려면 딱 한 과목 들어야 하는데", "졸업까지 두 과목만 들으면 되는데", "졸업 전에 5학점만 들으면", "졸업전 한과목만 들으면",
+        ):
+            with self.subTest(left=left):
+                self.assertNotIn("유예", self.goes(f"{left} 등록금 얼마야?", self.FULL, self.FEE, self.DEFERRED, self.OTHER))
+        for put_off in (  # 요건을 다 채웠거나 졸업을 미룬다고 말했으면 빼지 않는다.
+            "남은 학점 없이 졸업만 하면 되는데", "학점은 안 남았는데 남은 과목도 안 남았고", "남은 과목도 안남고", "남은 과목까지 다 들었는데 학교에 남으면", "모자란 학점을 다 채웠는데 학교에 남으면", "남은 과목까지 다채우고 학교에 남으면",
+            "한 과목 남았지만 한 학기 미루면", "한 과목 남았지만 한 학기 미뤄서", "한 과목 남았지만 한 학기 미룬 상태면", "한 과목 남았지만 연기하면", "한 과목 남았지만 한 학기 늦추면", "한 과목 남았지만 한 학기 늦춰서", "한 과목 남았지만 졸업유예하면",
+            "졸업하고 나서", "졸업까지 얼마 안 걸리는데", "과목을 바꿔서 남는 게 있는데", "졸업하려면 몇 과목 듣고",
+        ):
+            with self.subTest(put_off=put_off):
+                self.assertIn("유예", self.goes(f"{put_off} 등록금 얼마야?", self.FULL, self.FEE, self.DEFERRED, self.OTHER))
         self.assertEqual(self.goes("졸업 못 하면 등록금 얼마야?", self.DEFERRED), ["유예"])
 
     def test_the_five_year_major_pays_in_full_for_two_more_semesters(self):
@@ -2541,6 +3046,93 @@ class SeasonNoteTests(unittest.TestCase):
 
             with self.subTest(message=message):
                 self.assertEqual(answer_text(run_without_sockets(collect())), answer)
+
+
+class ConditionWordsTests(unittest.TestCase):
+    """풀이를 붙일지 가르는 말을 하나씩 본다. 말 하나가 빠지면 그 말을 쓴 학생에게만 풀이가 엉뚱하게 붙어서, 다른 시험으로는 알아채기 어렵다."""
+
+    def check(self, *rows):
+        for read, goes, sentence, words in rows:
+            for word in words.split("|"):
+                with self.subTest(sentence=sentence.format(word)):
+                    self.assertIs(bool(read(sentence.format(word))), goes)
+
+    def test_which_semester_the_student_means(self):
+        finished = ai_chat._finished_a_term
+        self.check(
+            (finished, True, "4학년 {} 6학점이 모자라요.", "다닌 뒤|모두 다녔는데|전부 다녔는데|꽉 채웠는데|이수한 뒤|이수했는데|이수하였는데|이수하고 보니|이수 완료했는데|마치고 나니|마친 뒤|마쳤는데|끝나서|끝났는데|끝낸 뒤|끝냈는데|채우고 나니|채운 뒤"),
+            (finished, False, "4학년 {} 등록금 얼마예요?", "끝나 갈 때|끝나감|끝나가는데|마치기 전에|마치려면|이수하고 있는데|이수 중인데"),
+            (ai_chat._BEYOND_YEARS.search, True, "{} 등록금 얼마예요?", "추가 학기|초과 학기|더 다녀도|더 다닐 건데|더 다니면|더 등록하면|졸업을 못 하면|졸업은 못 하면|졸업도 못 하면|졸업이 안 되면|졸업이 안 돼서|졸업 안 하면|졸업 안 해서|졸업할 수 없으면"),
+            (ai_chat._CANNOT_GRADUATE.search, True, "{} 등록금 얼마예요?", "졸업을 못 하면|졸업은 못 하면|졸업도 못 하면|졸업이 안 되면|졸업이 안 돼서|졸업하지 못하면|졸업할 수 없으면"),
+            (ai_chat._SHORT_OF_CREDITS.search, True, "4학년인데 {} 등록금 얼마예요?", "학점이 모자라요.|학점이 부족해요.|학점을 못 채웠어요.|학점을 못 따서|학점을 못 땄어요.|학점을 못 딴 상태예요.|모자란 학점이 있어요.|부족한 학점이 있어요.|졸업이 늦어져요.|졸업이 밀려서|졸업이 밀리면|졸업이 밀렸어요.|추가로 다니면"),
+            (ai_chat._moving_up, False, "3학년 되려면 {} 몇 학점 필요해요?", "전공학점|교양 학점|기초 학점|전필 학점|전선 학점|교필 학점"), (ai_chat._moving_up, True, "3학년 되려면 {} 몇 학점 필요해요?", "모두|최소"),
+            (ai_chat._AWAY_FROM_SCHOOL.search, True, "{} 5년째예요.", "돌아온 뒤|돌아오고|돌아와서|돌아왔는데"),
+        )
+
+    def test_who_puts_off_graduating(self):
+        self.check(
+            (ai_chat._NOT_PUTTING_OFF.search, True, "{} 장학금 돼요?", "졸유 안 하고|졸업유예 안 할 건데|졸업유예 안 해요.|졸업유예하지 않고|졸업유예하지 말고|졸업유예 말고|졸업유예 대신|졸업유예 아니고|졸업유예 없이|졸업유예 빼고|졸업유예 취소하면|졸업을 미루지 않고|졸업을 미루지 말고|졸업 안 미루고|졸업 안 미뤄요.|졸업 안 미룰 건데|졸업 안 미룬 상태예요."),
+            (ai_chat._BEFORE_PUTTING_OFF.search, True, "졸업유예하려는데 {}", "이번 학기 장학금 돼요?|지금 4학년이에요.|지금 8학기째예요.|지금 장학금은요?|지금 받는 장학금은요?|이미 나온 장학금은요?|받은 장학금은요?|받던 장학금은요?|장학금 받고 있어요.|장학금 돌려줘요?|장학금 반환해요?|장학금 뱉어내요?|장학금 취소돼요?|장학금은 그대로예요?"),
+            (ai_chat._PUT_OFF_ALREADY.search, True, "{} 이번 학기 장학금 돼요?", "졸업유예 중인데|졸유 중인데|졸업유예 상태인데|졸업유예했는데|졸업유예생인데|졸업유예된 학생인데"),
+        )
+
+    def test_how_many_credits_are_taken(self):
+        several = ai_chat._SEVERAL_COURSES.search
+        self.check(
+            (several, True, "3학점 {} 들으면 장학금 돼요?", "한두 과목|두 과목|세 과목|서너 과목|네 과목|다섯 과목|여섯 과목|일곱 과목|2과목|9과목|두 개|두 강의|두 강좌|두 가지|과목 둘|과목을 셋|과목 넷|강의 둘|강좌 둘|여러 과목|각각|3학점씩"),
+            (several, False, "이번에 {} 6학점 들으면 장학금 돼요?", "모두 개설된|2개월 전에|2개년 계획으로|2개 학기 전부터|2026 강의계획서대로|한 과목만"),
+            (several, True, "fictional: {} of 3 credits?", "two courses|three courses|four courses|five courses|six courses|seven courses|2 courses|two classes|two subjects|two big 3-credit courses|2 big courses"),
+            (several, False, "fictional: {}?", "only 4 credits of classes|one course"),
+            (several, True, "काल्पनिक: {}?", "दो कोर्स|तीन कोर्स|चार कोर्स|पाँच कोर्स|पांच कोर्स|2 कोर्स|दो विषय|दो क्लास|दो सब्जेक्ट"),
+            (several, True, "虚构：{}门课？", "两|二|三|四|五|六|七|2"),
+            (ai_chat._CREDITS_LOST.search, True, "3학점 {} 장학금 못 받아요?", "취소하면|드랍하면|드롭하면|빼면|뺐는데|뺀 뒤|포기하면|철회하면|F 받으면|에프 받으면|날리면|날려서|날렸는데|미만이면|이하면|못 채우면|못 따면|못 들으면|안 채우면|안 되면|안 돼도"),
+            (ai_chat._CREDITS_LOST.search, False, "3학점 {} 장학금 돼요?", "PDF로 신청했는데|full로 들으면|밖에 못 들으면|밖에 안 되는데"),
+            (ai_chat._SAID_AGAIN.search, True, "{} 들으면 얼마예요?", "3학점이 모자라서 3학점만|3학점 부족해서 3학점만|3학점 남았는데 3학점만|3학점 남은 상태라 3학점만|3학점 더 남아서 3학점만|3학점뿐이라 3학점만"),
+            (ai_chat._SAID_AGAIN.search, False, "{} 들으면 얼마예요?", "13학점 남아서 3학점만|3학점 남아서 13학점만|3학점 부족하고 계절로 3학점만|교양 3학점 남아서 전공 3학점만|전공 3학점 남아서 교양 3학점만|3학점 남아서 과목당 3학점만|3학점 남아서 재수강 3학점만|3학점 남았는데 6학점만"),
+            (ai_chat._AID_BY_ANOTHER_RULE.search, True, "장학금 언제 {}?", "나와요|나오나요|들어와요|입금돼요|지급돼요"),
+        )
+
+    def test_whose_leave_it_is(self):
+        self.check(
+            (ai_chat._NOT_IN_SERVICE.search, True, "군휴학 중인데 {} 더 쉬고 싶어요.", "군대 가기 전에|입대하기 전에|입대 하기 전에|입대 전에|입대 전까지|입대 전부터|입대 전이라|입대 전인데|입영 전에|복무 전에|전역 후|전역 뒤|전역하고|전역하면|전역한 다음|전역한 뒤|전역한 후|제대 후|소집해제 후|소집 해제 후|전역이 5월인데 내년까지|제대가 5월인데 내년까지"),
+            (ai_chat._NOT_IN_SERVICE.search, False, "전역이 {} 내년까지 더 쉬고 싶어요.", "늦어져서 5월인데|미뤄져서 5월인데|미루어져서 5월인데|연기돼서 5월인데|밀려서 5월인데|밀렸어요 5월인데"),
+            (ai_chat._CARING.search, True, "조카가 {} 더 쉬고 싶어요.", "아프다고 해서|아파서|아픈 바람에|편찮아서|입원해서|수술해서|쓰러져서|다치는 바람에|다쳐서|다쳤는데|다친 뒤로|투병 중이라|치료 중이라"),
+            (ai_chat._NOT_YET_THAT_OLD.search, True, "아이가 {}", "내년에 3학년이에요.|내후년에 3학년이에요.|곧 3학년이에요.|다음 달에 3학년이에요.|다음 학기에 3학년이에요.|다음 해에 3학년이에요.|3학년 올라가요.|3학년 올라갈 나이예요.|3학년 되는 나이예요.|3학년이 될 거예요.|3학년이 돼요.|3학년이 됩니다.|3학년 예정이에요."),
+        )
+
+    def test_which_child_is_too_old(self):
+        self.check(
+            (lambda said: ai_chat._CHILD_YEAR.search(said)["older"], True, "{} 때문에 더 쉬고 싶어요.",
+             "중학생 아들|고등학생 딸|중학생인 아들|중학생이 된 아들|중학교 다니는 아들|고등학교 2학년 딸|13살 딸|13살 먹은 딸|중1 아들|고2 딸|아들이 중학교 가는데|딸이 고등학교 가는데|딸이 중2인데|딸이 고2인데|딸이 13살인데"),
+        )
+
+        for said in ("쌍둥이 낳고 2 딸 키우느라", "딸이 중 30일은 아파서"):
+            with self.subTest(said=said):
+                self.assertIsNone(ai_chat._CHILD_YEAR.search(said))
+
+    def test_what_is_only_the_reason_of_the_question(self):
+        self.check(
+            (ai_chat._EXCUSED.search, True, "{} 3분의 1 빠졌어요.", "아프다고|아파서|아픈 바람에|아팠는데|다치는 바람에|다쳐서|다친 뒤로|다쳤는데|병이 나서|병가 내고|병을 앓아서|병결로|예비군 때문에|공결로|출석 인정 받고|결석 인정 받고|입대 때문에|전역 때문에"),
+            (ai_chat._EXCUSED.search, False, "{} 3분의 1 빠졌어요.", "늦잠 자서|알바 때문에|여행 가느라"),
+            (ai_chat._ASKS_LOAN.search, False, "학자금 대출 {} 되나요?", "받는데 수강 취소|받는데, 수강 취소|받는데요 수강 취소|받는데.. 수강 취소|받으려고 일찍 신청해도|받았어요 수강 취소|늦었어요 이제|신청했어요 이제|받고 나서 신청해도|하고 나서 신청해도|받아서 내도|있어서 이제 신청해도|신청해서 내도|있었어요 이제|때문에 서류 내도|땜에 서류 내도|갚는 중에 신청해도|상환 중에 신청해도|늦게 나오면 나중에 신청해도"),
+            (ai_chat._ASKS_LOAN.search, False, "학자금 대출 안 되면 {} 되나요?", "분할 납부|나눠 내도|나누어 내도|감면|증명서 발급|휴학|복학|자퇴|제적|환불|반환|돌려받게|장학금|국장|등록 기간 지나도|등록 기한 지나도"),
+            (ai_chat._ASKS_LOAN.search, True, "학자금 대출 안 되면 {} 되나요?", "납부 연장|등록 기간 연장|등록기한연장"),
+            (ai_chat._ASKS_LOAN.search, True, "{}", "학자금 대출 되나요?|등록금 대출 받을 수 있어요?"),
+            (ai_chat._ASKS_TO_STAY.search, True, "비자가 끝나는데 휴학하면 {}?", "더 있을 수 있어요|한국에 머물러도 돼요|한국에 머무를 수 있어요|출국해야 돼요|추방돼요|불법이에요"),
+            (ai_chat._visa_aside, True, "비자가 {} 휴학은 언제까지예요?", "만료되는데|만료되는데, 이번 학기|늦어서|안 나와서|어려워서|연장하여서|연장해서|안 받아서|끝나니까|만료 전에|끝나거든요.|끝나지만|끝났다.|끝나요."),
+            (ai_chat._visa_aside, True, "체류 기간이 끝나는데 {} 언제예요?", "휴학은|복학은|자퇴는|등록은|수강은|신청은|졸업은|장학금은|시험은|출석은|결석은|전과는|학점은|재입학은|증명서는"),
+            (ai_chat._INTO_THE_OPEN_MAJOR.search, False, "자율전공으로 {} 전과돼요?", "입학했는데|들어왔는데|들어온 학생인데|들어와서|들어오면"),
+        )
+
+    def test_whose_thesis_it_is(self):
+        graduate = ai_chat._asks_graduate_thesis
+        self.check(
+            (graduate, False, "대학원 {} 논문은 언제까지 내요?", "진학하는데|합격했는데|붙었는데|붙은 뒤에|붙으면|입학하는데|지원하는데|준비하는데|예정인데|갈 건데|갔으면 하는데|가려는데|가고 싶은데|가기 전에|가는데|가면|가서|오라는데|오면 좋겠다는데"),
+            (graduate, False, "{} 진학하는데 논문은 언제까지 내요?", "대학원|석사|박사|석박|석사과정으로 바로|내년에 바로 대학원"),
+            (graduate, False, "{} 졸업논문은 언제까지 내요?", "대학원 연구실에 들어가고 싶은데|학부생인데 대학원처럼"),
+            (graduate, True, "{} 언제까지 내요?", "대학원 진학했는데 학위논문은|대학원 진학했는데 석사논문은|대학원 진학했는데 박사 논문은|대학원 진학했는데 대학원 논문은|대학원 수료하고 지원하는 논문은|대학원 졸업 준비하는데 논문은|대학원졸업 준비하는데 논문은|대학원 수료 준비하는데 논문은|대학원수료 준비하는데 논문은|석사과정 논문 준비하는데"),
+            (graduate, True, "{} 졸업논문은 언제까지 내요?", "대학원생인데|저는 대학원생인데|저는대학원생인데|대학원생이고 이번에 처음 쓰는|석사생이고 이번에 처음 쓰는|박사생이고 이번에 처음 쓰는|석사 논문 쓰는 중인데|대학원 졸업하려면|석사 학위 받으려면|박사 과정인데|대학원 수료했는데|대학원 재학 중인데|대학원 다니는데|석사 2년차 과정인데|석사 3학기 재학 중인데|학부 때 논문 안 쓴 석사과정인데"),
+        )
 
 
 if __name__ == "__main__":

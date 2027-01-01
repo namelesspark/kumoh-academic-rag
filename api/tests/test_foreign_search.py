@@ -11,7 +11,7 @@ import unittest
 from api.tests.asgi_harness import run_without_sockets
 from api.tests.test_ai_chat import QUESTION, RESULT, SETTINGS, CallsTransport, answer_text, delta, sse
 
-from app.services import ai_chat, retake_question
+from app.services import ai_chat, chat_relevance, retake_question
 from app.services.ai_chat import AiChat
 from app.services.chat_retrieval import SKIP_SEARCH
 
@@ -157,6 +157,14 @@ class SearchWordPromptTests(unittest.TestCase):
             # 「parental leave」는 글자 그대로 옮기거나 회사의 제도로 옮기기도 한다. 규정의 이름으로 고친다.
             ("부모휴학을 다 썼는데 더 되나요?\n→ 부모 휴학 기간", ("육아휴학을 다 썼는데 더 되나요?", "육아휴학 기간")),
             ("육아휴직은 어떻게 받나요?\n→ 육아 휴직", ("육아휴학은 어떻게 받나요?", "육아휴학")),
+            # 중국어의 학년은 반만 옮기기도 한다. 몇 학년인지 읽을 수 있게 고친다.
+            ("대二年级로 달을 아홉만 들으면 되나요?\n→ 대二年級 달", ("2학년으로 달을 아홉만 들으면 되나요?", "2학년 달")),
+            ("대4 1학기에 달을 여섯만 듣나요?\n→ 대四 상학기 대 1 달", ("4학년 1학기에 달을 여섯만 듣나요?", "4학년 상학기 1학년 달")),
+            ("대三로 가면 대5학년로 가면 대一은 뭔가요?\n大五 달", ("3학년으로 가면 5학년으로 가면 1학년은 뭔가요?", "5학년 달")),
+            ("대 1年級로 가면 대2로 가면 대3은 뭔가요?\n달", ("1학년으로 가면 2학년으로 가면 3학년은 뭔가요?", "달")),
+            *((f"{asked}\n달", (asked, "달")) for asked in (
+                "최대 2학기인가요?", "최대二번인가요?", "절대 4학점은 안 되나요?", "3대 1인가요?", "대6은 뭔가요?", "대4.5는 뭔가요?", "대12는 뭔가요?", "군대 2년인가요?", "대 3학점을 듣나요?", "대4 학기인가요?", "대로 2인가요?",
+            )),
             # 여름학기로 졸업할 수 있는지 물었는데 검색어에 묻지 않은 「졸업 유예」를 적기도 한다. 졸업하려는 질문이고 미룬다는 말이 없으면 뺀다.
             ("8학기를 다니지 않고 졸업되나요?\n계절학기 졸업유예 조건", ("8학기를 다니지 않고 졸업되나요?", "계절학기 졸업 요건")),
             *((f"{asked}\n졸업 유예 학점", (asked, "졸업 학점")) for asked in (
@@ -246,15 +254,75 @@ class SearchWordPromptTests(unittest.TestCase):
             ("en", "I want to postpone graduating. Fictional tuition?", True), ("en", "Can I delay graduation? Fictional tuition?", True), ("en", "I'd like to put my graduation off. Fictional tuition?", True),
             ("en", "Pushing back graduation: fictional tuition?", True), ("hi", "ग्रेजुएशन स्थगित करूँ तो काल्पनिक फीस कितनी?", True), ("hi", "डिग्री टालने पर काल्पनिक फीस कितनी?", True),
             ("hi", "ग्रेजुएशन देर से करूँ तो काल्पनिक फीस कितनी?", True), ("hi", "ग्रेजुएशन आगे बढ़ाऊँ तो काल्पनिक फीस कितनी?", True),
+            # 미룬다는 말은 여러 가지다. 졸업하지 못했다고 말하지 않았으면 모델이 옮긴 대로 찾는다.
+            ("zh", "学分满了，想晚一年毕业，虚构学费多少？", None), ("zh", "条件都达到了，暂时不想毕业，虚构学费多少？", None), ("zh", "能不能先不毕业？虚构学费多少？", None), ("zh", "还没想毕业，虚构学费多少？", None),
+            ("en", "I'd like to graduate a semester later. Fictional tuition?", None), ("en", "I don't want to graduate yet. Fictional tuition?", None), ("en", "Can I wait a semester before getting my degree?", None),
+            ("hi", "अभी ग्रेजुएट नहीं होना चाहता, काल्पनिक फीस कितनी?", None), ("hi", "एक सेमेस्टर बाद ग्रेजुएट होना है, काल्पनिक फीस कितनी?", None),
+            *(("zh", f"{said}，虚构学费多少？", False) for said in (
+                "没毕业", "沒能畢業", "未毕业", "没拿到学位", "沒拿到學位", "毕不了业", "畢不了業", "不能毕业", "无法毕业", "無法按時畢業",
+            )),
+            *(("en", f"I {said}. Fictional tuition?", False) for said in (
+                "haven't graduated", "havent graduated yet", "haven’t got my degree", "can't graduate", "cannot graduate", "can not graduate", "couldn't graduate", "didn't graduate", "did not graduate",
+                "have not finished my degree", "am unable to graduate", "was not able to graduate",
+            )), ("en", "My friend hasn't graduated. Fictional tuition?", False),
+            *(("hi", f"{said}, काल्पनिक फीस कितनी?", False) for said in (
+                "डिग्री अभी तक नहीं मिली", "उपाधि नहीं मिली", "ग्रेजुएट नहीं हो पाया", "ग्रैजुएट नहीं हुआ", "स्नातक नहीं कर पाया",
+            )),
         ):
-            with self.subTest(message=message):
-                transport = CallsTransport(sse(delta(content=f"{asked}\n{words}")), sse(delta(content="A fictional answer.")))
-                _, queried, _ = localized(transport, message, lang)
-                self.assertEqual(queried, [f"{asked}\n{words}" if kept else "10학기 졸업하지 못한 상태에서 다음 학기 가상 등록금은 얼마인가요?\n초과학기 가상 등록금"])
-        # 옮긴 질문이 졸업유예를 말하지 않으면 검색어도 모델이 적은 대로 둔다.
-        transport = CallsTransport(sse(delta(content=f"10학기를 마친 학생의 가상 등록금은 얼마인가요?\n{words}")), sse(delta(content="A fictional answer.")))
-        _, queried, _ = localized(transport, "我读完10个学期了，虚构学费多少？", "zh")
-        self.assertEqual(queried, [f"10학기를 마친 학생의 가상 등록금은 얼마인가요?\n{words}"])
+            # 졸업하지 못했지만 미루겠다고 한 말도 모델이 옮긴 대로 둔다.
+            unfinished = {"zh": "还没毕业。", "en": "I haven't graduated. ", "hi": "डिग्री नहीं मिली। "}[lang]
+            for written in (message, unfinished + message) if kept else (message,):
+                with self.subTest(message=written):
+                    transport = CallsTransport(sse(delta(content=f"{asked}\n{words}")), sse(delta(content="A fictional answer.")))
+                    _, queried, _ = localized(transport, written, lang)
+                    self.assertEqual(
+                        queried, ["10학기 졸업하지 못한 상태에서 다음 학기 가상 등록금은 얼마인가요?\n초과학기 가상 등록금" if kept is False else f"{asked}\n{words}"],
+                    )
+        # 「졸업유예」가 검색어에만 있어도 같다.
+        for written, searched in (("我读完10个学期了，虚构学费多少？", words), ("我读完10个学期了还没毕业，虚构学费多少？", "초과학기 가상 등록금")):
+            with self.subTest(message=written):
+                transport = CallsTransport(sse(delta(content=f"10학기를 마친 학생의 가상 등록금은 얼마인가요?\n{words}")), sse(delta(content="A fictional answer.")))
+                _, queried, _ = localized(transport, written, "zh")
+                self.assertEqual(queried, [f"10학기를 마친 학생의 가상 등록금은 얼마인가요?\n{searched}"])
+
+    def test_a_waiver_the_student_did_not_ask_about_is_left_out_of_the_search(self):
+        # 모델은 「大三只修10学分，学费会便宜吗？」의 검색어를 「등록금 감면 기준」이라고 적는다. 그러면 형편이 어려운 학생의 감면을 적은 조가 앞에 섰다(2027-01-01 실제 모델).
+        for message, asked, words, expected in (
+            ("大三只修10学分，学费会便宜吗？", "3학년 때 학점을 10개만 들으면 등록금이 저렴해져요?", "등록금 감면 기준", ("", "등록금")),
+            ("大二只选9学分，学费会少交吗？", "2학년 때 9학점만 수강하면 등록금이 감면되나요?", "등록금 감면 학점", ("2학년 때 9학점만 수강하면 등록금이 할인되나요?", "등록금 학점")),
+            ("This is my 9th semester. Do I pay full tuition?", "9학기째인 제가 등록금을 전액 내야 하나요?", "9학기 등록금 감면 조건", ("", "9학기 등록금")),
+            ("9学期学费会少吗？", "9학기에는 등록금이 줄어드나요?", "9학기 등록금 감면 자격", ("", "9학기 등록금")),
+            ("Is my tuition reduced if I take two courses?", "두 과목만 들으면 학비가 감면되나요?", "감면 대상", ("두 과목만 들으면 학비가 할인되나요?", "두 과목만 들으면 학비가 감면되나요?")),
+            ("क्या 9वें सेमेस्टर की फीस कम होती है?", "9학기 수업료는 감면되나요?", "수업료 감면 여부", ("9학기 수업료는 할인되나요?", "수업료")),
+            ("If a freshman signs up for 6 credits, is the fee lower?", "신입생이 신청한 학점이 6학점이면 등록금이 낮아지나요?", "신입생 감면", ("", "신입생")),
+            ("If I take just 6 credits, is the fee lower?", "6학점만 들으면 등록금이 낮아지나요?", "등록금 감면", ("", "등록금")), ("Is the fee lower for sophomores?", "2학년은 등록금이 낮은가요?", "등록금 감면", ("", "등록금")),
+            ("Is the fee lower for freshmen?", "신입생은 등록금이 낮은가요?", "등록금 감면", ("", "등록금")),
+            # 검색어에만 들었어도 덜어 낸다. 「감면」이 없으면 그대로 둔다.
+            ("大三只修10学分，学费会便宜吗？", "3학년이 10학점만 들으면 등록금이 싼가요?", "등록금 기준", None),
+            # 깎아 주는 제도를 말했거나 다른 까닭을 댔으면 그대로 찾는다.
+            *((message, "2학년이 9학점만 들으면 등록금이 감면되나요?", "등록금 감면 기준", None) for message in (
+                "Can I get a tuition waiver in my 2nd year with 9 credits?", "Is there a tuition discount for 9 credits?", "Any exemption with 9 credits?", "Is there a scholarship for 9 credits?", "Is there a grant for 9 credits?",
+                "Is there any aid for 9 credits?", "I have financial problems. 9 credits only, is tuition lower?", "Is there a tuition reduction for 9 credits?", "Do you support students who take 9 credits?", "I can't afford it. 9 credits only, is tuition lower?",
+                "平均B+，9学分能减免学费吗？", "9学分能免学费吗？", "9学分学费有优惠吗？", "9学分有奖学金吗？", "9學分有獎學金嗎？", "9学分能申请助学金吗？", "9学分有补助吗？", "9学分能得到资助吗？", "9學分能得到資助嗎？", "9學分學費有優惠嗎？",
+                "家里困难，只修9学分学费能少吗？", "家裡困難，只修9學分學費能少嗎？",
+                "9 क्रेडिट पर फीस में छूट है?", "9 क्रेडिट पर फीस माफ होगी?", "9 क्रेडिट पर छात्रवृत्ति है?", "9 क्रेडिट पर स्कॉलरशिप है?", "9 क्रेडिट पर सहायता मिलेगी?", "आर्थिक तंगी है, 9 क्रेडिट पर फीस कम होगी?",
+            )),
+            *(("fictional: is tuition lower?", asked, "등록금 감면", None) for asked in (
+                "2학년 등록금 감면 방법은 무엇인가요?", "2학년이 등록금 감면을 신청하려면?", "2학년 등록금 감면 자격은?", "2학년 등록금 감면 대상은?", "2학년 등록금 감면 제도가 있나요?", "2학년 등록금 감면 혜택이 있나요?",
+                "2학년 등록금 감면 지원이 있나요?", "2학년은 장학으로 등록금이 감면되나요?", "2학년은 등록금 면제나 감면이 되나요?", "2학년은 성적으로 등록금이 감면되나요?", "2학년은 평점으로 등록금이 감면되나요?",
+                "형편이 어려운 2학년은 등록금이 감면되나요?", "가난한 2학년은 등록금이 감면되나요?", "저소득 2학년은 등록금이 감면되나요?", "경제적으로 어려운 2학년은 등록금이 감면되나요?", "수급자인 2학년은 등록금이 감면되나요?",
+                "차상위 2학년은 등록금이 감면되나요?", "장애가 있는 2학년은 등록금이 감면되나요?", "국가유공자 자녀 2학년은 등록금이 감면되나요?", "보훈 가정의 2학년은 등록금이 감면되나요?", "북한에서 온 2학년은 등록금이 감면되나요?",
+                "탈북 학생인 2학년은 등록금이 감면되나요?", "형제가 다니는 2학년은 등록금이 감면되나요?", "자매가 다니는 2학년은 등록금이 감면되나요?", "남매가 다니는 2학년은 등록금이 감면되나요?", "가족이 다니는 2학년은 등록금이 감면되나요?",
+                "외국인 2학년은 등록금이 감면되나요?", "유학생 2학년은 등록금이 감면되나요?", "국제 학생 2학년은 등록금이 감면되나요?",
+                "2학년 기숙사비가 감면되나요?", "등록금이 감면되나요?", "",
+            )),
+        ):
+            with self.subTest(message=message, asked=asked):
+                expected = (asked, words) if expected is None else (expected[0] or asked, expected[1])
+                self.assertEqual(chat_relevance.keep_fee(message, asked, words), expected)
+        transport = CallsTransport(sse(delta(content="대二年级로 9학점만 들으면 가상 등록금이 감면되나요?\n→ 가상 등록금 감면 기준")), sse(delta(content="A fictional answer.")))
+        _, queried, _ = localized(transport, "大二只选9学分，虚构学费会少交吗？", "zh")
+        self.assertEqual(queried, ["2학년으로 9학점만 들으면 가상 등록금이 할인되나요?\n가상 등록금"])
 
     def test_search_word_with_spaces_and_several_words_is_used_as_received(self):
         for word in ("가상 달빛 열람증 발급", "  가상 달빛열람증  ", "가상 달빛열람증 fictional"):

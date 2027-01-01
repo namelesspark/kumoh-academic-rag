@@ -54,6 +54,14 @@ class LongestStayNoteTests(unittest.TestCase):
         plain["citations"].append(result["citations"][1])
         self.assertNotIn("외국인 학생은", user_text(plain, "외국인인데 학교 몇 년까지 다닐 수 있어?"))
 
+    def test_the_translated_question_is_read_when_the_search_words_lose_it(self):
+        # 검색어가 「유학생 졸업 기간」뿐이면 무엇을 물었는지 알 수 없어 풀이 없이 답했다(2027-01-01 실제 모델).
+        for asked, words, goes in (
+            ("유학생이 휴학을 빼고 몇 년까지 다닐 수 있나요?", "유학생 졸업 기간", True), ("유학생은 언제 졸업하나요?", "최대 몇 년까지 다닐 수", True), ("유학생은 언제 졸업하나요?", "유학생 졸업 기간", False),
+        ):
+            with self.subTest(asked=asked, words=words):
+                self.assertIs(self.note in user_text(self.found(search_words=words, translated=f"{asked}\n{words}"), "fictional: ?", lang="hi"), goes)
+
     def test_an_answer_that_repeats_the_counted_years_keeps_them(self):
         # 지침을 베낀 문장은 지우지만, 조문에서 셈한 햇수는 그대로 옮겨 적어도 정상 답이다.
         result = self.found()
