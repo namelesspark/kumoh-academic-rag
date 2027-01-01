@@ -7,6 +7,7 @@
 // - RelatedNotices.block(목록, document, { say, lang, title, most, marks }): 공지 칸 요소를 만든다. say는 화면 언어로 옮기는 함수다.
 //   title은 칸의 제목이고 null이면 제목 없이 그린다(비교과 갈래처럼 바깥에 이미 제목이 있을 때).
 //   most는 그릴 공지의 최대 수(없으면 셋), marks는 공지마다 제목 위에 붙일 이름표들을 주는 함수다(고른 비교과 갈래의 이름).
+// - RelatedNotices.track(링크, 주소, say): 그 링크로 공지를 열면 「열어 본 공지」로 적고 보라색으로 바꾼다. 공지 지도(campus-map.js)도 이것을 부른다.
 // chat.js는 이 묶음이 있을 때만 공지를 찾는다. 이 파일을 받지 못하면 지금까지처럼 답만 보인다.
 (function (root) {
   "use strict";
@@ -69,6 +70,59 @@
     }
   }
 
+  // ----- 열어 본 공지 -----
+  // 한 번 연 공지는 제목이 보라색이다(.notice-seen, chat.css. 저장소 소유자 요청, 2027-01-01). 공지 지도, 답 아래의 관련 공지, 비교과 갈래,
+  // 즐겨찾기가 같은 표시를 쓰므로 한 곳에서 열면 다른 곳에서도 보라색이다. 낭독기에는 「열어 본 공지」라고 읽어 준다.
+  // 무엇을 열었는지는 이 브라우저에만 적는다(서버로 보내지 않는다). 주소만 적고, 오래된 것부터 지워 300개까지 둔다.
+  const SEEN_KEY = "kumoh-notice-seen:v1", SEEN_LIMIT = 300;
+  let seen = null, tracked = [];
+  // again이면 저장된 목록을 다시 읽어 합친다. 탭을 둘 열어 두고 번갈아 써도 다른 탭에서 연 것이 지워지지 않는다.
+  // 저장된 목록이 앞이다. 다른 탭에서 방금 연 것이 그 맨 앞에 있어서, 뒤에 두면 300개가 찼을 때 그것부터 잘린다.
+  function seenList(again = false) {
+    if (seen && !again) return seen;
+    try {
+      const saved = JSON.parse(root.localStorage.getItem(SEEN_KEY) || "[]");
+      seen = [...new Set([...(Array.isArray(saved) ? saved : []).filter(schoolUrl), ...(seen ?? [])])].slice(0, SEEN_LIMIT);
+    } catch { seen ??= []; }
+    return seen;
+  }
+  function mark(link, url, say) {
+    if (link.classList.contains("notice-seen") || !seenList().includes(url)) return;
+    link.classList.add("notice-seen");
+    const note = link.ownerDocument.createElement("span");
+    note.className = "sr-only";
+    note.textContent = ` ${say("열어 본 공지")}`;
+    // 지도의 링크는 한국어 제목이면 통째로 한국어라고 적혀 있다. 이 말은 화면의 언어라서 따로 적는다.
+    const screen = link.ownerDocument.documentElement?.getAttribute?.("lang");
+    if (screen) note.setAttribute("lang", screen);
+    link.append(note);
+  }
+  // 지도는 채팅 화면에서 문서 밖에 나가 있다가 돌아온다. 그동안에도 표시가 바뀌도록, 화면에 붙어 있는지와 상관없이 만든 링크를 모두 기억한다.
+  // 다시 그려 버려진 링크는 붙잡아 두지 않는다(WeakRef). 그것이 없는 브라우저에서는 누른 링크만 바로 바뀌고 나머지는 다시 그릴 때 바뀐다.
+  function track(link, url, say = source => source) {
+    if (!schoolUrl(url)) return link;
+    mark(link, url, say);
+    if (typeof WeakRef === "function") tracked.push({ held: new WeakRef(link), url, say });
+    const open = event => {
+      if (event.type === "auxclick" && event.button !== 1) return;
+      seen = [url, ...seenList(true).filter(each => each !== url)].slice(0, SEEN_LIMIT);
+      try { root.localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* 적어 두지 못해도 이 화면에서는 이어진다. */ }
+      mark(link, url, say);
+      tracked = tracked.filter(each => each.held.deref());
+      for (const each of tracked) if (each.url === url) mark(each.held.deref(), url, each.say);
+    };
+    // 가운데 단추로 새 탭에 연 것은 click이 아니라 auxclick으로 온다.
+    for (const type of ["click", "auxclick"]) link.addEventListener(type, open);
+    return link;
+  }
+  // 다른 탭에서 연 공지도 이 탭에서 바로 보라색이 된다(storage는 다른 탭이 적었을 때만 온다).
+  root.addEventListener?.("storage", event => {
+    if (event.key !== SEEN_KEY) return;
+    seenList(true);
+    tracked = tracked.filter(each => each.held.deref());
+    for (const each of tracked) mark(each.held.deref(), each.url, each.say);
+  });
+
   function block(notices, doc, { say = source => source, lang = "ko", title = "관련 공지", most = MAX_NOTICES, marks = null } = {}) {
     const make = (tag, className, content) => {
       const node = doc.createElement(tag);
@@ -90,6 +144,7 @@
       link.rel = "noopener noreferrer";
       const context = say(" ({context}, 새 탭에서 열림)").replace("{context}", say("학교 공지"));
       link.append(korean(make("span", null, notice.title)), make("span", "sr-only", context));
+      track(link, notice.url, say);
 
       const facts = make("p", "notice-facts");
       if (notice.board) facts.append(make("span", null, say(notice.board)));
@@ -112,5 +167,5 @@
     return section;
   }
 
-  root.RelatedNotices = { clean, find, block };
+  root.RelatedNotices = { clean, find, block, track };
 })(typeof globalThis !== "undefined" ? globalThis : this);

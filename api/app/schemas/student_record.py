@@ -96,11 +96,12 @@ class RecordAxis(ResponseModel):
 
 
 class RecordPart(ResponseModel):
-    """요건을 이루는 세부 항목. missing_text가 null이면 채운 항목이다."""
+    """요건을 이루는 세부 항목. missing_text가 null이면 채운 항목이다. ratio는 축과 같은 뜻이라 화면이 같은 막대를 그린다."""
 
     key: str
     label: str
     progress_text: str
+    ratio: float
     missing_text: str | None = None
 
 

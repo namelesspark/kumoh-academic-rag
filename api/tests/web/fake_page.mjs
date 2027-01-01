@@ -208,8 +208,8 @@ export function fakeRecord(changes = {}) {
     shortages: [
       { key: "major_required", label: "전공필수", progress_text: "4/6과목", missing_text: "2과목", how: "아래 과목을 들으면 됩니다.",
         parts: [
-          { key: "done", label: "가상 채운 항목", progress_text: "3/3과목", missing_text: null },
-          { key: "left", label: "가상 남은 항목", progress_text: "1/3과목", missing_text: "2과목" },
+          { key: "done", label: "가상 채운 항목", progress_text: "3/3과목", ratio: 1, missing_text: null },
+          { key: "left", label: "가상 남은 항목", progress_text: "1/3과목", ratio: 0.333, missing_text: "2과목" },
         ],
         courses: [{ name: "가상 자료구조", code: "XX0001", next_term: true }, { name: "가상 운영체제", code: "XX0002", next_term: false }],
         action: "department_notices" },

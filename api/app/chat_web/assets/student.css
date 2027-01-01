@@ -140,10 +140,12 @@ section.record-need, .record-mileage { border-inline-start-color: var(--link-ink
 .record-missing { color: var(--bad); font-size: .88rem; font-weight: 700; }
 .record-how { margin: 0; color: var(--ink); font-size: .88rem; line-height: 1.6; }
 .record-parts { display: grid; gap: 4px; font-size: .86rem; }
-.record-parts li { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 6px 10px; border: 1px solid var(--content-line); border-radius: var(--corner); }
+/* 세부 항목도 큰 항목과 같은 차림이다: 이름과 모자란 양이 한 줄, 그 아래에 막대와 숫자. */
+.record-parts li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 7px 10px; border: 1px solid var(--content-line); border-radius: var(--corner); }
 .record-parts li > :first-child { flex: 1 1 auto; font-weight: 700; }
 /* 한 줄에 다 들어가지 않아 내려온 모자란 양도 오른쪽 끝에 맞춘다. */
-.record-parts li > .record-missing { margin-left: auto; }
+.record-parts li > :nth-child(2) { margin-left: auto; }
+.record-parts li > .record-meter { flex: 1 1 100%; }
 .record-need.wide { grid-column: 1 / -1; }
 .record-need .course-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
 .record-need .course { background: var(--relief-surface); }

@@ -412,6 +412,21 @@ class RecordTest(unittest.TestCase):
         without = tuple(entry for entry in TRANSCRIPTS["demo-d03"] if entry.code != "LA0299")
         self.assertEqual(general("demo-d03", without + extra), ("100/130학점", "34/36학점", ["2학점", None, None]))
 
+    def test_parts_carry_the_length_of_their_bar(self):
+        # 화면은 세부 항목에도 큰 항목과 같은 막대를 그린다(2027-01-01). 모자란 항목의 막대는 끝까지 차지 않고, 채운 항목은 꼭 1이다.
+        seen = 0
+        for student_id in TRANSCRIPTS:
+            for item in build_student_record(student_id).shortages:
+                for part in item.parts:
+                    seen += 1
+                    with self.subTest(student_id=student_id, part=part.label):
+                        done, needed = (float(number.replace(",", "")) for number in re.match(r"([\d.,]+)/([\d.,]+)", part.progress_text).groups())
+                        self.assertAlmostEqual(part.ratio, min(1.0, done / needed), delta=0.001)
+                        self.assertEqual(part.ratio == 1.0, part.missing_text is None)
+        self.assertGreater(seen, 10)
+        career = next(item for item in build_student_record("demo-d02").shortages if item.key == "career")
+        self.assertEqual([(part.progress_text, part.ratio, part.missing_text) for part in career.parts], [("8/8회", 1.0, None), ("3/4회", 0.75, "1회")])
+
     def test_nothing_short_says_so(self):
         done = replace(graduation_rules.DEMO_RECORD, mileage=500, counseling_years=(1, 2, 3, 4))
         with patch.object(graduation_rules, "DEMO_RECORD", done):

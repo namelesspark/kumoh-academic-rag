@@ -538,7 +538,7 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 - `earned`·`required`는 숫자이고, 화면에는 `progress_text`(`58/130학점`)나 `required_text`(`130학점`)를 그대로 보인다. `unit`은 평점평균에서 빈 글이다.
 - `ratio`는 0부터 1까지의 값이다. 필요한 값을 넘겨도 1이고, 소수 셋째 자리까지만 남기고 버리므로 `short`가 `true`인 축은 1이 되지 않는다.
-- `shortages`의 `how`는 무엇으로 채우는지 적은 글, `parts`는 영역마다의 진행, `courses`는 남은 필수 과목, `action`은 `actions`의 `key`이거나 `null`이다. 졸업논문은 양이 없어 `progress_text`와 `missing_text`가 `null`이다.
+- `shortages`의 `how`는 무엇으로 채우는지 적은 글, `parts`는 영역마다의 진행(축과 같은 뜻의 `ratio`가 있어 화면이 같은 막대를 그린다. `missing_text`가 `null`이면 채운 영역이다), `courses`는 남은 필수 과목, `action`은 `actions`의 `key`이거나 `null`이다. 졸업논문은 양이 없어 `progress_text`와 `missing_text`가 `null`이다.
 - `courses`의 `status`는 [과목별 진단](#과목별-진단)의 `retake`·`behind`·`upcoming`과, 전공필수 목록을 확인하지 못한 입학연도의 `open`이다. `next_term`은 다음 학기에 바로 신청할 수 있는지다(열리는 학기, 편성 학년, 선수과목을 본다).
 - `kind`는 `major_required`, `major_elective`, `general_required`, `msc`, `general_basic`, `general_foundation`, `general_elective`, `free_elective` 중 하나다. 골라 들은 교양선택·일반선택 과목의 이름도 학교 교육과정 책자에 있는 것만 쓴다(`api/app/services/elective_courses.py`).
 - `credits_taken`은 그 학기에 신청한 학점, `credits_earned`는 F와 재수강으로 취소된 과목을 뺀 학점이다. `credits_earned`를 모두 더하면 `summary.earned_credits`와 같다.
