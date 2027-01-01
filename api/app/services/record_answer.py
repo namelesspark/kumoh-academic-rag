@@ -877,6 +877,21 @@ TOPICS: dict[str, Callable[[Desk], Reply]] = {
 # ---------------------------------------------------------------------------
 
 
+_SENTENCE_END = re.compile(r"(?<=[.।])\s+|(?<=。)\s*")
+
+
+def _without_told(first: Sequence[Block], blocks: Iterable[Block], lang: Lang) -> Iterable[Block]:
+    """첫머리에서 이미 한 문장을 뺀 나머지 문단."""
+    told = {text for block in first if isinstance(block, str) for text in _SENTENCE_END.split(block) if text}
+    for block in blocks:
+        if block in first:
+            continue
+        if isinstance(block, str) and any(text in told for text in _SENTENCE_END.split(block)):
+            block = sentences([text for text in _SENTENCE_END.split(block) if text and text not in told], lang)
+        if block:
+            yield block
+
+
 def build_record_answer(
     question: RecordQuestion, message: str, student_id: str, session_id: str | None, *, lang: Lang = "ko", markdown: bool = False,
     find_article: Callable[..., dict | None] | None = None,
@@ -885,10 +900,9 @@ def build_record_answer(
     question = turn(question, message)
     desk = Desk(build_student_record(student_id, lang), read_progress(student_id), question, message, lang)
     reply = TOPICS[question.topic](desk)
-    # 콕 집어 물은 것의 답을 맨 앞에 놓는다. 아래 문단이 같은 말로 시작하면 한 번만 적는다.
+    # 콕 집어 물은 것의 답을 맨 앞에 놓는다. 거기서 한 말은 아래 문단에 다시 적지 않는다.
     first = [*lead(desk), *([reply.lead] if reply.lead else [])]
-    said = [block for block in first if isinstance(block, str)]
-    blocks = [*first, *(block for block in reply.blocks if block not in first and not (isinstance(block, str) and any(text.startswith(block) for text in said)))]
+    blocks = [*first, *_without_told(first, reply.blocks, lang)]
     citations = [find_article(*article) for article in reply.articles] if find_article is not None else []
     return {
         "session_id": session_id or str(uuid.uuid4()),

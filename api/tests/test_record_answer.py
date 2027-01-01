@@ -560,6 +560,17 @@ class AnswerTest(unittest.TestCase):
         self.assertTrue(second.startswith("알고리즘2(GA3042): 다음 학기(2027학년도 1학기)에는 권하지 않습니다. 편성표에서 2학기에 여는 과목입니다."), second)
         self.assertTrue(text_of("운영체제 다음 학기에 들을 수 있어?", "demo-d05").startswith("운영체제(GA3020): 다음 학기(2027학년도 1학기)에 들을 수 있습니다."))
 
+    def test_a_sentence_said_first_is_not_repeated_below(self):
+        for topic, message, student, said in (
+            ("extracurricular", "비교과 한 학기에 몇 점씩 모아야 제때 졸업해요 저", "demo-d05", "남은 4학기 동안 학기마다 120점씩 모으면 됩니다."),
+            ("graduation", "내 상황 세 줄로 요약해줘", "demo-d08", "지금 학사경고 상태입니다."),
+        ):
+            told = build_record_answer(RecordQuestion(topic), message, student, None)["answer"]
+            self.assertEqual(told.count(said), 1, told)
+            self.assertNotIn("\n\n\n", told)
+        # 뺀 문장의 앞뒤는 그대로 남는다.
+        self.assertIn("채웁니다. 비교과 기준을 채우지 못하면", text_of("비교과 한 학기에 몇 점씩 모아야 제때 졸업해요 저", "demo-d05"))
+
     def test_taken_courses_by_term(self):
         whole = text_of("나 지금까지 뭐 들었어?", "demo-d05")
         self.assertTrue(whole.startswith("이수한 과목은 24과목, 70학점입니다."), whole)
