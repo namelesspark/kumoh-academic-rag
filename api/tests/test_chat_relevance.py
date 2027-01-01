@@ -1322,6 +1322,18 @@ class SeasonWordTests(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertEqual("해당액" in search_query(question).split(), added)
+        # 8학기까지는 몇 학점을 들어도 전액이라는 항에만 「관계없이」가 있다. 9학기부터의 항만 찾으면 2학년에게 맞는 답이 없다.
+        for question, added in (
+            ("2학년인데 이번에 12학점만 신청했어요. 등록금 덜 내나요?", True), ("신입생 등록금 얼마예요?", True), ("새내기인데 학비 반만 내도 돼?", True), ("4학년 2학기 등록금 전액 내?", True), ("7학기째인데 수업료 줄어?", True),
+            ("3학년 때 학점을 적게 들으면 등록금이 깎여요?", True), ("2학년 등록금 언제까지 내?", False), ("등록금 얼마야?", False), ("2학년인데 기숙사비 얼마야?", False), ("9학기째인데 등록금 덜 내?", False), ("5학년인데 등록금 얼마야?", False),
+            ("2학년 계절학기 등록금 얼마야?", False), ("3학년인데 장학금으로 등록금 전액 돼?", False), ("4학년인데 초과학기 등록금 얼마야?", False), ("대학원 2학년 등록금 얼마야?", False), ("2학년인데 등록금 얼마 환불돼?", False),
+            ("4학년인데 졸업 못 하면 등록금 얼마야?", False), ("2학기 등록금 얼마야?", False), ("5년째 3학년인데 등록금 얼마야?", False),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual("관계없이" in search_query(question).split(), added)
+        for question, added in (("학점등록제 있어요?", True), ("학점별 등록제인가요?", True), ("학점별 등록금 알려줘", False), ("학점 등록 언제 해?", False)):
+            with self.subTest(question=question):
+                self.assertEqual("해당액" in search_query(question).split(), added)
 
     def test_only_credits_that_count_look_for_the_article_on_grades(self):
         for question, added in (("계절학기 학점 인정돼?", True), ("다른 학교 계절학기 들어도 인정돼?", True), ("계절학기 결석하면 출석 인정돼?", False), ("계절학기 예비군도 공결로 인정돼?", False), ("이번 학기 학점 인정돼?", False)):

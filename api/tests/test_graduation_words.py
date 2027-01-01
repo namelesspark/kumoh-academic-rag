@@ -7,7 +7,7 @@ from unicodedata import normalize
 
 from api.regulation_app import build_regulations_retrieval
 
-from app.services.chat_relevance import halves_of_the_answer, keep_topic, needed_article, search_query
+from app.services.chat_relevance import halves_of_the_answer, keep_topic, keep_unfinished, needed_article, search_query
 from app.services.graduation_words import (
     EARLIER, asks_another_season_matter, asks_to_finish, fills_up_by_retaking, finishes_in_the_vacation, graduation_terms, has_semesters_left, lacks_more_than, list_article_test,
     names_only_the_total, names_the_five_year_major, semester_terms, stays_short, takes_a_later_semester,
@@ -513,6 +513,11 @@ class GraduationTermTests(unittest.TestCase):
             with self.subTest(run=run):
                 started = perf_counter()
                 keep_topic(run * (20_000 // len(run)), "학점")
+                self.assertLess(perf_counter() - started, 2)
+        for run in ("put", "put ", "put my ", "hold on a  ", "push", "推", "आगे ", "defe"):
+            with self.subTest(run=run):
+                started = perf_counter()
+                keep_unfinished(run * (20_000 // len(run)), "졸업유예 등록금은 얼마인가요?", "졸업유예 등록금")
                 self.assertLess(perf_counter() - started, 2)
 
 

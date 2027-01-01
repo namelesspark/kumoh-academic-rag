@@ -237,6 +237,25 @@ class SearchWordPromptTests(unittest.TestCase):
         self.assertEqual(queried, [SKIP_SEARCH])
         self.assertIs(events[-1][1]["guided"], True)
 
+    def test_not_graduating_is_not_read_as_postponing_it(self):
+        # 모델은 8학기를 마치고 졸업하지 못했다는 중국어 질문을 「졸업 유예 상태」로 옮겼다. 그러면 졸업을 미룬 학생의 등록금을 찾는다(2027-01-01 실제 모델).
+        asked, words = "10학기 졸업 유예 상태에서 다음 학기 가상 등록금은 얼마인가요?", "졸업유예 가상 등록금"
+        for lang, message, kept in (
+            ("zh", "我已经读了10个学期还没毕业，下学期虚构学费怎么算？", False), ("en", "I did 10 semesters and still can't graduate. Fictional tuition next term?", False), ("hi", "10 सेमेस्टर पूरे हुए पर डिग्री नहीं मिली, काल्पनिक फीस कितनी?", False),
+            ("zh", "我想延期毕业，虚构学费多少？", True), ("zh", "想推迟毕业，虚构学费多少？", True), ("zh", "毕业暂缓的话虚构学费多少？", True), ("en", "If I defer my graduation, what is the fictional tuition?", True),
+            ("en", "I want to postpone graduating. Fictional tuition?", True), ("en", "Can I delay graduation? Fictional tuition?", True), ("en", "I'd like to put my graduation off. Fictional tuition?", True),
+            ("en", "Pushing back graduation: fictional tuition?", True), ("hi", "ग्रेजुएशन स्थगित करूँ तो काल्पनिक फीस कितनी?", True), ("hi", "डिग्री टालने पर काल्पनिक फीस कितनी?", True),
+            ("hi", "ग्रेजुएशन देर से करूँ तो काल्पनिक फीस कितनी?", True), ("hi", "ग्रेजुएशन आगे बढ़ाऊँ तो काल्पनिक फीस कितनी?", True),
+        ):
+            with self.subTest(message=message):
+                transport = CallsTransport(sse(delta(content=f"{asked}\n{words}")), sse(delta(content="A fictional answer.")))
+                _, queried, _ = localized(transport, message, lang)
+                self.assertEqual(queried, [f"{asked}\n{words}" if kept else "10학기 졸업하지 못한 상태에서 다음 학기 가상 등록금은 얼마인가요?\n초과학기 가상 등록금"])
+        # 옮긴 질문이 졸업유예를 말하지 않으면 검색어도 모델이 적은 대로 둔다.
+        transport = CallsTransport(sse(delta(content=f"10학기를 마친 학생의 가상 등록금은 얼마인가요?\n{words}")), sse(delta(content="A fictional answer.")))
+        _, queried, _ = localized(transport, "我读完10个学期了，虚构学费多少？", "zh")
+        self.assertEqual(queried, [f"10학기를 마친 학생의 가상 등록금은 얼마인가요?\n{words}"])
+
     def test_search_word_with_spaces_and_several_words_is_used_as_received(self):
         for word in ("가상 달빛 열람증 발급", "  가상 달빛열람증  ", "가상 달빛열람증 fictional"):
             with self.subTest(word=word):
