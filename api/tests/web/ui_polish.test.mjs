@@ -220,8 +220,8 @@ test("안쪽 스크롤 막대는 화살표 없는 얇은 막대이고, 표준 �
   assert.match(section, /\n  body ::-webkit-scrollbar-thumb \{ border: 3px solid transparent; border-radius: var\(--corner\); background: var\(--line\); background-clip: content-box; \}\n/);
   assert.match(section, /\n@supports \(-moz-appearance: none\) \{\n  body \* \{ scrollbar-width: thin; scrollbar-color: var\(--line\) transparent; \}\n\}\n/);
   // 표준 속성으로 막대 모양을 정한 곳이 따로 있으면 Chromium이 그 요소에서 화살표 막대를 다시 그린다. 막대를 아예 감추는 none만 다른 곳에 있다.
-  const mapStyles = read("../../app/chat_web/assets/campus-map.css"), rowStyles = read("../../app/chat_web/assets/composer.css"), studentStyles = read("../../app/chat_web/assets/student.css");
-  for (const sheet of [styles.replace(section, ""), mapStyles.replace(/\/\*[\s\S]*?\*\//g, ""), rowStyles, studentStyles]) {
+  const mapStyles = read("../../app/chat_web/assets/campus-map.css"), rowStyles = read("../../app/chat_web/assets/composer.css"), studentStyles = read("../../app/chat_web/assets/student.css"), handStyles = read("../../app/chat_web/assets/handwriting.css");
+  for (const sheet of [styles.replace(section, ""), mapStyles.replace(/\/\*[\s\S]*?\*\//g, ""), rowStyles, studentStyles, handStyles]) {
     assert.doesNotMatch(sheet, /scrollbar-width\s*:(?!\s*none)|scrollbar-color\s*:/);
   }
   // 막대를 감춘 곳은 더 구체적인 규칙이라 그대로 감춰진다.

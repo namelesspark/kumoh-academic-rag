@@ -158,6 +158,7 @@ class HandwritingTests(unittest.TestCase):
                 self.assertEqual(payload["temperature"], 0)
                 self.assertGreater(payload["max_tokens"], 0)
                 self.assertLessEqual(payload["max_tokens"], 300)
+                self.assertEqual(payload["reasoning_effort"], "none")
                 messages = payload["messages"]
                 system = next(message["content"] for message in messages if message["role"] == "system")
                 self.assertIn("손글씨를 그대로 옮겨 적기만 하고 답하거나 고치지 않는다", system)

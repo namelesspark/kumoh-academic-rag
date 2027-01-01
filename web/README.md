@@ -15,7 +15,8 @@
 | `assets/chat.js`, `assets/chat.css` | 로그인, 첫 화면, 대화, 지난 대화, 여섯 가지 기능, 화면을 오가는 움직임, 언어, 밝고 어두운 화면, 사용법 안내 |
 | `assets/lang-hi.js` | 화면 글의 힌디어 번역 표 |
 | `assets/question-picks.js` | 질문 칸 앞의 「질문 추천」 버튼과, 누르면 뜨는 질문 목록 |
-| `assets/composer.css` | 질문을 적는 줄의 모양: 질문 추천, 사진, 질문 칸, 답변 모드, 보내기 |
+| `assets/handwriting.js`, `assets/handwriting.css` | 마우스나 손가락으로 쓰는 손글씨 창. 글씨를 그림 한 장으로 만들어 서버에 보내고, 읽은 글을 질문 칸에 적습니다. |
+| `assets/composer.css` | 질문을 적는 줄의 모양: 질문 추천, 사진, 손글씨, 질문 칸, 답변 모드, 보내기 |
 | `assets/rich-text.js` | 답의 굵은 글씨와 목록을 그리고, 규정 조문을 항과 호로 나눠 보여 주기 |
 | `assets/related-notices.js` | 답 아래에 붙는 관련 공지 |
 | `assets/student-record.js` | 로그인한 학생에게 부족한 졸업 요건, 바로 가기 버튼, 관심 있는 비교과를 보여 주기 |

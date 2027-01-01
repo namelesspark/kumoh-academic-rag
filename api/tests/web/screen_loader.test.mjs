@@ -650,7 +650,7 @@ test("층은 화면 전체를 덮는 불투명 면이고 다른 모든 층보다
   for (const [selector, body] of loaderRules) assert.doesNotMatch(body, /pointer-events|backdrop-filter/, selector);
   const layers = sheet => [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/z-index: (-?\d+)/g)].map(match => Number(match[1]));
   const own = Number(value(layer, "z-index"));
-  const others = [...layers(styles), ...layers(read("assets/composer.css")), ...layers(read("assets/student.css")), ...layers(read("assets/campus-map.css"))].filter(each => each !== own);
+  const others = [...layers(styles), ...layers(read("assets/composer.css")), ...layers(read("assets/student.css")), ...layers(read("assets/handwriting.css")), ...layers(read("assets/campus-map.css"))].filter(each => each !== own);
   assert.ok(own > Math.max(...others), `${own} > ${Math.max(...others)}`);
   assert.equal(layers(styles).filter(each => each === own).length, 1);
 });

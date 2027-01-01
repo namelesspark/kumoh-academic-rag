@@ -52,6 +52,15 @@ const uiText = {
     "질문을 고르고 있어요…": "Picking questions…",
     "추천 질문을 가져오지 못했어요": "Could not load suggested questions",
     "쓰던 질문": "Your draft",
+    "손글씨": "Handwriting",
+    "손글씨로 쓰기": "Write by hand",
+    "한 획 지우기": "Undo stroke",
+    "모두 지우기": "Clear all",
+    "넣기": "Insert",
+    "읽는 중…": "Reading…",
+    "글씨를 알아보지 못했어요": "Could not make out the writing",
+    "지금은 글씨를 읽을 수 없어요": "Handwriting cannot be read right now",
+    "누르면 작은 창이 열려요. 마우스나 손가락으로 쓰고 잠깐 멈추면 글씨 그림이 AI에게 가고, AI가 읽어 줘요. 넣기를 누르면 질문 칸에 적혀요. 질문은 보내기를 눌러야 보내져요. 창 윗부분을 끌면 옮길 수 있어요.": "Opens a small window. Write with a mouse or finger. When you pause for a moment, a picture of your writing goes to the AI, which reads it. Press Insert to put the text in the question box. Your question is not sent until you press Send. Drag the top of the window to move it.",
     "무엇을 물어볼지 모르겠으면 눌러 보세요. 로그인하면 내 학적 기록을 보고 지금 필요한 질문을 골라 줘요. 하나를 고르면 질문 칸에 적히고, 보내기를 누르기 전까지는 보내지 않아요.": "Not sure what to ask? Press this. When you are logged in, it looks at your academic record and picks the questions you need now. Choose one and it is written in the box. Nothing is sent until you press Send.",
     "사용법 안내": "How-to guide",
     "그만 보기": "Skip",
@@ -463,6 +472,15 @@ const uiText = {
     "질문을 고르고 있어요…": "正在挑选问题…",
     "추천 질문을 가져오지 못했어요": "未能获取推荐问题",
     "쓰던 질문": "刚才写的内容",
+    "손글씨": "手写",
+    "손글씨로 쓰기": "手写输入",
+    "한 획 지우기": "撤销一笔",
+    "모두 지우기": "全部清除",
+    "넣기": "插入",
+    "읽는 중…": "识别中…",
+    "글씨를 알아보지 못했어요": "没能认出字迹",
+    "지금은 글씨를 읽을 수 없어요": "现在无法识别手写",
+    "누르면 작은 창이 열려요. 마우스나 손가락으로 쓰고 잠깐 멈추면 글씨 그림이 AI에게 가고, AI가 읽어 줘요. 넣기를 누르면 질문 칸에 적혀요. 질문은 보내기를 눌러야 보내져요. 창 윗부분을 끌면 옮길 수 있어요.": "点击后会打开一个小窗口。用鼠标或手指书写，稍停片刻，字迹图片就会传给AI识别。点“插入”会把文字放进提问框。按下发送之后，问题才会发出。拖动窗口上方可以移动。",
     "무엇을 물어볼지 모르겠으면 눌러 보세요. 로그인하면 내 학적 기록을 보고 지금 필요한 질문을 골라 줘요. 하나를 고르면 질문 칸에 적히고, 보내기를 누르기 전까지는 보내지 않아요.": "不知道问什么时，请点这里。登录后会根据你的学籍记录挑选现在需要的问题。选中后会写入输入框，在你点击发送之前不会发送。",
     "사용법 안내": "使用指南",
     "그만 보기": "跳过",
@@ -1885,6 +1903,9 @@ document.querySelector("#conversation-close")?.addEventListener("click", () => c
 homeButton?.addEventListener("click", () => setChatView(false));
 document.querySelector("#chat-back")?.addEventListener("click", () => { focusHomeAfterView = true; setChatView(false); });
 document.querySelector("#main-screen .brand")?.addEventListener("click", () => setChatView(false));
+// 새 대화를 열면 부를 함수들. 손글씨 창(handwriting.js)이 쓰던 글씨를 지운다.
+const newConversationListeners = [];
+function onNewConversation(listener) { newConversationListeners.push(listener); }
 function startNewConversation() {
   activeConversation = null;
   input.value = "";
@@ -1894,6 +1915,7 @@ function startNewConversation() {
   // 전에는 여기서 바로 비워, 학사 일정을 불러오는 중에 목록의 「새 대화」나 테크모를 누르면 보내기는 잠긴 채 이유를 적은 문구만 사라졌다.
   showProgress();
   setChatView(true); renderConversations(); input.focus();
+  for (const listener of newConversationListeners) listener();
 }
 document.querySelector("#new-conversation")?.addEventListener("click", startNewConversation);
 const clearButton = document.querySelector("#clear-conversations");
@@ -4013,6 +4035,8 @@ const guideSteps = [
   // 고르는 일은 서버의 규칙이 한다. AI가 골랐다고 적지 않는다.
   { target: [".picks-button"], title: "질문 추천", text: "무엇을 물어볼지 모르겠으면 눌러 보세요. 로그인하면 내 학적 기록을 보고 지금 필요한 질문을 골라 줘요. 하나를 고르면 질문 칸에 적히고, 보내기를 누르기 전까지는 보내지 않아요." },
   { target: ["#photo-attach"], title: "사진으로 묻기", text: "글자가 보이는 사진 한 장(JPEG·PNG, 5MB 이하). 서버는 사진을 저장하지 않아요. 얼굴이나 개인정보가 찍힌 사진은 올리지 마세요. 학번, 이름 같은 개인정보는 입력하지 마세요." },
+  // 손글씨 버튼은 handwriting.js가 만든다. 그 스크립트가 돌지 않은 화면에서는 건너뛴다.
+  { target: ["#handwriting-button"], title: "손글씨로 쓰기", text: "누르면 작은 창이 열려요. 마우스나 손가락으로 쓰고 잠깐 멈추면 글씨 그림이 AI에게 가고, AI가 읽어 줘요. 넣기를 누르면 질문 칸에 적혀요. 질문은 보내기를 눌러야 보내져요. 창 윗부분을 끌면 옮길 수 있어요." },
   { target: ["#ai-mode-button"], title: "답변 모드", text: "빠르게는 1~3초 안에 바로 답하고, 깊이 생각하기는 생각 과정을 보여 주며 10~30초에 걸쳐 꼼꼼히 답해요." },
   { target: ["#feature-cards"], title: "기능 바로가기", text: "자주 쓰는 여섯 가지 기능이에요. 카드를 누르면 그 기능이 열려요." },
   // 공지 지도는 보는 법과 움직이는 법을 두 단계로 나눠 알려 준다(저장소 소유자 요청, 2026-12-27). 첫 화면에만 있고, 지도 대신 글 목록이 나온 화면에서는 건너뛴다.
@@ -4992,6 +5016,7 @@ reset.addEventListener("click", () => {
   showAssistant("idle");
   updateSend();
   input.focus();
+  for (const listener of newConversationListeners) listener();
 });
 
 // 첫 화면의 카드가 부르는 기능(runFeature). 새 요청을 만들지 않고 이미 있는 기능만 부른다.

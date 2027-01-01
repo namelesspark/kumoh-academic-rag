@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const read = name => readFileSync(new URL(`../../app/chat_web/assets/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const files = { chat: read("chat.css"), map: read("campus-map.css"), composer: read("composer.css"), student: read("student.css") };
+const files = { chat: read("chat.css"), map: read("campus-map.css"), composer: read("composer.css"), student: read("student.css"), hand: read("handwriting.css") };
 
 // 규칙마다 감싼 @media·@supports·@container·@keyframes 머리말을 context로 기억한다.
 function parse(text, context = []) {
@@ -152,8 +152,8 @@ test("머리글 밖의 둥근 모서리는 정해 둔 목록뿐이고, 나머지
   const sorted = list => list.map(item => item.join(" | ")).sort();
   assert.deepEqual(sorted(round), sorted(kept));
   assert.ok(squared > 90, String(squared));
-  // 입력 줄(composer.css)에는 둥근 곳이 없다. 질문 추천 버튼과 목록, 그 항목은 --corner다.
-  assert.deepEqual(round.filter(([file]) => file === "composer"), []);
+  // 입력 줄(composer.css)과 손글씨 창(handwriting.css)에는 둥근 곳이 없다. 질문 추천 버튼과 목록, 그 항목은 --corner다.
+  assert.deepEqual(round.filter(([file]) => file === "composer" || file === "hand"), []);
   for (const selector of [".picks-button", ".question-picks", ".question-pick"]) assert.equal(top(selector, "border-radius", rules.composer), "var(--corner)", selector);
   // clip-path의 inset(... round ...)도 같은 값을 쓴다(대화 목록 서랍).
   const rounds = all.flatMap(rule => rule.declarations).filter(([name, value]) => name === "clip-path" && value.includes(" round "))
