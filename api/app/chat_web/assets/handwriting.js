@@ -111,8 +111,9 @@
     if (!coarse()) pad.focus({ preventScroll: true });
     if (!strokes.length) drawn = null;
     fit();
-    // 줄여 보이는 동안 쓰면 그만큼 넓은 종이에 쓰는 셈이다.
-    if (drawn) drawn = { width: Math.max(drawn.width, paper.clientWidth / shrink), height: Math.max(drawn.height, paper.clientHeight / shrink) };
+    // 줄여 보이는 동안 쓰면 그만큼 넓은 종이에 쓰는 셈이다. 소수점까지 fit과 같은 값으로 잰다. 올림한 clientWidth를 쓰면 획마다 앞 글씨가 조금씩 줄어든다.
+    const sheet = ink.getBoundingClientRect();
+    if (drawn) drawn = { width: Math.max(drawn.width, sheet.width / shrink), height: Math.max(drawn.height, sheet.height / shrink) };
     const path = doc.createElementNS(svgNs, "path"), points = [spot(event)];
     path.setAttribute("d", curve(points));
     ink.append(path);
@@ -254,7 +255,7 @@
   const meta = doc.querySelector(".composer-meta");
   const under = anchor => { const box = meta?.getBoundingClientRect(); return box?.height > 0 ? Math.max(anchor.bottom, box.bottom) : anchor.bottom; };
   // 입력 줄에 왼쪽을 맞춘다. 채팅 화면에서는 들어가면 줄 위에, 첫 화면에서는 들어가면 줄 아래에, 아니면 위아래 가운데 넓은 쪽에 연다.
-  // 종이의 양 끝은 줄 안쪽 버튼의 끝과 같다. 자리가 낮으면 종이를 줄인다. 화면을 굴려 입력 줄이 화면 밖으로 나가면 창도 따라 나간다(지도를 가리지 않는다).
+  // 종이의 왼쪽 끝은 줄의 첫 버튼과 같은 선이고, 창이 줄만큼 넓은 화면에서는 오른쪽 끝도 마지막 버튼과 같다. 자리가 낮으면 종이를 줄인다. 화면을 굴려 입력 줄이 화면 밖으로 나가면 창도 따라 나간다(지도를 가리지 않는다).
   // 끌어서 옮긴 창은 그 자리에 둔다. 창이 줄을 덮었으면 true를 돌려준다.
   function settle() {
     const anchor = row.getBoundingClientRect(), view = viewport(), width = Math.min(wide, view.width - 2 * edge, Math.max(anchor.width, 280));
@@ -271,8 +272,6 @@
     pad.style.setProperty("--hand-y", `${Math.round(away ? y : Math.max(view.top + edge, Math.min(y, view.top + view.height - height - edge)))}px`);
     fit();
     cover(moved || !up ? 0 : height + gap);
-    // 대화 칸이 비울 높이보다 낮으면(옆으로 돌린 휴대전화) 비운 만큼 입력 줄이 밀려난다. 그때는 비우지 않는다.
-    if (Math.abs(row.getBoundingClientRect().top - anchor.top) > 1) cover(0);
     const box = pad.getBoundingClientRect();
     return !away && box.bottom > anchor.top && box.top < bottom && box.right > anchor.left && box.left < anchor.right;
   }
@@ -367,7 +366,9 @@
   onStudentChange(() => { if (selectedStudent?.id !== who) { who = selectedStudent?.id; closePad(true); } });
   for (const other of ["#question-picks-button", "#guide-button"]) doc.querySelector(other)?.addEventListener("click", () => closePad());
   // 화면 바뀜, 대화 목록 서랍, 학적 정보 판, 기능 카드.
-  new MutationObserver(() => closePad()).observe(doc.body, { attributes: true, attributeFilter: ["data-view", "data-conversation-drawer", "data-student-panel", "data-feature-direction"] });
+  // 판과 카드는 열릴 때만 닫는다(새로 붙은 속성은 앞의 값이 null이다). 넓은 화면에서는 학적 정보 판 옆에 창을 띄워 두고 판만 닫을 수 있다.
+  new MutationObserver(changes => { if (changes.some(({ attributeName, oldValue }) => attributeName === "data-view" || oldValue === null)) closePad(); })
+    .observe(doc.body, { attributes: true, attributeOldValue: true, attributeFilter: ["data-view", "data-conversation-drawer", "data-student-panel", "data-feature-direction"] });
   new MutationObserver(() => { if (screen.hidden) closePad(true); }).observe(screen, { attributes: true, attributeFilter: ["hidden"] });
   onLangChange(() => { label(); place(); });
   label();

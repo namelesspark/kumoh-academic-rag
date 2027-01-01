@@ -10,7 +10,7 @@ const html = read("index.html"), chat = read("assets/chat.js"), hindi = read("as
 const settle = async () => { for (let turn = 0; turn < 30; turn++) await Promise.resolve(); };
 
 // 창이 쓰는 기능만 있는 가짜 화면. 시계는 wait(밀리초)로만 간다.
-function page({ lang = "ko", view = "home", width = 1280, height = 800, rowTop = 220, coarse = false, answer = async () => ({ text: "가상 질문" }), value = "", pending = false, followed = null, sized = false, low = false } = {}) {
+function page({ lang = "ko", view = "home", width = 1280, height = 800, rowTop = 220, coarse = false, answer = async () => ({ text: "가상 질문" }), value = "", pending = false, followed = null, sized = false } = {}) {
   let clock = 0, focused = null, timers = [], nextTimer = 1;
   const listeners = { document: [], window: [], view: [] }, observers = [], grown = [], pens = [], posts = [], lines = [], inserted = [], submitted = [], studentChanged = [], langChanged = [], renewed = [];
   class El {
@@ -28,11 +28,11 @@ function page({ lang = "ko", view = "home", width = 1280, height = 800, rowTop =
     insertBefore(node, next) { this.take(node); const at = this.children.indexOf(next); this.children.splice(at < 0 ? this.children.length : at, 0, node); }
     replaceChildren(...nodes) { this.children = []; this.words = ""; this.append(...nodes); }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null; }
-    setAttribute(name, next) { this.attributes.set(name, String(next)); this.changed(name); }
+    setAttribute(name, next) { const was = this.getAttribute(name); this.attributes.set(name, String(next)); this.changed(name, was); }
     getAttribute(name) { return this.attributes.get(name) ?? null; }
-    removeAttribute(name) { this.attributes.delete(name); }
+    removeAttribute(name) { const was = this.getAttribute(name); this.attributes.delete(name); this.changed(name, was); }
     toggleAttribute(name, on) { if (on) this.attributes.set(name, ""); else this.attributes.delete(name); }
-    changed(name) { for (const each of observers) if (each.node === this && each.filter.includes(name)) each.callback([]); }
+    changed(name, was = null) { for (const each of observers) if (each.node === this && each.filter.includes(name)) each.callback([{ attributeName: name, oldValue: was }]); }
     addEventListener(type, listener, capture) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), { listener, capture: capture === true }]); }
     contains(node) { for (let now = node; now; now = now.parent) if (now === this) return true; return false; }
     closest(tag) { for (let now = this; now; now = now.parent) if (now.tag === tag) return now; return null; }
@@ -77,7 +77,7 @@ function page({ lang = "ko", view = "home", width = 1280, height = 800, rowTop =
   Object.assign(transcript, { scrollHeight: 1000, clientHeight: 400, scrollTop: 600 });
   const rowWidth = Math.min(736, width - 24), rowLeft = (width - rowWidth) / 2, scrolled = { y: 0 }, tall = { row: 62, meta: 0 };
   // 첫 화면의 줄은 아래로 자라고, 채팅 화면의 줄은 화면 아래에 붙어 있어 위로 자란다.
-  const rowAt = () => rowTop - scrolled.y - (view === "chat" ? tall.row - 62 + tall.meta : 0) + (low ? parseFloat(transcript.props.get("--hand-cover") ?? "0") : 0);
+  const rowAt = () => rowTop - scrolled.y - (view === "chat" ? tall.row - 62 + tall.meta : 0);
   row.rect = () => [rowLeft, rowAt(), rowWidth, tall.row];
 
   meta.rect = () => [rowLeft, rowAt() + tall.row, rowWidth, tall.meta];
@@ -391,12 +391,13 @@ test("옆으로 돌린 휴대전화의 첫 화면에서는 모자란 만큼 화�
     const box = app.box(), row = app.row.getBoundingClientRect();
     assert.ok(box.top >= row.bottom + 8 && box.bottom <= 382 && row.top >= 0, JSON.stringify([box, row]));
   }
-  // 채팅 화면에서는 종이를 줄여 줄 위에 연다. 대화 칸이 낮아 끝을 비우면 줄이 밀려나므로 비우지 않는다.
-  const chatting = page({ view: "chat", width: 667, height: 375, rowTop: 184, low: true, coarse: true });
-  chatting.open();
-  const box = chatting.box(), row = chatting.row.getBoundingClientRect();
-  assert.ok(row.top === 184 && box.top >= 8 && box.bottom <= row.top - 8, JSON.stringify([box, row]));
-  assert.equal(chatting.transcript.props.get("--hand-cover"), "0px");
+  // 채팅 화면에서는 종이를 줄여 줄 위에 연다. 가장 낮은 종이도 들어가지 않으면 넓은 쪽인 아래를 쓴다(844×390에서 잰 줄의 자리).
+  for (const [rowTop, height, up] of [[200, 430, true], [137, 390, false]]) {
+    const chatting = page({ view: "chat", width: 844, height, rowTop, coarse: true });
+    chatting.open();
+    const box = chatting.box(), row = chatting.row.getBoundingClientRect();
+    assert.ok(box.top >= 8 && box.bottom <= height - 8 && (up ? box.bottom <= row.top - 8 : box.top >= row.bottom + 8), JSON.stringify([box, row]));
+  }
 });
 
 test("두 손가락으로 확대해도 창 너비는 그대로다. 좁아지면 닫기 버튼이 잘린다", () => {
@@ -430,6 +431,15 @@ test("종이가 작아지면 쓴 글씨를 줄여 모두 보이고, 그 위에 �
   assert.equal(next.paper.children[0].getAttribute("viewBox"), `0 0 346 ${parseFloat(next.pad.props.get("--hand-paper"))}`);
   assert.match(app.lines[0], /^M30 160/);
   assert.match(app.lines[1], new RegExp(`^M${Math.round(100 * tall / parseFloat(app.pad.props.get("--hand-paper")) * 10) / 10} `));
+});
+
+test("화면 배율 때문에 종이 너비에 소수점이 있어도, 획을 그을 때마다 앞의 글씨가 줄어들지 않는다", () => {
+  const app = page({ sized: true });
+  app.open();
+  app.paper.rect = app.paper.children[0].rect = () => [0, 0, 458.667, 171.667];
+  app.paper.view = [459, 172];
+  for (let i = 0; i < 50; i++) app.stroke();
+  assert.equal(app.paper.children[0].getAttribute("viewBox"), "0 0 458.667 171.667");
 });
 
 test("답을 따라가던 대화는 창이 닫혀 비운 자리가 없어져도 계속 따라간다. 학생이 굴려 둔 자리는 건드리지 않는다", () => {
@@ -501,6 +511,12 @@ test("닫기 버튼·손글씨 버튼·Esc·화면 바뀜·다른 창은 창만 
     await app.wait(3000);
     assert.equal(app.posts.length, 0, `${name}: 닫힌 창은 읽지 않는다`);
   }
+  // 넓은 화면에서는 학적 정보 판 옆에 창을 띄워 둘 수 있다. 판을 닫아도 창은 그대로다.
+  const beside = page();
+  beside.body.setAttribute("data-student-panel", "open");
+  beside.open();
+  beside.body.removeAttribute("data-student-panel");
+  assert.equal(beside.isOpen(), true);
   // 획을 긋는 도중에 닫아도 닫힌 창이 그림을 보내지 않는다.
   const half = page();
   half.open();
@@ -600,7 +616,10 @@ test("창은 화면을 어둡게 덮거나 막지 않고, 끄는 자리와 종�
   assert.deepEqual(rules.filter(([, body]) => /touch-action:\s*none/.test(body)).map(([selector]) => selector).sort(), [".hand-head", ".hand-paper"]);
   assert.doesNotMatch(css + source, /backdrop|showModal|aria-modal|\.inert\b|innerHTML/);
   // 색은 화면의 색 이름표만 쓴다. 테마를 바꾸면 저절로 따라온다.
-  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /#[0-9a-f]{3,8}\b(?![^{]*\{)|rgba?\(/i);
+  for (const [selector, body] of rules) assert.doesNotMatch(body, /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(|:\s*(?:white|black|red|blue|gray|grey|navy)\b/i, selector);
+  // 대화 끝을 비우는 자리는 굴리는 내용 안에 있다. 안쪽 여백으로 주면 낮은 화면에서 입력 줄이 밀려난다.
+  assert.match(rules.find(([selector]) => selector.includes(".transcript"))[0], /::after$/);
+  assert.doesNotMatch(css, /padding[^;]*--hand-cover/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   // 글씨 그림과 읽은 글을 브라우저에도 남기지 않는다.
   assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|console\./);

@@ -81,8 +81,9 @@
 
 /* 창이 열린 동안 손글씨 버튼은 눌린 모양이다. 질문 추천 버튼과 같다. */
 #handwriting-button[aria-expanded="true"] { border-color: var(--focus-ink); background: var(--tint); box-shadow: var(--deboss); }
-/* 채팅 화면에서는 창이 가린 높이(--hand-cover)만큼 대화 끝을 비워, 답의 마지막 줄까지 창 위로 올려 볼 수 있다. */
-body[data-view="chat"] .transcript { padding-bottom: calc(20px + var(--hand-cover, 0px)); }
+/* 채팅 화면에서는 창이 가린 높이(--hand-cover)만큼 대화 끝을 비워, 답의 마지막 줄까지 창 위로 올려 볼 수 있다.
+   굴리는 내용 안에 넣는다. 안쪽 여백(padding)으로 주면 대화 칸이 그보다 낮아지지 못해, 낮은 화면에서 입력 줄이 밀려난다. */
+body[data-view="chat"] .transcript::after { content: ""; display: block; height: var(--hand-cover, 0px); }
 
 @media (prefers-reduced-motion: reduce) {
   .hand, .hand-tool svg { transition: none; }
