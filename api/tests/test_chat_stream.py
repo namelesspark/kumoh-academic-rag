@@ -172,6 +172,30 @@ class StreamRouteTests(unittest.TestCase):
                         self.assertTrue(session_id)
                     self.assertEqual(application.state.ai_chat.available_slots, 4)
 
+    def test_only_a_question_put_into_korean_is_searched_as_a_translation(self):
+        korean, foreign = "여름 계절로 별 셋을 채우면 졸업돼?", "Can I graduate with three fictional stars from the summer session?"
+        for message, lang, previous, before, translated in (
+            (foreign, "en", (), (f"{korean}\n→ 계절학기 졸업",), True),
+            (foreign, "en", ("How many fictional stars do I need?",), (foreign, f"{korean}\n→ 계절학기 졸업"), True),
+            (korean, "en", (), (), False), (korean, "ko", (), (), False), (korean, "ko", ("별은 몇 개 필요해?",), (korean,), False),
+        ):
+            for path in (CHAT, STREAM):
+                with self.subTest(message=message, lang=lang, previous=previous, path=path):
+                    application = regulation_app(CallsTransport(*(sse(delta(content=text)) for text in (*before, "가상의 답이다."))))
+                    searched, original = [], application.state.chat_retrieval
+
+                    class Watching:
+                        def build_result(self, query, session_id, **options):
+                            searched.append((query, options.get("translated", False)))
+                            return original.build_result(query, session_id, **options)
+
+                    application.state.chat_retrieval = Watching()
+                    request = {"message": message, "lang": lang, **({"previous_questions": list(previous)} if previous else {})}
+                    response = stream_app(application, path, json_body=request)
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual([marked for _, marked in searched], [translated])
+                    self.assertTrue(searched[0][0].startswith(korean), searched)
+
     def test_korean_requests_keep_exact_baseline_answers_and_citations(self):
         session = "00000000-0000-4000-8000-000000000001"
         for language in ({}, {"lang": "ko"}, {"lang": "invalid"}, {"lang": None}):

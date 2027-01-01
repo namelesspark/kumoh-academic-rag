@@ -45,6 +45,7 @@ from app.services.chat_relevance import (
     search_query,
     short_word_pairs,
     title_hints,
+    weighs_the_cost,
 )
 from app.services.chat_stub import UNANSWERABLE_TEXT
 from kumoh_rag_core.chunking import chunk_articles
@@ -413,6 +414,8 @@ class SearchQueryTests(unittest.TestCase):
         for question in (
             "이번 학기 쉬운 과목 추천해줘", "학교 쉬는 시간은 몇 분이야?", "교수님이 이번 학기에 자주 쉬시는데 보강해?", "학교에서 쉴 수 있는 곳 어디야?", "학교에 쉬는데 있어?", "학교에서 쉬는 데 알려줘",
             "계절학기 쉬는 요일 있어?", "계절수업 이틀 쉬면 F야?",
+            # 휴학하지 않고 이어서 다녔다는 말
+            "쉬지 않고 10학기째 다니는 중인데 졸업돼?", "이번 학기도 쉬지 말고 다닐까?", "한 학기도 쉬지도 못하고 다녔는데 졸업돼?", "한 번도 안 쉬고 8학기 다녔는데 장학금 돼?",
             "할머니가 돌아가셔서 학교 근처에 있어", "정원이 차서 수업 못 들었는데 증원 돼?", "등록금을 못 내서 수업 못 들었어", "준비하느라 신청 못 했어", "교수님 때문에 수업 빠졌어",
             "교환학생 갔다가 학교로 돌아오면 학점 인정돼?", "과목 바꾸고 싶어", "복수전공 과 바꿀 수 있어?",
             "수강신청에서 인원이 넘쳐 잘리면 어떡해?", "성적이 떨어져서 장학금 잘렸어", "이번 학기는 하루도 못 쉬었어",
@@ -463,6 +466,48 @@ class SearchQueryTests(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertEqual(everyday_words(question), ())
+
+    def test_a_failed_required_course_is_searched_as_the_rule_names_it(self):
+        for question in (
+            "교필 빵꾸남 F임ㅋㅋ 안 듣고 버티면 어케됨", "전필 펑크났는데 버틸 수 있나", "교양필수 F 받았는데 그냥 둬도 돼?", "필수 교양 에프 떴는데 무시해도 됨?",
+            "교양필수 과목을 낙제했는데 꼭 다시 들어야 하나요?", "전필에 구멍 났어", "전공필수 망했어 어떡해", "필수 과목 학점을 못 땄어요", "f 맞은 전필 대신 다른 과목 들어도 돼?", "펑크 낸 교필 언제 메꿔?",
+            "전과목 F 받았는데 전필도 다시 들어?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(everyday_words(question), ("실격", "우선적으로"))
+        # 필수 과목이 아니거나, 통과하지 못했다는 말이 없거나, 한 문장 안의 말이 아니다.
+        for question in (
+            "필수 과목은 뭐야?", "교필 A+ 받았어", "전선 F 받았는데 다시 들어야 해?", "전필은 다 들었어. F는 하나도 없어", "TOPIK 필수야? Final 언제야?",
+            *(f"{matter} 전필 F인데 어떡해?" for matter in (
+                "계절학기에 들은", "여름에 들은", "겨울에 들은", "방학에 들은", "썸머로 들은", "윈터로 들은", "시험 못 본", "중간고사 망친", "퀴즈 망친", "과제 안 낸", "발표 못 한", "출석이 모자란", "결석해서", "지각해서",
+                "자주 빠져서 빠졌던", "장학금 받는데", "등록금 냈는데", "학비 냈는데", "전과하고 들은", "복수전공", "복전", "부전공", "대학원", "편입하고 들은", "재입학하고 들은", "정정했는데", "이의신청했는데", "서류 냈는데", "논문 쓰는데",
+                "자리 없던", "정원 찬", "대기 걸린", "여석 없던",
+            )),
+            "전필 수강신청 망했어", "전필 경쟁에서 못 땄어",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("실격", everyday_words(question))
+
+    def test_the_text_alone_is_searched_without_what_was_guessed(self):
+        """조문의 글만으로 찾을 때는 학생의 말씨에서 짐작해 보탠 말을 뺀다. 질문이 바로 말한 일의 낱말은 남긴다."""
+        for question, guessed, kept in (
+            ("3학점 비는데 계절로 되나", {"졸업요건", "졸업소요학점"}, {"계절수업", "3학점"}),
+            ("휴학 더 할 수 있어?", {"휴학더"}, {"휴학"}),
+            ("전공필수 F 떴는데 계절수강 취소돼?", {"전공필수f"}, {"계절수업", "취소"}),
+            ("한 학기 쉬는 중인데 계절로 채우면 졸업돼?", {"휴학"}, {"계절수업"}),
+            # 계절수업이라고 부르지 않은 질문에는 졸업을 말한 두 조의 낱말이 있어야 그 조를 찾는다.
+            ("방학에 3학점 들으면 졸업돼?", set(), {"졸업요건", "졸업소요학점", "계절수업"}),
+            ("방학에 계절로 3학점 들으면 졸업돼?", {"졸업요건", "졸업소요학점"}, {"계절수업"}),
+        ):
+            with self.subTest(question=question):
+                everything, plain = set(search_query(question).split()), set(search_query(question, spoken=False).split())
+                self.assertLessEqual(guessed | kept, everything)
+                self.assertLessEqual(kept, plain)
+                self.assertFalse(guessed & plain)
+        passed = []
+        for spoken in (True, False):
+            cleaned_search(lambda query, **more: passed.append((query, more["asked_words"])) or [], spoken=spoken)("휴학 더 할 수 있어?")
+        self.assertEqual(passed, [("휴학 휴학더", (("휴학",),)), ("휴학", ())])
 
     def test_unpaid_tuition_to_be_split_is_not_about_being_removed(self):
         for question in ("등록금 못 냈는데 나눠 낼 수 있어?", "등록금 못 냈는데 나누어 내도 돼?", "등록금 못 냈는데 분납 돼?"):
@@ -1033,9 +1078,52 @@ class SeasonWordTests(unittest.TestCase):
         for question in ("여름 계절로 학점 채우면 졸업은 언제야?", "계절학기 들으면 언제 졸업해?", "여름학기 졸업 되나요?"):
             with self.subTest(question=question):
                 self.assertIn("후기졸업", search_query(question).split())
-        for question in ("계절학기 들으면 졸업돼?", "졸업은 언제야?", "계절학기 언제 해?"):
+        for question in ("계절학기 들으면 졸업돼?", "졸업은 언제야?", "계절학기 언제 해?", "겨울 계절로 6학점 듣고 나머지는 언제 들어야 졸업해?",
+                         "남은 계절수업은 언제 듣고 졸업해?", "계절학기를 언제 수강해야 졸업해?"):
             with self.subTest(question=question):
                 self.assertNotIn("후기졸업", search_query(question).split())
+
+    def test_comparing_what_the_season_and_one_more_semester_cost(self):
+        for question in (
+            "3학점 남았는데 초과학기랑 계절 중에 뭐가 더 싸요?", "계절이랑 추가학기 중에 뭐가 싼지 궁금해", "돈 아끼려면 계절이 나아 초과학기가 나아?", "9학기 등록이랑 여름계절이랑 뭐가 비싸?",
+            "한 학기 더 다니는 거랑 계절이랑 비용 차이 커?", "초과학기보다 계절이 저렴해?", "초과학기보다 계절이 더 쌈?", "9학기 가는 거랑 계절이랑 돈만 보면 뭐가 나아?",
+            "막학기인데 추가 등록하는 비용이 계절보다 비싼 편이야?", "초과학기 6학점이랑 계절 6학점 가격 비교 좀", "9학기 등록이랑 계절 중에 싼걸로 하려고",
+            "초과학기 등록금이랑 계절 수강료 중에 어느 쪽이 부담이 덜해?", "졸업이 급해.\n계절이 추가학기보다 싸?",
+            "계절도 9학기 등록금처럼 6분의 1만 내?", "초과학기는 등록금이 학점마다 다르다던데 계절 수강료도 똑같이 계산해?",
+            "초과학기 안 가고 계절로 때우는 게 돈 덜 드는 거 맞아?", "돈 생각하면 계절이 이득이야 초과학기가 이득이야?", "추가로 학기 등록하면 비싸? 계절이 더 저렴하면 그걸로 하려고",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(weighs_the_cost(question))
+                self.assertLessEqual({"등록금", "해당액", "수강료"}, set(search_query(question).split()))
+        for question in (
+            "초과학기가 계절보다 비쌀까?", "초과학기가 계절보다 비쌈?", "계절이 초과학기보다 비싼가?", "10학기 등록이랑 계절이랑 비용 차이 커?", "초과학기랑 계절 뭐가 돈 많이 들어?",
+            "초과학기랑 계절 어느 쪽이 돈 많이 들어?", "초과학기랑 계절 중에 돈 많이 드는 건?", "초과학기보다 계절이 돈 많이 들어?", "초과학기랑 계절 중에 뭐가 부담이 적어?",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(weighs_the_cost(question))
+        for question in ("등록금보다 계절 수강료가 비싸다던데 진짜야?", "계절 6학점이랑 등록금이랑 뭐가 더 비싸?", "등록금하고 계절 수강료하고 뭐가 비싸?"):
+            with self.subTest(question=question):
+                self.assertTrue(weighs_the_cost(question))
+        for question in (
+            "계절학기 비싸?", "외국인은 계절학기가 더 비싼가요?", "초과학기에 계절 들어도 돼?", "3학년 2학기인데 계절학기 비용이 부담돼", "19학기 등록보다 계절이 비용이 덜 들어?",
+            "초과학기보다 계절 때 용돈 벌기 쉬워?", "9학기째인데 계절학기 돈 언제 내?", "9학기째인데 계절 수강료 얼마야?", "초과학기 다니는데 계절 수강료도 돈 나눠 내도 돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(weighs_the_cost(question))
+                self.assertNotIn("등록금", search_query(question).split())
+        for question in (
+            "초과학기 비싸?", "9학기 등록금 부담돼", "한 학기 더 다니는 비용이랑 전과 중에 뭐가 나아?", "겨울계절 돈 언제 내? 등록금이랑 한꺼번에 내도 돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(weighs_the_cost(question))
+        for question in ("계절학기 싸강이야?", "계절학기 때 도시락 싸도 돼?", "계절학기에 친구랑 싸우면 어떻게 돼?", "계절학기 신청할 때 눈치싸움 해?"):
+            with self.subTest(question=question):
+                self.assertNotIn("수강료", search_query(question).split())
+
+    def test_an_added_semester_is_read_as_the_word_on_the_list(self):
+        for question in ("추가학기 비싸?", "추가 학기 몇 번까지 돼?"):
+            with self.subTest(question=question):
+                self.assertIn("초과학기", search_query(question).split())
 
     def test_only_credits_that_count_look_for_the_article_on_grades(self):
         for question, added in (("계절학기 학점 인정돼?", True), ("다른 학교 계절학기 들어도 인정돼?", True), ("계절학기 결석하면 출석 인정돼?", False), ("계절학기 예비군도 공결로 인정돼?", False), ("이번 학기 학점 인정돼?", False)):

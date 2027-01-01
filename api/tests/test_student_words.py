@@ -129,6 +129,31 @@ class NeverShownTests(unittest.TestCase):
 
     MARKS = ("산책로", "어두움", "호숫가", "컴컴")
 
+    def test_a_season_that_finishes_school_keeps_the_order_of_the_text_itself(self):
+        """계절수업으로 졸업할 수 있는지의 답은 두 조에 나뉘어 있다. 조문의 글만으로 둘 다 오면 학생의 말 때문에 차례가 바뀌지 않는다."""
+        source = (
+            "제1장 가상 수업\n제1절 계절수업\n"
+            "제1조(놀이) 계절수업이 없는 날에는 종이배를 띄운다.\n"
+            "제2조(수강대상자) 휴학 중에 계절수업으로 졸업요건을 채운 별지기는 한 학기를 더 다닌다.\n"
+            "제3조(성적인정) 계절수업에서 딴 학점은 졸업에 필요한 학점에 넣는다.\n"
+        )
+        season, spoken = {**RULES, "source": source}, {"별빛 규정": "제1조(놀이): 모자란 학점 계절로 채우면 졸업 / 계절 듣는데 심심"}
+        finishing, playing = "계절로 모자란 학점 채우면 졸업돼?", "계절 듣는데 심심해"
+        with words({}):
+            order = found(finishing, season)
+            self.assertLessEqual({"제2조(수강대상자)", "제3조(성적인정)"}, set(order))
+            self.assertNotEqual(order[0], "제1조(놀이)")
+            # 말씨에서 짐작한 낱말(졸업요건)도 조문의 글만으로 찾을 때는 쓰지 않는다.
+            retrieval = build_regulations_retrieval([{**season, "source": source.replace("없는 날에는", "3학점인 날에는")}]).chat_retrieval
+            first = [search("3학점 비는데 계절로 되나")[0].chunk.article_path for search in (retrieval.raw_search, retrieval.text_search)]
+            self.assertEqual(first, ["제2조(수강대상자)", "제1조(놀이)"])
+        with words(spoken):
+            self.assertEqual(found(finishing, season), order)
+            # 졸업을 묻지 않은 질문에서는 적어 둔 말이 그 조를 앞에 둔다.
+            self.assertEqual(found(playing, season)[0], "제1조(놀이)")
+            # 답의 한쪽이 없는 규정에서는 졸업을 물어도 그렇다.
+            self.assertEqual(found(finishing, {**season, "source": source.replace("(성적인정)", "(성적)")})[0], "제1조(놀이)")
+
     def test_the_ai_and_the_screen_only_get_the_regulation(self):
         with words():
             result = build_regulations_retrieval([RULES]).chat_retrieval.build_result(DARK, None, relaxed=True)

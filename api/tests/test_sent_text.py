@@ -930,6 +930,65 @@ class SeasonNoteTests(unittest.TestCase):
                     self.assertEqual([sent[0], sent[1]["content"].replace(self.note(), "")], [plain[0], plain[1]["content"]])
                     self.assertEqual(result, self.found(self.LEAVE, self.COUNTED))
 
+    def test_a_student_who_cannot_graduate_yet_is_not_told_when_the_august_one_is(self):
+        """아직 졸업할 수 없는 학생에게 후기졸업의 뜻까지 적어 보내면, 졸업할 수 있는지는 보지 않고 8월에 졸업한다고 답했다(2027-01-01 실제 모델)."""
+
+        late = ("제8조(가상 후기졸업)", "제8조(가상 후기졸업) 가상 별점을 다 모은 학생은 후기에 졸업할 수 있다.")
+        result = self.found(self.LEAVE, self.COUNTED, late)
+        for message in ("8학기째인데 여름 계절로 채우면 8월에 졸업돼?", "작년에 복학해서 4학년 2학기 다니는데 여름 계절로 3학점 채우면 8월에 졸업돼?", "8월에 졸업할 수 있어?"):
+            with self.subTest(message=message):
+                self.assertIn(ai_chat._LATE_NOTE, user_text(result, message))
+        # 계절수업으로 채우는 일을 묻지 않았으면 휴학을 말했어도 뜻을 적는다.
+        for message in ("휴학을 한 학기만 해서 꼬였어. 이번 학기에 다 들으면 여름에 졸업해?", "석사 4학기째인데 8월에 졸업할 수 있어?"):
+            with self.subTest(message=message):
+                self.assertIn(ai_chat._LATE_NOTE, user_text(self.found(late), message))
+        for message in (
+            "휴학 중인데 여름 계절로 채우면 8월에 졸업돼?", "취준하느라 휴학했는데 여름에 6학점 몰아 듣고 8월에 졸업돼?",
+            "4학년 1학기인데 여름 계절로 학점 다 채우면 8월에 졸업돼?", "여름 계절로 채워도 2학점이 비는데 8월에 졸업돼?",
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn(ai_chat._LATE_NOTE, user_text(result, message))
+        for asked, sent in (("fictional: I will be done after this semester", 1), ("fictional: I am in the first semester of my fourth year", 0)):
+            with self.subTest(asked=asked):
+                # 조기졸업의 조가 함께 가면 풀이에 「졸업할 수 없다」는 말이 없다. 그때도 학기가 남았는지는 학생의 말에서 본다.
+                for articles in (result, self.found(self.LEAVE, self.COUNTED, self.EARLIER, late)):
+                    text = user_text({**articles, "search_words": "계절학기 졸업", "translated": "여름 계절학기로 채우면 8월에 졸업 가능 여부"}, asked, lang="en")
+                    self.assertEqual(text.count(ai_chat._LATE_NOTE), sent)
+
+    def test_comparing_the_costs_gets_how_each_is_set_and_no_winner(self):
+        """두 조를 함께 보내기만 하면 어느 쪽이 싸다고 근거 없이 잘라 말했다(2027-01-01 실제 모델)."""
+
+        fee = ("제8조(가상 놀이값)", "제8조(가상 놀이값) ① 가상 계절수업의 수강료는 학점당 가상 구슬로 낸다.\n② 가상 구슬은 달이 뜰 때 돌려준다.")
+        extra = ("제5조(가상 등록금) ④", "④ 가상으로 더 다니는 학생은 다음과 같이 낸다.\n1. 별점이 적으면 가상 등록금의 9분의 8")
+        both = (
+            "초과학기의 등록금은 신청한 학점에 따라 다르다(제5조 제4항). 계절수업에는 학점마다 수강료를 내고, 그 금액은 총장이 학기마다 공고한다(제8조 제1항). "
+            "어느 쪽이 싼지는 공고된 금액을 보아야 안다. 금액이 조문에 없어도 두 값이 어떻게 정해지는지 적은 조문으로 답한다.\n\n"
+        )
+        for message in ("3학점 남았는데 초과학기랑 계절 중에 뭐가 더 싸?", "계절로 졸업하는 게 9학기 등록보다 돈 덜 들어?"):
+            with self.subTest(message=message):
+                sent = user_text(self.found(self.LEAVE, self.COUNTED, fee, extra), message)
+                self.assertIn(both, sent)
+                self.assertNotIn(self.note(registering=True), sent)
+        self.assertIn(both, user_text(self.found(fee, extra, translated="계절이랑 초과학기 중에 뭐가 더 싸?", search_words="계절학기 수강료 초과학기 등록금"), "fictional: which is cheaper?"))
+        # 더 다니는 학기의 등록금을 적은 조가 없으면 그 문장만 빠진다.
+        self.assertIn(f"</질문>\n\n{ai_chat._EXTRA_NOTE}\n\n{both[both.index('계절수업에는'):]}", user_text(self.found(fee), "초과학기랑 계절 중에 뭐가 더 싸?"))
+        for result, message in (
+            (self.found(extra), "초과학기랑 계절 중에 뭐가 더 싸?"), (self.found(fee, extra), "계절학기 비싸?"), (self.found(fee, extra), "초과학기 비싸?"),
+            (self.found(self.LEAVE, self.COUNTED, fee), self.ASKED),
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn("어느 쪽이 싼지", user_text(result, message))
+
+    def test_the_meaning_of_an_extra_semester_is_left_out_when_the_season_note_goes(self):
+        """「초과학기는 … 계절학기가 아니다」를 함께 보내면, 계절수업으로 끝낼 수 있는 9학기째 학생에게 한 학기를 더 다니라고 답했다(2027-01-01 실제 모델)."""
+
+        result = self.found(self.LEAVE, self.COUNTED)
+        for message in ("9학기째 다니는 초과학기생인데 2학점 남았어. 겨울 계절로 채우면 졸업돼?", "초과학기는 피하고 싶은데 계절로 채워서 졸업해도 돼?"):
+            with self.subTest(message=message):
+                sent = user_text(result, message)
+                self.assertIn(self.note(), sent)
+                self.assertNotIn(ai_chat._EXTRA_NOTE, sent)
+
     def test_who_is_on_leave_now(self):
         """휴학을 말한 학생이 지금 휴학 중인지 읽는다. 빈자리(`_`)에 들어갈 말은 `/`로 나눈다."""
         for expected, template, words in (

@@ -44,6 +44,8 @@ FINISHING_IN_THE_SEASON = ("졸업요건", "졸업소요학점")
 # 한 번의 계절수업에서 몇 학점까지 들을 수 있는지 적은 조의 제목. 「130 중 122인데 여름 계절만 들어서 졸업 가능?」에서는 이 조가 다섯 조문에 들지 않아서,
 # 8학점을 채우면 졸업할 수 있다고 답했다(2027-01-01 실제 모델).
 LIMIT_OF_A_SEASON = "수강학점"
+# 계절수업으로 졸업할 수 있는지의 답을 나누어 적은 두 조의 제목. 누가 한 학기를 더 다녀야 하는지와, 딴 학점이 졸업에 드는지다.
+HALVES_OF_THE_ANSWER = ("수강대상자", "성적인정")
 # 계절수업에서 딴 학점이 졸업에 드는지, 재수강하면 앞서 딴 학점이 어떻게 되는지 적은 조의 제목.
 CREDITS_OF_A_SEASON = "성적인정"
 # 이보다 많이 모자란다고 말하면 한도의 조가 꼭 있어야 한다. 한도는 규정에서 읽고, 이 수는 그 조가 있어야 하는지 정할 때와 그 조가 없을 때만 쓴다.
@@ -280,7 +282,8 @@ _IN_THE_VACATION = re.compile(
     rf"(?:듣|들(?!어{_GAP}[가간갈갔오온올와왔])|채[우워웠운울]|메[꾸우꿔워]|때[우워]|따[면고서]|이수|재수강|해결|끝내|수업|과목|강의(?!실|평가))"
 )
 # 다른 학교에서 듣고 학점을 인정받는 일은 따로 적힌 조가 있다.
-_ANOTHER_PLACE = re.compile(rf"(?:다른|타){_GAP}(?:대학|학교)|타대|교류|교환|연수|해외|학점{_GAP}은행|mooc", re.IGNORECASE)
+_ANOTHER_SCHOOL = rf"(?:다른|타|딴|옆|근처|인근){_GAP}(?:대학|학교)|타대|교류"
+_ANOTHER_PLACE = re.compile(rf"{_ANOTHER_SCHOOL}|교환|연수|해외|학점{_GAP}은행|mooc", re.IGNORECASE)
 _LACKING = rf"(?:모자(?:[라랄람]|란[데다대가지])|모잘(?:라|란[데다대])|부족(?!한(?![데다대가지]))|미달|빵꾸|구멍|[못덜안]{_GAP}(?:채(?!운)|메[꾸우꿔워])|(?:학점|과목|전공|교양|[교전]필|전선|하나|개)[^.?!\n]{{0,8}}(?:남[아는았음]|비[어네는지면]|빕))"
 # 자리나 시간, 평점이 모자란다는 말은 아니다. 「계절로 채우면 졸논 하나만 남는데」도 학점이 모자란 것은 아니다.
 _OF_CREDITS = r"(?:(?!자리|정원|인원|시간|출석|평점|성적|점수|논문|졸논|토익|영어|인증|마일리지|상담|되[나냐죠]|될까|돼요|가능)[^.?!\n])"
@@ -517,6 +520,12 @@ def asks_to_finish(question: str, search_words: str = "") -> bool:
         or _NEARLY_DONE.search(text) and not _ANOTHER_SEASON_MATTER.search(text)
         or _STILL_SHORT.search(text)
     )
+
+
+def names_another_school(text: str) -> bool:
+    """다른 대학에서 듣는 일을 말했는지 본다. 「교환학생 갔다 와서 한 과목이 비어요」는 다녀온 뒤에 우리 학교에서 듣는 일이라 고르지 않는다."""
+
+    return re.search(_ANOTHER_SCHOOL, text) is not None
 
 
 def finishes_in_the_vacation(text: str) -> bool:

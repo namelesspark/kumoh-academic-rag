@@ -7,7 +7,7 @@ from unicodedata import normalize
 
 from api.regulation_app import build_regulations_retrieval
 
-from app.services.chat_relevance import keep_topic, needed_article, search_query
+from app.services.chat_relevance import halves_of_the_answer, keep_topic, needed_article, search_query
 from app.services.graduation_words import (
     EARLIER, asks_another_season_matter, asks_to_finish, fills_up_by_retaking, finishes_in_the_vacation, graduation_terms, has_semesters_left, lacks_more_than, list_article_test,
     names_only_the_total, names_the_five_year_major, semester_terms, stays_short, takes_a_later_semester,
@@ -1029,6 +1029,24 @@ class LacksMoreThanTests(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertEqual(needed_article(question), "")
+
+    def test_the_two_articles_that_share_the_answer_are_named(self):
+        for question in (
+            "졸업까지 3학점 남았는데 여름 계절로 채우면 졸업돼?", "휴학 중에 계절학기로 졸업요건 채우면 바로 졸업돼?", "방학에 3학점 들으면 졸업돼?", "7학기째인데 계절로 다 채우면 졸업돼?",
+            "막학기인데 3학점이 부족합니다.\n겨울 계절학기로 채우면 졸업이 되나요?", "4학년인데 3학점이 모자라요. 방학 때 하나 들으면 바로 졸업돼요?", "썸머로 마지막 과목 들으면 졸업돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(halves_of_the_answer(question), ("수강대상자", "성적인정"))
+        for question in ("계절학기 얼마야?", "계절학기 몇 학점까지 들어?", "졸업하려면 몇 학점 들어야 해?", "막학기인데 3학점만 들어도 돼?", "계절 들으면 졸업인데 한 학기 미루고 싶어요", ""):
+            with self.subTest(question=question):
+                self.assertEqual(halves_of_the_answer(question), ())
+        # 다른 학교에서 듣는 계절학기의 답은 그 절 밖의 조에 있다.
+        for place in ("다른 대학", "타 학교", "타대", "딴 학교", "옆 학교", "집 근처 대학", "인근 대학"):
+            with self.subTest(place=place):
+                self.assertEqual(halves_of_the_answer(f"{place} 계절학기로 3학점 채우면 졸업돼?"), ())
+        for before in ("교환학생 갔다 와서 한 과목 비는데", "어학연수 다녀와서 복학했는데"):
+            with self.subTest(before=before):
+                self.assertEqual(halves_of_the_answer(f"{before} 계절학기로 채우면 졸업돼?"), ("수강대상자", "성적인정"))
 
     def test_the_search_words_stay_as_they_were(self):
         # 제목을 검색어에 더하면 그 조가 이미 와 있던 질문에서도 조문의 차례가 바뀐다.

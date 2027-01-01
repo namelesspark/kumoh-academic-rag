@@ -35,7 +35,7 @@ from app.schemas.chat import Citation
 from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import (
     SHORT_NAME, asks_from_when, asks_how_chosen, counts_absences, drops_a_course, everyday_words, graduates_late, keep_topic, names_siblings,
-    transfer_asked,
+    transfer_asked, weighs_the_cost,
 )
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
@@ -729,6 +729,11 @@ _REMOVED_NOTE = f"「{_REMOVED_TITLE}」의 조문은 학생이 빼는 일이 �
 # 초과학기를 말한 질문에 붙이는 낱말 풀이. 규정에는 없는 말이라 모델이 「입학한 첫 학기」나 「계절학기」로 짐작했다. 그래서 초과학기에
 # 몇 학점을 들을 수 있는지 물으면 계절학기의 학점으로 답했다(2026-12-29 실제 모델).
 _EXTRA_SEMESTER = re.compile(r"초과\s*학기")
+# 계절수업과 한 학기를 더 다니는 일 가운데 어느 쪽이 싼지 물은 질문의 풀이에 쓴다(`_cost_note`). 계절수업의 수강료는 금액이 규정에 없다.
+# 두 조를 함께 보내기만 하면 같은 질문에 한 번은 계절수업이, 한 번은 초과학기가 더 싸다고 답했다. 「규정으로 알 수 없다고 답한다」고 적으면 그 말만 하고
+# 끝내서, 두 값이 어떻게 정해지는지를 적는다(2027-01-01 실제 모델).
+_SEASON_FEE_RULE = re.compile(r"계절수업의 수강료는 학점당")
+_EXTRA_FEE_RULE = re.compile(r"등록금의 \d분의 \d")
 _EXTRA_NOTE = "「초과학기」는 정해진 학기를 다 다니고도 졸업하지 않아 더 다니는 정규 학기다. 입학한 첫 학기나 계절학기가 아니다."
 # 장학금을 물었고 그 학생을 가리키는 규정의 말이 조문에 있으면, 위 풀이 대신 그 말과 이어 준다. 이어 주지 않으면 받을 수 없는 장학금을
 # 학점만 채우면 되는 것처럼 답했다. 장학금을 묻지 않은 질문에 붙이면 거꾸로 장학금 이야기로 답한다.
@@ -1037,7 +1042,7 @@ def _season_note(result: Mapping, message: str) -> str:
     """계절수업으로 졸업할 수 있는지 물었으면, 휴학생의 규칙이 누구의 것이고 재학생은 어떻게 되는지 적은 글을 돌려준다."""
 
     asked = f"{result.get('search_words') or ''} {message}"
-    if not asks_to_finish(message, result.get("search_words") or ""):
+    if not asks_to_finish(message, result.get("search_words") or "") or _cost_note(result, message):
         return ""
     on_leave = _place(result["citations"], _ON_LEAVE_RULE)
     # 말을 조금만 바꿔 물어도 그 항은 다섯 조문에서 밀려나곤 한다. 나머지 문장은 저마다 다른 조문에 있으니 그 항이 없어도 보낸다.
@@ -1328,6 +1333,18 @@ def _transfer_notice(citations: Sequence[Mapping], said: str) -> tuple[str, dict
     return "학년" if "학년" in asked else "때", {"when": found[1][1], "article": article[0]}
 
 
+def _must_go_on(result: Mapping, message: str, season_note: str) -> bool:
+    """계절수업을 들어도 아직 졸업할 수 없는 학생의 질문인지. 휴학 중이거나, 등록할 학기가 남았거나, 듣고도 학점이 모자란다고 말한 학생이다.
+
+    이 학생에게 후기졸업이 언제인지까지 풀어 주면, 졸업할 수 있는지는 보지 않고 8월에 졸업한다고 답했다(2027-01-01 실제 모델).
+    """
+
+    if not season_note:
+        return False
+    asked = f"{result.get('search_words') or ''} {message}"
+    return "졸업할 수 없다" in season_note or has_semesters_left(asked) or _on_leave_now(result, message)
+
+
 def _misread_notes(citations: Sequence[Mapping], said: str) -> list[str]:
     """질문과 조문을 함께 보고, 잘못 읽는다고 확인한 일의 풀이만 모은다."""
 
@@ -1335,8 +1352,6 @@ def _misread_notes(citations: Sequence[Mapping], said: str) -> list[str]:
     notes = []
     if names_siblings(said) and _FOR_A_CHILD.search(said) and _COUNTED_ANEW.search(said) and not _CHILD_ANOTHER.search(said) and "휴학기간" in titles:
         notes.append(_ANOTHER_CHILD_NOTE)
-    if _LATE_TITLE in titles and graduates_late(said):
-        notes.append(_LATE_NOTE)
     if _FAMILY_WEDDING.search(said) and _MISSES_CLASS.search(said) and not _NOT_THEIR_WEDDING.search(said) and any(_OWN_WEDDING.search(citation["snippet"]) for citation in citations):
         notes.append(_FAMILY_WEDDING_NOTE)
     if (facility := _facility_asked(said)) and not any(facility in citation["snippet"] for citation in citations):
@@ -1354,6 +1369,19 @@ def _misread_notes(citations: Sequence[Mapping], said: str) -> list[str]:
     return notes
 
 
+def _cost_note(result: Mapping, message: str) -> str:
+    """계절수업과 한 학기를 더 다니는 일 가운데 어느 쪽이 싼지 물었으면, 두 값이 어떻게 정해지는지 적은 글을 돌려준다.
+
+    이때 졸업할 수 있는지를 적은 글(`_season_note`)은 보내지 않는다. 함께 보내면 등록금이 안 드니 계절수업이 싸다고 답하거나 보류했다.
+    """
+
+    fee, extra = (_place(result["citations"], rule) for rule in (_SEASON_FEE_RULE, _EXTRA_FEE_RULE))
+    if not fee or not weighs_the_cost(result.get("translated") or message):
+        return ""
+    more = f"초과학기의 등록금은 신청한 학점에 따라 다르다({extra}). " if extra else ""
+    return f"{more}계절수업에는 학점마다 수강료를 내고, 그 금액은 총장이 학기마다 공고한다({fee}). 어느 쪽이 싼지는 공고된 금액을 보아야 안다. 금액이 조문에 없어도 두 값이 어떻게 정해지는지 적은 조문으로 답한다."
+
+
 def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
     """질문이 그 풀이에 걸리고 풀이할 조문이 함께 갈 때만 돌려준다.
 
@@ -1367,9 +1395,14 @@ def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
 
     question, citations = result.get("search_words") or message, result["citations"]
     notes = []
-    if _EXTRA_SEMESTER.search(question) and not _stay_note(result, message):  # 셈한 재학연한을 적은 줄에 초과학기의 뜻도 있다.
+    season_note = _season_note(result, message)
+    # 셈한 재학연한을 적은 줄(`_stay_note`)에는 초과학기의 뜻도 있다. 계절학기로 졸업하는 질문에 「초과학기는 … 계절학기가 아니다」를 함께 보내면,
+    # 남은 2학점을 계절로 채우려는 9학기째 학생에게 10학기까지 다니라고 답했다(2027-01-01 실제 모델, 세 번 모두).
+    if _EXTRA_SEMESTER.search(question) and not season_note and not _stay_note(result, message):
         asks_aid = "장학" in question and any(_EXTRA_TERM in citation["snippet"] for citation in citations)
         notes.append(_EXTRA_AID_NOTE if asks_aid else _EXTRA_NOTE)
+    if note := _cost_note(result, message):
+        notes.append(note)
     if _SHORT_NAME.search(message) and any(_FULL_NAME in citation["snippet"] for citation in citations):
         placed = _PLACING in everyday_words(message) and any(f"{_FULL_NAME}의 전공{_PLACING}" in citation["snippet"] for citation in citations)
         notes.append(_PLACED_NOTE if placed else _SHORT_NAME_NOTE)
@@ -1377,6 +1410,8 @@ def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
     if counts_absences(said) and any(_ATTENDED_SHARE.search(citation["snippet"]) for citation in citations):
         notes.append(_TIMES_MISSED_NOTE)
     notes += _misread_notes(citations, said)
+    if graduates_late(said) and any(_LATE_TITLE in citation["article_path"].replace(" ", "") for citation in citations) and not _must_go_on(result, message, season_note):
+        notes.append(_LATE_NOTE)
     if _asks_more_leave(result, message):
         notes.append(_MORE_LEAVE_NOTE)
     elif note := _needed_leave_note(result, message):
@@ -1484,6 +1519,13 @@ def translation_messages(message: str) -> list[dict]:
 # (2026-12-29 실제 모델). 지시에 짝을 더 적으면 다른 질문의 옮긴 말까지 달라지므로, 받은 글에서 고친다.
 _PARENTAL_LEAVE = re.compile(r"(?:부모|육아)\s*휴[학직]")
 
+# 「여름학기에 남은 학점을 채우면 졸업되나요?」를 검색어로 줄이며, 모델이 묻지 않은 「졸업 유예」를 적곤 한다(질문 1,080개 가운데 10개, 2027-01-01 실제 모델).
+# 그러면 졸업을 미루는 조를 찾고, 계절학기로 졸업하는 일의 풀이도 빠진다. 옮긴 질문이 졸업하려는 말이고 미룬다는 말이 없을 때만 뺀다.
+# 「떠나고 싶지 않을 때」, 「한 학기 더 머물 수 있나요」처럼 어느 쪽인지 말하지 않은 질문은 모델이 적은 대로 둔다. 정말로 미루려는 질문일 때가 많다.
+_PUTS_OFF = re.compile(r"유예(?!\s*(?:없이|말고))|미[루뤄룰룬룸]|늦[추춰출춘게]|나중에|연기|유지|머[물무]|충족했|졸업을?\s*(?:하지\s*않|안\s*하)")
+_FINISHES = re.compile(r"졸업(?:할\s*수|이?\s*(?:안\s*)?(?:가능|[되될돼]))|부족|계절|여름|겨울")
+_ADDED_PUTTING_OFF = re.compile(r"졸업\s*유예(\s*조건)?")
+
 
 def _says_no_query(line: str) -> bool:
     return line.rstrip(_FULL_STOPS).upper() == NO_QUERY
@@ -1513,6 +1555,8 @@ def read_translation(text: str) -> tuple[str, str] | None:
         line if len(line) <= MAX_SEARCH_LINE_CHARS and any(is_hangul(c) for c in line) else "" for line in lines
     )
     asked = question[0] if question else ""
+    if _FINISHES.search(asked) and _PUTS_OFF.search(asked) is None:
+        words = _ADDED_PUTTING_OFF.sub(lambda found: "졸업 요건" if found[1] else "졸업", words)
     return (asked, words or asked) if asked or words else None
 
 

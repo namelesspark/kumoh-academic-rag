@@ -2,7 +2,7 @@
 
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
 from pathlib import Path
@@ -49,9 +49,12 @@ def _owning_document(chunk: SearchChunk) -> RegulationDocument:
 _CHUNKS_PER_ARTICLE = 2
 
 
-def _searches(retriever: BM25Retriever) -> dict:
+def _searches(chunks: Sequence[ArticleChunk]) -> dict:
     # 검색기에는 서술 어미를 덜어 낸 질의를 넘기고, 근거 판정은 원래 질문으로 한다.
-    retrieve = partial(retriever.retrieve, per_article=_CHUNKS_PER_ARTICLE)
+    retrieve = partial(BM25Retriever(chunks).retrieve, per_article=_CHUNKS_PER_ARTICLE)
+    in_the_text = partial(
+        BM25Retriever([replace(chunk, student_words=()) for chunk in chunks]).retrieve, per_article=_CHUNKS_PER_ARTICLE,
+    )
     first_only = keep_supported(cleaned_search(partial(retrieve, top_k=1)))
     in_rank_order = keep_supported(cleaned_search(retrieve))
 
@@ -66,6 +69,7 @@ def _searches(retriever: BM25Retriever) -> dict:
         # AI 후보는 핵심 낱말이 없는 조각을 한 번 더 걸러 내므로 넉넉히 받는다. 계절학기를 물으면 계절수업 절의
         # 조각(지금 규정에서 열두 개)이 모두 앞에 올 때가 많으므로, 그 밖의 조까지 닿게 더 받는다.
         "raw_search": cleaned_search(partial(retrieve, top_k=AI_CANDIDATE_LIMIT * 6)),
+        "text_search": cleaned_search(partial(in_the_text, top_k=AI_CANDIDATE_LIMIT * 6), spoken=False),
     }
 
 
@@ -91,7 +95,7 @@ def build_regulations_retrieval(
         )
 
     chat_retrieval = ChatRetrieval(
-        **_searches(BM25Retriever(indexed_chunks)),
+        **_searches(indexed_chunks),
         document_for_chunk=_owning_document,
         **documents[0],
     )
@@ -118,7 +122,7 @@ def create_regulation_app(
         raise ValueError("검색할 조각을 찾지 못했습니다.")
 
     chat_retrieval = ChatRetrieval(
-        **_searches(BM25Retriever(with_student_words(chunks, document_title))),
+        **_searches(with_student_words(chunks, document_title)),
         source=source,
         document_title=document_title,
         effective_date=effective_date,

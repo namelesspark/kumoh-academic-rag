@@ -13,6 +13,7 @@ from unicodedata import normalize
 
 from app.services.graduation_words import (
     FINISHING_IN_THE_SEASON,
+    HALVES_OF_THE_ANSWER,
     REVIEWED,
     asks_to_finish,
     finishes_in_the_vacation,
@@ -20,6 +21,7 @@ from app.services.graduation_words import (
     has_semesters_left,
     list_article_test,
     lost_topics,
+    names_another_school,
     needed_in_the_season,
     semester_terms,
 )
@@ -243,6 +245,9 @@ _SIBLINGS = (
 )
 # 8월에 하는 졸업이 아닌 말. 「졸업논문」, 「졸업한 사람인데」, 「졸업할 때 토익 성적」
 _NOT_GRADUATING = r"토익|증명서|봉사|학술지|학회|심사|학위기|고등학교|고교|입대|입영|등록금|졸업\s?(?:논문|작품|시험|앨범|사진|전시|여행|식|생|한\s?(?:사람|선배|학생))"
+# 꼭 들어야 하는 과목과, 그 과목의 학점을 따지 못했다는 말
+_REQUIRED = r"(?:교필|전필|필수)"
+_NOT_PASSED = r"(?:(?<![A-Za-z])[Ff](?![A-Za-z])|에프|빵꾸|펑크|낙제|구멍|망[했친쳐]|못\s?(?:땄|딴|따[서고]))"
 # 규정의 낱말 대신 풀어 쓴 말 -> 그 일을 적은 조의 낱말. 「학교 그만두려면 뭘 내야 해?」에는 「자퇴」가 없어서 그 조를 찾지 못했다.
 # 사정을 길게 적은 질문일수록 적어 둔 「학생이 쓰는 말」과 맞지 않으므로, 자주 쓰는 말씨는 여기서 잇는다. 같은 글자가 다른 일을
 # 가리키는 꼴(「쉬는 시간」, 「할머니가 돌아가셔서」, 「수강신청에서 잘렸어」)은 고르지 않는다.
@@ -258,7 +263,7 @@ _EVERYDAY = tuple((re.compile(pattern), words) for pattern, words in (
         r"(?:(?=.*쉬고\s*싶)|(?!.*(?:(?:교수|선생|강사)\S{0,2}(?:이|가|은|는|께서)|학교가)\s))"
         r"(?!.*(?:하루|이틀|사흘|나흘|며칠|일주일|요일|주말|방학|휴일|연휴|명절|추석|설날|기념일|(?:\d|한|두|세|네|몇)\s*(?:일|주|번))\S{0,2}\s*(?:(?:정도|동안|때|얼마나|좀|더)\s*)*쉬)"
         r"(?=.*(?:학기|학년|년|개강|종강|휴학|계절)|(?!.*(?:결석|공결|출석|오늘|어제|내일|하루|이틀|며칠|휴일|연휴|명절|추석|설날|기념일|방학|요일|\d\s*[일주])).*학교)"
-        r".*(?<![가-힣])(?<!못\s)(?:쉬(?![운워웠움엄우울]|는\s*(?:시간|날|곳|요일)|는(?:\s+데|데[가는도를]?\s*(?:어디|있|없|알려|추천)))|쉴(?!\s*(?:수\s*있는\s*)?(?:곳|데|공간|날))|쉰(?!\s*날))",
+        r".*(?<![가-힣])(?<![못안]\s)(?:쉬(?![운워웠움엄우울]|지\s*(?:않|말|도)|는\s*(?:시간|날|곳|요일)|는(?:\s+데|데[가는도를]?\s*(?:어디|있|없|알려|추천)))|쉴(?!\s*(?:수\s*있는\s*)?(?:곳|데|공간|날))|쉰(?!\s*날))",
         ("휴학",),
     ),
     # 하루 이틀 빠지는 일. 「학교 며칠 못 가면 F야?」
@@ -350,6 +355,14 @@ _EVERYDAY = tuple((re.compile(pattern), words) for pattern, words in (
         r"(?:전선|전필|교선|교필|일선|자선|(?:전공|교양)\s?(?:필수|선택)|(?:일반|자유)\s?선택)(?:으로|로)\s*(?:(?:다시|잘못|좀|아직도?)\s*)*(?:바꾸|바꿔|바꿀|바뀌|바뀔|변경|돌리|돌려|고치|고쳐|찍[혀혔히])",
         ("이수구분",),
     ),
+    # 필수 과목을 통과하지 못한 일을 규정은 「실격」이라고 적고, 그 과목을 「우선적으로」 신청하라고 한다. 「교필 빵꾸남 F임ㅋㅋ 안 듣고 버티면 어케됨」에
+    # 수강신청과목의 조를 찾지 못해 답하지 못했다. 「실격」만 더하면 27개 가운데 19개, 두 말을 다 더하면 23개에서 그 조를 찾는다.
+    (
+        r"^(?!.*(?:계절|여름|겨울|방학|썸머|윈터|시험|고사|퀴즈|과제|발표|출석|결석|지각|빠[졌지질]|장학|등록금|학비|전과(?!목)|복수|복전|부전|대학원|편입|재입학|정정|이의|서류|논문"
+        r"|(?:신청|경쟁)\S{0,3}\s*(?:망|못)|자리|정원|대기|여석))"
+        rf"(?:.*{_REQUIRED}[^.?!\n]{{0,16}}{_NOT_PASSED}|.*{_NOT_PASSED}[^.?!\n]{{0,12}}{_REQUIRED})",
+        ("실격", "우선적으로"),
+    ),
     # 회사에 가서 일을 배우고 학점을 받는 일. 취업한 학생의 성적은 다른 조에 있다. 외국 회사는 해외인턴십이다.
     (
         r"^(?!.*(?:취업|취직|입사|재직|알바(?!\s?말고)|때문|못\s?채|모자[라란랄]|부족|창업|차[린려렸]|장학|등록금|해외|외국|입학|경력|대학원|석사|박사|\d\s?년\S{0,2}\s?일|일하고\s?왔))"
@@ -367,6 +380,8 @@ _EVERYDAY = tuple((re.compile(pattern), words) for pattern, words in (
     ),
     # 1학기를 마치고 하는 졸업을 규정은 「후기졸업」이라고 적는다. 「2월에 졸업 못 하면 8월에라도 돼?」 계절학기를 말한 질문은 그 조가 먼저다.
     (rf"^(?!.*(?:계절|여름\s?(?:학기|방학)|여름에\s?(?:\S{{1,4}}\s){{0,2}}(?:수업|과목|강의)|{_NOT_GRADUATING}))(?=.*(?:여름|팔월|(?<!\d)8월)).*(?:졸업|학위)", ("후기졸업",)),
+    # 둘 다 규정에 없는 말이다. 학생이 쓰는 말의 목록(`student_words`)에는 「초과학기」로 적었다.
+    (r"추가\s?학기", ("초과학기",)),
     # 등록금을 내지 않은 재학생에게 생기는 일. 「등록금 안 내면 수강 취소되나요?」에 신입생의 조만 찾아, 누구나 입학 허가가 취소된다고 답했다(2026-12-30 실제 모델).
     (
         r"^(?!.*(?:합격|신입|입학|편입|장학|계절|분납|나[눠누]|(?<!자동)(?<!자동\s)(?<!자동으로\s)휴학))"
@@ -481,6 +496,8 @@ _SEASON = re.compile(
     r"(?:듣|들(?!어\s?[가간갈갔오온올와왔])|수강(?!\s*신청)|재수강|수업(?!이?\s*(?:일수|안\s|없|못|끝))|과목|강의(?!실|평가|\s*계획)|학점(?!\s*(?:교류|은행|이의|인정|정정|확인|확정|조회)))"
     r"|(?:여름|겨울)에\s*(?:(?:듣는|들을(?:\s*수\s*있는)?|들은|여는|열리는)\s*)?(?:수업|과목|강의)(?!이?\s*(?:안\s|없|못|끝))"
 )
+# 계절수업을 이름으로 부른 말. 「방학에 3학점 들으면 졸업돼?」는 이름을 부르지 않았다.
+_NAMES_THE_SEASON = re.compile(r"계절|(?:여름|겨울|하계|동계)\s*(?:학기|수업)")
 # 외국어 질문이 계절학기를 말한 꼴. 「summer」만으로는 고르지 않는다. 방학 이야기일 수 있다.
 _FOREIGN_SEASON = re.compile(
     r"\b(?:summer|winter|seasonal)\s+(?:session|semester|term|school|class|course)"
@@ -503,15 +520,27 @@ _FILLS_UP = re.compile(
     r"|(?:막|마지막|[89]|1\d)\s?학기|(?:추가|초과)\s?(?:학기|등록)|학기[를만]?\s*더|[더또]\s*다[녀니닐]|(?:학교|학기)\S{0,2}\s*(?:안\s*다|다닐\s*필요)"
     r"|등록금?[을은]?\s*(?:안|더|또|이미|할\s*필요)|(?:학점|과목)\S?\s*(?:\S\s*개?\s*)?(?:비[어었는지면]|남[았은음는])|남은\s*(?:학점|과목)|끝(?:나는|이[야에냐]|내[면도]|나\??$))"
 )
+# 「도시락 싸도 돼?」, 「싸강」, 「싸우다」는 값을 물은 말이 아니다.
+_CHEAPER = r"(?<![가-힣])싸(?:[요다게면냐니지?\s]|$)|(?<![가-힣])[싼쌈](?=[지걸거것쪽편?\s]|$)|비[싸싼쌀쌈]|저렴"
+# 계절수업과 한 학기를 더 다니는 일의 값을 견주는 질문. 「3학점 남았는데 초과학기랑 계절 중에 뭐가 더 싸요?」 더 다니는 학기의 등록금은 계절수업의 절
+# 밖에 적혀 있어(제37조), 그 조도 함께 찾는다. 「해당액」은 9학기부터 내는 금액의 항에만 있는 말이다. 이 말이 없으면 8학기까지 내는 금액의 항이 대신 가서,
+# 초과학기에도 전액을 낸다고 답했다(2027-01-01 실제 모델).
+_COST_OF_ONE_MORE = re.compile(
+    rf"^(?=.*(?:(?:초과|추가로?)\s?(?:학기|등록)|(?<!\d)(?:9|1[01])\s?학기|한\s?학기\S?\s*더|등록금\S{{0,2}}\s?(?:보다|랑|하고)))"
+    rf"(?=.*(?:뭐가|어느|중에|보다|처럼|똑같|차이|비교|이득|나[아을은]|덜\s?[드들내]|{_CHEAPER})).*(?:(?<!\w)돈|비용|가격|부담|수강료|\d\s?분의|{_CHEAPER})",
+    re.MULTILINE,
+)
 _SEASON_TERMS = (
-    (re.compile(r"등록금|수업료|학비|비용|(?<!\w)돈|^(?!.*(?:학점|기간|시간|출석|결석|성적|일수)).*(?<!\w)얼마(?!나|까지|\s*(?:동안|만에|이상|이하|이내|만큼|들을|전|뒤|후))"), "수강료"),
+    (_COST_OF_ONE_MORE, "등록금"),
+    (_COST_OF_ONE_MORE, "해당액"),
+    (re.compile(rf"{_CHEAPER}|등록금|수업료|학비|비용|가격|(?<!\w)돈|^(?!.*(?:학점|기간|시간|출석|결석|성적|일수)).*(?<!\w)얼마(?!나|까지|\s*(?:동안|만에|이상|이하|이내|만큼|들을|전|뒤|후))"), "수강료"),
     (re.compile(r"결석|빠[지져질진졌]|빼먹"), "출석"),
     (re.compile(r"다시\s*(?:듣|들|수강)"), "재수강"),
     (re.compile("^(?!.*(?:출석|결석|공결|병결|사유|예비군)).*인정"), "성적인정"),
     (_FILLS_UP, "졸업요건"),
     (_FILLS_UP, "졸업소요학점"),
-    # 1학기 말에 요건을 채우면 후기에 졸업한다고 적은 조(제198조)
-    (re.compile(r"졸업[^.?!\n]{0,6}언제|언제[^.?!\n]{0,6}졸업|(?:여름|겨울|하계|동계)\s?학기에?\s?졸업"), "후기졸업"),
+    # 1학기 말에 요건을 채우면 후기에 졸업한다고 적은 조(제198조). 「나머지 3학점은 언제 들어야 졸업해?」는 듣는 때를 물은 말이다.
+    (re.compile(r"졸업[^.?!\n]{0,6}언제|언제(?!\s*(?:듣|들|수강))[^.?!\n]{0,6}졸업|(?:여름|겨울|하계|동계)\s?학기에?\s?졸업"), "후기졸업"),
 )
 # 물음의 종류 -> 그 답이 실릴 조 제목의 낱말. 검색 질의에는 넣지 않고, 주제가 맞는 조 가운데
 # 순위를 가를 때만 쓴다. '언제'는 묻는 말이라 핵심 낱말에서 빠져 '휴학시기'를 알아보지 못했다.
@@ -602,8 +631,8 @@ def _with_synonyms(words: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(dict.fromkeys((*words, *synonyms)))
 
 
-def _search_words(line: str) -> tuple[str, ...]:
-    """한 줄의 핵심 낱말과 그 동의어. 과목을 빼는 일, 졸업에 필요한 것, 계절학기를 물은 줄에는 규정이 쓰는 말도 붙인다."""
+def _search_words(line: str, *, spoken: bool = True) -> tuple[str, ...]:
+    """한 줄의 핵심 낱말과 그 동의어. 과목을 빼는 일, 졸업에 필요한 것, 계절학기를 물은 줄에는 규정이 쓰는 말도 붙인다. `spoken`은 `search_query`에 적었다."""
 
     text = _plain(line)
     core = core_words(_ENTRANCE_YEAR.sub(" ", text)) or core_words(line)
@@ -623,14 +652,31 @@ def _search_words(line: str) -> tuple[str, ...]:
         words += ("선발절차", "지원자격")
     if _TRANSFER_LIMIT.search(text):
         words += ("졸업학점의", "이내")
-    in_the_vacation = _SEASON.search(text) is None and finishes_in_the_vacation(text)
+    in_the_vacation = _NAMES_THE_SEASON.search(text) is None and finishes_in_the_vacation(text)
     if in_the_vacation:
         # 계절수업이라는 말이 없는 질문에서는 졸업을 적은 두 조가 계절수업의 다른 조에 밀려나곤 한다. 두 조에만 있는 말도 함께 찾는다.
         words += FINISHING_IN_THE_SEASON
     if in_the_vacation or _SEASON.search(text):
         # 「여름계절」, 「하계학기에」처럼 어떻게 적었든 규정의 말로도 찾는다.
-        words += ("계절수업", *(term for pattern, term in _SEASON_TERMS if pattern.search(text)), *semester_terms(text))
+        terms = _SEASON_TERMS if spoken else [(pattern, term) for pattern, term in _SEASON_TERMS if pattern is not _FILLS_UP]
+        words += ("계절수업", *(term for pattern, term in terms if pattern.search(text)), *semester_terms(text))
     return tuple(dict.fromkeys(words if finishes else (*words, *graduation_terms(text, core))))
+
+
+def weighs_the_cost(question: str) -> bool:
+    """계절수업과 한 학기를 더 다니는 일 가운데 어느 쪽이 싼지 물었는가."""
+
+    text = _plain(question)
+    return _SEASON.search(text) is not None and _COST_OF_ONE_MORE.search(text) is not None
+
+
+def halves_of_the_answer(question: str) -> tuple[str, ...]:
+    """계절수업으로 졸업할 수 있는지 물었으면, 그 답을 나누어 적은 두 조의 제목을 돌려준다."""
+
+    text = _plain(question)
+    finishing = finishes_in_the_vacation(text) or _SEASON.search(text) and asks_to_finish(text)
+    # 다른 대학에서 듣는 계절학기의 답은 그 절 밖의 조(제59조)에 있다. 조문의 글만으로 찾으면 그 조가 다섯 자리에서 밀린다.
+    return HALVES_OF_THE_ANSWER if finishing and not names_another_school(text) else ()
 
 
 def needed_article(question: str) -> str:
@@ -737,19 +783,21 @@ def keep_topic(question: str, words: str) -> str:
     return " ".join((*lost, keep_season(question, words)))
 
 
-def search_query(query: str) -> str:
+def search_query(query: str, *, spoken: bool = True) -> str:
     """검색기에 넘길 질의를 만든다. 줄마다 조 번호와 핵심 낱말, 그 동의어, 옆 낱말에 붙인 한 글자 낱말만 남긴다.
 
     검색기는 질의를 두 글자씩 잘라 점수를 매긴다. '하려면', '나요' 같은 서술 어미가 남으면
     그 두 글자가 엉뚱한 조문의 점수를 올리므로 미리 덜어 낸다. 조 번호는 '조 번호 일치
     우선' 규칙에 쓰이므로 남긴다. 근거 판정에는 이 질의가 아니라 원래 질문을 쓴다.
+
+    `spoken`이 거짓이면 학생의 말씨에서 짐작해 보탠 말(`everyday_words`, `short_word_pairs`, `_FILLS_UP`)을 뺀다.
     """
 
     lines = []
     for line in query.splitlines():
         text = _plain(line)
-        terms = (*_ARTICLE_NUMBER.findall(text), *_search_words(line))
-        everyday = everyday_words(line)
+        terms = (*_ARTICLE_NUMBER.findall(text), *_search_words(line, spoken=spoken))
+        everyday = everyday_words(line) if spoken else ()
         if not terms and not everyday:
             continue
         if _asks_to_drop(text) and _CLASS_CANCELLED.search(text):
@@ -758,7 +806,7 @@ def search_query(query: str) -> str:
             # 남는 낱말이 「장학금」뿐이면 그 말이 든 조가 모두 비슷해진다. 종류를 적은 조가 답이다.
             terms += ("종류",)
         terms += everyday
-        pairs = short_word_pairs(line)
+        pairs = short_word_pairs(line) if spoken else ()
         if _FINISHES_A_MAJOR.search(text):  # 앞에서 뺀 「졸업」이 「졸업몇」으로 되돌아오지 않게 한다.
             pairs = tuple(pair for pair in pairs if not pair.startswith("졸업"))
         lines.append(" ".join(dict.fromkeys((*terms, *pairs))))
@@ -850,13 +898,18 @@ def _in_rule_words(query: str) -> str:
 
 
 def cleaned_search(
-    search: Callable[..., Sequence[Hit]],
+    search: Callable[..., Sequence[Hit]], *, spoken: bool = True,
 ) -> Callable[[str], Sequence[Hit]]:
-    """검색 함수를 감싸, 원래 질문 대신 `search_query`로 정리한 질의와 `title_hints`, `asked_words`를 넘기게 한다."""
+    """검색 함수를 감싸, 원래 질문 대신 `search_query`로 정리한 질의와 `title_hints`, `asked_words`를 넘기게 한다.
+
+    `spoken`이 거짓이면 조문의 글과 질문의 낱말만으로 찾게 `asked_words`를 비운다.
+    """
 
     def search_cleaned(query: str) -> Sequence[Hit]:
         query = _in_rule_words(query)
-        return search(search_query(query), title_hints=title_hints(query), asked_words=asked_words(query))
+        return search(
+            search_query(query, spoken=spoken), title_hints=title_hints(query), asked_words=asked_words(query) if spoken else (),
+        )
 
     return search_cleaned
 
