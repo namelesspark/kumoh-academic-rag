@@ -16,7 +16,7 @@ from api.tests.asgi_harness import call_app
 
 from app.services.ai_chat import build_messages
 from app.services.chat_relevance import core_words, short_word_pairs
-from app.services.student_words import STUDENT_WORDS, with_student_words, without_a_place, words_by_place
+from app.services.student_words import STUDENT_WORDS, rules_for_graduates, with_student_words, without_a_place, words_by_place
 from kumoh_rag_core.chunking import chunk_articles
 
 
@@ -122,6 +122,57 @@ class AttachingTests(unittest.TestCase):
         for listed, asked in (("졸논 별빛 신청", "졸업논문 별빛 신청 알려줘"), ("융합전공 별빛 신청", "융전 별빛 신청 알려줘")):
             with self.subTest(listed=listed), words({"별빛 규정": f"제4조(하루에 켜는 등): {listed}"}):
                 self.assertEqual(found(asked, rules)[0], "제4조(하루에 켜는 등)")
+
+
+class GraduateTests(unittest.TestCase):
+    """대학원생의 질문에는 학부의 전과와 졸업을 적은 조를 쓰지 않는다."""
+
+    def test_which_articles_are_left_out_and_which_lose_their_words(self):
+        titles = (
+            ("제1절 등록", "등불 값"), ("제2절 대학 학사운영", "등불 수", "전과", "졸업학점", "조기졸업", "달빛 졸업의무", "미리 켜기", "함께 졸업"), ("제3절 대학원 학사운영", "전과 및 전공변경", "큰 등불"),
+            ("제2장 전과", "옮기기"), ("제3장 졸업", "끄기", "대학원 졸업"), ("제4장 별빛", "졸업 등불"),
+        )
+        texts, lines, number = {"미리 켜기": "대학원의 등불을 미리 켠다.", "함께 졸업": "학·석사 연계 등불을 켠다.", "대학원 졸업": "대학원의 등불을 끈다."}, ["제1장 별빛 졸업"], 0
+        for place, *names in titles:
+            lines.append(place)
+            for name in names:
+                number += 1; lines.append(f"제{number}조({name}) {texts.get(name, '등불을 켠다.')}")
+        names = [name for _, *group in titles for name in group]
+        with words({"별빛 규정": "\n".join(f"제{n}조({name}): 반짝이는 말" for n, name in enumerate(names, 1))}):
+            pieces = with_student_words(chunk_articles("\n".join(lines)), TITLE)
+        self.assertTrue(len(pieces) == len(names) and all(piece.student_words for piece in pieces))
+        kept = {names[int(piece.article_path[1:piece.article_path.index("조")]) - 1]: bool(piece.student_words) for piece in rules_for_graduates(pieces)}
+        self.assertEqual(kept, {
+            "등불 값": True, "등불 수": False, "달빛 졸업의무": False, "미리 켜기": True, "함께 졸업": False, "전과 및 전공변경": True, "큰 등불": True, "대학원 졸업": True, "졸업 등불": True,
+        })
+
+    def test_the_question_decides_which_rules_are_searched(self):
+        rules = {**RULES, "source": "\n".join((
+            "제1절 대학 학사운영", "제1조(등불 수) 등불은 일곱 개를 켠다.", "제2조(조기졸업) 등불 다섯 개를 켜면 조기졸업을 한다.",
+            "제2절 대학원 학사운영", "제3조(큰 등불 수) 대학원 등불은 아홉 개를 켠다.", "제4조(종이배) 종이배를 띄운다.",
+        ))}
+        with words({"별빛 규정": "제1조(등불 수): 반짝이 켜는 수"}):
+            for question, first in (
+                ("반짝이 켜는 수?", "제1조(등불 수)"), ("석사과정인데 등불 반짝이 켜는 수?", "제3조(큰 등불 수)"),
+                # 「학·석사 연계과정」은 학부생이 신청한다.
+                ("학·석사인데 반짝이 켜는 수?", "제1조(등불 수)"), ("학부·석사 연계인데 반짝이 켜는 수?", "제1조(등불 수)"), ("학석사인데 반짝이 켜는 수?", "제1조(등불 수)"),
+                ("석사 조기졸업 등불 수?", "제3조(큰 등불 수)"), ("대학원 합격했는데 조기졸업 등불 수?", "제2조(조기졸업)"),
+            ):
+                with self.subTest(question):
+                    self.assertEqual(found(question, rules)[0], first)
+            for question, counted in (("토목과 3학년이고 대학원도 생각하는데 반짝이 켜는 수?", True), ("대학원 가려는데 반짝이 켜는 수?", True), ("대학원생인데 반짝이 켜는 수?", False)):
+                with self.subTest(question):
+                    self.assertEqual("제1조(등불 수)" in found(question, rules), counted)
+            self.assertNotIn("제2조(조기졸업)", found("석사 조기졸업 등불 수?", rules))
+
+    def test_an_undergraduate_who_also_talks_about_graduate_school_gets_the_article_for_undergraduates_first(self):
+        rules = {**RULES, "source": "\n".join((
+            "제1절 대학 학사운영", "제1조(등불 켜기) 등불 켜기를 마치면 종이배를 받고 별빛 노래를 부른다.",
+            "제2절 대학원 학사운영", "제2조(등불 켜기) 대학원 등불 켜기를 마친다.", "제3조(종이비행기) 종이비행기를 날린다.",
+        ))}
+        with words({}):
+            orders = [found(question, rules)[:2] for question in ("3학년인데 대학원 생각도 있어요. 등불 켜기 별빛 노래 종이배?", "대학원 생각도 있어요. 등불 켜기 별빛 노래 종이배?")]
+        self.assertEqual(orders, [["제1조(등불 켜기)", "제2조(등불 켜기)"], ["제2조(등불 켜기)", "제1조(등불 켜기)"]])
 
 
 class NeverShownTests(unittest.TestCase):

@@ -6,6 +6,7 @@
 """
 
 import unittest
+from unittest.mock import patch
 
 from api.tests.asgi_harness import run_without_sockets
 from api.tests.test_ai_chat import QUESTION, RESULT, SETTINGS, FakeTransport, answer_text, delta, sse
@@ -339,6 +340,19 @@ class CopiedInstructionTests(unittest.TestCase):
                 self.assertGreaterEqual(len("".join(sentence.split())), ai_chat.MIN_ECHO_CHARS)
                 _, body = run(f"{evidence} {sentence}", lang=lang)
                 self.assertEqual(body["answer"], evidence)
+
+    def test_a_copy_that_speaks_more_politely_is_still_a_copy(self):
+        def source(rule):
+            return ai_chat.echo_source([{"content": f"이름 소개\n{rule}"}, {"content": "</질문>"}])
+
+        rule, copied = (f"{asked} 사정이 달빛 조문에 없으면 그 조문의 조건을 쓴다." for asked in ("질문한", "질문하신"))
+        self.assertEqual(ai_chat.without_echo(f"{EVIDENCE}\n- {copied}", source(rule)), EVIDENCE)
+        self.assertEqual(ai_chat.without_echo(f"{EVIDENCE}\n{copied}", source(copied)), EVIDENCE)
+        for answer in ("질문하신 사정은 달빛 조문에 적혀 있지 않습니다.", "질문하신 사정이 달빛 조문에 없습니다."):
+            self.assertEqual(ai_chat.without_echo(f"{EVIDENCE}\n- {answer}", source(rule)), f"{EVIDENCE}\n- {answer}")
+        # 답 예로 적어 둔 문장은 높여 적어도 정상 답이다.
+        with patch.object(ai_chat, "_ECHO_ALLOWED", ai_chat._squeezed(rule)):
+            self.assertEqual(ai_chat.without_echo(f"{EVIDENCE}\n{copied}", source(rule)), f"{EVIDENCE}\n{copied}")
 
     def test_text_without_copies_is_returned_untouched(self):
         source = ai_chat.echo_source(ai_chat.build_messages(RESULT, QUESTION))

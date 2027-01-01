@@ -13,6 +13,7 @@ from fractions import Fraction
 from typing import Protocol, TypeVar
 from unicodedata import normalize
 
+from app.services.graduate_entry import entering_words, has_entered, may_be_enrolled
 from app.services.graduation_words import (
     FINISHING_IN_THE_SEASON,
     HALVES_OF_THE_ANSWER,
@@ -496,6 +497,14 @@ _EVERYDAY = tuple((re.compile(pattern), words) for pattern, words in (
     ),
     # 학점에 따라 등록금을 내는 일. 규정에 없는 이름이라, 근거를 찾지 못하고 학점등록제가 없다고 답했다.
     (r"학점\s?(?:별\s?)?등록\s?제", ("등록금", "해당액")),
+    # 대학원이라고 적지 않은 대학원생의 말. 「통합과정생은 전과를 언제부터 할 수 있어요?」에 학부의 전과로 답했다.
+    # 「대학원」으로 찾으면 제목에 그 말이 있는 조(다른 대학원의 학점을 인정하는 조)가 휴학을 물은 질문에서도 맨 앞에 온다.
+    (r"석박|통합\s?과정|(?<![가-힣])(?:석통|원생)", ("석사",)),
+    # 「랩실 옮기면서 과도 같이 바꿔야 하는데」처럼 연구실 이야기를 하며 과를 바꾼다는 사람은 대학원생일 수도 있다. 학부의 전과와 대학원의 전공변경을 함께 찾는다.
+    (
+        r"^(?=.*(?:연구실|랩실|(?<![가-힣])랩(?:이|은|을|도|에|에서)?(?![가-힣])))(?!.*(?:학부|학년))"
+        rf".*(?<![가-힣])(?:과|학과|전공)(?:를|을|로|도)?\s*{_CHANGES}", ("석사",),
+    ),
     # 「졸업 못 해서 1년 더 다니는데 장학금 돼?」 장학금을 묻는 말에서만 잇는다. 「한 학기 더 다니면 등록금 얼마야?」는 그대로도 맞는 조를 찾는다.
     (r"^(?=.*장학)(?!.*계절).*(?:(?:한|두|세|[1-4])\s*학기|(?:[1-3]|일|이)\s*년)\S{0,2}\s*(?:정도\s*)?더\s*(?:다니|다녀|다닐|다님|듣|들[어을으])", ("초과학기",)),
     # 등록금을 내지 않은 재학생에게 생기는 일. 「등록금 안 내면 수강 취소되나요?」에 신입생의 조만 찾아, 누구나 입학 허가가 취소된다고 답했다(2026-12-30 실제 모델).
@@ -1028,6 +1037,8 @@ def search_query(query: str, *, spoken: bool = True) -> str:
     # 등급과 재수강은 두 줄에 나눠 적기도 한다(「성적이 D+ 나왔어요」, 「다시 들을 수 있나요?」). 그래서 질문 전체에서 읽는다.
     known = {word for line in lines for word in line.split()}
     lines.append(" ".join(term for term in retake_terms(query) if term not in known))
+    if spoken:
+        lines.append(" ".join(entering_words(query)))
     return "\n".join(filter(None, lines))
 
 
@@ -1288,10 +1299,12 @@ def ai_candidate_test(query: str) -> Callable[[JudgedChunk], bool]:
     query = _SKIPPING_CLASS.sub("결석", query)
     # '제165조 설명해줘', '제11조 내용'처럼 조문에 없는 말이 곁에 있어도 번호로 짚은 조는 받는다.
     numbers = set(_ARTICLE_NUMBER.findall(_plain(query)))
-    asks_if_gone, graduate = _ASKS_IF_GONE.search(query) is not None, _GRADUATE.search(query) is not None
+    asks_if_gone = _ASKS_IF_GONE.search(query) is not None
+    entering, enrolled, entered = entering_words(query), may_be_enrolled(query), has_entered(query)
     searched = {word for line in query.splitlines() for word in _search_words(line)}
     everyday = {word for line in query.splitlines() for word in _everyday_of(line, query)} - searched
-    words = searched | everyday | {word for line in query.splitlines() for word in _being(line)} | set(retake_terms(query))
+    graduate = "석사" in everyday or _GRADUATE.search(query) is not None
+    words = searched | everyday | {word for line in query.splitlines() for word in _being(line)} | set(retake_terms(query)) | set(entering)
     # 풀어 쓴 말에서 짐작한 낱말은 질문에 적힌 것처럼 본다. 그 낱말만으로 다른 조를 모두 빼면, 잘못 짐작했을 때 맞는 조까지 사라진다.
     on_the_list = list_article_test(" ".join((_plain(query), *sorted(everyday))), words)
     asked = [
@@ -1317,8 +1330,11 @@ def ai_candidate_test(query: str) -> Callable[[JudgedChunk], bool]:
             return True
         if _is_deleted(chunk.text) and not asks_if_gone:
             return False
-        if "전과" in everyday and not graduate and "전공변경" in _plain(chunk.article_path) and _GRADUATE.search(text):
-            return False
+        if _GRADUATE.search(text):
+            title = "".join(_plain(chunk.article_path).split())
+            change = "전공변경" in title
+            if entering and (change or "학점인정" in title) or change and (not enrolled if graduate else "전과" in everyday) or entered and "입학자격" in title:
+                return False
         if on_the_list and not on_the_list(_plain(chunk.article_path), text):
             return False
         return (

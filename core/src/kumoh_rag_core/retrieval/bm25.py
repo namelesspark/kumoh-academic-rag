@@ -168,6 +168,7 @@ class BM25Retriever:
         title_hints: Collection[str] = (),
         asked_words: Collection[Collection[str]] = (),
         per_article: int | None = None,
+        favour_graduate: bool = True,
     ) -> list[RetrievedChunk]:
         """여러 조각은 일부에만 있는 검색 단위나 일치하는 조 번호로 찾는다.
 
@@ -184,7 +185,8 @@ class BM25Retriever:
 
         대학원과 계절수업의 조는 보통 학기의 학사과정과 제목이 같고 규칙이 다르다('성적평가', '수강신청
         및 변경'). 질문이 그곳을 말하지 않으면 점수를 절반으로 낮추고, 대학원을 말하면 대학원의 조를
-        조금 앞당긴다. 계절학기를 물으면 그 말로는 계절수업 절을 고르기만 하고, 절 안의 순위는 나머지
+        조금 앞당긴다. 학부생이 대학원을 함께 말한 질문이면 부르는 쪽이 `favour_graduate`를 거짓으로 주고, 그때는 앞당기지도
+        낮추지도 않는다. 계절학기를 물으면 그 말로는 계절수업 절을 고르기만 하고, 절 안의 순위는 나머지
         낱말로 매긴다.
 
         가장 앞선 조가 항마다 나뉘어 있으면 그 조에서 먼저 실을 항을 다시 고른다(`_lead_paragraph_first`).
@@ -266,7 +268,7 @@ class BM25Retriever:
             if self._exact_titles[index] and self._exact_titles[index] in exact_queries:
                 scores[index] += score_scale * _EXACT_TITLE_SHARE
             if self._graduate[index] and graduate_query:
-                if index in beyond_graduate:
+                if favour_graduate and index in beyond_graduate:
                     scores[index] += score_scale * _GRADUATE_SHARE
             elif self._graduate[index] or (self._seasonal[index] and not in_season):
                 scores[index] *= 0.5

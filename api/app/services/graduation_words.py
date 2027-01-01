@@ -411,7 +411,7 @@ _NOT_THE_TIMING = re.compile(
 # 「재학연한이 지나면 어떻게 돼?」의 답은 제적을 적은 조에 있으므로 붙이지 않는다.
 _NOT_THE_NORMAL_YEARS = re.compile(rf"대학원|석사|박사|재학{_GAP}연한[을를이]?{_GAP}(?:지나|지났|넘|초과)")
 _AUGUST = re.compile(rf"(?:8월|여름|코스모스)(?:에|달에)?{_GAP}졸업")
-_GRADUATE_SCHOOL = re.compile(r"대학원|석사|박사")
+_GRADUATE_SCHOOL = re.compile(r"대학원|석사|박사|석박|통합\s?과정|(?<![가-힣])(?:석통|원생)")
 _GRADE_AVERAGE = re.compile(r"졸업[^?!\n]{0,20}평점|평점[^?!\n]{0,20}졸업")
 # 조기졸업에 필요한 평점과 성적을 다시 받는 일은 다른 조에 있다.
 _NOT_THE_GRADE_AVERAGE = re.compile(r"조기|먼저|빨리|일찍|앞당|졸업\s?논문|\d\s?(?:학기|년|학년)|재수강|학사경고|장학|편입|전과|교직|복수|부전공")

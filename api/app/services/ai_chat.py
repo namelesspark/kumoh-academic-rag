@@ -40,6 +40,7 @@ from app.services.chat_relevance import (
 )
 from app.services.chat_retrieval import SKIP_SEARCH
 from app.services.chat_stub import UNANSWERABLE_TEXT, refusal_text
+from app.services.graduate_entry import asks_to_change, mentions_graduate_school
 from app.services.graduation_words import (
     A_LOT, REGISTERING, asks_another_season_matter, asks_the_longest_stay, asks_to_finish, credits_asked, fills_up_by_retaking, has_semesters_left,
     lacks_more_than, names_another_school, names_only_the_total, names_the_five_year_major, stays_short, takes_a_later_semester, will_not_register,
@@ -255,6 +256,13 @@ _GRADED_TRANSLATION = (
     "꼭 다시 들어야 하는지, 그대로 두어도 되는지, 이제 끝난 것인지 물었으면 「재수강 의무 여부」, "
     "다시 들으면 몇 점까지 받는지 물었으면 「재수강 성적 상한」, 다시 들으면 예전 성적이 지워지는지 물었으면 「재수강 이전 성적」으로 쓴다. "
     "다른 일을 물었으면 그 일의 검색어를 쓴다.\n"
+)
+# 대학원을 말한 글인데 찾을 것이 없다고 했을 때, 한 번 더 물으면서(AiChat._translated) 같은 자리에 끼워 넣는 줄. 처음부터 보내면 다른 질문의 옮긴 말까지 흔들린다.
+# 「석사에 합격했는데 학부 졸업논문도 내야 하나요?」라는 영어에서 졸업논문을 놓쳤다(2027-01-02 실제 모델).
+_GRADUATE_TRANSLATION = (
+    f"- 글에 대학원(석사·박사과정)이 나온다. 대학원에 들어가는 일, 대학원의 수업과 학점, 휴학, 전공과 지도교수, 졸업도 학사 제도이다. 이런 일을 물었으면 {NO_QUERY}라고 쓰지 않고 "
+    "두 줄을 쓴다. 대학원에 새로 들어가는 일과 석사를 마치고 박사과정에 들어가는 일은 「지원」으로 옮기고 「전과」나 「변경」이라고 쓰지 않는다. 이미 다니는 대학원 안에서 "
+    "학과나 전공을 바꾸는 일만 「전과」로 옮긴다.\n"
 )
 # 이어 묻는 짧은 질문(「그럼 군대 가면요?」)을 앞 질문과 합쳐 온전한 질문으로 바꾸는 지시.
 # 규정 검색은 질문 한 줄만 보므로, 주제가 빠진 질문은 조문이 있어도 찾지 못했다. 앞 답은 보내지 않는다.
@@ -2250,6 +2258,15 @@ def _must_go_on(result: Mapping, message: str, season_note: str) -> bool:
     return "졸업할 수 없다" in season_note or has_semesters_left(asked) or _on_leave_now(result, message)
 
 
+# 대학원생의 전공변경. 조문은 같은 계열 안에서 할 수 있다고만 적고 어느 학과끼리 같은 계열인지는 적지 않았다. 「컴퓨터공학과 석사 2학기인데 전자공학과로 전과할 수 있나요?」에
+# 세 번 모두 전자공학과로는 옮길 수 없다고 잘라 말했다(2027-01-02 실제 모델).
+_SAME_SERIES_RULE = re.compile(r"동일\s?계열\s?내에서")
+_SAME_SERIES_NOTE = (
+    "대학원생은 같은 계열 안에서 전과하거나 전공을 바꿀 수 있다({place}). 어느 학과끼리 같은 계열인지는 적혀 있지 않다. "
+    "질문한 학과가 같은 계열이라거나 다른 계열이라고 짐작해서 된다거나 안 된다고 쓰지 않는다."
+)
+
+
 def _misread_notes(citations: Sequence[Mapping], said: str, message: str) -> list[str]:
     """질문과 조문을 함께 보고, 잘못 읽는다고 확인한 일의 풀이만 모은다. `said`는 한국어로 옮긴 질문이고 `message`는 학생이 쓴 글이다."""
 
@@ -2280,6 +2297,8 @@ def _misread_notes(citations: Sequence[Mapping], said: str, message: str) -> lis
     if asked:
         notes.append((_TRANSFER_YEAR_NOTE if asked == "학년" else _TRANSFER_WHEN_NOTE).format(**notice))
     notes += (*_no_transfer_notes(citations, said, message), *_not_written_notes(citations, said, titles, message))
+    if asks_to_change(said) and (place := _place(citations, _SAME_SERIES_RULE)):
+        notes.append(_SAME_SERIES_NOTE.format(place=place))
     if _WORK_CREDIT in titles and any(_WORK_CREDIT in everyday_words(line) for line in said.splitlines()) and not works_abroad(said):
         notes.append(_WORK_CREDIT_NOTE)
     if note := _make_up_note(citations, said):
@@ -2608,12 +2627,17 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     return [{"role": "system", "content": language_prompt(system, lang)}, {"role": "user", "content": user}]
 
 
-def translation_messages(message: str) -> list[dict]:
-    """외국어 질문을 한국어 두 줄로 옮겨 달라는 글. 질문을 구획에 싸서, 답할 글이 아니라 바꿀 자료로 읽게 한다."""
+def translation_messages(message: str, *, graduate: bool = False) -> list[dict]:
+    """외국어 질문을 한국어 두 줄로 옮겨 달라는 글. 질문을 구획에 싸서, 답할 글이 아니라 바꿀 자료로 읽게 한다.
+
+    `graduate`가 참이면 대학원도 학교 일이라고 알려 주는 줄을 더한다.
+    """
 
     prompt = HINDI_TRANSLATION_PROMPT if question_language(message) == "hi" else TRANSLATION_PROMPT
     if may_ask_to_retake(message):
         prompt = prompt.replace(_NAMES_HEAD, _GRADED_TRANSLATION + _NAMES_HEAD, 1)
+    if graduate:
+        prompt = prompt.replace(_NAMES_HEAD, _GRADUATE_TRANSLATION + _NAMES_HEAD, 1)
     return [
         {"role": "system", "content": prompt},
         {"role": "user", "content": f"<질문>\n{_clean(message)}\n</질문>"},
@@ -2932,7 +2956,9 @@ _ECHO_ALLOWED = _squeezed("\n".join(ANSWER_EXAMPLES))
 
 def _is_echo(piece: str, source: str) -> bool:
     core = _squeezed(piece).strip(".。।!！*_\"'“”「」")
-    return len(core) >= MIN_ECHO_CHARS and REFUSAL_PREFIX not in piece and core in source and core not in _ECHO_ALLOWED
+    # 모델은 지침의 「질문한 사정」을 「질문하신 사정」으로 높여 옮긴다(2027-01-02 모아 둔 답 81,574개 가운데 여섯 개).
+    copies = (core, core.replace("질문하신", "질문한"))
+    return len(core) >= MIN_ECHO_CHARS and REFUSAL_PREFIX not in piece and any(copy in source and copy not in _ECHO_ALLOWED for copy in copies)
 
 
 def without_echo(text: str, source: str) -> str:
@@ -3304,13 +3330,13 @@ class AiChat:
 
     def request_body(
         self, result: dict, message: str, mode: str, *, lang: str = "ko", translating: bool = False,
-        markdown: bool = False, previous: Sequence[str] = (),
+        graduate: bool = False, markdown: bool = False, previous: Sequence[str] = (),
     ) -> bytes:
         payload = {
             "model": self._settings.model,
             "messages": (
                 follow_up_messages(previous, message) if previous
-                else translation_messages(message) if translating
+                else translation_messages(message, graduate=graduate) if translating
                 else build_messages(result, message, lang=lang, markdown=markdown)
             ),
             "stream": True,
@@ -3331,8 +3357,8 @@ class AiChat:
 
     async def _pieces(
         self, result: dict, message: str, mode: str, started: float, *,
-        lang: str = "ko", slot_held: bool = False, translating: bool = False, markdown: bool = False,
-        previous: Sequence[str] = (),
+        lang: str = "ko", slot_held: bool = False, translating: bool = False, graduate: bool = False,
+        markdown: bool = False, previous: Sequence[str] = (),
     ) -> AsyncIterator[tuple[str, str]]:
         """자리를 잡고 위쪽에 묻는다. ("thinking" | "answer", 조각)을 차례로 낸다."""
 
@@ -3353,7 +3379,8 @@ class AiChat:
                     self._settings.endpoint,
                     self.request_headers(),
                     self.request_body(
-                        result, message, mode, lang=lang, translating=translating, markdown=markdown, previous=previous,
+                        result, message, mode, lang=lang, translating=translating, graduate=graduate, markdown=markdown,
+                        previous=previous,
                     ),
                     limits.connect,
                 ),
@@ -3402,6 +3429,22 @@ class AiChat:
                         raise AiUnavailable
         return "".join(parts).strip()
 
+    async def _translated(self, message: str, started: float) -> tuple[str, str] | None:
+        """외국어 질문을 한국어 두 줄로 옮긴다. 대학원을 말했는데 찾을 것이 없다고 하면, 대학원도 학교 일이라고 알려 주고 한 번 더 묻는다.
+
+        「간호사로 6년 일했는데 AI 석사에 들어갈 수 있나요?」라는 영어를 모델은 진로 상담으로 보고 `NO_QUERY`라고 적곤 한다.
+        """
+
+        # 첫 줄이 상한을 넘어도 둘째 줄은 쓸 수 있으므로(read_translation) 두 줄의 상한보다 넉넉히 받는다.
+        limit = 4 * MAX_SEARCH_LINE_CHARS
+        found = read_translation(await self._short_answer(message, started, limit, translating=True))
+        if found == ("", "") and mentions_graduate_school(message):
+            try:
+                found = read_translation(await self._short_answer(message, started, limit, translating=True, graduate=True)) or found
+            except AiUnavailable:
+                pass
+        return found
+
     async def localized_events(
         self, message: str, mode: str, search: Callable[[str], dict], *, lang: str = "ko", markdown: bool = False,
         previous: Sequence[str] = (),
@@ -3436,10 +3479,7 @@ class AiChat:
             query, words = message, ""
             if lang in LANGUAGE_NAMES and is_foreign_question(message):
                 try:
-                    # 첫 줄이 상한을 넘어도 둘째 줄은 쓸 수 있으므로(read_translation) 두 줄의 상한보다 넉넉히 받는다.
-                    translated = read_translation(
-                        await self._short_answer(message, started, 4 * MAX_SEARCH_LINE_CHARS, translating=True)
-                    )
+                    translated = await self._translated(message, started)
                     if translated is not None:
                         question, words = keep_fee(message, *keep_unfinished(message, *translated))
                         if words:

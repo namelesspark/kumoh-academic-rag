@@ -122,6 +122,16 @@ class SearchWordPromptTests(unittest.TestCase):
             with self.subTest(message=message[:40]):
                 self.assertIn(ai_chat.translation_messages(message)[0]["content"], (plain, hindi))
 
+    def test_the_line_about_graduate_school_is_added_only_when_asked_for(self):
+        line = ai_chat._GRADUATE_TRANSLATION
+        for message, prompt in ((FOREIGN["en"], ai_chat.TRANSLATION_PROMPT), (FOREIGN["zh"], ai_chat.TRANSLATION_PROMPT), (FOREIGN["hi"], ai_chat.HINDI_TRANSLATION_PROMPT)):
+            with self.subTest(message=message):
+                before, added, after = ai_chat.translation_messages(message, graduate=True)[0]["content"].partition(line)
+                self.assertEqual((added, before + after), (line, prompt))
+                self.assertTrue(before.endswith("\n") and after.startswith("- 학교 제도의 이름은 이렇게 옮긴다: "))
+        # 처음 물을 때는 대학원을 말했어도 보내지 않는다.
+        self.assertEqual(ai_chat.translation_messages("May I enter the fictional moon master's program?")[0]["content"], ai_chat.TRANSLATION_PROMPT)
+
     def test_the_search_words_asked_for_are_the_ones_the_retake_rule_knows(self):
         asked = re.findall("「(재수강 [^」]+)」", ai_chat._GRADED_TRANSLATION)
         self.assertEqual(asked, ["재수강 가능 여부", "재수강 의무 여부", "재수강 성적 상한", "재수강 이전 성적"])
@@ -244,6 +254,24 @@ class SearchWordPromptTests(unittest.TestCase):
         events, queried, _ = localized(transport, FOREIGN["en"], "en")
         self.assertEqual(queried, [SKIP_SEARCH])
         self.assertIs(events[-1][1]["guided"], True)
+
+    def test_a_question_about_graduate_school_with_nothing_to_search_is_asked_once_more(self):
+        nurse, two_lines = "I am a fictional nurse. Could I get into a moon master's program?", "간호사가 달빛 석사과정에 지원할 수 있나요?\n가상 대학원 지원 자격"
+        answer = sse(delta(content="A fictional answer."))
+        for message, replies, searched, calls in (
+            (nurse, ("NONE", two_lines), two_lines, 3),
+            # 한 번 더 물어도 찾을 것이 없다거나, 시킨 모양이 아니거나, 답이 오지 않으면 처음에 받은 대로 안내한다.
+            (nurse, ("NONE", "NONE"), SKIP_SEARCH, 3), (nurse, ("NONE", "하나\n둘\n셋"), SKIP_SEARCH, 3), (nurse, ("NONE", "가" * 1000), SKIP_SEARCH, 3),
+            # 대학원을 말하지 않았거나 옮긴 글을 받았으면 한 번만 묻는다.
+            (FOREIGN["en"], ("NONE",), SKIP_SEARCH, 2), (nurse, (two_lines,), two_lines, 2),
+        ):
+            with self.subTest(message=message, replies=replies):
+                transport = CallsTransport(*(sse(delta(content=reply)) for reply in replies), answer)
+                events, queried, chat = localized(transport, message, "en")
+                self.assertEqual((queried, len(transport.calls)), ([searched], calls))
+                self.assertEqual((bool(events[-1][1].get("guided")), chat.available_slots), (searched is SKIP_SEARCH, 4))
+                asked = [call["messages"] for call in transport.calls[:calls - 1]]
+                self.assertEqual(asked, [ai_chat.translation_messages(message, graduate=again) for again in (False, True)][:calls - 1])
 
     def test_not_graduating_is_not_read_as_postponing_it(self):
         # 모델은 8학기를 마치고 졸업하지 못했다는 중국어 질문을 「졸업 유예 상태」로 옮겼다. 그러면 졸업을 미룬 학생의 등록금을 찾는다(2027-01-01 실제 모델).

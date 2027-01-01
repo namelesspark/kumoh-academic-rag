@@ -306,6 +306,17 @@ class BM25RetrievalTests(unittest.TestCase):
                 self.assertEqual(explicit, baseline)
         self.assertEqual(retriever.retrieve("제1조 학점")[0].chunk.start, 0)
 
+    def test_an_undergraduate_who_names_graduate_school_neither_lifts_nor_lowers_it(self):
+        source = "\n".join((
+            "제1조(이수학점) 대학원 종이학교는 별빛 학점을 정한다.", "제2조(이수학점) 학사과정 종이학교는 별빛 학점을 정한다.", "제3조(구름 놀이) 구름 모형을 접는다.",
+        ))
+        retriever, unmarked = (BM25Retriever(chunk_articles(source)) for _ in range(2))
+        unmarked._graduate = [False] * len(unmarked._chunks)
+        scores = lambda found: {hit.chunk.start: hit.score for hit in found}
+        self.assertEqual(scores(retriever.retrieve("학점 대학원", favour_graduate=False)), scores(unmarked.retrieve("학점 대학원")))
+        # 대학원을 말하지 않은 질문에서는 전처럼 대학원의 조를 뒤로 미룬다.
+        self.assertEqual(scores(retriever.retrieve("학점", favour_graduate=False)), scores(retriever.retrieve("학점")))
+
     def test_split_graduate_body_ignores_prepended_heading(self):
         source = "\n".join((
             "제1조(이수학점)",

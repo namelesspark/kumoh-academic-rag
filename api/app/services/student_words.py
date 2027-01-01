@@ -22,9 +22,14 @@ from typing import TypeVar
 from unicodedata import normalize
 
 from app.services.chat_relevance import JudgedChunk, short_word_pairs
+from app.services.graduate_entry import names_graduate_school
 
 
 Chunk = TypeVar("Chunk", bound=JudgedChunk)
+# 학부의 일만 적은 절: 학칙의 「대학 학사운영」, 학사운영 규정의 「전과」와 「졸업」.
+_COLLEGE = re.compile("대학학사운영|전과|졸업")
+# 그 가운데 대학원에는 따로 정한 조가 있는 일. 대학원생의 전과는 학칙 제75조, 졸업은 제80조와 제81조에 있다.
+_NOT_FOR_GRADUATES = re.compile(r"[(（](?:조기)?(?:전과|졸업)")
 
 
 def _compact(text: str) -> str:
@@ -52,6 +57,26 @@ def with_student_words(chunks: Sequence[Chunk], document_title: str) -> list[Chu
 
     waiting = words_by_place(document_title)
     return [replace(chunk, student_words=waiting.pop(_compact(chunk.article_path), ())) for chunk in chunks]
+
+
+def rules_for_graduates(chunks: Sequence[Chunk]) -> list[Chunk]:
+    """대학원생의 질문에 쓸 조각들. 학부의 전과와 졸업을 적은 조는 빼고, 학부의 일만 적은 다른 조에서는 적어 둔 말을 뺀다.
+
+    「졸업하려면 몇 학점」은 학부의 졸업학점을 적은 조에 적어 둔 말이다. 「석사 졸업하려면 총 몇 학점 들어야 함?」에도 그 말이 맞아서 그 조가
+    대학원의 학점을 적은 조보다 앞에 왔고, AI는 130학점이라고 답했다(2027-01-01 실제 모델, 세 번에 세 번). 말만 빼고 조를 두면
+    「석사 조기수료나 조기졸업이 가능한가요」에 학부의 조기졸업 조건으로 답했다(세 번에 두 번).
+    등록금, 휴학, 자퇴처럼 대학원생에게도 그대로 쓰는 조는 둔다. 학부의 절에 있어도 대학원을 적은 조(대학원 과목을 미리 듣는 일)도 둔다.
+    """
+
+    kept = []
+    for chunk in chunks:
+        place = _compact("".join(chunk.headings[-1:]))
+        if _COLLEGE.search(place) and not names_graduate_school(chunk.text):
+            if "대학학사운영" not in place or _NOT_FOR_GRADUATES.search(_compact(chunk.article_path)):
+                continue
+            chunk = replace(chunk, student_words=())
+        kept.append(chunk)
+    return kept
 
 
 def without_a_place(chunks: Sequence[JudgedChunk], document_title: str) -> list[str]:

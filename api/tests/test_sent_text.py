@@ -881,6 +881,17 @@ class MisreadNoteTests(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertNotIn("서로 전과할 수 없다", sent(message, *citations))
 
+    def test_a_graduate_student_is_told_that_the_series_is_not_written(self):
+        # 조문에 없는 것을 짐작해 그 학과로는 옮길 수 없다고 잘라 말했다.
+        for rule in ("① 별빛과정의 학생은 동일 계열 내에서 전공을 바꾼다.", "① 별빛과정의 학생은 동일계열내에서 전공을 바꾼다."):
+            self.check(
+                ai_chat._SAME_SERIES_NOTE.format(place="제7조 제1항"), self.sent(rule),
+                ("석사 2학기인데 별빛공학과로 전과할 수 있나요?", "대학원에서 과 바꿀 수 있어?", "석사과정중인데별빛공학과로전과할수있을까요?"),
+                ("석사 2학기인데 휴학 돼요?", "석사 갈 때 전공 바꾸면 안 되나?", "별빛공학과인데 전과돼?"),
+                "저는 별빛공학 석사 2학기입니다. 달빛공학과로 옮길 수 있나요?",
+            )
+        self.assertNotIn("같은 계열인지는", user_text(self.sent("별빛과정의 학생은 동일 계열의 달빛을 본다."), "석사 2학기인데 별빛공학과로 전과할 수 있나요?"))
+
     def test_a_department_left_out_of_another_major_is_told_so_first(self):
         # 몇 학기를 마쳐야 하는지로 답하라는 풀이만 보내면 할 수 있는 것처럼 답한다.
         base = RESULT["citations"][0]
