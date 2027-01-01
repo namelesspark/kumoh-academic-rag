@@ -119,7 +119,11 @@ test("부족한 요건마다 얼마나 모자란지, 어떻게 채우는지, 무
   assert.equal(major.querySelector(".record-need-head").textContent, "전공필수2과목 부족");
   assert.equal(major.querySelector(".record-amount").textContent, "4/6과목");
   // 이미 채운 세부 항목은 할 일이 아니므로 빠진다.
-  assert.deepEqual(texts(major.querySelectorAll(".record-parts li")), ["가상 남은 항목1/3과목2과목 부족"]);
+  assert.deepEqual(texts(major.querySelectorAll(".record-parts li")), ["가상 남은 항목2과목 부족1/3과목"]);
+  // 세부 항목에도 큰 항목과 같은 막대가 있다(2027-01-01: 취업진로에는 막대가 있는데 그 안의 진로상담은 글자뿐이었다).
+  const row = major.querySelector(".record-parts li");
+  assert.deepEqual(row.children.map(node => node.className), ["", "record-missing", "record-meter short"]);
+  assert.equal(row.querySelector(".record-bar").children[0].style.values?.["--record-ratio"] ?? row.querySelector(".record-bar").children[0].style.getPropertyValue?.("--record-ratio"), "33.3%");
   assert.deepEqual(texts(major.querySelectorAll(".course")), ["가상 자료구조다음 학기 신청 가능", "가상 운영체제"]);
   // 전공필수가 모자라면 학과 공지로, 비교과가 모자라면 BISKIT으로 바로 간다(저장소 소유자 요청, 2026-12-27).
   assert.deepEqual([major, extra].map(node => node.querySelector("a").getAttribute("href")), ["https://cs.kumoh.ac.kr/ce/sub0501.do", "https://biskit.kumoh.ac.kr/"]);

@@ -205,13 +205,14 @@
       const axis = record.axes.find(each => each.key === item.key);
       if (axis) box.append(meter(axis));
       box.append(make("p", "record-how", item.how));
-      // 채운 세부 항목은 이 칸의 할 일이 아니므로 모자란 것만 적는다.
-      const parts = list(item.parts).filter(part => part && text(part.label) && text(part.missing_text));
+      // 채운 세부 항목은 이 칸의 할 일이 아니므로 모자란 것만 적는다. 취업진로는 교육과 상담 두 가지를 모두 채워야 하므로 채운 것도 나란히 보인다.
+      const parts = list(item.parts).filter(part => part && text(part.label) && (text(part.missing_text) || item.key === "career"));
       if (parts.length) {
         const rows = make("ul", "record-parts");
         for (const part of parts) {
           const row = make("li");
-          row.append(make("span", null, part.label), make("span", "record-amount", part.progress_text), make("span", "record-missing", missing(part)));
+          row.append(make("span", null, part.label), text(part.missing_text) ? make("span", "record-missing", missing(part)) : make("span", "badge met", say("충족")));
+          row.append(isNumber(part.ratio) ? meter({ ...part, short: Boolean(text(part.missing_text)) }) : make("span", "record-amount", part.progress_text));
           rows.append(row);
         }
         box.append(rows);

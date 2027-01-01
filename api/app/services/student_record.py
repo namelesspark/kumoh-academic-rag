@@ -260,20 +260,23 @@ class Requirement:
             return str(self.required - Decimal(average_text(self.earned)))
         return amount(self.required - self.earned, self.unit, lang)
 
+    @property
+    def ratio(self) -> float:
+        """막대와 그래프의 길이(0~1). 내림이라 모자란 요건은 1이 되지 않는다."""
+        return min(1.0, math.floor(self.earned / self.required * 1000) / 1000)
+
     def axis(self, lang: Lang) -> RecordAxis:
-        # 내림이라 모자란 요건은 1이 되지 않는다.
-        ratio = min(1.0, math.floor(self.earned / self.required * 1000) / 1000)
         number = (lambda value: float(average_text(value))) if self.unit == "" else (lambda value: value)
         return RecordAxis(
             key=self.key, label=LABELS(self.label, lang), earned=number(self.earned), required=number(self.required),
             unit=unit_name(self.unit, lang), required_text=self.needed(lang), progress_text=self.progress(lang),
-            ratio=ratio, short=self.short,
+            ratio=self.ratio, short=self.short,
         )
 
     def part(self, lang: Lang, label: str | None = None) -> RecordPart:
         """label은 이미 화면 언어로 고른 이름이 있을 때만 준다."""
         return RecordPart(
-            key=self.key, label=label or LABELS(self.label, lang), progress_text=self.progress(lang),
+            key=self.key, label=label or LABELS(self.label, lang), progress_text=self.progress(lang), ratio=self.ratio,
             missing_text=self.missing(lang) if self.short else None,
         )
 

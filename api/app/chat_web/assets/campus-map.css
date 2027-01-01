@@ -179,6 +179,17 @@
   box-shadow: var(--plate, 0 4px 12px var(--shadow-input));
 }
 .campus-map-controls button:hover { background: var(--tint); }
+/* 더 다가가거나 물러날 수 없는 끝에 닿은 단추. */
+.campus-map-controls button[aria-disabled="true"] { background: var(--popup); cursor: default; }
+.campus-map-controls button[aria-disabled="true"] svg { opacity: .35; }
+/* 가리키거나 초점이 가면 이름표가 단추 왼쪽에 뜬다(다른 그림 버튼의 이름표와 같은 모양, 같은 글). */
+@media (hover: hover) and (pointer: fine) {
+  .campus-map-control { position: relative; }
+  .campus-map-control:is(:hover, :focus-visible)::after {
+    content: attr(aria-label); position: absolute; right: calc(100% + 8px); top: 50%; z-index: 2; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--corner);
+    background: var(--navy); color: var(--white); font-size: .78rem; font-weight: 700; line-height: 1.2; white-space: nowrap; transform: translateY(-50%); pointer-events: none;
+  }
+}
 
 /* 알림 줄: 불러오는 중이거나 불러오지 못했을 때만 보인다. 지도 위에서는 위쪽 가운데의 알약, 지도가 없을 때는 글 한 줄이다. */
 .campus-map-notice {

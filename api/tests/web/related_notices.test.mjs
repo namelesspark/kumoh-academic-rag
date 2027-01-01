@@ -32,7 +32,13 @@ function load(respond = () => ({ ok: true, json: async () => ({ status: "ok", no
 }
 
 class El {
-  constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; this.className = ""; this.text = ""; }
+  constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; this.className = ""; this.text = ""; this.heard = {}; this.ownerDocument = doc; }
+  get classList() {
+    const names = () => this.className.split(" ").filter(Boolean);
+    return { contains: name => names().includes(name), add: name => { this.className = [...names(), name].join(" "); } };
+  }
+  addEventListener(type, run) { (this.heard[type] ??= []).push(run); }
+  fire(type, event = {}) { for (const run of this.heard[type] ?? []) run({ type, ...event }); }
   get textContent() { return this.text + this.children.map(child => child.textContent).join(""); }
   set textContent(value) { this.text = String(value); }
   append(...nodes) { this.children.push(...nodes); }
@@ -172,6 +178,61 @@ test("받은 목록을 그대로 넘겨도 쓸 수 없는 항목은 그리지 �
   assert.deepEqual(items[0].children[1].children.map(child => child.tag), ["time"]);
 });
 
+test("한 번 연 공지는 보라색 표시가 붙고, 같은 공지를 적은 다른 칸과 다시 연 화면에서도 그렇다", () => {
+  // 저장소 소유자 요청(2027-01-01): 이미 확인한 공지는 보라색으로.
+  const kept = new Map(), localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+  const { notices, requests } = load(undefined, { localStorage });
+  const first = notices.block([notice(1), notice(2)], doc), second = notices.block([notice(1)], doc);
+  const links = block => block.all("a"), purple = block => links(block).map(link => link.classList.contains("notice-seen"));
+  assert.deepEqual([purple(first), purple(second)], [[false, false], [false]]);
+  links(first)[0].fire("click");
+  assert.deepEqual([purple(first), purple(second)], [[true, false], [true]]);
+  // 색만으로 알리지 않는다. 낭독기에는 말로 덧붙이고, 여러 번 열어도 한 번만 붙는다.
+  links(first)[0].fire("click");
+  assert.equal(links(first)[0].textContent, "가상 공지 1 (학교 공지, 새 탭에서 열림) 열어 본 공지");
+  // 가운데 단추로 새 탭에 연 것도 연 것이다. 오른쪽 단추는 메뉴만 연다.
+  links(first)[1].fire("auxclick", { button: 2 }); assert.deepEqual(purple(first), [true, false]);
+  links(first)[1].fire("auxclick", { button: 1 }); assert.deepEqual(purple(first), [true, true]);
+  // 이 브라우저에 주소만 적고 서버로는 아무것도 보내지 않는다.
+  assert.deepEqual([...kept], [["kumoh-notice-seen:v1", JSON.stringify([notice(2).url, notice(1).url])]]);
+  assert.equal(requests.length, 0);
+  const again = load(undefined, { localStorage }).notices, third = again.block([notice(3), notice(2), notice(1)], doc);
+  assert.deepEqual(purple(third), [false, true, true]);
+  // 탭을 둘 열어 두고 번갈아 열어도 서로 지우지 않는다.
+  links(third)[0].fire("click"); links(notices.block([notice(4)], doc))[0].fire("click");
+  assert.deepEqual(JSON.parse(kept.get("kumoh-notice-seen:v1")).sort(), [1, 2, 3, 4].map(number => notice(number).url).sort());
+});
+
+test("열어 본 공지는 300개까지만 적고, 적힌 것이 망가졌거나 적을 수 없어도 멈추지 않는다", () => {
+  const kept = new Map(), localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+  const { notices } = load(undefined, { localStorage });
+  for (let number = 1; number <= 320; number++) notices.block([notice(number)], doc).all("a")[0].fire("click");
+  const saved = JSON.parse(kept.get("kumoh-notice-seen:v1"));
+  assert.deepEqual([saved.length, saved[0], saved.at(-1)], [300, notice(320).url, notice(21).url]);
+  for (const broken of ["{", "null", "7", JSON.stringify([7, null, "https://example.invalid/", notice(1).url])]) {
+    kept.set("kumoh-notice-seen:v1", broken);
+    const link = load(undefined, { localStorage }).notices.block([notice(1)], doc).all("a")[0];
+    assert.equal(link.classList.contains("notice-seen"), broken.startsWith("[7"), broken);
+  }
+  const closed = { get localStorage() { throw new Error("가상 막힘"); } }, blocked = load(undefined, {});
+  Object.defineProperty(blocked, "closed", { value: closed });
+  const link = blocked.notices.block([notice(5)], doc).all("a")[0];
+  link.fire("click"); assert.equal(link.classList.contains("notice-seen"), true, "저장소가 없어도 이 화면에서는 이어진다");
+  // 학교 공지가 아닌 주소는 적지 않는다.
+  const other = new El("a"); blocked.notices.track(other, "https://example.invalid/a"); assert.deepEqual(other.heard, {});
+});
+
+test("열어 본 공지의 색은 두 테마에서 바탕과 4.5:1 이상이고, 지도의 제목과 답 아래의 제목이 같은 색을 쓴다", () => {
+  const light = color => { const [r, g, b] = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [high, low] = [light(a), light(b)].sort((x, y) => y - x); return (high + 0.05) / (low + 0.05); };
+  const inks = [...css.matchAll(/--seen-ink: (#[0-9A-F]{6});/g)].map(match => match[1]);
+  assert.equal(inks.length, 3); assert.equal(inks[1], inks[2], "고른 다크와 기기의 다크가 같다");
+  for (const paper of ["#FFFFFF", "#F5F8FC", "#E6EFF7"]) assert.ok(ratio(inks[0], paper) >= 4.5, paper);
+  for (const paper of ["#0B1626", "#13233A", "#1A2B44"]) assert.ok(ratio(inks[1], paper) >= 4.5, paper);
+  assert.match(css, /a\.notice-seen\.notice-seen \{ color: var\(--seen-ink\); \}/);
+  assert.equal(/notice-seen/.test(asset("campus-map.css")), false, "지도는 따로 색을 정하지 않는다");
+});
+
 test("다른 언어 화면에서는 문구와 게시판 이름만 옮기고, 학교가 쓴 제목과 부서에는 한국어 표시를 붙인다", () => {
   const { notices } = load();
   const words = { "관련 공지": "Related notices", "학교 공지": "School notice", "학사안내": "Academic notices",
@@ -189,7 +250,7 @@ test("화면 문구와 세 게시판 이름은 영어·중국어·힌디어 사�
   const context = { window: {} };
   runInNewContext(`${hindi}\n${chat.slice(0, chat.indexOf("function trimConversations("))}\nglobalThis.words = uiText;`, context);
   for (const lang of ["en", "zh", "hi"]) {
-    for (const source of ["관련 공지", "학교 공지", "학사안내", "행사안내", "일반소식", " ({context}, 새 탭에서 열림)"]) {
+    for (const source of ["관련 공지", "열어 본 공지", "학교 공지", "학사안내", "행사안내", "일반소식", " ({context}, 새 탭에서 열림)"]) {
       assert.ok(Object.hasOwn(context.words[lang], source), `${lang} ${source}`);
       assert.notEqual(context.words[lang][source], source);
     }

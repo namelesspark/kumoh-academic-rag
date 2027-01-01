@@ -244,7 +244,7 @@ test("지도 묶음은 첫 화면의 기능 카드 바로 아래에 숨긴 채 �
   assert.deepEqual(order.map(id => section.indexOf(`id="${id}"`)).filter(at => at < 0), []);
   assert.deepEqual([...order].sort((a, b) => section.indexOf(`id="${a}"`) - section.indexOf(`id="${b}"`)), order);
   for (const id of ["campus-map-zoom-in", "campus-map-zoom-out", "campus-map-reset"]) {
-    assert.match(section, new RegExp(`<button type="button" id="${id}" aria-label="지도 [^"]+"><svg\\b[^>]*aria-hidden="true"`));
+    assert.match(section, new RegExp(`<button type="button" class="campus-map-control" id="${id}" aria-label="지도 [^"]+"><svg\\b[^>]*aria-hidden="true"`));
   }
   assert.match(section, /<div class="campus-map-notice" id="campus-map-notice" hidden>\s*<p class="campus-map-status" id="campus-map-status" role="status" data-map-live><\/p>/);
   assert.match(section, /<section class="campus-map-sheet" id="campus-map-sheet" aria-labelledby="campus-map-sheet-title" hidden>/);
@@ -846,8 +846,9 @@ test("돌리거나 확대한 뒤 처음 보기로 돌아오면 말풍선도 처�
         canvas.fire("keydown", { key: random() < 0.5 ? "ArrowLeft" : "ArrowRight" });
       }
       rest(app);
-      // 돌려 놓은 화면에서도 말풍선과 줄기는 겹치지 않는다.
-      assertTidy(app, size, at(`${round + 1}번째로 돌린 화면`));
+      // 돌려 놓은 화면에서도 말풍선과 줄기는 겹치지 않는다. 2px 간격까지는 보지 않는다: 자리 고르기는 멀리 떼어 놓는 것보다 거의 닿은 채 두는 편이
+      // 나을 때 그대로 둔다(campus-map-seats.js의 emptySpot). 아무렇게나 돌린 1,080가지 화면에서 재면 2~5번 있는 일이고, 겹친 적은 없다.
+      assertTidy(app, size, at(`${round + 1}번째로 돌린 화면`), { least: 0.2 });
       if (seating(app).join() !== first.join()) stirred++;
       // 처음 보기 버튼과 0 키를 번갈아 쓴다.
       if (round % 2) canvas.fire("keydown", { key: "0" }); else app.node("reset").click();
@@ -1068,6 +1069,54 @@ test("말풍선은 처음 보기로 가는 동안에도 손으로 돌리는 동�
   }
 });
 
+test("처음 보기로 돌아가는 길에 누른 확대·축소 단추는 버려지지 않고, 처음 보기에서 한 걸음 더 간 곳에 선다", async () => {
+  // 전에는 돌아가는 1초 남짓 동안 누른 단추가 아무 일도 하지 않아 고장 난 것처럼 보였다(2027-01-01).
+  for (const button of ["zoom-in", "zoom-out"]) for (const wait of [1, 20, 50]) {
+    const size = [1034, 480], plain = await mapPage({ routes: liveLike(), size }), app = await mapPage({ routes: liveLike(), size });
+    rest(plain); plain.node(button).click(); rest(plain);
+    rest(app);
+    for (let turn = 0; turn < 12; turn++) app.node("canvas").fire("keydown", { key: "ArrowLeft" });
+    rest(app); app.node("reset").click();
+    for (let i = 0; i < wait; i++) app.frame(1 / 60);
+    app.node(button).click(); rest(app);
+    for (const bubble of plain.bubbles().filter(each => !each.classes.has("off"))) {
+      const there = app.bubbles().find(each => each.getAttribute("aria-label") === bubble.getAttribute("aria-label"));
+      assert.ok(apart(pointOf(bubble), pointOf(there)) < 0.5, `${button}, ${wait}장 뒤: ${bubble.getAttribute("aria-label")}`);
+    }
+  }
+});
+
+test("확대·축소 단추는 끝에 닿으면 흐려지고, 처음 보기에서 축소는 두 걸음이다", async () => {
+  const app = await mapPage({ routes: liveLike(), reduced: true }), ends = () => ["zoom-in", "zoom-out"].map(id => app.node(id).getAttribute("aria-disabled"));
+  const gap = () => { const shown = ["본관", "도서관"].map(name => pointOf(app.bubble(name))); return apart(...shown); };
+  rest(app); assert.deepEqual(ends(), ["false", "false"]);
+  const wide = [gap()];
+  app.node("zoom-out").click(); rest(app); wide.push(gap()); assert.deepEqual(ends(), ["false", "false"], "한 걸음 물러나도 더 물러날 수 있다");
+  app.node("zoom-out").click(); rest(app); wide.push(gap()); assert.deepEqual(ends(), ["false", "true"], "두 걸음이면 끝이다");
+  // 두 번째 걸음도 첫 걸음만큼 줄어든다(전에는 거의 움직이지 않았다).
+  assert.ok(wide[1] / wide[0] < 0.85 && wide[2] / wide[1] < 0.85, wide.map(Math.round).join(" → "));
+  app.node("zoom-out").click(); rest(app); assert.ok(Math.abs(gap() - wide[2]) < 0.01, "끝에서는 더 움직이지 않는다");
+  app.node("zoom-in").click(); rest(app); assert.deepEqual(ends(), ["false", "false"], "돌아오면 다시 또렷하다");
+  for (let i = 0; i < 20; i++) app.node("zoom-in").click();
+  rest(app); assert.deepEqual(ends(), ["true", "false"]);
+  app.node("reset").click(); rest(app); assert.deepEqual(ends(), ["false", "false"]);
+  // 단추의 한 걸음과 더하기·빼기 키의 한 걸음은 같다.
+  for (const [button, key] of [["zoom-in", "+"], ["zoom-out", "-"]]) {
+    app.node(button).click(); rest(app); const pressed = gap(); app.node("reset").click(); rest(app);
+    app.node("canvas").fire("keydown", { key }); rest(app); assert.ok(Math.abs(gap() - pressed) < 0.01, key); app.node("reset").click(); rest(app);
+  }
+  // 초점을 잃지 않게 disabled는 쓰지 않는다. 이름표는 다른 그림 버튼처럼 낭독기가 읽는 이름과 같은 글이다.
+  assert.doesNotMatch(script, /zoom(?:In|Out)\.disabled/);
+  assert.match(asset("campus-map.css"), /\.campus-map-control:is\(:hover, :focus-visible\)::after \{\s*content: attr\(aria-label\)/);
+});
+
+test("지도의 공지도 열면 「열어 본 공지」로 적는다. 그 일을 맡은 파일이 없어도 공지는 그대로 보인다", async () => {
+  const calls = [], app = await mapPage({ routes: liveLike(), reduced: true });
+  app.window.RelatedNotices = { track: (link, url) => calls.push([link.className, url]) };
+  rest(app); app.bubble("본관").click();
+  assert.ok(calls.length > 0 && calls.every(([name, url]) => name === "campus-map-post-link" && url.startsWith("https://www.kumoh.ac.kr/")), JSON.stringify(calls));
+});
+
 test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크기의 처음 보기로 다시 맞추고, 돌리거나 확대해 둔 지도는 보던 시점을 지킨다", async () => {
   // 전에는 지도를 한 번이라도 누르거나 키를 누르면 '손댄 지도'로 쳐서, 크기가 바뀌어도 옛 크기에 맞춘 거리에 그대로 두었다. 끌지 않고 누르기만 했거나
   // 돌아오는 길에 키를 눌러 카메라가 처음 보기에 그대로 서 있어도 그랬다.
@@ -1085,8 +1134,7 @@ test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크�
     "반 바퀴 넘게 돌렸다가 돌아오는 길에 방향키를 누른 뒤": homeward,
     "돌아오는 길에 방향키를 누르고 동작 줄이기를 켠 뒤": app => { homeward(app); app.state.reduced = true; for (const listener of app.media.get("(prefers-reduced-motion: reduce)").listeners) listener({ matches: true }); },
     "건물 안내를 닫고 돌아오는 길에 방향키를 누른 뒤": app => { app.bubbles().find(button => !button.classes.has("off")).click(); rest(app); app.root.fire("keydown", { key: "Escape" }); app.frame(1 / 60); key(app, "ArrowRight"); },
-    // 돌아오는 길에는 확대 단추와 휠도 카메라를 붙잡지 못한다.
-    "반 바퀴 넘게 돌렸다가 돌아오는 길에 확대 단추를 누른 뒤": app => { far(app); app.node("reset").click(); app.frame(1 / 60); app.frame(1 / 60); app.node("zoom-in").click(); },
+    // 돌아오는 길에는 휠도 카메라를 붙잡지 못한다. 확대·축소 단추는 받는다(바로 위 검사).
     "반 바퀴 넘게 돌렸다가 돌아오는 길에 휠을 굴린 뒤": app => { far(app); app.node("reset").click(); app.frame(1 / 60); app.frame(1 / 60); app.node("stage").fire("wheel", { deltaY: -120, ctrlKey: true }); },
     // 방향키로 돌렸다가 같은 만큼 되돌린 지도도 처음 보기에 선 지도다(더했다가 뺀 값도 계산 끝자리가 어긋날 수 있다).
     "방향키로 열 번 돌렸다가 열 번 되돌린 뒤": app => { for (const name of [...Array(10).fill("ArrowLeft"), ...Array(10).fill("ArrowRight"), "ArrowUp", "ArrowDown"]) key(app, name); },
@@ -1096,8 +1144,8 @@ test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크�
     "휠로 확대했다가 같은 만큼 축소한 뒤": app => { for (const deltaY of [-120, -120, 120, 120]) app.node("stage").fire("wheel", { deltaY, ctrlKey: true }); },
     "단추로 확대했다가 축소한 뒤": app => { app.node("zoom-in").click(); app.node("zoom-out").click(); },
     "단추로 축소했다가 확대한 뒤": app => { app.node("zoom-out").click(); app.node("zoom-in").click(); },
-    // 확대 단추는 거리를 4분의 3으로 줄인다. 한 번 누른 뒤 휠로 꼭 그만큼(3분의 4배) 물러나면 처음 보기다.
-    "확대 단추를 누르고 휠로 3분의 4배 물러난 뒤": app => { app.node("zoom-in").click(); app.node("stage").fire("wheel", { deltaY: Math.log(4 / 3) / 0.0012, ctrlKey: true }); },
+    // 확대 단추는 거리를 5분의 4로 줄인다. 한 번 누른 뒤 휠로 꼭 그만큼(4분의 5배) 물러나면 처음 보기다.
+    "확대 단추를 누르고 휠로 4분의 5배 물러난 뒤": app => { app.node("zoom-in").click(); app.node("stage").fire("wheel", { deltaY: Math.log(5 / 4) / 0.0012, ctrlKey: true }); },
     // 마우스로 끌어 여러 번에 나눠 기울였다가 같은 만큼 되돌린 지도도, 끌어 옮겼다가(Shift) 같은 만큼 되돌린 지도도 처음 보기에 선 지도다.
     // 나눠 더한 기울기는 합이 0이어도 계산 끝자리가 남고(1이 0.9999999999999999가 된다), 옮겼다 되돌린 '보는 곳'의 좌표도 그렇다(0에 가까운 좌표도 10억분의 1까지 같다고 본다).
     "끌어서 여러 번에 나눠 기울였다가 같은 만큼 되돌린 뒤": app => drag(app, [[0, 6], [0, -8], [0, 0], [0, -7], [0, -7], [0, 16]]),

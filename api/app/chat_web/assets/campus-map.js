@@ -175,7 +175,9 @@
     [...parts, posted].forEach((part, index) => meta.append(...(index ? [make("span", null, " · "), part] : [part])));
     const rank = freshNotices.get(item.id);
     if (rank) row.setAttribute("data-fresh", String(rank));
-    row.append(outLink(dataNode("a", "campus-map-post-link", item.title), item.url, say("학교 공지")), starButton(item), meta);
+    const link = outLink(dataNode("a", "campus-map-post-link", item.title), item.url, say("학교 공지"));
+    window.RelatedNotices?.track?.(link, item.url, say); // 열어 본 공지는 보라색이다(related-notices.js).
+    row.append(link, starButton(item), meta);
     return row;
   }
 
@@ -985,7 +987,7 @@ void main() {
     // 카메라가 멈춘 뒤에도 말풍선이 새 자리에 닿을 때까지는 말풍선만 옮긴다(지도는 다시 그리지 않는다).
     if (repaint && !dirty) renderGl();
     repaint = false;
-    if (dirty) { dirty = false; render(now); } else if (restDue && now - movedAt >= REST) layoutLabels(now, true); else if (labelsMoving) placeLabels();
+    if (dirty) { dirty = false; markEnds(); render(now); } else if (restDue && now - movedAt >= REST) layoutLabels(now, true); else if (labelsMoving) placeLabels();
     if (intro || tween || dirty || labelsMoving || restDue) schedule(); else lastTime = null;
   }
 
@@ -1447,15 +1449,36 @@ void main() {
 
   // ----- 조작 -----
   function stopIntro() { intro = null; }
-  const near = dist => clamp(dist, 140, home.dist * 1.5);
+  // 단추와 더하기·빼기 키의 한 걸음은 같다(ZOOM). 처음 보기에서는 두 걸음(1.25배, 1.5배) 물러날 수 있다. 전에는 단추의 한 걸음이 더 커서(1.33배)
+  // 두 번째 걸음이 끝에 걸려 거의 움직이지 않았다. 그래서 단추가 고장 난 것처럼 보였다(2027-01-01). 더 멀리 물러나게 하면 말풍선이 앉을 자리가 모자라다.
+  const ZOOM = 0.8, NEAREST = 140, FARTHEST = 1.5;
+  const near = dist => clamp(dist, NEAREST, home.dist * FARTHEST);
   function zoom(factor) { camera.dist = near(camera.dist * factor); invalidate(); }
+  // 더 다가가거나 물러날 수 없으면 그 단추를 흐리게 하고, 낭독기에도 쓸 수 없다고 알린다. 초점을 잃지 않게 disabled 대신 aria-disabled를 쓴다.
+  function markEnds() {
+    const dist = tween?.to.dist ?? camera.dist;
+    for (const [button, reached] of [[zoomIn, dist <= NEAREST * 1.001], [zoomOut, dist >= home.dist * FARTHEST * 0.999]]) {
+      const end = String(reached);
+      if (button.getAttribute("aria-disabled") !== end) button.setAttribute("aria-disabled", end);
+    }
+  }
   // 단추·방향키·휠의 한 걸음. 건너뛰지 않고 STEP_SECONDS 동안 간다. 이어서 누르면 가던 곳에서 한 걸음 더 간다.
-  // 처음 보기로 돌아가는 길에는 받지 않는다(그 길은 끝까지 간다).
+  // 처음 보기로 돌아가는 길에는 키와 휠을 받지 않는다(누르고 있던 키나 구르던 휠이 그 길을 끊지 않게 한다). 단추는 받는다(zoomStep).
   function step(change) {
     if (tween?.home) return;
     const from = tween?.to ?? camera, to = { az: from.az, pol: from.pol, dist: from.dist, target: [...from.target] };
     change(to);
     glide(to, STEP_SECONDS, true);
+    invalidate();
+  }
+  // 확대·축소 단추. 처음 보기로 돌아가는 길에 눌러도 버리지 않는다: 남은 시간 동안 처음 보기에서 한 걸음 더 간 곳으로 이어서 간다.
+  // 축소는 확대의 역수다. 그래야 확대했다가 축소하면(또는 그 반대로) 보던 거리로 돌아온다. 처음 보기에서 그랬다면 다시 처음 보기다(homing).
+  function zoomStep(factor) {
+    if (!ready()) return;
+    stopIntro();
+    if (!tween?.home) { step(to => { to.dist = near(to.dist * factor); }); return; }
+    const left = tween.seconds * (1 - tween.t);
+    glide({ ...tween.to, dist: near(tween.to.dist * factor) }, Math.max(left, STEP_SECONDS), true);
     invalidate();
   }
   function pan(dx, dy) {
@@ -1573,19 +1596,18 @@ void main() {
   // 키는 캔버스가 초점을 가진 동안에만 온다. 다른 곳에 초점이 있을 때의 방향키·숫자 키는 건드리지 않는다.
   canvas.addEventListener("keydown", event => {
     if (!ready() || event.ctrlKey || event.metaKey || event.altKey) return;
-    const closer = to => { to.dist = near(to.dist * 0.8); };
+    const closer = to => { to.dist = near(to.dist * ZOOM); };
     const change = {
       ArrowLeft: to => { to.az += 0.12; }, ArrowRight: to => { to.az -= 0.12; },
       ArrowUp: to => { to.pol = clamp(to.pol - 0.07, POL_MIN, POL_MAX); }, ArrowDown: to => { to.pol = clamp(to.pol + 0.07, POL_MIN, POL_MAX); },
-      "+": closer, "=": closer, "-": to => { to.dist = near(to.dist * 1.25); },
+      "+": closer, "=": closer, "-": to => { to.dist = near(to.dist / ZOOM); },
     }[event.key];
     if (!change && event.key !== "0") return;
     event.preventDefault(); stopIntro();
     if (change) step(change); else backHome();
   });
-  // 축소는 확대의 역수다. 그래야 확대했다가 축소하면(또는 그 반대로) 보던 거리로 돌아온다. 처음 보기에서 그랬다면 다시 처음 보기다(homing).
-  zoomIn.addEventListener("click", () => { if (ready()) { stopIntro(); step(to => { to.dist = near(to.dist * 0.75); }); } });
-  zoomOut.addEventListener("click", () => { if (ready()) { stopIntro(); step(to => { to.dist = near(to.dist / 0.75); }); } });
+  zoomIn.addEventListener("click", () => zoomStep(ZOOM));
+  zoomOut.addEventListener("click", () => zoomStep(1 / ZOOM));
   // 처음 보기 버튼과 0 키는 지도를 처음 자리로 부드럽게 되돌린다. 건물 안내가 열려 있으면 닫는다(닫으면 처음 보기로 돌아간다).
   // 되돌린 지도는 처음 보기에 서 있으므로, 창 크기가 바뀌면 그 크기의 처음 보기로 다시 맞춘다(resize).
   function backHome() {
