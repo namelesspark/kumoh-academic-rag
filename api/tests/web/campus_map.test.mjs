@@ -1086,6 +1086,55 @@ test("처음 보기로 돌아가는 길에 누른 확대·축소 단추는 버�
   }
 });
 
+test("처음 보기로 돌아가는 길에 단추를 누르고 곧바로 또 누르거나 방향키·휠을 써도 지도가 휙 돌지 않는다", async () => {
+  // 전에는 두 번째로 누른 것이 남은 길을 한 걸음의 시간(0.35초)에 몰아서, 건물이 한 장에 100px 넘게 뛰었다(2027-01-01 검토에서 찾음).
+  const size = [1034, 480];
+  const ride = async (...presses) => {
+    const app = await mapPage({ routes: liveLike(), size });
+    rest(app); for (let turn = 0; turn < 25; turn++) app.node("canvas").fire("keydown", { key: "ArrowLeft" });
+    rest(app); app.node("reset").click();
+    let most = 0, last = null, frames = 0;
+    const points = () => new Map(app.bubbles().filter(button => !button.classes.has("off")).map(button => [button, pointOf(button)]));
+    do {
+      if (frames === 6) presses[0]?.(app);
+      if (frames === 15) presses[1]?.(app);
+      const now = points();
+      if (last) for (const [button, at] of now) if (last.has(button)) most = Math.max(most, apart(at, last.get(button)));
+      last = now;
+    } while (app.frame(1 / 60) && ++frames < 600);
+    rest(app);
+    return { app, most };
+  };
+  const closer = app => app.node("zoom-in").click(), calm = await ride();
+  for (const [what, second] of Object.entries({
+    "한 번만": undefined, "단추를 한 번 더": closer, "방향키": app => app.node("canvas").fire("keydown", { key: "ArrowLeft" }),
+    "휠": app => app.node("stage").fire("wheel", { deltaY: -120, ctrlKey: true }),
+  })) {
+    const { app, most } = await ride(closer, second);
+    assert.ok(most < calm.most * 1.8, `${what}: 한 장에 ${most.toFixed(1)}px (누르지 않으면 ${calm.most.toFixed(1)}px)`);
+    // 닿는 곳은 처음 보기에서 누른 만큼 확대한 곳이다. 방향키와 휠은 그 길을 끊지 못한다.
+    const plain = await mapPage({ routes: liveLike(), size });
+    rest(plain); closer(plain); if (second === closer) closer(plain); rest(plain);
+    for (const bubble of plain.bubbles().filter(each => !each.classes.has("off"))) {
+      const there = app.bubbles().find(each => each.getAttribute("aria-label") === bubble.getAttribute("aria-label"));
+      assert.ok(apart(pointOf(bubble), pointOf(there)) < 0.5, `${what}: ${bubble.getAttribute("aria-label")}`);
+    }
+  }
+});
+
+test("흐려진 축소 단추는 지도가 넓어진 뒤에 눌러도 지도를 거꾸로 키우지 않는다", async () => {
+  // 지도가 넓어지면 물러날 수 있는 끝이 가까워진다. 전에는 그때 축소 단추를 누르면 그 끝으로 당겨져 지도가 커졌다.
+  for (const [narrow, wide] of [[[336, 420], [700, 420]], [[360, 420], [1034, 480]]]) for (const reduced of [false, true]) {
+    const app = await mapPage({ routes: liveLike(), size: narrow, reduced });
+    rest(app); app.node("zoom-out").click(); app.node("zoom-out").click(); rest(app);
+    app.state.size = wide; for (const watcher of app.watchers.resize) watcher.callback([]); rest(app);
+    assert.equal(app.node("zoom-out").getAttribute("aria-disabled"), "true");
+    const before = app.bubbles().map(pointOf);
+    app.node("zoom-out").click(); rest(app);
+    assert.ok(app.bubbles().every((button, index) => apart(pointOf(button), before[index]) < 0.01), `${narrow.join("×")} → ${wide.join("×")}`);
+  }
+});
+
 test("확대·축소 단추는 끝에 닿으면 흐려지고, 처음 보기에서 축소는 두 걸음이다", async () => {
   const app = await mapPage({ routes: liveLike(), reduced: true }), ends = () => ["zoom-in", "zoom-out"].map(id => app.node(id).getAttribute("aria-disabled"));
   const gap = () => { const shown = ["본관", "도서관"].map(name => pointOf(app.bubble(name))); return apart(...shown); };
@@ -1125,7 +1174,8 @@ test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크�
   const big = [1034, 480], small = [336, 340];
   const large = seating(await mapPage({ routes: liveLike(), size: big, reduced: true })), want = seating(await mapPage({ routes: liveLike(), size: small, reduced: true }));
   const key = (app, name) => app.node("canvas").fire("keydown", { key: name });
-  const far = app => { for (let turn = 0; turn < 30; turn++) key(app, "ArrowLeft"); key(app, "+"); rest(app); };
+  // 반 바퀴 넘게 돌린다. 쉬지 않고 서른 번 누르면 지도가 가까운 쪽으로 돌아 반 바퀴를 넘지 않으므로, 반쯤에서 한 번 멈춘다.
+  const far = app => { for (let turn = 0; turn < 30; turn++) { key(app, "ArrowLeft"); if (turn === 14) rest(app); } key(app, "+"); rest(app); };
   const homeward = app => { far(app); app.node("reset").click(); app.frame(1 / 60); app.frame(1 / 60); key(app, "ArrowRight"); };
   const paths = {
     "지도를 톡 누르기만 한 뒤": app => { for (const type of ["pointerdown", "pointerup"]) app.node("canvas").fire(type, { pointerId: 1, pointerType: "mouse", clientX: 5, clientY: 5 }); },
@@ -1134,7 +1184,9 @@ test("지도 크기가 바뀌면 처음 보기에 서 있던 지도는 그 크�
     "반 바퀴 넘게 돌렸다가 돌아오는 길에 방향키를 누른 뒤": homeward,
     "돌아오는 길에 방향키를 누르고 동작 줄이기를 켠 뒤": app => { homeward(app); app.state.reduced = true; for (const listener of app.media.get("(prefers-reduced-motion: reduce)").listeners) listener({ matches: true }); },
     "건물 안내를 닫고 돌아오는 길에 방향키를 누른 뒤": app => { app.bubbles().find(button => !button.classes.has("off")).click(); rest(app); app.root.fire("keydown", { key: "Escape" }); app.frame(1 / 60); key(app, "ArrowRight"); },
-    // 돌아오는 길에는 휠도 카메라를 붙잡지 못한다. 확대·축소 단추는 받는다(바로 위 검사).
+    // 확대·축소 단추는 받는다. 확대했다가 축소하면 처음 보기다(방향 값이 한 바퀴만큼 어긋나 있어도 그렇다).
+    "반 바퀴 넘게 돌렸다가 처음 보기로 가는 길에 단추로 확대하고, 닿은 뒤 축소한 뒤": app => { far(app); app.node("reset").click(); app.frame(1 / 60); app.frame(1 / 60); app.node("zoom-in").click(); rest(app); app.node("zoom-out").click(); },
+    // 돌아오는 길에는 휠도 카메라를 붙잡지 못한다.
     "반 바퀴 넘게 돌렸다가 돌아오는 길에 휠을 굴린 뒤": app => { far(app); app.node("reset").click(); app.frame(1 / 60); app.frame(1 / 60); app.node("stage").fire("wheel", { deltaY: -120, ctrlKey: true }); },
     // 방향키로 돌렸다가 같은 만큼 되돌린 지도도 처음 보기에 선 지도다(더했다가 뺀 값도 계산 끝자리가 어긋날 수 있다).
     "방향키로 열 번 돌렸다가 열 번 되돌린 뒤": app => { for (const name of [...Array(10).fill("ArrowLeft"), ...Array(10).fill("ArrowRight"), "ArrowUp", "ArrowDown"]) key(app, name); },
@@ -2651,6 +2703,8 @@ test("화면 언어를 바꾸면 공지 지도의 문구와 게시판·부서·�
   const card = part.all("campus-map-office")[0], link = card.all("campus-map-post-link")[0], meta = card.all("campus-map-post-meta")[0];
   assert.deepEqual([card.children[0].textContent, card.children[0].getAttribute("lang")], ["Fictional counseling center", null]);
   assert.deepEqual([link.textContent, link.getAttribute("lang")], ["가상 상담 특강 안내 (School notice, opens in a new tab)", "ko"]);
+  // 덧붙인 말은 화면의 언어라서, 한국어라고 적힌 링크 안에서 따로 적는다.
+  assert.equal(link.children.at(-1).getAttribute("lang"), "en");
   assert.equal(meta.textContent, "Kept at topFictional academic board · 가상 분류 · 가상 글쓴이 · January 1 2099");
   assert.deepEqual(meta.children.map(child => child.getAttribute("lang")), [null, null, null, "ko", null, "ko", null, null]);
   assert.equal(card.all("campus-map-place-field")[0].textContent, "Office location · Student Union, Room 202");

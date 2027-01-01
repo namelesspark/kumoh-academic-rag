@@ -203,6 +203,34 @@ test("한 번 연 공지는 보라색 표시가 붙고, 같은 공지를 적은 
   assert.deepEqual(JSON.parse(kept.get("kumoh-notice-seen:v1")).sort(), [1, 2, 3, 4].map(number => notice(number).url).sort());
 });
 
+test("탭을 둘 열어 두면 다른 탭에서 연 공지도 바로 보라색이 되고, 300개가 차 있어도 방금 연 것은 지워지지 않는다", () => {
+  const SEEN = "kumoh-notice-seen:v1";
+  for (const filled of [0, 298, 299, 300]) {
+    const kept = new Map([[SEEN, JSON.stringify(Array.from({ length: filled }, (_, index) => notice(1000 + index).url))]]);
+    const localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+    const tab = () => { const heard = []; return { heard, ...load(undefined, { localStorage, addEventListener: (type, run) => { if (type === "storage") heard.push(run); } }) }; };
+    const mine = tab(), other = tab(), purple = link => link.classList.contains("notice-seen");
+    const link = (where, number) => where.notices.block([notice(number)], doc).all("a")[0];
+    const shown = link(mine, 2);
+    link(other, 2).fire("click");
+    for (const run of mine.heard) { run({ key: "kumoh-theme" }); assert.equal(purple(shown), false); run({ key: SEEN }); }
+    assert.equal(purple(shown), true, `${filled}개: 벌써 그려 둔 줄`);
+    assert.equal(purple(link(mine, 2)), true, `${filled}개: 새로 그린 줄`);
+    // 알림을 받지 못한 탭이 다른 공지를 열어도, 방금 다른 탭에서 연 것은 남는다.
+    link(other, 4).fire("click"); link(mine, 3).fire("click");
+    const saved = JSON.parse(kept.get(SEEN));
+    assert.deepEqual([2, 3, 4].map(number => saved.includes(notice(number).url)), [true, true, true], `${filled}개`);
+    assert.equal(saved.length, Math.min(300, filled + 3));
+  }
+});
+
+test("덧붙인 「열어 본 공지」에는 화면의 언어를 적는다. 한국어 제목의 링크 안에서도 그 언어로 읽힌다", () => {
+  const { notices } = load(), link = new El("a"), page = { ...doc, documentElement: { getAttribute: name => name === "lang" ? "hi" : null } };
+  link.ownerDocument = page; link.setAttribute("lang", "ko");
+  notices.track(link, notice(1).url, () => "देखा हुआ नोटिस"); link.fire("click");
+  assert.deepEqual([link.children.at(-1).textContent, link.children.at(-1).attributes.lang, link.attributes.lang], [" देखा हुआ नोटिस", "hi", "ko"]);
+});
+
 test("열어 본 공지는 300개까지만 적고, 적힌 것이 망가졌거나 적을 수 없어도 멈추지 않는다", () => {
   const kept = new Map(), localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
   const { notices } = load(undefined, { localStorage });

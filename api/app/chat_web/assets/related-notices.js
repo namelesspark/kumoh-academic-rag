@@ -77,11 +77,12 @@
   const SEEN_KEY = "kumoh-notice-seen:v1", SEEN_LIMIT = 300;
   let seen = null, tracked = [];
   // again이면 저장된 목록을 다시 읽어 합친다. 탭을 둘 열어 두고 번갈아 써도 다른 탭에서 연 것이 지워지지 않는다.
+  // 저장된 목록이 앞이다. 다른 탭에서 방금 연 것이 그 맨 앞에 있어서, 뒤에 두면 300개가 찼을 때 그것부터 잘린다.
   function seenList(again = false) {
     if (seen && !again) return seen;
     try {
       const saved = JSON.parse(root.localStorage.getItem(SEEN_KEY) || "[]");
-      seen = [...new Set([...(seen ?? []), ...(Array.isArray(saved) ? saved : []).filter(schoolUrl)])].slice(0, SEEN_LIMIT);
+      seen = [...new Set([...(Array.isArray(saved) ? saved : []).filter(schoolUrl), ...(seen ?? [])])].slice(0, SEEN_LIMIT);
     } catch { seen ??= []; }
     return seen;
   }
@@ -91,6 +92,9 @@
     const note = link.ownerDocument.createElement("span");
     note.className = "sr-only";
     note.textContent = ` ${say("열어 본 공지")}`;
+    // 지도의 링크는 한국어 제목이면 통째로 한국어라고 적혀 있다. 이 말은 화면의 언어라서 따로 적는다.
+    const screen = link.ownerDocument.documentElement?.getAttribute?.("lang");
+    if (screen) note.setAttribute("lang", screen);
     link.append(note);
   }
   // 지도는 채팅 화면에서 문서 밖에 나가 있다가 돌아온다. 그동안에도 표시가 바뀌도록, 화면에 붙어 있는지와 상관없이 만든 링크를 모두 기억한다.
@@ -111,6 +115,13 @@
     for (const type of ["click", "auxclick"]) link.addEventListener(type, open);
     return link;
   }
+  // 다른 탭에서 연 공지도 이 탭에서 바로 보라색이 된다(storage는 다른 탭이 적었을 때만 온다).
+  root.addEventListener?.("storage", event => {
+    if (event.key !== SEEN_KEY) return;
+    seenList(true);
+    tracked = tracked.filter(each => each.held.deref());
+    for (const each of tracked) mark(each.held.deref(), each.url, each.say);
+  });
 
   function block(notices, doc, { say = source => source, lang = "ko", title = "관련 공지", most = MAX_NOTICES, marks = null } = {}) {
     const make = (tag, className, content) => {
