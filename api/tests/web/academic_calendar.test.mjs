@@ -353,7 +353,8 @@ test("힌디어 화면에서도 서버가 옮긴 대상 글로 한국어와 같�
     await setImmediate();
     return byClass(page.root, "acal-bar")[0].dataset.kind;
   };
-  for (const [korean, kind] of [["수강신청 (전체 학년, 타학부·타학년 과목)", "enroll"], ["공휴일", "holiday"], ["대체공휴일", "holiday"], ["임시공휴일", "holiday"]]) {
+  for (const [korean, kind] of [["전체 학년 수강신청 (타학부·타학년 과목)", "enroll"], ["1·4학년 수강신청", "enroll"], ["수강신청 지도", "enroll"], ["수강신청 확인·변경", "enroll"],
+    ["공휴일", "holiday"], ["대체공휴일", "holiday"], ["임시공휴일", "holiday"]]) {
     assert.equal(await kindOf(korean), kind, korean);
     assert.equal(await kindOf(written(korean)), kind, written(korean));
   }

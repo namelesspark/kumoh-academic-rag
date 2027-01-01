@@ -1,8 +1,9 @@
-"""명세 문서와 출처 문서에 적은 2027학년도 1학기 수강신청 일정이 합의한 표와 같은지 확인한다.
+"""명세 문서와 출처 문서에 적은 2027학년도 1학기 학사일정 예시가 학교 목록에서 옮긴 값과 같은지 확인한다.
 
-조회 주소를 만드는 쪽과 문서를 쓰는 쪽은 같은 표(이슈 #49)를 보고 따로 일한다. 문서의
+조회 주소를 만드는 쪽과 문서를 쓰는 쪽은 같은 표를 보고 따로 일한다. 문서의
 날짜가 한 글자라도 어긋나면 화면을 만드는 사람이 틀린 날짜를 믿게 된다. 이 테스트는
-합의한 표를 아래 `EXPECTED_EVENTS`에 옮겨 두고, 문서에서 읽은 값과 글자 그대로 견준다.
+명세가 예로 드는 세 건을 아래 `EXPECTED_EVENTS`에 옮겨 두고, 문서에서 읽은 값과 글자 그대로 견준다.
+처음(이슈 #49)에는 수강신청 네 건만 있었고, 2027-01-02에 학교 목록의 49건으로 늘렸다.
 
 앱 코드를 불러오지 않고 문서 두 개만 읽는다. 표준 라이브러리만 쓰므로 조회 주소가 아직
 없는 브랜치에서도 돈다. 링크는 열지 않고 글자의 모양만 본다.
@@ -24,23 +25,25 @@ SOURCES_DOC = DOCS / "OFFICIAL_SOURCES.md"
 SECTION_HEADING = "## GET /academic-calendar/{year}/{term}"
 SOURCE_TITLE = "학사일정"
 SOURCE_URL = "https://www.kumoh.ac.kr/ko/schedule_reg.do"
-CHECKED_ON = "2026-11-13"
+CHECKED_ON = "2027-01-02"
+# 한 학기에 담는 범위: 앞 학기 방학이 시작한 날부터 이 학기 방학이 시작하는 날까지.
+TERM_WINDOW = ("2026-12-22", "2027-06-21")
 
-# 이슈 #49의 공식 일정 표. (대상, 시작일, 종료일) 순서다.
+# 명세가 예로 드는 세 건. (이름, 갈래, 시작일, 종료일) 순서다. 학교 목록에서 옮긴 값이다.
 AGREED_TABLE = (
-    ("1·4학년", "2027-02-11", "2027-02-12"),
-    ("2·3학년", "2027-02-15", "2027-02-16"),
-    ("신입생·편입생", "2027-02-17", "2027-02-17"),
-    ("전체 학년 (타학부·타학년 수강신청)", "2027-02-18", "2027-02-18"),
+    ("겨울 계절수업", "neutral", "2026-12-23", "2027-01-14"),
+    ("1·4학년 수강신청", "enroll", "2027-02-11", "2027-02-12"),
+    ("기말시험", "exam", "2027-06-14", "2027-06-18"),
 )
 EXPECTED_EVENTS = [
     {
         "audience": audience,
+        "kind": kind,
         "starts_on": starts_on,
         "ends_on": ends_on,
         "sources": [{"title": SOURCE_TITLE, "url": SOURCE_URL, "checked_on": CHECKED_ON}],
     }
-    for audience, starts_on, ends_on in AGREED_TABLE
+    for audience, kind, starts_on, ends_on in AGREED_TABLE
 ]
 
 # 일정이 없어 빈 목록을 돌려주는 학기와, 400을 돌려주는 잘못된 주소의 예.
@@ -87,7 +90,7 @@ def source_rows(text: str) -> list[dict[str, str]]:
 
 
 class SpecExampleTests(unittest.TestCase):
-    """명세의 응답 예시가 합의한 네 건과 글자 그대로 같다."""
+    """명세의 응답 예시가 학교 목록에서 옮긴 세 건과 글자 그대로 같다."""
 
     @classmethod
     def setUpClass(cls):
@@ -95,16 +98,16 @@ class SpecExampleTests(unittest.TestCase):
         cls.examples = [json.loads(block) for block in _JSON_BLOCK.findall(cls.section)]
 
     def test_section_has_the_full_example_and_the_empty_example(self):
-        self.assertEqual(len(self.examples), 2, "응답 예시는 네 건짜리와 빈 목록 두 개입니다.")
+        self.assertEqual(len(self.examples), 2, "응답 예시는 세 건짜리와 빈 목록 두 개입니다.")
         for example in self.examples:
             self.assertEqual(list(example), ["events"])
 
     def test_full_example_matches_the_agreed_table(self):
-        # 대상·날짜·출처·확인일과 순서, 필드 이름까지 한 번에 견준다.
+        # 이름·갈래·날짜·출처·확인일과 순서, 필드 이름까지 한 번에 견준다.
         self.assertEqual(self.examples[0]["events"], EXPECTED_EVENTS)
 
-    def test_full_example_dates_are_ordered_weekdays_in_february_2027(self):
-        # 연도나 달을 잘못 옮기면 요일이 어긋나 여기서 걸린다.
+    def test_full_example_dates_are_ordered_and_inside_the_term_window(self):
+        # 연도나 달을 잘못 옮기면 학기 범위를 벗어나거나 요일이 어긋나 여기서 걸린다. 수강신청과 시험은 평일에만 있다.
         events = self.examples[0]["events"]
         starts = [date.fromisoformat(event["starts_on"]) for event in events]
         self.assertEqual(starts, sorted(starts))
@@ -112,9 +115,10 @@ class SpecExampleTests(unittest.TestCase):
             end = date.fromisoformat(event["ends_on"])
             with self.subTest(audience=event["audience"]):
                 self.assertLessEqual(start, end)
-                for day in (start, end):
-                    self.assertEqual((day.year, day.month), (2027, 2))
-                    self.assertLess(day.weekday(), 5, f"{day}는 주말입니다.")
+                self.assertTrue(TERM_WINDOW[0] <= event["starts_on"] <= TERM_WINDOW[1], event["starts_on"])
+                if event["kind"] in ("enroll", "exam"):
+                    for day in (start, end):
+                        self.assertLess(day.weekday(), 5, f"{day}는 주말입니다.")
 
     def test_example_sources_are_https_with_a_real_checked_date(self):
         for event in self.examples[0]["events"]:

@@ -37,10 +37,10 @@ REGISTRATION_EVENTS = [
         "sources": [OFFICIAL_SOURCE],
     }
     for audience, starts_on, ends_on in (
-        ("수강신청 (1·4학년)", "2027-02-11", "2027-02-12"),
-        ("수강신청 (2·3학년)", "2027-02-15", "2027-02-16"),
-        ("수강신청 (신입생·편입생)", "2027-02-17", "2027-02-17"),
-        ("수강신청 (전체 학년, 타학부·타학년 과목)", "2027-02-18", "2027-02-18"),
+        ("1·4학년 수강신청", "2027-02-11", "2027-02-12"),
+        ("2·3학년 수강신청", "2027-02-15", "2027-02-16"),
+        ("신입생·편입생 수강신청", "2027-02-17", "2027-02-17"),
+        ("전체 학년 수강신청 (타학부·타학년 과목)", "2027-02-18", "2027-02-18"),
     )
 ]
 # 학생이 자주 찾는 일정. (이름, 시작, 끝, 갈래)
@@ -79,7 +79,10 @@ class AcademicCalendarEndpointTest(unittest.TestCase):
     def test_registration_days_are_weekdays_and_keep_their_grades(self):
         events = call_app(app, "GET", f"{CALENDAR}/2027/1").json()["events"]
 
-        self.assertEqual([event for event in events if event["audience"].startswith("수강신청 (")], REGISTRATION_EVENTS)
+        names = [event["audience"] for event in REGISTRATION_EVENTS]
+        self.assertEqual([event for event in events if event["audience"] in names], REGISTRATION_EVENTS)
+        # 학년이나 대상을 정해 둔 수강신청은 이 네 건뿐이다. 이름이 「… 수강신청」으로 끝나거나 그 뒤에 괄호 설명만 붙는다.
+        self.assertEqual([event["audience"] for event in events if "학년 수강신청" in event["audience"] or "편입생 수강신청" in event["audience"]], names)
         for event in REGISTRATION_EVENTS:
             with self.subTest(audience=event["audience"]):
                 starts_on = date.fromisoformat(event["starts_on"])
@@ -87,7 +90,13 @@ class AcademicCalendarEndpointTest(unittest.TestCase):
                 for ordinal in range(starts_on.toordinal(), ends_on.toordinal() + 1):
                     self.assertLess(date.fromordinal(ordinal).weekday(), 5)
         grades = {event.audience: registration_grades(event) for event in ACADEMIC_CALENDAR[(2027, 1)] if registration_grades(event)}
-        self.assertEqual(grades, {"수강신청 (1·4학년)": ("1", "4"), "수강신청 (2·3학년)": ("2", "3")})
+        self.assertEqual(grades, {"1·4학년 수강신청": ("1", "4"), "2·3학년 수강신청": ("2", "3")})
+
+    def test_same_day_events_keep_the_written_order(self):
+        # 같은 날 시작하는 일정은 코드에 적은 순서로 온다. 달력이 이 순서대로 막대 줄을 주므로, 학생이 직접 하는 신청이 앞이다.
+        names = [event["audience"] for event in call_app(app, "GET", f"{CALENDAR}/2027/1").json()["events"] if event["starts_on"] == "2027-01-20"]
+
+        self.assertEqual(names, ["수강꾸러미 수강신청", "복수전공·부전공 이수자 확정", "전공배정·전과 확정"])
 
     def test_often_asked_events_are_there_with_their_kind(self):
         events = {event["audience"]: event for event in call_app(app, "GET", f"{CALENDAR}/2027/1").json()["events"]}

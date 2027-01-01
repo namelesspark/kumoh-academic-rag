@@ -5685,7 +5685,7 @@ const calendarMonthNames = "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 1
 const calendarOfficialSourceUrl = "https://www.kumoh.ac.kr/ko/schedule_reg.do";
 // 서버는 대상 글을 화면 언어로 준다(#116). 다른 언어의 대상 글에서도 같은 분류가 나오도록 그 말을 함께 찾는다.
 const calendarKinds = [
-  ["enroll", /수강\s*신청|course registration|选课|कोर्स\S* का पंजीकरण/i],
+  ["enroll", /수강\s*신청|course registration|选课|कोर्स\S*(?: का)? पंजीकरण/i],
   ["exam", /시험|exam|考试|परीक्षा/i],
   ["holiday", /휴일|holiday|假日|अवकाश|छुट्टी/i],
   ["register", /등록|registration|注册|पंजीकरण/i],
