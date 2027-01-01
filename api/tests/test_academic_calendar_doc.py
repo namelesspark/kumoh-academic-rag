@@ -3,10 +3,10 @@
 조회 주소를 만드는 쪽과 문서를 쓰는 쪽은 같은 표를 보고 따로 일한다. 문서의
 날짜가 한 글자라도 어긋나면 화면을 만드는 사람이 틀린 날짜를 믿게 된다. 이 테스트는
 명세가 예로 드는 세 건을 아래 `EXPECTED_EVENTS`에 옮겨 두고, 문서에서 읽은 값과 글자 그대로 견준다.
-처음(이슈 #49)에는 수강신청 네 건만 있었고, 2027-01-02에 학교 목록의 49건으로 늘렸다.
+처음(이슈 #49)에는 수강신청 네 건만 있었고, 2027-01-02에 학교 목록의 49줄을 45건으로 옮겼다.
 
-앱 코드를 불러오지 않고 문서 두 개만 읽는다. 표준 라이브러리만 쓰므로 조회 주소가 아직
-없는 브랜치에서도 돈다. 링크는 열지 않고 글자의 모양만 본다.
+문서 검사는 문서 두 개만 읽고 링크는 열지 않는다. 맨 아래 `DocsMatchTheServerTests`만 앱의 일정 목록을 불러와,
+문서에 적은 건수와 예시 세 건이 서버가 돌려주는 값과 같은지 본다.
 
 실행(저장소 루트):
     python -B -m unittest api.tests.test_academic_calendar_doc -v
@@ -187,6 +187,39 @@ class SourceTableTests(unittest.TestCase):
         example = json.loads(_JSON_BLOCK.findall(section)[0])
         titles = {source["title"] for event in example["events"] for source in event["sources"]}
         self.assertEqual(titles, {self.matches[0]["문서명"]})
+
+
+class DocsMatchTheServerTests(unittest.TestCase):
+    """문서에 적은 건수와 예시가 서버가 돌려주는 일정과 같다."""
+
+    @classmethod
+    def setUpClass(cls):
+        from app.services.academic_calendar import get_academic_calendar_events
+
+        cls.events = [event.model_dump(mode="json") for event in get_academic_calendar_events(2027, 1)]
+
+    def test_the_spec_example_is_part_of_the_server_answer_in_the_same_field_order(self):
+        section = calendar_section(read_text(SPEC_DOC))
+        example = json.loads(_JSON_BLOCK.findall(section)[0])["events"]
+        by_name = {event["audience"]: event for event in self.events}
+        for event in example:
+            with self.subTest(audience=event["audience"]):
+                # json.dumps는 필드 순서까지 글자로 남긴다.
+                self.assertEqual(json.dumps(event, ensure_ascii=False), json.dumps(by_name[event["audience"]], ensure_ascii=False))
+
+    def test_the_count_written_in_the_documents_is_the_server_count(self):
+        count = f"{len(self.events)}건"
+        readme = read_text(DOCS.parents[1] / "README.md")
+        for name, text, times in (
+            ("API_SPEC", calendar_section(read_text(SPEC_DOC)), 2),
+            ("OFFICIAL_SOURCES", read_text(SOURCES_DOC), 1),
+            ("README", readme, 1),
+        ):
+            with self.subTest(document=name):
+                self.assertEqual(text.count(count), times)
+                # 다른 건수(옛 49건 같은 것)가 학사일정 글에 남아 있지 않다.
+                lines = [line for line in text.splitlines() if "학사일정" in line or "학사 일정" in line]
+                self.assertEqual(sorted(set(re.findall(r"(?<![0-9])[0-9]+건", "\n".join(lines)))), sorted({count} | ({"100건"} if name == "OFFICIAL_SOURCES" else set())))
 
 
 if __name__ == "__main__":

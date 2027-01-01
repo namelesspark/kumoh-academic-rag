@@ -286,7 +286,7 @@ test("겹친 기간은 주마다 빈 줄을 채우고 날짜별로 넘친 일정
   assert.equal(all(page.list(), node => attr(node, "href") === "https://example.invalid/calendar").length, 1);
 });
 
-test("두 주를 넘는 긴 일정은 짧은 일정 뒤에 줄을 받는다", async () => {
+test("열흘을 넘는 긴 일정은 짧은 일정 뒤에 줄을 받고, 자리가 없으면 빈 날에만 나눠 그린다", async () => {
   // 2028년 3월 둘째 주(5일 일요일 ~ 11일 토요일). 긴 신청 기간이 먼저 시작했어도 하루·며칠짜리 일정이 막대로 보인다.
   const page = await openCalendar([
     event("가상 긴 신청 기간", "2028-02-10", "2028-03-24"),
@@ -295,22 +295,48 @@ test("두 주를 넘는 긴 일정은 짧은 일정 뒤에 줄을 받는다", as
     event("가상 개강", "2028-03-07"),
     event("가상 확인 기간", "2028-03-07", "2028-03-13"),
   ], "2028-03-05");
+  const drawn = week => byClass(week, "acal-bar").map(bar => [bar.textContent, bar.dataset.col, bar.dataset.span, bar.dataset.lane]);
   const week = byClass(page.root, "acal-week").find(row => byClass(row, "acal-bar").some(bar => bar.textContent === "가상 개강"));
-  const drawn = Object.fromEntries(byClass(week, "acal-bar").map(bar => [bar.textContent, { ...bar.dataset }]));
-  assert.deepEqual(Object.keys(drawn), ["가상 개시일", "가상 개강", "가상 확인 기간", "가상 긴 심사 기간"]);
-  assert.deepEqual(drawn["가상 개시일"], { col: "2", span: "1", lane: "0", kind: "neutral" });
-  assert.deepEqual(drawn["가상 개강"], { col: "3", span: "1", lane: "0", kind: "neutral" });
-  assert.deepEqual(drawn["가상 확인 기간"], { col: "3", span: "5", lane: "1", kind: "neutral" });
-  // 긴 심사 기간은 목요일부터 토요일까지 줄 0이 비어 막대가 된다. 한 주 내내 걸친 긴 신청 기간은 자리가 없어 날짜마다 「+1개」다.
-  assert.deepEqual(drawn["가상 긴 심사 기간"], { col: "5", span: "3", lane: "0", kind: "neutral" });
-  for (const day of [5, 6, 7, 8, 9, 10, 11]) assert.equal(page.day(day).dataset.more, "1", String(day));
+  // 긴 신청 기간은 한 주 내내 빈 줄이 없다. 일·월요일은 줄 1이, 수요일부터는 줄 0이 비어 두 토막으로 그린다.
+  // 화요일은 두 줄이 다 차 그날만 「+1개」다. 긴 심사 기간(목 ~ 토)은 두 줄이 다 차 사흘 모두 「+1개」다.
+  assert.deepEqual(drawn(week), [
+    ["가상 개시일", "2", "1", "0"],
+    ["가상 개강", "3", "1", "0"],
+    ["가상 확인 기간", "3", "5", "1"],
+    ["가상 긴 신청 기간", "1", "2", "1"],
+    ["가상 긴 신청 기간", "4", "4", "0"],
+  ]);
+  assert.deepEqual([5, 6, 7, 8, 9, 10, 11].map(day => page.day(day).dataset.more), [undefined, undefined, "1", undefined, "1", "1", "1"]);
   // 날짜 버튼의 이름은 숨은 것까지 그날 일정을 모두 센다.
   assert.match(attr(page.day(7), "aria-label"), /일정 3건/);
-  // 다음 주(12일 ~ 18일)는 확인 기간이 이틀만 남아 줄 1이 한 주 내내 빈다. 먼저 시작한 긴 신청 기간이 그 줄을 받는다.
+  // 다음 주(12일 ~ 18일)는 줄 1이 한 주 내내 비어 먼저 시작한 긴 신청 기간이 통째로 받는다.
+  // 긴 심사 기간은 확인 기간이 끝난 화요일부터 줄 0에 그리고, 일·월요일만 「+1개」다.
   const next = byClass(page.root, "acal-week").find(row => byClass(row, "acal-bar").some(bar => bar.textContent === "가상 확인 기간" && bar.dataset.col === "1"));
-  assert.deepEqual(byClass(next, "acal-bar").map(bar => [bar.textContent, bar.dataset.col, bar.dataset.span, bar.dataset.lane]),
-    [["가상 확인 기간", "1", "2", "0"], ["가상 긴 신청 기간", "1", "7", "1"]]);
-  assert.equal(page.day(15).dataset.more, "1");
+  assert.deepEqual(drawn(next), [
+    ["가상 확인 기간", "1", "2", "0"],
+    ["가상 긴 신청 기간", "1", "7", "1"],
+    ["가상 긴 심사 기간", "3", "5", "0"],
+  ]);
+  assert.deepEqual([12, 13, 14, 15].map(day => page.day(day).dataset.more), ["1", "1", undefined, undefined]);
+});
+
+test("시작과 끝이 열흘 떨어진 일정부터 긴 일정이고, 아흐레 떨어진 일정은 짧은 일정이다", async () => {
+  // 2028년 3월 둘째 주(5일 ~ 11일). 두 기간이 같은 날 시작한다. 먼저 적은 「열하루」는 1일 ~ 11일, 「열흘」은 1일 ~ 10일이다.
+  const page = await openCalendar([
+    event("가상 열하루 기간", "2028-03-01", "2028-03-11"),
+    event("가상 열흘 기간", "2028-03-01", "2028-03-10"),
+    event("가상 행사", "2028-03-07"),
+  ], "2028-03-05");
+  const week = byClass(page.root, "acal-week").find(row => byClass(row, "acal-bar").some(bar => bar.textContent === "가상 행사"));
+  // 짧은 「열흘」(일 ~ 금)과 하루짜리 행사가 먼저 줄을 받는다. 긴 「열하루」는 먼저 적혔어도 그 뒤라, 행사가 있는 화요일을 비우고 두 토막이 된다.
+  // 기준이 하루 어긋나 「열하루」도 짧은 일정이면 두 기간이 두 줄을 다 차지해 행사가 막대로 보이지 않는다.
+  assert.deepEqual(byClass(week, "acal-bar").map(bar => [bar.textContent, bar.dataset.col, bar.dataset.span, bar.dataset.lane]), [
+    ["가상 열흘 기간", "1", "6", "0"],
+    ["가상 행사", "3", "1", "1"],
+    ["가상 열하루 기간", "1", "2", "1"],
+    ["가상 열하루 기간", "4", "4", "1"],
+  ]);
+  assert.deepEqual([5, 6, 7, 8, 9, 10, 11].map(day => page.day(day).dataset.more), [undefined, undefined, "1", undefined, undefined, undefined, undefined]);
 });
 
 test("긴 일정만 있는 주에는 긴 일정이 시작한 순서대로 줄을 받는다", async () => {
@@ -336,11 +362,59 @@ test("서버가 알려 준 갈래가 있으면 글의 낱말보다 먼저 그 �
   assert.equal(await kindOf("가상 시험 성적 확정", "neutral"), "neutral");
   assert.equal(await kindOf("가상 수강신청 지도", "holiday"), "holiday");
   assert.equal(await kindOf("가상 개강", "enroll"), "enroll");
-  assert.equal(await kindOf("가상 등록금 납부", "register"), "register");
+  assert.equal(await kindOf("가상 시험 접수", "register"), "register");
   // 모르는 갈래나 갈래가 없는 응답(옛 서버)은 전처럼 글의 낱말로 고른다.
   assert.equal(await kindOf("가상 시험", "festival"), "exam");
   assert.equal(await kindOf("가상 시험", undefined), "exam");
   assert.equal(await kindOf("가상 시험", 3), "exam");
+});
+
+test("실제 2027학년도 1학기 일정으로 그려도 색이 있는 일정은 날마다 막대로 보이고, 「+N개」 칸에는 막대가 두 개 있다", async () => {
+  // 서버 코드에 적힌 일정 줄을 그대로 읽는다(이름, 시작일, 끝나는 날, 갈래). 사본을 따로 두지 않아 일정을 고치면 이 검사도 새 일정으로 돈다.
+  const source = readFileSync(new URL("../../app/services/academic_calendar.py", import.meta.url), "utf8");
+  const rows = [...source.matchAll(/^ {8}_event\("([^"]+)", "(\d{4}-\d{2}-\d{2})"(?:, "(\d{4}-\d{2}-\d{2})")?(?:, (?:kind=)?"([a-z]+)")?\),$/gm)];
+  assert.equal(rows.length, source.split("\n").filter(line => line.startsWith("        _event(")).length);
+  assert.ok(rows.length > 40);
+  const real = rows.map(([, audience, starts_on, ends_on = starts_on, kind = "neutral"]) => ({ audience, starts_on, ends_on, kind, sources: [] }));
+  const page = await openCalendar(real, "2026-12-22");
+  const shown = new Map(real.map(item => [item.audience, new Set()]));
+  const badges = [];
+  for (const month of ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"]) {
+    for (const week of byClass(page.root, "acal-week")) {
+      const cells = byClass(week, "acal-cell");
+      const bars = byClass(week, "acal-bar");
+      cells.forEach((cell, index) => {
+        const button = byClass(cell, "acal-day")[0];
+        if (!button) return;
+        const date = `${month}-${byClass(button, "acal-day-number")[0].textContent.padStart(2, "0")}`;
+        const here = bars.filter(bar => +bar.dataset.col <= index + 1 && index + 1 < +bar.dataset.col + +bar.dataset.span);
+        // 한 칸의 한 줄에는 막대가 하나뿐이다.
+        assert.equal(new Set(here.map(bar => bar.dataset.lane)).size, here.length, date);
+        for (const bar of here) shown.get(bar.textContent).add(date);
+        const onDay = real.filter(item => item.starts_on <= date && date <= item.ends_on).length;
+        // 막대와 「+N개」를 더하면 그날 일정 수다. 「+N개」가 있으면 두 줄이 다 찼다.
+        assert.equal(here.length + Number(button.dataset.more ?? 0), onDay, date);
+        if (button.dataset.more) {
+          assert.equal(here.length, 2, date);
+          badges.push(date);
+        }
+      });
+    }
+    page.nav("next").click();
+  }
+  const days = item => {
+    const list = [];
+    for (let day = Date.parse(item.starts_on); day <= Date.parse(item.ends_on); day += 86400000) list.push(new Date(day).toISOString().slice(0, 10));
+    return list;
+  };
+  // 수강신청·시험·등록금·방학처럼 색이 있는 일정과 개강은 기간 내내 막대로 보인다.
+  for (const item of real.filter(item => item.kind !== "neutral" || item.audience === "개강")) {
+    assert.deepEqual([...shown.get(item.audience)].sort(), days(item), item.audience);
+  }
+  // 막대로 한 번도 보이지 않는 일정은 없거나 하나다(같은 날 세 건이 겹치는 곳).
+  assert.ok(real.filter(item => !shown.get(item.audience).size).length <= 1);
+  // 「+N개」가 붙는 날은 한 학기에 서른 날을 넘지 않는다.
+  assert.ok(badges.length <= 30, String(badges.length));
 });
 
 test("힌디어 화면에서도 서버가 옮긴 대상 글로 한국어와 같은 색을 고른다", async () => {

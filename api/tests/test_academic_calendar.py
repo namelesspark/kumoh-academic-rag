@@ -46,8 +46,8 @@ REGISTRATION_EVENTS = [
 # 학생이 자주 찾는 일정. (이름, 시작, 끝, 갈래)
 OFTEN_ASKED = (
     ("겨울 계절수업", "2026-12-23", "2027-01-14", "neutral"),
-    ("졸업유예 신청 (학사학위취득유예)", "2027-01-11", "2027-01-15", "neutral"),
-    ("휴학 신청 (1차)", "2027-01-11", "2027-01-19", "neutral"),
+    ("조기졸업·졸업유예 신청", "2027-01-11", "2027-01-15", "neutral"),
+    ("휴학·복학 신청 (1차)", "2027-01-11", "2027-01-19", "neutral"),
     ("복학 신청 마감", "2027-02-10", "2027-02-10", "neutral"),
     ("등록금 납부", "2027-02-22", "2027-02-25", "register"),
     ("개강", "2027-03-02", "2027-03-02", "neutral"),
@@ -64,7 +64,8 @@ class AcademicCalendarEndpointTest(unittest.TestCase):
 
         self.assertEqual(response.status, 200)
         events = response.json()["events"]
-        self.assertEqual(len(events), 49)
+        # 학교 목록 49줄 가운데 날짜가 같은 신청 네 쌍을 한 건씩으로 묶어 45건이다.
+        self.assertEqual(len(events), 45)
         self.assertEqual([event["starts_on"] for event in events], sorted(event["starts_on"] for event in events))
         self.assertEqual(len({(event["audience"], event["starts_on"]) for event in events}), len(events))
         for event in events:
@@ -96,7 +97,16 @@ class AcademicCalendarEndpointTest(unittest.TestCase):
         # 같은 날 시작하는 일정은 코드에 적은 순서로 온다. 달력이 이 순서대로 막대 줄을 주므로, 학생이 직접 하는 신청이 앞이다.
         names = [event["audience"] for event in call_app(app, "GET", f"{CALENDAR}/2027/1").json()["events"] if event["starts_on"] == "2027-01-20"]
 
-        self.assertEqual(names, ["수강꾸러미 수강신청", "복수전공·부전공 이수자 확정", "전공배정·전과 확정"])
+        self.assertEqual(names, ["수강꾸러미 수강신청", "전공배정·전과·복수전공·부전공 확정"])
+
+    def test_the_kind_follows_the_words_in_the_name(self):
+        # 갈래를 적지 않은 일정은 회색(neutral)으로 그려진다. 새 줄을 더할 때 갈래를 빠뜨리면 여기서 걸린다.
+        # 「공휴일 지정 보강 기간」은 쉬는 날이 아니라 수업을 채우는 날이라 neutral이 맞다(「방학」「기념일」이 없다).
+        words = (("수강신청", "enroll"), ("시험", "exam"), ("등록금", "register"), ("방학", "holiday"), ("기념일", "holiday"))
+        for event in ACADEMIC_CALENDAR[(2027, 1)]:
+            with self.subTest(audience=event.audience):
+                expected = next((kind for word, kind in words if word in event.audience), "neutral")
+                self.assertEqual(event.kind, expected)
 
     def test_often_asked_events_are_there_with_their_kind(self):
         events = {event["audience"]: event for event in call_app(app, "GET", f"{CALENDAR}/2027/1").json()["events"]}
