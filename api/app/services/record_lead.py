@@ -844,6 +844,8 @@ _AGAIN = re.compile(r"재수강|다시|재이수|\bre-?tak|\bagain\b|重修|再�
 
 def turn(question: RecordQuestion, message: str) -> RecordQuestion:
     """콕 집어 물은 것이 다른 주제의 일이면 주제를 바꾼다. 「평균 깎아먹은 과목이 뭐야?」는 들을 과목이 아니라 성적 이야기다."""
+    if question.focus == "advice":
+        return question
     found, topic, codes = asks(message), question.topic, find_courses(message)[0]
     named = bool(codes)
     if topic == "required_courses" and question.focus is None and len(codes) > 1 and "compare" in found:

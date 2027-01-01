@@ -17,7 +17,9 @@ from typing import Literal
 from app.schemas.question_picks import QuestionPick
 from app.services.academic_calendar import ACADEMIC_CALENDAR
 from app.services.course_diagnosis import position_after
+from app.services.course_fields import FIELDS, field_grades
 from app.services.localize import Lang, Phrasebook, amount, pick
+from app.services.record_phrases import LABELS
 from app.services.student_record import Progress, build_student_record, read_progress
 
 
@@ -41,6 +43,7 @@ QUESTIONS = {
     "required": Question("record", "나 전공필수 뭐 남았어?"),
     "credits": Question("record", "나 졸업학점 얼마나 남았어?"),
     "next_term": Question("record", "나 다음 학기에 뭐 들어야 해?"),
+    "strength": Question("record", "내가 잘하는 분야가 뭐야?"),
     "mileage": Question("record", "나 비교과 마일리지 얼마나 부족해?"),
     "graduation": Question("record", "나 졸업까지 뭐가 부족해?"),
     "grades": Question("record", "내 지난 학기 성적 알려줘"),
@@ -61,6 +64,7 @@ PICK_WORDS = Phrasebook({
     QUESTIONS["required"].text: ("Which required courses do I still need to take?", "我还有哪些必修课没修？"),
     QUESTIONS["credits"].text: ("How many credits do I have left?", "我还差多少学分？"),
     QUESTIONS["next_term"].text: ("What should I take next semester?", "下学期我该选什么课？"),
+    QUESTIONS["strength"].text: ("Which area am I best at?", "我最擅长哪方面的课？"),
     QUESTIONS["mileage"].text: ("How many extracurricular points am I missing?", "我的非学科里程还差多少？"),
     QUESTIONS["graduation"].text: ("What am I missing for graduation?", "我离毕业还差什么？"),
     QUESTIONS["grades"].text: ("Show my grades for last semester", "我上学期的成绩怎么样？"),
@@ -79,6 +83,7 @@ PICK_WORDS = Phrasebook({
     "{day} 수강신청 시작": ("Course registration starts {day}", "{day}开始选课"),
     "{day}까지 수강신청": ("Course registration ends {day}", "选课截至{day}"),
     "졸업까지 {left}": ("{left} until graduation", "距离毕业还有{left}"),
+    "{field} 평점평균 {gpa}": ("GPA in {field}: {gpa}", "{field}平均绩点{gpa}"),
     "비교과 마일리지 {missing} 부족": ("{missing} of extracurricular mileage short", "非学科里程还差{missing}"),
     "졸업까지 {count}가지 남음": ("Requirements left for graduation: {count}", "毕业要求还差{count}项"),
     "지난 학기 평점평균 {gpa}": ("Last semester's GPA: {gpa}", "上学期平均绩点{gpa}"),
@@ -136,6 +141,9 @@ def _for_student(student_id: str, today: date, lang: Lang) -> list[tuple[str, st
         found.append(("thesis", _reason("졸업논문 남음", lang)))
     if left > 0:
         found.append(("next_term", _registration(progress, today, lang) or _reason("졸업까지 {left}", lang, left=amount(left, "학기", lang))))
+        if fields := field_grades(progress):
+            best = fields[0]
+            found.append(("strength", _reason("{field} 평점평균 {gpa}", lang, field=LABELS(FIELDS[best.field].name, lang), gpa=best.average)))
     if "extracurricular" in short:
         found.append(("mileage", _reason("비교과 마일리지 {missing} 부족", lang, missing=short["extracurricular"].missing_text)))
     if left >= 3 and record.warning.status == "none" and not failed and not behind:

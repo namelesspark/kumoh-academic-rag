@@ -36,17 +36,17 @@ TODAY = date(2026, 12, 28)
 # 기록 질문이 돌려줘야 할 답의 주제.
 TOPICS = {
     "warning": "warning", "retake": "required_courses", "gpa": "grades", "required": "required_courses", "credits": "credits",
-    "next_term": "required_courses", "mileage": "extracurricular", "graduation": "graduation", "grades": "grades",
+    "next_term": "required_courses", "strength": "required_courses", "mileage": "extracurricular", "graduation": "graduation", "grades": "grades",
 }
 # 학생마다 권할 질문과 까닭. 성적표와 졸업 요건 진단을 보고 손으로 적었다.
 EXPECTED = {
     "demo-d02": [("mileage", "비교과 마일리지 20점 부족"), ("graduation", "졸업까지 2가지 남음"), ("grades", "지난 학기 평점평균 2.97")],
     "demo-d03": [("credits", "졸업까지 46학점"), ("tuition", "다음이 9학기째"), ("thesis", "졸업논문 남음"), ("graduation", "졸업까지 3가지 남음"), ("grades", "지난 학기 평점평균 2.75")],
     "demo-d04": [("mileage", "비교과 마일리지 120점 부족"), ("graduation", "졸업까지 1가지 남음"), ("grades", "지난 학기 평점평균 3.29")],
-    "demo-d05": [("next_term", "2월 15일 수강신청 시작"), ("mileage", "비교과 마일리지 480점 부족"), ("double_major", "밀린 과목 없음"), ("graduation", "졸업까지 5가지 남음"), ("grades", "지난 학기 평점평균 3.67")],
-    "demo-d06": [("retake", "F로 남은 필수 과목 1개"), ("next_term", "2월 15일 수강신청 시작"), ("mileage", "비교과 마일리지 690점 부족"), ("graduation", "졸업까지 5가지 남음"), ("grades", "지난 학기 평점평균 2.50")],
-    "demo-d07": [("required", "밀린 전공필수 3과목"), ("next_term", "2월 15일 수강신청 시작"), ("mileage", "비교과 마일리지 360점 부족"), ("graduation", "졸업까지 5가지 남음"), ("grades", "지난 학기 평점평균 3.83")],
-    "demo-d08": [("warning", "학사경고 2회 연속"), ("retake", "F로 남은 필수 과목 2개"), ("gpa", "졸업 기준보다 0.13 낮은 평점평균"), ("next_term", "2월 15일 수강신청 시작"),
+    "demo-d05": [("next_term", "2월 15일 수강신청 시작"), ("strength", "프로그래밍·알고리즘 평점평균 3.88"), ("mileage", "비교과 마일리지 480점 부족"), ("double_major", "밀린 과목 없음"), ("graduation", "졸업까지 5가지 남음"), ("grades", "지난 학기 평점평균 3.67")],
+    "demo-d06": [("retake", "F로 남은 필수 과목 1개"), ("next_term", "2월 15일 수강신청 시작"), ("strength", "웹·앱 평점평균 2.75"), ("mileage", "비교과 마일리지 690점 부족"), ("graduation", "졸업까지 5가지 남음"), ("grades", "지난 학기 평점평균 2.50")],
+    "demo-d07": [("required", "밀린 전공필수 3과목"), ("next_term", "2월 15일 수강신청 시작"), ("strength", "웹·앱 평점평균 4.00"), ("mileage", "비교과 마일리지 360점 부족"), ("graduation", "졸업까지 5가지 남음"), ("grades", "지난 학기 평점평균 3.83")],
+    "demo-d08": [("warning", "학사경고 2회 연속"), ("retake", "F로 남은 필수 과목 2개"), ("gpa", "졸업 기준보다 0.13 낮은 평점평균"), ("next_term", "2월 15일 수강신청 시작"), ("strength", "웹·앱 평점평균 2.25"),
                  ("mileage", "비교과 마일리지 880점 부족"), ("graduation", "졸업까지 6가지 남음"), ("grades", "지난 학기 평점평균 1.50")],
 }
 
@@ -152,7 +152,7 @@ class EndpointTest(unittest.TestCase):
         return call_app(with_query, "GET", "/api/v1/question-picks")
 
     def test_it_answers_students_and_guests_and_is_never_kept(self):
-        for query, count in ((b"student_id=demo-d08", 7), (b"student_id=demo-d08&lang=hi", 7), (b"", 3), (b"lang=en", 3)):
+        for query, count in ((b"student_id=demo-d08", 8), (b"student_id=demo-d08&lang=hi", 8), (b"", 3), (b"lang=en", 3)):
             with self.subTest(query=query):
                 response = self.get(query)
                 self.assertEqual((response.status, response.headers["cache-control"]), (200, "no-store"))

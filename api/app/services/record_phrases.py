@@ -40,6 +40,33 @@ LABELS = Phrasebook({
     "국립금오공과대학교 학사운영 규정": (
         "Kumoh National Institute of Technology, Academic Affairs Regulations", "国立金乌工科大学 学务运营规定",
     ),
+    # 과목을 묶은 분야, 하고 싶은 일, 책자(408쪽)의 진로 이름(course_fields.py)
+    "프로그래밍·알고리즘": ("programming & algorithms", "编程与算法"),
+    "웹·앱": ("web & apps", "网页与应用"),
+    "수학": ("math", "数学"),
+    "시스템·네트워크": ("systems & networks", "系统与网络"),
+    "인공지능·그래픽": ("AI & graphics", "人工智能与图形"),
+    "프로젝트": ("projects", "项目"),
+    "백엔드·서버 개발": ("Backend & server development", "后端与服务器开发"),
+    "클라우드 개발": ("Cloud development", "云开发"),
+    "임베디드 개발": ("Embedded development", "嵌入式开发"),
+    "프론트엔드·웹 개발": ("Frontend & web development", "前端与网页开发"),
+    "앱 개발": ("App development", "应用开发"),
+    "게임 개발": ("Game development", "游戏开发"),
+    "가상현실 개발": ("Virtual reality development", "虚拟现实开发"),
+    "인공지능 개발": ("AI development", "人工智能开发"),
+    "데이터 분석": ("Data analysis", "数据分析"),
+    "보안": ("Security", "信息安全"),
+    "풀스택 개발": ("Full-stack development", "全栈开发"),
+    "서버개발자": ("server developer", "服务器开发者"),
+    "클라우드개발자": ("cloud developer", "云开发者"),
+    "임베디드개발자": ("embedded developer", "嵌入式开发者"),
+    "프론트엔드개발자": ("frontend developer", "前端开发者"),
+    "애플리케이션개발자": ("application developer", "应用开发者"),
+    "게임개발자": ("game developer", "游戏开发者"),
+    "가상현실개발자": ("virtual reality developer", "虚拟现实开发者"),
+    "인공지능개발자": ("AI developer", "人工智能开发者"),
+    "데이터사이언티스트": ("data scientist", "数据科学家"),
     "학사 공통 기준": ("Rules for all undergraduates", "本科通用标准"),
     "2025학년도 이후 입학자 기준": ("Rules for students admitted in 2025 or later", "2025学年及以后入学者标准"),
 })
@@ -549,9 +576,9 @@ SENTENCES = Phrasebook({
         "Note that your record still shows these as unmet: {list}.",
         "另外，记录显示以下要求尚未满足：{list}。",
     ),
-    "함께 물으신 학교 규정은 이 답에 넣지 못했습니다. 그 물음만 따로 보내 주세요.": (
-        "This answer covers only your own record. Please send your question about the school rules separately.",
-        "本回答只包含您本人的记录。关于学校规定的问题，请单独发送。",
+    "함께 물으신 다른 것은 이 답에 넣지 못했습니다. 그 물음만 따로 보내 주세요.": (
+        "This answer covers only your own record. Please send the other question separately.",
+        "本回答只包含您本人的记录。其他问题请单独发送。",
     ),
     "사회봉사1을 했는지는 이 기록에 없습니다.": (
         "This record does not show whether you completed Community Service 1.", "本记录中没有社会服务1的完成情况。",
@@ -841,6 +868,307 @@ SENTENCES = Phrasebook({
     "졸업 학점은 다 채워서, 학점 때문에 다음 학기에 꼭 들어야 할 과목은 없습니다.": (
         "You have all the credits you need, so there is no course you must take next semester for credits.",
         "毕业学分已修满，下学期没有因学分而必须修的课程。",
+    ),
+    # --- 잘하는 분야와 과목 추천(course_advice.py) ---
+    "{field}({gpa}, {count})": (
+        "{field} ({gpa}, {count})",
+        "{field}（{gpa}，{count}）",
+    ),
+    "평점평균 {gpa}. {courses}": (
+        "GPA {gpa}. {courses}",
+        "平均绩点{gpa}。{courses}",
+    ),
+    "다음 학기({term})에 들을 수 있는 과목": (
+        "You can take next semester ({term})",
+        "下学期（{term}）可以修的课程",
+    ),
+    "기록에는 아직 {course} 과목을 이수한 것으로 나오지 않습니다. 그 과목부터 들으세요.": (
+        "Your record does not show {course} as completed yet. Take that course first.",
+        "您的记录中还没有修完{course}。请先修这门课。",
+    ),
+    "말씀하신 일에 맞춰 골라 둔 과목 목록은 아직 없습니다. 아래 과목은 그 일과 관계없이 성적만 보고 골랐습니다.": (
+        "There is no course list for that kind of work here yet. The courses below were picked from your grades alone, not for that work.",
+        "这里还没有针对您所说工作整理的课程清单。下面的课程只是根据您的成绩挑选的，与该工作无关。",
+    ),
+    "말씀하신 과목은 컴퓨터공학전공 과목 목록에서 찾지 못했습니다. 대신 성적을 보고 답합니다.": (
+        "That course was not found in the Computer Engineering course list, so this answer goes by your grades instead.",
+        "在计算机工学专业的课程目录里没有找到您说的课程，所以改为根据您的成绩来回答。",
+    ),
+    "기록에는 아직 {course} 과목을 이수한 것으로 나오지 않습니다. 이 과목은 {before} 과목을 먼저 이수해야 들을 수 있으니 {before} 과목부터 들으세요.": (
+        "Your record does not show {course} as completed yet. It requires {before} first, so start with {before}.",
+        "您的记录中还没有修完{course}。这门课需要先修{before}，所以请先修{before}。",
+    ),
+    "기록에는 아직 {course} 과목을 이수한 것으로 나오지 않습니다. 이 과목은 다음 학기({term})에 열리지 않습니다.": (
+        "Your record does not show {course} as completed yet. It is not offered next semester ({term}).",
+        "您的记录中还没有修完{course}。下学期（{term}）不开设这门课。",
+    ),
+    "{course} 과목을 먼저 이수해야 들을 수 있는 {next} 과목도 이미 이수했습니다.": (
+        "You have also completed {next}, which requires {course} first.",
+        "修完{course}之后才能修的{next}，您也已经修完了。",
+    ),
+    "{next} 과목은 {course} 과목을 먼저 이수해야 하는데, 그 조건은 이미 채웠습니다.": (
+        "{next} requires {course} first, and you have already met that.",
+        "{next}需要先修{course}，这个条件您已经满足。",
+    ),
+    "설계·실습이 든 과목 가운데 이어서 들을 것입니다.": (
+        "Courses with design or lab work to take next:",
+        "含设计、实践的课程中，接下来可以修的：",
+    ),
+    "이론만 있는 과목 가운데 이어서 들을 것입니다.": (
+        "Lecture-only courses to take next:",
+        "纯理论课程中，接下来可以修的：",
+    ),
+    "그 뒤에 들을 과목(괄호는 편성표의 학년과 학기)": (
+        "Later (year and semester in the course plan)",
+        "之后可以修的课程（括号内为课程表上的年级和学期）",
+    ),
+    "{course}({before}부터)": (
+        "{course} (after {before})",
+        "{course}（先修{before}）",
+    ),
+    "먼저 들을 과목이 있는 것": (
+        "Needs another course first",
+        "需要先修其他课程",
+    ),
+    "교육과정 책자({page}쪽)는 {career} 진로를 {track}에 적어 두었습니다.": (
+        "The curriculum booklet (p. {page}) lists {career} as a career of the {track} advanced major.",
+        "课程手册（第{page}页）把{career}列为{track}的就业方向。",
+    ),
+    "{fields} 분야는 빼고 견주었습니다.": (
+        "This comparison leaves out {fields}.",
+        "比较时未包括{fields}方面。",
+    ),
+    "{fields} 분야에서 이어서 들을 과목입니다.": (
+        "Courses to take next in {fields}:",
+        "{fields}方面接下来可以修的课程：",
+    ),
+    "분야는 학교가 정한 것이 아니라 아이오가 과목 이름과 책자의 해설을 보고 나누었습니다.": (
+        "These areas are not official categories of the university. AIO grouped the courses by their names and booklet descriptions.",
+        "这些方面不是学校规定的分类，而是AIO根据课程名称和手册说明划分的。",
+    ),
+    "{goal}에 도움이 되는 {count}과목 가운데 {taken}과목을 이수했습니다.": (
+        "{goal}: you have completed {taken} of the {count} helpful courses.",
+        "对{goal}有帮助的{count}门课中，您已修完{taken}门。",
+    ),
+    "{goal}에 도움이 되는 과목은 {count}개이고, 아직 이수한 과목은 없습니다.": (
+        "{goal}: there are {count} helpful courses, and you have not completed any of them yet.",
+        "对{goal}有帮助的课程有{count}门，您还没有修完其中任何一门。",
+    ),
+    "이어서 들을 과목입니다.": (
+        "Courses to take next:",
+        "接下来可以修的课程：",
+    ),
+    "여기서 더 들을 과목은 없습니다.": (
+        "There is no further course to take here.",
+        "这方面没有其他可修的课程。",
+    ),
+    "이수한 과목: {courses}.": (
+        "Completed: {courses}.",
+        "已修完：{courses}。",
+    ),
+    "과목은 아이오가 책자의 교과목 해설을 보고 골랐습니다.": (
+        "AIO picked these courses from the booklet's course descriptions.",
+        "这些课程是AIO根据手册的课程说明挑选的。",
+    ),
+    "{next} 과목은 {course} 과목을 먼저 이수해야 들을 수 있습니다.": (
+        "You can take {next} only after completing {course}.",
+        "修完{course}之后才能修{next}。",
+    ),
+    "{course} 과목을 먼저 이수해야 들을 수 있는 과목은 책자에 없습니다.": (
+        "The booklet names no course that requires {course} first.",
+        "手册中没有以{course}为先修课的课程。",
+    ),
+    "이론 과목과 설계·실습 과목을 견줄 만큼 들은 전공 과목이 아직 적습니다.": (
+        "You have not taken enough major courses yet to compare lecture courses with design and lab courses.",
+        "您修过的专业课还太少，无法比较理论课与设计、实践课。",
+    ),
+    "설계·실습이 든 과목과 이론만 있는 과목의 평점평균이 {gpa}로 같습니다.": (
+        "Your GPA is the same, {gpa}, in courses with design or lab work and in lecture-only courses.",
+        "含设计、实践的课程与纯理论课程的平均绩点相同，都是{gpa}。",
+    ),
+    "설계·실습이 든 과목의 평점평균이 더 높습니다({practice}). 이론만 있는 과목은 {lecture}입니다.": (
+        "Your GPA is higher in courses with design or lab work ({practice}). In lecture-only courses it is {lecture}.",
+        "含设计、实践的课程平均绩点更高（{practice}），纯理论课程为{lecture}。",
+    ),
+    "이론만 있는 과목의 평점평균이 더 높습니다({lecture}). 설계·실습이 든 과목은 {practice}입니다.": (
+        "Your GPA is higher in lecture-only courses ({lecture}). In courses with design or lab work it is {practice}.",
+        "纯理论课程的平均绩点更高（{lecture}），含设计、实践的课程为{practice}。",
+    ),
+    "설계·실습이 든 과목": (
+        "With design or lab work",
+        "含设计、实践的课程",
+    ),
+    "이론만 있는 과목": (
+        "Lecture only",
+        "纯理论课程",
+    ),
+    "이론과 설계·실습은 책자(406쪽)의 과목별 시간표로 나누었습니다. 전공 과목만 견주고 수학과 교양은 세지 않았습니다. 이름이 바뀐 전공 과목은 지금의 과목으로 보고, 시간표가 없는 과목은 뺐습니다.": (
+        "Lecture and design or lab hours come from the course timetable in the booklet (p. 406). Only major courses are compared; math and general education are not counted. Renamed major courses are counted as their current course, and courses without a timetable are left out.",
+        "理论与设计、实践的区分依据手册（第406页）中各课程的学时。只比较专业课，数学和通识课不计入。更名的专业课按现在的课程计算，没有学时表的课程也不计入。",
+    ),
+    "잘하는 분야를 가릴 만큼 들은 과목이 아직 적습니다. 한 분야에서 두 과목은 들어야 견줍니다.": (
+        "You have not taken enough courses yet to tell your strongest area. At least two courses in an area are needed.",
+        "您修过的课程还太少，无法判断擅长的方面。每个方面至少要修过两门才能比较。",
+    ),
+    "{field} 분야에서 들은 과목은 {course} 하나이고, 성적은 {grade}입니다.": (
+        "You have taken one course in {field}: {course}, with the grade {grade}.",
+        "{field}方面您只修过{course}一门课，成绩为{grade}。",
+    ),
+    "{fields} 분야에서 재수강할 수 있는 과목(C+ 이하): {courses}.": (
+        "Courses in {fields} that you can retake (C+ or lower): {courses}.",
+        "{fields}方面可以重修的课程（C+及以下）：{courses}。",
+    ),
+    "편성 학기가 지났는데 아직 이수하지 않은 전공필수: {courses}.": (
+        "Required major courses whose scheduled term has passed and that you have not completed: {courses}.",
+        "开课学期已过但尚未修完的专业必修课：{courses}。",
+    ),
+    "아직 더 들을 과목이 있습니다.": (
+        "There are still courses to take.",
+        "还有课程需要修。",
+    ),
+    "{fields} 분야에서 더 들을 과목은 없습니다.": (
+        "No courses are left to take in {fields}.",
+        "{fields}方面没有剩余课程可修了。",
+    ),
+    "아직 견주기 어렵습니다. 한 분야에서 두 과목은 들어야 평점을 견줍니다.": (
+        "It is too early to compare. Averages are compared only when you have taken at least two courses in each area.",
+        "现在还难以比较。每个方面至少修过两门课才会比较平均绩点。",
+    ),
+    "전체 평점평균 {gpa}보다 높습니다.": (
+        "That is higher than your overall GPA of {gpa}.",
+        "高于您的总平均绩点{gpa}。",
+    ),
+    "전체 평점평균 {gpa}보다 낮습니다.": (
+        "That is lower than your overall GPA of {gpa}.",
+        "低于您的总平均绩点{gpa}。",
+    ),
+    "전체 평점평균과 같습니다.": (
+        "That equals your overall GPA.",
+        "与您的总平均绩点相同。",
+    ),
+    "이 기록에서 확인된 남은 요건: {list}.": (
+        "Requirements this record shows as still open: {list}.",
+        "此记录中确认尚未满足的要求：{list}。",
+    ),
+    "1학년 과목이라 권하지 않은 것: {courses}.": (
+        "Not suggested because they are first-year courses: {courses}.",
+        "因属于一年级课程而未推荐：{courses}。",
+    ),
+    "가장 먼저 다시 들을 과목은 F를 받은 전공필수 {courses}입니다.": (
+        "Retake this required major course first, because you got an F: {courses}.",
+        "最先要重修的是得了F的专业必修课：{courses}。",
+    ),
+    "그다음은 다음 학기에 열리는 전공필수 {courses}입니다.": (
+        "After that come the required major courses open next semester: {courses}.",
+        "其次是下学期开设的专业必修课：{courses}。",
+    ),
+    "아직 듣지 않은 과목 가운데 2026학년도 편성표에 전공필수로 표시된 것은 {courses}입니다.": (
+        "Courses you have not taken that the 2026 course table marks as required major courses: {courses}.",
+        "您尚未修读、且在2026学年课程表中标为专业必修的课程：{courses}。",
+    ),
+    "{year}학년도 입학생에게도 모두 필수인지는 학과에 확인하세요.": (
+        "Ask your department whether all of them are required for {year} entrants too.",
+        "这些课程对{year}学年入学的学生是否也都是必修，请向所在系确认。",
+    ),
+    "{course} 과목은 C+ 이하라서 다음 학기({term})에 재수강할 수도 있습니다.": (
+        "{course} is C+ or lower, so you can also retake it next semester ({term}).",
+        "{course}的成绩在C+及以下，所以下学期（{term}）也可以重修。",
+    ),
+    "{course} 과목은 C+ 이하라서 재수강할 수도 있습니다. 다음 학기({term})에는 열리지 않습니다.": (
+        "{course} is C+ or lower, so you can also retake it. It is not offered next semester ({term}).",
+        "{course}的成绩在C+及以下，所以也可以重修。下学期（{term}）不开设这门课。",
+    ),
+    "C+ 이하인 과목은 재수강할 수 있습니다.": (
+        "Courses graded C+ or lower can be retaken.",
+        "成绩在C+及以下的课程可以重修。",
+    ),
+    "{fields} 분야에서 들은 과목은 아직 없습니다.": (
+        "You have not taken any course in {fields} yet.",
+        "您还没有修过{fields}方面的课程。",
+    ),
+    "평점이 더 높은 분야는 {field}입니다.": (
+        "Your GPA is higher in {field}.",
+        "绩点更高的方面是{field}。",
+    ),
+    "{fields} 분야의 평점이 같습니다.": (
+        "Your GPA is the same in {fields}.",
+        "{fields}的绩点相同。",
+    ),
+    "성적이 가장 좋은 분야는 {fields}입니다.": (
+        "Your best grades are in {fields}.",
+        "成绩最好的方面是{fields}。",
+    ),
+    "가장 낮은 분야는 {fields}입니다.": (
+        "Your lowest grades are in {fields}.",
+        "成绩最低的方面是{fields}。",
+    ),
+    "성적이 좋은 분야부터 차례로 보아, 들을 과목이 남은 분야를 골랐습니다.": (
+        "Going down from your best area, these are the areas that still have courses for you.",
+        "从成绩好的方面依次查看，选出了还有课可修的方面。",
+    ),
+    "책자({page}쪽)의 진로와 이어지는 분야 가운데 성적이 가장 좋은 것은 {fields}입니다. 가까운 진로: {careers}. 성적만 보고 고른 것이니 참고만 하세요.": (
+        "Among the areas linked to careers in the booklet (p. {page}), your best grades are in {fields}. Related careers: {careers}. This looks only at your grades, so take it as a hint.",
+        "在与手册（第{page}页）所列就业方向相关的方面中，您成绩最好的是{fields}。相近的就业方向：{careers}。这只是根据成绩挑选的，仅供参考。",
+    ),
+    "{field} 분야의 평점평균은 {gpa}입니다.": (
+        "Your GPA in {field} is {gpa}.",
+        "{field}方面的平均绩点是{gpa}。",
+    ),
+    "없음": (
+        "none",
+        "无",
+    ),
+    "{courses} 외 {count}과목": (
+        "{courses} and {count} more",
+        "{courses}，另有{count}门",
+    ),
+    "편성표에서 다음 학기({term})에 열리는 것: {courses}.": (
+        "Open next semester ({term}) in the course table: {courses}.",
+        "课程表中下学期（{term}）开设的：{courses}。",
+    ),
+    "편성표에서 다음 학기({term})에 열리는 것은 없습니다.": (
+        "Nothing here opens next semester ({term}).",
+        "其中没有下学期（{term}）开设的课程。",
+    ),
+    "평점평균 {gpa}점은 졸업 기준 {required}점보다 낮습니다. 새 과목보다 재수강을 먼저 생각해 보세요.": (
+        "Your GPA of {gpa} is below the {required} needed to graduate. Consider retaking courses before adding new ones.",
+        "您的平均绩点{gpa}低于毕业要求的{required}。建议先考虑重修，再选新课。",
+    ),
+    "졸업에 필요한 총학점 {credits}학점은 이미 채웠습니다. 과목은 더 듣고 싶을 때 참고하세요.": (
+        "You already have the {credits} total credits needed to graduate. These courses are only for if you want to take more.",
+        "毕业所需的总学分{credits}学分已经修满。这些课程供您想继续修课时参考。",
+    ),
+    "한 과목만 들은 분야는 견주지 않았습니다: {fields}.": (
+        "Areas where you have taken only one course were not compared: {fields}.",
+        "只修过一门课的方面未作比较：{fields}。",
+    ),
+    "차이({gap})는 아주 작습니다.": (
+        "The difference ({gap}) is very small.",
+        "差距（{gap}）很小。",
+    ),
+    "아직 이수하지 않은 필수 교양: {courses}.": (
+        "Required general courses you have not completed: {courses}.",
+        "尚未修完的必修通识课：{courses}。",
+    ),
+    "{course} 성적은 F라서 이수한 것으로 세지 않습니다. 다음 학기({term})에 열리니 그 과목부터 다시 들으세요.": (
+        "Your grade in {course} is F, so it does not count as completed. It is offered next semester ({term}), so retake it first.",
+        "您{course}的成绩是F，不算修完。下学期（{term}）会开设，请先重修这门课。",
+    ),
+    "{course} 성적은 F라서 이수한 것으로 세지 않습니다. 다시 들어야 하는데, 다음 학기({term})에는 열리지 않습니다.": (
+        "Your grade in {course} is F, so it does not count as completed. You need to retake it, but it is not offered next semester ({term}).",
+        "您{course}的成绩是F，不算修完。需要重修，但下学期（{term}）不开设。",
+    ),
+    "한 번에 {count}과목까지만 봅니다. 따로 물어보세요: {courses}.": (
+        "I can look at up to {count} courses at a time. Please ask about these separately: {courses}.",
+        "一次最多查看{count}门课。请另外询问：{courses}。",
+    ),
+    "전공필수가 먼저입니다.": (
+        "Required major courses come first.",
+        "专业必修课优先。",
+    ),
+    "{course} 성적은 {grade}입니다.": (
+        "Your grade in {course} is {grade}.",
+        "{course}的成绩是{grade}。",
     ),
     # --- 판정하지 않은 요건 ---
     "2023학년도 입학자의 전공필수 전체 목록을 확인하지 못해 판정하지 않았습니다. 학과에 확인하세요.": (
