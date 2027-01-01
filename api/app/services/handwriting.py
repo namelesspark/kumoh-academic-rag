@@ -46,6 +46,8 @@ class HandwritingReader:
             "stream": False,
             "temperature": 0,
             "max_tokens": 300,
+            # 생각을 끈다. 켜 두면 흘려 쓴 글씨에서 생각만 하다 max_tokens를 다 써 답이 비고, 읽을 수 있는 글씨도 422가 된다(2027-01-01 확인).
+            "reasoning_effort": "none",
         }
         response = await self._transport(
             self._settings.endpoint,

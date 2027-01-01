@@ -27,7 +27,9 @@
   <script src="/chat-assets/lang-hi.js" defer></script>
   <script src="/chat-assets/chat.js" defer></script>
   <link rel="stylesheet" href="/chat-assets/composer.css">
+  <link rel="stylesheet" href="/chat-assets/handwriting.css">
   <script src="/chat-assets/question-picks.js" defer></script>
+  <script src="/chat-assets/handwriting.js" defer></script>
   <link rel="stylesheet" href="/chat-assets/student.css">
   <script src="/chat-assets/student-panel.js" defer></script>
   <script src="/chat-assets/student-ring.js" defer></script>
@@ -207,10 +209,10 @@
       <form id="composer" class="composer">
         <label for="question" class="sr-only">질문</label>
         <!-- 언어·테마 버튼은 메인 머리글에 있다(#main-display-settings). 밝은 상자(.composer-row)에는 사진 버튼·입력창·답변 모드·보내기를 둔다. 파일 입력은 숨기고 사진 버튼이 대신 연다.
-             질문 추천 버튼은 question-picks.js가 줄 맨 앞에 넣는다. 요청 중 잠금은 chat.js가 사진 버튼과 파일 입력에 함께 건다.
+             질문 추천 버튼은 question-picks.js가 줄 맨 앞에, 손글씨 버튼은 handwriting.js가 사진 버튼 다음에 넣는다. 요청 중 잠금은 chat.js가 사진 버튼과 파일 입력에 함께 건다.
              좁은 화면에서는 질문 칸이 윗줄을 혼자 쓰고 버튼들이 아랫줄에 선다(composer.css).
              질문 칸은 진짜 textarea 그대로 두고 덮개·포인터 처리기·touch-action을 붙이지 않는다. 태블릿에서 펜으로 이 칸에 쓰면
-             운영체제(iPad Scribble, 안드로이드·갤럭시의 펜 입력)가 글자로 바꿔 넣는다. 따로 만든 필기 패드는 2026-12-22에 없앴다. -->
+             운영체제(iPad Scribble, 안드로이드·갤럭시의 펜 입력)가 글자로 바꿔 넣는다. 마우스나 손가락으로 쓰는 손글씨 창(handwriting.js)은 이 칸과 떨어진 창이고, 읽은 글만 이 칸에 적는다. -->
         <div class="composer-row">
           <button type="button" class="attach-button" id="photo-attach" aria-label="사진 첨부" aria-describedby="photo-hint"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5ZM15.2 13a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0Z"/></svg></button>
           <textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기"></textarea>

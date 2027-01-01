@@ -1,4 +1,4 @@
-"""설계 문서 「펜으로 입력 (2026-12-22)」 장이 코드와 같은지, 없앤 필기 패드 장이 남지 않았는지 본다.
+"""설계 문서 「펜으로 입력 (2026-12-22)」 장과 「손글씨 창 (2027-01-01)」 장이 코드와 같은지, 옛 필기 패드 장이 남지 않았는지 본다.
 
 저장소 소유자 지적(2026-12-22)으로 웹 화면의 펜 버튼과 필기 패드(#134~#194)를 없앴다. 태블릿 펜 글씨는 기기가
 질문 칸(진짜 textarea)에서 바로 글자로 바꾼다. 옛 패드 장의 문장을 글자 그대로 보던 검사 네 개
@@ -9,8 +9,9 @@ test_handwriting_undo_doc.py)는 볼 문장이 없어져 이 검사로 바꿨다
   문서 어디에도 없다.
 - 장이 적은 가이드 문장은 chat.js 가이드 첫 단계(질문 입력) 설명의 마지막 문장과 같고, 영어·중국어 사전에 그 설명이 있다.
 - 장이 적은 질문 칸 태그는 index.html의 태그와 같다.
-- 장이 적은 touch-action 자리는 CSS 네 파일에서 touch-action을 선언한 선택자 전부와 같다.
-- API_SPEC.md의 손글씨 주소 절은 남아 있고, 웹 화면이 그 주소를 부르지 않는다고 적는다.
+- 장이 적은 touch-action 자리는 CSS 다섯 파일에서 touch-action을 선언한 선택자 전부와 같다.
+- 손글씨 창 장이 적은 숫자(읽기까지 쉬는 시간, 기다리는 한도, 창 너비와 종이 높이, 그림의 여백·굵기·긴 변)는 handwriting.js의 값과 같다.
+- API_SPEC.md의 손글씨 주소 절은 웹 화면의 손글씨 창이 그 주소를 부른다고 적는다.
 
 표준 라이브러리만 쓰고 파일을 글자로만 읽는다. 절 경계는 줄 맨 앞 `#`·`##` 제목이다.
 
@@ -26,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 UI_NOTES = ROOT / "web" / "docs" / "UI_NOTES.md"
 API_SPEC = ROOT / "api" / "docs" / "API_SPEC.md"
 CHAT_WEB = ROOT / "api" / "app" / "chat_web"
-CSS_FILES = ("chat.css", "composer.css", "campus-map.css", "student.css")
+CSS_FILES = ("chat.css", "composer.css", "campus-map.css", "student.css", "handwriting.css")
 
 HEADING = "## 펜으로 입력 (2026-12-22)"
 OLD_HEADING = "## 손글씨 입력 필기 패드 (#134)"
@@ -45,7 +46,8 @@ OLD_RULES = (
     "`touch-action: none`은 캔버스에만 준다.",
 )
 SPEC_HEADING = "## POST /handwriting"
-SPEC_SENTENCE = "웹 화면은 2026-12-22부터 이 주소를 부르지 않는다."
+SPEC_SENTENCE = "웹 화면은 2027-01-01부터 손글씨 창에서 이 주소를 부른다."
+WINDOW_HEADING = "## 손글씨 창 (2027-01-01)"
 HEADING_LINE = re.compile(r"#{1,2}(?=[ \t]|$)")
 
 
@@ -130,8 +132,39 @@ def problems(notes, script, html, sheets, spec):
 
     spec_part = section(spec, SPEC_HEADING)
     if spec_part is None or flatten(spec_part).count(SPEC_SENTENCE) != 1:
-        found.append("API_SPEC.md의 손글씨 주소 절이 웹 화면이 부르지 않는다고 적지 않는다")
+        found.append("API_SPEC.md의 손글씨 주소 절이 손글씨 창이 부른다고 적지 않는다")
     return found
+
+
+def window_numbers(script):
+    """handwriting.js의 값을 손글씨 창 장이 적는 글귀로 바꾼다."""
+    def value(name):
+        found = re.findall(rf"\b{name} = ([\d_.]+)", script)
+        if len(found) != 1:
+            raise AssertionError(f"handwriting.js의 {name}이 {len(found)}번 있다")
+        return float(found[0].replace("_", ""))
+
+    return [f"{value('restMs') / 1000:g}초 쉬면", f"{value('waitMs') / 1000:g}초까지 기다린다", f"너비는 {value('wide'):g}px까지", f"종이 높이는 {value('paperHeight'):g}px",
+            f"{value('paperLeast'):g}px까지 줄어든다", f"둘레에 {value('margin'):g}px", f"굵기 {value('line'):g}px", f"긴 변은 {value('longest'):,.0f}px"]
+
+
+def window_problems(notes, script):
+    chapter = section(notes, WINDOW_HEADING)
+    if chapter is None:
+        return ["「손글씨 창」 장 제목이 한 번 있지 않다"]
+    words = flatten(chapter)
+    return [f"장에 한 번 있어야 할 숫자가 다르다 — {phrase}" for phrase in window_numbers(script) if words.count(phrase) != 1]
+
+
+class HandwritingWindowDocTest(unittest.TestCase):
+    def test_numbers_match_the_script_and_a_changed_number_fails(self):
+        notes, script = read(UI_NOTES), read(CHAT_WEB / "assets" / "handwriting.js")
+        self.assertEqual(window_problems(notes, script), [])
+        for phrase in window_numbers(script):
+            with self.subTest(phrase=phrase):
+                changed = re.sub(r"\d", lambda digit: str((int(digit.group()) + 1) % 10), phrase, count=1)
+                self.assertTrue(window_problems(notes.replace(phrase, changed), script))
+        self.assertTrue(window_problems(notes.replace(WINDOW_HEADING, "## 다른 장"), script))
 
 
 class PenInputDocTest(unittest.TestCase):
@@ -153,7 +186,7 @@ class PenInputDocTest(unittest.TestCase):
         # 검사가 빈 값끼리 같다고 통과하지 않도록 지금 값을 직접 적는다.
         _, last = guide_step(self.script)
         self.assertEqual(last, "펜 입력을 지원하는 태블릿에서는 입력 칸에 펜으로 바로 써도 글자로 바뀌어요.")
-        self.assertEqual(touch_selectors(self.sheets), [".campus-map-canvas", ".page-scroll-thumb", ".pet"])
+        self.assertEqual(touch_selectors(self.sheets), [".campus-map-canvas", ".hand-head", ".hand-paper", ".page-scroll-thumb", ".pet"])
         self.assertEqual(textarea_tag(self.html), '<textarea id="question" rows="1" enterkeyhint="send" placeholder="질문하기">')
 
     def test_reviving_the_old_pad_chapter_or_its_rules_fails(self):
@@ -178,7 +211,7 @@ class PenInputDocTest(unittest.TestCase):
     def test_changed_textarea_or_touch_action_fails(self):
         tag = textarea_tag(self.html)
         self.assertTrue(self.check(html=self.html.replace(tag, tag.replace(">", " readonly>"), 1)))
-        # 입력 줄에 touch-action을 주면 문서의 세 곳 목록과 달라져 실패한다.
+        # 입력 줄에 touch-action을 주면 문서의 다섯 곳 목록과 달라져 실패한다.
         sheets = [self.sheets[0] + "\n.composer-row { touch-action: manipulation; }\n", *self.sheets[1:]]
         self.assertTrue(self.check(sheets=sheets))
 
@@ -192,7 +225,7 @@ class PenInputDocTest(unittest.TestCase):
                 self.assertTrue(self.check(notes=cut))
 
     def test_spec_without_the_web_note_fails(self):
-        self.assertTrue(self.check(spec=self.spec.replace(SPEC_SENTENCE, "웹 화면의 필기 패드가 이 주소를 부른다.", 1)))
+        self.assertTrue(self.check(spec=self.spec.replace(SPEC_SENTENCE, "웹 화면은 이 주소를 부르지 않는다.", 1)))
 
 
 if __name__ == "__main__":

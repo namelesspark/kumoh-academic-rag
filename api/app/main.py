@@ -49,6 +49,8 @@ CHAT_WEB_MEDIA_TYPES = {
     "chat.css": "text/css", "chat.js": "text/javascript",
     # 입력 줄의 모양(composer.css)과 질문 추천 버튼(question-picks.js). 스크립트가 없으면 추천 버튼만 빠지고 질문은 그대로 할 수 있다.
     "composer.css": "text/css", "question-picks.js": "text/javascript",
+    # 손글씨 창. 마우스·손가락·펜으로 쓴 글씨를 읽어 질문 칸에 적는다. 없으면 손글씨 버튼만 빠진다.
+    "handwriting.css": "text/css", "handwriting.js": "text/javascript",
     # 답변의 Markdown·수식과 규정 조문의 항·호를 그리는 묶음. 없으면 화면은 글자를 그대로 보인다.
     "rich-text.js": "text/javascript",
     # 답 아래에 관련 공지를 보여 주는 묶음. 없으면 화면은 공지 없이 답만 보인다.
@@ -236,8 +238,8 @@ def fingerprint_chat_assets(html: str, css: bytes, script: bytes) -> str:
 
 
 def fingerprint_composer(html: str) -> str:
-    """입력 줄의 스타일과 질문 추천 스크립트가 준비되면 주소에 내용 지문을 붙임."""
-    return fingerprint_optional_assets(html, ("composer.css", "question-picks.js"))
+    """입력 줄의 스타일, 질문 추천 스크립트, 손글씨 창이 준비되면 주소에 내용 지문을 붙임."""
+    return fingerprint_optional_assets(html, ("composer.css", "question-picks.js", "handwriting.css", "handwriting.js"))
 
 
 def fingerprint_campus_map(html: str) -> str:

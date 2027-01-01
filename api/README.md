@@ -88,7 +88,7 @@ AI가 쓴 문장을 조문과 다시 대조하는 단계는 아직 없습니다.
 | `GET /academic-calendar/{year}/{term}` | 학사 일정 |
 | `GET /campus-guide` | 캠퍼스 안내의 장소 목록 |
 | `GET /campus-map`, `GET /campus-map/notices`, `GET /campus-map/menus` | 지도의 건물에 올릴 장소, 공지, 식단 |
-| `POST /handwriting` | 손글씨 그림을 글자로 옮깁니다. 앱이 쓰고, 웹 화면은 쓰지 않습니다. |
+| `POST /handwriting` | 손글씨 그림을 글자로 옮깁니다. 웹 화면의 손글씨 창과 앱이 씁니다. |
 
 웹 화면은 맨 앞 주소(`/`)에서 열립니다. 화면에 필요한 파일은 `/chat-assets/`로 시작하는 주소에서 받습니다.
 
