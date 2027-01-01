@@ -389,6 +389,245 @@ SENTENCES = Phrasebook({
     "재수강으로 성적을 올려도 이미 받은 학사경고는 취소되지 않습니다.": (
         "Raising your grades by retaking courses does not cancel a warning already given.", "重修提高成绩后，已受的学业警告也不会取消。",
     ),
+    # --- 콕 집어 물은 것에 먼저 하는 답(record_lead.py) ---
+    "졸업 학점으로 보면 {percent}%를 채웠습니다({progress}).": (
+        "By credits, you are {percent}% of the way to graduation ({progress}).",
+        "按学分计算，已完成{percent}%（{progress}）。",
+    ),
+    "{term}에 이수한 학점은 {credits}입니다.": (
+        "Credits completed in {term}: {credits}.",
+        "{term}修得的学分：{credits}。",
+    ),
+    "지금까지 이수한 {label} 학점은 {credits}입니다.": (
+        "{label} credits completed so far: {credits}.",
+        "到目前为止修得的{label}学分：{credits}。",
+    ),
+    "지금까지 이수한 학점은 모두 {credits}입니다. F를 받은 과목은 세지 않았습니다.": (
+        "You have completed {credits} so far. Courses with an F are not counted.",
+        "到目前为止共修得{credits}，成绩为F的课程不计算在内。",
+    ),
+    "학기마다 이수한 학점은 다음과 같습니다.": (
+        "Credits completed in each semester:",
+        "各学期修得的学分如下：",
+    ),
+    "{more}을 모두 이수하면 {total}이 되고, 졸업까지 {left}이 남습니다.": (
+        "If you complete all {more}, you will have {total}, with {left} left to graduate.",
+        "如果{more}全部修完，总计{total}，距离毕业还差{left}。",
+    ),
+    "{more}을 모두 이수하면 {total}이 되어 졸업 학점을 채웁니다.": (
+        "If you complete all {more}, you will have {total}, which meets the credits needed to graduate.",
+        "如果{more}全部修完，总计{total}，即可满足毕业学分。",
+    ),
+    "{label}: 기준 {required}보다 {over} 더 들었습니다.": (
+        "{label}: {over} more than the required {required}.",
+        "{label}：比标准{required}多修了{over}。",
+    ),
+    "{label}: 기준 {required}을 넘겨 들은 학점은 없습니다.": (
+        "{label}: nothing beyond the required {required}.",
+        "{label}：没有超出标准{required}的学分。",
+    ),
+    "다른 학생의 기록은 볼 수 없습니다.": (
+        "Other students' records cannot be seen here.",
+        "无法查看其他学生的记录。",
+    ),
+    "4년에 고르게 나누면 지금까지 {expected}이고, 실제로는 {earned}이라 {gap} 적습니다.": (
+        "Spread evenly over four years, you would have {expected} by now. You have {earned}, which is {gap} fewer.",
+        "按四年平均计算，目前应为{expected}，实际为{earned}，少{gap}。",
+    ),
+    "4년에 고르게 나누면 지금까지 {expected}이고, 실제로는 {earned}이라 {gap} 많습니다.": (
+        "Spread evenly over four years, you would have {expected} by now. You have {earned}, which is {gap} more.",
+        "按四年平均计算，目前应为{expected}，实际为{earned}，多{gap}。",
+    ),
+    "4년에 고르게 나누면 지금까지 {expected}이고, 실제로도 {earned}입니다.": (
+        "Spread evenly over four years, you would have {expected} by now, and you have {earned}.",
+        "按四年平均计算，目前应为{expected}，实际也是{earned}。",
+    ),
+    "졸업 학점은 다 채워서 학점 때문에 더 다녀야 할 학기는 없습니다.": (
+        "You have all the credits you need, so no more semesters are needed for credits.",
+        "毕业学分已修满，不需要再为学分多读学期。",
+    ),
+    "남은 {missing}을 채우려면 적어도 {semesters}를 더 다녀야 합니다(한 학기 최대 {limit}).": (
+        "The remaining {missing} will take at least {semesters} more (up to {limit} a semester).",
+        "剩余{missing}至少还需要{semesters}（每学期最多{limit}）。",
+    ),
+    "학점만 보면 4년 안에 졸업할 수 있습니다.": (
+        "By credits alone, you can graduate within four years.",
+        "仅从学分看，可以在四年内毕业。",
+    ),
+    "4년 안에 졸업하기는 어렵습니다.": (
+        "Graduating within four years will be hard.",
+        "很难在四年内毕业。",
+    ),
+    "가장 많이 남은 요건: {label}, {missing} 부족({progress}).": (
+        "The biggest gap: {label}, {missing} short ({progress}).",
+        "缺口最大的要求：{label}，还差{missing}（{progress}）。",
+    ),
+    "아직 다 채운 요건은 없습니다.": (
+        "No requirement is fully met yet.",
+        "目前还没有完全满足的要求。",
+    ),
+    "학점 말고 모자란 요건은 없습니다.": (
+        "Nothing is missing besides credits.",
+        "除学分外没有其他不足。",
+    ),
+    "기본전공은 어떤 심화전공을 고르든 꼭 채워야 합니다.": (
+        "The basic major is required whichever advanced major you choose.",
+        "无论选择哪个深化专业，都必须修满基本专业。",
+    ),
+    "{term} 전공필수 가운데 남은 과목: {courses}.": (
+        "Required major courses of {term} still to take: {courses}.",
+        "{term}专业必修中尚未修完的课程：{courses}。",
+    ),
+    "{term} 전공필수는 모두 이수했습니다.": (
+        "All the required major courses of {term} are done.",
+        "{term}的专业必修课已全部修完。",
+    ),
+    "2026학년도 편성표의 전공 과목 가운데 이수하지 않은 과목: {courses}.": (
+        "Major courses in the 2026 course table you have not completed: {courses}.",
+        "2026学年课程表的专业课中尚未修完的课程：{courses}。",
+    ),
+    "2026학년도 편성표의 {term} 전공 과목 가운데 이수하지 않은 과목: {courses}.": (
+        "Major courses of {term} in the 2026 course table you have not completed: {courses}.",
+        "2026学年课程表的{term}专业课中尚未修完的课程：{courses}。",
+    ),
+    "2026학년도 편성표의 {term} 전공 과목은 모두 이수했습니다.": (
+        "You have completed every major course of {term} in the 2026 course table.",
+        "2026学年课程表中{term}的专业课已全部修完。",
+    ),
+    "{term} 과목 가운데": (
+        "Among {term} courses:",
+        "{term}课程中，",
+    ),
+    "성적이 가장 좋은 과목은 {courses}입니다({grade}).": (
+        "Your best grade is in {courses} ({grade}).",
+        "成绩最好的课程是{courses}（{grade}）。",
+    ),
+    "성적이 가장 낮은 과목은 {courses}입니다({grade}).": (
+        "Your lowest grade is in {courses} ({grade}).",
+        "成绩最低的课程是{courses}（{grade}）。",
+    ),
+    "성적이 가장 좋은 과목은 {grade}를 받은 {count}이고, 그 가운데 몇 개는 {courses}입니다.": (
+        "Your best grade is {grade}, in {count}, including {courses}.",
+        "成绩最好的是获得{grade}的{count}，其中包括{courses}。",
+    ),
+    "성적이 가장 낮은 과목은 {grade}를 받은 {count}이고, 그 가운데 몇 개는 {courses}입니다.": (
+        "Your lowest grade is {grade}, in {count}, including {courses}.",
+        "成绩最低的是获得{grade}的{count}，其中包括{courses}。",
+    ),
+    "평점평균이 가장 높은 학기는 {term}, {gpa}입니다.": (
+        "Your highest semester GPA was {gpa}, in {term}.",
+        "平均绩点最高的学期是{term}，为{gpa}。",
+    ),
+    "평점평균이 가장 낮은 학기는 {term}, {gpa}입니다.": (
+        "Your lowest semester GPA was {gpa}, in {term}.",
+        "平均绩点最低的学期是{term}，为{gpa}。",
+    ),
+    "마지막 학기 평점평균은 {gpa}이고, 바로 앞 학기보다 {gap} 높습니다.": (
+        "Your latest semester GPA is {gpa}, {gap} higher than the semester before.",
+        "最近一学期的平均绩点为{gpa}，比前一学期高{gap}。",
+    ),
+    "마지막 학기 평점평균은 {gpa}이고, 바로 앞 학기보다 {gap} 낮습니다.": (
+        "Your latest semester GPA is {gpa}, {gap} lower than the semester before.",
+        "最近一学期的平均绩点为{gpa}，比前一学期低{gap}。",
+    ),
+    "마지막 학기 평점평균은 {gpa}이고, 바로 앞 학기와 같습니다.": (
+        "Your latest semester GPA is {gpa}, the same as the semester before.",
+        "最近一学期的平均绩点为{gpa}，与前一学期相同。",
+    ),
+    "가장 크게 떨어진 학기는 {term}입니다({before} → {after}).": (
+        "The biggest drop was in {term} ({before} → {after}).",
+        "下降最多的学期是{term}（{before} → {after}）。",
+    ),
+    "앞 학기보다 떨어진 학기는 없습니다.": (
+        "No semester was lower than the one before.",
+        "没有比前一学期下降的学期。",
+    ),
+    "전체 평점평균 {gpa}, 이미 {goal} 이상입니다.": (
+        "Your overall GPA is {gpa}, already at or above {goal}.",
+        "总平均绩点为{gpa}，已经达到{goal}以上。",
+    ),
+    "졸업까지 남은 {credits}을 모두 들었을 때로 계산했습니다.": (
+        "This assumes you take all {credits} left to graduate.",
+        "这是按修完毕业所剩{credits}计算的。",
+    ),
+    "졸업 학점은 다 채웠으므로 한 학기({credits})를 더 듣는다고 보고 계산했습니다.": (
+        "You already have all the credits you need, so this assumes one more semester ({credits}).",
+        "毕业学分已修满，因此按再读一个学期（{credits}）计算。",
+    ),
+    "지금 {gpa}에서 {goal}까지 올리기는 어렵습니다. 남은 과목에서 모두 A+를 받아도 {most}입니다.": (
+        "Going from {gpa} to {goal} is out of reach. Even with an A+ in everything left, you would have {most}.",
+        "从目前的{gpa}提高到{goal}难以实现。即使剩余课程全部拿A+，也只有{most}。",
+    ),
+    "지금 {gpa}에서 {goal}까지 올리려면 앞으로 듣는 과목에서 평균 {need} 이상을 받아야 합니다.": (
+        "To go from {gpa} to {goal}, you need an average of {need} or higher in the courses ahead.",
+        "要从目前的{gpa}提高到{goal}，今后课程的平均绩点需达到{need}以上。",
+    ),
+    "{course}: {when}에 들었습니다.": (
+        "{course}: you took it in {when}.",
+        "{course}：在{when}修读。",
+    ),
+    "{course} 성적을 빼고 계산하면 전체 평점평균은 {after}입니다(지금은 {gpa}).": (
+        "Without {course}, your overall GPA would be {after} (now {gpa}).",
+        "不计{course}的成绩，总平均绩点为{after}（目前为{gpa}）。",
+    ),
+    "F로 남은 과목은 없습니다.": (
+        "No course is left with an F.",
+        "没有仍为F的课程。",
+    ),
+    "F로 남은 과목은 {courses}이고, 모두 {credits}입니다.": (
+        "Courses left with an F: {courses} ({credits} in total).",
+        "仍为F的课程：{courses}，共{credits}。",
+    ),
+    "재수강할 수 있는 과목(C+ 이하)은 없습니다.": (
+        "You have no course you can retake (C+ or lower).",
+        "没有可以重修的课程（C+及以下）。",
+    ),
+    "재수강한 과목은 없습니다.": ("You have not retaken any course.", "没有重修过的课程。"),
+    "재수강한 과목은 {count}입니다: {courses}.": ("You have retaken {count}: {courses}.", "重修过的课程有{count}：{courses}。"),
+    "재수강할 수 있는 과목은 {count}입니다.": (
+        "You can retake {count}.",
+        "可以重修的课程有{count}。",
+    ),
+    "평점을 가장 많이 올릴 수 있는 과목: {courses}.": (
+        "Retaking these would raise your GPA the most: {courses}.",
+        "最能提高绩点的课程：{courses}。",
+    ),
+    "한 과목을 다시 들어 {grade}를 받으면 전체 평점평균이 {gpa}에서 {after}까지 오릅니다.": (
+        "An {grade} in one of them would take your overall GPA from {gpa} to {after}.",
+        "重修其中一门并获得{grade}，总平均绩点可从{gpa}升至{after}。",
+    ),
+    "한 번 더 받으면 제적됩니다.": (
+        "One more warning means dismissal.",
+        "再受一次警告将被除籍。",
+    ),
+    "한 번 더 받아도 바로 제적되지는 않습니다.": (
+        "One more warning would not dismiss you right away.",
+        "再受一次警告也不会立即被除籍。",
+    ),
+    "학사경고가 통산 {limit}번이면 제적이고, 지금은 {count}번입니다.": (
+        "Dismissal comes at {limit} warnings in total, and you have {count}.",
+        "学业警告累计{limit}次将被除籍，目前为{count}次。",
+    ),
+    "지금까지 기록된 비교과 마일리지는 {points}입니다. 활동마다 반영됐는지는 이 기록에 없으니 BISKIT에서 확인하세요.": (
+        "Your recorded extracurricular mileage is {points}. This record does not list each activity, so check BISKIT.",
+        "目前记录的非学科里程为{points}。本记录没有逐项活动，请在BISKIT确认。",
+    ),
+    "이 기록에는 상담한 날짜가 없고 횟수만 있습니다.": (
+        "This record shows only how many sessions you had, not the dates.",
+        "本记录只有咨询次数，没有日期。",
+    ),
+    "물으신 과목을 컴퓨터공학전공 교육과정표에서 찾지 못했습니다. 지금까지 이수한 과목을 모두 적으니 여기서 확인하세요.": (
+        "That course was not found in the Computer Engineering curriculum table. Here is every course you have completed, so you can check.",
+        "在计算机工程专业课程表中没有找到您问的课程。以下列出已修完的全部课程，供您确认。",
+    ),
+    "다음 학기({term})에는 전공 과목부터 신청하세요. {label} {missing}이 남았습니다.": (
+        "Next semester ({term}), register for major courses first. {label}: {missing} left.",
+        "下学期（{term}）请先选专业课。{label}还差{missing}。",
+    ),
+    "졸업 학점은 다 채워서, 학점 때문에 다음 학기에 꼭 들어야 할 과목은 없습니다.": (
+        "You have all the credits you need, so there is no course you must take next semester for credits.",
+        "毕业学分已修满，下学期没有因学分而必须修的课程。",
+    ),
     # --- 판정하지 않은 요건 ---
     "2023학년도 입학자의 전공필수 전체 목록을 확인하지 못해 판정하지 않았습니다. 학과에 확인하세요.": (
         "Not checked, because the full list of required major courses for 2023 entrants has not been confirmed. Ask your department.",

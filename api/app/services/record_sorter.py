@@ -40,6 +40,7 @@ _LABELS: tuple[tuple[str, str, RecordQuestion], ...] = (
     ("학사경고", "내가 지금 학사경고 상태인지, 몇 번 받았는지", RecordQuestion("warning")),
 )
 _QUESTIONS = {label: question for label, _, question in _LABELS}
+_QUESTIONS |= dict.fromkeys(("기록", "기록 서랍"), RecordQuestion("graduation"))  # 갈래를 고르지 못하고 이렇게만 쓸 때가 있다. 모자란 것을 모두 적는 졸업 답을 낸다.
 MAX_LABEL_CHARS = 12
 SORT_SECONDS = 4.0  # 이보다 늦으면 기다리지 않고 규정 검색으로 간다. 이 PC의 모델은 0.5초쯤 걸린다.
 
@@ -66,6 +67,9 @@ SORT_PROMPT = (
     "내 성적표에서 재수강하면 좋을 거 추천 좀 → 재수강\n"
     "운영체제 D 받은 거 그냥 둬도 되나 → 과목\n"
     f"운영체제 D 받았는데 재수강하면 성적은 어디까지 받아? → {RULES}\n"
+    "논문 낸 거 통과로 떠 있나 → 논문\n"
+    f"논문만 못 내고 나머지는 다 했는데 그러면 어떻게 처리돼? → {RULES}\n"
+    f"경고를 한 번 받았는데 또 받으면 어떻게 돼? 평점이 몇 점 아래면 받아? → {RULES}\n"
     "상담 간 거 제대로 올라가 있나 → 진로상담\n"
     f"상담 한 번 더 가야 하는데 어디로 가면 돼? → {RULES}\n"
     "I switched majors last year and lost track. What am I still missing? → 졸업\n"

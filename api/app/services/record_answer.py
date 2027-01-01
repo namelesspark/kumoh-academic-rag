@@ -9,7 +9,7 @@
 import re
 import uuid
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.schemas.graduation_demo import MajorPath
 from app.schemas.student_record import (
@@ -20,6 +20,8 @@ from app.services.chat_stub import ZERO_LATENCY
 from app.services.course_diagnosis import COURSE_HISTORIES, TOTAL_MAJOR_CREDITS, average_text, diagnose, planned_label, term_label
 from app.services.course_words import find_courses
 from app.services.localize import Lang, amount, course_ref
+from app.services.record_asks import grades_below
+from app.services.record_lead import lead, turn
 from app.services.record_phrases import LABELS, listed, say, sentences
 from app.services.record_questions import RecordQuestion, asked_grades
 from app.services.student_record import (
@@ -71,6 +73,7 @@ class Reply:
     unchecked: list[RecordUnchecked] = field(default_factory=list)
     actions: list[str] = field(default_factory=list)
     articles: list[Article] = field(default_factory=list)
+    lead: str | None = None   # blocks보다 먼저 적을 문단
 
 
 def render(blocks: Iterable[Block], *, markdown: bool, lang: Lang) -> str:
@@ -179,6 +182,14 @@ class Desk:
                 return course_ref(table.course_name(code, self.lang), code, self.lang)
         raise KeyError(code)
 
+    def asks_major(self) -> bool:
+        """「전공 과목 중에 뭘 제일 잘 받았어?」처럼 전공만 물었는지."""
+        return bool(_MAJOR_ASKED.search(self.message)) and not _GENERAL_ASKED.search(self.message) and not _KIND_ASKED.search(self.message)
+
+    def asks_left(self) -> bool:
+        """「몇 학점 남았어?」처럼 얻은 것이 아니라 남은 것을 물었는지."""
+        return bool(_LEFT_ASKED.search(self.message))
+
     def warned_now(self) -> str | None:
         return self.record.warning.headline if self.record.warning.status == "current" else None
 
@@ -232,6 +243,27 @@ def _one_requirement(desk: Desk) -> Reply:
     )
 
 
+def _basic_major(desk: Desk) -> tuple[Requirement, set[str]] | None:
+    """기본전공에서 얻은 학점과 이수한 과목. 기본전공을 나누어 보지 않는 입학연도면 None."""
+    if not any(item.student_id == desk.record.profile.id for item in COURSE_HISTORIES):
+        return None
+    passed = {attempt.code for attempt in desk.progress.passed if attempt.code}
+    codes = [code for module in curriculum.BASIC_MAJOR for code in (*module.required, *module.elective)]
+    return Requirement("basic_major", "기본전공", sum(curriculum.COURSES[code].credits for code in codes if code in passed),
+                       curriculum.BASIC_MAJOR_CREDITS, "학점"), passed
+
+
+def basic_major_state(desk: Desk) -> str | None:
+    """「기본전공은 14학점 부족합니다(26/40학점).」"""
+    if (counted := _basic_major(desk)) is None:
+        return None
+    basic = counted[0]
+    return (
+        desk.say("기본전공은 {missing} 부족합니다({progress}).", missing=basic.missing(desk.lang), progress=basic.progress(desk.lang)) if basic.short
+        else desk.say("기본전공 {required}은 채웠습니다.", required=basic.needed(desk.lang))
+    )
+
+
 def _major_part(desk: Desk) -> Reply:
     """기본전공 얼마나 남았어?, 심화전공 어디까지 했어? 졸업 요건 진단(course_diagnosis.py)이 센 값을 그대로 쓴다."""
     lang, history = desk.lang, next((item for item in COURSE_HISTORIES if item.student_id == desk.record.profile.id), None)
@@ -261,13 +293,8 @@ def _major_part(desk: Desk) -> Reply:
     if desk.question.focus == "basic_major":
         required = [code for module in curriculum.BASIC_MAJOR for code in module.required]
         chosen = [code for module in curriculum.BASIC_MAJOR for code in module.elective]
-        basic = Requirement("basic_major", "기본전공", sum(curriculum.COURSES[code].credits for code in (*required, *chosen) if code in passed),
-                            curriculum.BASIC_MAJOR_CREDITS, "학점")
-        left = [code for code in required if code not in passed]
-        first = (
-            desk.say("기본전공은 {missing} 부족합니다({progress}).", missing=basic.missing(lang), progress=basic.progress(lang)) if basic.short
-            else desk.say("기본전공 {required}은 채웠습니다.", required=basic.needed(lang))
-        )
+        basic, _ = _basic_major(desk)
+        left, first = [code for code in required if code not in passed], basic_major_state(desk)
         rows = [
             listing("들은 과목", (code for code in (*required, *chosen) if code in passed)),
             listing("꼭 들어야 하는데 남은 과목", left),
@@ -419,16 +446,16 @@ def _retake(desk: Desk) -> Reply:
     )
 
 
-def _with_grades(desk: Desk) -> str | None:
+def _with_grades(desk: Desk, among: Sequence[Attempt] | None = None) -> str | None:
     """「D 받은 과목 있어?」처럼 성적을 콕 집어 물으면 그 성적을 받은 과목부터 적는다."""
-    grades = asked_grades(desk.message)
+    grades = asked_grades(desk.message) or (grades_below(desk.message) if desk.question.topic == "grades" else ())
     if not grades or grades == ("F",):
         return None
     major = bool(_MAJOR_ASKED.search(desk.message)) and not _GENERAL_ASKED.search(desk.message)
     label = grades[0][0] if len(grades) == 2 and grades[0][0] == grades[1][0] else desk.listed(grades)
     found = [
         course_ref(attempt.name(desk.lang), attempt.grade, desk.lang) if len(grades) > 1 else attempt.name(desk.lang)
-        for attempt in desk.progress.recognized if attempt.listed_code and attempt.grade in grades and (not major or attempt.kind in _MAJOR_KINDS)
+        for attempt in (desk.progress.recognized if among is None else among) if attempt.listed_code and attempt.grade in grades and (not major or attempt.kind in _MAJOR_KINDS)
     ]
     if major:
         return (
@@ -452,7 +479,12 @@ def _next_term(desk: Desk) -> Reply:
         blocks = [first, credit_cap(progress, lang), desk.join(desk.total(), total.how if total else None)]
         mentioned = shortages
     else:
-        blocks = [desk.total(), total.how if total else None, desk.besides_credits()]
+        major = desk.shortage("major")
+        blocks = [
+            desk.say("다음 학기({term})에는 전공 과목부터 신청하세요. {label} {missing}이 남았습니다.", term=term_label(progress.next_term, lang), label=major.label, missing=major.missing_text)
+            if major else None if total else desk.say("졸업 학점은 다 채워서, 학점 때문에 다음 학기에 꼭 들어야 할 과목은 없습니다."),
+            desk.total() if total else None, total.how if total else None, desk.besides_credits(),
+        ]
         mentioned = desk.record.shortages
     return Reply(
         [*blocks, *(desk.say("{label}: {text}", label=item.label, text=item.reason) for item in unchecked)],
@@ -537,6 +569,10 @@ def _grades(desk: Desk) -> Reply:
     reply = dict(
         shortages=desk.shortages("gpa"), actions=["counseling_center"] if desk.warned_now() else [], articles=[_GRADES, _CREDITS],
     )
+    if desk.question.focus == "course" and not _named_codes(desk):
+        # 표에 없는 과목 이름을 댔다. 비슷한 과목을 지레짐작하지 않고 들은 과목을 모두 보여 준다.
+        return replace(_taken(replace(desk, question=RecordQuestion("grades", "taken"))), lead=desk.say(
+            "물으신 과목을 컴퓨터공학전공 교육과정표에서 찾지 못했습니다. 지금까지 이수한 과목을 모두 적으니 여기서 확인하세요."))
     if asked := _asked_courses(desk):
         return Reply(
             [
@@ -594,7 +630,12 @@ def _grades(desk: Desk) -> Reply:
 
 _SCHOOL_YEARS = ("y1", "y2", "y3", "y4")
 _MAJOR_KINDS = ("major_required", "major_elective")
+_MSC_KINDS = ("msc", "general_foundation")  # 2025학년도 교육과정은 MSC를 학문기초라고 부른다
 _MAJOR_ASKED = re.compile(r"전공|전필|\bmajor\b|专业|मेजर", re.IGNORECASE)
+_KIND_ASKED = re.compile(r"(?:전공)?\s*필수\s*(?:였|이었|인지|인가)|선택\s*(?:이었|였|인지|인가)|required|elective|必修|选修|अनिवार्य", re.IGNORECASE)
+_LEFT_ASKED = re.compile(r"남|부족|모자|더\s*(?:들|따|채|필요)|채워야|들어야|\b(?:left|remain\w*|need|short|more|missing)\b|还|差|剩|缺|需|बाक[ीि]|बच|और|कम|चाहिए", re.IGNORECASE)
+_GRADE_WORDS = re.compile(r"성적|학점|점수|평점|grade|gpa|mark|成绩|绩点|分数|ग्रेड|नंबर|अंक|जीपीए", re.IGNORECASE)
+_MSC_ASKED = re.compile(r"(?<![a-z])msc(?![a-z])", re.IGNORECASE)
 _GENERAL_ASKED = re.compile(r"교양|교필|교선|general education|gen ?ed|通识|教养|सामान्य शिक्षा", re.IGNORECASE)
 
 
@@ -602,19 +643,27 @@ def _taken(desk: Desk) -> Reply:
     """나 지금까지 뭐 들었어?, 1학년 때 들은 전공이 뭐야? 이수한 과목을 학기마다 한 줄로 적는다."""
     progress, lang, focus = desk.progress, desk.lang, desk.question.focus
     terms = progress.terms if focus == "taken" else progress.terms[(int(focus[1]) - 1) * 2:int(focus[1]) * 2]
-    major, general = _MAJOR_ASKED.search(desk.message), _GENERAL_ASKED.search(desk.message)
+    major, general, msc = _MAJOR_ASKED.search(desk.message), _GENERAL_ASKED.search(desk.message), _MSC_ASKED.search(desk.message)
     passed = [
-        attempt for attempt in progress.passed if attempt.term in terms and (bool(major) == bool(general) or (attempt.kind in _MAJOR_KINDS) == bool(major))
+        attempt for attempt in progress.passed if attempt.term in terms and (
+            attempt.kind in _MSC_KINDS if msc else bool(major) == bool(general) or (attempt.kind in _MAJOR_KINDS) == bool(major)
+        )
     ]
     if not passed:
         return Reply([desk.say("{term}에 들은 과목이 이 기록에 없습니다.", term=desk.say("{year}학년", year=focus[1]))], articles=[_GRADES])
     failed = [attempt for attempt in progress.failed if attempt.term in terms and attempt.listed_code]
+    graded = _GRADE_WORDS.search(desk.message) is not None
+    average = None
+    if graded and focus != "taken" and not (major or general or msc):
+        average = desk.say("{term} 평점평균은 {gpa}입니다.", term=desk.say("{year}학년", year=focus[1]), gpa=average_text(
+            grade_average((item.grade, item.credits) for item in progress.attempts if item.term in terms)))
     return Reply(
         [
+            _with_grades(desk, [item for item in progress.recognized if item.term in terms]), average,
             desk.say("이수한 과목은 {count}, {credits}입니다.", count=amount(len(passed), "과목", lang), credits=amount(sum(item.credits for item in passed), "학점", lang)),
             [
                 Row(desk.listed(names), term_label(term, lang))
-                for term in terms if (names := [attempt.name(lang) for attempt in passed if attempt.term == term])
+                for term in terms if (names := [f"{item.name(lang)} {item.grade}" if graded else item.name(lang) for item in passed if item.term == term])
             ],
             desk.say("F를 받아 이수한 것으로 세지 않은 과목: {courses}.", courses=desk.listed(item.name(lang) for item in failed)) if failed else None,
         ],
@@ -814,18 +863,22 @@ def build_record_answer(
     find_article: Callable[..., dict | None] | None = None,
 ) -> dict:
     """채팅 응답 하나. 여섯 필드는 규정 답과 같고 `record`만 더 있다. find_article이 없으면(색인이 없으면) 인용은 빈 목록이다."""
+    question = turn(question, message)
     desk = Desk(build_student_record(student_id, lang), read_progress(student_id), question, message, lang)
     reply = TOPICS[question.topic](desk)
+    # 콕 집어 물은 것의 답을 맨 앞에 놓는다. 아래 문단이 같은 말로 시작하면 한 번만 적는다.
+    first = [*lead(desk), *([reply.lead] if reply.lead else [])]
+    blocks = [*first, *(block for block in reply.blocks if block not in first)]
     citations = [find_article(*article) for article in reply.articles] if find_article is not None else []
     return {
         "session_id": session_id or str(uuid.uuid4()),
-        "answer": render(reply.blocks, markdown=markdown, lang=lang),
+        "answer": render(blocks, markdown=markdown, lang=lang),
         "citations": [citation for citation in citations if citation is not None],
         "answered": True,
         "personalized": True,
         "latency_ms": ZERO_LATENCY,
         "record": ChatRecord(
-            student_id=student_id, topic=question.topic, headline=next(filter(None, reply.blocks)), shortages=reply.shortages, unchecked=reply.unchecked,
+            student_id=student_id, topic=question.topic, headline=next(filter(None, blocks)), shortages=reply.shortages, unchecked=reply.unchecked,
             actions=[make_action(key, lang) for key in reply.actions], basis=[
                 *([curriculum.basis("406·417", lang)] if question.focus == "course" else []), *topic_basis(student_id, question.topic, lang),
             ],

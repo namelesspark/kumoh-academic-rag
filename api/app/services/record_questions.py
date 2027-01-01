@@ -453,6 +453,17 @@ _SCHOOL_YEAR = _any(
     _whole(r"(?:वर्ष|साल|ईयर) [1-4]", r"(?:पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)"),
 )
 _SCHOOL_YEAR_KO = re.compile(r"[1-4](?=학년)")
+# 「1학년 때」, 「in my first year」, 「大一的时候」처럼 그 학년에 있었던 일을 말하는 꼴. 「저 3학년인데」, 「I'm a first year student」는 지금 학년을 알린 말이라 아니다.
+_IN_YEAR = _any(
+    r"(?P<a>[1-4])학년(?!인데|이고|이에요|입니다|이야|이라|마쳤|끝났|재학|올라|복학)(?:[12]학기)?(?:때|에|의|동안|성적|평점|학점|과목|전공|전필|수업|들은|필수)",
+    r"\b(?:in|from|during|of|my|for) (?:the |my )?(?P<b>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)", r"(?P<c>大[一二三四])(?:的|时|学年|上的|修的|成绩|绩点|那年|必修)", r"(?P<d>[一二三四])年级(?:的|时|成绩|绩点|必修)",
+    _whole(r"(?P<e>पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)(?= (?:में|की|के|का)(?! छात्र))", r"(?P<f>pehle|dusre|teesre|chauthe) saal"),
+)
+_YEAR_WORDS = {
+    "freshman": 1, "first": 1, "sophomore": 2, "second": 2, "junior": 3, "third": 3, "senior": 4, "fourth": 4, "大一": 1, "大二": 2, "大三": 3, "大四": 4,
+    "一": 1, "二": 2, "三": 3, "四": 4, **dict(zip(map(one_spelling, ("पहले", "दूसरे", "तीसरे", "चौथे")), (1, 2, 3, 4))), "pehle": 1, "dusre": 2, "teesre": 3, "chauthe": 4,
+}
+_SEASON_TERM = re.compile(r"\b(?P<s1>spring|fall|autumn) (?:semester|term)?(?: of| in)?(?: my| the)? ?(?P<y1>freshman|first|sophomore|second|junior|third|senior|fourth) year\b|\b(?P<y2>freshman|first|sophomore|second|junior|third|senior|fourth)(?: year)? (?P<s2>spring|fall|autumn)\b")
 _TAKEN = _any(_KO_TAKEN, _EN_TAKEN, _ZH_TAKEN, _whole(_HI_TAKEN))
 _MAJOR_GPA = _any(r"전공(?:과목)?(?:의|만)?(?:평점|평균|학점평균|성적)", r"\bmajor gpa\b", r"专业(?:课)?(?:绩点|平均分|gpa)", _whole(r"मेजर (?:gpa|जीपीए)"))
 _DIGIT = {"一": 1, "二": 2, "三": 3, "四": 4, "上": 1, "下": 2}
@@ -530,6 +541,8 @@ def _focus(topic: RecordTopic, read: _Read) -> str | None:
     if topic == "required_courses":
         return "retake" if _RETAKE.search(read.text) else "next_term" if _NEXT_TERM.search(read.text) else None
     if topic == "grades":
+        if match := _SEASON_TERM.search(read.text):
+            return f"y{_YEAR_WORDS[match['y1'] or match['y2']]}-{1 if (match['s1'] or match['s2']) == 'spring' else 2}"
         if _TAKEN.search(read.text) and not _YEAR_TERM.search(read.text) and not _GRADE_TERM.search(read.text):
             return "y" + match[0][0] if (match := _SCHOOL_YEAR_KO.search(read.text)) else "taken"
         if _MAJOR_GPA.search(read.text):
@@ -538,8 +551,35 @@ def _focus(topic: RecordTopic, read: _Read) -> str | None:
             return "%d-%d" % _numbers(match)
         if match := _GRADE_TERM.search(read.text):
             return "y%d-%d" % _numbers(match)
-        return "latest" if _LATEST.search(read.text) else None
+        return "latest" if _LATEST.search(read.text) else f"y{year}" if (year := _year_in(read.text)) else None
     return None
+
+
+def _year_in(text: str) -> int | None:
+    match = _IN_YEAR.search(text)
+    return None if match is None else next(_YEAR_WORDS.get(value) or int(value) for value in match.groupdict().values() if value)
+
+
+def matching_text(message: str) -> str:
+    """규칙이 찾는 꼴로 다듬은 글. 한국어와 중국어는 띄어쓰기와 문장 부호를 지운다."""
+    return _read(message).text
+
+
+def school_year(message: str) -> int | None:
+    """「1학년 때」의 1. 지금 몇 학년인지 알린 말이면 None이다."""
+    return _year_in(matching_text(message))
+
+
+def names_both_areas(message: str) -> bool:
+    """전공과 교양을 나란히 말했는지. 「교양만 들어서 이제 전공만 들으면 돼?」에는 둘 다 답한다."""
+    text = matching_text(message)
+    return all(pattern.search(text) for _, pattern in _AREA)
+
+
+def names_both_majors(message: str) -> bool:
+    """기본전공과 심화전공을 나란히 물었는지."""
+    text = matching_text(message)
+    return bool(_BASIC_MAJOR.search(text) and re.search(r"심화|\badvanced\b|深化|进阶|高级|एडवांस्ड|उन्नत", text))
 
 
 def sharpen(question: RecordQuestion, message: str) -> RecordQuestion:
@@ -549,7 +589,7 @@ def sharpen(question: RecordQuestion, message: str) -> RecordQuestion:
     if question.focus == "taken" and find_courses(message)[0]:
         return RecordQuestion("grades", "course")  # 「캡스톤 한 걸로 나오나」: 이름을 댔으면 목록이 아니라 그 과목을 답한다.
     focus = _focus("grades", _read(message))
-    return RecordQuestion("grades", focus) if focus and focus[-1].isdigit() else question
+    return RecordQuestion("grades", focus) if focus and (focus[-1].isdigit() or focus == "major" and question.focus is None) else question
 
 
 def _made_of(text: str, words: frozenset[str]) -> bool:
@@ -592,7 +632,7 @@ _COURSE_TOPICS = (None, "required_courses", "credits")
 _OTHER_COURSES = _any(
     r"말고", r"빼고", r"빼면", r"제외", r"이외", r"외에", r"(?:뭐|뭘|무엇)(?:를|을|가|부터|더)*(?:남|들|듣|해야|안들|신청|수강)", r"(?:무슨|어떤|어느)(?:과목|수업)", r"(?:학점|과목)(?:이|은|을)?(?:얼마나|몇|더).*(?:남|더|들어야|채워)", r"(?:얼마나|몇)(?:학점|과목)(?:이|은|을)?.*(?:남|더|들어야|채워)",
     r"\b(?:except|other than|besides|apart from|excluding)\b", r"\b(?:which|what)(?: other| else)? (?:courses?|classes|subjects?)\b", r"\bwhat (?:else|should i take|do i take)\b", r"除了|除外", r"(?:哪些|什么|哪几门)课", r"多少学分",
-    _whole(r"के अलावा", r"छोड़कर", r"(?:कौन से|कौनसे|कौन-से|कितने) \S+"),
+    _whole(r"के अलावा", r"छोड़कर", r"(?:कौन से|कौनसे|कौन-से|कितने) \S+", r"अगला (?:जरुरी|जरूरी|अनिवार्य) \S+"),
 )
 _COURSE_FIRST = _any(r"먼저", r"선수과목", r"선이수", r"들으려면", r"듣기전", r"\bprerequisites?\b", r"\bbefore\b", r"先修|先学", _whole(r"पहले"))
 # 과목 이름이 나와도 기록으로 답할 수 없는 말: 정원, 강의실, 결석, 이수 기준.
@@ -603,7 +643,7 @@ _COURSE_BLOCKED = _any(
 # 기록에 없는 것을 묻는 말. 「나·내」가 있어도 기록으로 답하지 않는다: 「진로상담 어디서 신청해요? 저 한 번 남았는데」
 _NOT_IN_RECORD = _any(
     r"어디(?:서|로|야|예요|에요|에있|인가)", r"다른(?:가|지|점|건)", r"다르", r"달라(?:요|$|\?)", r"일반적으로", r"넘어가", r"버려", r"몇점(?:부터|이하|이상|미만)", r"부터(?:나오|주는|뜨|받는)", r"졸업(?:을)?안하(?:고|면)", r"더다니",
-    r"\bwhere (?:do|can|should|is|are|to)\b(?! i stand)", r"\bwhich (?:building|office|room|website|site)\b", r"在哪", r"哪(?:里|儿|栋|座|个(?:楼|办公室|网站))", r"(?<!\S)(?:कहां|कहाँ|किधर)(?!\S)", r"\b(?:kahan|kahaan|kidhar)\b", r"\bpadh(?:ate|aya|ata|ai)\b", r"(?<!\S)पढ़ा(?:ते|या|ता)", r"(?:假如|如果|要是).*(?:会|吗)",
+    r"\bwhere (?:do|can|should|is|are|to)\b(?! i stand)", r"\bwhich (?:building|office|room|website|site)\b", r"在哪", r"哪(?:里|儿|栋|座|个(?:楼|办公室|网站))", r"(?<!\S)(?:कहां|कहाँ|किधर)(?!\S| (?:अटक|खड़|रुक|पहुंच|पहुँच))", r"\b(?:kahan|kahaan|kidhar)\b", r"\bpadh(?:ate|aya|ata|ai)\b", r"(?<!\S)पढ़ा(?:ते|या|ता)", r"(?:假如|如果|要是).*(?:会|吗)",
 )
 _NAMED_PARTS = ("basic_major", "advanced_major", "thesis", "volunteering")
 _PROGRESS = _any(
