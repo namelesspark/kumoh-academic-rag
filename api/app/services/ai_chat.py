@@ -46,7 +46,8 @@ from app.services.open_case import (
     open_case_prompt,
 )
 from app.services.record_questions import RecordQuestion
-from app.services.record_sorter import MAX_LABEL_CHARS, SORT_SECONDS, read_label, sort_messages
+from app.services.record_parts import claimed_done, closer, several
+from app.services.record_sorter import MAX_LABELS_CHARS, MAX_LIST_CHARS, RULES, SORT_SECONDS, SORT_SLOT_SECONDS, Asked, Sorting, read_label, read_list, sort_messages
 from app.services.retake_question import with_retake_terms
 
 
@@ -1615,12 +1616,12 @@ class AiChat:
 
     def request_body(
         self, result: dict, message: str, mode: str, *, lang: str = "ko", translating: bool = False,
-        markdown: bool = False, previous: Sequence[str] = (), sorting: bool = False,
+        markdown: bool = False, previous: Sequence[str] = (), sorting: str = "",
     ) -> bytes:
         payload = {
             "model": self._settings.model,
             "messages": (
-                sort_messages(_clean(message), [_clean(question) for question in previous]) if sorting
+                sort_messages(_clean(message), [_clean(question) for question in previous], listing=sorting == "list") if sorting
                 else follow_up_messages(previous, message) if previous
                 else translation_messages(message) if translating
                 else build_messages(result, message, lang=lang, markdown=markdown)
@@ -1644,7 +1645,7 @@ class AiChat:
     async def _pieces(
         self, result: dict, message: str, mode: str, started: float, *,
         lang: str = "ko", slot_held: bool = False, translating: bool = False, markdown: bool = False,
-        previous: Sequence[str] = (), sorting: bool = False,
+        previous: Sequence[str] = (), sorting: str = "",
     ) -> AsyncIterator[tuple[str, str]]:
         """자리를 잡고 위쪽에 묻는다. ("thinking" | "answer", 조각)을 차례로 낸다."""
 
@@ -1715,8 +1716,10 @@ class AiChat:
                         raise AiUnavailable
         return "".join(parts).strip()
 
-    async def sort_record(self, message: str, previous: Sequence[str] = ()) -> RecordQuestion | str | None:
-        """이 학생의 기록을 묻는 글인지 AI에게 한 낱말로 고르게 한다. 규정을 묻는 글이면 record_sorter.RULES다.
+    async def sort_record(self, message: str, previous: Sequence[str] = (), *, own: bool = False) -> Sorting | None:
+        """이 학생의 기록을 묻는 글인지 AI에게 한 낱말로 고르게 하고, 여러 가지를 말한 글이면 물은 것을 하나씩 나누게 한다. 규정을 물은 글이면 `asked`가 비어 있다.
+
+        own이면 낱말표가 이미 기록을 물은 글이라고 한 짧은 글이다. 고르지 않고 바로 나눈다.
 
         보내는 것은 질문뿐이다. 늦거나 실패하거나 정해 둔 낱말이 아니면 None이라서, 낱말표가 정한 대로 간다.
         """
@@ -1724,9 +1727,17 @@ class AiChat:
         started = self._clock()
         try:
             async with asyncio.timeout(SORT_SECONDS):
-                await self._slots.acquire(SORT_SECONDS)
+                await self._slots.acquire(SORT_SLOT_SECONDS)
                 try:
-                    return read_label(await self._short_answer(message, started, MAX_LABEL_CHARS, previous=previous, sorting=True), message)
+                    if own:
+                        return read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message)
+                    label = read_label(await self._short_answer(message, started, MAX_LABELS_CHARS, previous=previous, sorting="label"), message)
+                    if label == RULES or label is None:
+                        return Sorting(rules=True) if label else None
+                    one = Sorting((Asked(closer(label, message), message),), done=tuple(claimed_done(message)))
+                    if not several(message):
+                        return one
+                    return read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message) or one
                 finally:
                     self._slots.release()
         except Exception:

@@ -92,7 +92,7 @@ _KO_TAKEN = (
 _KO = _Rules(
     topics=(
         ("warning", _any(r"(?:학사|학업|성적)경고", r"학사경보", r"(?:^|[나저내제난])경고(?:를|가|는)?(?:지금|총|누적)?(?:몇번|몇회|받았|받은|맞았|떴|상태)", r"(?:^|[^가-힣]|[나저내제난])학고(?![사시급등교])", r"제적", r"퇴학")),
-        ("extracurricular", _any(r"비교과", r"마일리지", r"비스킷", r"biskit", r"자기주도활동", r"취업진로", r"진로상담", r"진로교육", r"취업교육", r"취업상담", _KO_COUNSELED,
+        ("extracurricular", _any(r"비교과", r"마일리", r"비스킷", r"biskit", r"자기주도활동", r"취업진로", r"진로상담", r"진로교육", r"취업교육", r"취업상담", _KO_COUNSELED,
             r"(?:지도)?교수님?(?:과|와|랑|이랑|하고|의|한테)?.*(?:상담|면담)(?:으로|했|한|횟수|기록|몇)")),
         ("required_courses", _any(
             r"전공필수", r"전필", r"교양필수", r"필수교양", r"교필", r"필수과목", r"필수교과", r"필수로", r"재수강",
@@ -104,7 +104,7 @@ _KO = _Rules(
         )),
         ("grades", _any(
             _KO_TAKEN, r"(?<![a-z])[abc](?:\+|0|제로|플러스|쁠)?이상(?:을|를)?(?:받은|맞은|인)", r"(?:(?<![a-z])[ab]|에이|비)(?:\+|0|제로|플러스|쁠)(?:를|을)?(?:받은|맞은|나온)(?:과목|수업|거|것|게|적)", r"성적", r"평점", r"평균학점", r"학점평균", r"gpa", r"몇점(?:을)?(?:받|맞)",
-            r"(?<!이수)(?<!취득)(?<!졸업)(?<!전공)(?<!교양)(?<!선택)(?<!남은)(?<!필요한)(?<!총)학점(?:이|은|을)?(?:지금)?(?:몇점|몇이|몇인|몇임|몇일|어때|어떤가|어떻게돼|어떻게되|좋|낮|높|개?망|조[졌진])", r"학점(?:이|은|을)?[1-4](?:\.\d+)?점(?:대|이상|넘|은|을|이)", r"(?:망한|조진|말아먹은|터진)학기", r"(?:에이|비)(?:플러스|플|쁠|제로)(?:는|은|가)?(?:총|모두)?몇",
+            r"(?<!이수)(?<!취득)(?<!졸업)(?<!전공)(?<!교양)(?<!선택)(?<!남은)(?<!필요한)(?<!총)학점(?:이|은|을)?(?:지금)?(?:몇점|몇이|몇인|몇임|몇일|어때|어떤가|어떻게돼|어떻게되|좋|낮|높|개?망|조[졌진])", r"학점(?:이|은|을)?[1-4](?:\.\d+)?점(?:대|이상|넘|은|을|이)", r"(?:망한|조진|말아먹은|터진)학기", r"(?:에이|비)(?:플러스|플|쁠|제로)(?:는|은|가)?(?:총|모두)?몇", r"(?<![a-z])[a-d]학점(?:은|는|이)?(?:총|모두|전부)?(?:몇(?:개|과목|갠)|개수)",
             r"(?:내|제|나의|저의)학점(?:좀)?(?:알려|보여|조회|확인|봐|뭐|얼마(?:야|예요|에요|인|임|$))",
         )),
         ("credits", _any(r"학점", r"기본전공", r"심화전공", r"심화트랙", r"트랙", r"(?:전공|교양).*초과", r"몇학기(?:가|를)?(?:나)?(?:더)?(?:남|다녀|들어야)")),
@@ -131,7 +131,7 @@ _KO = _Rules(
         rf"(?:^|\s)(?:나|내|저|제|난)(?=(?:{_KO_NOUN}))", r"(?:^|\s)전\s(?=졸업|학사경고|학고|뭐|뭘|얼마나|몇|앞으로|지금)",
     ),
     state=_any(
-        r"남았", r"남은", r"남아", r"초과(?:됐|했|한|야|인)", r"완성", r"밀린", r"밀렸", r"반영(?:됐|되었|된|되어)", r"(?:걸로|것으로|걸루)(?:돼|되|나와|떠|뜨|나오|잡)", r"잡혀있", r"안한(?:거|것|게)", r"넘(?:는지|나|긴|어)", r"뭐나왔", r"들어갔", r"(?:이제|더|더는|더이상)안(?:들어|해|채워|받아)도(?:되|돼)", r"지금상태", r"이러다", r"이미들은", r"아직안(?:했|한|들|채|받)", r"다된(?:거|것)", r"남나", r"남음", r"남지", r"남는지", r"부족(?!하면)", r"모자라(?!면)", r"모자란", r"모자랄", r"빠진", r"빠졌", r"빠[트뜨]린", r"안들은", r"안들었", r"못들은", r"못들었", r"미이수", r"못채",
+        r"남았", r"남은", r"남아", r"초과(?:됐|했|한|야|인)", r"완성", r"밀린", r"밀렸", r"반영(?:됐|되었|된|되어)", r"(?:걸로|것으로|걸루)(?:돼|되|나와|떠|뜨|나오|잡)", r"잡혀있", r"들어가있", r"완료(?:됐|되었|된|했)", r"(?:했|받았|냈)는지만", r"안한(?:거|것|게)", r"넘(?:는지|나|긴|어)", r"뭐나왔", r"들어갔", r"(?:이제|더|더는|더이상)안(?:들어|해|채워|받아)도(?:되|돼)", r"지금상태", r"이러다", r"이미들은", r"아직안(?:했|한|들|채|받)", r"다된(?:거|것)", r"남나", r"남음", r"남지", r"남는지", r"부족(?!하면)", r"모자라(?!면)", r"모자란", r"모자랄", r"빠진", r"빠졌", r"빠[트뜨]린", r"안들은", r"안들었", r"못들은", r"못들었", r"미이수", r"못채",
         r"안채", r"더(?:들어야|채워야|필요|있어야|해야|따야|모아야|받아야|들으면|채우면|들어야)", r"채웠", r"충족했", r"충족됐", r"충족되었", r"충족한", r"충족하(?:고있|는지|나|니)", r"충족돼", r"넘었", r"통과했", r"다들었", r"이수했", r"이수한", r"땄", r"딴거",
         r"그만(?:들어|해|채워|받아)도(?:되|돼)", r"(?:기록|등록|처리|저장)(?:돼|되어|된)", r"기록에(?:는|도)?(?:몇|어떻게|있|없|나오|뭐)", r"있음", r"냈", r"보냈",
         r"받았", r"받은적", r"받은(?:과목|수업|거|것|횟수)", r"맞았", r"맞은", r"걸렸", r"걸린", r"떴", r"모았", r"모은", r"들었(?:어|지|나|는지|니|습)", r"대상(?:이야|인가|이에요|이예요|맞|일까|입니까|이니|인지)", r"이대로",
@@ -198,7 +198,7 @@ _EN = _Rules(
     topics=(
         ("grades", _any(_EN_TAKEN)),
         ("warning", _any(r"\bacademic (?:warnings?|probation|standing)\b", r"\bprobation\b", r"\bexpel\w*", r"\bexpulsion\b", r"\bdismiss\w*", r"\bkicked out\b", r"\bwarnings?\b")),
-        ("extracurricular", _any(r"\bextra ?-?curricul\w*", r"\bnon ?-?curricul\w*", r"\bco ?-?curricul\w*", r"\bmileage\b", r"\bbiskit\b", r"\bcareer (?:counsel\w*|educat\w*|consult\w*)", r"\b(?:advis[oe]r|professor|faculty)(?:'s)? (?:counsel\w*|consult\w*|meetings?)", r"\bcounsel\w* (?:sessions? )?with my (?:advis[oe]r|professor)")),
+        ("extracurricular", _any(r"\bextra ?-?curricul\w*", r"\bnon ?-?curricul\w*", r"\bco ?-?curricul\w*", r"\bmile?age\b", r"\bbiskit\b", r"\bcareer (?:counsel\w*|educat\w*|consult\w*)", r"\b(?:advis[oe]r|professor|faculty)(?:'s)? (?:counsel\w*|consult\w*|meetings?)", r"\bcounsel\w* (?:sessions? )?with my (?:advis[oe]r|professor)")),
         ("required_courses", _any(
             rf"\b(?:required|mandatory|compulsory|core)(?: major| general education| gen ed)? {_EN_COURSES}", r"\brequired majors?\b", r"\brequired (?:major )?ones\b", r"\bre-?tak(?:e|es|ing|en)\b", rf"\bfail(?:ed|ing)?\b.*\b{_EN_COURSES}", rf"\b{_EN_COURSES}.*\bfail(?:ed|ing)?\b",
             r"\bdid i fail\b", r"\bf'?s\b", r"(?<!graduate )(?<!graduate in )(?<!graduate by )\bnext (?:semester|sem|term|year)\b", rf"\b(?:which|what|recommend|suggest)(?: \w+)? {_EN_COURSES}", rf"\b{_EN_COURSES} (?:should|do|must|have|am|left|remaining|to take|that i|i )", rf"\b(?:missing|remaining|left) {_EN_COURSES}", r"\bwhat (?:should|do) i (?:have to |need to )?take\b",
@@ -212,6 +212,7 @@ _EN = _Rules(
         r"\bhow (?:do|can|should|could|would|to)(?: i| we)? (?:\w+ )?(?:apply|book|schedule|arrange|reserve|register|enrol\w*|re-?take|check|view|see|access|find|get|obtain|change|drop|withdraw|request|submit|contact|improve|raise|increase|boost|correct|cancel|print|download)\b", r"\bsubmit\w*",
         r"\bcertificat\w*", r"\bdiploma\b", r"\bscholarship\w*", r"\btuition\b", r"\bleave of absence\b", r"\bleave\b", r"\btransfer\w*", r"\bexchange\b", r"\bgraduate (?:school|student|program|course)\w*", r"\bmaster'?s\b", r"\bphd\b", r"\bdoctor\w*", r"\bdouble major", r"\bminor\b",
         r"\bfriends?\b", r"\broommates?\b", r"\b(?:mer|apn)[aei] (?:\w+ )?(?:bhai|behe?n|bahan|dost|cousin|senior|junior)\b", r"\bus(?:ko|ka|ke|ki)\b", r"\bearly\b", r"\bwithout\b", r"\bwith (?:a |an )?\d", r"\bceremony\b", r"\bpostpon\w*", r"\bdefer\w*", r"\bpolic(?:y|ies)\b", r"\bregulations?\b", r"\brules?\b", r"\barticle \d", r"\bstudents?\b", r"\bfreshm[ae]n\b", r"\bsummer\b", r"\bwinter\b", r"\bdorm\w*", r"\bprofessors?\b",
+        r"\babsen\w*", r"\battend\w*", r"\bskip\w* (?:my |a |the |some |too many )?(?:class(?:es)?|lectures?|lessons?)\b", r"\b(?:miss|missed) (?:\w+ ){0,3}(?:class(?:es)?|lectures?|lessons?)\b", r"\b(?:class(?:es)?|lectures?|lessons?) (?:can|could|may|did|have) i (?:miss|missed|skip\w*)\b",
         r"\bcan i (?:still )?re-?take\b", r"\bam i allowed\b", r"\bcan i take (?:up|more|at most|\d+)\b", r"\bcredits? can i (?:take|register|enrol)", r"\bper semester\b", r"\bmaximum\b", r"\bmax\b", r"\bis it possible\b", r"\bdo(?:es)? .* count\b", r"\bafter (?:i )?graduat\w*", r"\bjobs?\b", r"\bemploy\w*", r"\binternships?\b", r"\bexams?\b", r"\b(?:running|athletic|race) track\b", r"\b(?:write|writing|change|switch|choose)\b", r"\bhomework\b", r"\bassignments?\b", r"\blibrary\b", r"\bthesis (?:format|topic|length)\b",
     ),
     own=_any(
@@ -261,7 +262,7 @@ _ZH = _Rules(
     blocked=_any(
         r"如果", r"要是", r"假如", r"若是", r"的话", r"什么时候(?!.{0,3}毕业)", r"何时(?!.{0,3}毕业)", r"几号", r"截止", r"期限", r"怎么(?:算|计算|申请|办理|查询|查|换算|提高|提升|报名)", r"如何(?:算|计算|申请|办理|查询|换算|提高|提升)", r"计算", r"申请", r"申诉", r"异议", r"更正", r"修改", r"取消", r"证明",
         r"奖学金", r"学费", r"休学", r"复学", r"转专业", r"转学", r"插班", r"编入", r"研究生", r"硕士", r"博士", r"双专业", r"双学位", r"辅修", r"提前毕业", r"早毕业", r"延期毕业", r"延毕", r"毕业典礼", r"毕业证", r"朋友", r"同学", r"室友", r"学长", r"学姐", r"留学生", r"交换生", r"新生", r"学生(?:会|要|应|如|被|的|需)",
-        r"重修(?:之后|后|以后)", r"规定", r"规则", r"条例", r"学则", r"第\d+条", r"会怎样", r"会怎么样", r"有什么后果", r"后果", r"(?<!我)会被", r"最多", r"暑期", r"季节学期", r"宿舍", r"可以重修吗", r"能重修吗", r"老师", r"教授(?!的?(?:咨询|面谈))", r"不写论文", r"没有论文", r"毕业(?:后|以后|之后|照|证|论文怎么)", r"找工作", r"工作", r"就业(?!教育|咨询|指导)", r"考试", r"认定", r"用(?:英语|英文|中文|韩语)写", r"写论文", r"换(?:方向|专业)", r"跑道",
+        r"重修(?:之后|后|以后)", r"规定", r"规则", r"条例", r"学则", r"第\d+条", r"会怎样", r"会怎么样", r"有什么后果", r"后果", r"(?<!我)会被", r"最多", r"暑期", r"季节学期", r"宿舍", r"可以重修吗", r"能重修吗", r"老师", r"教授(?!的?(?:咨询|面谈))", r"不写论文", r"没有论文", r"毕业(?:后|以后|之后|照|证|论文怎么)", r"找工作", r"工作", r"就业(?!教育|咨询|指导)", r"考试", r"认定", r"(?<!还)缺课", r"旷课", r"逃课", r"翘课", r"缺勤", r"出勤", r"缺席", r"用(?:英语|英文|中文|韩语)写", r"写论文", r"换(?:方向|专业)", r"跑道",
     ),
     own=_any(r"我", r"本人", r"俺"),
     state=_any(
@@ -438,7 +439,7 @@ def _topic(read: _Read) -> RecordTopic | None:
 
 # --- 콕 집어 물은 것 ---
 
-_RETAKE = _any(r"재수강", r"낙제", _KO_LOW, r"(?<![a-z])f(?![a-z])", r"\bre-?tak", r"\bfail", r"重修", r"挂", r"不及格", _whole(r"रीटेक", r"री-टेक", r"दोबारा", r"फिर से", r"फेल"))
+_RETAKE = _any(r"재수강", r"다시(?:들어야|들을|들으|수강|이수)", r"낙제", _KO_LOW, r"(?<![a-z])f(?![a-z])", r"\bre-?tak", r"\b(?:take|do) (?:\w+ ){0,2}again\b", r"\bfail", r"重修", r"挂", r"不及格", _whole(r"रीटेक", r"री-टेक", r"दोबारा", r"फिर से", r"फेल"))
 _NEXT_TERM = _any(r"(?:다음|담)(?:번)?(?:[12])?학기", r"내년(?:[12])?학기", r"돌아오는학기", r"\bnext (?:semester|sem|term|year)\b", r"(?:下|明年)(?:个|一)?学期", _whole(r"अगले (?:सेमेस्टर|सेम|साल|सत्र)"))
 _LATEST = _any(
     r"(?:이번|지난|저번|직전|최근|마지막)학기", r"\b(?:last|this|previous|latest|current|most recent) (?:semester|term)\b", r"(?:上|这|本|最近|最后)(?:个|一)?学期",
@@ -465,12 +466,13 @@ _YEAR_WORDS = {
     "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "freshman": 1, "first": 1, "sophomore": 2, "second": 2, "junior": 3, "third": 3, "senior": 4, "fourth": 4, "大一": 1, "大二": 2, "大三": 3, "大四": 4,
     "一": 1, "二": 2, "三": 3, "四": 4, **dict(zip(map(one_spelling, ("पहले", "दूसरे", "तीसरे", "चौथे")), (1, 2, 3, 4))), "pehle": 1, "dusre": 2, "teesre": 3, "chauthe": 4,
 }
-_SEASON_TERM = re.compile(r"\b(?P<s1>spring|fall|autumn) (?:semester|term)?(?: of| in)?(?: my| the)? ?(?P<y1>freshman|first|sophomore|second|junior|third|senior|fourth) year\b|\b(?P<y2>freshman|first|sophomore|second|junior|third|senior|fourth)(?: year)? (?P<s2>spring|fall|autumn)\b")
+_SEASON_TERM = re.compile(r"\b(?P<s1>spring|fall|autumn) (?:semester|term)?(?: of| in)?(?: my| the)? ?(?P<y1>freshman|first|sophomore|second|junior|third|senior|fourth|1st|2nd|3rd|4th) year\b|\b(?P<y2>freshman|first|sophomore|second|junior|third|senior|fourth|1st|2nd|3rd|4th)(?: year)? (?P<s2>spring|fall|autumn)\b")
 _TAKEN = _any(_KO_TAKEN, _EN_TAKEN, _ZH_TAKEN, _whole(_HI_TAKEN))
 _MAJOR_GPA = _any(r"전공(?:과목)?(?:들)?(?:만)?(?:의)?(?:따로)?(?:평점|평균|학점평균|성적)", r"\bmajor gpa\b|\b(?:gpa|average) (?:in|for|of|from|across) (?:just |only )?(?:my |the )?major\b|\bmajor (?:courses?|classes|subjects?)\b.*\b(?:gpa|average)\b", r"专业(?:课)?(?:的)?(?:平均)?(?:绩点|平均分|gpa)", _whole(r"मेजर(?: \S+){0,4} (?:gpa|जीपीए|औसत)"))
 _DIGIT = {"一": 1, "二": 2, "三": 3, "四": 4, "上": 1, "下": 2, "first": 1, "second": 2, "spring": 1, "fall": 2, "autumn": 2}
 _AREA = (
-    ("major", _any(r"전공", r"\bmajor\b", r"专业", _whole(r"मेजर", r"मुख्य विषय"))),
+    # 「컴퓨터공학 전공인데 몇 학점 남았어?」의 전공은 학생이 자기를 밝힌 말이지 전공 학점을 물은 말이 아니다.
+    ("major", _any(r"전공(?!생|자|인데|이고|이에요|입니다|이라|이야|학생)", r"(?<!science )(?<!engineering )(?<!computer )(?<!\bcs )(?<!\bce )\bmajor\b", r"(?<!计算机)(?<!工程)(?<!科学)专业", _whole(r"मेजर", r"मुख्य विषय"))),
     ("general", _any(r"교양", r"교선", r"msc", r"학문기초", r"\bgeneral education\b", r"\bgen ?ed\b", r"\bliberal arts\b", r"通识", r"公共课", r"教养", _whole(r"सामान्य शिक्षा", r"जनरल एजुकेशन", r"लिबरल आर्ट्स"))),
 )
 _FREE_ELECTIVE = _any(r"일반선택", r"일선", r"\bfree electives?\b", r"自由选修", _whole(r"मुक्त ऐच्छिक", r"फ्री इलेक्टिव"))
@@ -487,15 +489,33 @@ _SIGNED_GRADE = re.compile(r"(?<![a-z])(?P<letter>[a-d])(?P<sign>[+0])(?![+\d])(
 
 
 # 「에이쁠 몇 개야?」. 소리 나는 대로 적은 성적은 뒤에 「받은」이 없어도 부호까지 적었으면 성적이다.
+# 「A학점 몇 개야?」. 부호 없이 적으면 A+와 A0를 모두 센다.
+_COUNTED_GRADE = re.compile(r"(?<![a-z])(?P<letter>[a-df])(?P<sign>)(?P<spoken>)\s*학점\s*(?P<above>이상)?\s*(?:은|는|이|을)?\s*(?:총|모두|전부)?\s*(?=몇\s*(?:개|과목|갠)|개수)")
 _SPOKEN_GRADE = re.compile(r"(?<![가-힣])(?P<spoken>에이|비|씨|시|디)\s*(?P<sign>제로|플러스|플|쁠)(?P<letter>)\s*(?P<above>이상)?(?!\s*(?:이하|밑|아래|미만|보다))")
+
+
+_FOREIGN_GRADE = re.compile(
+    r"\b(?:got|get|getting|earned|received|with|have|had|many|an|any|every|all)\s+(?:an?\s+|any\s+|my\s+)?(?P<e>[A-D])(?P<es>[+0])?(?:'?s)?(?![A-Za-z+'])|(?:拿|得|考|是)(?:过|了|到)?(?:几个|多少个)?(?P<z>[A-D])(?P<zs>[+0])?(?![A-Za-z+])"
+    r"|(?<![A-Za-z])(?P<h>[A-D])(?P<hs>[+0])?(?:\s*(?:ग्रेड|ग्रेड्स))?\s+(?:आया|आए|आये|आई|मिला|मिले|मिली|वाले|कितने)(?![^\s?,.।])"
+)
+_FOREIGN_RANGE = re.compile(r"or (?:lower|below|higher|above|better|worse)|以下|以上|低于|高于|से (?:नीचे|कम|ऊपर|ज़्यादा|ज्यादा)|या उससे", re.IGNORECASE)
+
+
+def _foreign_grades(message: str) -> tuple[str, ...]:
+    text = normalize("NFKC", message)
+    match = None if _FOREIGN_RANGE.search(text) or re.search("[가-힣]", text) else _FOREIGN_GRADE.search(text)
+    if match is None:
+        return ()
+    letter, sign = next((match[name], match[name + "s"]) for name in "ezh" if match[name])
+    return (letter + sign,) if sign else (letter + "+", letter + "0")
 
 
 def asked_grades(message: str) -> tuple[str, ...]:
     """「D 받은 과목 있어?」가 묻는 성적. D는 D+와 D0을 모두 뜻한다. 「C+ 이하」처럼 범위를 물은 말은 빈 값이다."""
-    match = _ASKED_GRADE.search(_plain(message)) or _SIGNED_GRADE.search(_plain(message)) or _SPOKEN_GRADE.search(_plain(message))
+    match = next(filter(None, (pattern.search(_plain(message)) for pattern in (_ASKED_GRADE, _SIGNED_GRADE, _SPOKEN_GRADE, _COUNTED_GRADE))), None)
     if match is None:
-        return ()
-    letter, sign = (match["letter"] or _GRADE_LETTERS[match["spoken"]]).upper(), match["sign"]
+        return _foreign_grades(message)
+    letter, sign = (match["letter"] or _GRADE_LETTERS[match["spoken"]]).upper(), match["sign"] or None
     if letter == "F":
         return ("F",)
     exact = (letter + "+", letter + "0") if sign is None else (letter + ("0" if sign in ("0", "제로") else "+"),)
@@ -514,7 +534,7 @@ def _numbers(match: re.Match) -> tuple[int, int]:
 
 
 # 비교과 마일리지와 나란히 물으면(「비교과랑 상담 다 채웠어?」) 콕 집은 것이 아니다.
-_MILEAGE = _any(r"비교과", r"마일리지", r"\bextra ?-?curricul", r"\bmileage\b", r"非学科", r"课外", r"里程", _whole(r"पाठ्येतर", r"पाठ्येत्तर", r"माइलेज"))
+_MILEAGE = _any(r"비교과", r"마일리", r"\bextra ?-?curricul", r"(?<![a-z])mile?age(?![a-z])", r"\bbi-?gyogwa\b", r"非学科", r"非教科", r"课外", r"里程", _whole(r"पाठ्येतर", r"पाठ्येत्तर", r"माइलेज"))
 _ADVISOR = _any(r"교수님?(?:과|와|랑|이랑|하고|의|한테)?(?:상담|면담)", r"교수님?(?:과|와|랑|이랑|하고|의|한테).*(?:상담|면담)", r"\b(?:advis[oe]r|professor|faculty)\b", r"教授|导师", _whole(r"सलाहकार", r"प्रोफ[ेै]सर", r"एडवाइज[रऱ]"))
 _COUNSELING = _any(r"상담|면담", r"\b(?:counsel|consult)", r"咨询|面谈", _whole(r"परामर्श", r"काउंसलिंग", r"काउंसिलिंग"))
 _CAREER_EDUCATION = _any(r"취업진로", r"진로교육", r"취업교육", r"\bcareer educat", r"(?:就业|职业|职涯|生涯)(?:教育|指导)", _whole(r"करियर शिक्षा", r"करियर एजुकेशन"))
@@ -526,7 +546,7 @@ _ADVANCED_MAJOR = _any(
     _whole(r"एडवांस्ड मेजर", r"उन्नत मेजर", r"ट्रैक"),
 )
 _THESIS = _any(r"졸업논문", r"논문", r"졸논", r"졸작", r"졸업작품", r"\bthesis\b", r"论文", _whole(r"थीसिस", r"शोध ?-?प्रबंध"))
-_VOLUNTEERING = _any(r"봉사", r"\b(?:volunteer\w*|community service)\b", r"社会服务|志愿", _whole(r"समाज सेवा", r"वॉलंटियर\S*"))
+_VOLUNTEERING = _any(r"봉사", r"\b(?:volunt\w*|community service)\b", r"社会服务|志愿", _whole(r"समाज सेवा", r"वॉलंटियर\S*"))
 
 
 def _focus(topic: RecordTopic, read: _Read) -> str | None:
@@ -557,6 +577,8 @@ def _focus(topic: RecordTopic, read: _Read) -> str | None:
             return "%d-%d" % _numbers(match)
         if match := _GRADE_TERM.search(read.text):
             return "y%d-%d" % _numbers(match)
+        if len(named := periods(read.text)) == 1 and named[0][1]:
+            return "y%d-%d" % named[0]  # 「second semester of my first year」
         return "latest" if _LATEST.search(read.text) else f"y{year}" if (year := _year_in(read.text)) else None
     return None
 
@@ -581,7 +603,7 @@ _PERIOD_KO = re.compile(r"(?<!\d)(?P<y>[1-4])학년(?!인데|이고|이에요|�
 _PERIOD_ZH = re.compile(r"(?<!是)(?:大(?P<y>[一二三四])|(?P<n>[1-4一二三四])年级)(?!了|学生|的学生|在读)(?:的)?(?:第?(?P<s>[12一二])(?:个)?学期|(?P<u>上|下)(?!课|的课|过|了))?|(?<!年)(?<!年度)第?(?P<t>[12一二])学期")
 _PERIOD_EN = re.compile(r"(?:\b(?P<u>spring|fall|autumn|first|second)(?: (?:semester|term))? (?:of|in) (?:my |the )?)?\b(?P<y>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)(?:,? (?:the )?(?P<s>first|second|spring|fall|autumn)(?: (?:semester|term))?\b(?! year))?"
                         r"|(?<!i'm in )(?<!i am in )(?<!currently in )(?<!now in )\b(?:year (?P<n>[1-4])\b(?! student)(?:,? (?:semester|term) (?P<m>[12])\b)?|(?P<o>1st|2nd|3rd|4th) year\b(?! student))")
-_PERIOD_HI = _any(_whole(r"(?P<y>पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)"))
+_PERIOD_HI = _any(_whole(r"(?P<y>पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)(?:(?: (?:के|का|की|में))? (?P<s>पहले|दूसरे) सेमेस्टर)?"))
 _FIRST_TERM = _any(r"(?:첫|처음|맨처음)(?:번째)?학기", r"\b(?:my )?(?:very )?first (?:semester|term)\b", r"第一(?:个)?学期", _whole(r"पहले सेमेस्टर", r"पहला सेमेस्टर"))
 _THIS_YEAR = _any(r"작년|지난해|올해|올한해|금년", r"\b(?:last|this|past) year\b", r"去年|今年", _whole(r"(?:पिछले|इस|बीते) (?:साल|वर्ष)"))
 
@@ -602,7 +624,7 @@ def periods(message: str) -> list[tuple[int, int | None]]:
         else:
             word = values.get("y") or values.get("n") or values["o"]
             year, term = _YEAR_WORDS.get(word) or int(word), values.get("s") or values.get("u") or values.get("m")
-        found.append((year, None if term is None else _DIGIT.get(term) or int(term)))
+        found.append((year, None if term is None else _DIGIT.get(term) or _YEAR_WORDS.get(term) or int(term)))
     return list(dict.fromkeys(found)) or ([(1, 1)] if _FIRST_TERM.search(read.text) else [])
 
 

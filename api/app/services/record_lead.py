@@ -21,9 +21,10 @@ from app.services.record_phrases import LABELS
 from app.services.record_questions import (
     RecordQuestion, asked_grades, asks_gpa_only, asks_mark, names_area, names_both_areas, names_both_majors, names_credits, names_major_parts, names_taken, names_this_year, periods, school_year,
 )
-from app.services.record_scope import MAJOR_KINDS, absent, area_kinds, asked_area, average_of, period, period_label, received, scope, span, within
+from app.services.record_parts import leaves_out
+from app.services.record_scope import MAJOR_KINDS, absent, area_kinds, asked_area, average_of, counted as _counted, period, period_label, received, scope, span, within
 from app.services.student_record import (
-    CAPPED_AFTER, CREDIT_CAP, DISMISSAL_TOTAL, GPA_SCALE, KIND_NAMES, STUDY_TERMS, TERM_CREDITS, WARNING_GPA, Attempt, credit_cap, grade_average, same_course,
+    CAPPED_AFTER, CREDIT_CAP, DISMISSAL_TOTAL, GPA_SCALE, KIND_NAMES, REQUIRED_GPA, STUDY_TERMS, TERM_CREDITS, WARNING_GPA, Attempt, credit_cap, grade_average, same_course,
 )
 
 if TYPE_CHECKING:
@@ -58,6 +59,11 @@ def _floor_percent(earned: int, required: int) -> int:
 
 
 def _percent(desk: Desk) -> Lead:
+    focus = desk.question.focus
+    keys = ("extracurricular",) if desk.question.topic == "extracurricular" else ("major", "general") if names_both_areas(desk.message) else (focus,) if focus in ("major", "general") else ()
+    if keys:  # 「교양이랑 전공 각각 몇 퍼센트 찼어?」
+        axes = [desk.axis(key) for key in keys]
+        return [desk.say("채운 비율: {list}.", list=desk.listed(f"{axis.label} {min(_floor_percent(int(axis.earned), int(axis.required)), 100)}%({axis.progress_text})" for axis in axes))]
     axis = desk.axis("total_credits")
     return [desk.say("졸업 학점으로 보면 {percent}%를 채웠습니다({progress}).", percent=_floor_percent(int(axis.earned), int(axis.required)), progress=axis.progress_text)]
 
@@ -105,6 +111,12 @@ def _most_credits(desk: Desk) -> Lead:
         return [most]
     least = told("가장 적게 들은 것은 {credits}입니다({terms}).", min(loads.values()))
     return [desk.join(most, least) if "heavy" in found else desk.join(least, most)]
+
+
+def _besides_named(desk: Desk) -> Lead:
+    """「비교과 말고 졸업하려면 뭐 남았어?」 빼 달라고 한 그 요건만 뺀다. 상담을 뺐는데 비교과 마일리지까지 빼면 다 채운 것으로 읽힌다."""
+    others = [item for item in desk.record.shortages if item.key != leaves_out(desk.message)]
+    return [desk.say("그 밖에 모자란 요건: {list}.", list=desk.listed(map(desk.named, others))) if others else desk.say("그 밖에 확인한 요건은 모두 채웠습니다.")]
 
 
 def _each_area(desk: Desk) -> Lead:
@@ -472,7 +484,13 @@ def area_average(desk: Desk) -> str | None:
     """「1학년 전공 과목만 세면 평점평균은 2.81입니다(8학점).」"""
     terms, counts, label = scope(desk)
     found = average_of(desk, terms, counts) if label else None
-    return desk.say("{label} 과목만 세면 평점평균은 {gpa}입니다({credits}).", label=label, gpa=str(found[0]), credits=_credits(desk, found[1])) if found else None
+    if not found:
+        return None
+    said = dict(label=label, gpa=str(found[0]), credits=_credits(desk, found[1]))
+    failed = sum(item.credits for item in _counted(desk, terms) if item.grade == "F" and counts(item))
+    # 이수한 학점(26학점)과 평점에 들어간 학점(32학점)이 나란히 나오면 어느 쪽이 맞는지 알 수 없다. 다른 까닭을 함께 적는다.
+    return desk.say("{label} 과목만 세면 평점평균은 {gpa}입니다(F를 받은 {failed}까지 {credits}으로 계산).", failed=_credits(desk, failed), **said) if failed \
+        else desk.say("{label} 과목만 세면 평점평균은 {gpa}입니다({credits}).", **said)
 
 
 @_scoped
@@ -675,6 +693,29 @@ def _course_gain(desk: Desk) -> Lead:
                      grade=grade, gpa=average_text(progress.average), after=average_text(after))]
 
 
+def _whole_needed(desk: Desk) -> Lead:
+    """「졸업하려면 총 몇 학점 필요해?」"""
+    return [desk.say("졸업하려면 모두 {required}을 이수해야 합니다.", required=_credits(desk, int(desk.axis("total_credits").required)))]
+
+
+def _gpa_needed(desk: Desk) -> Lead:
+    """「졸업할 때 평점 최소 얼마 넘어야 돼?」"""
+    return [desk.say("졸업하려면 전체 평점평균이 {minimum} 이상이어야 합니다.", minimum=str(REQUIRED_GPA))]
+
+
+def _warning_line(desk: Desk) -> Lead:
+    """「평점 몇 점 밑이면 학고야?」"""
+    return [desk.say("한 학기 평점평균이 {threshold} 미만이면 학사경고를 받습니다.", threshold=str(WARNING_GPA))]
+
+
+def _retake_ok(desk: Desk) -> Lead:
+    """「B0 받은 과목도 재수강 되나요?」 성적 하나만 물었을 때 그 성적이 되는지부터 말한다."""
+    grades = asked_grades(desk.message)
+    if len(grades) != 1:
+        return []
+    return [desk.say("{grade} 성적을 받은 과목은 재수강할 수 있습니다." if grades[0] in RETAKABLE else "{grade} 성적을 받은 과목은 재수강할 수 없습니다.", grade=grades[0])]
+
+
 @_scoped
 def _pick_retake(desk: Desk) -> Lead:
     """재수강할 수 있는 과목의 수와, 다시 들었을 때 평점이 가장 많이 오르는 과목."""
@@ -747,7 +788,7 @@ def _no_major_parts(desk: Desk) -> Lead:
 
 
 def _no_dates(desk: Desk) -> Lead:
-    return [desk.say("이 기록에는 상담한 날짜가 없고 횟수만 있습니다.")] if desk.question.focus == "counseling" else []
+    return [desk.say("이 기록에는 상담한 날짜가 없고 횟수만 있습니다.")] if desk.question.focus == "counseling" and desk.axis("career") else []
 
 
 # ---------------------------------------------------------------------------
@@ -765,7 +806,7 @@ def turn(question: RecordQuestion, message: str) -> RecordQuestion:
         return RecordQuestion("grades", "course")
     if topic in ("graduation", "credits") and "attended" in found or "summary" in found and not named and question.focus in (None, "advisor"):
         return RecordQuestion("graduation")
-    if topic == "extracurricular" and "met" in found:
+    if topic == "extracurricular" and ("met" in found or question.focus is None and leaves_out(message) == "extracurricular"):
         return RecordQuestion("graduation")
     if topic == "credits" and asks_gpa_only(message):
         return RecordQuestion("grades")
@@ -808,6 +849,7 @@ def lead(desk: Desk) -> Lead:
         plans = [
             ("attended" in found, _attended),
             (topic == "graduation" and "summary" in found and not desk.asks_left(), _summary),
+            (topic == "credits" and whole and "whole_needed" in found, _whole_needed),
             (topic == "credits" and "limit" in found and not found & {"most_credits", "took"}, _credit_limit),
             (each, _each_area),
             (added_credits(desk.message) is not None and whole, _plus),
@@ -817,9 +859,10 @@ def lead(desk: Desk) -> Lead:
             (topic == "credits" and "per_term" in found and "average_load" not in found and "most_credits" not in found and (desk.asks_left() or spread_over(desk.message) is not None), _per_term),
             (topic == "credits" and "as_courses" in found and focus != "advanced_major", _as_courses),
             ("besides_credits" in found and topic == "graduation", _besides_credits),
+            (topic == "graduation" and leaves_out(desk.message) is not None, _besides_named),
             (bool(found & {"pace", "peers"}) and whole, _pace),
-            ("percent" in found and whole and "share" not in found, _percent),
-            ("credits_by_term" in found and not found & {"most_credits", "per_term"}, _credits_by_term),
+            ("percent" in found and "share" not in found and (whole or topic == "credits" and focus in ("major", "general")), _percent),
+            ("credits_by_term" in found and "most_credits" not in found and ("per_term" not in found or "took" in found and not desk.asks_left()), _credits_by_term),
             ("earned" in found and not each and topic == "credits" and focus not in ("basic_major", "advanced_major") and not found & {"credits_by_term", "excess", "most_credits", "share", "per_term", "as_courses", "average_load"} and added_credits(desk.message) is None and not desk.asks_left(), _earned),
             ("excess" in found and topic == "credits" and "most_credits" not in found, _excess),
             ("terms_left" in found and not found & {"if", "attended"}, _terms_left),
@@ -832,7 +875,9 @@ def lead(desk: Desk) -> Lead:
     elif topic == "required_courses":
         plans = [
             (focus == "next_term" and "limit" in found, _credit_limit),
+            (focus == "next_term" and "lift_gpa" in found, _pick_retake),
             (focus == "retake" and "how_many" in found and bool(grades_below(desk.message)), _grade_count),
+            (focus == "retake" and "retake_ok" in found and not named, _retake_ok),
             (focus is None and "general_required" in found, _required_general),
             (focus is None and "required_taken" in found and not desk.asks_left(), _required_taken),
             (focus is None and "behind" in found, _behind),
@@ -840,7 +885,7 @@ def lead(desk: Desk) -> Lead:
             (bool(found & {"retaken", "taken_twice"}), _retaken),
             ("failed" in found and focus == "retake" and "if" not in found and "taken_twice" not in found, _failed),
             (focus is None and names_major_parts(desk.message), _no_major_parts),
-            ("pick_retake" in found and focus == "retake" and not found & {"failed", "retaken", "taken_twice"} and not grades_below(desk.message), _pick_retake),
+            (bool(found & {"pick_retake", "course_gain"}) and focus == "retake" and not found & {"failed", "retaken", "taken_twice"} and not grades_below(desk.message), _pick_retake),
             (focus is None and school_year(desk.message) is not None, _required_of_year),
         ]
     elif topic == "grades":
@@ -848,6 +893,7 @@ def lead(desk: Desk) -> Lead:
         areas = names_both_areas(desk.message) and "taken" != focus
         compared = len(periods(desk.message)) > 1 and bool(found & {"compare", "trend"})
         plans = [
+            ("gpa_needed" in found and goal is None and focus is None, _gpa_needed),
             (goal is not None and in_term, _terms_reaching),
             (goal is not None and not in_term and "reach" in found and str(goal) != GPA_SCALE, _target),
             (compared, _compare_periods),
@@ -868,11 +914,11 @@ def lead(desk: Desk) -> Lead:
             ("failed" in found and not named and "if" not in found, _failed),
         ]
     elif topic == "warning":
-        plans = [("one_more" in found, _one_more_warning), ("until_dismissal" in found and "one_more" not in found, _until_dismissal), ("avoid_warning" in found and "one_more" not in found, _avoid_warning)]
+        plans = [("one_more" in found, _one_more_warning), ("until_dismissal" in found and "one_more" not in found, _until_dismissal), ("avoid_warning" in found and "one_more" not in found, _avoid_warning), ("warning_line" in found and not found & {"avoid_warning", "one_more"}, _warning_line)]
     elif topic == "extracurricular":
         each_term = "per_term" in found and "points" in found
         plans = [
-            (each_term, _mileage_per_term),
+            (each_term, _mileage_per_term), ("percent" in found and focus is None, _percent),
             (bool(found & {"recorded", "points", "activities"}) and not each_term and not ("points" in found and desk.asks_left()), _points), ("date" in found, _no_dates),
         ]
     told: Lead = []

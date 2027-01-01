@@ -28,7 +28,7 @@ from app.services.menu_answer import build_menu_answer
 from app.services.menu_questions import read_menu_question
 from app.services.record_answer import build_record_answer
 from app.services.record_questions import RecordQuestion, read_question
-from app.services.record_sorter import decide, needs_second_look, worth_asking
+from app.services.record_sorter import decide, is_long, needs_second_look, worth_asking
 from app.services.student_record import is_student
 
 
@@ -109,6 +109,12 @@ async def encode_events(events: AsyncIterator[Event], *, lang: str = "ko") -> As
             yield format_event("error", {**ERROR_EVENT, "message": error} if error else ERROR_EVENT)
 
 
+def _stub(request: ChatRequest) -> dict:
+    """검색 없이 만드는 임시 응답."""
+
+    return build_stub_chat_result(message=request.message, session_id=request.session_id, use_academic_data=request.use_academic_data, lang=request.lang)
+
+
 def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[dict, bool]:
     """(지금의 응답, 검색을 거쳤는지). 검색이 없으면 임시 응답(스텁)이다."""
 
@@ -120,12 +126,7 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
             relaxed=getattr(state, "ai_chat", None) is not None, **options
         )
     else:
-        result = build_stub_chat_result(
-            message=request.message,
-            session_id=request.session_id,
-            use_academic_data=request.use_academic_data,
-            lang=request.lang,
-        )
+        result = _stub(request)
     if request.lang != "ko" and getattr(state, "ai_chat", None) is None and is_foreign_question(request.message):
         result["answer"] += {
             "en": " Asking in Korean helps find regulations more accurately.",
@@ -138,7 +139,7 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
 async def _ready_result(request: ChatRequest, state, feed: MenuFeed, receive) -> dict | None:
     """규정을 찾지 않고 바로 만들 수 있는 답. 로그인한 가상 학생이 자기 기록을 물었으면 기록으로, 식단을 물었으면 식단으로 답한다.
 
-    기록을 물었는지는 낱말표가 먼저 본다. 낱말표가 놓쳤거나 길게 적은 글만 AI에게 한 낱말로 고르게 한다. AI가 없거나 늦으면 낱말표대로 간다.
+    기록을 물었는지는 낱말표가 먼저 본다. 낱말표가 놓쳤거나, 길게 적었거나, 여러 가지를 말한 글만 AI에게 나누게 한다. AI가 없거나 늦으면 낱말표대로 간다.
     기다리는 동안 브라우저가 연결을 끊으면 그 호출을 바로 멈춰 자리를 돌려준다.
     """
 
@@ -146,18 +147,25 @@ async def _ready_result(request: ChatRequest, state, feed: MenuFeed, receive) ->
     question = read_question(request.message, request.previous_questions) if signed_in else None
     if question is None and (menu := await _menu_result(request, feed)) is not None:
         return menu
-    ai = getattr(state, "ai_chat", None)
+    ai, sorting = getattr(state, "ai_chat", None), None
     if signed_in and ai is not None and (worth_asking(request.message) if question is None else needs_second_look(request.message)):
-        _, said = await run_until_disconnect(receive, ai.sort_record(request.message, request.previous_questions))
-        question = decide(question, said)
-    return _record_answer(request, state, question) if question is not None else None
+        listed = question is not None
+        here, said = await run_until_disconnect(receive, ai.sort_record(request.message, request.previous_questions, own=listed and not is_long(request.message)))
+        if not here:
+            return _stub(request)  # 읽을 사람이 없는 답이다. 규정을 찾거나 AI를 또 부르지 않는다.
+        if said is not None:
+            sorting = decide(question, said, request.message)
+            question = sorting.asked[0].question if sorting is not None else None
+        if listed and question is None:
+            return await _menu_result(request, feed)  # 「내 성적 망했는데 오늘 학식 뭐야?」: 낱말표가 기록으로 잘못 읽어 식단을 아직 보지 않았다.
+    return _record_answer(request, state, question, sorting) if question is not None else None
 
 
-def _record_answer(request: ChatRequest, state, question: RecordQuestion) -> dict:
+def _record_answer(request: ChatRequest, state, question: RecordQuestion, sorting: Sorting | None = None) -> dict:
     retrieval = state.chat_retrieval
     return build_record_answer(
         question, request.message, request.student_id, request.session_id, lang=request.lang,
-        find_article=partial(retrieval.find_article, lang=request.lang) if retrieval is not None else None,
+        find_article=partial(retrieval.find_article, lang=request.lang) if retrieval is not None else None, sorting=sorting,
         **_format_options(request),
     )
 

@@ -461,8 +461,14 @@ SENTENCES = Phrasebook({
         "Raising your grades by retaking courses does not cancel a warning already given.", "重修提高成绩后，已受的学业警告也不会取消。",
     ),
     # --- 콕 집어 물은 것에 먼저 하는 답(record_lead.py) ---
+    "졸업하려면 모두 {required}을 이수해야 합니다.": ("You need {required} in total to graduate.", "毕业总共需要修满{required}。"),
+    "졸업하려면 전체 평점평균이 {minimum} 이상이어야 합니다.": ("You need a cumulative GPA of at least {minimum} to graduate.", "毕业要求总平均绩点不低于{minimum}。"),
+    "한 학기 평점평균이 {threshold} 미만이면 학사경고를 받습니다.": ("A semester GPA below {threshold} brings an academic warning.", "单学期平均绩点低于{threshold}即受学业警告。"),
+    "{grade} 성적을 받은 과목은 재수강할 수 있습니다.": ("A course with a {grade} can be retaken.", "成绩为{grade}的课程可以重修。"),
+    "{grade} 성적을 받은 과목은 재수강할 수 없습니다.": ("A course with a {grade} cannot be retaken.", "成绩为{grade}的课程不能重修。"),
+    "채운 비율: {list}.": ("Completed so far: {list}.", "完成比例：{list}。"),
     "{year}학년도": (
-        "academic year {year}",
+        "Academic year {year}",
         "{year}学年",
     ),
     "F를 받은 과목이나 나중에 재수강한 과목까지 세면 {credits}을 들었습니다.": (
@@ -532,6 +538,21 @@ SENTENCES = Phrasebook({
     "영역별 평점평균: {list}.": (
         "GPA by area: {list}.",
         "各领域平均绩点：{list}。",
+    ),
+    "{label} 과목만 세면 평점평균은 {gpa}입니다(F를 받은 {failed}까지 {credits}으로 계산).": (
+        "Counting only {label} courses, your GPA is {gpa} ({credits}, including {failed} with an F).",
+        "只计算{label}课程，平均绩点为{gpa}（按{credits}计算，其中{failed}成绩为F）。",
+    ),
+    "참고로 이 요건은 기록에 아직 남아 있습니다: {list}.": (
+        "Note that your record still shows these as unmet: {list}.",
+        "另外，记录显示以下要求尚未满足：{list}。",
+    ),
+    "함께 물으신 학교 규정은 이 답에 넣지 못했습니다. 그 물음만 따로 보내 주세요.": (
+        "This answer covers only your own record. Please send your question about the school rules separately.",
+        "本回答只包含您本人的记录。关于学校规定的问题，请单独发送。",
+    ),
+    "사회봉사1을 했는지는 이 기록에 없습니다.": (
+        "This record does not show whether you completed Community Service 1.", "本记录中没有社会服务1的完成情况。",
     ),
     "{label} 과목만 세면 평점평균은 {gpa}입니다({credits}).": (
         "Counting only {label} courses, your GPA is {gpa} ({credits}).",

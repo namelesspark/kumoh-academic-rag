@@ -101,8 +101,12 @@ def within(desk: Desk, attempts: Iterable[Attempt]) -> tuple[list[Attempt], str 
     return [item for item in attempts if item.listed_code and (terms is None or item.term in terms) and counts(item)], label
 
 
+def counted(desk: Desk, terms: Terms | None) -> list[Attempt]:
+    """평점에 넣는 과목. F도 들어간다."""
+    return desk.progress.recognized if terms is None else [item for item in desk.progress.attempts if item.term in terms]
+
+
 def average_of(desk: Desk, terms: Terms | None, counts: Counts) -> tuple[Decimal, int] | None:
     """그 범위의 평점평균(화면에 보이는 두 자리)과 학점. 학기를 정했으면 그 학기에 받은 성적을, 아니면 재수강으로 취소되지 않은 성적을 센다."""
-    pool = desk.progress.recognized if terms is None else [item for item in desk.progress.attempts if item.term in terms]
-    graded = [(item.grade, item.credits) for item in pool if counts(item)]
+    graded = [(item.grade, item.credits) for item in counted(desk, terms) if counts(item)]
     return (Decimal(average_text(grade_average(graded))), sum(credits for _, credits in graded)) if graded else None
