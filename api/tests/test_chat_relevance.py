@@ -7,6 +7,7 @@
 
 import unittest
 from datetime import date
+from fractions import Fraction
 from time import perf_counter
 from types import SimpleNamespace
 from unicodedata import normalize
@@ -31,10 +32,12 @@ from core.tests.retrieval_cases import (
 )
 
 from app.services.chat_relevance import (
+    MissedShare,
     SYNONYMS,
     asked_words,
     cleaned_search,
     core_words,
+    asks_how_long_to_recover,
     counts_absences,
     drops_a_course,
     everyday_words,
@@ -42,10 +45,14 @@ from app.services.chat_relevance import (
     is_supported,
     keep_season,
     keep_supported,
+    names_tuition_aid,
+    puts_off_graduation,
     search_query,
+    share_missed,
     short_word_pairs,
     title_hints,
     weighs_the_cost,
+    works_abroad,
 )
 from app.services.chat_stub import UNANSWERABLE_TEXT
 from kumoh_rag_core.chunking import chunk_articles
@@ -416,6 +423,7 @@ class SearchQueryTests(unittest.TestCase):
             "계절학기 쉬는 요일 있어?", "계절수업 이틀 쉬면 F야?",
             # 휴학하지 않고 이어서 다녔다는 말
             "쉬지 않고 10학기째 다니는 중인데 졸업돼?", "이번 학기도 쉬지 말고 다닐까?", "한 학기도 쉬지도 못하고 다녔는데 졸업돼?", "한 번도 안 쉬고 8학기 다녔는데 장학금 돼?",
+            "한 번도 쉰 적 없이 8학기 다녔는데 등록금 더 내?", "한 학기도 쉬어 본 적이 없어요. 복수전공 언제까지 신청해?", "쉬었던 적이 한 번도 없는 4학년인데 전과 돼?",
             "할머니가 돌아가셔서 학교 근처에 있어", "정원이 차서 수업 못 들었는데 증원 돼?", "등록금을 못 내서 수업 못 들었어", "준비하느라 신청 못 했어", "교수님 때문에 수업 빠졌어",
             "교환학생 갔다가 학교로 돌아오면 학점 인정돼?", "과목 바꾸고 싶어", "복수전공 과 바꿀 수 있어?",
             "수강신청에서 인원이 넘쳐 잘리면 어떡해?", "성적이 떨어져서 장학금 잘렸어", "이번 학기는 하루도 못 쉬었어",
@@ -453,7 +461,7 @@ class SearchQueryTests(unittest.TestCase):
                 "한 학기에 몇 학점까지 들을 수 있어", "최소 몇 학점 들어야 해", "몇 학점까지 신청돼", "몇 학점 수강해", "몇 학점 이수해", "몇 학점 필요해",
             )),
             "회사에서 7년 일하다 입학했는데 학점 인정돼?", "회사에서 일한 경력으로 학점 받을 수 있어?", "공장에서 3년 일하다 왔는데 학점으로 쳐 줘?", "취직한 회사에서 일하면 학점 돼?", "입사한 회사에서 일하면 학점 돼?", "재직 중인 회사에서 일하면 학점 돼?", "회사에서 일하기 때문에 학점을 못 들어",
-            "회사에서 일하는데 학점이 모자라", "회사에서 일하면 등록금은 학점마다 얼마야?", "입학하기 전에 회사에서 일하면 학점 돼?", "공장에서 일하고 왔는데 학점으로 쳐 줘?", "회사에서 일하는데 대학원 학점 돼?", "회사에서 일하는 석사인데 학점 돼?", "회사에서 일하는 박사인데 학점 돼?", "제가 차린 회사에서 일하면 학점 돼?", "회사에서 일하면 창업 학점 돼?", "해외 인턴 하면 학점 줘?", "외국 회사에서 일하면 학점 줘?",
+            "회사에서 일하는데 학점이 모자라", "회사에서 일하면 등록금은 학점마다 얼마야?", "입학하기 전에 회사에서 일하면 학점 돼?", "공장에서 일하고 왔는데 학점으로 쳐 줘?", "회사에서 일하는데 대학원 학점 돼?", "회사에서 일하는 석사인데 학점 돼?", "회사에서 일하는 박사인데 학점 돼?", "제가 차린 회사에서 일하면 학점 돼?", "회사에서 일하면 창업 학점 돼?", "외국 회사에서 일하면 학점 줘?",
             "인턴 하면 장학금 학점 기준은?", "회사에서 알바로 일해도 학점 돼?", "회사 일반선택 학점 돼?",
             # 등록금을 내지 못한 것이 신입생의 일이거나 다른 일의 사정인 질문
             "합격했는데 등록금 못 냈어", "신입생인데 등록금 안 내면?", "입학할 때 등록금 안 내면?", "편입생이 등록금 안 내면?", "등록금 안 내면 장학금은?", "계절학기 등록금 안 내면?",
@@ -487,6 +495,162 @@ class SearchQueryTests(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertNotIn("실격", everyday_words(question))
+
+    def test_how_much_may_be_missed_before_an_f_is_searched_by_the_words_of_the_rule(self):
+        # 규정은 결석이라 하지 않고, 출석한 비율이 모자라면 「F등급」이라고 적는다.
+        for question in ("결석 얼마나 하면 에프야?", "결석 얼마나 하면 F임?", "결석 얼마나 해야 F 받아?", "결석 얼마나 하면 낙제야?", "몇 번 빠지면 F 떠?", "수업 몇 주 안 나가면 에프야?"):
+            with self.subTest(question=question):
+                self.assertEqual(everyday_words(question)[-2:], ("F등급", "출석"))
+        for question in ("결석하면 F야?", "결석 얼마나 해도 돼?", "시험 몇 번 빠지면 F야?", "F 받으면 재수강돼?", "교수님이 몇 번이나 안 오셨는데 F 주셨어", "몇 번 빠지면 PDF로 내?"):
+            with self.subTest(question=question):
+                self.assertNotIn("F등급", everyday_words(question))
+
+    def test_a_share_that_was_missed_is_searched_the_same(self):
+        for question in (
+            "안 나간 게 3분의 1쯤인데 기말 만점 받으면 살아남을 수 있나요?", "수업 절반 안 나갔는데 학점 나와?", "출석 30% 빠졌는데 성적 받을 수 있나요?", "결석이 40퍼센트인데 학점 인정돼?", "수업을 반 이상 빠졌는데 F야?",
+            "삼분의 일 빠졌는데 낙제야?", "안 간 게 25프로 정도인데 학점 못 받아?", "안 들어간 수업이 절반이면 성적 안 나와?",
+        ):
+            with self.subTest(question=question):
+                self.assertIn("F등급", everyday_words(question))
+        for question in (
+            "과제가 30% 반영인데 빠지면 F야?", "출석이 20%를 차지하는데 빠지면 F야?", "시험 절반 이상 틀렸는데 결석은 없어. 학점 나와?", "수업이 4분의 1 지났는데 빠지면 F야?", "결석하면 학점 나와?",
+            "정원 50% 넘게 빠지면 학점 인정돼?", "학생 절반이 빠졌는데 학점 나와?", "애들 절반이 안 갔는데 학점 나와?", "절반만 들으면 학점 나와?", "공결로 절반 빠지면 학점 나와?",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("F등급", everyday_words(question))
+
+    def test_the_share_that_was_missed_is_read_next_to_the_word_for_missing(self):
+        for text, name, missed, more in (
+            ("안 나간 게 3분의 1쯤인데", "3분의 1", Fraction(1, 3), False), ("결석 사분의 일 넘으면 에프?", "4분의 1", Fraction(1, 4), True), ("4분의 1 이상 결석하면 F야?", "4분의 1", Fraction(1, 4), True), ("30프로 빠졌어", "30%", Fraction(3, 10), False),
+            ("반 넘게 결석했어", "절반", Fraction(1, 2), True), ("출석 80%고 20% 결석인데", "20%", Fraction(1, 5), False), ("결석 20%고 출석 80%인데", "20%", Fraction(1, 5), False),
+            # 「밖에 안」은 출석한 비율이다. 나머지가 빠진 비율이다.
+            ("3분의 2밖에 안 나갔어", "3분의 1", Fraction(1, 3), False), ("90%밖에 못 갔어", "10%", Fraction(1, 10), False), ("절반밖에 못 갔어", "절반", Fraction(1, 2), False),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(share_missed(text), MissedShare(name, missed, more))
+        for text in ("몇 번까지 빠져도 돼?", "출석률 70%인데 F야?", "출석 75% 채우면 돼?", "3분의 1 들었어", "5분의 9 빠졌어", "과제 30% 반영인데 빠졌어", ""):
+            with self.subTest(text=text):
+                self.assertIsNone(share_missed(text))
+
+    def test_tuition_aid_is_another_name_of_a_scholarship(self):
+        for question in ("7학점만 들어도 등록금 감면돼?", "마지막 학기에 한 과목만 들으면 등록금 지원 못 받아?", "학비 전액 면제 받으려면 몇 학점이야?"):
+            with self.subTest(question=question):
+                self.assertTrue(names_tuition_aid(question))
+                self.assertLessEqual({"장학생", "최저이수학점"}, set(everyday_words(question)))
+        self.assertTrue(names_tuition_aid("등록금 감면 대상이 누구야?"))
+        # 정해진 학기를 넘겨 다니는 학생의 등록금은 학점만큼 줄어든다. 그 「감면」은 장학금이 아닐 수 있다.
+        for question in (
+            "9학기째인데 3학점만 들으면 등록금 감면돼?", "5년째인데 6학점이면 등록금 감면돼?", "초과학기에 3학점이면 학비 감면돼?", "졸업유예하고 3학점이면 등록금 감면돼?", "대학원 9학점이면 등록금 감면돼?", "9학점인데 등록금 얼마야?", "등록금 환불받고 6학점 지원하면?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(names_tuition_aid(question))
+                self.assertNotIn("최저이수학점", everyday_words(question))
+        for question in ("등록금 감면 대상이 누구야?", "장학금 말고 등록금 감면은 몇 학점이야?"):
+            with self.subTest(question=question):
+                self.assertNotIn("최저이수학점", everyday_words(question))
+
+    def test_work_abroad_leaves_the_field_practice_out_of_the_search(self):
+        # 외국어 질문을 옮긴 둘째 줄에는 「인턴십 학점 인정」만 남아, 그 줄에서 더한 「현장실습」이 해외인턴십의 조를 밀어냈다.
+        lines = "오사카 회사에서 여름 인턴십을 하면 학점으로 인정되나요?\n인턴십 학점 인정"
+        self.assertTrue(works_abroad(lines))
+        self.assertNotIn("현장실습", search_query(lines))
+        self.assertFalse(works_abroad(lines.replace("오사카 ", "")))
+        self.assertIn("현장실습", search_query(lines.replace("오사카 ", "")))
+
+    def test_a_student_who_comes_back_finds_the_article_on_returning(self):
+        for question in (
+            "휴학이 이번 겨울에 끝나요. 다시 다니겠다는 신청은 언제쯤 해야 안 늦어요?", "1년 쉬었는데 다시 학교 다니려고 해요. 뭘 내야 해?", "쉬다가 다시 다니고 싶은데 어떻게 해?", "휴학이 끝나가는데 다시 다니는 절차가 뭐야?", "한 학기 쉰 사람이 다시 다니려면?",
+        ):
+            with self.subTest(question=question):
+                self.assertIn("복학", everyday_words(question))
+        for question in (
+            "휴학하고 학원 다시 다니려고 해요", "휴학 중에 계절학기로 다시 다니고 싶어", "휴학하고 회사 다시 다니려고 해", "자퇴했는데 휴학 처리된 거면 다시 다니려면?", "제적 전에 휴학했는데 다시 다니고 싶어", "휴학했다가 그 과목 다시 다니려면?", "다시 다니려면 어떻게 해?",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("복학", everyday_words(question))
+
+    def test_tuition_around_a_leave_finds_the_article_on_students_who_return(self):
+        # 그 조는 「복학예정자」와 「미납자」라고만 적어서, 사정을 길게 적은 질문에서는 다섯 안에 들지 못했다.
+        for question in (
+            "등록금 다 내고 3주 다니다 쉬게 됐는데 내년에 돌아올 때 또 내야 돼?", "돈 다 내놓고 군대 갔다 왔더니 등록금이 올랐어요. 복학할 때 더 내요?", "저번에 고지서 무시하고 그냥 휴학했어요. 돌아가려면 그 돈부터 내야 돼?",
+            "등록금 미납인 채로 휴학했는데 복학할 때 내?", "학비 낸 다음에 입대했어요. 돌아와서 다시 내요?", "수업료가 밀린 채 휴학했는데 다시 다니면 어떻게 돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertLessEqual({"복학예정자", "미납자"}, set(everyday_words(question)))
+        for question in (
+            "복학하는데 등록금 얼마 내?", "휴학하면 낸 등록금 환불돼? 복학 안 해", "등록금 냈는데 군대 갔다가 복학하면 수강신청 다시 해?", "등록금 냈는데 휴학해도 돼?", "휴학했다 복학하는데 장학금으로 등록금 냈어", "휴학했다가 돌아와서 계절학기 등록금 냈어",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("미납자", everyday_words(question))
+
+    def test_work_abroad_is_not_the_field_practice(self):
+        for question in ("오사카 회사에서 여름 인턴 하면 학점 줘?", "미국 기업에서 실습하면 학점 인정돼?", "해외 인턴 학점 몇 점까지 돼?", "해외 인턴 하면 학점 줘?", "방학에 실습하러 베트남 가면 학점 받아?"):
+            with self.subTest(question=question):
+                self.assertIn("해외인턴십", everyday_words(question))
+                self.assertNotIn("현장실습", everyday_words(question))
+        # 사람과 말, 외국계 회사는 외국에서 하는 일이 아니다.
+        for question in ("중국인 유학생인데 회사에서 인턴 하면 학점 줘?", "외국계 회사에서 인턴 하면 학점 줘?", "일본어 쓰는 회사에서 인턴 하면 학점 줘?", "베트남 학생인데 회사에서 인턴 하면 학점 줘?"):
+            with self.subTest(question=question):
+                self.assertIn("현장실습", everyday_words(question))
+                self.assertNotIn("해외인턴십", everyday_words(question))
+        for question in ("미국 교환학생 가서 실습 과목 들으면 학점 인정돼?", "해외 인턴 장학금 있어?", "해외 인턴 때문에 휴학해도 돼?", "해외 연수 가서 실습하면 학점 인정돼?"):
+            with self.subTest(question=question):
+                self.assertNotIn("해외인턴십", everyday_words(question))
+
+    def test_how_long_an_ill_student_may_rest(self):
+        for question in (
+            "우울증으로 휴학하면 얼마나 쉴 수 있어요?", "병 때문에 학교를 쉬는 건 길어야 몇 학기까지인가요?", "질병휴학 최대 몇 학기야?", "다쳐서 휴학하면 언제까지 쉬어도 돼?", "허리 수술하고 쉬는 중인데 아픈 사람은 몇 학기까지 쉬게 해 줘?",
+            "공황장애로 휴학하면 몇 년까지 돼?", "항암 치료로 쉬면 얼마 동안 쉴 수 있어?", "입원해서 휴학하는데 길게 쉬어도 돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertIn("휴학기간", everyday_words(question))
+                self.assertTrue(asks_how_long_to_recover(question))
+        for question in (
+            "휴학은 최대 몇 학기야?", "엄마가 아프셔서 휴학하는데 최대 몇 학기 쉴 수 있어?", "아이가 아파서 휴학하면 얼마나 쉬어?", "아파서 휴학하면 등록금 얼마나 내?", "수술 때문에 휴학하면 얼마나 빨리 처리돼?", "다쳐서 휴학하는데 언제까지 내요?",
+            "수술하고 1년 쉬었는데 졸업까지 몇 학기 남았어?", "아파서 쉬었는데 학교는 몇 년까지 다닐 수 있어?", "병역 휴학은 몇 학기까지 돼?", "아픈데 일반휴학은 몇 학기까지 돼?", "아파서 휴학할까 하는데 어떻게 해?", "수업에 아파서 며칠 빠지면 얼마나 쉬어?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(asks_how_long_to_recover(question))
+                self.assertNotIn("휴학기간", everyday_words(question))
+        self.assertTrue(asks_how_long_to_recover("아파서 걱정이에요\n병으로 휴학하면 얼마나 쉴 수 있어?"))  # 줄마다 본다.
+
+    def test_a_student_already_at_work_finds_the_article_on_early_employment(self):
+        # 현장실습의 조만 찾아서, 막학기에 회사에 다니는 학생에게 현장실습을 신청하라고 답했다.
+        for question in (
+            "마지막 학기인데 회사에서 일하면서 학점 받을 수 있어요?", "막학기에 회사 다니면서 학점 채울 수 있어?", "4학년 2학기인데 회사에서 일하게 됐어요. 학점 어떻게 받아요?", "회사에서 일하느라 수업 못 가는데 학점 받을 수 있어?",
+            "8학기째인데 회사 출근하면서 남은 학점 받을 수 있나요?", "졸업반인데 직장 다니느라 강의 못 들어가요. 성적 나와요?", "공장에서 근무하느라 수업을 못 듣는데 출석은 어떻게 돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertIn("조기취업자", everyday_words(question))
+                self.assertNotIn("현장실습", everyday_words(question))
+        for question in (
+            "마지막 학기에 기업 인턴 하면 학점 줘?", "막학기에 수업 안 듣고 회사에서 실습하면 학점 줘?", "방학에 수업 못 듣고 회사 인턴 하는데 학점 나와?",  # 막학기여도 현장실습이다.
+        ):
+            with self.subTest(question=question):
+                self.assertIn("현장실습", everyday_words(question))
+                self.assertNotIn("조기취업자", everyday_words(question))
+        for question in (
+            "회사 면접 때문에 수업 못 가면 출석 인정돼?", "회사 다니느라 수업 못 가서 휴학하면 학점 날아가?", "막학기인데 학점이 모자라", "회사에서 일하는데 학점 받을 수 있어?", "막학기인데 회사 견학 가면 출석 인정돼?", "8학기째 회사 다니는데 장학금 학점 기준은?",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("조기취업자", everyday_words(question))
+
+    def test_a_department_left_out_of_another_major_finds_the_article_that_says_so(self):
+        for question in ("IT융합학과인데 복수전공 언제부터 돼?", "아이티융합학과도 부전공 몇 학년부터 돼?", "it 융합인데 복전 신청 언제야?", "IT융합학과 다니는데 산업공학 학위까지 두 개 받을 수 있어?"):
+            with self.subTest(question=question):
+                self.assertIn("이수범위", everyday_words(question))
+        for question in ("IT융합학과 말고 다른 과인데 복수전공 언제부터 돼?", "IT융합학과 아닌데 부전공 돼?", "IT융합학과인데 전과돼?", "복수전공 언제부터 돼?", "학위 두 개 받을 수 있어?"):
+            with self.subTest(question=question):
+                self.assertNotIn("이수범위", everyday_words(question))
+
+    def test_only_the_start_of_a_very_long_question_is_compared_with_the_listed_phrases(self):
+        # 질문의 길이에는 한도가 없다. 적어 둔 말과 끝까지 견주면 긴 질문 하나에 찾는 시간이 몇 배가 된다. AI는 500자가 넘는 질문에 답하지 않는다.
+        passed = []
+        cleaned_search(lambda query, **more: passed.append((query, more["asked_words"])) or [])(f"휴학 신청\n{'가상 달빛 ' * 100}\n별빛 신청")
+        query, asked = passed[0]
+        self.assertIn("별빛", query)
+        self.assertNotIn(("별빛", "신청"), asked)
+        self.assertIn(("휴학", "신청"), asked)
 
     def test_the_text_alone_is_searched_without_what_was_guessed(self):
         """조문의 글만으로 찾을 때는 학생의 말씨에서 짐작해 보탠 말을 뺀다. 질문이 바로 말한 일의 낱말은 남긴다."""
@@ -690,6 +854,8 @@ class SynonymTests(unittest.TestCase):
             ("조졸하려면 학점 몇이어야 돼?", "조기졸업"),
             ("졸유는 몇 학기까지 돼?", "학사학위취득유예"),
             ("사봉 안 해도 돼?", "사회봉사"),
+            ("국장 몇 학점 들어야 돼?", "장학금"),
+            ("이번에 성장금 나올까?", "장학금"),
             ("육휴 신청하려면?", "육아휴학"),
             ("제2전공 신청돼?", "복수전공"),
             ("다전공은 어떻게 해?", "복수전공"),
@@ -1091,6 +1257,7 @@ class SeasonWordTests(unittest.TestCase):
             "초과학기 등록금이랑 계절 수강료 중에 어느 쪽이 부담이 덜해?", "졸업이 급해.\n계절이 추가학기보다 싸?",
             "계절도 9학기 등록금처럼 6분의 1만 내?", "초과학기는 등록금이 학점마다 다르다던데 계절 수강료도 똑같이 계산해?",
             "초과학기 안 가고 계절로 때우는 게 돈 덜 드는 거 맞아?", "돈 생각하면 계절이 이득이야 초과학기가 이득이야?", "추가로 학기 등록하면 비싸? 계절이 더 저렴하면 그걸로 하려고",
+            "방학 때 계절 듣고 끝내기랑 9학기 등록하기 중에 뭐가 덜 깨져?",
         ):
             with self.subTest(question=question):
                 self.assertTrue(weighs_the_cost(question))
@@ -1125,10 +1292,55 @@ class SeasonWordTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertIn("초과학기", search_query(question).split())
 
+    def test_aid_for_a_student_who_puts_off_graduation(self):
+        for question, added in (
+            ("학위취득 유예했는데 교내장학금 신청해도 돼요?", True), ("졸유하면 장학금 나와?", True), ("졸업 미루면 국장 못 받아?", True), ("졸업을 늦춘 학생도 장학금 줘?", True), ("졸업 미뤄도 성적장학금 돼?", True),
+            ("졸업 미루지 않고 장학금 받으려면?", False), ("등록금 납부 유예하면 장학금 못 받아?", False), ("입영 유예했는데 장학금 돼?", False), ("졸업유예하면 등록금 내?", False), ("졸업하면 장학금 돌려줘?", False), ("장학금 신청 미루면 어떻게 돼?", False),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual("자격제한" in search_query(question).split(), added)
+                if "장학" in question or "국장" in question:
+                    self.assertEqual(puts_off_graduation(question), added)
+
+    def test_aid_for_a_student_who_drops_a_course(self):
+        for question, added in (
+            ("수강신청 정정기간에 과목 하나 빼면 장학금에 영향 있어요?", True), ("과목 하나를 취소하면 장학금을 받지 못하나요?", True), ("장학금 받는 중인데 수강 철회해도 괜찮아요?", True), ("드랍하면 국장 못 받아?", True),
+            ("한 과목 덜 들으면 성장금 안 나와?", True), ("수업 하나 포기하면 장학금 끊겨?", True),
+            ("수업 빼먹으면 장학금 못 받아?", False), ("수업 빼면 장학금 못 받아?", False), ("과목 하나 뺐는데 장학금 언제 나와?", False), ("과목 빼고 휴학하면 장학금 못 받아?", False), ("재수강하려고 과목 뺐는데 장학금 돼?", False),
+            ("계절학기 과목 취소하면 장학금 못 받아?", False), ("과목 하나 빼면 평점 몇이어야 장학금 나와?", False), ("과목 하나 빼려면 어떻게 해?", False), ("장학금 신청 취소하려면?", False),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual("자격제한" in search_query(question).split(), added)
+        # 옮긴 질문은 첫 줄에서 읽는다.
+        self.assertIn("자격제한", search_query("과목 하나를 취소하면 장학금을 받지 못하나요?\n수강신청 변경 장학금").split())
+
+    def test_the_fee_from_the_ninth_semester_is_looked_for_by_its_own_word(self):
+        # 건축학전공은 10학기까지 전액을 내서, 10학기째의 등록금을 물으면 전액을 내는 학기의 항만 찾았다.
+        for question, added in (
+            ("10학기째인데 2학점만 신청했어. 학비 얼마야?", True), ("9학기 등록금은 학점만큼만 내?", True), ("12 학기째 수업료 얼마?", True), ("8학기째 등록금 얼마야?", False), ("10학기째인데 몇 학점 들어야 해?", False),
+            ("9학기째인데 장학금으로 등록금 내?", False), ("9학기째 졸업유예하면 등록금 얼마?", False), ("9학기에 계절학기 들으면 등록금 내?", False), ("석사 9학기 등록금 얼마야?", False), ("9학기째 등록금 환불돼?", False),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual("해당액" in search_query(question).split(), added)
+
     def test_only_credits_that_count_look_for_the_article_on_grades(self):
         for question, added in (("계절학기 학점 인정돼?", True), ("다른 학교 계절학기 들어도 인정돼?", True), ("계절학기 결석하면 출석 인정돼?", False), ("계절학기 예비군도 공결로 인정돼?", False), ("이번 학기 학점 인정돼?", False)):
             with self.subTest(question=question):
                 self.assertEqual("성적인정" in search_query(question).split(), added)
+
+    def test_staying_longer_is_read_as_an_extra_semester_only_when_aid_is_asked(self):
+        for question in (
+            "졸업 요건 못 채워서 1년 더 다니는데 장학금 돼?", "제때 졸업 못 해서 한 학기 더 듣는데 교내장학금은 받을 수 있나", "두 학기 더 다녀야 하는데 장학금 나와?",
+            "장학금 받고 있는데 한 학기만 더 다니면 끊겨?", "졸업 못 해서 한 학기 더 들으면 장학금 못 받아?", "이 년 정도 더 다닐 것 같은데 장학금은?",
+        ):
+            with self.subTest(question=question):
+                self.assertIn("초과학기", search_query(question).split())
+        for question in (
+            "한 학기 더 다니면 등록금 얼마야?", "1년 더 다니면 등록금 또 내?", "계절학기 하나 더 들으면 장학금 돼?", "여름 계절을 두 학기 더 들으면 장학금 돼?", "이번 학기에 한 과목 더 들으면 장학금 돼?", "3학점 더 들으면 장학금 돼?",
+            "한 학기 더 쉬면 장학금 끊겨?", "한 학기 장학금 더 받고 싶어",
+        ):
+            with self.subTest(question=question):
+                self.assertNotIn("초과학기", search_query(question).split())
 
     def test_a_foreign_question_keeps_the_season_its_search_words_lost(self):
         for question in (

@@ -45,6 +45,7 @@ class SearchWordPromptTests(unittest.TestCase):
         self.assertTrue(lines[0].endswith("한국어 두 줄로만 바꿔 써라."))
         self.assertTrue(lines[1].startswith("- 첫 줄: ") and lines[1].endswith(f"최대 {ai_chat.MAX_SEARCH_LINE_CHARS}자."))
         self.assertIn("누가, 어떤 경우에, 무엇을 묻는지와 숫자를 빠뜨리지 않고", lines[1])
+        self.assertLess(ai_chat.MAX_SEARCH_LINE_CHARS, ai_chat.MAX_KEPT_LINE_CHARS)
         self.assertTrue(lines[2].startswith("- 둘째 줄: 그 주제를 찾을 검색어."))
         for part in (
             "학사 제도나 학교 생활에 닿는 글이면 반드시 두 줄을 쓴다.",
@@ -143,7 +144,9 @@ class SearchWordPromptTests(unittest.TestCase):
             # 한 줄만 오면 검색어다.
             ("달빛열람증 발급", ("", "달빛열람증 발급")),
             # 한 줄을 쓸 수 없으면(너무 길거나 한글이 없으면) 다른 줄만 쓴다.
-            ("가" * (ai_chat.MAX_SEARCH_LINE_CHARS + 1) + "\n달빛열람증 발급", ("", "달빛열람증 발급")),
+            ("가" * (ai_chat.MAX_KEPT_LINE_CHARS + 1) + "\n달빛열람증 발급", ("", "달빛열람증 발급")),
+            # 시킨 길이를 조금 넘긴 줄은 쓴다. 버리면 누가 묻는지가 사라진다.
+            ("가" * ai_chat.MAX_KEPT_LINE_CHARS + "\n달빛열람증 발급", ("가" * ai_chat.MAX_KEPT_LINE_CHARS, "달빛열람증 발급")),
             ("who hands it out?\n달빛열람증 발급", ("", "달빛열람증 발급")),
             ("달빛열람증은 누가 내주나요?\nmoon permit", ("달빛열람증은 누가 내주나요?", "달빛열람증은 누가 내주나요?")),
             # 옮긴 질문 아래에 NONE을 적으면 학사 규정에 없는 일이라는 뜻이다.
@@ -168,7 +171,7 @@ class SearchWordPromptTests(unittest.TestCase):
                 "요건을 채우고 나중에 졸업할 수 있나요?", "졸업할 수 있는데 졸업하지 않고 더 다녀도 되나요?", "졸업 안 하고 겨울학기를 들을 수 있나요?", "요건을 채웠지만 학교를 떠나고 싶지 않으면 어떻게 하나요?", "별을 다 모은 뒤에도 한 학기 더 재등록할 수 있나요?",
             )),
             ("졸업 유예 기간", ("", "졸업 유예 기간")),
-            ("", None), ("fictional only", None), ("하나\n둘\n셋", None), ("가" * (ai_chat.MAX_SEARCH_LINE_CHARS + 1), None),
+            ("", None), ("fictional only", None), ("하나\n둘\n셋", None), ("가" * (ai_chat.MAX_KEPT_LINE_CHARS + 1), None),
         ):
             with self.subTest(text=text[:30]):
                 self.assertEqual(ai_chat.read_translation(text), expected)
