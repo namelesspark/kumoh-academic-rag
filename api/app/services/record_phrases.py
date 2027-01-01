@@ -132,6 +132,133 @@ SENTENCES = Phrasebook({
     "교양선택은 {credits}을 더 고르면 됩니다.": (
         "Take another {credits} of general education electives.", "通识选修还需选{credits}。",
     ),
+    # --- 이름을 댄 과목, 기본전공·심화전공, 졸업논문 ---
+    "{label} 요건이 아직 남았습니다.": (
+        "The {label} requirement is still open.",
+        "{label}的要求尚未满足。",
+    ),
+    "{label} 요건은 채웠습니다.": (
+        "You have met the {label} requirement.",
+        "{label}的要求已满足。",
+    ),
+    "그 밖에 모자란 요건: {list}.": (
+        "Other requirements still short: {list}.",
+        "其他尚未满足的要求：{list}。",
+    ),
+    "그 밖에 확인한 요건은 모두 채웠습니다.": (
+        "All the other requirements checked here are met.",
+        "此处核对的其他要求均已满足。",
+    ),
+    "기본전공과 심화전공으로 나누어 보는 기준은 2025학년도 이후 입학자의 것입니다. {year}학년도 입학자는 전공 학점 전체로 봅니다.": (
+        "The split into core and advanced major applies to students admitted in 2025 or later. For students admitted in {year}, major credits are counted as a whole.",
+        "分为基本专业和深化专业的标准适用于2025学年及以后入学的学生。{year}学年入学的学生按专业总学分计算。",
+    ),
+    "기본전공은 {missing} 부족합니다({progress}).": (
+        "You are {missing} short of the core major ({progress}).",
+        "基本专业还差{missing}（{progress}）。",
+    ),
+    "기본전공 {required}은 채웠습니다.": (
+        "You have met the {required} of the core major.",
+        "基本专业{required}已修满。",
+    ),
+    "꼭 들어야 하는 {count} 가운데 {left}이 남았습니다.": (
+        "Of the {count} you must take, {left} remain.",
+        "必须修读的{count}中还剩{left}。",
+    ),
+    "들은 과목": (
+        "Taken",
+        "已修课程",
+    ),
+    "꼭 들어야 하는데 남은 과목": (
+        "Still to take (required)",
+        "尚未修读的必修课程",
+    ),
+    "골라 들을 수 있는 과목": (
+        "Courses you can choose",
+        "可选修的课程",
+    ),
+    "{progress}, 선택필수 {choice}.": (
+        "{progress}; required electives {choice}.",
+        "{progress}，限选课{choice}。",
+    ),
+    "들은 과목: {courses}.": (
+        "Taken: {courses}.",
+        "已修：{courses}。",
+    ),
+    "아직 듣지 않은 선택필수: {courses}.": (
+        "Required electives not taken yet: {courses}.",
+        "尚未修读的限选课：{courses}。",
+    ),
+    "채운 심화전공: {list}.": (
+        "Advanced majors you have completed: {list}.",
+        "已完成的深化专业：{list}。",
+    ),
+    "아직 다 채운 심화전공은 없습니다. 가장 가까운 것은 {label}입니다({progress}).": (
+        "You have not completed an advanced major yet. The closest one is {label} ({progress}).",
+        "目前还没有完成的深化专业。最接近的是{label}（{progress}）。",
+    ),
+    "{grade} 성적을 받은 과목: {courses}.": ("Courses graded {grade}: {courses}.", "成绩为{grade}的课程：{courses}。"),
+    "{grade} 성적을 받은 과목은 없습니다.": ("You have no courses graded {grade}.", "没有成绩为{grade}的课程。"),
+    "이 과목들은 이미 이수한 것으로 세므로, 졸업하려고 꼭 다시 들을 필요는 없습니다.": (
+        "These courses already count as completed, so you do not have to retake them to graduate.",
+        "这些课程已计为修完，毕业并不要求重修。",
+    ),
+    "재수강한 성적이고, 처음 성적은 {grade}였습니다({term}).": (
+        "This is the grade after a retake; the first grade was {grade} ({term}).",
+        "这是重修后的成绩，最初的成绩为{grade}（{term}）。",
+    ),
+    "{course}: 들은 기록이 없습니다.": (
+        "{course}: there is no record that you have taken it.",
+        "{course}：没有修读记录。",
+    ),
+    "2026학년도 편성표에는 {kind}, {planned} 과목으로 나옵니다.": (
+        "The 2026 course table lists it as: {kind}, {planned}.",
+        "2026学年课程编排表中为{kind}，{planned}。",
+    ),
+    "{kind} 과목이라 졸업하려면 들어야 합니다({planned} 편성).": (
+        "It is a required course ({kind}), so you must take it to graduate (planned for {planned}).",
+        "属于{kind}，毕业必须修读（编排在{planned}）。",
+    ),
+    "{kind} 과목이라 꼭 들어야 하는 것은 아닙니다({planned} 편성).": (
+        "It is an elective ({kind}), so it is not mandatory (planned for {planned}).",
+        "属于{kind}，并非必须修读（编排在{planned}）。",
+    ),
+    "먼저 들어야 하는 과목은 {course}이고, 이미 이수했습니다.": (
+        "Its prerequisite is {course}, which you have already completed.",
+        "先修课程为{course}，你已修完。",
+    ),
+    "먼저 들어야 하는 과목은 {course}이고, 아직 이수하지 않았습니다.": (
+        "Its prerequisite is {course}, which you have not completed yet.",
+        "先修课程为{course}，你尚未修完。",
+    ),
+    "선수과목표에 먼저 들어야 한다고 적힌 과목은 없습니다.": (
+        "The prerequisite table lists no course you must take before it.",
+        "先修课程表中没有规定必须先修的课程。",
+    ),
+    "다음 학기({term})에 들을 수 있습니다.": (
+        "You can take it next semester ({term}).",
+        "下学期（{term}）可以修读。",
+    ),
+    "F라서 이수한 것으로 세지 않습니다. 졸업하려면 다시 들어야 합니다.": (
+        "An F does not count as completed. You must retake it to graduate.",
+        "成绩为F，不计为修完。毕业前必须重修。",
+    ),
+    "F라서 이수한 것으로 세지 않습니다.": (
+        "An F does not count as completed.",
+        "成绩为F，不计为修完。",
+    ),
+    "이미 이수한 과목이라 졸업하려고 꼭 다시 들을 필요는 없습니다. C+ 이하라서 원하면 재수강할 수 있습니다.": (
+        "You have already completed it, so you do not have to retake it to graduate. Because the grade is C+ or lower, you may retake it if you want.",
+        "该课程已修完，毕业并不要求重修。成绩为C+及以下，愿意的话可以重修。",
+    ),
+    "이미 이수한 과목이고, C+보다 높아서 재수강할 수 없습니다.": (
+        "You have already completed it, and because the grade is above C+, you cannot retake it.",
+        "该课程已修完，成绩高于C+，不能重修。",
+    ),
+    "이미 이수한 과목입니다.": (
+        "You have already completed it.",
+        "该课程已修完。",
+    ),
     # --- 취업진로 ---
     "{years} 진로상담 기록이 없습니다.": ("There is no career counseling record for {years}.", "没有{years}的职业咨询记录。"),
     "취업진로교육 기록이 없는 학기: {terms}.": ("Semesters without career education: {terms}.", "没有就业教育记录的学期：{terms}。"),

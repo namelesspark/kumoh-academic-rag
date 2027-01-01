@@ -23,10 +23,12 @@ from app.schemas.student_record import ChatRecord, RecordTopic
 from app.services import graduation_rules
 from app.services.ai_chat import AiChat
 from app.services.chat_retrieval import ChatRetrieval
+from app.services.course_diagnosis import COURSE_HISTORIES, diagnose
+from app.services.course_words import find_courses
 from app.services.demo_login import DEMO_ACCOUNTS
 from app.services.localize import Lang
 from app.services.record_answer import TOPICS, build_record_answer
-from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, read_question
+from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asked_grades, read_question
 from app.services.student_record import build_student_record
 
 
@@ -59,6 +61,24 @@ OWN = (
     ("비교과 프로그램 추천해줘", "extracurricular", None),
     ("나 진로상담 몇 번 했어?", "extracurricular", "counseling"),
     ("나 상담 다 했어?", "extracurricular", "counseling"),
+    ("진로상담 아직 안한거 같은데 확인좀", "extracurricular", "counseling"),
+    ("교수님이랑 상담한거 몇번으로 잡혀있나요", "extracurricular", "advisor"),
+    ("나 기본전공 얼마나 남았어?", "credits", "basic_major"),
+    ("기본전공은 이제 안들어도 되나", "credits", "basic_major"),
+    ("심화전공 트랙 나 어디에 제일 가까워?", "credits", "advanced_major"),
+    ("트랙 하나라도 완성된거 있음?", "credits", "advanced_major"),
+    ("나 몇 학기 남았어?", "credits", None),
+    ("나 운영체제 들었어?", "grades", "course"),
+    ("자료구조 재수강해야 해?", "grades", "course"),
+    ("알고리즘 들으려면 뭐 먼저 들어야 해?", "grades", "course"),
+    ("캡스톤 들어갔나 내 이수내역에", "grades", "course"),
+    ("나 D 받은 과목 있어?", "required_courses", "retake"),
+    ("전필중에 f뜬거 있으면 알려줘", "required_courses", "retake"),
+    ("나 A+ 받은 과목 뭐야?", "grades", None),
+    ("졸업논문 통과된걸로 나와요?", "graduation", "thesis"),
+    ("나 사회봉사 했어?", "graduation", "volunteering"),
+    ("지금 상태로 수료야 졸업이야", "graduation", None),
+    ("3학년 1학기부터 학기별로 뭐 해야되는지 짜주세요", "required_courses", None),
     ("상담 몇 번 남았어?", "extracurricular", "counseling"),
     ("나 지도교수 상담 다 받았어?", "extracurricular", "advisor"),
     ("교수님이랑 상담 몇 번 더 해야 해?", "extracurricular", "advisor"),
@@ -86,6 +106,8 @@ OWN = (
     ("What is my GPA?", "grades", None),
     ("How many career counseling sessions do I have left?", "extracurricular", "counseling"),
     ("Have I finished my advisor counseling?", "extracurricular", "advisor"),
+    ("Did I already take linear algebra?", "grades", "course"),
+    ("How much of my basic major is left?", "credits", "basic_major"),
     ("Show my grades for semester 1 of 2026", "grades", "2026-1"),
     ("Am I on academic warning?", "warning", None),
     ("我还差多少学分？", "credits", None),
@@ -99,6 +121,10 @@ OWN = (
     ("我的绩点是多少？", "grades", None),
     ("我的职业咨询还差几次？", "extracurricular", "counseling"),
     ("我的指导教授咨询完成了吗？", "extracurricular", "advisor"),
+    ("我修过操作系统吗？", "grades", "course"),
+    ("专业基础我是不是已经修满了", "credits", "basic_major"),
+    ("मैंने ऑपरेटिंग सिस्टम लिया था क्या?", "grades", "course"),
+    ("एडवांस्ड मेजर में कितना बाकी है", "credits", "advanced_major"),
     ("我受到学业警告了吗？", "warning", None),
 )
 # 규정을 묻거나 기록으로 답할 수 없는 말. 로그인했어도 지금처럼 규정에서 찾는다.
@@ -108,6 +134,9 @@ GENERAL = (
     "비교과가 뭐야?", "비교과 신청 방법 알려줘", "전공필수랑 전공선택 차이가 뭐야?", "재수강하면 학점 어떻게 돼?",
     "B+도 재수강할 수 있어?", "내 성적 언제 나와?", "성적 이의신청 어떻게 해?", "한 학기에 몇 학점까지 들을 수 있어?",
     "내 친구가 학사경고 받았는데 어떻게 돼?", "나 장학금 받을 수 있어?", "나 휴학할 수 있어?", "복수전공하면 졸업학점 몇 학점이야?",
+    "22학번은 기본전공 몇학점 들어야 졸업이에요?", "기본전공이 뭐야?", "심화전공 신청 언제까지야?", "인공지능공학부로 전과할 수 있어?",
+    "C+ 받은과목은 재수강 안된다던데 진짜에요?", "룸메가 F 받았는데 재수강해야 해?", "자바스크립트 배우고 싶어", "수료증 어디서 떼?", "졸업논문 어떻게 써?",
+    "重修之后原来的F还会留在成绩单上么", "एक सेमेस्टर में मैक्सिमम कितने क्रेडिट ले सकते हैं",
     "지도교수 상담 어떻게 신청해?", "지도교수 상담이 뭐야?", "지도교수 상담 안 하면 졸업 못 해?", "상담센터 어디야?", "심리상담 몇 번까지 받을 수 있어?",
     "26학번은 상담 몇 번 해야 돼?", "친구가 상담 몇 번 받았어?", "휴학하려면 교수님 상담 받아야 해?", "나 상담 예약했는데 취소할 수 있어?",
     "How do I book advisor counseling?", "怎么预约导师面谈？",
@@ -134,7 +163,7 @@ FOLLOW_UPS = (
 )
 QUESTIONS = tuple(
     RecordQuestion(topic, focus) for topic, focuses in (
-        ("graduation", (None,)), ("credits", (None, "major", "general")), ("required_courses", (None, "retake", "next_term")),
+        ("graduation", (None, "thesis", "volunteering")), ("credits", (None, "major", "general", "basic_major", "advanced_major")), ("required_courses", (None, "retake", "next_term")),
         ("extracurricular", (None, "counseling", "advisor", "career_education")), ("grades", (None, "latest", "2025-1", "y2-1", "2031-1", "y4-2")), ("warning", (None,)),
     ) for focus in focuses
 )
@@ -427,6 +456,66 @@ class AnswerTest(unittest.TestCase):
             text_of("나 상담 다 했어?", "demo-d05"),
             f"진로상담과 취업진로교육을 몇 번 했는지는 이 기록에 없습니다. 학과에 확인하세요.\n\n{rule.format(year=2025)}",
         )
+
+    def test_a_named_course_says_taken_grade_and_what_comes_first(self):
+        # 전에는 「나 운영체제 들었어?」를 알아듣지 못해 규정 검색으로 갔다(2027-01-01). 시연 학생 D05는 아직 듣지 않았고 D03은 재수강했다.
+        self.assertEqual(text_of("나 운영체제 들었어?", "demo-d05"), (
+            "운영체제(GA3020): 들은 기록이 없습니다. 전공필수 과목이라 졸업하려면 들어야 합니다(3학년 1학기 편성). "
+            "다음 학기(2027학년도 1학기)에 들을 수 있습니다."
+        ))
+        self.assertEqual(text_of("자료구조 재수강해야 해?", "demo-d06"), (
+            "자료구조(GA3006) 성적은 F입니다(2026학년도 1학기). F라서 이수한 것으로 세지 않습니다. 졸업하려면 다시 들어야 합니다."
+        ))
+        self.assertEqual(text_of("자료구조 재수강해야 해?", "demo-d05"), (
+            "자료구조(GA3006) 성적은 B+입니다(2026학년도 1학기). 이미 이수한 과목이고, C+보다 높아서 재수강할 수 없습니다."
+        ))
+        retaken = text_of("나 자료구조 들었어?", "demo-d03")
+        self.assertIn("재수강한 성적이고, 처음 성적은 F였습니다(2024학년도 1학기).", retaken)
+        self.assertIn("꼭 다시 들을 필요는 없습니다", retaken)
+        # 선수과목은 편성표가 정한 것만 말하고, 이 학생이 마쳤는지까지 말한다.
+        self.assertIn("먼저 들어야 하는 과목은 자료구조(GA3006)이고, 이미 이수했습니다.", text_of("알고리즘 들으려면 뭐 먼저 들어야 해?", "demo-d05"))
+        self.assertIn("먼저 들어야 하는 과목은 자료구조(GA3006)이고, 아직 이수하지 않았습니다.", text_of("알고리즘 들으려면 뭐 먼저 들어야 해?", "demo-d06"))
+        self.assertIn("선수과목표에 먼저 들어야 한다고 적힌 과목은 없습니다.", text_of("운영체제 들으려면 뭐 먼저 들어야 해?", "demo-d05"))
+        # 2023학년도 입학자는 전공필수 전체 목록을 확인하지 못했다. 졸업하려면 들어야 한다고 말하지 않는다.
+        former = text_of("나 오픈소스프로젝트 들었어?", "demo-d03")
+        self.assertIn("2026학년도 편성표에는 전공필수, 3학년 2학기 과목으로 나옵니다.", former)
+        self.assertNotIn("졸업하려면", former)
+
+    def test_course_names_are_not_found_inside_other_words(self):
+        for message, codes in (
+            ("나 운체랑 컴구 들었나?", ("GA3020", "GA3015")), ("인공지능수학 들었어?", ("GA3043",)), ("컴퓨터 구조 들었어?", ("GA3015",)),
+            ("C프로그래밍이랑 C++프로그래밍 들었어?", ("GA3002", "GA3010")), ("캡스톤 했나", ("GA3033", "GA3039")), ("인공지능공학부", ()),
+            ("인공지능 트랙으로 가고 싶어", ()), ("자바스크립트", ()), ("듣자구", ()), ("이산가족", ()), ("Operating Systems", ("GA3020",)), ("JavaScript", ()),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(find_courses(message)[0], codes)
+
+    def test_basic_and_advanced_major_come_from_the_diagnosis(self):
+        basic = text_of("나 기본전공 얼마나 남았어?", "demo-d05")
+        self.assertTrue(basic.startswith("기본전공은 14학점 부족합니다(26/40학점). 꼭 들어야 하는 10과목 가운데 3과목이 남았습니다."), basic)
+        self.assertIn("- **꼭 들어야 하는데 남은 과목**: 오픈소스프로젝트, 창의설계프로젝트1(종합설계), 운영체제", basic)
+        advanced = text_of("심화전공 어디까지 했어 나", "demo-d05")
+        self.assertTrue(advanced.startswith("아직 다 채운 심화전공은 없습니다. 가장 가까운 것은 시스템소프트웨어 심화전공입니다(9/24학점)."), advanced)
+        for history in COURSE_HISTORIES:
+            paths = {path.id: path for path in diagnose(history).courses.paths}
+            said = text_of("심화전공 어디까지 했어 나", history.student_id)
+            for name in ("system_software", "application_software"):
+                self.assertIn(f"{paths[name].credits_earned}/{paths[name].credits_required}학점, 선택필수 {paths[name].choice_done}/{paths[name].choice_required}과목.", said)
+        # 2023학년도 입학자에게는 이 나눔이 없다. 없는 기준으로 모자라다고 하지 않는다.
+        self.assertTrue(text_of("나 기본전공 얼마나 남았어?", "demo-d02").startswith("기본전공과 심화전공으로 나누어 보는 기준은 2025학년도 이후 입학자의 것입니다."))
+
+    def test_asked_grade_comes_first(self):
+        self.assertTrue(text_of("나 D 받은 과목 있어?", "demo-d06").startswith("D 성적을 받은 과목: 이산수학(D+), 컴퓨터구조(D+)."))
+        self.assertTrue(text_of("나 D 받은 과목 있어?", "demo-d05").startswith("D 성적을 받은 과목은 없습니다."))
+        self.assertTrue(text_of("나 A+ 받은 과목 뭐야?", "demo-d05").startswith("A+ 성적을 받은 과목: 컴퓨터공학입문."))
+        for message, grades in (("에프 받은 거", ("F",)), ("씨제로 받은 과목", ("C0",)), ("디플 받은 거", ("D+",)), ("C+ 이하 과목", ()), ("abcd 받은 거", ()), ("내 성적", ())):
+            with self.subTest(message=message):
+                self.assertEqual(asked_grades(message), grades)
+
+    def test_one_requirement_is_answered_first(self):
+        self.assertEqual(text_of("졸업논문 통과된걸로 나와요?", "demo-d02"), "졸업논문 요건은 채웠습니다.\n\n그 밖에 모자란 요건: 취업진로 1회, 비교과 마일리지 20점.")
+        self.assertTrue(text_of("졸업논문 통과된걸로 나와요?", "demo-d03").startswith("졸업논문 요건이 아직 남았습니다."))
+        self.assertTrue(text_of("나 사회봉사 했어?", "demo-d05").startswith("사회봉사1: 이 기록에 결과가 없습니다."))
 
     def test_nothing_short_says_so(self):
         record = replace(graduation_rules.DEMO_RECORD, mileage=500, counseling_years=(1, 2, 3, 4))
