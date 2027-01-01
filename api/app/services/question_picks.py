@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from typing import Literal
 
 from app.schemas.question_picks import QuestionPick
-from app.services.academic_calendar import ACADEMIC_CALENDAR
+from app.services.academic_calendar import ACADEMIC_CALENDAR, registration_grades
 from app.services.course_diagnosis import position_after
 from app.services.course_fields import FIELDS, field_grades
 from app.services.localize import Lang, Phrasebook, amount, pick
@@ -106,8 +106,7 @@ def _registration(progress: Progress, today: date, lang: Lang) -> str | None:
 
     grade = str(position_after(len(progress.terms) + 1)[0])
     for event in ACADEMIC_CALENDAR.get(progress.next_term, ()):
-        grades = event.audience.removesuffix("학년").split("·") if event.audience.endswith("학년") else []
-        if grade in grades and event.starts_on - SOON <= today <= event.ends_on:
+        if grade in registration_grades(event) and event.starts_on - SOON <= today <= event.ends_on:
             if today < event.starts_on:
                 return _reason("{day} 수강신청 시작", lang, day=_day(event.starts_on, lang))
             return _reason("{day}까지 수강신청", lang, day=_day(event.ends_on, lang))

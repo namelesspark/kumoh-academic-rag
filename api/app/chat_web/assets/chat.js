@@ -5679,6 +5679,8 @@ function panelSources(sources, onLink) {
 }
 
 const calendarDayMs = 86_400_000;
+// 시작한 날부터 끝나는 날까지 이만큼 넘게 떨어진 일정(15일 이상 이어지는 일정)은 달력에서 긴 일정으로 본다.
+const calendarLongEventDays = 14;
 const calendarMonthNames = "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월";
 const calendarOfficialSourceUrl = "https://www.kumoh.ac.kr/ko/schedule_reg.do";
 // 서버는 대상 글을 화면 언어로 준다(#116). 다른 언어의 대상 글에서도 같은 분류가 나오도록 그 말을 함께 찾는다.
@@ -5689,7 +5691,11 @@ const calendarKinds = [
   ["register", /등록|registration|注册|पंजीकरण/i],
 ];
 
+// 서버가 갈래(kind)를 알려 주면 그대로 쓴다. 알려 주지 않은 일정만 아래처럼 글에서 찾는다.
+const calendarKindNames = ["enroll", "exam", "holiday", "register", "neutral"];
+
 function calendarEventKind(event) {
+  if (calendarKindNames.includes(event.kind)) return event.kind;
   const kind = calendarKinds.find(([, keyword]) => keyword.test(event.audience))?.[0];
   if (kind) return kind;
   const hasOfficialSource = Array.isArray(event.sources) &&
@@ -5834,21 +5840,24 @@ function renderCalendar(content, result, current) {
     const week = element("div", "acal-week");
     week.setAttribute("role", "row");
     const weekEnd = weekStart + 6 * calendarDayMs;
-    const laneEnds = [-Infinity, -Infinity];
+    const lanes = [[], []];
     const bars = [];
     const hidden = Array(7).fill(0);
-    for (const event of events) {
-      const start = Math.max(event.start, weekStart, first);
-      const end = Math.min(event.end, weekEnd, last);
-      if (start > end) continue;
+    // 이 주에 걸친 일정. 두 주를 넘는 긴 일정(휴학 신청 기간 같은 것)은 짧은 일정 뒤에 자리를 준다.
+    // 긴 막대가 줄 하나를 몇 주씩 차지해 개강·수강신청 같은 날이 「+N개」 뒤로 숨던 것을 막는다.
+    const inWeek = events.map(event => ({
+      event, start: Math.max(event.start, weekStart, first), end: Math.min(event.end, weekEnd, last),
+    })).filter(item => item.start <= item.end);
+    const isLong = item => item.event.end - item.event.start >= calendarLongEventDays * calendarDayMs;
+    for (const { event, start, end } of [...inWeek.filter(item => !isLong(item)), ...inWeek.filter(isLong)]) {
       const col = (start - weekStart) / calendarDayMs;
       const span = (end - start) / calendarDayMs + 1;
-      const lane = laneEnds.findIndex(laneEnd => laneEnd < start);
+      const lane = lanes.findIndex(taken => taken.every(bar => bar.end < start || bar.start > end));
       if (lane === -1) {
         for (let index = col; index < col + span; index++) hidden[index]++;
         continue;
       }
-      laneEnds[lane] = end;
+      lanes[lane].push({ start, end });
       const bar = element("span", "acal-bar", event.audience);
       bar.setAttribute("aria-hidden", "true");
       Object.assign(bar.dataset, { col: String(col + 1), span: String(span), lane: String(lane), kind: event.kind });

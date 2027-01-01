@@ -743,45 +743,42 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 학년도와 학기를 주소에 적어 그 학기의 학사 일정을 읽는다. 로그인과 요청 본문이 필요 없다. [화면 언어](#화면-언어-lang) `lang`을 받으면 `audience`와 출처 `title`이 그 언어로 온다.
 전체 주소는 `/api/v1/academic-calendar/2027/1`처럼 쓴다. `year`는 네 자리 학년도, `term`은 학기 `1` 또는 `2`다.
 
-지금 담긴 일정은 2027학년도 1학기 학부 수강신청 네 건이다. 응답은 벽에 붙은 학사 달력에서 해당 학기 칸만 오려 낸 쪽지와 같다. 쪽지마다 어느 공식 페이지를 언제 보고 적었는지 함께 적는다.
+지금 담긴 일정은 2027학년도 1학기의 학부 학사일정 49건이다. 학교 홈페이지의 학사일정 목록을 2027-01-02에 보고 옮겼다. 응답은 벽에 붙은 학사 달력에서 해당 학기 칸만 오려 낸 쪽지와 같다. 쪽지마다 어느 공식 페이지를 언제 보고 적었는지 함께 적는다.
+
+한 학기에는 앞 학기의 방학이 시작한 날부터 이 학기의 방학이 시작하는 날까지 시작하는 일정을 담는다. 2027학년도 1학기는 2026-12-22(겨울방학 시작)부터 2027-06-21(여름방학 시작)까지다. 그래서 겨울 계절수업, 휴학·복학 신청, 졸업유예 신청, 수강신청, 등록금 납부처럼 개강 전에 하는 일도 함께 온다.
 
 ### Response
 
-`events`는 시작일이 빠른 순서다.
+`events`는 시작일이 빠른 순서다. 아래는 49건 가운데 세 건이다.
 
 ```json
 {
   "events": [
     {
-      "audience": "1·4학년",
+      "audience": "겨울 계절수업",
+      "kind": "neutral",
+      "starts_on": "2026-12-23",
+      "ends_on": "2027-01-14",
+      "sources": [
+        { "title": "학사일정", "url": "https://www.kumoh.ac.kr/ko/schedule_reg.do", "checked_on": "2027-01-02" }
+      ]
+    },
+    {
+      "audience": "수강신청 (1·4학년)",
+      "kind": "enroll",
       "starts_on": "2027-02-11",
       "ends_on": "2027-02-12",
       "sources": [
-        { "title": "학사일정", "url": "https://www.kumoh.ac.kr/ko/schedule_reg.do", "checked_on": "2026-11-13" }
+        { "title": "학사일정", "url": "https://www.kumoh.ac.kr/ko/schedule_reg.do", "checked_on": "2027-01-02" }
       ]
     },
     {
-      "audience": "2·3학년",
-      "starts_on": "2027-02-15",
-      "ends_on": "2027-02-16",
+      "audience": "기말시험",
+      "kind": "exam",
+      "starts_on": "2027-06-14",
+      "ends_on": "2027-06-18",
       "sources": [
-        { "title": "학사일정", "url": "https://www.kumoh.ac.kr/ko/schedule_reg.do", "checked_on": "2026-11-13" }
-      ]
-    },
-    {
-      "audience": "신입생·편입생",
-      "starts_on": "2027-02-17",
-      "ends_on": "2027-02-17",
-      "sources": [
-        { "title": "학사일정", "url": "https://www.kumoh.ac.kr/ko/schedule_reg.do", "checked_on": "2026-11-13" }
-      ]
-    },
-    {
-      "audience": "전체 학년 (타학부·타학년 수강신청)",
-      "starts_on": "2027-02-18",
-      "ends_on": "2027-02-18",
-      "sources": [
-        { "title": "학사일정", "url": "https://www.kumoh.ac.kr/ko/schedule_reg.do", "checked_on": "2026-11-13" }
+        { "title": "학사일정", "url": "https://www.kumoh.ac.kr/ko/schedule_reg.do", "checked_on": "2027-01-02" }
       ]
     }
   ]
@@ -790,8 +787,9 @@ AI 꺼짐과 검색 미연결 상태는 기존 동작을 유지한다.
 
 | 필드 | 값 |
 |---|---|
-| `audience` | 수강신청 대상. 공식 학사일정의 구분을 따른다 |
-| `starts_on`, `ends_on` | 신청 시작일과 종료일. 두 날 모두 신청 기간에 포함된다 |
+| `audience` | 일정 이름. 처음에는 수강신청만 담아 대상 학년을 적던 자리라 이름이 `audience`다. 학년이 정해진 수강신청은 「수강신청 (1·4학년)」처럼 이름 끝에 대상을 적는다. 학교 목록의 이름을 달력에서 읽기 쉽게 팀이 다듬었다 |
+| `kind` | 달력에서 색을 고르는 갈래. `enroll`(수강신청과 관계있는 일), `exam`(시험), `holiday`(방학·기념일), `register`(등록금), `neutral`(그 밖) 가운데 하나다. 언어를 바꿔도 같은 값이다 |
+| `starts_on`, `ends_on` | 시작일과 종료일. 두 날 모두 기간에 포함된다. 하루짜리 일정은 두 값이 같다 |
 | `sources` | 날짜를 확인한 공식 페이지. 하나 이상이며 `title`, `url`, `checked_on`(확인일)을 담는다 |
 
 공식 목록에 시각이 없어 응답에도 시각을 넣지 않는다.

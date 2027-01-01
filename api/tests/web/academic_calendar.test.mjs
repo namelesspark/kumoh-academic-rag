@@ -286,6 +286,63 @@ test("겹친 기간은 주마다 빈 줄을 채우고 날짜별로 넘친 일정
   assert.equal(all(page.list(), node => attr(node, "href") === "https://example.invalid/calendar").length, 1);
 });
 
+test("두 주를 넘는 긴 일정은 짧은 일정 뒤에 줄을 받는다", async () => {
+  // 2028년 3월 둘째 주(5일 일요일 ~ 11일 토요일). 긴 신청 기간이 먼저 시작했어도 하루·며칠짜리 일정이 막대로 보인다.
+  const page = await openCalendar([
+    event("가상 긴 신청 기간", "2028-02-10", "2028-03-24"),
+    event("가상 긴 심사 기간", "2028-03-09", "2028-03-31"),
+    event("가상 개시일", "2028-03-06"),
+    event("가상 개강", "2028-03-07"),
+    event("가상 확인 기간", "2028-03-07", "2028-03-13"),
+  ], "2028-03-05");
+  const week = byClass(page.root, "acal-week").find(row => byClass(row, "acal-bar").some(bar => bar.textContent === "가상 개강"));
+  const drawn = Object.fromEntries(byClass(week, "acal-bar").map(bar => [bar.textContent, { ...bar.dataset }]));
+  assert.deepEqual(Object.keys(drawn), ["가상 개시일", "가상 개강", "가상 확인 기간", "가상 긴 심사 기간"]);
+  assert.deepEqual(drawn["가상 개시일"], { col: "2", span: "1", lane: "0", kind: "neutral" });
+  assert.deepEqual(drawn["가상 개강"], { col: "3", span: "1", lane: "0", kind: "neutral" });
+  assert.deepEqual(drawn["가상 확인 기간"], { col: "3", span: "5", lane: "1", kind: "neutral" });
+  // 긴 심사 기간은 목요일부터 토요일까지 줄 0이 비어 막대가 된다. 한 주 내내 걸친 긴 신청 기간은 자리가 없어 날짜마다 「+1개」다.
+  assert.deepEqual(drawn["가상 긴 심사 기간"], { col: "5", span: "3", lane: "0", kind: "neutral" });
+  for (const day of [5, 6, 7, 8, 9, 10, 11]) assert.equal(page.day(day).dataset.more, "1", String(day));
+  // 날짜 버튼의 이름은 숨은 것까지 그날 일정을 모두 센다.
+  assert.match(attr(page.day(7), "aria-label"), /일정 3건/);
+  // 다음 주(12일 ~ 18일)는 확인 기간이 이틀만 남아 줄 1이 한 주 내내 빈다. 먼저 시작한 긴 신청 기간이 그 줄을 받는다.
+  const next = byClass(page.root, "acal-week").find(row => byClass(row, "acal-bar").some(bar => bar.textContent === "가상 확인 기간" && bar.dataset.col === "1"));
+  assert.deepEqual(byClass(next, "acal-bar").map(bar => [bar.textContent, bar.dataset.col, bar.dataset.span, bar.dataset.lane]),
+    [["가상 확인 기간", "1", "2", "0"], ["가상 긴 신청 기간", "1", "7", "1"]]);
+  assert.equal(page.day(15).dataset.more, "1");
+});
+
+test("긴 일정만 있는 주에는 긴 일정이 시작한 순서대로 줄을 받는다", async () => {
+  const page = await openCalendar([
+    event("가상 긴 평가 기간", "2028-02-14", "2028-03-24"),
+    event("가상 긴 신청 기간", "2028-02-10", "2028-03-24"),
+    event("가상 긴 심사 기간", "2028-02-12", "2028-03-24"),
+  ], "2028-02-20");
+  const lanesOf = name => [...new Set(byClass(page.root, "acal-bar").filter(bar => bar.textContent === name).map(bar => bar.dataset.lane))];
+  assert.deepEqual(lanesOf("가상 긴 신청 기간"), ["0"]);
+  assert.deepEqual(lanesOf("가상 긴 심사 기간"), ["1"]);
+  assert.deepEqual(lanesOf("가상 긴 평가 기간"), []);
+  assert.equal(page.day(23).dataset.more, "1");
+  assert.equal(page.day(13).dataset.more, undefined);
+});
+
+test("서버가 알려 준 갈래가 있으면 글의 낱말보다 먼저 그 색을 쓴다", async () => {
+  const kindOf = async (audience, kind) => {
+    const page = await openCalendar([{ ...event(audience, "2028-02-28"), kind }]);
+    return byClass(page.root, "acal-bar")[0].dataset.kind;
+  };
+  // 낱말만 보면 시험·수강신청·등록 색이 될 글이다. 서버가 적은 갈래를 따른다.
+  assert.equal(await kindOf("가상 시험 성적 확정", "neutral"), "neutral");
+  assert.equal(await kindOf("가상 수강신청 지도", "holiday"), "holiday");
+  assert.equal(await kindOf("가상 개강", "enroll"), "enroll");
+  assert.equal(await kindOf("가상 등록금 납부", "register"), "register");
+  // 모르는 갈래나 갈래가 없는 응답(옛 서버)은 전처럼 글의 낱말로 고른다.
+  assert.equal(await kindOf("가상 시험", "festival"), "exam");
+  assert.equal(await kindOf("가상 시험", undefined), "exam");
+  assert.equal(await kindOf("가상 시험", 3), "exam");
+});
+
 test("힌디어 화면에서도 서버가 옮긴 대상 글로 한국어와 같은 색을 고른다", async () => {
   // 서버의 힌디어 글(services/hindi.py)에서 읽는다. 서버 글이나 화면의 낱말 하나만 바꾸면 색이 조용히 회색이 된다.
   const server = readFileSync(new URL("../../app/services/hindi.py", import.meta.url), "utf8");
@@ -296,7 +353,7 @@ test("힌디어 화면에서도 서버가 옮긴 대상 글로 한국어와 같�
     await setImmediate();
     return byClass(page.root, "acal-bar")[0].dataset.kind;
   };
-  for (const [korean, kind] of [["전체 학년 (타학부·타학년 수강신청)", "enroll"], ["공휴일", "holiday"], ["대체공휴일", "holiday"], ["임시공휴일", "holiday"]]) {
+  for (const [korean, kind] of [["수강신청 (전체 학년, 타학부·타학년 과목)", "enroll"], ["공휴일", "holiday"], ["대체공휴일", "holiday"], ["임시공휴일", "holiday"]]) {
     assert.equal(await kindOf(korean), kind, korean);
     assert.equal(await kindOf(written(korean)), kind, written(korean));
   }
