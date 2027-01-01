@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from app.schemas.graduation_demo import CourseRow, GraduationBasis
+from app.schemas.graduation_demo import CourseRow, GraduationBasis, MajorPath
 from app.schemas.student_record import (
     RecordAction,
     RecordAxis,
@@ -438,6 +438,22 @@ def topic_basis(student_id: str, topic: RecordTopic, lang: Lang) -> list[Graduat
 # --- 2023학년도 입학자(D02~D04): graduation_rules.py의 기준과 기록 ---
 
 
+def career_areas(student_id: str) -> tuple[Requirement, Requirement] | None:
+    """취업진로교육과 진로상담. 횟수가 기록에 없는 학생(2025학년도 이후 입학)은 None."""
+    record = next((item for item in graduation_rules.demo_records() if item.student_id == student_id), None)
+    return None if record is None else _career_areas(record)
+
+
+def _career_areas(record: CompletionRecord) -> tuple[Requirement, Requirement]:
+    rules = graduation_rules.DEMO_RULES
+    return (
+        Requirement("career_education", "취업진로교육", len(rules.education_semesters.intersection(record.education_semesters)),
+                    len(rules.education_semesters), "회"),
+        Requirement("counseling", "진로상담", len(rules.counseling_years.intersection(record.counseling_years)),
+                    len(rules.counseling_years), "회"),
+    )
+
+
 def _assess_2023(record: CompletionRecord, progress: Progress, lang: Lang) -> Assessment:
     rules, credits = graduation_rules.DEMO_RULES, progress.credits
     minima = rules.credit_minima
@@ -452,14 +468,9 @@ def _assess_2023(record: CompletionRecord, progress: Progress, lang: Lang) -> As
         "general", "교양·MSC", sum(min(area.earned, area.required) for area in general_areas),
         sum(area.required for area in general_areas), "학점",
     )
-    career_areas = [
-        Requirement("career_education", "취업진로교육", len(rules.education_semesters.intersection(record.education_semesters)),
-                    len(rules.education_semesters), "회"),
-        Requirement("counseling", "진로상담", len(rules.counseling_years.intersection(record.counseling_years)),
-                    len(rules.counseling_years), "회"),
-    ]
+    areas = _career_areas(record)
     career = Requirement(
-        "career", "취업진로", sum(area.earned for area in career_areas), sum(area.required for area in career_areas), "회",
+        "career", "취업진로", sum(area.earned for area in areas), sum(area.required for area in areas), "회",
     )
     mileage = Requirement(
         "extracurricular", "비교과 마일리지", record.mileage,
@@ -502,7 +513,7 @@ def _assess_2023(record: CompletionRecord, progress: Progress, lang: Lang) -> As
                 terms=listed((term_label(tuple(map(int, term.split("-"))), lang) for term in semesters), lang),
             ) if semesters else None,
             say("신청 방법은 학과에 확인하세요.", lang),
-        ], parts=[area.part(lang) for area in career_areas]))
+        ], parts=[area.part(lang) for area in areas]))
     if mileage.short:
         shortages.append(_mileage_shortage(progress, mileage, lang, say(
             "2024학년도까지 입학한 학생의 기준은 2025년 3월 1일에 남아 있던 {semesters}에 학기마다 {points}입니다.", lang,
@@ -536,6 +547,20 @@ def _assess_2023(record: CompletionRecord, progress: Progress, lang: Lang) -> As
 # --- 2025학년도 이후 입학자(D05~D08): course_diagnosis.py의 판정 ---
 
 
+def _major_2025(earned: int, basic: int, paths: Sequence[MajorPath]) -> Requirement:
+    """전공 요건. 기본전공 40학점을 채우고, 총 전공 70학점과 심화전공 둘 가운데 하나를 더 채워야 한다.
+
+    졸업 요건 진단(course_diagnosis.py)과 같은 결론을 내려고 그 판정(paths)을 그대로 쓴다. 전에는 총 전공 70학점만 보아서, 심화전공으로 채운
+    학생에게 부족하다고 하고 기본전공이 모자란 학생에게 채웠다고 했다(2027-01-01에 찾음).
+    """
+    met = [path.id for path in paths if path.status == "met"]
+    if met and basic < curriculum.BASIC_MAJOR_CREDITS:
+        return Requirement("major", "기본전공", basic, curriculum.BASIC_MAJOR_CREDITS, "학점")
+    # 심화전공으로 채웠으면 그 길에 필요한 전공 학점(기본전공까지 더해 64 또는 67)과 견준다.
+    needed = [curriculum.TRACKS[name].major_credits for name in met if name in curriculum.TRACKS]
+    return Requirement("major", "전공", earned, min([TOTAL_MAJOR_CREDITS, *needed]), "학점")
+
+
 def _assess_2025(history: CourseHistory, progress: Progress, lang: Lang) -> Assessment:
     diagnosis = diagnose(history, lang).courses
     credits = progress.credits
@@ -546,7 +571,8 @@ def _assess_2025(history: CourseHistory, progress: Progress, lang: Lang) -> Asse
         if any(code in (*module.required, *module.elective) for module in curriculum.BASIC_MAJOR)
     )
     total = Requirement("total_credits", "총학점", sum(credits.values()), curriculum.GRADUATION_CREDITS, "학점")
-    major = Requirement("major", "전공", credits["major_required"] + credits["major_elective"], TOTAL_MAJOR_CREDITS, "학점")
+    major_credits = credits["major_required"] + credits["major_elective"]
+    major = _major_2025(major_credits, core_major, diagnosis.paths)
     required = Requirement("major_required", "전공필수", required_major.done, required_major.total, "과목")
     general_areas = [
         Requirement(key, label, credits[key], minimum, "학점")
@@ -572,7 +598,7 @@ def _assess_2025(history: CourseHistory, progress: Progress, lang: Lang) -> Asse
             total=amount(TOTAL_MAJOR_CREDITS, "학점", lang), basic=amount(curriculum.BASIC_MAJOR_CREDITS, "학점", lang),
         )], parts=[
             Requirement("basic_major", "기본전공", core_major, curriculum.BASIC_MAJOR_CREDITS, "학점").part(lang),
-            Requirement("total_major", "총 전공", major.earned, TOTAL_MAJOR_CREDITS, "학점").part(lang),
+            Requirement("total_major", "총 전공", major_credits, TOTAL_MAJOR_CREDITS, "학점").part(lang),
             *(
                 Requirement(path.id, "심화전공", path.credits_earned, path.credits_required, "학점").part(lang, path.label)
                 for path in diagnosis.paths if path.id != "total_major"

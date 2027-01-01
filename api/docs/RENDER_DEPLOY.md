@@ -95,7 +95,7 @@ Invoke-RestMethod "$renderUrl/api/v1/demo-login" -Method Post `
 
 응답의 `student.id`가 `demo-d02`인지 본다. 비밀번호를 한 글자 바꾸면 `Invoke-RestMethod`가 401 오류를 내야 한다. 서버는 로그인 상태를 저장하지 않으므로 다시 배포해도 지울 것이 없다.
 
-학적 기록과 기록으로 하는 답은 아래 두 명령으로 확인한다. 둘 다 AI를 부르지 않는다.
+학적 기록과 기록으로 하는 답은 아래 두 명령으로 확인한다. 둘 다 AI를 부르지 않는다(묻는 말이 짧고 분명해서다).
 
 ```powershell
 (Invoke-RestMethod "$renderUrl/api/v1/student-record?student_id=demo-d08").warning |

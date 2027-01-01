@@ -51,7 +51,7 @@ WORDS = Phrasebook({
     "전공필수 과목": ("Required major courses", "专业必修课程"),
     "졸업논문·과제": ("Graduation thesis or project", "毕业论文或毕业设计"),
     "비교과": ("Extracurricular", "非学科活动"),
-    "취업진로교육": ("Career education", "就业与职业教育"),
+    "취업진로교육": ("Career education", "就业教育"),
     "진로상담": ("Career counseling", "职业咨询"),
     "마일리지": ("Mileage", "里程"),
     "적용 기준 확인이 필요합니다.": ("The applicable rule needs to be checked.", "需要确认适用标准。"),
