@@ -134,11 +134,11 @@ SENTENCES = Phrasebook({
     ),
     # --- 이름을 댄 과목, 기본전공·심화전공, 졸업논문 ---
     "{label} 요건이 아직 남았습니다.": (
-        "The {label} requirement is still open.",
+        "{label}: you have not met this requirement yet.",
         "{label}的要求尚未满足。",
     ),
     "{label} 요건은 채웠습니다.": (
-        "You have met the {label} requirement.",
+        "{label}: you have met this requirement.",
         "{label}的要求已满足。",
     ),
     "그 밖에 모자란 요건: {list}.": (
@@ -162,8 +162,8 @@ SENTENCES = Phrasebook({
         "基本专业{required}已修满。",
     ),
     "꼭 들어야 하는 {count} 가운데 {left}이 남았습니다.": (
-        "Of the {count} you must take, {left} remain.",
-        "必须修读的{count}中还剩{left}。",
+        "You have {left} left of the {count} you must take.",
+        "{count}必修课中还剩{left}。",
     ),
     "들은 과목": (
         "Taken",
@@ -171,7 +171,7 @@ SENTENCES = Phrasebook({
     ),
     "꼭 들어야 하는데 남은 과목": (
         "Still to take (required)",
-        "尚未修读的必修课程",
+        "剩余必修课",
     ),
     "골라 들을 수 있는 과목": (
         "Courses you can choose",
@@ -199,6 +199,12 @@ SENTENCES = Phrasebook({
     ),
     "{grade} 성적을 받은 과목: {courses}.": ("Courses graded {grade}: {courses}.", "成绩为{grade}的课程：{courses}。"),
     "{grade} 성적을 받은 과목은 없습니다.": ("You have no courses graded {grade}.", "没有成绩为{grade}的课程。"),
+    "전공 과목 가운데 {grade} 성적을 받은 과목: {courses}.": ("Major courses graded {grade}: {courses}.", "成绩为{grade}的专业课程：{courses}。"),
+    "전공 과목 가운데 {grade} 성적을 받은 과목은 없습니다.": ("You have no major courses graded {grade}.", "没有成绩为{grade}的专业课程。"),
+    "전공 과목만 세면 평점평균은 {gpa}입니다({credits}).": ("Counting major courses only, your GPA is {gpa} ({credits}).", "仅计算专业课程，平均绩点为{gpa}（{credits}）。"),
+    "이수한 과목은 {count}, {credits}입니다.": ("Completed so far: {count}, {credits}.", "已修完{count}，共{credits}。"),
+    "{year}학년": ("Year {year}", "{year}年级"),
+    "F를 받아 이수한 것으로 세지 않은 과목: {courses}.": ("Not counted because of an F: {courses}.", "因成绩为F而未计入的课程：{courses}。"),
     "이 과목들은 이미 이수한 것으로 세므로, 졸업하려고 꼭 다시 들을 필요는 없습니다.": (
         "These courses already count as completed, so you do not have to retake them to graduate.",
         "这些课程已计为修完，毕业并不要求重修。",
@@ -230,6 +236,18 @@ SENTENCES = Phrasebook({
     "먼저 들어야 하는 과목은 {course}이고, 아직 이수하지 않았습니다.": (
         "Its prerequisite is {course}, which you have not completed yet.",
         "先修课程为{course}，你尚未修完。",
+    ),
+    "{semester}학기 과목이라 다음 학기({term}) 편성표에는 없습니다.": (
+        "It is a semester {semester} course, so it is not in the course table for next semester ({term}).",
+        "属于第{semester}学期课程，下学期（{term}）的课程编排表中没有。",
+    ),
+    "그래서 다음 학기({term})에 들을 과목으로는 권하지 않습니다.": (
+        "So it is not recommended for next semester ({term}).",
+        "因此不建议下学期（{term}）修读。",
+    ),
+    "편성표에서 {year}학년 과목이라 다음 학기({term})에는 아직 이릅니다.": (
+        "The course table plans it for year {year}, so next semester ({term}) is still early.",
+        "课程编排表中为{year}年级课程，下学期（{term}）修读为时尚早。",
     ),
     "선수과목표에 먼저 들어야 한다고 적힌 과목은 없습니다.": (
         "The prerequisite table lists no course you must take before it.",
@@ -268,12 +286,12 @@ SENTENCES = Phrasebook({
     ),
     "진로상담은 {required}를 모두 채웠습니다.": ("You have completed all {required} of career counseling.", "职业咨询{required}已全部完成。"),
     "취업진로교육은 {missing} 부족합니다({progress}).": (
-        "You are {missing} short of the career education requirement ({progress}).", "就业与职业教育还差{missing}（{progress}）。",
+        "You are {missing} short of the career education requirement ({progress}).", "就业教育还差{missing}（{progress}）。",
     ),
-    "취업진로교육은 {required}를 모두 채웠습니다.": ("You have completed all {required} of career education.", "就业与职业教育{required}已全部完成。"),
+    "취업진로교육은 {required}를 모두 채웠습니다.": ("You have completed all {required} of career education.", "就业教育{required}已全部完成。"),
     "진로상담과 취업진로교육을 몇 번 했는지는 이 기록에 없습니다. 학과에 확인하세요.": (
         "This record does not show how many career counseling or career education sessions you have completed. Check with your department.",
-        "此记录中没有职业咨询和就业与职业教育的次数。请向院系确认。",
+        "此记录中没有职业咨询和就业教育的次数。请向院系确认。",
     ),
     "지도교수 상담 2회는 {since}학년도 신입생부터 졸업 요건입니다. {year}학년도에 입학한 학생에게는 적용되지 않습니다.": (
         "The 2 sessions of advisor counseling are a graduation requirement for new students from {since}. They do not apply to students admitted in {year}.",
