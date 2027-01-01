@@ -25,7 +25,7 @@ from app.services.record_questions import (
 from app.services.record_parts import leaves_out
 from app.services.record_scope import MAJOR_KINDS, absent, area_kinds, asked_area, average_of, counted as _counted, period, period_label, received, scope, span, within
 from app.services.student_record import (
-    CAPPED_AFTER, CREDIT_CAP, DISMISSAL_TOTAL, GPA_SCALE, KIND_NAMES, REQUIRED_GPA, STUDY_TERMS, TERM_CREDITS, WARNING_GPA, Attempt, credit_cap, grade_average, same_course,
+    CAPPED_AFTER, CREDIT_CAP, DISMISSAL_TOTAL, GPA_SCALE, KIND_NAMES, REQUIRED_GPA, STUDY_TERMS, TERM_CREDITS, WARNING_GPA, Attempt, credit_cap, grade_average, same_course, take_first,
 )
 
 if TYPE_CHECKING:
@@ -270,7 +270,14 @@ def _biggest(desk: Desk) -> Lead:
     if not short:
         return []
     most = min(short, key=lambda axis: axis.ratio)
-    return [desk.say("가장 많이 남은 요건: {label}, {missing} 부족({progress}).", label=most.label, missing=desk.shortage(most.key).missing_text, progress=most.progress_text)]
+    return [*_first_step(desk), desk.say("가장 많이 남은 요건: {label}, {missing} 부족({progress}).", label=most.label, missing=desk.shortage(most.key).missing_text, progress=most.progress_text)]
+
+
+def _first_step(desk: Desk) -> Lead:
+    """「졸업하려면 가장 먼저 뭐부터 해야 해?」 필수 과목은 열리는 학기가 정해져 있어서, 다음 학기에 신청할 것이 있으면 그것부터 말한다."""
+    shortage = desk.shortage("major_required") if "first" in asks(desk.message) else None
+    first = take_first(shortage.courses, desk.progress, desk.lang) if shortage else None
+    return [first] if first else []
 
 
 def _met(desk: Desk) -> Lead:
@@ -466,7 +473,7 @@ def _compare_periods(desk: Desk) -> Lead:
     """「2학년 2학기 평점이 1학기보다 떨어졌어?」, 「1학년 때보다 2학년 때 나아졌어?」 나중 것을 앞의 것과 견준다."""
     asked = sorted(set(periods(desk.message)), key=lambda item: (item[0], item[1] or 0))
     if len(asked) < 2:
-        return []
+        return _compare_with_now(desk)
     counts, area = asked_area(desk) or (area_kinds(None), None)
     found = [(period_label(desk, *item), average_of(desk, terms[0], counts) if (terms := period(desk, *item)) else None) for item in (asked[0], asked[-1])]
     if all(value for _, value in found):
@@ -479,6 +486,16 @@ def _compare_periods(desk: Desk) -> Lead:
         else desk.say("{term} 평점평균은 {gpa}입니다.", term=label, gpa=str(value[0]))
         for label, value in sorted(found, key=lambda item: item[1] is not None)
     ))]
+
+
+def _compare_with_now(desk: Desk) -> Lead:
+    """「1학년 때랑 지금이랑 평점 비교해 줘」 지금은 기록의 마지막 학기다."""
+    asked, (shown, counted) = span(desk), _term_averages(desk)
+    before = average_of(desk, asked[0], (asked_area(desk) or (area_kinds(None), None))[0]) if asked else None
+    if not before or not shown:
+        return []
+    last = max(shown)
+    return [desk.join(counted, _higher_or_lower(desk, term_label(last, desk.lang), shown[last], asked[1], before[0]))]
 
 
 def _compare_areas(desk: Desk) -> Lead:
@@ -904,6 +921,7 @@ def lead(desk: Desk) -> Lead:
             ("excess" in found and topic == "credits" and "most_credits" not in found, _excess),
             ("terms_left" in found and not found & {"if", "attended"}, _terms_left),
             ("biggest" in found and topic == "graduation" and "attended" not in found, _biggest),
+            ("first" in found and "biggest" not in found and topic == "graduation" and whole, _first_step),
             ("met" in found and topic == "graduation", _met),
             ("not_taken" in found and focus == "major", _not_taken),
             ("failed" in found and "if" not in found, _failed),
@@ -929,7 +947,9 @@ def lead(desk: Desk) -> Lead:
     elif topic == "grades":
         in_term, goal = "term" in found, target_gpa(desk.message)
         areas = names_both_areas(desk.message) and "taken" != focus
-        compared = len(periods(desk.message)) > 1 and bool(found & {"compare", "trend"})
+        asked_periods = len(periods(desk.message))
+        # 「2학년 1학기 평점 몇이고 2학기는 몇이야」처럼 견주라고 하지 않았어도 두 값을 한 문장에 적는다.
+        compared = asked_periods > 1 and bool(found & {"compare", "trend"}) or asked_periods == 2 and "value" in found and not named and target_gpa(desk.message) is None or asked_periods == 1 and "now" in found and "compare" in found
         plans = [
             ("gpa_needed" in found and goal is None and focus is None, _gpa_needed),
             (goal is not None and in_term, _terms_reaching),

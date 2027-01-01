@@ -7,7 +7,7 @@
 import re
 
 from app.services.course_words import find_courses
-from app.services.record_asks import added_credits, asks, spread_over, target_gpa, term_load
+from app.services.record_asks import added_credits, asks, spread_over, target_gpa, term_load, terms_allowed
 from app.services.record_questions import (
     _ADVANCED_MAJOR, _AREA, _BASIC_MAJOR, _CAREER_EDUCATION, _LATEST, _MAJOR_GPA, _MILEAGE, _THESIS, _VOLUNTEERING, RecordQuestion, _any, _whole, asked_grades, matching_text, names_taken, periods,
 )
@@ -39,7 +39,7 @@ _MAJOR = _any(r"전공(?!필수|생|자|인데|이고|입니|이에|이라|이�
 _REQUIRED = _any(r"전공필수|전필|필수과목|필수전공", r"\brequired (?:major )?(?:courses?|class(?:es)?|subjects?)\b|\bmajor requirements?\b", r"专业必修|必修课|专必", _whole(r"मेजर(?: \S+){0,3} (?:अनिवार्य|ज़?रूरी)(?: कोर्स\S*| विषय\S*)?", r"(?:अनिवार्य|ज़?रूरी) (?:मेजर(?: कोर्स\S*)?|कोर्स\S*|विषय\S*)"))
 _RETAKE = _any(r"재수강", r"다시(?:들어야|들을|수강|이수)", r"낙제", r"(?<![a-z])f(?![a-z])", r"\bre-?tak\w*", r"\bfail(?:ed|ing)?\b", r"重修", r"挂(?:科|过|了)", r"不及格", _whole(r"र[िी]टेक", r"री-टेक", r"दोबारा", r"फेल"))
 _NEXT = _any(r"(?:다음|담)학기.{0,8}?(?:뭐|무엇|뭘|무슨|어떤|들을|들어야|수강|신청|추천|과목)", r"\b(?:what|which)\b.{0,30}\bnext (?:semester|term)\b", r"下(?:个|一)?学期.{0,8}(?:选|修|上|学)(?:什么|哪些|啥)", _whole(r"अगले सेमेस्टर(?: \S+){0,3} (?:क्या|कौन)"))
-_GPA = _any(r"평균(?:은|이|점수)?(?:얼마|몇점|몇(?:이|인|임|나|$))", r"(?:평점|평균학점|학점평균|성적)(?!표|장학|우수|증명|순|정정|이의|에서|으로|로|보고|기준|때문|중)|gpa", r"\b(?:c?gpa|grades?)\b", r"绩点|平均分|成绩(?!单)", _whole(r"(?:gpa|cgpa|जीपीए|सीजीपीए|ग्रेड(?:्स)?(?! देख))"))
+_GPA = _any(r"(?:강한|약한|잘한|못한|잘본|못본|잘받은|못받은)과목", r"평균(?:은|이|점수)?(?:얼마|몇점|몇(?:이|인|임|나|$))", r"(?:평점|평균학점|학점평균|성적)(?!표|장학|우수|증명|순|정정|이의|에서|으로|로|보고|기준|때문|중)|gpa", r"\b(?:c?gpa|grades?)\b", r"绩点|平均分|成绩(?!单)", _whole(r"(?:gpa|cgpa|जीपीए|सीजीपीए|ग्रेड(?:्स)?(?! देख))"))
 _WARNING = _any(r"(?:학사|학업|성적)경고|(?<!대)(?<!과)(?<!국어)(?<!외국어)학고(?![사시급등교])|(?<!안전)경고(?:를|가|는|은|도|만)?(?:누적|지금|총|한번|몇|받|먹|안?뜬|안?떴|안?떠|기록|있|없)|제적", r"\b(?:academic )?(?:warnings?|probation)\b", r"(?:学业|学事)?(?:警告|预警)", _whole(r"चेता?वनी", r"व[ॉाो]र्निंग"))
 # 「F로 몇 학점 날렸어?」의 학점은 F의 학점이다. 재수강과 함께 나온 학점은 남은 것을 물었을 때만 졸업 학점으로 읽는다.
 _LEFT = _any(r"남|부족|모자|졸업|채웠|채워", r"\b(?:left|remain\w*|short|need|missing|graduat\w*)\b", r"剩|差|缺|毕业", _whole(r"बाक[ीि]", r"कम", r"ग्र[ेै]जु[एऐ]\S*"))
@@ -129,6 +129,8 @@ def closer(question: RecordQuestion, words: str) -> RecordQuestion:
     text = _ASIDE.sub(" ", matching_text(words))
     if question.topic == "credits" and question.focus in (None, "major") and _BASIC_MAJOR.search(text) and not _ADVANCED_MAJOR.search(text):
         return RecordQuestion("credits", "basic_major")  # 「Also my core major credits」
+    if question.focus == "next_term" and terms_allowed(words) and re.search(r"끝|졸업|가능", text):
+        return RecordQuestion("credits")  # 「한 학기 만에 끝낼 수 있나」
     if question == RecordQuestion("grades", "taken") and _REQUIRED.search(text):
         return RecordQuestion("required_courses")  # 「전공필수 중에 이미 들은 거 쭉」
     if question.topic == "credits" and _REQUIRED.search(text) and not _CREDITS.search(text) and not ("percent" in asks(words) and re.search(r"\bmajor requirement", text)):

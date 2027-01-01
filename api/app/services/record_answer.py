@@ -934,12 +934,14 @@ def _part(own: Desk, reply: Reply) -> list[Block]:
     texts = [block for block in blocks if isinstance(block, str)]
     # 취업진로 12회는 취업진로교육 8회와 진로상담 4회를 합친 수다. 하나만 물었어도 모자란 쪽이 있으면 둘 다 적는다.
     told = desk.join(*texts[:2]) if question.focus in ("career_education", "counseling") and desk.shortage("career") else texts[0] if texts else None
+    if len(texts) > 1 and texts[0] == major_parts_note(desk):
+        told = desk.join(*texts[:2])  # 나누어 보지 않는 입학연도에는 전공 학점 전체가 몇인지까지 적는다.
     said = [desk.join(*dict.fromkeys(text for text in (*lead(own), reply.lead, told) if isinstance(text, str)))]
     if question.focus == "next_term":
         said.append(credit_cap(desk.progress, desk.lang))
     if _wants_list(question, own.message) and (rows := next((block for block in blocks if not isinstance(block, str)), None)):
         at = blocks.index(rows)  # 목록이 무엇인지 적은 바로 앞 문장까지 함께 적는다.
-        said.extend(blocks[max(at - 1, 0):at + 1])
+        said.extend(block for block in blocks[max(at - 1, 0):at + 1] if not isinstance(block, str) or block not in (said[0] or ""))
         if question.topic == "grades" and re.fullmatch(r"taken|y\d", question.focus or ""):
             said.extend(block for block in blocks[at + 1:at + 2] if isinstance(block, str))  # F를 받아 목록에서 빠진 과목
     return said

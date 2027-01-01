@@ -175,11 +175,21 @@ _COUNTS_OWN = re.compile(
     r"(?:총\s?학점(?:도|은|이)?\s*(?:$|[,.?!\n]|몇|얼마)|평점(?:도|은)?\s*(?:$|[?\n]|몇|얼마)|몇\s?(?:학점|점|번|과목|개|회)(?:이나|이)?\s?(?:이고|임|이야|이지|이냐|했|들었|받았|부족|모자|남|야\b|째|인지))"
 )
 
+# 「상담 몇 번 더 받아야 하는지」, 「비교과 얼마나 모자란지」처럼 모자란 것을 세어 달라는 말. 모자란 것은 저마다 달라서 본인 것일 수밖에 없다.
+_STILL_SHORT = re.compile(
+    r"(?:얼마나|몇\s?(?:학점|점|번|과목|개|회))(?:이나|이|을|를)?\s?(?:더\s?)?(?:모자란|모자라는지|모자라\b|모자람|부족한지|부족해|부족함|남았(?!을)|남은지|남음|비었)"
+    r"|(?:얼마나|몇\s?(?:학점|점|번|과목|개|회))(?:이나|을|를)?\s?더\s?(?:받아야|들어야|채워야|모아야|해야)"
+)
+_MINE_EN = re.compile(
+    r"\b(?:if|whether|weather) i(?: have|'ve)? (?:met|finished|completed|passed|did|done|filled|got)\b|\bhow many do i have\b"
+    r"|\bis my\b[^.?!]{0,40}\b(?:counted|marked|recorded|done)\b|\bmy\b[^.?!]{0,40}\b(?:is|are) (?:counted|marked|recorded)\b", re.I,
+)
+
 
 def counts_own(message: str) -> bool:
-    """본인 것을 세어 달라는 말이 있는지. AI가 규정이라고 했어도 이런 글은 물은 것을 나누어 본다. 모아 둔 질문 가운데 AI가 규정이라고 한 512개에서 다섯이 걸렸고, 다섯 모두 본인 기록도 물은 글이었다."""
+    """본인 것을 세어 달라는 말이 있는지. AI가 규정이라고 했어도 이런 글은 물은 것을 나누어 본다. 모아 둔 질문 가운데 AI가 규정이라고 한 523개에서 열이 걸렸고, 열 모두 본인 기록도 물은 글이었다."""
 
-    return bool(_COUNTS_OWN.search(message))
+    return any(pattern.search(message) for pattern in (_COUNTS_OWN, _STILL_SHORT, _MINE_EN))
 
 
 def needs_second_look(message: str) -> bool:
@@ -328,7 +338,7 @@ def read_list(text: str, message: str) -> Sorting | None:
                 continue
             more = side_by_side(words) if _QUESTIONS[label].topic != "graduation" else ()
             question = sharpen(closer(_QUESTIONS[label], words), words or message)
-            if words and not find_courses(words)[0] and (question.focus == "course" or question.focus == "retake" and _THAT_COURSE.search(words)):
+            if words and not find_courses(words)[0] and (question.focus == "course" or question.focus == "retake" and _THAT_COURSE.search(words) and "failed" not in asks(words)):
                 if asked and asked[-1].question.focus == "course" and asked[-1].words:
                     asked[-1] = Asked(asked[-1].question, f"{asked[-1].words} {words}")  # 「알고리즘 성적 뭐였지 글고 그거 재수강 가능?」의 그거는 바로 앞에 이름을 댄 과목이다.
                     continue

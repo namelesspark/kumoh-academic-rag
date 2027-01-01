@@ -615,7 +615,7 @@ _COUNSELING = _any(r"상담|면담", r"\b(?:counsel|consult)", r"咨询|面谈",
 _CAREER_EDUCATION = _any(r"취업진로", r"진로교육", r"취업교육", r"\bcareer educat", r"(?:就业|职业|职涯|生涯)(?:教育|指导)", _whole(r"करियर शिक्षा", r"करियर एजुकेशन"))
 
 
-_BASIC_MAJOR = _any(r"기본전공", r"\bbasic major\b", r"\bcore major\b", r"(?:基础|基本|核心)专业", r"专业基础", _whole(r"बेसिक मेजर", r"मूल मेजर"))
+_BASIC_MAJOR = _any(r"기본전공|전공핵심|핵심전공", r"\bbasic major\b", r"\bcore major\b", r"(?:基础|基本|核心)专业", r"专业基础", _whole(r"बेसिक मेजर", r"मूल मेजर"))
 _ADVANCED_MAJOR = _any(
     r"심화전공", r"심화트랙", r"트랙", r"\badvanced major\b", r"(?<!lost )(?<!keep )(?<!on )\b(?:major )?tracks?\b", r"(?:深化|进阶|高级)专业", r"专业(?:深化|方向)",
     _whole(r"एडवांस्ड मेजर", r"उन्नत मेजर", r"ट्रैक"),

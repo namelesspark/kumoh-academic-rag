@@ -1181,6 +1181,35 @@ class PartsOfOneQuestionTest(unittest.TestCase):
                 text = self.answer(message, student, lang=lang)
                 self.assertTrue(text.startswith(first), text[:160])
 
+    def test_first_sentence_of_short_and_odd_questions(self):
+        for message, student, first in (
+            ("어느 학기에 내가 제일 열심히 산거같음? 성적으로만 봤을때", "demo-d02", "평점평균이 가장 높은 학기는 2023학년도 1학기, 3.24입니다."),
+            ("내 흑역사 과목 하나만 꼽아봐 점수 제일 바닥인걸로", "demo-d02", "성적이 가장 낮은 과목은 운영체제입니다(C0)."),
+            ("내 평점 2학년 1학기 몇이고 2학기는 몇이야", "demo-d05", "2학년 2학기 평점평균은 3.67이고, 2학년 1학기 3.75보다 0.08 낮습니다."),
+            ("1학년때랑 지금이랑 내 평점 비교해줘", "demo-d07", "2026학년도 2학기 평점평균은 3.83이고, 1학년 3.73보다 0.10 높습니다."),
+            ("1학년때랑 지금이랑 내 평점 비교해줘", "demo-d02", "2026학년도 2학기 평점평균은 2.97이고, 1학년 3.21보다 0.24 낮습니다."),
+            ("나 졸업하려면 가장 먼저 뭐부터 해야 돼?", "demo-d06", "다음 학기(2027학년도 1학기)에는 자료구조(GA3006), 운영체제(GA3020)부터 신청하세요."),
+            ("나 졸업하려면 가장 먼저 뭐부터 해야 돼?", "demo-d02", "가장 많이 남은 요건: 취업진로, 1회 부족(11/12회)."),
+            ("내가 전공핵심 몇학점 비는지 말해", "demo-d05", "기본전공은 14학점 부족합니다(26/40학점)."),
+        ):
+            with self.subTest(message=message, student=student):
+                text = self.answer(message, student)
+                self.assertTrue(text.startswith(first), text[:160])
+
+    def test_each_part_keeps_its_own_answer(self):
+        message = "C programming에서 나 뭐 받았고 혹시 F 있으면 그것도 말해줘"
+        text = self.answer(message, "demo-d06", "과목 | C programming에서 나 뭐 받았고\n재수강 | 혹시 F 있으면 그것도 말해줘")
+        self.assertIn("자료구조", text)  # 「그것」은 F이지 앞에 이름을 댄 과목이 아니다.
+        message = "전공 몇학점 더 들어야하고 남은 필수가 뭐뭐야? 한학기만에 끝낼수있나"
+        text = self.answer(message, "demo-d03", "전공학점 | 전공 몇학점 더 들어야하고\n필수과목 | 남은 필수가 뭐뭐야\n다음학기 | 한학기만에 끝낼수있나")
+        self.assertIn("1학기 안에는 남은 학점을 다 채울 수 없습니다.", text)
+        message = "핵심전공 학점 다 찼어? 교양은?"
+        text = self.answer(message, "demo-d02", "전공학점 | 핵심전공 학점 다 찼어?\n교양학점 | 교양은?")
+        self.assertIn("2023학년도 입학자는 전공 학점 전체로 봅니다. 전공 학점은 모두 채웠습니다(75/75학점).", text)
+        message = "제가 필수과목 중에 뭘 들었고 뭘 안 들었는지, 성적은 어느 정도였는지"
+        text = self.answer(message, "demo-d06", "필수과목 | 제가 필수과목 중에 뭘 들었고 뭘 안 들었는지\n성적 | 성적은 어느 정도였는지")
+        self.assertEqual(text.count("전공필수는 4과목이 남았습니다(6/10과목)."), 1, text)
+
     def test_a_list_was_asked_for_too(self):
         text = self.answer("작년 2학기에 들은 과목들 성적 쫙 보여주세요", "demo-d02")
         self.assertTrue(text.startswith("2026학년도 2학기 평점평균은 2.97입니다."), text)
@@ -1222,9 +1251,10 @@ class PartsOfOneQuestionTest(unittest.TestCase):
 
     def test_words_that_count_my_own(self):
         """AI가 규정이라고 한 글도 본인 것을 세어 달라는 말이 있으면 나누어 본다."""
-        for message in ("비교과 안채우면 어케됨? 아 그리고 내 총학점도", "진로상담은 별개지? 그건 내가 몇번했어", "남는 학점 교양으로 쳐주는거임? 암튼 난 전공 초과한거 몇학점이고"):
+        for message in ("비교과 안채우면 어케됨? 아 그리고 내 총학점도", "진로상담은 별개지? 그건 내가 몇번했어", "남는 학점 교양으로 쳐주는거임? 암튼 난 전공 초과한거 몇학점이고",
+                        "지도교수님 상담 몇 번 더 받아야 하는지, 비교과 점수는 얼마나 모자란지 답해주세요", "need to know if I met my advisor enough times", "And is my thesis marked as passed?"):
             self.assertTrue(counts_own(message), message)
-        for message in ("전과하려면 평점 얼마 이상이어야 되냐", "친구는 몇 학점 들었대", "재수강은 몇 과목까지 돼?", "내년에 몇 학점까지 신청돼요?"):
+        for message in ("전과하려면 평점 얼마 이상이어야 되냐", "졸업할때 총학점 몇에 전공 몇 학점 채워야 되는지 기준이 궁금해요", "친구는 졸업까지 몇 학점 남았을까요?", "If I retake it, what's the highest grade I can get?", "친구는 몇 학점 들었대", "재수강은 몇 과목까지 돼?", "내년에 몇 학점까지 신청돼요?"):
             self.assertFalse(counts_own(message), message)
 
 
