@@ -87,7 +87,7 @@ SORT_PROMPT = (
 
 # 기록표에 있는 것을 가리키는 낱말. 하나도 없으면 AI를 부르지 않는다(「도서관 몇 시까지 해?」).
 _RECORD_WORDS = re.compile(
-    r"졸업|학점|성적|평점|점수|마일리지|비교과|상담|면담|전공|교양|필수|심화|과목|수업|들었|들은|들어야|들을|이수|수강|재수강|학기|학년|학사경고|학고|경고|논문|졸논|봉사|취업교육|진로|취진|트랙|낙제|에프|기록|남[았은아]|부족|모자|채[우웠워]"
+    r"졸업|학점|성적|평점|점수|마일리지|비교과|상담|면담|전공|교양|필수|심화|과목|수업|들었|들은|들어야|들을|이수|수강|재수강|학기|학년|학사경고|학고|경고|논문|졸논|봉사|취업교육|진로|취진|트랙|낙제|에프|(?:에이|비|씨|디)(?:플|쁠|제로)|기록|남[았은아]|부족|모자|채[우웠워]"
     r"|(?<![a-z])(?:[a-d][+0]?|f|gpa)(?![a-z])"
     r"|\b(?:graduat\w*|credits?|grades?|gpa|average|mileage|counsel\w*|carr?ee?r|advis\w*|major|electives?|general|required|requirements?|courses?|class(?:es)?|subjects?|semesters?|track|thesis|warning|probation|retake|fail\w*|pass\w*|taken|took|left|lacking|missing|finish\w*|record|progress)\b"
     r"|毕业|畢業|教养|修够|就业教育|学分|學分|成绩|成績|绩点|績點|里程|咨询|諮詢|辅导|专业|專業|通识|通識|必修|课|課|学期|學期|论文|論文|警告|重修|挂科|掛科|修[过了完]|还差|還差|还剩|完成|方向"

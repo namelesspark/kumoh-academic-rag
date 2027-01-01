@@ -571,6 +571,10 @@ class AnswerTest(unittest.TestCase):
         self.assertEqual(text_of("4학년 때 들은 과목 알려줘", "demo-d05"), "4학년에 들은 과목이 이 기록에 없습니다.")
         self.assertTrue(text_of("전공 평점은 몇이야 나", "demo-d05").startswith("전공 과목만 세면 평점평균은 3.79입니다(38학점)."))
 
+    def test_a_failed_course_is_listed_only_in_the_asked_area(self):
+        self.assertNotIn("자료구조", build_record_answer(RecordQuestion("grades", "taken"), "수학·과학 기초 과목 중에서 이수한 것만 추려 줘", "demo-d06", None)["answer"])
+        self.assertIn("F를 받아 이수한 것으로 세지 않은 과목: 자료구조.", text_of("지금까지 들은 전공 과목 알려줘", "demo-d06"))
+
     def test_warned_student_is_told_about_the_required_counseling(self):
         self.assertIn("수강신청 전날까지 학생상담센터", text_of("나 상담 받아야 해?", "demo-d08").split("\n\n")[0])
         self.assertNotIn("수강신청 전날까지", text_of("나 상담 받아야 해?", "demo-d05"))
@@ -786,7 +790,23 @@ class LeadTest(unittest.TestCase):
             ("graduation", None, "이미 충족한 것만 알려줘", "demo-d06", "이미 채운 요건: 평점평균 2.40/2.00."),
             ("graduation", None, "학점 말고 남은 거 있어?", "demo-d04", "학점 말고도 남은 요건: 비교과 마일리지 120점."),
             ("required_courses", None, "1학년 때 전공필수 빠뜨린 거 있어?", "demo-d07", "1학년 전공필수 가운데 남은 과목: 컴퓨터공학입문(GA3044)."),
-            ("required_courses", "retake", "F 뜬 거 있어?", "demo-d05", "F로 남은 과목은 없습니다."),
+            ("required_courses", "retake", "F 뜬 거 있어?", "demo-d05", "F를 받은 기록이 없습니다."),
+            ("required_courses", "retake", "F 뜬 거 있어?", "demo-d03", "F로 남은 과목은 없습니다."),
+            ("required_courses", "retake", "F 뜬거 재수강 했었나 내가", "demo-d04", "F를 받은 기록이 없습니다."),
+            ("grades", None, "가장 성적이 좋았던 학기는 언제였고, 그때 어떤 과목을 들었나요?", "demo-d02", "평점평균이 가장 높은 학기는 2023학년도 1학기, 3.24입니다. 2023학년도 1학기에 이수한 과목: 글쓰기와발표, 대학수학1, 일반물리학1, 일반물리학실험1, 컴퓨터공학입문, 창의공학설계입문, 기초프로그래밍."),
+            ("grades", None, "성적 제일 나쁜 학기가 언제야?", "demo-d08", "평점평균이 가장 낮은 학기는 2026학년도 1학기, 2026학년도 2학기, 1.50입니다."),
+            ("grades", "y2", "2학년 때 성적이 확 떨어졌는데 그때 평점이 얼마였어요?", "demo-d02", "2학년 평점평균은 3.18입니다."),
+            ("grades", None, "직전 두 학기의 평점을 비교해서 얼마나 차이 나는지 알려주세요", "demo-d02", "마지막 학기 평점평균은 2.97이고, 바로 앞 학기보다 0.07 높습니다. 평점평균이 가장 높은 학기는 2023학년도 1학기, 3.24입니다. 평점평균이 가장 낮은 학기는 2026학년도 1학기, 2.90입니다. 가장 크게 떨어진 학기는 2025학년도 1학기입니다(3.20 → 2.92)."),
+            ("grades", None, "학점을 가장 많이 들은 학기와 가장 적게 들은 학기를 알려주세요", "demo-d04", "한 학기에 가장 많이 들은 것은 18학점입니다(2024학년도 2학기, 2025학년도 1학기, 2025학년도 2학기). 가장 적게 들은 것은 12학점입니다(2026학년도 2학기)."),
+            ("grades", "taken", "수학·과학 계열 기초 과목 중에서 이수한 것만 추려 주세요", "demo-d02", "이수한 과목은 6과목, 16학점입니다."),
+            ("credits", None, "현재까지 제가 취득한 총 학점을 알려주세요", "demo-d07", "지금까지 이수한 학점은 모두 67학점입니다. F를 받은 과목은 세지 않았습니다."),
+            ("credits", None, "제 이수 학점을 전공, 교양으로 나눠서 정리해 주세요", "demo-d04", "이수한 130학점 가운데: 전공 75학점(57%), 교양·MSC 36학점(27%), 일반선택 19학점(14%)."),
+            ("credits", None, "교양을 필요 이상으로 많이 들은 건 아닐까요?", "demo-d06", "교양: 기준 39학점을 넘겨 들은 학점은 없습니다."),
+            ("credits", "major", "다음 학기에 18학점을 신청하면 남는 졸업 학점은 얼마가 되나요?", "demo-d05", "18학점을 모두 이수하면 88학점이 되고, 졸업까지 42학점이 남습니다."),
+            ("credits", None, "평점이 졸업 못 할 정도로 낮은 건 아니겠죠?", "demo-d07", "전체 평점평균은 3.74입니다(4.50 만점). 졸업 기준(2.00 이상)을 채웠습니다."),
+            ("credits", None, "다음 학기에 18학점 들으면 졸업 학점 다 차나요?", "demo-d04", "졸업에 필요한 130학점을 모두 채웠습니다."),
+            ("graduation", None, "전공이랑 교양중에 뭐가 더 급해 나", "demo-d02", "졸업에 필요한 130학점을 모두 채웠습니다."),
+            ("extracurricular", "advisor", "제 학업 상황을 면담 전에 볼 수 있게 세 줄로 요약해 주세요", "demo-d08", "전체 평점평균은 1.87입니다(4.50 만점). 지금 학사경고 상태입니다. 통산 2회, 연속 2회입니다."),
             ("required_courses", "retake", "F로 총 몇 학점 날린 거야", "demo-d08", "F로 남은 과목은 자료구조, 인공지능이고, 모두 6학점입니다."),
             ("required_courses", "next_term", "다음 학기에 뭐 들어야 돼?", "demo-d04", "졸업 학점은 다 채워서, 학점 때문에 다음 학기에 꼭 들어야 할 과목은 없습니다."),
             ("grades", None, "제일 잘 나온 학기가 언제였지", "demo-d07", "평점평균이 가장 높은 학기는 2026학년도 2학기, 3.83입니다."),
@@ -1004,7 +1024,7 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(sharpen(RecordQuestion("grades"), "제일 잘 나온 학기가 언제였지"), RecordQuestion("grades"))
 
     def test_grades_with_a_sign_are_read_anywhere(self):
-        for message, grades in (("4년 동안 A+ 몇 개나 건졌나", ("A+",)), ("我拿过几个A+？", ("A+",)), ("how many A+ did I get", ("A+",)), ("C++ 성적", ()), ("C+ 이하 과목", ()), ("a class I took", ())):
+        for message, grades in (("4년 동안 A+ 몇 개나 건졌나", ("A+",)), ("我拿过几个A+？", ("A+",)), ("how many A+ did I get", ("A+",)), ("에이쁠 몇개냐 총", ("A+",)), ("비제로 몇 개야", ("B0",)), ("에이스 몇 명", ()), ("C++ 성적", ()), ("C+ 이하 과목", ()), ("a class I took", ())):
             self.assertEqual(asked_grades(message), grades, message)
         self.assertTrue(build_record_answer(RecordQuestion("grades"), "A+ 몇 개야 나", "demo-d05", None)["answer"].startswith("A+ 성적을 받은 과목은 모두 1과목입니다.\n\nA+ 성적을 받은 과목: 컴퓨터공학입문."))
 

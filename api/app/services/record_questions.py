@@ -104,7 +104,7 @@ _KO = _Rules(
         )),
         ("grades", _any(
             _KO_TAKEN, r"(?<![a-z])[abc](?:\+|0|제로|플러스|쁠)?이상(?:을|를)?(?:받은|맞은|인)", r"(?:(?<![a-z])[ab]|에이|비)(?:\+|0|제로|플러스|쁠)(?:를|을)?(?:받은|맞은|나온)(?:과목|수업|거|것|게|적)", r"성적", r"평점", r"평균학점", r"학점평균", r"gpa", r"몇점(?:을)?(?:받|맞)",
-            r"(?<!이수)(?<!취득)(?<!졸업)(?<!전공)(?<!교양)(?<!선택)(?<!남은)(?<!필요한)(?<!총)학점(?:이|은|을)?(?:지금)?(?:몇점|몇이|몇인|몇임|몇일|어때|어떤가|어떻게돼|어떻게되|좋|낮|높|망)",
+            r"(?<!이수)(?<!취득)(?<!졸업)(?<!전공)(?<!교양)(?<!선택)(?<!남은)(?<!필요한)(?<!총)학점(?:이|은|을)?(?:지금)?(?:몇점|몇이|몇인|몇임|몇일|어때|어떤가|어떻게돼|어떻게되|좋|낮|높|개?망|조[졌진])", r"(?:망한|조진|말아먹은|터진)학기", r"(?:에이|비)(?:플러스|플|쁠|제로)(?:는|은|가)?(?:총|모두)?몇",
             r"(?:내|제|나의|저의)학점(?:좀)?(?:알려|보여|조회|확인|봐|뭐|얼마(?:야|예요|에요|인|임|$))",
         )),
         ("credits", _any(r"학점", r"기본전공", r"심화전공", r"심화트랙", r"트랙", r"(?:전공|교양).*초과", r"몇학기(?:가|를)?(?:나)?(?:더)?(?:남|다녀|들어야)")),
@@ -360,6 +360,8 @@ _KO_AS_IS = re.compile(
     r"이대로(?:만)?(?:가면|면|라면|간다면|가다간|가도|하면)|(?:지금|현재)(?:이|의)?(?:상태|성적|평점|학점)?(?:로|이)?면|(?:내|제)(?:상태|성적|평점|학점|gpa)(?:로|이)?면|언제쯤?이면|아니면|(?:마치|끝나|끝내|다니|지나)면(?=졸업)"
     r"|(?<!안)(?<!못)(?:(?:채우|들으|따|하|모으|받으)면(?=돼|되|될|좋)|(?:채우|들으|따|하|모으)면(?=졸업(?:가능|할|돼|되|해|이야|이에요|이예요|인가)))"
     # 「한 번 더 받으면 제적이야?」는 지금까지 받은 횟수를 묻는다. 「두 번 받으면」은 규칙을 묻는 가정이다.
+    # 「성적 제일 좋았던 학기가 언제야?」의 언제는 기한이 아니다. 「다음 학기 언제 시작해?」는 그대로 기한이다.
+    r"|(?:망한|조진|말아먹은|망친|최악의|(?:제일|가장|젤)\S{0,8}|(?:좋|높|낮|나빴|나쁘|망|떨어졌|올랐)(?:았던|던|은))학기(?:가|는|이)?언제"
     r"|있으면(?=좀?(?:알려|말해|보여|뽑|정리|확인|체크|봐|찾))"
     r"|(?:(?:한|두|세|[1-3])(?:번|회)(?:만)?더|또)(?:받으|맞으)면(?=(?:나|난|저|전|내가|제가)?(?:이제|바로|진짜)?(?:제적|퇴학))"
 )
@@ -465,11 +467,11 @@ _YEAR_WORDS = {
 }
 _SEASON_TERM = re.compile(r"\b(?P<s1>spring|fall|autumn) (?:semester|term)?(?: of| in)?(?: my| the)? ?(?P<y1>freshman|first|sophomore|second|junior|third|senior|fourth) year\b|\b(?P<y2>freshman|first|sophomore|second|junior|third|senior|fourth)(?: year)? (?P<s2>spring|fall|autumn)\b")
 _TAKEN = _any(_KO_TAKEN, _EN_TAKEN, _ZH_TAKEN, _whole(_HI_TAKEN))
-_MAJOR_GPA = _any(r"전공(?:과목)?(?:들)?(?:의|만)?(?:따로)?(?:평점|평균|학점평균|성적)", r"\bmajor gpa\b|\b(?:gpa|average) (?:in|for|of|from|across) (?:just |only )?(?:my |the )?major\b|\bmajor (?:courses?|classes|subjects?)\b.*\b(?:gpa|average)\b", r"专业(?:课)?(?:的)?(?:平均)?(?:绩点|平均分|gpa)", _whole(r"मेजर(?: \S+){0,4} (?:gpa|जीपीए|औसत)"))
-_DIGIT = {"一": 1, "二": 2, "三": 3, "四": 4, "上": 1, "下": 2, "first": 1, "second": 2}
+_MAJOR_GPA = _any(r"전공(?:과목)?(?:들)?(?:만)?(?:의)?(?:따로)?(?:평점|평균|학점평균|성적)", r"\bmajor gpa\b|\b(?:gpa|average) (?:in|for|of|from|across) (?:just |only )?(?:my |the )?major\b|\bmajor (?:courses?|classes|subjects?)\b.*\b(?:gpa|average)\b", r"专业(?:课)?(?:的)?(?:平均)?(?:绩点|平均分|gpa)", _whole(r"मेजर(?: \S+){0,4} (?:gpa|जीपीए|औसत)"))
+_DIGIT = {"一": 1, "二": 2, "三": 3, "四": 4, "上": 1, "下": 2, "first": 1, "second": 2, "spring": 1, "fall": 2, "autumn": 2}
 _AREA = (
     ("major", _any(r"전공", r"\bmajor\b", r"专业", _whole(r"मेजर", r"मुख्य विषय"))),
-    ("general", _any(r"교양", r"교선", r"msc", r"학문기초", r"\bgeneral education\b", r"\bgen ?ed\b", r"\bliberal arts\b", r"通识", r"公共课", r"教养", _whole(r"सामान्य शिक्षा", r"जनरल एजुकेशन"))),
+    ("general", _any(r"교양", r"교선", r"msc", r"학문기초", r"\bgeneral education\b", r"\bgen ?ed\b", r"\bliberal arts\b", r"通识", r"公共课", r"教养", _whole(r"सामान्य शिक्षा", r"जनरल एजुकेशन", r"लिबरल आर्ट्स"))),
 )
 _FREE_ELECTIVE = _any(r"일반선택", r"일선", r"\bfree electives?\b", r"自由选修", _whole(r"मुक्त ऐच्छिक", r"फ्री इलेक्टिव"))
 
@@ -484,9 +486,13 @@ _ASKED_GRADE = re.compile(
 _SIGNED_GRADE = re.compile(r"(?<![a-z])(?P<letter>[a-d])(?P<sign>[+0])(?![+\d])(?P<spoken>)\s*(?P<above>이상|以上|or (?:higher|above|better))?(?!\s*(?:학점)?\s*(?:이하|밑|아래|미만|보다|以下|or (?:lower|below)))")
 
 
+# 「에이쁠 몇 개야?」. 소리 나는 대로 적은 성적은 뒤에 「받은」이 없어도 부호까지 적었으면 성적이다.
+_SPOKEN_GRADE = re.compile(r"(?<![가-힣])(?P<spoken>에이|비|씨|시|디)\s*(?P<sign>제로|플러스|플|쁠)(?P<letter>)\s*(?P<above>이상)?(?!\s*(?:이하|밑|아래|미만|보다))")
+
+
 def asked_grades(message: str) -> tuple[str, ...]:
     """「D 받은 과목 있어?」가 묻는 성적. D는 D+와 D0을 모두 뜻한다. 「C+ 이하」처럼 범위를 물은 말은 빈 값이다."""
-    match = _ASKED_GRADE.search(_plain(message)) or _SIGNED_GRADE.search(_plain(message))
+    match = _ASKED_GRADE.search(_plain(message)) or _SIGNED_GRADE.search(_plain(message)) or _SPOKEN_GRADE.search(_plain(message))
     if match is None:
         return ()
     letter, sign = (match["letter"] or _GRADE_LETTERS[match["spoken"]]).upper(), match["sign"]
@@ -573,7 +579,7 @@ def school_year(message: str) -> int | None:
 # 「2학년 2학기」, 「1학년 때」, 「大二上」, 「freshman year」처럼 글에 적힌 학년과 학기. 「2026학년도 2학기」는 연도라서 아니다.
 _PERIOD_KO = re.compile(r"(?<!\d)(?P<y>[1-4])학년(?!인데|이고|이에요|입니다|이야|이라|도|마쳤|끝났|재학|올라)(?:때|에)?(?:의)?(?:(?P<s>[12])학기)?|(?<![\d도])(?P<t>[12])학기")
 _PERIOD_ZH = re.compile(r"大(?P<y>[一二三四])(?:的)?(?:第?(?P<s>[12一二])(?:个)?学期|(?P<u>上|下)(?!课|的课|过|了))?|(?<!年)(?<!年度)第?(?P<t>[12一二])学期")
-_PERIOD_EN = re.compile(r"\b(?P<y>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)(?:,? (?:the )?(?P<s>first|second) (?:semester|term)\b)?")
+_PERIOD_EN = re.compile(r"(?:\b(?P<u>spring|fall|autumn|first|second)(?: (?:semester|term))? (?:of|in) (?:my |the )?)?\b(?P<y>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)(?:,? (?:the )?(?P<s>first|second|spring|fall|autumn)(?: (?:semester|term))?\b(?! year))?")
 _PERIOD_HI = _any(_whole(r"(?P<y>पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)"))
 _FIRST_TERM = _any(r"(?:첫|처음|맨처음)(?:번째)?학기", r"\b(?:my )?(?:very )?first (?:semester|term)\b", r"第一(?:个)?学期", _whole(r"पहले सेमेस्टर", r"पहला सेमेस्टर"))
 _THIS_YEAR = _any(r"작년|지난해|올해|올한해|금년", r"\b(?:last|this|past) year\b", r"去年|今年", _whole(r"(?:पिछले|इस|बीते) (?:साल|वर्ष)"))
@@ -619,6 +625,23 @@ def names_both_areas(message: str) -> bool:
     """전공과 교양을 나란히 말했는지. 「교양만 들어서 이제 전공만 들으면 돼?」에는 둘 다 답한다."""
     text = matching_text(message)
     return all(pattern.search(text) for _, pattern in _AREA)
+
+
+def names_area(message: str) -> str | None:
+    """전공이나 교양 가운데 하나만 말했으면 그 이름."""
+    text = matching_text(message)
+    named = [name for name, pattern in _AREA if pattern.search(text)]
+    return named[0] if len(named) == 1 else None
+
+
+_GPA_WORD = _any(r"평점|평균학점|학점평균|gpa", r"\bc?gpa\b", r"绩点|平均分", _whole(r"(?:gpa|cgpa|जीपीए|सीजीपीए)"))
+_CREDIT_WORD = _any(r"(?<!평균)학점(?!평균)", r"\bcredits?\b", r"学分", _whole(r"क्रेडिट\S*"))
+
+
+def asks_gpa_only(message: str) -> bool:
+    """「평점이 졸업 못 할 정도로 낮아?」처럼 평점만 말하고 학점은 말하지 않았는지."""
+    text = matching_text(message)
+    return bool(_GPA_WORD.search(text)) and not _CREDIT_WORD.search(text)
 
 
 def names_both_majors(message: str) -> bool:

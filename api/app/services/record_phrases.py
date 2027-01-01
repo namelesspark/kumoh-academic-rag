@@ -402,6 +402,18 @@ SENTENCES = Phrasebook({
         "The most you took in one semester is {credits} ({terms}).",
         "单学期修读最多的是{credits}（{terms}）。",
     ),
+    "가장 적게 들은 것은 {credits}입니다({terms}).": (
+        "The least is {credits} ({terms}).",
+        "最少的是{credits}（{terms}）。",
+    ),
+    "{term}에 이수한 과목: {courses}.": (
+        "Courses completed in {term}: {courses}.",
+        "{term}修完的课程：{courses}。",
+    ),
+    "F를 받은 기록이 없습니다.": (
+        "You have no F on record.",
+        "记录中没有得过F。",
+    ),
     "지금까지 {count}를 다녔습니다({first}부터 {last}까지).": (
         "You have completed {count} so far ({first} to {last}).",
         "到目前为止已就读{count}（{first}至{last}）。",

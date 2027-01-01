@@ -12,8 +12,8 @@ from decimal import Decimal
 from app.services.record_questions import _any, _read, _whole
 
 
-_KO_BEST = r"(?:제일|가장|젤|최고로)(?:잘|높|좋|자신)|(?<!못)(?<!안)잘한(?:과목|거|게|전공|수업|것)|잘받은|잘본|강점|강한(?:분야|과목|쪽)|(?:제일|가장)강|(?:좋은|높은|잘한|잘받은|잘본|잘나온)(?:순|것부터|거부터)|상위"
-_KO_WORST = r"(?:제일|가장|젤|최악)(?:의|으로|로)?(?:못|낮|나쁘|나쁜|안좋|망|별로|처참)|갉아|깎아(?:먹|내)|끌어내|말아먹은|망한(?:과목|전공|수업)|못한(?:과목|전공|수업)|약점|약한(?:분야|과목|쪽)|최악의|약한부분|취약|(?:낮은|나쁜|못한|못받은)(?:순|것부터|거부터)|하위"
+_KO_BEST = r"(?:제일|가장|젤|최고로)(?:성적이|평점이|학점이|점수가)?(?:잘|높|좋|자신)|(?<!못)(?<!안)잘한(?:과목|거|게|전공|수업|것)|잘받은|잘본|강점|강한(?:분야|과목|쪽)|(?:제일|가장)강|(?:좋은|높은|잘한|잘받은|잘본|잘나온)(?:순|것부터|거부터)|상위"
+_KO_WORST = r"(?:제일|가장|젤|최악)(?:의|으로|로|성적이|평점이|학점이|점수가)?(?:못|낮|나쁘|나쁜|안좋|망|별로|처참)|갉아|깎아(?:먹|내)|끌어내|말아먹은|망한(?:과목|전공|수업|학기)|조진|못한(?:과목|전공|수업)|약점|약한(?:분야|과목|쪽)|최악의|약한부분|취약|(?:낮은|나쁜|못한|못받은)(?:순|것부터|거부터)|하위"
 
 _ASKS: dict[str, re.Pattern] = {
     "percent": _any(
@@ -21,7 +21,7 @@ _ASKS: dict[str, re.Pattern] = {
         r"百分之|一半|进度|完成度|走到哪", _whole(r"प्रतिशत", r"परसेंट", r"पर्सेंट", r"%", r"आध[ाेी]"),
     ),
     "earned": _any(
-        r"(?:지금까지|현재|여태|이제까지|인정(?:된|받은)|모은|딴|쌓은|이수한|내|총|전부|다해서|합쳐서?).*(?:몇학점|학점(?:이|은|을|의)?(?:총합|합계|총점|얼마|다합)|학점총합)|몇학점(?:신청|수강)|몇학점(?:이나)?(?:땄|모았|들었|이수했|채웠|쌓았|따놨|딴)",
+        r"(?:지금까지|현재|여태|이제까지|인정(?:된|받은)|모은|딴|쌓은|이수한|내|총|전부|다해서|합쳐서?).*(?:몇학점|학점(?:이|은|을|의)?(?:총합|합계|총점|얼마|다합)|학점총합)|몇학점(?:신청|수강)|(?:취득|이수)(?:한|했던)(?:총)?학점(?:을|이|은)?(?:알|얼마|합|총|보여|\?|$)|몇학점(?:이나)?(?:땄|모았|들었|이수했|채웠|쌓았|따놨|딴)",
         r"\bhow many (?:total )?credits (?:have|did|do) i (?:already )?(?:earn|complet|have|finish|got|get|gain|accumulat|tak|pass)|\btotal credits\b|\bcredits (?:so far|i have|i've (?:earned|got))",
         r"(?:修|拿|得|有|获得|攒|学)(?:了|到|过|满|够)*(?:多少|几个?|几)个?学分|学分(?:总数|总共|一共)",
         _whole(r"कितने (?:\S+ )?क्रेडिट (?:\S+ )?(?:पूरे|कमा\S*|मिल\S*|हो|हुए|जोड़\S*|लिए|किए|किये|हैं)", r"कुल(?: \S+){0,2} क्रेडिट"),
@@ -31,9 +31,9 @@ _ASKS: dict[str, re.Pattern] = {
     "worst": _any(_KO_WORST, r"\b(?:worst|lowest|weakest|weakness(?:es)?|weak|drag\w*|ruin\w*|tank\w*)\b|\b(?:pull|bring|brought)\w*\b.*\bdown\b", r"最(?:低|差|烂|糟)|拉低|拖(?:后腿|累|低)|弱项|短板|劣势", _whole(r"सबसे (?:खराब|कम|बुर\S*|नीच\S*)", r"कमजोर")),
     "term": _any(r"(?:나온|높은|높았던|좋은|좋았던|낮은|낮았던|망한|못한|잘한|잘본|최악의|받은|먹은|깎은|떨어진|올라간|찍은|넘은|넘긴)학기|학기가(?:언제|뭐|어디|제일|가장)|어느학기", r"\b(?:best|worst|highest|lowest|strongest|weakest)(?: \w+)? (?:semester|term)|\b(?:which|what) (?:semester|term)", r"(?:哪个?|什么)学期|(?:高|好|低|差|糟)的(?:是)?学期", _whole(r"(?:कौन ?सा|कौन ?से|किस) सेमेस्टर")),
     "trend": _any(
-        r"추세|오르고있|오르는|오르락|올라가|올랐(?:나|어|는지|던)|떨어지(?:고|는)|떨어졌(?!는데|지만|으니)|내려가|내리막|점점|흐름|무너|나아지|나아졌(?!는데|지만|으니)|좋아지|좋아졌(?!는데|지만|으니)|하락|상승|변화",
-        r"\btrend|\b(?:go|goes|going|went|gone) (?:up|down)\b|\b(?:better|worse|higher|lower) than (?:the |my )?(?:one |semester |term )?(?:before|last|previous)|\bcompar\w*\b.*\b(?:semester|term)|\bimprov\w*|\bdeclin\w*|\bdropp(?:ing|ed)\b|\bgetting (?:better|worse)\b|\b(?:up|down)hill\b", r"越来越|趋势|上升|下降|提高了|降了|升了|比(?:上|前)(?:个|一)?学期|下滑|进步|退步|变(?:好|差)",
-        _whole(r"ट्रेंड", r"(?:बढ़|गिर|घट|सुधर) रह\S*", r"सुधार"),
+        r"추세|(?:직전|최근|지난|마지막)(?:두|2)(?:개)?학기|오르고있|오르는|오르락|올라가|올랐(?:나|어|는지|던)|떨어지(?:고|는)|떨어졌(?!는데|지만|으니)|내려가|내리막|점점|흐름|무너|나아지|나아졌(?!는데|지만|으니)|좋아지|좋아졌(?!는데|지만|으니)|하락|상승|변화",
+        r"\btrend|\b(?:last|past|latest) two (?:semesters|terms)\b|\b(?:go|goes|going|went|gone) (?:up|down)\b|\b(?:better|worse|higher|lower) than (?:the |my )?(?:one |semester |term )?(?:before|last|previous)|\bcompar\w*\b.*\b(?:semester|term)|\bimprov\w*|\bdeclin\w*|\bdropp(?:ing|ed)\b|\bgetting (?:better|worse)\b|\b(?:up|down)hill\b", r"越来越|(?:最近|上|前)(?:两|2)个?学期|趋势|上升|下降|提高了|降了|升了|比(?:上|前)(?:个|一)?学期|下滑|进步|退步|变(?:好|差)",
+        _whole(r"ट्रेंड", r"पिछले (?:दो|2) सेमेस्टर", r"(?:बढ़|गिर|घट|सुधर) रह\S*", r"सुधार"),
     ),
     "terms_left": _any(
         r"몇학기(?:더|는더|나더|를더|정도더|만더|남)|몇년더|언제(?:쯤)?졸업|제때(?:에)?졸업|졸업(?:은|이)?(?:언제|늦|밀리)|4년(?:안|만)에|칼졸업?|초과학기|추가학기|한학기더",
@@ -41,7 +41,7 @@ _ASKS: dict[str, re.Pattern] = {
         r"(?:几|多少)个?学期(?:才|能|可以|毕业)|(?:还|再)(?:要|需要?|得)?(?:读|上|待)?(?:几|多少)个?(?:学期|年)|(?:什么时候|何时|哪年|几年).*毕业|按时毕业|延毕|延期毕业",
         _whole(r"कितने (?:और )?(?:सेमेस्टर|साल)", r"कब (?:तक )?(?:ग्र\S*|पास)", r"समय पर", r"पास ?आउट"),
     ),
-    "biggest": _any(r"(?:제일|가장|젤)(?:많이|크게|큰|커|커요|부족|모자|급|먼저|시급|심각)|(?:뭐|무엇|어디)부터|우선|덩어리", r"\b(?:biggest|largest|most urgent|most important|first|priorit\w*)\b", r"最(?:大|缺|急|重要|多)|优先|先(?:补|解决|搞|处理)",
+    "biggest": _any(r"(?:제일|가장|젤)(?:많이|크게|큰|커|커요|부족|모자|급|먼저|시급|심각|위험)|(?:뭐|무엇|어디)부터|(?:뭐|무엇|어느쪽|어디)(?:가|이)?더급|우선|덩어리", r"\b(?:biggest|largest|most urgent|most important|first|priorit\w*)\b", r"最(?:大|缺|急|重要|多)|优先|先(?:补|解决|搞|处理)",
                     _whole(r"सबसे (?:बड़\S*|ज्यादा|पहले|जरूरी)", r"प्राथमिकता")),
     "met": _any(
         r"(?<!못)(?<!안)(?:충족한|충족된|채운|완료한|완료된|끝낸|끝난|만족한|통과한|해결한|해결된)(?:것|거|건|게|요건|항목|조건)(?:들)?(?:만|은?뭐|이?뭐|목록|리스트|알려|보여|정리)",
@@ -59,7 +59,7 @@ _ASKS: dict[str, re.Pattern] = {
     "recorded": _any(r"반영|올라(?:가|갔|왔|와)|적립|등록|들어(?:갔|왔|가)|찍혔|찍혀|기록(?:됐|되|에)|인정(?:됐|되)", r"\b(?:count\w*|credited|record\w*|show\w* up|register\w*|added|reflected|went through)\b", r"算(?:进|上)|记录|反映|计入|登记|显示|录入", _whole(r"जुड़\S*", r"दर्ज", r"गिन\S*", r"दिख\S*", r"अपडेट\S*")),
     "date": _any(r"\d{1,2}월|지난(?:주|달|번)|어제|저번(?:주|달|에)|날짜|언제", r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|yesterday|date|when)\b|\blast (?:week|month|time)\b", r"\d{1,2}月|[一二三四五六七八九十]月|上(?:周|个?月|次)|昨天|什么时候|日期", _whole(r"पिछले (?:हफ्ते|महीने)", r"तारीख", r"कब", r"कल")),
     "not_taken": _any(r"안(?:들은|듣고|들었|들어본)|(?:듣지|이수하지|수강하지)않은|못들은|아직(?:안|못)들", r"\b(?:haven't|have not|didn't|did not|never) (?:yet )?(?:taken|take|complet\w*)\b|\b(?:not (?:yet )?|un)taken\b", r"(?:没有?|还没有?|未)(?:上|修|选|学)(?:过|完)?", _whole(r"नहीं (?:लिए|लिया|ली|पढ़े|किए)")),
-    "excess": _any(r"너무많이|초과(?!학기)|넘(?:친|치게|게들)|남아도|더들은", r"\b(?:too many|extra|excess|more than (?:i )?(?:need|required))\b", r"超(?:出|过|了)|太多|多修|多出", _whole(r"अतिरिक्त", r"एक्स्ट्रा", r"(?:बहुत )?ज्यादा (?:ले|कर|हो)\S*")),
+    "excess": _any(r"너무많이|필요이상|남는학점|초과(?!학기)|넘(?:친|치게|게들)|남아도|더들은", r"\b(?:too many|extra|excess|more than (?:i )?(?:need|required))\b", r"超(?:出|过|了)|太多|多修|多出", _whole(r"अतिरिक्त", r"एक्स्ट्रा", r"(?:बहुत )?ज्यादा (?:ले|कर|हो)\S*")),
     "effect": _any(r"깎|영향|떨어뜨|갉아|때문에.*평점", r"\b(?:affect|hurt|impact|drag|pull)\w*\b", r"影响|拉低|拖", _whole(r"असर", r"गिर\S*")),
     "when_taken": _any(r"몇학년(?:때|에)|언제(?:들|이수|수강|배)|어느학기에들", r"\bwhen did i (?:take|complet|finish|pass)|\b(?:which|what) (?:semester|year|term) did i\b", r"(?:什么时候|哪个?学期|大几|哪一?年).*(?:修|上|学|选)", _whole(r"(?:कब|किस (?:साल|सेमेस्टर|वर्ष)(?: में)?)(?: \S+){0,4} (?:लिया|ली|पढ़\S*|किया)")),
     "retaken": _any(r"재수강(?:한|했던|해본)(?:과목|거|게|수업|적)", r"\b(?:have i|i have|i've|did i) (?:already )?(?:retaken|retake)\b|\bi retook\b", r"重修过", _whole(r"(?:रीटेक|दोबारा) (?:किए|किया|लिए|लिया)")),
@@ -68,18 +68,21 @@ _ASKS: dict[str, re.Pattern] = {
         r"(?<!没)(?<!没有)重修(?:过)?的(?!话|时候)|(?:有没有|是否|有过)重修|修(?:了|过)(?:两|2)次", _whole(r"दो बार", r"(?:दोबारा|फिर से) (?:लिया|लिए|ली|किया)"),
     ),
     "how_many": _any(r"몇(?:개|과목|번|갠|가지)|개수|몇이나|총몇", r"\bhow many\b|\bnumber of\b", r"几(?:个|门|次)|多少(?:个|门|次)", _whole(r"कितने", r"कितनी", r"कितनी बार")),
-    "attended": _any(r"몇학기(?:째|나|를)?(?:다녔|다닌|이수했|보냈|째|지났)|학기를?몇(?:번|개)|다닌학기", r"\bhow many (?:semesters?|terms?) (?:have|did) i\b(?!.*\b(?:left|need|more)\b)", r"(?:读|上|念)(?:了|过)(?:几|多少)个?学期", _whole(r"कितने सेमेस्टर (?:\S+ )?(?:हो चुके|हो गए|पूरे किए|पढ़ लिए|पढ़े)")),
+    "attended": _any(r"몇학기(?:째|나|를)?(?:다녔|다닌|이수했|이수한|보냈|째|지났)|학기를?몇(?:번|개)|다닌학기", r"\bhow many (?:semesters?|terms?) (?:have|did) i\b(?!.*\b(?:left|need|more)\b)", r"(?:读|上|念)(?:了|过)(?:几|多少)个?学期", _whole(r"कितने सेमेस्टर (?:\S+ )?(?:हो चुके|हो गए|पूरे किए|पढ़ लिए|पढ़े)")),
     "most_credits": _any(
-        r"(?:한학기에|학기중에|학기에).*(?:제일|가장|젤|최대|최고)(?:로)?(?:많이|많은)|(?:제일|가장|젤)많이(?:들은|들었던|이수한|신청한)(?:학기|때)|최대몇학점(?:들었|까지들었)", r"\b(?:most|largest|heaviest|maximum)\b.*\b(?:in (?:one|a|a single)|per) (?:semester|term)|\bheaviest (?:semester|term)\b",
+        r"(?:한학기에|학기중에|학기에).*(?:제일|가장|젤|최대|최고)(?:로)?(?:많이|많은)|(?:제일|가장|젤)많이(?:들은|들었던|이수한|신청한)(?:학기|때)|최대몇학점(?:들었|까지들었)|(?:학점|과목)(?:을|이)?(?:제일|가장|젤)(?:많이|적게)(?:들은|들었던|이수한|신청한)학기", r"\b(?:most|largest|heaviest|maximum)\b.*\b(?:in (?:one|a|a single)|per) (?:semester|term)|\bheaviest (?:semester|term)\b",
         r"(?:一个?|哪个?)学期.*最多|最多的?(?:一个?)?学期", _whole(r"एक सेमेस्टर में सबसे ज़?्?यादा"),
     ),
     "per_term": _any(r"학기당|한학기에(?:몇|얼마)|(?:으로|로|에)(?:나누|나눠)|매학기|학기마다(?:몇|얼마)", r"\b(?:per|each|every|a) (?:semester|term)\b", r"每(?:个)?学期|平均分到", _whole(r"(?:हर|प्रति|प्रत्येक) सेमेस्टर")),
-    "share": _any(r"비율|비중|차지|몇대몇", r"\b(?:share|proportion|ratio|portion)\b|\bwhat (?:percent\w*|part|fraction) of my credits\b", r"占(?:了|比|多少|总)|比例|比重", _whole(r"अनुपात", r"कितना हिस्सा")),
-    "points": _any(r"몇점|점수(?:가|는)?(?:얼마|몇)|마일리지(?:가|는)?(?:지금|현재|총|내|나)*(?:얼마|몇)|얼마나(?:모|쌓|받|땄|됐|되)", r"\bhow (?:much|many) (?:extracurricular )?(?:mileage|points?|pts)\b|\badd up to\b|\bpoints? (?:do|have|did) i\b|\bmileage (?:do|have|did) i\b", r"(?:多少|几)(?:个)?(?:分|里程|积分)|里程(?:有|是|攒了|积累了)?(?:多少|几)", _whole(r"कितने (?:पॉइंट\S*|अंक|माइलेज)", r"कितना माइलेज")),
+    "share": _any(r"비율|비중|차지|몇대몇|(?:전공|교양)(?:으로|로|별로)(?:나누|나눠|구분|쪼개)", r"\b(?:share|proportion|ratio|portion)\b|\bwhat (?:percent\w*|part|fraction) of my credits\b", r"占(?:了|比|多少|总)|比例|比重", _whole(r"अनुपात", r"कितना हिस्सा")),
+    "points": _any(r"몇점|점수(?:가|는)?(?:얼마|몇)|마일리지(?:가|는)?(?:지금|현재|총|내|나)*(?:얼마|몇)|얼마나(?:모|쌓|받|땄|됐|되)", r"\bhow (?:much|many) (?:extracurricular )?(?:mileage|points?|pts)\b|\bhow (?:much|many) have i (?:collected|earned|gathered|got|saved)|\badd up to\b|\bpoints? (?:do|have|did) i\b|\bmileage (?:do|have|did) i\b", r"(?:多少|几)(?:个)?(?:分|里程|积分)|(?:攒|积累|累计|拿|存)(?:了|到)?多少|里程(?:有|是|攒了|积累了)?(?:多少|几)", _whole(r"कितने (?:पॉइंट\S*|अंक|माइलेज)", r"कितना माइलेज")),
     "as_courses": _any(r"과목(?:수)?(?:으로|로)(?:치|따지|하|계산|환산|바꾸)|3학점짜리|몇과목(?:정도|쯤|이나|을|만)?(?:더|남|들으|들어)", r"\bhow many (?:more )?(?:3-credit |three-credit )?(?:courses?|classes) (?:is|are|does|would) (?:that|it)\b|\b(?:3|three)-credit\b|\bin terms of (?:courses|classes)\b", r"(?:相当于|等于|折合|换算成?|还要修|还差)(?:几|多少)门|3学分的课", _whole(r"कितने (?:और )?कोर्स (?:बनते|होंगे|हुए)", r"3 क्रेडिट वाले")),
     "compare": _any(r"보다|비교|둘중|더(?:높|잘|낮|못|좋|나)|차이|어느(?:게|쪽|과목)", r"\b(?:which|higher|lower|better|worse|compar\w*|than|versus|vs)\b", r"比|更|哪(?:个|门|科)", _whole(r"ज्?यादा", r"बेहतर", r"तुलना", r"कौन ?(?:सा|से)", r"से (?:कम|अधिक|ऊपर|नीचे)")),
     "raise": _any(r"려면|올리|올려|만들|되려|얼마나받아|몇점받아", r"\b(?:raise|get (?:it |my \w+ )?(?:up )?to|bring|reach|need|how)\b", r"提(?:到|高|升)|怎么|需要|达到", _whole(r"बढ़ा\S*", r"लाना", r"लाने", r"कैसे", r"चाहिए")),
     "away": _any(r"휴학|복학|군대|제대|전역", r"\b(?:leave of absence|time off|came back|return(?:ed|ing)?|military|army)\b", r"休学|复学|当兵|退伍", _whole(r"छुट्टी", r"ब्रेक")),
+    "least": _any(r"적게(?:들|이수|신청)", r"\b(?:least|fewest|lightest)\b", r"最少", _whole(r"सबसे कम")),
+    "value": _any(r"얼마(?!나)|몇점|몇이|정확히|수치", r"\bexact\w*|\bwhat was\b", r"多少", _whole(r"कितना", r"कितनी")),
+    "summary": _any(r"요약|한눈에|(?:세|3|몇)줄", r"\bsummar\w*|\bat a glance\b|\boverview\b", r"总结|概括|概述|汇总", _whole(r"सारांश", r"संक्षेप")),
     "last_term": _any(r"(?:지난|저번|직전)학기", r"\b(?:last|previous) (?:semester|term)\b", r"上(?:个|一)?学期", _whole(r"पिछले सेमेस्टर")),
     "with_d": _any(r"(?<![a-z])d(?![a-z+0])", _whole(r"डी")),
     "courses": _any(r"들어야|들을|듣고|듣는|과목|수업", r"\b(?:courses?|class(?:es)?|subjects?|take|register)\b", r"课|选|修", _whole(r"कोर्स\S*", r"विषय\S*", r"सब्जेक्ट\S*", r"क्लास\S*")),
@@ -88,7 +91,7 @@ _ASKS: dict[str, re.Pattern] = {
 }
 _TARGET = re.compile(r"(?<![\d.])([1-4]\.\d{1,2})(?![\d.])")
 _PLUS = (
-    re.compile(r"(?<!\d)(\d{1,2})학점(?:을|를|만|정도)?(?:더|다)?(?:듣|들으면|패스|이수|따|채우|치|하)\S*(?:면|치고|칠때|칠경우)|(?<!\d)(\d{1,2})학점.{0,12}(?:다|모두|전부)\S{0,4}(?:패스|이수|통과)"),
+    re.compile(r"(?<!\d)(\d{1,2})학점(?:을|를|만|정도)?(?:더|다)?(?:듣|들으면|패스|이수|따|채우|치|하|신청|수강)\S*(?:면|치고|칠때|칠경우)|(?<!\d)(\d{1,2})학점.{0,12}(?:다|모두|전부)\S{0,4}(?:패스|이수|통과)"),
     re.compile(r"\b(?:if|suppose|assuming|say)\b[^?.]*?\b(\d{1,2}) (?:more )?credits?\b"),
     re.compile(r"(?:如果|要是|假如|假设).*?(\d{1,2})个?学分"),
     re.compile(r"(?:अगर|यदि|मान लो).*?(\d{1,2}) क्रेडिट"),

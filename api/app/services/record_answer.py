@@ -656,8 +656,8 @@ _MAJOR_ASKED = re.compile(r"전공|전필|\bmajor\b|专业|मेजर", re.IGN
 _KIND_ASKED = re.compile(r"(?:전공)?\s*필수\s*(?:였|이었|인지|인가)|선택\s*(?:이었|였|인지|인가)|required|elective|必修|选修|अनिवार्य", re.IGNORECASE)
 _LEFT_ASKED = re.compile(r"남|부족|모자|더\s*(?:들|따|채|필요|모|쌓)|채워야|들어야|\b(?:left|remain\w*|need|short|more|missing)\b|还|差|剩|缺|需|बाक[ीि]|बच|और|कम|चाहिए", re.IGNORECASE)
 _GRADE_WORDS = re.compile(r"성적|학점|점수|평점|grade|gpa|mark|成绩|绩点|分数|ग्रेड|नंबर|अंक|जीपीए", re.IGNORECASE)
-_MSC_ASKED = re.compile(r"(?<![a-z])msc(?![a-z])", re.IGNORECASE)
-_GENERAL_ASKED = re.compile(r"교양|교필|교선|general education|gen ?ed|通识|教养|सामान्य शिक्षा", re.IGNORECASE)
+_MSC_ASKED = re.compile(r"(?<![a-z])msc(?![a-z])|수학\s*[·,/과와및]?\s*(?:기초)?\s*과학|기초\s*과학|학문\s*기초|\bmath\w* (?:and|&) science|数学(?:和|与|、)?(?:基础)?科学|गणित और विज्ञान", re.IGNORECASE)
+_GENERAL_ASKED = re.compile(r"교양|교필|교선|general education|gen ?ed|liberal arts|通识|教养|सामान्य शिक्षा|लिबरल आर्ट्स", re.IGNORECASE)
 
 
 def _taken(desk: Desk) -> Reply:
@@ -665,15 +665,15 @@ def _taken(desk: Desk) -> Reply:
     progress, lang, focus = desk.progress, desk.lang, desk.question.focus
     terms, label = span(desk) or (progress.terms if focus == "taken" else [], desk.say("{year}학년", year=focus[1]) if focus != "taken" else None)
     major, general, msc = _MAJOR_ASKED.search(desk.message), _GENERAL_ASKED.search(desk.message), _MSC_ASKED.search(desk.message)
-    passed = [
-        attempt for attempt in progress.passed if attempt.term in terms and (
-            attempt.kind in _MSC_KINDS if msc else bool(major) == bool(general) or (attempt.kind in _MAJOR_KINDS) == bool(major)
-        )
-    ]
+
+    def asked(attempt: Attempt) -> bool:
+        return attempt.term in terms and (attempt.kind in _MSC_KINDS if msc else bool(major) == bool(general) or (attempt.kind in _MAJOR_KINDS) == bool(major))
+
+    passed = [attempt for attempt in progress.passed if asked(attempt)]
     if not passed:
         return Reply([desk.say("{term}에 들은 과목이 이 기록에 없습니다.", term=label or "")], articles=[_GRADES])
-    failed = [attempt for attempt in progress.failed if attempt.term in terms and attempt.listed_code]
-    again = [attempt for attempt in progress.attempts if attempt.replaced and attempt.term in terms] if label else []
+    failed = [attempt for attempt in progress.failed if asked(attempt) and attempt.listed_code]
+    again = [attempt for attempt in progress.attempts if attempt.replaced and asked(attempt)] if label else []
     graded = _GRADE_WORDS.search(desk.message) is not None
     average = None
     if graded and label and not (major or general or msc):
