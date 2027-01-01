@@ -136,6 +136,25 @@ SENTENCES = Phrasebook({
     "{years} 진로상담 기록이 없습니다.": ("There is no career counseling record for {years}.", "没有{years}的职业咨询记录。"),
     "취업진로교육 기록이 없는 학기: {terms}.": ("Semesters without career education: {terms}.", "没有就业教育记录的学期：{terms}。"),
     "신청 방법은 학과에 확인하세요.": ("Ask your department how to apply.", "申请方法请向院系确认。"),
+    "진로상담은 {missing} 부족합니다({progress}).": (
+        "You are {missing} short of the career counseling requirement ({progress}).", "职业咨询还差{missing}（{progress}）。",
+    ),
+    "진로상담은 {required}를 모두 채웠습니다.": ("You have completed all {required} of career counseling.", "职业咨询{required}已全部完成。"),
+    "취업진로교육은 {missing} 부족합니다({progress}).": (
+        "You are {missing} short of the career education requirement ({progress}).", "就业与职业教育还差{missing}（{progress}）。",
+    ),
+    "취업진로교육은 {required}를 모두 채웠습니다.": ("You have completed all {required} of career education.", "就业与职业教育{required}已全部完成。"),
+    "진로상담과 취업진로교육을 몇 번 했는지는 이 기록에 없습니다. 학과에 확인하세요.": (
+        "This record does not show how many career counseling or career education sessions you have completed. Check with your department.",
+        "此记录中没有职业咨询和就业与职业教育的次数。请向院系确认。",
+    ),
+    "지도교수 상담 2회는 {since}학년도 신입생부터 졸업 요건입니다. {year}학년도에 입학한 학생에게는 적용되지 않습니다.": (
+        "The 2 sessions of advisor counseling are a graduation requirement for new students from {since}. They do not apply to students admitted in {year}.",
+        "指导教授咨询2次自{since}学年新生起才是毕业要求，不适用于{year}学年入学的学生。",
+    ),
+    "지도교수 상담을 몇 번 받았는지는 이 기록에 없습니다.": (
+        "This record does not show how many advisor counseling sessions you have had.", "此记录中没有指导教授咨询的次数。",
+    ),
     # --- 비교과 ---
     "비교과 마일리지가 {missing} 부족합니다({progress}).": (
         "You are {missing} short of the extracurricular mileage ({progress}).", "非学科里程还差{missing}（{progress}）。",

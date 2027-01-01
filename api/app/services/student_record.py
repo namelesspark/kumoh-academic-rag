@@ -438,6 +438,22 @@ def topic_basis(student_id: str, topic: RecordTopic, lang: Lang) -> list[Graduat
 # --- 2023학년도 입학자(D02~D04): graduation_rules.py의 기준과 기록 ---
 
 
+def career_areas(student_id: str) -> tuple[Requirement, Requirement] | None:
+    """취업진로교육과 진로상담. 횟수가 기록에 없는 학생(2025학년도 이후 입학)은 None."""
+    record = next((item for item in graduation_rules.demo_records() if item.student_id == student_id), None)
+    return None if record is None else _career_areas(record)
+
+
+def _career_areas(record: CompletionRecord) -> tuple[Requirement, Requirement]:
+    rules = graduation_rules.DEMO_RULES
+    return (
+        Requirement("career_education", "취업진로교육", len(rules.education_semesters.intersection(record.education_semesters)),
+                    len(rules.education_semesters), "회"),
+        Requirement("counseling", "진로상담", len(rules.counseling_years.intersection(record.counseling_years)),
+                    len(rules.counseling_years), "회"),
+    )
+
+
 def _assess_2023(record: CompletionRecord, progress: Progress, lang: Lang) -> Assessment:
     rules, credits = graduation_rules.DEMO_RULES, progress.credits
     minima = rules.credit_minima
@@ -452,14 +468,9 @@ def _assess_2023(record: CompletionRecord, progress: Progress, lang: Lang) -> As
         "general", "교양·MSC", sum(min(area.earned, area.required) for area in general_areas),
         sum(area.required for area in general_areas), "학점",
     )
-    career_areas = [
-        Requirement("career_education", "취업진로교육", len(rules.education_semesters.intersection(record.education_semesters)),
-                    len(rules.education_semesters), "회"),
-        Requirement("counseling", "진로상담", len(rules.counseling_years.intersection(record.counseling_years)),
-                    len(rules.counseling_years), "회"),
-    ]
+    areas = _career_areas(record)
     career = Requirement(
-        "career", "취업진로", sum(area.earned for area in career_areas), sum(area.required for area in career_areas), "회",
+        "career", "취업진로", sum(area.earned for area in areas), sum(area.required for area in areas), "회",
     )
     mileage = Requirement(
         "extracurricular", "비교과 마일리지", record.mileage,
@@ -502,7 +513,7 @@ def _assess_2023(record: CompletionRecord, progress: Progress, lang: Lang) -> As
                 terms=listed((term_label(tuple(map(int, term.split("-"))), lang) for term in semesters), lang),
             ) if semesters else None,
             say("신청 방법은 학과에 확인하세요.", lang),
-        ], parts=[area.part(lang) for area in career_areas]))
+        ], parts=[area.part(lang) for area in areas]))
     if mileage.short:
         shortages.append(_mileage_shortage(progress, mileage, lang, say(
             "2024학년도까지 입학한 학생의 기준은 2025년 3월 1일에 남아 있던 {semesters}에 학기마다 {points}입니다.", lang,

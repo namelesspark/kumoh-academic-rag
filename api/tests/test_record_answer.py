@@ -57,6 +57,13 @@ OWN = (
     ("비교과 얼마나 부족해?", "extracurricular", None),
     ("내 마일리지 몇 점이야?", "extracurricular", None),
     ("비교과 프로그램 추천해줘", "extracurricular", None),
+    ("나 진로상담 몇 번 했어?", "extracurricular", "counseling"),
+    ("나 상담 다 했어?", "extracurricular", "counseling"),
+    ("상담 몇 번 남았어?", "extracurricular", "counseling"),
+    ("나 지도교수 상담 다 받았어?", "extracurricular", "advisor"),
+    ("교수님이랑 상담 몇 번 더 해야 해?", "extracurricular", "advisor"),
+    ("취업진로교육 몇 번 들었어?", "extracurricular", "career_education"),
+    ("비교과랑 진로상담 얼마나 남았어?", "extracurricular", None),  # 마일리지도 물었으니 콕 집은 것이 아니다
     ("내 성적 알려줘", "grades", None),
     ("지난 학기 평점 몇이야?", "grades", "latest"),
     ("2025학년도 1학기 성적 보여줘", "grades", "2025-1"),
@@ -77,6 +84,8 @@ OWN = (
     ("What is my CGPA?", "grades", None),
     ("Am I short on extracurricular points?", "extracurricular", None),
     ("What is my GPA?", "grades", None),
+    ("How many career counseling sessions do I have left?", "extracurricular", "counseling"),
+    ("Have I finished my advisor counseling?", "extracurricular", "advisor"),
     ("Show my grades for semester 1 of 2026", "grades", "2026-1"),
     ("Am I on academic warning?", "warning", None),
     ("我还差多少学分？", "credits", None),
@@ -88,6 +97,8 @@ OWN = (
     ("我下学期能毕业吗？", "graduation", None),
     ("我的非学科里程还差多少？", "extracurricular", None),
     ("我的绩点是多少？", "grades", None),
+    ("我的职业咨询还差几次？", "extracurricular", "counseling"),
+    ("我的指导教授咨询完成了吗？", "extracurricular", "advisor"),
     ("我受到学业警告了吗？", "warning", None),
 )
 # 규정을 묻거나 기록으로 답할 수 없는 말. 로그인했어도 지금처럼 규정에서 찾는다.
@@ -97,6 +108,9 @@ GENERAL = (
     "비교과가 뭐야?", "비교과 신청 방법 알려줘", "전공필수랑 전공선택 차이가 뭐야?", "재수강하면 학점 어떻게 돼?",
     "B+도 재수강할 수 있어?", "내 성적 언제 나와?", "성적 이의신청 어떻게 해?", "한 학기에 몇 학점까지 들을 수 있어?",
     "내 친구가 학사경고 받았는데 어떻게 돼?", "나 장학금 받을 수 있어?", "나 휴학할 수 있어?", "복수전공하면 졸업학점 몇 학점이야?",
+    "지도교수 상담 어떻게 신청해?", "지도교수 상담이 뭐야?", "지도교수 상담 안 하면 졸업 못 해?", "상담센터 어디야?", "심리상담 몇 번까지 받을 수 있어?",
+    "26학번은 상담 몇 번 해야 돼?", "친구가 상담 몇 번 받았어?", "휴학하려면 교수님 상담 받아야 해?", "나 상담 예약했는데 취소할 수 있어?",
+    "How do I book advisor counseling?", "怎么预约导师面谈？",
     "조기졸업하려면 어떻게 해야 해?", "다음 학기 수강신청 언제야?", "제57조 알려줘", "안녕", "오늘 날씨 어때?",
     "What are the graduation requirements?", "What is academic warning?", "What happens if I get an academic warning?",
     "How is GPA calculated?", "How do I appeal a grade?", "Can I graduate early?", "Hello",
@@ -121,7 +135,7 @@ FOLLOW_UPS = (
 QUESTIONS = tuple(
     RecordQuestion(topic, focus) for topic, focuses in (
         ("graduation", (None,)), ("credits", (None, "major", "general")), ("required_courses", (None, "retake", "next_term")),
-        ("extracurricular", (None,)), ("grades", (None, "latest", "2025-1", "y2-1", "2031-1", "y4-2")), ("warning", (None,)),
+        ("extracurricular", (None, "counseling", "advisor", "career_education")), ("grades", (None, "latest", "2025-1", "y2-1", "2031-1", "y4-2")), ("warning", (None,)),
     ) for focus in focuses
 )
 
@@ -400,6 +414,19 @@ class AnswerTest(unittest.TestCase):
         done = answer("비교과 얼마나 부족해?", "demo-d03")
         self.assertTrue(done["answer"].startswith("비교과 마일리지 500점을 모두 채웠습니다."))
         self.assertEqual(done["record"]["shortages"], [])
+
+    def test_counseling_is_counted_apart_from_mileage(self):
+        # 전에는 「나 진로상담 몇 번 했어?」에 취업진로 11/12회라는 합친 수와 비교과 마일리지만 말했다(2027-01-01).
+        rule = "지도교수 상담 2회는 2026학년도 신입생부터 졸업 요건입니다. {year}학년도에 입학한 학생에게는 적용되지 않습니다. 지도교수 상담을 몇 번 받았는지는 이 기록에 없습니다."
+        short = "진로상담은 1회 부족합니다(3/4회).\n\n취업진로교육은 8회를 모두 채웠습니다.\n\n4학년 진로상담 기록이 없습니다. 신청 방법은 학과에 확인하세요."
+        self.assertEqual(text_of("나 진로상담 몇 번 했어?", "demo-d02"), f"{short}\n\n{rule.format(year=2023)}")
+        self.assertEqual(text_of("나 지도교수 상담 다 받았어?", "demo-d02"), f"{rule.format(year=2023)}\n\n{short}")
+        self.assertTrue(text_of("취업진로교육 몇 번 들었어?", "demo-d02").startswith("취업진로교육은 8회를 모두 채웠습니다."))
+        # 2025학년도 입학자는 횟수가 기록에 없다. 했다거나 안 했다고 지어내지 않는다.
+        self.assertEqual(
+            text_of("나 상담 다 했어?", "demo-d05"),
+            f"진로상담과 취업진로교육을 몇 번 했는지는 이 기록에 없습니다. 학과에 확인하세요.\n\n{rule.format(year=2025)}",
+        )
 
     def test_nothing_short_says_so(self):
         record = replace(graduation_rules.DEMO_RECORD, mileage=500, counseling_years=(1, 2, 3, 4))

@@ -20,8 +20,8 @@ from app.services.localize import Lang, amount, course_ref
 from app.services.record_phrases import LABELS, listed, say, sentences
 from app.services.record_questions import RecordQuestion
 from app.services.student_record import (
-    GPA_SCALE, REQUIRED_GPA, WARNING_GPA, Attempt, Progress, build_student_record, credit_cap, make_action, read_progress,
-    register_first, retake_effect, take_first, topic_basis,
+    GPA_SCALE, REQUIRED_GPA, WARNING_GPA, Attempt, Progress, build_student_record, career_areas, credit_cap, make_action,
+    read_progress, register_first, retake_effect, take_first, topic_basis,
 )
 
 
@@ -325,6 +325,8 @@ def _next_term(desk: Desk) -> Reply:
 
 def _extracurricular(desk: Desk) -> Reply:
     """비교과 얼마나 부족해?, 비교과 뭐 들어야 해?"""
+    if desk.question.focus is not None:
+        return _career(desk)
     axis, mileage = desk.axis("extracurricular"), desk.shortage("extracurricular")
     unchecked = desk.unchecked("career")
     return Reply(
@@ -336,6 +338,39 @@ def _extracurricular(desk: Desk) -> Reply:
             desk.not_checked(unchecked),
         ],
         shortages=desk.shortages("extracurricular", "career"), unchecked=unchecked, actions=["biskit"], articles=[_REQUIREMENTS],
+    )
+
+
+ADVISOR_COUNSELING_SINCE = 2026  # 지도교수 상담 2회가 졸업 요건이 된 입학 연도(학사운영 규정 제76차 개정 부칙). applies_to.py에도 있다.
+
+
+def _career(desk: Desk) -> Reply:
+    """나 진로상담 몇 번 했어?, 지도교수 상담 다 받았어?, 취업진로교육 몇 번 남았어? 물은 것을 먼저 적는다."""
+    profile, areas, shortage = desk.record.profile, career_areas(desk.record.profile.id), desk.shortage("career")
+    advisor = None
+    if profile.admission_year < ADVISOR_COUNSELING_SINCE:
+        advisor = desk.join(
+            desk.say(
+                "지도교수 상담 2회는 {since}학년도 신입생부터 졸업 요건입니다. {year}학년도에 입학한 학생에게는 적용되지 않습니다.",
+                since=ADVISOR_COUNSELING_SINCE, year=profile.admission_year,
+            ),
+            desk.say("지도교수 상담을 몇 번 받았는지는 이 기록에 없습니다."),
+        )
+    if areas is None:
+        counts: list[Block] = [desk.say("진로상담과 취업진로교육을 몇 번 했는지는 이 기록에 없습니다. 학과에 확인하세요.")]
+    else:
+        education, counseling = areas
+        said = {
+            "counseling": desk.say("진로상담은 {missing} 부족합니다({progress}).", missing=counseling.missing(desk.lang), progress=counseling.progress(desk.lang))
+            if counseling.short else desk.say("진로상담은 {required}를 모두 채웠습니다.", required=counseling.needed(desk.lang)),
+            "career_education": desk.say("취업진로교육은 {missing} 부족합니다({progress}).", missing=education.missing(desk.lang), progress=education.progress(desk.lang))
+            if education.short else desk.say("취업진로교육은 {required}를 모두 채웠습니다.", required=education.needed(desk.lang)),
+        }
+        first = "career_education" if desk.question.focus == "career_education" else "counseling"
+        counts = [said.pop(first), *said.values(), shortage.how if shortage else None]
+    return Reply(
+        [advisor, *counts] if desk.question.focus == "advisor" and advisor else [*counts, advisor],
+        shortages=desk.shortages("career"), unchecked=desk.unchecked("career"), articles=[_REQUIREMENTS],
     )
 
 

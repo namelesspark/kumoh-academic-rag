@@ -31,6 +31,7 @@ class RecordQuestion:
     """기록을 묻는 질문. focus는 주제 안에서 콕 집어 물은 것이다.
 
     - credits: major(전공)·general(교양)
+    - extracurricular: counseling(진로상담)·advisor(지도교수 상담)·career_education(취업진로교육)
     - required_courses: retake(재수강)·next_term(다음 학기에 들을 과목)
     - grades: latest(마지막 학기)·2026-1(연도-학기)·y2-1(2학년 1학기)
     """
@@ -64,10 +65,17 @@ class _Rules:
 _KO_NOUN = (
     "졸업|학점|성적|평점|평균|전공|교양|비교과|마일리지|학사경고|학고|수강|이수|기록|학적|재수강|필수|남은|부족|현재|지금|총|f|gpa|취업"
 )
+# 「상담」만으로는 상담 센터나 신청을 묻는 말과 가를 수 없다. 몇 번·다 했어·남았어·받아야처럼 횟수를 묻는 말이 붙었을 때만 기록으로 본다.
+_KO_COUNSEL = r"(?<!심리)(?<!고민)(?<!장학)(?<!집단)(?:상담|면담)"
+_KO_COUNSELED = (
+    rf"{_KO_COUNSEL}(?:은|는|을|를|이|도|만)?(?:지금까지|여태|총|다|전부|모두|더|아직|벌써|나|내가|제가|(?:한|두|세|네|[1-9])(?:번|회))*"
+    r"(?:몇번|몇회|횟수|얼마나|남았|남은|남아|부족|모자|받았|받은(?:거|적|횟수)|했(?:어|나|니|는지|지|을|습|던)|채웠|채워|안했|못했|더(?:받아야|해야|필요)|받아야(?:하|되|돼|할|해)|해야(?:하|되|돼|할|해)|필요)"
+    rf"|(?:몇번|몇회)(?:이나)?(?:의)?{_KO_COUNSEL}"
+)
 _KO = _Rules(
     topics=(
         ("warning", _any(r"(?:학사|학업|성적)경고", r"학사경보", r"(?:^|[나저내제난])경고(?:를|가|는)?(?:지금|총|누적)?(?:몇번|몇회|받았|받은|맞았|떴|상태)", r"(?:^|[^가-힣]|[나저내제난])학고(?![사시급등교])", r"제적", r"퇴학")),
-        ("extracurricular", _any(r"비교과", r"마일리지", r"비스킷", r"biskit", r"자기주도활동", r"취업진로교육", r"진로상담", r"진로교육")),
+        ("extracurricular", _any(r"비교과", r"마일리지", r"비스킷", r"biskit", r"자기주도활동", r"취업진로", r"진로상담", r"진로교육", _KO_COUNSELED)),
         ("required_courses", _any(
             r"전공필수", r"전필", r"교양필수", r"필수교양", r"교필", r"필수과목", r"필수교과", r"필수로", r"재수강",
             r"f(?:학점)?(?:를|을)?(?:받은|맞은|뜬|나온|인)?(?:과목|수업|거|것)", r"낙제", r"(?:다음|내년|돌아오는)(?:번)?(?:[12])?학기.*(?:들|듣|신청|추천|수강|과목|수업|시간표)",
@@ -94,10 +102,10 @@ _KO = _Rules(
         r"몇(?:학점|개|점|과목|회|번)?까지(?!들었|땄|채웠|했|이수했|모았)", r"인정", r"면제", r"대체", r"개설", r"폐강", r"시험", r"과제", r"심사", r"징계", r"주제", r"다닐수", r"다녀도",
         r"\d+학점(?:넘게|이상|초과|을|까지|도)?(?:들을수|신청할수|들어도|가능)",
         # 규정·다른 사람·다른 제도
-        r"제\d+조", r"학칙", r"규정", r"조항", r"친구", r"동기(?:가|는|들)", r"선배", r"후배", r"언니", r"동생", r"지도교수", r"위원회", r"교원", r"유학생", r"외국인", r"교환학생", r"편입", r"대학원", r"일반대원", r"석사", r"박사", r"복수전공", r"복전", r"부전공",
+        r"제\d+조", r"학칙", r"규정", r"조항", r"친구", r"동기(?:가|는|들)", r"선배", r"후배", r"언니", r"동생", r"지도교수(?!님?(?:과|와|랑|이랑|하고|의|한테)?(?:상담|면담))", r"위원회", r"교원", r"유학생", r"외국인", r"교환학생", r"편입", r"대학원", r"일반대원", r"석사", r"박사", r"복수전공", r"복전", r"부전공",
         r"다전공", r"융합전공", r"연계전공", r"조기졸업", r"일찍졸업", r"빨리졸업", r"유예", r"졸업(?:식|장|생|앨범|사진|여행|작품|후|한|했|하고(?!싶))", r"수료", r"학위", r"증명서", r"증명원", r"성적표(?:발급|출력|떼)", r"신입생", r"입학", r"(?<!직)전학(?!기|년)",
         r"휴학", r"복학", r"자퇴", r"전과(?!목)", r"교직", r"군대", r"입대", r"취업(?!진로)", r"인턴", r"해외", r"연수", r"학점(?:교류|은행|이월|포기)", r"논문(?:은|을|의|는|도)?(?:어떻게|쓰|써|작성|형식|분량)", r"학군단", r"장학", r"등록금", r"기숙사", r"생활관", r"계절학기", r"계절수업", r"다른학과", r"타학과", r"타전공", r"다른전공", r"다른학교", r"타대",
-        r"(?:받은|인|된|한)(?:학생|사람|자는|자가|자도)", r"학생(?:은|들|이면|의)", r"없이", r"년만에", r"학기만에", r"출석", r"결석", r"교수님",
+        r"(?:받은|인|된|한)(?:학생|사람|자는|자가|자도)", r"학생(?:은|들|이면|의)", r"없이", r"년만에", r"학기만에", r"출석", r"학번.*(?:상담|면담)", r"결석", r"교수님(?!(?:과|와|랑|이랑|하고|의|한테)?(?:상담|면담))",
     ),
     own=_any(
         r"(?:^|\s)(?:나|난|나는|나도|나만|나한테|나의|내|내가|내게|내꺼|내거|저|저는|저도|저의|저한테|제|제가|본인|본인의)(?=\s|$|[,.?!~])",
@@ -112,6 +120,7 @@ _KO = _Rules(
         r"(?:채운|들은|이수한|끝낸)(?:거|건|게|것|지)(?!같)(?=야|가|맞|지|인|$)", r"다끝(?:났|낸)",
     ),
     hint=_any(
+        rf"{_KO_COUNSEL}(?:은|는|을|를)?(?:지금까지|총)?(?:몇번|몇회)(?:이나)?(?:했|받았|받은|한거)", rf"{_KO_COUNSEL}(?:을|를)?(?:한|받은)?횟수",
         r"졸업(?:이)?(?:가능(?!한지기준|하려면)|할수있|될까|되나|되겠|되려나|돼\??$|못하|못할|할까|하겠|가능성)", r"졸업(?:요건|조건|기준)?(?:체크|진단|점검|검사|시뮬|상태|현황|준비|충족률|충족도|충족여부|달성률|진행률|진행상황)", r"졸업(?:까지|하려면|하기위해|할려면|하려고|하고싶|을하려면|을위해).*(?:뭐|뭘|무엇|무슨|어떤|몇|얼마|어떻게|할일|할거|정리)", r"졸업.*문제(?:없|있)",
         r"언제쯤?졸업", r"졸업언제",
         r"(?:몇|얼마나|어느정도)(?:학점|점|과목|개|회|번)?(?:을|를|이나|더)*(?:들어야|채워야|따야|필요|들으면|모아야|이수해야|올려야|해야|들었|땄|모았)", r"(?:취득|이수|총|누적)학점",
@@ -158,7 +167,7 @@ _EN_COURSES = r"(?:courses?|class(?:es)?|subjects?|modules?)"
 _EN = _Rules(
     topics=(
         ("warning", _any(r"\bacademic (?:warnings?|probation|standing)\b", r"\bprobation\b", r"\bexpel\w*", r"\bexpulsion\b", r"\bdismiss\w*", r"\bkicked out\b", r"\bwarnings?\b")),
-        ("extracurricular", _any(r"\bextra ?-?curricul\w*", r"\bnon ?-?curricul\w*", r"\bco ?-?curricul\w*", r"\bmileage\b", r"\bbiskit\b", r"\bcareer (?:counsel\w*|educat\w*|consult\w*)")),
+        ("extracurricular", _any(r"\bextra ?-?curricul\w*", r"\bnon ?-?curricul\w*", r"\bco ?-?curricul\w*", r"\bmileage\b", r"\bbiskit\b", r"\bcareer (?:counsel\w*|educat\w*|consult\w*)", r"\b(?:advis[oe]r|professor|faculty)(?:'s)? (?:counsel\w*|consult\w*)", r"\bcounsel\w* (?:sessions? )?with my (?:advis[oe]r|professor)")),
         ("required_courses", _any(
             rf"\b(?:required|mandatory|compulsory|core)(?: major| general education| gen ed)? {_EN_COURSES}", r"\brequired majors?\b", r"\brequired (?:major )?ones\b", r"\bre-?tak(?:e|es|ing|en)\b", rf"\bfail(?:ed|ing)?\b.*\b{_EN_COURSES}", rf"\b{_EN_COURSES}.*\bfail(?:ed|ing)?\b",
             r"\bdid i fail\b", r"\bf'?s\b", r"(?<!graduate )(?<!graduate in )(?<!graduate by )\bnext (?:semester|sem|term|year)\b", rf"\b(?:which|what|recommend|suggest)(?: \w+)? {_EN_COURSES}", rf"\b{_EN_COURSES} (?:should|do|must|have|am|left|remaining|to take|that i|i )", rf"\b(?:missing|remaining|left) {_EN_COURSES}", r"\bwhat (?:should|do) i (?:have to |need to )?take\b",
@@ -169,7 +178,7 @@ _EN = _Rules(
     ),
     blocked=_any(
         r"\bif\b", r"\bagar\b", r"\byadi\b", r"\bchh?utt?i\b", r"\bunless\b", r"\bsuppose\b", r"\bin case\b", r"\bwhen\b(?! (?:can|will|do|could|might) i (?:be able to |finally )?graduate)", r"\bdeadline\b", r"\bperiod\b", r"\bhow (?:is|are|was|does|do you)\b(?! (?:my|i))", r"\bcalculat\w*", r"\bconvert\w*", r"\bappeal\w*", r"\bdisput\w*", r"\bobject(?:ion|ing)?\b",
-        r"\bhow (?:do|can|should|could|would|to)(?: i| we)? (?:\w+ )?(?:apply|register|enrol\w*|re-?take|check|view|see|access|find|get|obtain|change|drop|withdraw|request|submit|contact|improve|raise|increase|boost|correct|cancel|print|download)\b", r"\bsubmit\w*",
+        r"\bhow (?:do|can|should|could|would|to)(?: i| we)? (?:\w+ )?(?:apply|book|schedule|arrange|reserve|register|enrol\w*|re-?take|check|view|see|access|find|get|obtain|change|drop|withdraw|request|submit|contact|improve|raise|increase|boost|correct|cancel|print|download)\b", r"\bsubmit\w*",
         r"\bcertificat\w*", r"\bdiploma\b", r"\bscholarship\w*", r"\btuition\b", r"\bleave of absence\b", r"\bleave\b", r"\btransfer\w*", r"\bexchange\b", r"\bgraduate (?:school|student|program|course)\w*", r"\bmaster'?s\b", r"\bphd\b", r"\bdoctor\w*", r"\bdouble major", r"\bminor\b",
         r"\bfriends?\b", r"\broommates?\b", r"\b(?:mer|apn)[aei] (?:\w+ )?(?:bhai|behe?n|bahan|dost|cousin|senior|junior)\b", r"\bus(?:ko|ka|ke|ki)\b", r"\bearly\b", r"\bwithout\b", r"\bwith (?:a |an )?\d", r"\bceremony\b", r"\bpostpon\w*", r"\bdefer\w*", r"\bpolic(?:y|ies)\b", r"\bregulations?\b", r"\brules?\b", r"\barticle \d", r"\bstudents?\b", r"\bfreshm[ae]n\b", r"\bsummer\b", r"\bwinter\b", r"\bdorm\w*", r"\bprofessors?\b",
         r"\bcan i (?:still )?re-?take\b", r"\bam i allowed\b", r"\bcan i take (?:up|more|at most|\d+)\b", r"\bcredits? can i (?:take|register|enrol)", r"\bper semester\b", r"\bmaximum\b", r"\bmax\b", r"\bis it possible\b", r"\bdo(?:es)? .* count\b", r"\bafter (?:i )?graduat\w*", r"\bjobs?\b", r"\bemploy\w*", r"\binternships?\b", r"\bexams?\b", r"\bthesis (?:format|topic|length)\b",
@@ -204,7 +213,7 @@ _EN = _Rules(
 _ZH = _Rules(
     topics=(
         ("warning", _any(r"学业警告", r"学事警告", r"学业预警", r"学警", r"警告", r"开除", r"除籍", r"劝退", r"被退学")),
-        ("extracurricular", _any(r"非学科", r"课外", r"里程", r"第二课堂", r"非教科", r"职业咨询", r"就业(?:教育|咨询|指导)", r"biskit")),
+        ("extracurricular", _any(r"非学科", r"课外", r"里程", r"第二课堂", r"非教科", r"职业咨询", r"就业(?:教育|咨询|指导)", r"(?:教授|导师)的?(?:咨询|面谈)", r"biskit")),
         ("required_courses", _any(r"必修", r"重修", r"挂科", r"挂了", r"不及格", r"(?:下|明年)(?:个|一)?学期(?!(?:我|就|能|不|可以|否|够|顺利|正常)*毕业)", r"(?:什么|哪些|哪几门|几门|哪门)课", r"课(?:程)?(?:没|还没|未)(?:修|上|学)", r"(?:没|未)(?:修|上|学)(?:完)?的课", r"推荐.*课", r"选课推荐")),
         ("grades", _any(r"成绩", r"绩点", r"平均分", r"均分", r"gpa")),
         ("credits", _any(r"学分")),
@@ -213,7 +222,7 @@ _ZH = _Rules(
     blocked=_any(
         r"如果", r"要是", r"假如", r"若是", r"的话", r"什么时候(?!.{0,3}毕业)", r"何时(?!.{0,3}毕业)", r"几号", r"截止", r"期限", r"怎么(?:算|计算|申请|办理|查询|查|换算|提高|提升|报名)", r"如何(?:算|计算|申请|办理|查询|换算|提高|提升)", r"计算", r"申请", r"申诉", r"异议", r"更正", r"修改", r"取消", r"证明",
         r"奖学金", r"学费", r"休学", r"复学", r"转专业", r"转学", r"插班", r"编入", r"研究生", r"硕士", r"博士", r"双专业", r"双学位", r"辅修", r"提前毕业", r"早毕业", r"延期毕业", r"延毕", r"毕业典礼", r"毕业证", r"朋友", r"同学", r"室友", r"学长", r"学姐", r"留学生", r"交换生", r"新生", r"学生(?:会|要|应|如|被|的|需)",
-        r"规定", r"规则", r"条例", r"学则", r"第\d+条", r"会怎样", r"会怎么样", r"有什么后果", r"后果", r"(?<!我)会被", r"最多", r"暑期", r"季节学期", r"宿舍", r"可以重修吗", r"能重修吗", r"老师", r"教授", r"不写论文", r"没有论文", r"毕业(?:后|以后|之后|照|证|论文怎么)", r"找工作", r"工作", r"就业(?!教育|咨询|指导)", r"考试", r"认定",
+        r"规定", r"规则", r"条例", r"学则", r"第\d+条", r"会怎样", r"会怎么样", r"有什么后果", r"后果", r"(?<!我)会被", r"最多", r"暑期", r"季节学期", r"宿舍", r"可以重修吗", r"能重修吗", r"老师", r"教授(?!的?(?:咨询|面谈))", r"不写论文", r"没有论文", r"毕业(?:后|以后|之后|照|证|论文怎么)", r"找工作", r"工作", r"就业(?!教育|咨询|指导)", r"考试", r"认定",
     ),
     own=_any(r"我", r"本人", r"俺"),
     state=_any(
@@ -256,7 +265,7 @@ def _words(*patterns: str) -> re.Pattern:
 _HI = _Rules(
     topics=(
         ("warning", _words(r"चेता?वनी", r"चेता?वनियां", _HI_WARNING, r"warning", r"प्रोबेशन", r"निष्कासन", r"निष्कासित", r"नाम (?:कट|काट)\S*")),
-        ("extracurricular", _words(r"पाठ्येतर", r"पाठ्येत्तर", r"एक्स्ट्रा ?-?करिकुलर", r"माइलेज", r"biskit", r"बिस्किट", r"करियर (?:शिक्षा|परामर्श|काउंसलिंग|काउंसिलिंग)")),
+        ("extracurricular", _words(r"पाठ्येतर", r"पाठ्येत्तर", r"एक्स्ट्रा ?-?करिकुलर", r"माइलेज", r"biskit", r"बिस्किट", r"(?:करियर|सलाहकार|एडवाइजर) (?:शिक्षा|परामर्श|काउंसलिंग|काउंसिलिंग)", r"(?:सलाहकार )?(?:प्रोफेसर|एडवाइजर) (?:से|के साथ|का|की) (?:परामर्श|काउंसलिंग|काउंसिलिंग)")),
         ("required_courses", _words(
             rf"(?:अनिवार्य|जर[ुू]री|क(?:ं|म्)पल्?सरी|मैंडेटरी)(?: \S+)? {_HI_COURSES}", r"क(?:ं|म्)पल्?सरी (?:में|वाले|वाली)", rf"{_HI_COURSES} (?:अनिवार्य|जर[ुू]री)", r"मेजर अनिवार्य", r"रीटेक", r"री-टेक", r"दोबारा", r"फिर से (?:ले|लेना|लेने|पढ)\S*", r"फेल", r"f",
             rf"अगले (?:सेमेस्टर|सेम|साल|सत्र)(?!(?: (?!क्या|कौन|ले|लू)\S+){{0,3}} {_HI_GRADUATE})", rf"(?:कौन|कौनसे|कौनसा|कौन-सा|कौन-से|कौन सा|कौन से|कौन सी|क्या|कितने|बाकी|बचे|बचे हुए|छूटे|छूटे हुए) {_HI_COURSES}", rf"{_HI_COURSES} (?:बाकी|बचे|बचा|बची|छूट\S*|लेने|लेना|लूं|चुनूं)",
@@ -268,7 +277,7 @@ _HI = _Rules(
     blocked=_words(
         r"अगर", r"यदि", r"मान लो", r"मान लीजिए", rf"(?<!शन )(?<!ट )(?<!आउट )कब(?! (?:तक )?(?:मैं |मेरा |मेरी )?(?:{_HI_GRADUATE}|पास ?-?आउट|स्नातक|डिग्री))", r"तारीख", r"आखिरी तारीख", r"अंतिम तिथि", r"समय सीमा", r"डेडलाइन", r"अवधि", r"कैसे (?:गिन|निकाल|कैलकुलेट|बदल|जोड)\S*", r"गणना", r"(?<!के )(?<!मेरे )हिसाब", r"कैलकुलेट", r"गिन\S* (?:जा|हो)\S*", r"जुड़\S*", r"शामिल", r"अपील", r"आपत्ति", r"शिकायत",
         r"आवेदन", r"अप्लाई", r"रजिस्टर", r"रजिस्ट्रेशन", r"पंजीकरण", r"जमा (?:कर\S*|किया|की|होना|होने|होगा|होगी)", r"सर्टिफिकेट", r"प्रमाण ?पत्र", r"प्रमाण-पत्र", r"छात्रवृत्ति", r"स्कॉलरशिप", r"फीस", r"शुल्क", r"छुट्टी", r"ट्रांसफर", r"एक्सचेंज", r"मास्टर्स?", r"पीएचडी", r"phd", r"स्नातकोत्तर", r"डबल मेजर", r"दोहरा मेजर", r"माइनर",
-        rf"(?:मेर[ाेी]|अपन[ाेी]|उसका|उसके|उसकी) (?:\S+ )?{_HI_KIN}", r"दोस्त\S*", r"रूममेट", r"जल्दी", r"बिना", r"समारोह", r"टालना", r"नीति", r"नियम(?:ों|ावली)?", r"विनियम", r"अनुच्छेद", r"धारा", r"छात्र(?:ों|ा|ाओं)?(?! रिकॉर्ड)", r"विद्यार्थी\S*", r"फ्रेशर\S*", r"समर", r"विंटर", r"गर्मी", r"सर्दी", r"छात्रावास", r"हॉस्टल", r"प्रोफेसर\S*", r"शिक्षक\S*",
+        rf"(?:मेर[ाेी]|अपन[ाेी]|उसका|उसके|उसकी) (?:\S+ )?{_HI_KIN}", r"दोस्त\S*", r"रूममेट", r"जल्दी", r"बिना", r"समारोह", r"टालना", r"नीति", r"नियम(?:ों|ावली)?", r"विनियम", r"अनुच्छेद", r"धारा", r"छात्र(?:ों|ा|ाओं)?(?! रिकॉर्ड)", r"विद्यार्थी\S*", r"फ्रेशर\S*", r"समर", r"विंटर", r"गर्मी", r"सर्दी", r"छात्रावास", r"हॉस्टल", r"प्रोफेसर(?! (?:से|के साथ|का|की)? ?(?:परामर्श|काउंसलिंग|काउंसिलिंग))\S*", r"शिक्षक\S*",
         r"अधिकतम", r"ज्यादा से ज्यादा", r"प्रति सेमेस्टर", r"हर सेमेस्टर", r"नौकरी", r"जॉब", r"इंटर्नशिप", r"परीक्षा\S*", r"एग्जाम\S*", r"(?<!इस सेमेस्टर )के बाद", r"(?:ले|कर|मिल) सकता है क्या", r"मान्य", r"क्या होगा", r"(?:हो|मिल|जा)त[ाीे] (?:है|हैं)", r"ऐसे में", r"ऐसी (?:हालत|स्थिति) में", r"\S+ने पर",
         rf"(?!हूं)\S+[ूऊ]ं तो(?!(?: \S+){{0,2}} {_HI_GRADUATE})",  # 「내가 ~하면」
     ),
@@ -387,7 +396,19 @@ def _numbers(match: re.Match) -> tuple[int, int]:
     return first, second
 
 
+# 비교과 마일리지와 나란히 물으면(「비교과랑 상담 다 채웠어?」) 콕 집은 것이 아니다.
+_MILEAGE = _any(r"비교과", r"마일리지", r"\bextra ?-?curricul", r"\bmileage\b", r"非学科", r"课外", r"里程", _whole(r"पाठ्येतर", r"पाठ्येत्तर", r"माइलेज"))
+_ADVISOR = _any(r"교수님?(?:과|와|랑|이랑|하고|의|한테)?(?:상담|면담)", r"\b(?:advis[oe]r|professor|faculty)\b", r"教授|导师", _whole(r"सलाहकार", r"प्रोफ[ेै]सर", r"एडवाइज[रऱ]"))
+_COUNSELING = _any(r"상담|면담", r"\b(?:counsel|consult)", r"咨询|面谈", _whole(r"परामर्श", r"काउंसलिंग", r"काउंसिलिंग"))
+_CAREER_EDUCATION = _any(r"취업진로", r"진로교육", r"\bcareer educat", r"就业(?:教育|指导)", _whole(r"करियर शिक्षा"))
+
+
 def _focus(topic: RecordTopic, read: _Read) -> str | None:
+    if topic == "extracurricular" and not _MILEAGE.search(read.text):
+        return next((
+            name for name, pattern in (("advisor", _ADVISOR), ("counseling", _COUNSELING), ("career_education", _CAREER_EDUCATION))
+            if pattern.search(read.text)
+        ), None)
     if topic == "credits":
         areas = [name for name, pattern in _AREA if pattern.search(read.text)]
         return areas[0] if len(areas) == 1 else None
