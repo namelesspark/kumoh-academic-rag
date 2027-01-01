@@ -19,7 +19,7 @@ from unittest.mock import AsyncMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from api.tests.asgi_harness import call_app, parse_events, stream_app
-from api.tests.test_ai_chat import SETTINGS, CallsTransport, delta, sse
+from api.tests.test_ai_chat import SETTINGS, SortingTransport as CallsTransport, delta, sse
 from app.main import create_app
 from app.schemas.student_record import ChatRecord, RecordTopic
 from app.services import graduation_rules
@@ -97,7 +97,7 @@ OWN = (
     ("전공 평점만 따로 확인할 수 있을지 여쭤봅니다.", "grades", "major"),
     ("제가 지금까지 A 이상 받은 전공 과목이 무엇인지 알려주시면 감사하겠습니다.", "grades", None),
     ("전공필수 중에 인공지능 말고 뭐 남았어?", "required_courses", None),
-    ("나 인공지능 쪽으로 가고 싶은데 뭐 들어야 해?", "required_courses", None),
+    ("나 인공지능 쪽으로 가고 싶은데 뭐 들어야 해?", "required_courses", "advice"),
     ("나 전자시스템전공인데 전공 몇 학점 더 들어야 해?", "credits", "major"),
     ("알고리즘 다음 학기에 들을 수 있어?", "grades", "course"),
     ("지금 상태로 수료야 졸업이야", "graduation", None),
@@ -214,6 +214,14 @@ def answer(question, student_id, lang="ko", *, markdown=True, find_article=None)
 
 def text_of(question, student_id, lang="ko", **options):
     return answer(question, student_id, lang, **options)["answer"]
+
+
+class CourseNicknameTest(unittest.TestCase):
+    def test_short_name_for_algorithms(self):
+        for message, codes in (("자구랑 알고1 중에 뭘 더 잘했지?", ("GA3006", "GA3019")), ("알고2 들어야 해?", ("GA3042",)), ("알고 C+ 맞았어", ("GA3019", "GA3042"))):
+            self.assertEqual(find_courses(message)[0], codes, message)
+        for message in ("내 학점 알고 싶어", "그거 알고 1년 지났어", "알고1학기에 뭐 들어?", "알고 a반이야?", "졸업요건 알고있어?"):
+            self.assertEqual(find_courses(message)[0], (), message)
 
 
 class QuestionTest(unittest.TestCase):
@@ -1412,7 +1420,7 @@ class ListTest(unittest.TestCase):
 
     def test_a_rule_asked_along_is_not_passed_over_in_silence(self):
         text = self.answer("내 평점 몇이야? 장학금은 몇 점부터 줘?", "성적 | 내 평점 몇이야?\n규정 | 장학금은 몇 점부터 줘?", "demo-d06")
-        self.assertTrue(text.endswith("함께 물으신 학교 규정은 이 답에 넣지 못했습니다. 그 물음만 따로 보내 주세요."), text)
+        self.assertTrue(text.endswith("함께 물으신 다른 것은 이 답에 넣지 못했습니다. 그 물음만 따로 보내 주세요."), text)
 
     def test_answers_come_in_the_order_they_were_asked(self):
         message = "교양 학점 몇 점이고 내 평점은?"
@@ -1640,7 +1648,7 @@ class RouteTest(unittest.TestCase):
         calls = CallsTransport(sse(delta(content="규정")), sse(delta(content="규정 | 비교과 졸업전까지 안채우면 어케됨?\n학점 | 내 총학점도")))
         body = self.ask_live(self.app(calls), message, **self.SIGNED_IN)
         self.assertTrue(body["answer"].startswith("졸업에 필요한 130학점을 모두 채웠습니다."), body["answer"])
-        self.assertIn("함께 물으신 학교 규정은 이 답에 넣지 못했습니다.", body["answer"])
+        self.assertIn("함께 물으신 다른 것은 이 답에 넣지 못했습니다.", body["answer"])
         self.assertEqual(len(calls.calls), 2)
 
     def test_the_menu_is_looked_at_when_the_list_says_it_is_not_my_record(self):

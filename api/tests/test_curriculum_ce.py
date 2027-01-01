@@ -266,6 +266,19 @@ class CurriculumTableTest(TableChecks, unittest.TestCase):
         self.assertNotIn((1, 1), {term(course) for course in REAL.major})
         self.assertEqual({course.kind for course in REAL.major}, {"전필", "전선"})
 
+    def test_lecture_design_and_lab_hours_add_up_to_the_table_on_page_406(self):
+        # (학년, 학기) → 과목 수, 이론, 설계, 실습. 책자의 「소계」 줄이다.
+        printed = {
+            (1, 2): (5, 12, 1, 2), (2, 1): (7, 20, 1, 0), (2, 2): (8, 20, 4, 0), (3, 1): (7, 20, 1, 0),
+            (3, 2): (7, 16, 4, 2), (4, 1): (6, 13, 5, 0), (4, 2): (4, 8, 4, 0),
+        }
+        for (year, semester), total in printed.items():
+            found = [curriculum.hours(course.code) for course in curriculum.MAJOR_COURSES if (course.year, course.semester) == (year, semester)]
+            self.assertEqual((len(found), *map(sum, zip(*found))), total, (year, semester))
+        for kind, total in {"전필": (19, 10, 0), "전선": (90, 10, 4)}.items():
+            found = [curriculum.hours(course.code) for course in curriculum.MAJOR_COURSES if course.kind == kind]
+            self.assertEqual(tuple(map(sum, zip(*found))), total, kind)
+
     def test_general_required_courses_add_up_to_8_and_12_credits(self):
         self.check_general_table(REAL)
 

@@ -28,7 +28,7 @@ from app.services.menu_answer import build_menu_answer
 from app.services.menu_questions import read_menu_question
 from app.services.record_answer import build_record_answer
 from app.services.record_questions import RecordQuestion, read_question
-from app.services.record_sorter import Sorting, decide, is_long, needs_second_look, worth_asking
+from app.services.record_sorter import Sorting, carry_on, decide, follow_up, is_long, needs_second_look, worth_asking
 from app.services.student_record import is_student
 
 
@@ -144,6 +144,8 @@ async def _ready_result(request: ChatRequest, state, feed: MenuFeed, receive) ->
     """
 
     signed_in = request.use_academic_data and is_student(request.student_id)
+    if signed_in and (carried := carry_on(request.message, request.previous_questions)) is not None:
+        return _record_answer(request, state, carried.asked[0].question, carried)
     question = read_question(request.message, request.previous_questions) if signed_in else None
     if question is None and (menu := await _menu_result(request, feed)) is not None:
         return menu
@@ -158,7 +160,7 @@ async def _ready_result(request: ChatRequest, state, feed: MenuFeed, receive) ->
             question = sorting.asked[0].question if sorting is not None else None
         if listed and question is None:
             return await _menu_result(request, feed)  # 「내 성적 망했는데 오늘 학식 뭐야?」: 낱말표가 기록으로 잘못 읽어 식단을 아직 보지 않았다.
-    return _record_answer(request, state, question, sorting) if question is not None else None
+    return _record_answer(request, state, question, follow_up(question, sorting, request.message, request.previous_questions)) if question is not None else None
 
 
 def _record_answer(request: ChatRequest, state, question: RecordQuestion, sorting: Sorting | None = None) -> dict:

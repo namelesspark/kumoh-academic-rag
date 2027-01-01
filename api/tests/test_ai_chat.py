@@ -23,6 +23,7 @@ sys.path[:0] = [str(API_DIR)]
 from api.tests.asgi_harness import run_without_sockets
 
 from app.services import ai_chat
+from app.services.advice_sorter import KIND_PROMPT
 from app.services.chat_retrieval import SKIP_SEARCH, ChatRetrieval
 from app.services.ai_chat import (
     NOTICE_TEXT,
@@ -1118,6 +1119,21 @@ class CallsTransport:
             pass
 
         return UpstreamResponse(200, chunks(), close)
+
+
+class SortingTransport(CallsTransport):
+    """질문을 고르는 호출이 둘 겹쳐 와도 차례가 섞이지 않는 가짜 AI. 과목 추천인지 물으면 kinds를 차례로 말하고(다 말했으면 「아님」), 다른 호출에는 streams를 차례로 돌려준다."""
+
+    def __init__(self, *streams, kinds=()):
+        super().__init__(*streams)
+        self.kinds, self.kind_calls = list(kinds), []
+
+    async def __call__(self, url, headers, body, connect_timeout):
+        messages = json.loads(body)["messages"]
+        if messages[0]["content"] != KIND_PROMPT:
+            return await super().__call__(url, headers, body, connect_timeout)
+        self.kind_calls.append(messages)
+        return await CallsTransport(sse(delta(content=self.kinds.pop(0) if self.kinds else "아님")))(url, headers, body, connect_timeout)
 
 
 def final_answer(chat, text_parts, *, result=RESULT, question=QUESTION, lang="ko"):

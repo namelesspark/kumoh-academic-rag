@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from unicodedata import normalize
 
 from app.schemas.student_record import RecordTopic
+from app.services.advice_words import read_advice
 from app.services.course_words import TRADITIONAL, find_courses
 from app.services.hindi import one_spelling
 
@@ -37,7 +38,7 @@ class RecordQuestion:
     - credits: major(전공)·general(교양)·basic_major(기본전공)·advanced_major(심화전공)
     - graduation: thesis(졸업논문)·volunteering(사회봉사)
     - extracurricular: counseling(진로상담)·advisor(지도교수 상담)·career_education(취업진로교육)
-    - required_courses: retake(재수강)·next_term(다음 학기에 들을 과목)
+    - required_courses: retake(재수강)·next_term(다음 학기에 들을 과목)·advice(잘하는 분야나 하고 싶은 일에 맞는 과목)
     - grades: latest(마지막 학기)·2026-1(연도-학기)·y2-1(2학년 1학기)·course(이름을 댄 과목)·taken(지금까지 들은 과목)·y1(1학년 때 들은 과목)·major(전공 평점)
     """
 
@@ -878,6 +879,8 @@ _COURSE_FACT = _any(
 
 def _next(message: str, before: RecordQuestion | None) -> RecordQuestion | None:
     """질문 하나를 본다. before는 바로 앞 질문의 결과다. 글 전체로 가려지지 않으면 묻는 마디만 떼어 한 번 더 본다."""
+    if read_advice(message):
+        return RecordQuestion("required_courses", "advice")
     whole = _read(message)
     if _OTHER_STANDING.search(whole.text) or _PERMISSION.search(whole.text) and any(part.search(whole.text) for part in (_BASIC_MAJOR, _ADVANCED_MAJOR, _THESIS, _VOLUNTEERING)):
         return None

@@ -40,7 +40,7 @@ DEVANAGARI = re.compile(r"[\u0900-\u097f]")
 # 옮길 말이 없어 로마자나 자리만 남는 글. 추석은 학교가 쓰는 로마자로 적는다.
 WITHOUT_HINDI_LETTERS = {"{label} {credits}({percent}%)", "{label} {gpa}", 
     "추석", "평점평균", "MSC", "{label}: {text}", "{label} {missing}", "{label} {progress}", "{term} {gpa}",
-    "{course}, {term}", "{value} ({credits})", "{month} {day}일", "{date} {weekday}", "{date} {clock}",
+    "{course}, {term}", "{field}({gpa}, {count})", "{value} ({credits})", "{month} {day}일", "{date} {weekday}", "{date} {clock}",
 }
 
 

@@ -17,6 +17,9 @@ from app.schemas.student_record import (
 )
 from app.services import curriculum_ce as curriculum, curriculum_ce_2023 as former, elective_courses as electives
 from app.services.chat_stub import ZERO_LATENCY
+from app.services.advice_words import guess_advice
+from app.services.course_advice import advise
+from app.services.course_fields import field_grades
 from app.services.course_diagnosis import COURSE_HISTORIES, TOTAL_MAJOR_CREDITS, average_text, diagnose, planned_label, term_label
 from app.services.course_words import find_courses
 from app.services.localize import Lang, amount, course_ref
@@ -112,6 +115,7 @@ class Desk:
     question: RecordQuestion
     message: str
     lang: Lang
+    kind: str = ""   # 과목 추천을 물은 글에서 AI가 고른 갈래
 
     def say(self, template: str, **slots: object) -> str:
         return say(template, self.lang, **slots)
@@ -418,6 +422,8 @@ def _required_courses(desk: Desk) -> Reply:
         return _retake(desk)
     if desk.question.focus == "next_term":
         return _next_term(desk)
+    if desk.question.focus == "advice":
+        return Reply(advise(desk, Row), actions=["department_notices"], articles=[_REGISTRATION])
     axis, unchecked = desk.axis("major_required"), desk.unchecked("required_courses")
     if axis is None:
         # 전공필수 전체 목록을 확인하지 못한 입학연도. 전공 학점과, 판정하지 않은 까닭을 함께 적는다. 모자란 쪽을 먼저 적는다.
@@ -937,6 +943,9 @@ def _part(own: Desk, reply: Reply) -> list[Block]:
     if len(texts) > 1 and texts[0] == major_parts_note(desk):
         told = desk.join(*texts[:2])  # 나누어 보지 않는 입학연도에는 전공 학점 전체가 몇인지까지 적는다.
     said = [desk.join(*dict.fromkeys(text for text in (*lead(own), reply.lead, told) if isinstance(text, str)))]
+    if question.focus == "advice":
+        # 권한 과목, 먼저 재수강할 과목, 밀린 전공필수까지 적는다. 첫 목록만 적으면 F를 받은 학생에게 새 과목만 권하게 된다.
+        return [*said, *(block for block in blocks if block != texts[0])] if texts else blocks
     if question.focus == "next_term":
         said.append(credit_cap(desk.progress, desk.lang))
     if _wants_list(question, own.message) and (rows := next((block for block in blocks if not isinstance(block, str)), None)):
@@ -956,7 +965,7 @@ def _together(desk: Desk, asked: Sequence[Asked]) -> Reply:
     actions, articles, asked_words = [], [], asked
     asked = [turn(item.question, item.words) for item in asked_words]
     for question, item in zip(asked, asked_words):
-        own = replace(desk, question=question, message=item.words)
+        own = replace(desk, question=question, message=item.words, kind=item.kind)
         reply = TOPICS[question.topic](own)
         blocks = _part(own, reply)
         if question.focus == "course" and blocks and blocks[0] not in first:
@@ -989,7 +998,8 @@ _ONLY_THAT = re.compile(r"(?<=[가-힣])만\s*(?:더\s*)?(?:남|하면|채우면
 
 def _besides(desk: Desk, asked: Iterable[Asked], blocks: Sequence[Block], reply: Reply) -> str | None:
     """「비교과만 하면 졸업할 수 있어?」처럼 그것만 남은 줄 아는 글이면, 답에 없는 모자란 요건을 알려 준다. 졸업을 통틀어 물었으면 이미 모두 적었다."""
-    if not _ONLY_THAT.search(desk.message) or any(item.question == RecordQuestion("graduation") for item in asked):
+    asked = tuple(asked)
+    if not _ONLY_THAT.search(desk.message) or any(item.question == RecordQuestion("graduation") or item.question.focus == "advice" for item in asked):
         return None
     told = " ".join(block for block in blocks if isinstance(block, str))
     others = [item for item in desk.record.shortages if item not in reply.shortages and not (item.progress_text and item.progress_text in told)]
@@ -1029,6 +1039,16 @@ def _without_told(first: Sequence[Block], blocks: Iterable[Block], lang: Lang) -
             yield block
 
 
+def _by_field_if_not_taken(item: Asked, student_id: str) -> Asked:
+    """「networks vs databases」의 두 과목을 아직 다 듣지 않았으면 견줄 성적이 없다. 그 과목이 든 분야로 견준다."""
+    if item.kind != "compare" or item.question.focus != "course" or (named := guess_advice(item.words, "compare")).kind != "compare":
+        return item
+    graded = {same_course(attempt.code) for attempt in read_progress(student_id).attempts}
+    taken = {curriculum.COURSES[code].name.rstrip("0123456789") for code in find_courses(item.words)[0] if code in graded}
+    counted = {grade.field for grade in field_grades(read_progress(student_id))}   # 분야도 견줄 수 없으면 과목마다 아는 것을 말한다.
+    return item if len(taken) > 1 or len(counted & set(named.names)) < 2 else replace(item, question=RecordQuestion("required_courses", "advice"))
+
+
 def build_record_answer(
     question: RecordQuestion, message: str, student_id: str, session_id: str | None, *, lang: Lang = "ko", markdown: bool = False,
     find_article: Callable[..., dict | None] | None = None, sorting: Sorting | None = None,
@@ -1038,14 +1058,15 @@ def build_record_answer(
     sorting은 AI가 나눈 것이다(`record_sorter.py`). 없으면 낱말표로 읽는다.
     """
     asked = sorting.asked if sorting is not None else _by_word_lists(question, message)
+    asked = tuple(_by_field_if_not_taken(item, student_id) for item in asked)
     together, whole = len(asked) > 1, message
     if not together:
         message = asked[0].words
     question = RecordQuestion("graduation") if together else turn(asked[0].question, message)
-    desk = Desk(build_student_record(student_id, lang), read_progress(student_id), question, message, lang)
+    desk = Desk(build_student_record(student_id, lang), read_progress(student_id), question, message, lang, "" if together else asked[0].kind)
     reply = _together(desk, asked) if together else TOPICS[question.topic](desk)
     # 콕 집어 물은 것의 답을 맨 앞에 놓는다. 거기서 한 말은 아래 문단에 다시 적지 않는다.
-    first = [] if together else [*lead(desk), *([reply.lead] if reply.lead else [])]
+    first = [] if together or question.focus == "advice" else [*lead(desk), *([reply.lead] if reply.lead else [])]
     blocks = [block for block in (*first, *_without_told(first, reply.blocks, lang)) if block]
     if sorting is not None:
         if short := _besides(replace(desk, message=whole), [replace(item, question=turn(item.question, item.words)) for item in asked], blocks, reply) or _still_short(desk, sorting.done, blocks, reply):
@@ -1054,7 +1075,7 @@ def build_record_answer(
         if sorting.more:
             blocks.append(desk.say("한 번에 여덟 가지까지 답합니다. 나머지는 따로 보내 주세요."))
         if sorting.rules:
-            blocks.append(desk.say("함께 물으신 학교 규정은 이 답에 넣지 못했습니다. 그 물음만 따로 보내 주세요."))
+            blocks.append(desk.say("함께 물으신 다른 것은 이 답에 넣지 못했습니다. 그 물음만 따로 보내 주세요."))
     citations = [find_article(*article) for article in reply.articles] if find_article is not None else []
     return {
         "session_id": session_id or str(uuid.uuid4()),

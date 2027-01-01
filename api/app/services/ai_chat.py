@@ -29,7 +29,7 @@ import unicodedata
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import aclosing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.schemas.chat import Citation
 from app.services.applies_to import SOURCE_WORDS, ai_notes
@@ -45,9 +45,12 @@ from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
 )
-from app.services.record_questions import RecordQuestion
+from app.services.record_questions import RecordQuestion, asks_outside_record
 from app.services.record_parts import claimed_done, closer, several
-from app.services.record_sorter import MAX_LABELS_CHARS, MAX_LIST_CHARS, RULES, SORT_SECONDS, SORT_SLOT_SECONDS, Asked, Sorting, by_words, counts_own, read_label, read_list, sort_messages
+from app.services.record_questions import read_question
+from app.services.advice_sorter import kind_messages, read_kind
+from app.services.advice_words import could_be_advice, read_advice
+from app.services.record_sorter import KIND_SECONDS, MAX_LABELS_CHARS, MAX_LIST_CHARS, RULES, SORT_SECONDS, SORT_SLOT_SECONDS, Asked, Sorting, add_missing, advice_asked, by_sentence, by_words, counts_own, is_long, may_ask_advice, maybe_advice, mixes_advice, narrow, parts_by_sentence, pieces_to_ask, put_together, to_label, read_label, read_list, sort_messages, still_open, unclear, with_advice
 from app.services.retake_question import with_retake_terms
 
 
@@ -1621,7 +1624,8 @@ class AiChat:
         payload = {
             "model": self._settings.model,
             "messages": (
-                sort_messages(_clean(message), [_clean(question) for question in previous], listing=sorting == "list") if sorting
+                kind_messages(_clean(message)) if sorting == "kind"
+                else sort_messages(_clean(message), [_clean(question) for question in previous], listing=sorting == "list") if sorting
                 else follow_up_messages(previous, message) if previous
                 else translation_messages(message) if translating
                 else build_messages(result, message, lang=lang, markdown=markdown)
@@ -1724,31 +1728,88 @@ class AiChat:
         보내는 것은 질문뿐이다. 고르지 못했으면(늦거나 실패하거나 정해 둔 낱말이 아니면) None이라서, 낱말표가 정한 대로 간다.
         """
 
-        started, one = self._clock(), None
+        started, found, hinted, denied = self._clock(), None, may_ask_advice(message), ()
+        many, pieces, calls = several(message) or mixes_advice(message), pieces_to_ask(message), []
+
+        async def ask(sorting: str, limit: int = MAX_LABELS_CHARS, words: str = message) -> str:
+            return await self._short_answer(words, started, limit, previous=previous, sorting=sorting)
+
+        async def kind_of(words: str) -> str | None:
+            """과목 추천의 갈래. 아니라고 하면 빈 글, 늦거나 실패하면 None이다. 여기서 실패해도 다음 호출은 그대로 한다."""
+            try:
+                async with asyncio.timeout(KIND_SECONDS):
+                    return read_kind(await ask("kind", words=words))
+            except Exception:
+                return None
+
+        async def label_of(words: str) -> RecordQuestion | str | None:
+            """여러 가지를 물은 글의 한 문장이 무엇을 물었는지. 늦거나 실패하면 None이라서 글 전체로 다시 고른다."""
+            try:
+                return read_label(await ask("label", words=words), words)
+            except Exception:
+                return None
+
+        async def nothing() -> str:
+            return ""
+
+        def begin(call: Awaitable) -> asyncio.Task:
+            calls.append(asyncio.ensure_future(call))
+            return calls[-1]
+
         try:
             async with asyncio.timeout(SORT_SECONDS):
                 await self._slots.acquire(SORT_SLOT_SECONDS)
                 try:
+                    # 과목 추천인지와 기록의 무엇을 물었는지를 함께 묻는다. 차례로 물으면 그만큼 늦어진다.
+                    first = None if own and (many or not hinted) else begin(ask("label"))
+                    whole = begin(kind_of(message)) if (hinted or could_be_advice(message)) and not (many and pieces) else None
+                    apart = await asyncio.gather(*(begin(kind_of(text) if unclear(piece, text != piece) else nothing()) for piece, text in pieces))
+                    left = to_label(pieces, apart)
+                    labels = dict(zip(left, await asyncio.gather(*(begin(label_of(words)) for words in left))))
+                    if (found := put_together(pieces, apart, labels)) is not None:
+                        return found
+                    many = many or any(apart)
+                    if whole is not None and not many:
+                        kind = await whole
+                        if kind and (hinted or not (narrow(read_question(message), message, kind) and not is_long(message)) and not narrow(read_label(await first) if first else None, message, kind)):
+                            return advice_asked(message, kind)
+                    if hinted and not many:
+                        if kind is None and (own or asks_outside_record(message)) or own and not read_advice(message):
+                            return None
+                        if asks_outside_record(message):
+                            return Sorting(rules=True)  # 「강점을 찾고 싶은데 상담은 어디서 받아?」
+                        own = False  # 낱말표는 과목 추천이라고 했는데 AI는 아니라고 했다. 무엇을 물었는지 처음부터 고른다.
+                        denied = (message,) if kind == "" else ()
                     if own:
-                        return read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message)
-                    label = read_label(await self._short_answer(message, started, MAX_LABELS_CHARS, previous=previous, sorting="label"), message)
-                    if label is None:
-                        return None
-                    if label == RULES:
-                        one = Sorting(rules=True)
-                        if not counts_own(message):
-                            return one
-                        listed = read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message)
-                        return listed if listed and listed.asked else one
-                    one = Sorting((Asked(closer(label, message), message),), done=tuple(claimed_done(message)))
-                    if not several(message):
-                        return one
-                    listed = read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message)
-                    return by_words(one, message) if listed is None else listed if listed.asked else one
+                        found = read_list(await ask("list", MAX_LIST_CHARS), message)
+                    else:
+                        label = read_label(await (first or ask("label")), message)
+                        if label is None:
+                            return None
+                        # 나누다가 늦거나 끊겨도 처음에 고른 것은 남는다.
+                        one = Sorting(rules=True) if label == RULES else Sorting((Asked(closer(label, message), message),), done=tuple(claimed_done(message)))
+                        found = by_sentence(message) or by_words(one, message) if one.asked and many else one
+                        if counts_own(message) if label == RULES else many:
+                            listed = read_list(await ask("list", MAX_LIST_CHARS), message)
+                            if listed is not None:
+                                found = listed if listed.asked else replace(one, rule_words=listed.rule_words) if label == RULES else one
+                    if many and found is not None and len(found.asked) == 1 and not found.rules and hinted:
+                        found = parts_by_sentence(message) or found   # AI가 둘을 물은 글을 하나로 적었다.
+                    if many and found is not None:
+                        likely = maybe_advice(found, message)
+                        kinds = dict(zip(likely, await asyncio.gather(*(begin(kind_of(words)) for words in likely))))
+                        if message not in kinds and not any(kinds.values()) and (whole is not None or still_open(found, message)):
+                            kinds[message] = await (whole or kind_of(message))
+                        denied = tuple(words for words, kind in kinds.items() if kind == "")
+                        found = add_missing(with_advice(replace(found, not_advice=denied), {words: kind for words, kind in kinds.items() if kind}, message), pieces, apart, message)
+                    return found if found is None else replace(found, not_advice=denied)
                 finally:
+                    for call in calls:
+                        call.cancel()
+                    await asyncio.gather(*calls, return_exceptions=True)
                     self._slots.release()
         except Exception:
-            return by_words(one, message) if one and one.asked else one  # 나누다가 늦거나 끊겼어도 처음에 고른 것은 있다.
+            return found if found is None else replace(found, not_advice=denied)
 
     async def localized_events(
         self, message: str, mode: str, search: Callable[[str], dict], *, lang: str = "ko", markdown: bool = False,
