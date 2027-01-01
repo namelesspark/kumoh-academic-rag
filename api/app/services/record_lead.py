@@ -15,9 +15,11 @@ from app.services import curriculum_ce as curriculum
 from app.services.course_diagnosis import GRADE_POINTS, average_text, planned_label, term_label
 from app.services.course_words import find_courses
 from app.services.localize import amount, course_ref
-from app.services.record_asks import added_credits, asks, grades_below, target_gpa
+from app.services.record_asks import added_credits, asks, grades_below, spread_over, target_gpa
 from app.services.record_phrases import LABELS
-from app.services.record_questions import RecordQuestion, names_both_areas, names_both_majors, school_year
+from app.services.record_questions import (
+    RecordQuestion, asked_grades, names_both_areas, names_both_majors, names_major_parts, names_taken, names_this_year, periods, school_year,
+)
 from app.services.student_record import (
     DISMISSAL_TOTAL, GPA_SCALE, KIND_NAMES, STUDY_TERMS, TERM_CREDITS, Attempt, grade_average, same_course,
 )
@@ -41,6 +43,27 @@ def _floor_percent(earned: int, required: int) -> int:
     return min(100, earned * 100 // required)
 
 
+def span(desk: Desk) -> tuple[list[tuple[int, int]], str] | None:
+    """글에 적힌 때(지난 학기, 2학년, 1학년 2학기, 작년)의 학기들과 그때를 부르는 말. 적지 않았거나 기록에 없는 때면 None이다."""
+    terms, lang, asked = desk.progress.terms, desk.lang, periods(desk.message)
+    if len(asked) == 1:
+        return _period(desk, *asked[0])
+    if "last_term" in asks(desk.message) or desk.question.focus == "latest":
+        return terms[-1:], term_label(terms[-1], lang)
+    if names_this_year(desk.message):
+        year = terms[-1][0]
+        return [term for term in terms if term[0] == year], desk.say("{year}학년도", year=year)
+    return None
+
+
+def _period(desk: Desk, year: int, semester: int | None) -> tuple[list[tuple[int, int]], str] | None:
+    terms = desk.progress.terms[(year - 1) * 2:year * 2]
+    if semester is not None:
+        terms = terms[semester - 1:semester]
+    label = desk.say("{year}학년", year=year) if semester is None else planned_label(year, semester, desk.lang)
+    return (terms, label) if terms else None
+
+
 # ---------------------------------------------------------------------------
 # 학점
 # ---------------------------------------------------------------------------
@@ -61,16 +84,17 @@ def _area_kinds(area: str | None) -> Callable[[Attempt], bool]:
 
 def _earned(desk: Desk) -> Lead:
     """「지금까지 몇 학점 들었어?」, 「1학년 때 몇 학점 들었어?」, 「지난 학기 몇 학점?」"""
-    progress, year = desk.progress, school_year(desk.message)
-    counts = _area_kinds(desk.question.focus)
-    if year is None and "last_term" in asks(desk.message):
-        last = progress.terms[-1]
-        taken = sum(attempt.credits for attempt in progress.passed if attempt.term == last and counts(attempt))
-        return [desk.say("{term}에 이수한 학점은 {credits}입니다.", term=term_label(last, desk.lang), credits=_credits(desk, taken))]
-    if year is not None and len(progress.terms) > (year - 1) * 2:
-        terms = progress.terms[(year - 1) * 2:year * 2]
+    progress, counts = desk.progress, _area_kinds(desk.question.focus)
+    if when := span(desk):
+        terms, label = when
+        tried = [attempt for attempt in progress.attempts if attempt.term in terms and counts(attempt)]
+        # 재수강으로 취소된 기록도 그 학기에 들은 것이지만, 이수한 학점으로는 다시 들은 학기에 한 번만 센다.
         taken = sum(attempt.credits for attempt in progress.passed if attempt.term in terms and counts(attempt))
-        return [desk.say("{term}에 이수한 학점은 {credits}입니다.", term=desk.say("{year}학년", year=year), credits=_credits(desk, taken))]
+        whole = sum(attempt.credits for attempt in tried)
+        return [desk.join(
+            desk.say("{term}에 이수한 학점은 {credits}입니다.", term=label, credits=_credits(desk, taken)),
+            desk.say("F를 받은 과목이나 나중에 재수강한 과목까지 세면 {credits}을 들었습니다.", credits=_credits(desk, whole)) if whole != taken else None,
+        )]
     total = sum(attempt.credits for attempt in progress.passed if counts(attempt))
     if desk.question.focus in ("major", "general"):
         label = desk.axis(desk.question.focus).label
@@ -85,6 +109,58 @@ def _credits_by_term(desk: Desk) -> Lead:
         desk.say("학기마다 이수한 학점은 다음과 같습니다."),
         [Row(_credits(desk, sum(item.credits for item in progress.passed if item.term == term)), term_label(term, desk.lang)) for term in progress.terms],
     ]
+
+
+def _most_credits(desk: Desk) -> Lead:
+    """「한 학기에 제일 많이 들은 게 몇 학점이야?」"""
+    loads = {term: sum(attempt.credits for attempt in desk.progress.attempts if attempt.term == term) for term in desk.progress.terms}
+    most = max(loads.values())
+    return [desk.say("한 학기에 가장 많이 들은 것은 {credits}입니다({terms}).", credits=_credits(desk, most),
+                     terms=desk.listed(term_label(term, desk.lang) for term, load in loads.items() if load == most))]
+
+
+def _attended(desk: Desk) -> Lead:
+    terms = desk.progress.terms
+    return [desk.say("지금까지 {count}를 다녔습니다({first}부터 {last}까지).", count=amount(len(terms), "학기", desk.lang),
+                     first=term_label(terms[0], desk.lang), last=term_label(terms[-1], desk.lang))]
+
+
+def _missing(desk: Desk) -> int:
+    """물은 영역(전체·전공·교양·기본전공)에서 남은 학점."""
+    from app.services.record_answer import basic_major_credits
+    if desk.question.focus == "basic_major":
+        return basic_major_credits(desk)
+    axis = desk.axis(desk.question.focus if desk.question.focus in ("major", "general") else "total_credits")
+    return max(0, int(axis.required) - int(axis.earned))
+
+
+def _per_term(desk: Desk) -> Lead:
+    """「남은 학점을 두 학기로 나누면 한 학기에 얼마씩이야?」"""
+    missing, count = _missing(desk), spread_over(desk.message) or desk.progress.terms_left
+    if not missing or not count:
+        return []
+    each = math.ceil(missing / count)
+    return [desk.join(
+        desk.say("남은 {missing}을 {semesters}로 나누면 한 학기에 {each}씩입니다.", missing=_credits(desk, missing), semesters=amount(count, "학기", desk.lang), each=_credits(desk, each)),
+        desk.say("한 학기에 들을 수 있는 {limit}을 넘어서, 그 안에는 채울 수 없습니다.", limit=_credits(desk, TERM_CREDITS)) if each > TERM_CREDITS else None,
+    )]
+
+
+def _as_courses(desk: Desk) -> Lead:
+    missing = _missing(desk)
+    return [desk.say("남은 {missing}은 3학점 과목으로 치면 {count}입니다.", missing=_credits(desk, missing), count=desk.counted(math.ceil(missing / 3)))] if missing else []
+
+
+def _share(desk: Desk) -> Lead:
+    """「내 학점에서 전공이 반은 넘어?」"""
+    passed = desk.progress.passed
+    total = sum(attempt.credits for attempt in passed)
+    areas = ("major", "general") if desk.question.focus not in ("major", "general") else (desk.question.focus,)
+    parts = []
+    for area in areas:
+        part = sum(attempt.credits for attempt in passed if _area_kinds(area)(attempt))
+        parts.append(desk.say("{label} {credits}({percent}%)", label=desk.axis(area).label, credits=_credits(desk, part), percent=part * 100 // total))
+    return [desk.say("이수한 {total} 가운데: {list}.", total=_credits(desk, total), list=desk.listed(parts))]
 
 
 def _plus(desk: Desk) -> Lead:
@@ -202,12 +278,8 @@ def _not_taken(desk: Desk) -> Lead:
 
 def _in_scope(desk: Desk) -> tuple[list[Attempt], str | None]:
     """물은 범위(지난 학기, 2학년, 전공)의 과목과 그 범위를 부르는 말. 전체면 이름이 없다."""
-    progress, focus, year = desk.progress, desk.question.focus or "", school_year(desk.message)
-    terms, label = progress.terms, None
-    if focus == "latest":
-        terms, label = progress.terms[-1:], term_label(progress.terms[-1], desk.lang)
-    elif year is not None and len(progress.terms) > (year - 1) * 2:
-        terms, label = progress.terms[(year - 1) * 2:year * 2], desk.say("{year}학년", year=year)
+    progress = desk.progress
+    terms, label = span(desk) or (progress.terms, None)
     graded = [attempt for attempt in progress.recognized if attempt.term in terms and attempt.listed_code]
     if desk.asks_major():
         graded, label = [attempt for attempt in graded if attempt.kind in MAJOR_KINDS], desk.join(label, LABELS("전공", desk.lang))
@@ -253,6 +325,7 @@ def _trend(desk: Desk) -> Lead:
     progress, lang = desk.progress, desk.lang
     if len(progress.terms) < 2:
         return []
+    away = desk.say("휴학한 기간은 이 기록에 없어서 학기 순서대로 견줍니다.") if "away" in asks(desk.message) else None
     values = [Decimal(average_text(progress.term_average(term))) for term in progress.terms]
     change = values[-1] - values[-2]
     last = desk.say(
@@ -263,10 +336,78 @@ def _trend(desk: Desk) -> Lead:
     drops = [(values[index] - values[index - 1], index) for index in range(1, len(values))]
     fall, where = min(drops)
     return [desk.join(
-        last, _extreme_term(desk, True), _extreme_term(desk, False),
+        away, last, _extreme_term(desk, True), _extreme_term(desk, False),
         desk.say("가장 크게 떨어진 학기는 {term}입니다({before} → {after}).", term=term_label(progress.terms[where], lang), before=str(values[where - 1]), after=str(values[where]))
         if fall < 0 else desk.say("앞 학기보다 떨어진 학기는 없습니다."),
     )]
+
+
+def _average_of(desk: Desk, terms: list[tuple[int, int]]) -> Decimal:
+    return Decimal(average_text(grade_average((item.grade, item.credits) for item in desk.progress.attempts if item.term in terms)))
+
+
+def _compare_periods(desk: Desk) -> Lead:
+    """「2학년 2학기 평점이 1학기보다 떨어졌어?」, 「1학년 때보다 2학년 때 나아졌어?」 나중 것을 앞의 것과 견준다."""
+    spans = [found for year, semester in sorted(periods(desk.message), key=lambda item: (item[0], item[1] or 0)) if (found := _period(desk, year, semester))]
+    if len(spans) < 2:
+        return []
+    (before, earlier), (after, later) = spans[0], spans[-1]
+    low, high = _average_of(desk, before), _average_of(desk, after)
+    return [desk.say(
+        "{later} 평점평균은 {gpa}이고, {earlier} {before}보다 {gap} 높습니다." if high > low else "{later} 평점평균은 {gpa}이고, {earlier} {before}보다 {gap} 낮습니다." if high < low
+        else "{later} 평점평균은 {gpa}이고, {earlier}에도 같았습니다.",
+        later=later, earlier=earlier, gpa=str(high), before=str(low), gap=str(abs(high - low)),
+    )]
+
+
+def _compare_areas(desk: Desk) -> Lead:
+    """「교양 성적이 전공보다 높은 편이야?」"""
+    averages = []
+    for area in ("major", "general"):
+        graded = [(item.grade, item.credits) for item in desk.progress.recognized if _area_kinds(area)(item)]
+        if not graded:
+            return []
+        averages.append(desk.say("{label} {gpa}", label=desk.axis(area).label, gpa=average_text(grade_average(graded))))
+    return [desk.say("영역별 평점평균: {list}.", list=desk.listed(averages))]
+
+
+def _general_average(desk: Desk) -> Lead:
+    graded = [(item.grade, item.credits) for item in desk.progress.recognized if _area_kinds("general")(item)]
+    return [desk.say("{label} 과목만 세면 평점평균은 {gpa}입니다({credits}).", label=desk.axis("general").label, gpa=average_text(grade_average(graded)),
+                     credits=_credits(desk, sum(credits for _, credits in graded)))] if graded else []
+
+
+def _compare_courses(desk: Desk) -> Lead:
+    """「컴퓨터구조랑 네트워크 둘 중 뭐가 더 높아?」 둘 다 성적이 있을 때만 견준다."""
+    codes = find_courses(desk.message)[0]
+    graded = [item for item in desk.progress.recognized if same_course(item.listed_code) in codes]
+    if len(graded) < 2:
+        return []
+    best = max(graded, key=lambda item: GRADE_POINTS[item.grade])
+    top = [item for item in graded if item.grade == best.grade]
+    names = desk.listed(item.name(desk.lang) for item in top)
+    return [desk.say("{courses} 성적이 {grade}로 같습니다.", courses=names, grade=best.grade) if len(top) == len(graded)
+            else desk.say("성적이 더 높은 과목은 {courses}입니다({grade}).", courses=names, grade=best.grade)]
+
+
+def _grade_count(desk: Desk) -> Lead:
+    """「B0 몇 개야?」의 수. 과목 이름은 아래 문단이 적는다."""
+    grades = asked_grades(desk.message) or grades_below(desk.message)
+    graded, label = _in_scope(desk)
+    found = [item for item in graded if item.grade in grades]
+    name = grades[0][0] if len(grades) == 2 and grades[0][0] == grades[1][0] else desk.listed(grades)
+    scope = desk.say("{term} 과목 가운데", term=label) if label else None
+    return [desk.join(scope, desk.say("{grade} 성적을 받은 과목은 모두 {count}입니다.", grade=name, count=desk.counted(len(found))))] if found else []
+
+
+def _terms_reaching(desk: Desk) -> Lead:
+    """「평점 4.0 찍은 학기 있긴 했나」"""
+    goal, progress = target_gpa(desk.message), desk.progress
+    found = [term for term in progress.terms if Decimal(average_text(progress.term_average(term))) >= goal]
+    if found:
+        return [desk.say("평점평균이 {goal} 이상인 학기: {terms}.", goal=str(goal), terms=desk.listed(
+            desk.say("{term} {gpa}", term=term_label(term, desk.lang), gpa=average_text(progress.term_average(term))) for term in found))]
+    return [desk.join(desk.say("평점평균이 {goal} 이상인 학기는 없습니다.", goal=str(goal)), _extreme_term(desk, True))]
 
 
 def _target(desk: Desk) -> Lead:
@@ -282,11 +423,13 @@ def _target(desk: Desk) -> Lead:
         desk.say("졸업까지 남은 {credits}을 모두 들었을 때로 계산했습니다.", credits=_credits(desk, ahead)) if axis.short
         else desk.say("졸업 학점은 다 채웠으므로 한 학기({credits})를 더 듣는다고 보고 계산했습니다.", credits=_credits(desk, ahead))
     )
+    # 「3.5 넘어?」에는 넘지 않는다는 말부터 한다. 「3.5 넘기려면?」에는 바로 받아야 할 평균을 말한다.
+    short = None if "raise" in asks(desk.message) else desk.say("전체 평점평균은 {gpa}이고, {goal}에는 못 미칩니다.", gpa=average_text(now), goal=str(goal))
     need = ((goal * (weight + ahead) - now * weight) / ahead).quantize(Decimal("0.01"), ROUND_CEILING)
     if need > Decimal(GPA_SCALE):
         most = average_text((now * weight + Decimal(GPA_SCALE) * ahead) / (weight + ahead))
-        return [desk.join(desk.say("지금 {gpa}에서 {goal}까지 올리기는 어렵습니다. 남은 과목에서 모두 A+를 받아도 {most}입니다.", gpa=average_text(now), goal=str(goal), most=most), basis)]
-    return [desk.join(desk.say("지금 {gpa}에서 {goal}까지 올리려면 앞으로 듣는 과목에서 평균 {need} 이상을 받아야 합니다.", gpa=average_text(now), goal=str(goal), need=str(need)), basis)]
+        return [desk.join(short, desk.say("지금 {gpa}에서 {goal}까지 올리기는 어렵습니다. 남은 과목에서 모두 A+를 받아도 {most}입니다.", gpa=average_text(now), goal=str(goal), most=most), basis)]
+    return [desk.join(short, desk.say("지금 {gpa}에서 {goal}까지 올리려면 앞으로 듣는 과목에서 평균 {need} 이상을 받아야 합니다.", gpa=average_text(now), goal=str(goal), need=str(need)), basis)]
 
 
 def _when_taken(desk: Desk) -> Lead:
@@ -367,11 +510,21 @@ def _one_more_warning(desk: Desk) -> Lead:
     )]
 
 
-def _recorded(desk: Desk) -> Lead:
+def _points(desk: Desk) -> Lead:
+    """「나 마일리지 몇 점이야?」, 「작년에 한 활동 점수 들어갔어?」"""
     if desk.question.focus is not None:
         return []
-    return [desk.say("지금까지 기록된 비교과 마일리지는 {points}입니다. 활동마다 반영됐는지는 이 기록에 없으니 BISKIT에서 확인하세요.",
-                     points=amount(int(desk.axis("extracurricular").earned), "점", desk.lang))]
+    found = asks(desk.message)
+    return [desk.join(
+        desk.say("지금까지 기록된 비교과 마일리지는 {points}입니다.", points=amount(int(desk.axis("extracurricular").earned), "점", desk.lang)),
+        desk.say("활동마다 몇 점이 반영됐는지는 이 기록에 없으니 BISKIT에서 확인하세요.") if found & {"recorded", "date"} or names_this_year(desk.message) else None,
+    )]
+
+
+def _no_major_parts(desk: Desk) -> Lead:
+    """기본전공을 나누어 보지 않는 입학연도의 학생이 기본전공 과목을 물었을 때."""
+    from app.services.record_answer import basic_major_state, major_parts_note
+    return [major_parts_note(desk)] if basic_major_state(desk) is None else []
 
 
 def _no_dates(desk: Desk) -> Lead:
@@ -385,7 +538,16 @@ def _no_dates(desk: Desk) -> Lead:
 
 def turn(question: RecordQuestion, message: str) -> RecordQuestion:
     """콕 집어 물은 것이 다른 주제의 일이면 주제를 바꾼다. 「평균 깎아먹은 과목이 뭐야?」는 들을 과목이 아니라 성적 이야기다."""
-    found, topic, named = asks(message), question.topic, bool(find_courses(message)[0])
+    found, topic, codes = asks(message), question.topic, find_courses(message)[0]
+    named = bool(codes)
+    if topic == "required_courses" and question.focus is None and len(codes) > 1 and "compare" in found:
+        return RecordQuestion("grades")
+    if topic in ("graduation", "credits") and "attended" in found:
+        return RecordQuestion("graduation")
+    if topic == "required_courses" and question.focus == "retake" and "taken_twice" in found or topic == "grades" and not named and "taken_twice" in found:
+        return RecordQuestion("required_courses", "retake")
+    if topic == "grades" and not named and len(periods(message)) > 1:
+        return RecordQuestion("grades")
     studied = topic in ("grades", "credits", "required_courses") and question.focus not in ("retake", "basic_major", "advanced_major")
     if studied and not named and found & {"best", "worst"} and (topic == "grades" or "worst" in found or "biggest" not in found) and "if" not in found:
         return RecordQuestion("grades", question.focus if question.focus == "latest" else None)
@@ -410,15 +572,20 @@ def lead(desk: Desk) -> Lead:
     if topic in ("graduation", "credits") and focus not in ("thesis", "volunteering"):
         whole = focus is None
         plans = [
+            ("attended" in found, _attended),
             (added_credits(desk.message) is not None and whole, _plus),
+            (topic == "credits" and "most_credits" in found, _most_credits),
+            (topic == "credits" and "share" in found and focus in (None, "major", "general"), _share),
+            (topic == "credits" and "per_term" in found and "most_credits" not in found and (desk.asks_left() or spread_over(desk.message) is not None), _per_term),
+            (topic == "credits" and "as_courses" in found and focus != "advanced_major", _as_courses),
             ("besides_credits" in found and topic == "graduation", _besides_credits),
-            ("percent" in found and whole, _percent),
-            ("credits_by_term" in found, _credits_by_term),
-            ("earned" in found and topic == "credits" and focus not in ("basic_major", "advanced_major") and not found & {"credits_by_term", "excess"} and added_credits(desk.message) is None and not desk.asks_left(), _earned),
+            ("percent" in found and whole and "share" not in found, _percent),
+            ("credits_by_term" in found and not found & {"most_credits", "per_term"}, _credits_by_term),
+            ("earned" in found and topic == "credits" and focus not in ("basic_major", "advanced_major") and not found & {"credits_by_term", "excess", "most_credits", "share", "per_term", "as_courses"} and added_credits(desk.message) is None and not desk.asks_left(), _earned),
             ("excess" in found and topic == "credits", _excess),
-            ("terms_left" in found and "if" not in found, _terms_left),
+            ("terms_left" in found and not found & {"if", "attended"}, _terms_left),
             (bool(found & {"pace", "peers"}) and whole and "percent" not in found, _pace),
-            ("biggest" in found and topic == "graduation", _biggest),
+            ("biggest" in found and topic == "graduation" and "attended" not in found, _biggest),
             ("met" in found and topic == "graduation", _met),
             ("not_taken" in found and focus == "major", _not_taken),
             ("failed" in found and "if" not in found, _failed),
@@ -426,28 +593,37 @@ def lead(desk: Desk) -> Lead:
         ]
     elif topic == "required_courses":
         plans = [
-            ("failed" in found and focus == "retake" and "if" not in found, _failed),
-            ("retaken" in found, _retaken),
-            ("pick_retake" in found and focus == "retake" and not found & {"failed", "retaken"} and not grades_below(desk.message), _pick_retake),
+            (bool(found & {"retaken", "taken_twice"}), _retaken),
+            ("failed" in found and focus == "retake" and "if" not in found and "taken_twice" not in found, _failed),
+            (focus is None and names_major_parts(desk.message), _no_major_parts),
+            ("pick_retake" in found and focus == "retake" and not found & {"failed", "retaken", "taken_twice"} and not grades_below(desk.message), _pick_retake),
             (focus is None and school_year(desk.message) is not None, _required_of_year),
         ]
     elif topic == "grades":
-        in_term = "term" in found
+        in_term, goal = "term" in found, target_gpa(desk.message)
+        areas = names_both_areas(desk.message) and "taken" != focus
+        compared = len(periods(desk.message)) > 1 and bool(found & {"compare", "trend"})
         plans = [
-            (target_gpa(desk.message) is not None and "reach" in found and str(target_gpa(desk.message)) != GPA_SCALE, _target),
+            (goal is not None and in_term, _terms_reaching),
+            (goal is not None and not in_term and "reach" in found and str(goal) != GPA_SCALE, _target),
+            (compared, _compare_periods),
+            (areas, _compare_areas),
+            (desk.asks_general() and focus is None and not named and not found & {"best", "worst"}, _general_average),
+            ("compare" in found and named, _compare_courses),
+            ("how_many" in found and not named, _grade_count),
             ("when_taken" in found and named, _when_taken),
             ("effect" in found and named, _effect),
-            ("trend" in found and not named, _trend),
-            (in_term and "trend" not in found and "best" in found, lambda desk: [_extreme_term(desk, True)]),
-            (in_term and "trend" not in found and "worst" in found, lambda desk: [_extreme_term(desk, False)]),
-            ("best" in found and not in_term and not named and "trend" not in found, lambda desk: _extreme(desk, True)),
-            ("worst" in found and not in_term and not named and "trend" not in found, lambda desk: _extreme(desk, False)),
-            ("not_taken" in found and focus == "taken", _not_taken),
+            ("trend" in found and not named and not compared, _trend),
+            (in_term and goal is None and "trend" not in found and "best" in found, lambda desk: [_extreme_term(desk, True)]),
+            (in_term and goal is None and "trend" not in found and "worst" in found, lambda desk: [_extreme_term(desk, False)]),
+            ("best" in found and not in_term and not named and not areas and not compared and "trend" not in found, lambda desk: _extreme(desk, True)),
+            ("worst" in found and not in_term and not named and not areas and not compared and "trend" not in found, lambda desk: _extreme(desk, False)),
+            ("not_taken" in found and focus in ("taken", "y1", "y2", "y3", "y4"), _not_taken),
             ("retaken" in found and not named, _retaken),
             ("failed" in found and not named and "if" not in found, _failed),
         ]
     elif topic == "warning":
         plans = [("one_more" in found, _one_more_warning)]
     elif topic == "extracurricular":
-        plans = [("recorded" in found, _recorded), ("date" in found, _no_dates)]
+        plans = [(bool(found & {"recorded", "points"}) and not ("points" in found and desk.asks_left()), _points), ("date" in found, _no_dates)]
     return [block for wanted, write in plans if wanted for block in write(desk)]

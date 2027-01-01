@@ -390,6 +390,118 @@ SENTENCES = Phrasebook({
         "Raising your grades by retaking courses does not cancel a warning already given.", "重修提高成绩后，已受的学业警告也不会取消。",
     ),
     # --- 콕 집어 물은 것에 먼저 하는 답(record_lead.py) ---
+    "{year}학년도": (
+        "academic year {year}",
+        "{year}学年",
+    ),
+    "F를 받은 과목이나 나중에 재수강한 과목까지 세면 {credits}을 들었습니다.": (
+        "Counting courses with an F or retaken later, you took {credits}.",
+        "算上成绩为F或之后重修的课程，共修读{credits}。",
+    ),
+    "한 학기에 가장 많이 들은 것은 {credits}입니다({terms}).": (
+        "The most you took in one semester is {credits} ({terms}).",
+        "单学期修读最多的是{credits}（{terms}）。",
+    ),
+    "지금까지 {count}를 다녔습니다({first}부터 {last}까지).": (
+        "You have completed {count} so far ({first} to {last}).",
+        "到目前为止已就读{count}（{first}至{last}）。",
+    ),
+    "남은 {missing}을 {semesters}로 나누면 한 학기에 {each}씩입니다.": (
+        "Spread over {semesters}, the remaining {missing} come to {each} a semester.",
+        "剩余{missing}分到{semesters}，每学期{each}。",
+    ),
+    "한 학기에 들을 수 있는 {limit}을 넘어서, 그 안에는 채울 수 없습니다.": (
+        "That is over the limit of {limit} a semester, so it cannot be done in that time.",
+        "超过每学期上限{limit}，无法在此期间修满。",
+    ),
+    "남은 {missing}은 3학점 과목으로 치면 {count}입니다.": (
+        "The remaining {missing} equal {count} of 3 credits each.",
+        "剩余{missing}按3学分的课程计算为{count}课。",
+    ),
+    "그때 들었지만 나중에 재수강한 과목: {courses}.": (
+        "Taken then but retaken later: {courses}.",
+        "当时修读、之后重修的课程：{courses}。",
+    ),
+    "{label} {credits}({percent}%)": (
+        "{label} {credits} ({percent}%)",
+        "{label}{credits}（{percent}%）",
+    ),
+    "이수한 {total} 가운데: {list}.": (
+        "Of the {total} you have completed: {list}.",
+        "在已修得的{total}中：{list}。",
+    ),
+    "{later} 평점평균은 {gpa}이고, {earlier} {before}보다 {gap} 높습니다.": (
+        "GPA for {later} is {gpa}, which is {gap} higher than {before} in {earlier}.",
+        "{later}的平均绩点为{gpa}，比{earlier}的{before}高{gap}。",
+    ),
+    "{later} 평점평균은 {gpa}이고, {earlier} {before}보다 {gap} 낮습니다.": (
+        "GPA for {later} is {gpa}, which is {gap} lower than {before} in {earlier}.",
+        "{later}的平均绩点为{gpa}，比{earlier}的{before}低{gap}。",
+    ),
+    "{later} 평점평균은 {gpa}이고, {earlier}에도 같았습니다.": (
+        "GPA for {later} is {gpa}, the same as in {earlier}.",
+        "{later}的平均绩点为{gpa}，与{earlier}相同。",
+    ),
+    "{label} {gpa}": (
+        "{label} {gpa}",
+        "{label}{gpa}",
+    ),
+    "영역별 평점평균: {list}.": (
+        "GPA by area: {list}.",
+        "各领域平均绩点：{list}。",
+    ),
+    "{label} 과목만 세면 평점평균은 {gpa}입니다({credits}).": (
+        "Counting only {label} courses, your GPA is {gpa} ({credits}).",
+        "只计算{label}课程，平均绩点为{gpa}（{credits}）。",
+    ),
+    "{courses} 성적이 {grade}로 같습니다.": (
+        "{courses} have the same grade ({grade}).",
+        "{courses}的成绩相同（{grade}）。",
+    ),
+    "성적이 더 높은 과목은 {courses}입니다({grade}).": (
+        "The higher grade is in {courses} ({grade}).",
+        "成绩更高的课程是{courses}（{grade}）。",
+    ),
+    "{grade} 성적을 받은 과목은 모두 {count}입니다.": (
+        "Courses with {grade}: {count} in total.",
+        "成绩为{grade}的课程共{count}。",
+    ),
+    "평점평균이 {goal} 이상인 학기: {terms}.": (
+        "Semesters with a GPA of {goal} or higher: {terms}.",
+        "平均绩点达到{goal}的学期：{terms}。",
+    ),
+    "평점평균이 {goal} 이상인 학기는 없습니다.": (
+        "No semester has a GPA of {goal} or higher.",
+        "没有平均绩点达到{goal}的学期。",
+    ),
+    "전체 평점평균은 {gpa}이고, {goal}에는 못 미칩니다.": (
+        "Your cumulative GPA is {gpa}, below {goal}.",
+        "总平均绩点为{gpa}，未达到{goal}。",
+    ),
+    "휴학한 기간은 이 기록에 없어서 학기 순서대로 견줍니다.": (
+        "This record does not show leave periods, so the semesters are compared in order.",
+        "此记录中没有休学期间，因此按学期顺序比较。",
+    ),
+    "지금까지 기록된 비교과 마일리지는 {points}입니다.": (
+        "Extracurricular mileage recorded so far: {points}.",
+        "到目前为止记录的非学科里程为{points}。",
+    ),
+    "활동마다 몇 점이 반영됐는지는 이 기록에 없으니 BISKIT에서 확인하세요.": (
+        "This record does not show points per activity, so check BISKIT.",
+        "此记录中没有每项活动的分数，请在BISKIT确认。",
+    ),
+    "들은 심화전공 과목 수: {list}.": (
+        "Advanced major courses taken: {list}.",
+        "已修深化专业课程数：{list}。",
+    ),
+    "심화전공마다 남은 학점: {list}.": (
+        "Credits left for each advanced major: {list}.",
+        "各深化专业剩余学分：{list}。",
+    ),
+    "{term}에 이수한 과목은 {count}, {credits}입니다.": (
+        "You completed {count} ({credits}) in {term}.",
+        "{term}修完{count}，共{credits}。",
+    ),
     "졸업 학점으로 보면 {percent}%를 채웠습니다({progress}).": (
         "By credits, you are {percent}% of the way to graduation ({progress}).",
         "按学分计算，已完成{percent}%（{progress}）。",
@@ -607,10 +719,6 @@ SENTENCES = Phrasebook({
     "학사경고가 통산 {limit}번이면 제적이고, 지금은 {count}번입니다.": (
         "Dismissal comes at {limit} warnings in total, and you have {count}.",
         "学业警告累计{limit}次将被除籍，目前为{count}次。",
-    ),
-    "지금까지 기록된 비교과 마일리지는 {points}입니다. 활동마다 반영됐는지는 이 기록에 없으니 BISKIT에서 확인하세요.": (
-        "Your recorded extracurricular mileage is {points}. This record does not list each activity, so check BISKIT.",
-        "目前记录的非学科里程为{points}。本记录没有逐项活动，请在BISKIT确认。",
     ),
     "이 기록에는 상담한 날짜가 없고 횟수만 있습니다.": (
         "This record shows only how many sessions you had, not the dates.",

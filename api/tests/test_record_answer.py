@@ -31,9 +31,9 @@ from app.services.curriculum_ce import COURSE_NAMES
 from app.services.demo_login import DEMO_ACCOUNTS
 from app.services.localize import Lang
 from app.services.record_answer import TOPICS, Desk, build_record_answer, render
-from app.services.record_asks import grades_below
+from app.services.record_asks import asks, grades_below, spread_over
 from app.services.record_lead import lead
-from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asked_grades, read_question, school_year, sharpen
+from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asked_grades, periods, read_question, school_year, sharpen
 from app.services.record_sorter import RULES, SORT_PROMPT, decide, read_label, sort_messages, worth_asking
 from app.services.student_record import build_student_record, read_progress
 
@@ -567,7 +567,7 @@ class AnswerTest(unittest.TestCase):
             progress = read_progress(student)
             self.assertIn(f"{len(progress.passed)}과목, {sum(item.credits for item in progress.passed)}학점", text_of("나 지금까지 뭐 들었어?", student))
         first = text_of("1학년 때 들은 전공이 뭐였는지 알려줘", "demo-d06")
-        self.assertTrue(first.startswith("이수한 과목은 3과목, 8학점입니다."), first)
+        self.assertTrue(first.startswith("1학년에 이수한 과목은 3과목, 8학점입니다."), first)
         self.assertEqual(text_of("4학년 때 들은 과목 알려줘", "demo-d05"), "4학년에 들은 과목이 이 기록에 없습니다.")
         self.assertTrue(text_of("전공 평점은 몇이야 나", "demo-d05").startswith("전공 과목만 세면 평점평균은 3.79입니다(38학점)."))
 
@@ -714,6 +714,36 @@ class FindArticleTest(unittest.TestCase):
                 self.assertIsNone(retrieval.find_article(document, article, "관측"))
 
 
+class AskedPartsTest(unittest.TestCase):
+    """글에서 학년·학기, 나눌 학기 수, 콕 집어 물은 것을 읽는지."""
+
+    def test_years_and_terms_are_read_in_four_languages(self):
+        for message, expected in (
+            ("2학년 2학기 평점이 1학기보다 떨어졌어?", [(2, 2), (2, 1)]), ("1학년이랑 2학년 중에 언제가 나아?", [(1, None), (2, None)]),
+            ("첫 학기에 몇 학점 들었지", [(1, 1)]), ("내 평점 알려줘", []), ("2024학년도 1학기 성적", []),
+            ("How was my second year, first semester?", [(2, 1)]), ("我大一第一学期都上了哪些课？", [(1, 1)]), ("पहले साल में मैंने कितने क्रेडिट लिए?", [(1, None)]),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(periods(message), expected)
+
+    def test_the_number_of_terms_to_spread_over(self):
+        for message, expected in (("남은 학점을 두 학기로 나누면 얼마씩이야", 2), ("남은 학점 3학기로 나누면?", 3), ("남은 학점 얼마야", None)):
+            with self.subTest(message=message):
+                self.assertEqual(spread_over(message), expected)
+
+    def test_a_word_is_not_taken_for_another_ask(self):
+        self.assertIn("taken_twice", asks("같은 과목을 두 번 들은 기록이 있어?"))
+        # 「오를 것 같은 과목」은 같은 과목이 아니고, 「한 번도 재수강 안 한 F」는 재수강한 과목을 묻지 않는다.
+        self.assertNotIn("taken_twice", asks("재수강하면 학점 제일 많이 오를 것 같은 과목 추천해줘"))
+        self.assertNotIn("taken_twice", asks("有没有哪门课是我挂了以后一直没重修的？"))
+
+    def test_rules_about_what_counts_are_not_answered_from_the_record(self):
+        for message in ("온라인 상담도 대면 상담이랑 똑같이 횟수로 쳐주는 게 맞나요?", "线上跟老师做的咨询也给算次数吗？", "내 성적이면 조기졸업 돼?", "Can I graduate early with my GPA?", "我能提前毕业吗？"):
+            with self.subTest(message=message):
+                self.assertIsNone(read_question(message))
+                self.assertFalse(worth_asking(message))
+
+
 class LeadTest(unittest.TestCase):
     """콕 집어 물은 것에 첫 문장이 답하는지. 숫자는 성적표를 손으로 세어 적었다."""
 
@@ -728,9 +758,26 @@ class LeadTest(unittest.TestCase):
             ("credits", "major", "지금까지 전공 몇 학점 들었어?", "demo-d06", "지금까지 이수한 전공 학점은 32학점입니다."),
             ("credits", None, "1학년 때 총 몇 학점 들었어?", "demo-d07", "1학년에 이수한 학점은 31학점입니다."),
             ("credits", None, "이번학기 18학점 다 패스하면 나 총 몇학점 되는거야?", "demo-d07", "18학점을 모두 이수하면 85학점이 되고, 졸업까지 45학점이 남습니다."),
-            ("credits", None, "지난 학기에 몇 학점 들었지", "demo-d08", "2026학년도 2학기에 이수한 학점은 12학점입니다."),
+            ("credits", None, "지난 학기에 몇 학점 들었지", "demo-d08", "2026학년도 2학기에 이수한 학점은 12학점입니다. F를 받은 과목이나 나중에 재수강한 과목까지 세면 15학점을 들었습니다."),
             ("required_courses", "retake", "재수강한 과목 몇개고 내", "demo-d03", "재수강한 과목은 4과목입니다: 확률및통계(C0), 자료구조(C+), 운영체제(C0), 컴퓨터구조(C+)."),
             ("required_courses", "retake", "D나 F 받은 과목 뭐야", "demo-d06", "D, F 성적을 받은 과목: 이산수학(D+), 자료구조(F), 컴퓨터구조(D+)."),
+            ("credits", None, "한 학기에 제일 많이 들었던 게 몇 학점이었나요", "demo-d03", "한 학기에 가장 많이 들은 것은 17학점입니다(2023학년도 1학기, 2023학년도 2학기)."),
+            ("credits", None, "첫 학기에 몇 학점 신청해서 들었는지 나와?", "demo-d08", "1학년 1학기에 이수한 학점은 17학점입니다."),
+            ("credits", None, "내 학점에서 전공이 차지하는 비율이 반은 넘니?", "demo-d06", "이수한 64학점 가운데: 전공 32학점(50%), 교양 32학점(50%)."),
+            ("credits", None, "남은 학점을 두 학기로 나누면 학기당 얼마씩 들어야 하죠?", "demo-d03", "남은 46학점을 2학기로 나누면 한 학기에 23학점씩입니다. 한 학기에 들을 수 있는 18학점을 넘어서, 그 안에는 채울 수 없습니다."),
+            ("credits", "basic_major", "기본전공 부족한 학점 과목 수로 치면 몇 개예요? 3학점짜리로요", "demo-d07", "남은 16학점은 3학점 과목으로 치면 6과목입니다."),
+            ("credits", "advanced_major", "심화전공 몇 과목 들었는지 세어줘", "demo-d06", "들은 심화전공 과목 수: 시스템소프트웨어 심화전공 0과목, 응용소프트웨어 심화전공 2과목."),
+            ("credits", "advanced_major", "심화전공 몇 학점 더 들어야 해?", "demo-d07", "심화전공마다 남은 학점: 시스템소프트웨어 심화전공 12학점, 응용소프트웨어 심화전공 15학점."),
+            ("graduation", None, "나 총 몇 학기 다녔어?", "demo-d06", "지금까지 4학기를 다녔습니다(2025학년도 1학기부터 2026학년도 2학기까지)."),
+            ("grades", None, "같은 과목을 두 번 들은 기록이 있는지 찾아봐 주세요", "demo-d08", "재수강한 과목은 1과목입니다: 선형대수학(C0)."),
+            ("grades", "y2-2", "2학년 2학기 평점이 1학기보다 떨어졌어?", "demo-d04", "2학년 2학기 평점평균은 3.50이고, 2학년 1학기 3.34보다 0.16 높습니다."),
+            ("grades", None, "평점 4.0 찍은 학기 있긴 했나", "demo-d04", "평점평균이 4.0 이상인 학기는 없습니다. 평점평균이 가장 높은 학기는 2023학년도 1학기, 3.71입니다."),
+            ("grades", None, "교양 성적이 전공 성적보다 높은 편이야?", "demo-d04", "영역별 평점평균: 전공 3.49, 교양·MSC 3.44."),
+            ("grades", None, "컴퓨터구조랑 네트워크 둘 중 어느 과목 점수가 더 높았나요", "demo-d03", "컴퓨터네트워크, 컴퓨터구조 성적이 C+로 같습니다."),
+            ("grades", None, "B0 받은 과목이 실제로 몇 개인가요?", "demo-d04", "B0 성적을 받은 과목은 모두 13과목입니다."),
+            ("grades", "taken", "작년에 들은 과목 전부 몇 개였죠", "demo-d04", "2026학년도에 이수한 과목은 10과목, 26학점입니다."),
+            ("grades", None, "평점 제일 많이 깎아먹은 학기 어디임", "demo-d05", "평점평균이 가장 낮은 학기는 2026학년도 2학기, 3.67입니다."),
+            ("extracurricular", None, "나 마일리지 지금 몇 점이야?", "demo-d06", "지금까지 기록된 비교과 마일리지는 310점입니다."),
             ("credits", "general", "교양을 너무 많이 들은거 같은데 초과한 학점 얼마나 돼", "demo-d02", "교양·MSC: 기준 36학점을 넘겨 들은 학점은 없습니다."),
             ("credits", None, "동기들이랑 비슷하게 가고 있는 거 맞아?", "demo-d06", "다른 학생의 기록은 볼 수 없습니다. 4년에 고르게 나누면 지금까지 65학점이고, 실제로는 64학점이라 1학점 적습니다."),
             ("graduation", None, "나 몇 학기 더 다녀야 해?", "demo-d03", "남은 46학점을 채우려면 적어도 3학기를 더 다녀야 합니다(한 학기 최대 18학점)."),
@@ -959,7 +1006,7 @@ class RouteTest(unittest.TestCase):
     def test_grades_with_a_sign_are_read_anywhere(self):
         for message, grades in (("4년 동안 A+ 몇 개나 건졌나", ("A+",)), ("我拿过几个A+？", ("A+",)), ("how many A+ did I get", ("A+",)), ("C++ 성적", ()), ("C+ 이하 과목", ()), ("a class I took", ())):
             self.assertEqual(asked_grades(message), grades, message)
-        self.assertTrue(build_record_answer(RecordQuestion("grades"), "A+ 몇 개야 나", "demo-d05", None)["answer"].startswith("A+ 성적을 받은 과목: 컴퓨터공학입문."))
+        self.assertTrue(build_record_answer(RecordQuestion("grades"), "A+ 몇 개야 나", "demo-d05", None)["answer"].startswith("A+ 성적을 받은 과목은 모두 1과목입니다.\n\nA+ 성적을 받은 과목: 컴퓨터공학입문."))
 
     def test_a_slow_sorter_is_not_waited_for(self):
         async def never(url, headers, body, timeout):
@@ -995,6 +1042,9 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(read_label("규정"), RULES)
         self.assertEqual(read_label("기록"), RecordQuestion("graduation"))
         self.assertIsNone(read_label("모름"))
+        # 한 글자를 빠뜨린 낱말은 정해 둔 낱말로 본다.
+        self.assertEqual(read_label("전평점"), read_label("전공평점"))
+        self.assertEqual(read_label("전필과목"), read_label("필수과목"))
         self.assertEqual(read_label("「전공학점」\n"), RecordQuestion("credits", "major"))
 
     def test_the_model_never_receives_the_record(self):

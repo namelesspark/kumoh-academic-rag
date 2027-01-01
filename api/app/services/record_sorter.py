@@ -9,6 +9,7 @@ AI에게는 질문만 보낸다. 학번도 기록도 보내지 않는다. AI가 
 
 import re
 from collections.abc import Sequence
+from difflib import get_close_matches
 from unicodedata import normalize
 
 from app.services.course_words import find_courses
@@ -28,7 +29,7 @@ _LABELS: tuple[tuple[str, str, RecordQuestion], ...] = (
     ("필수과목", "내가 아직 안 들은 전공필수 과목", RecordQuestion("required_courses")),
     ("다음학기", "내 기록으로 볼 때 다음 학기에 들을 과목", RecordQuestion("required_courses", "next_term")),
     ("재수강", "내가 F를 받은 과목, 다시 들어야 하거나 다시 들을 수 있는 과목", RecordQuestion("required_courses", "retake")),
-    ("성적", "내 평점, 내 학기별 성적, 어느 학기가 가장 좋았는지, 내가 어떤 성적을 몇 개 받았는지", RecordQuestion("grades")),
+    ("성적", "내 평점, 내 학기별 성적, 어느 학기가 가장 좋았는지, 내가 잘한 과목과 못한 과목, 내가 어떤 성적을 몇 개 받았는지", RecordQuestion("grades")),
     ("전공평점", "전공 과목만 센 내 평점", RecordQuestion("grades", "major")),
     ("마지막성적", "가장 최근 학기의 내 성적", RecordQuestion("grades", "latest")),
     ("들은과목", "내가 지금까지 들은 과목 목록", RecordQuestion("grades", "taken")),
@@ -69,6 +70,10 @@ SORT_PROMPT = (
     f"운영체제 D 받았는데 재수강하면 성적은 어디까지 받아? → {RULES}\n"
     "논문 낸 거 통과로 떠 있나 → 논문\n"
     f"논문만 못 내고 나머지는 다 했는데 그러면 어떻게 처리돼? → {RULES}\n"
+    "남들은 논문만 내면 끝이라는데 나는 또 걸리는 게 있나 → 졸업\n"
+    "비교과랑 학점 중에 내가 더 급한 게 뭐야 → 졸업\n"
+    "내가 들은 것 중에 교양이 얼마나 차지해 → 학점\n"
+    "전공 점수가 교양보다 낮은 편인가 → 성적\n"
     f"경고를 한 번 받았는데 또 받으면 어떻게 돼? 평점이 몇 점 아래면 받아? → {RULES}\n"
     "상담 간 거 제대로 올라가 있나 → 진로상담\n"
     f"상담 한 번 더 가야 하는데 어디로 가면 돼? → {RULES}\n"
@@ -123,7 +128,11 @@ def read_label(text: str, message: str = "") -> RecordQuestion | str | None:
     """AI가 쓴 낱말을 기록 질문으로 바꾼다. 「규정」이면 RULES를, 정해 둔 낱말이 아니면 None을 돌려준다."""
 
     label = text.strip().strip("「」\"'.。 ")
-    return RULES if label == RULES else sharpen(_QUESTIONS[label], message) if label in _QUESTIONS else None
+    if label == RULES:
+        return RULES
+    # 「전공평점」을 「전평점」처럼 한 글자 빠뜨리고 쓸 때가 있다. 정해 둔 낱말 하나와 아주 비슷할 때만 그것으로 본다.
+    label = next(iter(get_close_matches(label, _QUESTIONS, 1, 0.7)), None) if len(label) <= MAX_LABEL_CHARS else None
+    return sharpen(_QUESTIONS[label], message) if label else None
 
 
 def sort_messages(message: str, previous: Sequence[str] = ()) -> list[dict]:
