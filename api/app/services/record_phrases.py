@@ -202,6 +202,60 @@ SENTENCES = Phrasebook({
     "{label} 과목 가운데 {grade} 성적을 받은 과목: {courses}.": ("{label} courses graded {grade}: {courses}.", "成绩为{grade}的{label}课程：{courses}。"),
     "{label} 과목 가운데 {grade} 성적을 받은 과목은 없습니다.": ("You have no {label} courses graded {grade}.", "没有成绩为{grade}的{label}课程。"),
     "이 가운데 다시 이수한 과목: {courses}.": ("Of these, you have since passed: {courses}.", "其中已重修通过：{courses}。"),
+    "{label} 과목은 이 기록에 없습니다.": (
+        "{label}: no courses in this record.",
+        "本记录中没有{label}课程。",
+    ),
+    "이수한 {label} 과목은 {count}, {credits}입니다.": (
+        "{label} courses completed: {count}, {credits}.",
+        "已修完的{label}课程：{count}，共{credits}。",
+    ),
+    "지금까지 이수한 학점: {list}.": (
+        "Credits completed so far: {list}.",
+        "目前已修学分：{list}。",
+    ),
+    "정규학기에 신청할 수 있는 학점은 최대 {limit}입니다.": (
+        "You can register for up to {limit} in a regular semester.",
+        "正规学期最多可申请{limit}。",
+    ),
+    "직전 학기 평점평균이 4.30 이상이거나 직전 학기에 {limit}보다 적게 신청한 경우 등에는 3학점까지 더 신청할 수 있습니다.": (
+        "In some cases you can add up to 3 more, for example with a GPA of 4.30 or higher last semester, or if you registered for fewer than {limit} last semester.",
+        "上学期平均绩点在4.30以上，或上学期申请少于{limit}等情况，可再多申请3学分。",
+    ),
+    "한 학기에 {load}씩 들으면 남은 {missing}을 채우는 데 {semesters}가 걸립니다.": (
+        "At {load} per semester, completing the remaining {missing} takes {semesters}.",
+        "每学期修{load}，修满剩余的{missing}需要{semesters}。",
+    ),
+    "필수 교양은 모두 이수했습니다.": (
+        "You have completed all the required general education courses.",
+        "必修通识课已全部修完。",
+    ),
+    "필수 교양 가운데 남은 과목: {courses}.": (
+        "Required general education courses left: {courses}.",
+        "尚未修完的必修通识课：{courses}。",
+    ),
+    "이수한 전공필수 과목: {courses}.": (
+        "Required major courses completed: {courses}.",
+        "已修完的专业必修课：{courses}。",
+    ),
+    "편성 학기가 지났는데 아직 이수하지 않은 {label} 과목은 {count}입니다: {courses}.": (
+        "{label}, past the planned semester and not completed: {count}. {courses}.",
+        "{label}中已过编排学期但尚未修完的课程有{count}：{courses}。",
+    ),
+    "편성 학기가 지났는데 아직 이수하지 않은 {label} 과목은 없습니다.": (
+        "{label}: nothing is past its planned semester.",
+        "{label}中没有已过编排学期却未修完的课程。",
+    ),
+    "{courses} 과목을 다시 들어 {grade}를 받으면 전체 평점평균이 {gpa}에서 {after}까지 오릅니다.": (
+        "Retaking {courses} and getting {grade} would raise your GPA from {gpa} to {after}.",
+        "重修{courses}并取得{grade}，总平均绩点可从{gpa}提高到{after}。",
+    ),
+    "한 학기 평점평균이 {threshold} 이상이면 그 학기에는 학사경고를 받지 않습니다.": (
+        "With a semester GPA of {threshold} or higher, you do not get an academic warning for that semester.",
+        "学期平均绩点达到{threshold}以上，该学期就不会受到学业警告。",
+    ),
+    "{semesters} 안에는 남은 학점을 다 채울 수 없습니다.": ("That cannot be done within {semesters}.", "{semesters}内无法修满。"),
+    "학점만 보면 {semesters} 안에 채울 수 있습니다.": ("By credits alone, {semesters} is enough.", "仅从学分看，{semesters}内可以修满。"),
     "{label} 과목만 세면": ("Counting only {label} courses:", "只计算{label}课程，"),
     "{goal} 이상입니다.": ("That is {goal} or higher.", "已达到{goal}以上。"),
     "{goal}에는 못 미칩니다.": ("That is below {goal}.", "未达到{goal}。"),

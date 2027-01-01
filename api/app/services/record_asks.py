@@ -12,12 +12,12 @@ from decimal import Decimal
 from app.services.record_questions import _any, _read, _whole
 
 
-_KO_BEST = r"(?:제일|가장|젤|최고로)(?:성적이|평점이|학점이|점수가)?(?:잘|높|좋|자신)|(?<!못)(?<!안)잘한(?:과목|거|게|전공|수업|것)|잘받은|잘본|강점|강한(?:분야|과목|쪽)|(?:제일|가장)강|(?:좋은|높은|잘한|잘받은|잘본|잘나온)(?:순|것부터|거부터)|상위"
-_KO_WORST = r"(?:제일|가장|젤|최악)(?:의|으로|로|성적이|평점이|학점이|점수가)?(?:못|낮|나쁘|나쁜|안좋|망|별로|처참)|갉아|깎아(?:먹|내)|끌어내|말아먹은|망한(?:과목|전공|수업|학기)|조진|못한(?:과목|전공|수업)|약점|약한(?:분야|과목|쪽)|최악의|약한부분|취약|(?:낮은|나쁜|못한|못받은)(?:순|것부터|거부터)|하위"
+_KO_BEST = r"(?:제일|가장|젤|최고로)(?:(?:성적|평점|학점|점수)(?:이|가|은)?)?(?:잘|높|좋|자신)|(?<!못)(?<!안)잘한(?:과목|거|게|전공|수업|것)|잘받은|잘본|강점|강한(?:분야|과목|쪽)|(?:제일|가장)강|(?:좋은|높은|잘한|잘받은|잘본|잘나온)(?:순|것부터|거부터)|상위"
+_KO_WORST = r"(?:제일|가장|젤|최악)(?:의|으로|로|(?:성적|평점|학점|점수)(?:이|가|은)?)?(?:못|낮|나쁘|나쁜|안좋|망|별로|처참)|갉아|깎아(?:먹|내)|끌어내|말아먹은|망한(?:과목|전공|수업|학기)|조진|못한(?:과목|전공|수업)|약점|약한(?:분야|과목|쪽)|최악의|약한부분|취약|(?:낮은|나쁜|못한|못받은)(?:순|것부터|거부터)|하위"
 
 _ASKS: dict[str, re.Pattern] = {
     "percent": _any(
-        r"퍼센트|프로(?:나|쯤|정도|왔|남|됐|야)|%|절반|반도못|반이나|반은(?:왔|넘)|진행률|진도|어디까지(?:왔|했|온)|몇분의", r"\bpercent\w*|half ?way|\bhow far (?:along|am|have)|\bhow close\b",
+        r"퍼센트|몇퍼|프로(?:나|쯤|정도|왔|남|됐|야)|%|절반|반도못|반이나|반은(?:왔|넘)|진행률|진도|어디까지(?:왔|했|온)|몇분의", r"\bpercent\w*|half ?way|\bhow far (?:along|am|have)|\bhow close\b",
         r"百分之|一半|进度|完成度|走到哪", _whole(r"प्रतिशत", r"परसेंट", r"पर्सेंट", r"%", r"आध[ाेी]"),
     ),
     "earned": _any(
@@ -36,10 +36,10 @@ _ASKS: dict[str, re.Pattern] = {
         _whole(r"ट्रेंड", r"पिछले (?:दो|2) सेमेस्टर", r"(?:बढ़|गिर|घट|सुधर) रह\S*", r"सुधार"),
     ),
     "terms_left": _any(
-        r"몇학기(?:더|는더|나더|를더|정도더|만더|남)|몇년더|언제(?:쯤)?졸업|제때(?:에)?졸업|졸업(?:은|이)?(?:언제|늦|밀리)|4년(?:안|만)에|칼졸업?|초과학기|추가학기|한학기더",
-        r"\bhow many (?:more )?(?:semesters?|terms?|years?)\b|\bwhen (?:can|will|could|do|am) i (?:\w+ )?(?:graduat|finish)|\bon time\b|\b(?:graduat\w*|finish) (?:by|within|next)\b|\b(?:semesters?|terms?) left\b|\bextra semester",
-        r"(?:几|多少)个?学期(?:才|能|可以|毕业)|(?:还|再)(?:要|需要?|得)?(?:读|上|待)?(?:几|多少)个?(?:学期|年)|(?:什么时候|何时|哪年|几年).*毕业|按时毕业|延毕|延期毕业",
-        _whole(r"कितने (?:और )?(?:सेमेस्टर|साल)", r"कब (?:तक )?(?:ग्र\S*|पास)", r"समय पर", r"पास ?आउट"),
+        r"몇학기(?:더|는더|나더|를더|정도더|만더|남)|몇년더|언제(?:쯤)?졸업|제때(?:에)?졸업|졸업(?:은|이)?(?:언제|늦|밀리)|4년(?:안|만)에|(?:[1-4일이삼]|한|두|세)(?:년|(?:개)?학기)(?:안|만|내|뒤|후)(?:에|로)?.{0,6}졸업|(?:내년|올해|다음학기|이번학기)(?:에|까지|쯤)?(?:는|은)?졸업(?:할|가|되|돼|ㄱ|이가)|칼졸업?|초과학기|추가학기|한학기더",
+        r"\bhow many (?:more )?(?:semesters?|terms?|years?)\b|\bwhen (?:can|will|could|do|am) i (?:\w+ )?(?:graduat|finish)|\bon time\b|\b(?:graduat\w*|finish) (?:by|within|next)\b|\bgraduat\w* (?:in|this|after)\b.*\b(?:semesters?|years?|terms?)\b|\b(?:semesters?|terms?) left\b|\bextra semester",
+        r"(?:几|多少)个?学期(?:才|能|可以|毕业)|(?:还|再)(?:要|需要?|得)?(?:读|上|待)?(?:几|多少)个?(?:学期|年)|(?:什么时候|何时|哪年|几年).*毕业|按时毕业|延毕|延期毕业|(?:明年|今年|下(?:个)?学期|(?:[1-4一两二三])(?:年|个?学期)(?:之?内|里|后)?)(?:就)?(?:能|可以|可不可以|能不能)?毕业",
+        _whole(r"कितने (?:और )?(?:सेमेस्टर|साल)", r"(?:अगले|इस|एक|दो|तीन|[1-4]) (?:साल|सेमेस्टर)(?: \S+){0,3} (?:ग्रेजु\S*|पास)", r"कब (?:तक )?(?:ग्र\S*|पास)", r"समय पर", r"पास ?आउट"),
     ),
     "biggest": _any(r"(?:제일|가장|젤)(?:많이|크게|큰|커|커요|부족|모자|급|먼저|시급|심각|위험)|(?:뭐|무엇|어디)부터|(?:뭐|무엇|어느쪽|어디)(?:가|이)?더급|우선|덩어리", r"\b(?:biggest|largest|most urgent|most important|first|priorit\w*)\b", r"最(?:大|缺|急|重要|多)|优先|先(?:补|解决|搞|处理)",
                     _whole(r"सबसे (?:बड़\S*|ज्यादा|पहले|जरूरी)", r"प्राथमिकता")),
@@ -51,10 +51,10 @@ _ASKS: dict[str, re.Pattern] = {
     "failed": _any(r"(?<![a-z])f(?![a-z])|에프|낙제|빵꾸|펑크", r"\bfail\w*", r"挂(?:科|过|了|掉|的)|不及格", _whole(r"फेल", r"एफ", r"f")),
     "if": _any(r"(?:f|에프|낙제|펑크|망하|빵꾸)(?:를|나|이)?(?:면|나오면|뜨면|받으면|맞으면|나면|하면)|만약|혹시라도", r"\bif\b|\bsuppose\b|\bwhat happens\b", r"如果|要是|万一|假如", _whole(r"अगर", r"यदि", r"मान लो")),
     "pick_retake": _any(r"추천|제일|가장|젤|효과|많이오|올릴|올리|뭐부터|몇개|몇과목|골라|살릴", r"\b(?:best|most|recommend|which|how many|worth|raise|boost)\b", r"推荐|最|几门|值得|提高|提升|哪(?:门|些|几门)", _whole(r"सबसे", r"कितने", r"सुझा\S*", r"कौन ?(?:सा|से)")),
-    "reach": _any(r"넘|이상|찍|까지|만들|되려|되면|되나|올리|올려|목표|받아야|가능|맞추", r"\b(?:reach|above|over|get|raise|hit|need|pass|at least|up to|to have)\b", r"超过|达到|提到|升到|以上|拿到|到|上", _whole(r"ऊपर", r"तक", r"पहुंच\S*", r"पहुँच\S*", r"ला\S*", r"चाहिए", r"पार")),
+    "reach": _any(r"넘|점대|이상|찍|까지|만들|되려|되면|되나|올리|올려|목표|받아야|가능|맞추", r"\b(?:reach|above|over|get|raise|hit|need|pass|at least|up to|to have)\b", r"超过|达到|提到|升到|以上|拿到|到|上", _whole(r"ऊपर", r"तक", r"पहुंच\S*", r"पहुँच\S*", r"ला\S*", r"चाहिए", r"पार")),
     "one_more": _any(r"한번(?:만)?더|또(?:받|맞|한번)|더받으면|하나더", r"\b(?:one more|another|again|next)\b", r"再(?:来|被|受|挨|有|得|吃)?(?:一次|一个)?|还有一次", _whole(r"एक और", r"फिर", r"दोबारा")),
     "peers": _any(r"동기(?:들)?(?!부여)|남들|다른(?:애|사람|학생)|친구들?(?:이랑|보다|하고)", r"\b(?:classmates?|peers|other(?:s| students)|everyone)\b", r"同学|别人|其他人", _whole(r"बाकी (?:सब|लोग\S*|छात्र\S*)", r"दोस्तों", r"बैचमेट\S*", r"क्लासमेट\S*")),
-    "pace": _any(r"페이스|속도|뒤처|뒤쳐|늦은(?:건|거|편)|늦었|제대로가고|잘가고있|비슷하게|순조", r"\bon (?:track|pace|schedule)\b|\bbehind\b|\bkeeping up\b|\bahead\b", r"落后|跟得上|正常进度|正轨|跟上", _whole(r"ट्रैक पर", r"पीछे", r"सही चल\S*")),
+    "pace": _any(r"페이스|속도|느린|느려|느리|뒤처|뒤쳐|늦은(?:건|거|편)|늦었|제대로가고|잘가고있|비슷하게|순조", r"\bon (?:track|pace|schedule)\b|\bbehind\b|\bkeeping up\b|\bahead\b", r"落后|跟得上|正常进度|正轨|跟上", _whole(r"ट्रैक पर", r"पीछे", r"सही चल\S*")),
     "besides_credits": _any(r"학점(?:은)?(?:말고|빼고|제외|외에|이외|됐고)", r"\b(?:besides|other than|apart from|aside from|except(?: for)?|not counting) (?:the |my )?credits?\b", r"除(?:了)?学分|学分(?:以外|之外)", _whole(r"क्रेडिट (?:के )?(?:अलावा|छोड़कर|सिवा)")),
     "recorded": _any(r"반영|올라(?:가|갔|왔|와)|적립|등록|들어(?:갔|왔|가)|찍혔|찍혀|기록(?:됐|되|에)|인정(?:됐|되)", r"\b(?:count\w*|credited|record\w*|show\w* up|register\w*|added|reflected|went through)\b", r"算(?:进|上)|记录|反映|计入|登记|显示|录入", _whole(r"जुड़\S*", r"दर्ज", r"गिन\S*", r"दिख\S*", r"अपडेट\S*")),
     "date": _any(r"\d{1,2}월|지난(?:주|달|번)|어제|저번(?:주|달|에)|날짜|언제", r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|yesterday|date|when)\b|\blast (?:week|month|time)\b", r"\d{1,2}月|[一二三四五六七八九十]月|上(?:周|个?月|次)|昨天|什么时候|日期", _whole(r"पिछले (?:हफ्ते|महीने)", r"तारीख", r"कब", r"कल")),
@@ -70,7 +70,7 @@ _ASKS: dict[str, re.Pattern] = {
     "how_many": _any(r"몇(?:개|과목|번|갠|가지)|개수|몇이나|총몇", r"\bhow many\b|\bnumber of\b", r"几(?:个|门|次)|多少(?:个|门|次)", _whole(r"कितने", r"कितनी", r"कितनी बार")),
     "attended": _any(r"몇학기(?:째|나|를)?(?:다녔|다닌|이수했|이수한|보냈|째|지났)|학기를?몇(?:번|개)|다닌학기", r"\bhow many (?:semesters?|terms?) (?:have|did) i\b(?!.*\b(?:left|need|more)\b)", r"(?:读|上|念)(?:了|过)(?:几|多少)个?学期", _whole(r"कितने सेमेस्टर (?:\S+ )?(?:हो चुके|हो गए|पूरे किए|पढ़ लिए|पढ़े)")),
     "most_credits": _any(
-        r"한학기에\d+학점(?:을)?(?:넘게|이상|초과|넘)|(?:한학기에|학기중에|학기에).*(?:제일|가장|젤|최대|최고)(?:로)?(?:많이|많은)|(?:제일|가장|젤)많이(?:들은|들었던|이수한|신청한)(?:학기|때)|최대몇학점(?:들었|까지들었)|(?:학점|과목)(?:을|이)?(?:제일|가장|젤)(?:많이|적게)(?:들은|들었던|이수한|신청한)학기", r"\b(?:most|largest|heaviest|maximum)\b.*\b(?:in (?:one|a|a single)|per) (?:semester|term)|\bheaviest (?:semester|term)\b|\bmore than \d+ credits in (?:one|a|a single) (?:semester|term)\b",
+        r"한학기에\d+학점(?:을)?(?:넘게|이상|초과|넘)|학점(?:이|을)?(?:제일|가장|젤)(?:많은|적은|많았던|적었던)학기|(?:한학기에|학기중에|학기에).*(?:제일|가장|젤|최대|최고)(?:로)?(?:많이|많은)|(?:제일|가장|젤)많이(?:들은|들었던|이수한|신청한)(?:학기|때)|최대몇학점(?:들었|까지들었)|(?:학점|과목)(?:을|이)?(?:제일|가장|젤)(?:많이|적게)(?:들은|들었던|이수한|신청한)학기", r"\b(?:most|largest|heaviest|maximum)\b.*\b(?:in (?:one|a|a single)|per) (?:semester|term)|\bheaviest (?:semester|term)\b|\bmore than \d+ credits in (?:one|a|a single) (?:semester|term)\b",
         r"(?:一个?|哪个?)学期.*最多|最多的?(?:一个?)?学期", _whole(r"एक सेमेस्टर में सबसे ज़?्?यादा"),
     ),
     "per_term": _any(r"학기당|한학기에(?:몇|얼마)|(?:으로|로|에)(?:나누|나눠)|매학기|학기마다(?:몇|얼마)", r"\b(?:per|each|every|a) (?:semester|term)\b", r"每(?:个)?学期|平均分到", _whole(r"(?:हर|प्रति|प्रत्येक) सेमेस्टर")),
@@ -80,12 +80,31 @@ _ASKS: dict[str, re.Pattern] = {
     "compare": _any(r"보다|비교|둘중|더(?:높|잘|낮|못|좋|나)|차이|어느(?:게|쪽|과목)", r"\b(?:which|higher|lower|better|worse|compar\w*|than|versus|vs)\b", r"比|更|哪(?:个|门|科)", _whole(r"ज्?यादा", r"बेहतर", r"तुलना", r"कौन ?(?:सा|से)", r"से (?:कम|अधिक|ऊपर|नीचे)")),
     "raise": _any(r"려면|올리|올려|만들|되려|얼마나받아|몇점받아", r"\b(?:raise|get (?:it |my \w+ )?(?:up )?to|bring|reach|need|how)\b", r"提(?:到|高|升)|怎么|需要|达到", _whole(r"बढ़ा\S*", r"लाना", r"लाने", r"कैसे", r"चाहिए")),
     "away": _any(r"휴학|복학|군대|제대|전역", r"\b(?:leave of absence|time off|came back|return(?:ed|ing)?|military|army)\b", r"休学|复学|当兵|退伍", _whole(r"छुट्टी", r"ब्रेक")),
-    "least": _any(r"적게(?:들|이수|신청)", r"\b(?:least|fewest|lightest)\b", r"最少", _whole(r"सबसे कम")),
+    "least": _any(r"적게(?:들|이수|신청)|적은학기|적었던학기", r"\b(?:least|fewest|lightest)\b", r"最少", _whole(r"सबसे कम")),
     "value": _any(r"얼마(?!나)|몇점|몇이|정확히|수치", r"\bexact\w*|\bwhat was\b", r"多少", _whole(r"कितना", r"कितनी")),
     "summary": _any(r"요약|한눈에|(?:세|3|몇)줄", r"\bsummar\w*|\bat a glance\b|\boverview\b", r"总结|概括|概述|汇总", _whole(r"सारांश", r"संक्षेप")),
     "last_term": _any(r"(?:지난|저번|직전)학기", r"\b(?:last|previous) (?:semester|term)\b", r"上(?:个|一)?学期", _whole(r"पिछले सेमेस्टर")),
     "with_d": _any(r"(?<![a-z])d(?![a-z+0])", _whole(r"डी")),
     "courses": _any(r"들어야|들을|듣고|듣는|과목|수업", r"\b(?:courses?|class(?:es)?|subjects?|take|register)\b", r"课|选|修", _whole(r"कोर्स\S*", r"विषय\S*", r"सब्जेक्ट\S*", r"क्लास\S*")),
+    "heavy": _any(r"많", r"\b(?:most|largest|heaviest|maximum)\b", r"最多", _whole(r"सबसे ज़?्?यादा")),
+    "took": _any(r"(?<!안)(?<!못)(?:들었|이수했|땄|채웠|수강했|쌓았)", r"\b(?:have|did) i (?:taken|take|earned|earn|completed|complete|done)\b|\bi(?:'ve| have) (?:taken|earned|completed|done)\b", r"(?<!没)(?:修|上|拿|学)(?:了|过)|已修", _whole(r"लिए हैं", r"(?:लिए|पूरे किए|कमाए)")),
+    "course_gain": _any(
+        r"(?:재수강|다시듣|다시들).*(?:오르|올라|올릴|(?:평점|평균|학점|성적).{0,8}(?:몇|얼마|어떻게))", r"\b(?:retak\w*|again)\b.*\b(?:gpa|average)\b|\b(?:gpa|average)\b.*\b(?:retak\w*|again)\b", r"重修.*(?:绩点|平均|提高|升)|(?:绩点|平均).*重修",
+        _whole(r"(?:रीटेक|दोबारा)(?: \S+){0,8} (?:gpa|cgpa|जीपीए|सीजीपीए|औसत)", r"(?:gpa|cgpa|जीपीए|सीजीपीए|औसत)(?: \S+){0,8} (?:रीटेक|दोबारा)"),
+    ),
+    "general_required": _any(r"교양필수|교필|필수교양", r"\brequired (?:general education|gen ?eds?|liberal arts)\b|\b(?:general education|gen ?ed) (?:requirements?|required)\b", r"(?:通识|公共)必修|必修(?:的)?(?:通识|公共)", _whole(r"अनिवार्य (?:सामान्य शिक्षा|जनरल एजुकेशन)", r"सामान्य शिक्षा(?: \S+)? अनिवार्य")),
+    "required_taken": _any(
+        r"(?<!안)(?<!못)(?:들은|이수한|수강한|끝낸|마친)(?:전필|전공필수|필수)|(?:전필|전공필수|필수)(?:과목|수업)?(?:중에|중|가운데)?(?:서)?(?:내가|나)?(?:지금까지|이미)?(?<!안)(?<!못)(?:들은|이수한|수강한|끝낸|마친)(?:거|것|게|과목|수업)",
+        r"\b(?:which|what|list|show)\b.*\brequired\b.*\b(?:have i|i have|i've|did i) (?:already )?(?:taken|take|completed|complete|finished|done|passed)\b", r"(?:已经|我)(?:修|上|学)(?:过|完|了)(?:的|哪些)(?:专业)?必修", _whole(r"अनिवार्य(?: \S+){0,4} (?:ले चुक\S*|पूरे कर चुक\S*|पूरे किए)"),
+    ),
+    "behind": _any(r"밀린|밀렸|밀려있|놓친|놓쳤|제때(?:못|안)(?:들|이수)", r"\b(?:overdue|missed|should have taken)\b|\bbehind (?:on|in|schedule)\b", r"落下|拖欠|错过|该修(?:却|而|但)?没修", _whole(r"छूट\S*", r"पीछे रह\S*")),
+    "until_dismissal": _any(r"제적.*(?:몇번|몇회|남)|(?:몇번|몇회).*제적", r"\bhow many\b.*\b(?:dismiss\w*|expel\w*|expulsion|kicked out)\b", r"(?:几|多少)次.*(?:除籍|退学|开除|除名)|(?:除籍|退学|开除|除名).*(?:几|多少)次", _whole(r"कितनी(?: \S+){0,6} (?:निकाल\S*|निष्कास\S*|नाम कट\S*)")),
+    "avoid_warning": _any(
+        r"(?:경고|학고)(?:를|을|는|은)?(?:또|다시|더)?(?:안|피하|면하|벗어나|막)", r"\b(?:avoid|escape|prevent|stay off|not get|get off|get out of)\b.*\b(?:warning|probation)\b", r"(?:不|避免|防止|免).{0,4}(?:警告).*(?:多少|几)|(?:多少|几).*(?:不|避免|免).{0,4}警告", _whole(r"चेतावनी(?: \S+){0,2} (?:बच\S*|न मिले|नहीं)"),
+    ),
+    "activities": _any(r"활동(?:으로|내역|목록|기록|별)|비교과(?:활동)?(?:내역|이력|목록)", r"\b(?:which|what) activit\w*\b.*\b(?:gave|did|have|earned|counted)\b|\bactivity (?:list|history)\b", r"(?:哪些|什么)活动.*(?:得|拿|加|算)|活动(?:明细|记录|清单)", _whole(r"(?:किस|किन|कौन ?सी) (?:गतिविधि\S*|एक्टिविटी\S*)")),
+    "overall": _any(r"전체|총평점|누적|통산", r"\b(?:overall|total|cumulative|cgpa)\b", r"总|累计", _whole(r"कुल", r"cgpa", r"सीजीपीए")),
+    "limit": _any(r"최대(?:로)?몇학점|몇학점까지|학점제한|최대학점|몇학점(?:을)?(?:신청|수강|들을)(?:할수|가능|수|돼|되)", r"\b(?:max\w*|limit|how many credits can i)\b", r"最多.*学分|(?:能|可以)(?:选|修|上|申请)(?:多少|几)个?学分", _whole(r"(?:अधिकतम|ज़?्?यादा से ज़?्?यादा)", r"कितने क्रेडिट (?:तक )?(?:ले सक\S*|रजिस्टर)")),
     "average_load": _any(
         r"(?:한|매)?학기(?:당|에|마다)?평균(?:적으로|으로)?몇학점|평균(?:적으로|으로)?(?:한|매)?학기(?:당|에|마다)?몇학점", r"\b(?:on average|average)\b.*\bcredits?\b.*\b(?:per|a|each|every) (?:semester|term)|\bcredits?\b.*\b(?:per|a|each|every) (?:semester|term) on average",
         r"平均每个?学期.*学分|每个?学期平均.*学分", _whole(r"औसत(?:न)?(?: \S+){0,4} क्रेडिट"),
@@ -95,8 +114,18 @@ _ASKS: dict[str, re.Pattern] = {
     "kind": _any(r"전공?필수?(?:였|이었|인지|야|인가)|(?:필수|선택)(?:였|이었|인지|인가)", r"\b(?:required|elective)\b", r"必修|选修", _whole(r"अनिवार्य", r"ऐच्छिक")),
 }
 _TARGET = re.compile(r"(?<![\d.])([1-4]\.\d{1,2})(?![\d.])")
+# 「학점 3점대야?」, 「평점 3점 넘어?」의 3. 과목의 학점 수(3학점)와 헷갈리지 않게 「점」이 붙고 평점 이야기일 때만 읽는다.
+_ROUND_TARGET = re.compile(
+    r"(?:학점|평점|평균|성적|gpa)\D{0,6}?([1-4])\s*점\s*(?:대|을|이|은|는)?\s*(?:넘|이상|대|안|되|돼|됨|못|야|이야|인가|$|\?)|\bgpa\b.*?\b(?:above|over|at least|reach|hit)\s+(?:a )?([1-4])(?![\d.])(?!\s*(?:semester|term|credit|course|class|year))"
+    r"|(?:绩点|平均分).{0,8}(?:超过|达到|上)\s*([1-4])(?![\d.])(?!\s*(?:门|个|次|学分|年))", re.IGNORECASE,
+)
+# 「매 학기 15학점씩 들으면」의 15. 이번 학기에 더할 학점(_PLUS)이 아니라 앞으로 학기마다 들을 학점이다.
+_LOAD = (
+    re.compile(r"(?:매학기|(?<!이번)(?<!다음)(?<!지난)한학기(?:에|당)?|학기(?:마다|당))(?:에)?(?<!\d)(\d{1,2})학점(?:씩|만|정도)*(?:만|을|를)?(?:듣|들으|들을|이수|따|채우|신청)"), re.compile(r"\b(\d{1,2}) credits (?:per|a|each|every) (?:semester|term)\b"),
+    re.compile(r"每(?:个)?学期(?:只)?(?:修|选|上|学)?(\d{1,2})个?学分"), re.compile(r"(?:हर|प्रति|प्रत्येक) सेमेस्टर(?: में)?(?: सिर्फ़?)? (\d{1,2}) क्रेडिट"),
+)
 _PLUS = (
-    re.compile(r"(?<!\d)(\d{1,2})학점(?:을|를|만|정도)?(?:더|다)?(?:듣|들으면|패스|이수|따|채우|치|하|신청|수강)\S*(?:면|치고|칠때|칠경우)|(?<!\d)(\d{1,2})학점.{0,12}(?:다|모두|전부)\S{0,4}(?:패스|이수|통과)"),
+    re.compile(r"(?<!\d)(\d{1,2})학점(?:을|를|만|정도)?(?:더|다)?(?:꽉|풀로|가득)?(?:듣|들(?=으면)|패스|이수|따|채우|치|하|신청|수강)\S*(?:면|치고|칠때|칠경우)|(?<!\d)(\d{1,2})학점.{0,12}(?:다|모두|전부)\S{0,4}(?:패스|이수|통과)"),
     re.compile(r"\b(?:if|suppose|assuming|say)\b[^?.]*?\b(\d{1,2}) (?:more )?credits?\b"),
     re.compile(r"(?:如果|要是|假如|假设).*?(\d{1,2})个?学分"),
     re.compile(r"(?:अगर|यदि|मान लो).*?(\d{1,2}) क्रेडिट"),
@@ -119,13 +148,24 @@ def asks(message: str) -> frozenset[str]:
 
 
 def target_gpa(message: str) -> Decimal | None:
-    """「3.5 넘기려면」의 3.5."""
-    match = _TARGET.search(message)
-    return Decimal(match[1]) if match else None
+    """「3.5 넘기려면」의 3.5, 「학점 3점대야?」의 3.0."""
+    if match := _TARGET.search(message):
+        return Decimal(match[1])
+    match = _ROUND_TARGET.search(message)
+    return Decimal(next(filter(None, match.groups())) + ".0") if match else None
+
+
+def term_load(message: str) -> int | None:
+    """「매 학기 15학점씩 들으면 몇 학기 더 다녀야 해?」의 15."""
+    text = _read(message).text
+    match = next((found for pattern in _LOAD if (found := pattern.search(text))), None)
+    return int(match[1]) if match and 0 < int(match[1]) <= 24 else None
 
 
 def added_credits(message: str) -> int | None:
     """「이번 학기 18학점 다 패스하면」의 18. 한 학기에 들을 수 있는 만큼(1~24)만 받는다."""
+    if term_load(message) is not None:
+        return None
     text = _read(message).text
     match = next((found for pattern in _PLUS if (found := pattern.search(text))), None)
     count = int(next(value for value in match.groups() if value)) if match else 0
@@ -148,6 +188,24 @@ def spread_over(message: str) -> int | None:
     text = _read(message).text
     match = next((found for pattern in _SPREAD if (found := pattern.search(text))), None)
     return None if match is None else _COUNTS.get(match["n"]) or int(match["n"])
+
+
+# 「1년 안에 졸업할 수 있어?」, 「두 학기 만에」. 「4년 안에」는 지금부터가 아니라 입학부터 세는 말이라 읽지 않는다.
+_WITHIN = (
+    re.compile(r"(?<!\d)(?P<n>한|두|세|일|이|[1-3])(?P<unit>년|(?:개)?학기)(?:안|만|내)(?:에|로)?"), re.compile(r"\b(?:in|within) (?:the next )?(?P<n>one|two|three|a|[1-3]) (?:more )?(?P<unit>year|semester|term)s?\b"),
+    re.compile(r"(?P<n>[一两二三1-3])(?P<unit>年|个?学期)(?:之?内|里)"), re.compile(r"(?P<n>एक|दो|तीन|[1-3]) (?P<unit>साल|सेमेस्टर) (?:में|के अंदर|के भीतर)"),
+)
+
+
+def terms_allowed(message: str) -> int | None:
+    """「1년 안에」의 2학기, 「세 학기 안에」의 3학기. 2년보다 긴 햇수는 입학부터 센 말일 수 있어서 읽지 않는다."""
+    text = _read(message).text
+    match = next((found for pattern in _WITHIN if (found := pattern.search(text))), None)
+    if match is None:
+        return None
+    count = {**_COUNTS, "일": 1, "이": 2, "one": 1, "a": 1, "一": 1, "एक": 1}.get(match["n"]) or int(match["n"])
+    years = match["unit"] in ("년", "year", "年", "साल")
+    return None if years and count > 2 else count * 2 if years else count
 
 
 def grades_below(message: str) -> tuple[str, ...]:

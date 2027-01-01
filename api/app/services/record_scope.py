@@ -42,8 +42,11 @@ def period(desk: Desk, year: int, semester: int | None) -> tuple[Terms, str] | N
     terms = desk.progress.terms[(year - 1) * 2:year * 2]
     if semester is not None:
         terms = terms[semester - 1:semester]
-    label = desk.say("{year}학년", year=year) if semester is None else planned_label(year, semester, desk.lang)
-    return (terms, label) if terms else None
+    return (terms, period_label(desk, year, semester)) if terms else None
+
+
+def period_label(desk: Desk, year: int, semester: int | None) -> str:
+    return desk.say("{year}학년", year=year) if semester is None else planned_label(year, semester, desk.lang)
 
 
 def area_kinds(area: str | None) -> Counts:
@@ -74,6 +77,22 @@ def scope(desk: Desk) -> tuple[Terms | None, Counts, str | None]:
     terms, when = span(desk) or (None, None)
     counts, area = asked_area(desk) or (area_kinds(None), None)
     return terms, counts, desk.join(when, area) or None
+
+
+def absent(desk: Desk) -> str | None:
+    """물은 때나 영역의 과목이 기록에 하나도 없으면 그렇다고 알리는 문장. 이 말을 빼면 전체의 값이 물은 범위의 값처럼 읽힌다."""
+    asked = periods(desk.message)
+    if len(asked) == 1 and period(desk, *asked[0]) is None:
+        return desk.say("{term}에 들은 과목이 이 기록에 없습니다.", term=period_label(desk, *asked[0]))
+    terms, counts, label = scope(desk)
+    if label is None or any((terms is None or item.term in terms) and counts(item) for item in desk.progress.attempts):
+        return None
+    return desk.say("{label} 과목은 이 기록에 없습니다.", label=label)
+
+
+def received(desk: Desk) -> tuple[list[Attempt], str | None]:
+    """물은 범위에서 받은 성적. 때를 물었으면 나중에 재수강으로 취소된 성적도 그때 받은 것이라 함께 센다."""
+    return within(desk, desk.progress.recognized if span(desk) is None else desk.progress.attempts)
 
 
 def within(desk: Desk, attempts: Iterable[Attempt]) -> tuple[list[Attempt], str | None]:

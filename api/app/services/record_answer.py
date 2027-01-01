@@ -24,7 +24,7 @@ from app.services.record_asks import asks, grades_below
 from app.services.record_lead import area_average, graded_courses, lead, turn
 from app.services.record_phrases import LABELS, listed, say, sentences
 from app.services.record_questions import RecordQuestion, asked_grades, names_free_elective, names_taken
-from app.services.record_scope import area_kinds, asked_area, span, within
+from app.services.record_scope import absent, area_kinds, asked_area, received, scope, span
 from app.services.student_record import (
     GPA_SCALE, REQUIRED_GPA, WARNING_GPA, Attempt, Progress, Requirement, build_student_record, career_areas, credit_cap, grade_average, make_action,
     read_progress, register_first, retake_effect, same_course, take_first, topic_basis,
@@ -34,6 +34,7 @@ from app.services.student_record import (
 # 인용할 조문: (문서 이름의 끝, 조 번호, 조 제목, 항). 색인에 없는 조문은 빼고 답한다.
 Article = tuple[str, str, str, str]
 _CREDITS: Article = ("학칙", "제64조", "졸업학점", "")
+_CREDIT_LIMIT: Article = ("학칙", "제53조", "학기당 이수학점", "")
 _REQUIREMENTS: Article = ("학사운영 규정", "제195조", "졸업요건", "")
 _GRADES: Article = ("학칙", "제56조", "성적평가", "")
 _WARNING: Article = ("학칙", "제57조", "학사경고", "")
@@ -193,7 +194,7 @@ class Desk:
 
     def asks_msc(self) -> bool:
         """수학·과학 기초 과목을 물었는지."""
-        return bool(_MSC_ASKED.search(self.message))
+        return bool(_MSC_ASKED.search(find_courses(self.message)[1]))
 
     def asks_free_elective(self) -> bool:
         return names_free_elective(self.message)
@@ -478,15 +479,15 @@ def _retake(desk: Desk) -> Reply:
 def _with_grades(desk: Desk) -> str | None:
     """「D 받은 과목 있어?」처럼 성적을 콕 집어 물으면 그 성적을 받은 과목부터 적는다."""
     grades = asked_grades(desk.message) or (grades_below(desk.message) if desk.question.topic == "grades" else ())
-    if not grades or grades == ("F",):
+    if not grades or grades == ("F",) or _named_codes(desk):
         return None
-    attempts, scope = within(desk, desk.progress.recognized)
-    label = grades[0][0] if len(grades) == 2 and grades[0][0] == grades[1][0] else desk.listed(grades)
+    attempts, label = received(desk)
+    name = grades[0][0] if len(grades) == 2 and grades[0][0] == grades[1][0] else desk.listed(grades)
     found = [
         course_ref(attempt.name(desk.lang), attempt.grade, desk.lang) if len(grades) > 1 else attempt.name(desk.lang)
         for attempt in attempts if attempt.grade in grades
     ]
-    return graded_courses(desk, label, found, scope)
+    return graded_courses(desk, name, found, label)
 
 
 def _next_term(desk: Desk) -> Reply:
@@ -516,7 +517,7 @@ def _next_term(desk: Desk) -> Reply:
         actions=list(dict.fromkeys([
             *(item.action for item in mentioned if item.action), *(["department_notices"] if unchecked else []),
         ])),
-        articles=[_REGISTRATION],
+        articles=[_CREDIT_LIMIT, _REGISTRATION] if "limit" in asks(desk.message) else [_REGISTRATION],
     )
 
 
@@ -648,9 +649,9 @@ def _grades(desk: Desk) -> Reply:
 _SCHOOL_YEARS = ("y1", "y2", "y3", "y4")
 _MAJOR_ASKED = re.compile(r"(?<!공학)(?<!공학\s)전공(?!생|자)|전필|\bmajor\b|专业|मेजर", re.IGNORECASE)
 _KIND_ASKED = re.compile(r"(?:전공)?\s*필수\s*(?:였|이었|인지|인가)|선택\s*(?:이었|였|인지|인가)|required|elective|必修|选修|अनिवार्य", re.IGNORECASE)
-_LEFT_ASKED = re.compile(r"남|부족|모자|더\s*(?:들|따|채|필요|모|쌓)|채워야|들어야|\b(?:left|remain\w*|need|short|more|missing)\b|还|差|剩|缺|需|बाक[ीि]|बच|और|कम|चाहिए", re.IGNORECASE)
+_LEFT_ASKED = re.compile(r"남|부족|모자|더\s*(?:들|따|채|필요|모|쌓)|채워야|들어야|이수해야|수강해야|따야|\b(?:left|remain\w*|need|short|more|missing)\b|还|差|剩|缺|需|बाक[ीि]|बच|और|कम|चाहिए", re.IGNORECASE)
 _GRADE_WORDS = re.compile(r"성적|학점|점수|평점|grade|gpa|mark|成绩|绩点|分数|ग्रेड|नंबर|अंक|जीपीए", re.IGNORECASE)
-_MSC_ASKED = re.compile(r"(?<![a-z])msc(?![a-z])|수학\s*[·,/과와및]?\s*(?:기초)?\s*과학|기초\s*과학|학문\s*기초|\bmath\w* (?:and|&) science|数学(?:和|与|、)?(?:基础)?科学|गणित और विज्ञान", re.IGNORECASE)
+_MSC_ASKED = re.compile(r"(?<![a-z])msc(?![a-z])|(?<![가-힣])수학\s*(?:과목|수업|쪽|계열|관련|성적|점수|평점)|\bmath\w* (?:course|class|grade|gpa)|数学(?:课|类|方面)|गणित (?:के|की|वाले)|수학\s*[·,/과와및]?\s*(?:기초)?\s*과학|기초\s*과학|학문\s*기초|\bmath\w* (?:and|&) science|数学(?:和|与|、)?(?:基础)?科学|गणित और विज्ञान", re.IGNORECASE)
 _GENERAL_ASKED = re.compile(r"교양|교필|교선|general education|gen ?ed|liberal arts|通识|教养|सामान्य शिक्षा|लिबरल आर्ट्स", re.IGNORECASE)
 
 
@@ -665,7 +666,7 @@ def _taken(desk: Desk) -> Reply:
 
     passed = [attempt for attempt in progress.passed if asked(attempt)]
     if not passed:
-        return Reply([desk.say("{term}에 들은 과목이 이 기록에 없습니다.", term=label or "")], articles=[_GRADES])
+        return Reply([absent(desk) or desk.say("{term}에 들은 과목이 이 기록에 없습니다.", term=desk.join(label, area))], articles=[_GRADES])
     failed = [attempt for attempt in progress.failed if asked(attempt) and attempt.listed_code]
     again = [attempt for attempt in progress.attempts if attempt.replaced and asked(attempt)] if label else []
     graded = _GRADE_WORDS.search(desk.message) is not None
@@ -675,8 +676,9 @@ def _taken(desk: Desk) -> Reply:
             grade_average((item.grade, item.credits) for item in progress.attempts if item.term in terms)))
     return Reply(
         [
-            _with_grades(desk), average,
-            desk.say("{term}에 이수한 과목은 {count}, {credits}입니다." if label else "이수한 과목은 {count}, {credits}입니다.", term=label, count=amount(len(passed), "과목", lang), credits=amount(sum(item.credits for item in passed), "학점", lang)),
+            _with_grades(desk), average or (area_average(desk) if graded and area else None),
+            desk.say("이수한 {label} 과목은 {count}, {credits}입니다.", label=scope(desk)[2], count=amount(len(passed), "과목", lang), credits=amount(sum(item.credits for item in passed), "학점", lang)) if area
+            else desk.say("{term}에 이수한 과목은 {count}, {credits}입니다." if label else "이수한 과목은 {count}, {credits}입니다.", term=label, count=amount(len(passed), "과목", lang), credits=amount(sum(item.credits for item in passed), "학점", lang)),
             [
                 Row(desk.listed(names), term_label(term, lang))
                 for term in terms if (names := [f"{item.name(lang)} {item.grade}" if graded else item.name(lang) for item in passed if item.term == term])
