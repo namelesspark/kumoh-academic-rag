@@ -856,6 +856,16 @@ class GuidanceTests(unittest.TestCase):
             self.assertNotIn("notice", body)
 
     @without_sockets
+    async def test_a_question_too_long_to_answer_is_not_read_to_its_end(self):
+        # 질문의 길이에는 한도가 없다. 답하지 않을 긴 질문을 끝까지 읽어 어떤 글을 더 보낼지 고르면 그만큼 서버가 멈춘다.
+        with mock.patch.object(ai_chat, "_leaves_it_open", return_value=False) as chosen:
+            for size in (500, 501):
+                with self.subTest(size=size):
+                    chosen.reset_mock()
+                    await AiChat(SETTINGS, transport=FakeTransport([sse(delta(content="제3조에 따르면 별지기가 내줍니다."))])).complete(RESULT, "가" * size, "fast")
+                    self.assertIs(chosen.called, size == 500)
+
+    @without_sockets
     async def test_guidance_success_failure_empty_refusal_and_limits(self):
         held = {**RESULT, "answer": ai_chat.UNANSWERABLE_TEXT, "answered": False, "citations": []}
         for result in (RESULT, held):
@@ -1032,7 +1042,8 @@ class LanguageTests(unittest.TestCase):
 
     @without_sockets
     async def test_invalid_translation_and_failure_search_original(self):
-        for text in ("fictional only", "가" * 81, "가상\n검색", "", "가상\r검색"):
+        too_long = "가" * (ai_chat.MAX_KEPT_LINE_CHARS + 1)
+        for text in ("fictional only", too_long, "가상\n검색\n셋째", "", "가상\r검색\r셋째", "fictional\nonly", too_long + "\nfictional"):
             transport = FakeTransport([sse(delta(content=text))])
             ai = AiChat(SETTINGS, transport=transport)
             queried = []

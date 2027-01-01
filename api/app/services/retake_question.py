@@ -529,11 +529,12 @@ _A_GRADE_WORD = re.compile(r"[a-df][+0]?(?:학점|등급|성적)?")  # 등급은
 # 외국어 질문에 이런 말이 있으면 글자가 과목의 성적이 아니거나(「F on the final」), 재수강 조건만으로 답이 되지 않는 사정이다. 장학금이나 등록금을
 # 물은 질문은 검색어에서 걸리므로 적지 않는다. 신청 학점은 검색어의 「학점」이 성적을 뜻하기도 해서 적는다.
 _FOREIGN_OUTSIDE = re.compile(
-    r"\b(?:exams?|tests?|quiz\w*|mid[-\s]?terms?|finals?|placement|visas?|levels?|section|average|homework|assignments?|projects?|essays?|credits?|plagiari\w+|cheat\w+"
+    r"\bappl(?:y|ying|ied|ications?)\sfor\s(?:(?:an?|the|my)\s)?(?:\w+\s)?(?:minor|major)\b|申请(?:双|辅修|转专业)|(?:माइनर|मेजर)\sके\sलिए\s(?:फिर\sसे\s|दोबारा\s)?(?:आवेदन|अप्लाई)"
+    r"|\b(?:exams?|tests?|quiz\w*|mid[-\s]?terms?|finals?|placement|visas?|immigration|work\spermits?|levels?|section|average|homework|assignments?|projects?|essays?|posters?|exhibitions?|presentations?|mid[-\s]?semester|middle\sof\s(?:the|a|this)\s(?:semester|term)|credits?|plagiari\w+|cheat\w+"
     r"|audit\w*|drop\w*|withdr\w+|transfer\w*|dismiss\w*|expel\w*|graduated|after\s(?:i\s)?graduat\w+|alumn\w+|readmi\w+|switch\w*|chang\w+|quit\w*|giv\w+\sup(?!\s(?:another|my|a)\s(?:semester|year|summer|winter|vacation|job))|cancel\w*|abolish\w*|discontinu\w*|curriculum|no\slonger|any\s?more|(?:not|isn'?t|stopped)\soffer\w*"
     r"|(?:grad(?:uate)?|master'?s|ph\.?d\.?|doctoral)\s(?:student|course|class|school|program)\w*|(?:other|another|previous|former|old|home)\s(?:school|college|universit\w+))\b|\ba\s(?:zero|plus|minus)\b|\bgpa\s(?:is|was|of)\s(?:an?\s)?[b-d](?![a-z])"
-    r"|平均(?!绩点)|绩点是\s?[a-d]|签证|等级是|水平|考试|测[验试]|补考|期[中末]|作业|学分|转专业|放弃|退学|开除|复学|研究生|硕士|博士|毕业了|取消(?!吗)|停开|停课|不开了|废[除止]|撤销|没有了|改成|变成|现在是|在(?:其他|别的|原来的?|以前的?|之前的?)(?:学校|大学)"
-    r"|लेवल|टेस्ट|परीक्षा|मिड[-\s]?टर्म|फाइनल|औसत\s(?:ग्रेड|[a-d])|वीज\u093c?ा|असाइनमेंट|क्रेडिट|विभाग|(?<!औसत\s)निकाल|बंद|स्नातकोत्तर|(?:मास्टर|पीएच\S*)\sमें|(?:दूसर|पिछल)\S*\s(?:विश्वविद्यालय|यूनिवर्सिटी|कॉलेज)"
+    r"|平均(?!绩点)|绩点是\s?[a-d]|签证|打工许可|出入境|等级是|水平|考试|测[验试]|补考|期[中末]|作业|海报|展览|答辩|学期中途|中途(?:退|停|离|回)|学分|转专业|放弃|退学|开除|复学|研究生|硕士|博士|毕业了|取消(?!吗)|停开|停课|不开了|废[除止]|撤销|没有了|改成|变成|现在是|在(?:其他|别的|原来的?|以前的?|之前的?)(?:学校|大学)"
+    r"|लेवल|टेस्ट|परीक्षा|मिड[-\s]?टर्म|फाइनल|औसत\s(?:ग्रेड|[a-d])|वीज\u093c?ा|इमिग्रेशन|परमिट|असाइनमेंट|पोस्टर|प्रस्तुति|समीक्षा|बीच\sसेमेस्टर|सेमेस्टर\sके\sबीच|विदड्रॉ|क्रेडिट|विभाग|(?<!औसत\s)निकाल|बंद|स्नातकोत्तर|(?:मास्टर|पीएच\S*)\sमें|मास्टर्स\s(?:के(?!\sलिए)|की|का|में)|(?:दूसर|पिछल)\S*\s(?:विश्वविद्यालय|यूनिवर्सिटी|कॉलेज)"
 )
 # F를 꼭 재수강해야 하는지 물은 외국어 질문에 이런 말이 있으면, 그 과목이 아직 필수인지 알 수 없다. 통과한 성적이면 필수 과목이든 아니든 의무가 아니다.
 _FOREIGN_CONDITION = re.compile(r"\b(?:but|however|although|though|since|now|major\sin|double|minor|not\s(?:a|in)|done|finished|isn'?t|passed)\b|但|可是|不过|双|辅修|(?<!是)不是|लेकिन|मगर|अब\s|माइनर|डबल")
@@ -558,7 +559,7 @@ _FOREIGN_CAN = re.compile(
 
 
 def _read_foreign(text: str, grades: Sequence[tuple[str, int, int]], words: str) -> Reading | None:
-    tokens = words.split()
+    tokens = words.replace(",", " ").split()  # 둘을 물으면 「재수강 가능 여부, 재수강 성적 상한」처럼 쉼표로 이어 적는다.
     if not any(token in ("재수강", "재이수") for token in tokens) or _FOREIGN_OUTSIDE.search(text):
         return None
     if not all(token in _SEARCH_WORDS or _A_GRADE_WORD.fullmatch(token) for token in tokens):
@@ -623,6 +624,40 @@ def seats_beside_season(query: str) -> int:
 
     words = " ".join((query, *retake_terms(query)))
     return 2 if all(word in words for word in (_WHO[-1], *_HIGHEST)) else 1
+
+
+_WHEN_TO_APPLY = re.compile(r"언제[^.?!\n]{0,20}(?:신청|등록)|(?:신청|등록)[^.?!\n]{0,12}(?:언제|기간|기한|마감)")
+
+
+def names_a_grade(question: str) -> bool:
+    """질문에 과목의 성적으로 보이는 글자가 있는지(「D+」, 「b0」, 「씨쁠」). 끝없이 긴 글은 읽지 않는다."""
+
+    return len(question) <= _LONGEST_QUESTION and len(text := plain(question)) <= _LONGEST_QUESTION and bool(written_grades(text))
+
+
+def may_ask_to_retake(question: str) -> bool:
+    """재수강을 물었을 수 있는 외국어 질문인지. 과목의 성적으로 보이는 글자가 있고, 재수강 조건으로는 답이 되지 않는 말(시험, 과제, 비자)은 없다."""
+
+    return names_a_grade(question) and _FOREIGN_OUTSIDE.search(plain(question)) is None
+
+
+def keep_retake(question: str, asked: str, words: str) -> str:
+    """등급을 댄 외국어 질문을 옮긴 글(`asked`)에는 적고 검색어(`words`)에서는 빠뜨린 말을 되살린다.
+
+    - 다시 듣는다고 적었으면 앞에 「재수강」을 붙인다. 모델은 「전공 필수 과목에서 D+를 받았는데 다시 수강해야 하나요?」의 검색어를 「전공 필수 과목 성적
+      기준」이라고도 적는다. 그러면 등급을 견준 줄이 붙지 않아, 다시 듣지 않아도 되는데 「다시 들어야 합니다」라고 답했다(2027-01-01 실제 모델).
+    - 재수강을 언제 신청하는지 적었으면 뒤에 「신청 기간」을 붙인다. 「D+ 과목의 재수강은 언제까지 신청하나요?」의 검색어를 「재수강 가능 여부」라고만
+      적었다.
+    """
+
+    asked, said = plain(asked), plain(words)
+    if not names_a_grade(question):
+        return words
+    if not re.search(_RETAKE, said) and (re.search(_RETAKE, asked) or _LISTEN_AGAIN.search(asked)):
+        words = f"재수강 {words}"
+    if re.search(_RETAKE, plain(words)) and "신청" not in said and _WHEN_TO_APPLY.search(asked):
+        words = f"{words} 신청 기간"
+    return words
 
 
 def with_retake_terms(question: str, words: str) -> str:

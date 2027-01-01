@@ -6,6 +6,7 @@
 """
 
 import unittest
+from unittest.mock import patch
 
 from api.tests.asgi_harness import run_without_sockets
 from api.tests.test_ai_chat import QUESTION, RESULT, SETTINGS, FakeTransport, answer_text, delta, sse
@@ -98,6 +99,11 @@ class ShownTextTests(unittest.TestCase):
             self.assertTrue(EVIDENCE.startswith(shown.shown), shown.shown)
         self.assertEqual(shown.shown, EVIDENCE)
 
+    def test_a_wrong_ending_is_put_right_before_it_is_shown(self):
+        sent, shown = self.feed(["제3조의 절차를 따", "른습", "니다. 가상", " 별지기도 따", "라야 합니다."])
+        self.assertEqual(sent, ["제3조의 절차를", "", " 따릅니다. 가상", " 별지기도", " 따라야 합니다."])
+        self.assertEqual(shown, "제3조의 절차를 따릅니다. 가상 별지기도 따라야 합니다.")
+
     def test_foreign_phrase_is_held_in_any_letter_case_and_only_for_that_language(self):
         for lang, phrase in ai_chat.FOREIGN_REFUSALS.items():
             for written in (phrase, phrase.upper()):
@@ -139,6 +145,21 @@ class BasisLineTests(unittest.TestCase):
         self.assertEqual(screens(events)[-1], body["answer"])
         self.assertTrue(body["answer"].startswith(EVIDENCE))
         self.assertFalse(any(data["replace"] for name, data in events if name == "answer"))
+
+
+class WrongEndingTests(unittest.TestCase):
+    def test_wrong_ending_never_reaches_the_screen(self):
+        # 모델은 조문의 「절차를 따른다」를 「따른습니다」로 고쳐 적곤 했다.
+        written = "제3조에 따르면 가상 열람증은 가상 절차를 따른습니다. 따라서 별지기가 따른 길을 따릅니다."
+        right = written.replace("따른습니다", "따릅니다")
+        for result, markdown in ((RESULT, False), (RESULT, True), (HELD, False)):
+            for size in (1, 2, 3, 400):
+                with self.subTest(answered=result["answered"], markdown=markdown, size=size):
+                    events, body = run(written, size=size, result=result, markdown=markdown)
+                    seen = screens(events)
+                    self.assertTrue(all(right.startswith(text) for text in seen), seen)
+                    self.assertEqual((seen[-1], body["answer"]), (right, right))
+                    self.assertFalse(any(data["replace"] for name, data in events if name == "answer"))
 
 
 class CopiedRuleTests(unittest.TestCase):
@@ -319,6 +340,19 @@ class CopiedInstructionTests(unittest.TestCase):
                 self.assertGreaterEqual(len("".join(sentence.split())), ai_chat.MIN_ECHO_CHARS)
                 _, body = run(f"{evidence} {sentence}", lang=lang)
                 self.assertEqual(body["answer"], evidence)
+
+    def test_a_copy_that_speaks_more_politely_is_still_a_copy(self):
+        def source(rule):
+            return ai_chat.echo_source([{"content": f"이름 소개\n{rule}"}, {"content": "</질문>"}])
+
+        rule, copied = (f"{asked} 사정이 달빛 조문에 없으면 그 조문의 조건을 쓴다." for asked in ("질문한", "질문하신"))
+        self.assertEqual(ai_chat.without_echo(f"{EVIDENCE}\n- {copied}", source(rule)), EVIDENCE)
+        self.assertEqual(ai_chat.without_echo(f"{EVIDENCE}\n{copied}", source(copied)), EVIDENCE)
+        for answer in ("질문하신 사정은 달빛 조문에 적혀 있지 않습니다.", "질문하신 사정이 달빛 조문에 없습니다."):
+            self.assertEqual(ai_chat.without_echo(f"{EVIDENCE}\n- {answer}", source(rule)), f"{EVIDENCE}\n- {answer}")
+        # 답 예로 적어 둔 문장은 높여 적어도 정상 답이다.
+        with patch.object(ai_chat, "_ECHO_ALLOWED", ai_chat._squeezed(rule)):
+            self.assertEqual(ai_chat.without_echo(f"{EVIDENCE}\n{copied}", source(rule)), f"{EVIDENCE}\n{copied}")
 
     def test_text_without_copies_is_returned_untouched(self):
         source = ai_chat.echo_source(ai_chat.build_messages(RESULT, QUESTION))

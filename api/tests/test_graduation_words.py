@@ -7,7 +7,7 @@ from unicodedata import normalize
 
 from api.regulation_app import build_regulations_retrieval
 
-from app.services.chat_relevance import keep_topic, needed_article, search_query
+from app.services.chat_relevance import halves_of_the_answer, keep_topic, keep_unfinished, needed_article, search_query
 from app.services.graduation_words import (
     EARLIER, asks_another_season_matter, asks_to_finish, fills_up_by_retaking, finishes_in_the_vacation, graduation_terms, has_semesters_left, lacks_more_than, list_article_test,
     names_only_the_total, names_the_five_year_major, semester_terms, stays_short, takes_a_later_semester,
@@ -20,7 +20,7 @@ WHOLE = (
     "졸업사정 때 뭘 심사해?", "졸업 체크리스트 줘", "졸업에 관한 규정 알려줘", "졸업 필수 요건 알려줘", "휴학하면 졸업요건이 달라져?",
     "학부 전공 다 듣고 졸업하려면 뭐가 더 필요해?", "졸업 필수 활동 뭐 있어?",
     # 묻는 말
-    "졸업하려면 뭐가 필요해?", "졸업하려면 뭐 해야 돼?", "졸업에 뭐가 필요해?", "졸업 뭐 필요해", "졸업하려고 하는데 뭘 해야 하나요?",
+    "졸업하려면 뭐가 필요해?", "해석통계 들었는데 졸업하려면 뭐가 필요해?", "학원생인데 졸업하려면 뭐가 필요해?", "졸업하려면 뭐 해야 돼?", "졸업에 뭐가 필요해?", "졸업 뭐 필요해", "졸업하려고 하는데 뭘 해야 하나요?",
     "2097년에 입학했는데 졸업하려면 뭐가 필요해?", "졸업까지 뭘 해야 하는지 정리해줘", "졸업 전에 꼭 들어야 하는 거 있어?", "내년에 졸업인데 준비할 게 뭐죠",
     "어떻게 해야 졸업해?", "뭘 채워야 졸업이 가능해?", "나 졸업할 수 있어? 뭐뭐 채워야 되는지 알려줘", "졸업하는데 자격증 있어야 돼?",
     "졸업하려면 성적 얼마나 돼야 해?", "졸업 성적 기준 알려줘", "졸업 심사 기준이 뭐예요?", "졸업장 받으려면 뭐 해야 돼?", "학위를 받으려면 뭐가 있어야 돼?",
@@ -66,7 +66,7 @@ OTHER = (
     # 답이 다른 조에 있는 말
     "졸업하려면 몇 학점 필요해?", "졸업학점 몇이야?", "졸업논문 꼭 써야 해?", "졸업시험 떨어지면 어떻게 돼?", "조기졸업 조건이 뭐야?",
     "졸업 미루려면 어떻게 해?", "졸업 미뤄도 돼?", "졸업유예 조건", "졸업증명서 어떻게 떼?", "졸업장은 어떻게 받아?", "졸업식 때 뭐 입어?", "졸업 취소될 수도 있어?",
-    "대학원 졸업하려면 뭐가 필요해?", "석사 졸업 조건 알려줘", "박사인데 졸업하려면 뭐 해야 해?", "졸업하고 나서 성적 정정 돼?", "졸업 후 재입학 돼?", "졸업생인데 증명서 뗄 수 있어?",
+    "대학원 졸업하려면 뭐가 필요해?", "석사 졸업 조건 알려줘", "박사인데 졸업하려면 뭐 해야 해?", "석박통합 졸업하려면 뭐가 필요해?", "통합과정 졸업하려면 뭐가 필요해?", "통합 과정 졸업하려면 뭐가 필요해?", "석통 졸업하려면 뭐가 필요해?", "원생 졸업하려면 뭐가 필요해?", "졸업하고 나서 성적 정정 돼?", "졸업 후 재입학 돼?", "졸업생인데 증명서 뗄 수 있어?",
     "주전공은 졸업했는데 학위가 안 나오면 어떻게 돼?", "졸업하면 뭐가 좋아?", "졸업한 다음에 뭐 해야 해?", "졸업한 뒤에 뭐 해야 해?", "졸업 후에 뭐 해야 해?",
     "졸업하려면 뭐 해야 해? 수업 안 나가도 돼?", "졸업하려면 뭐 해야 해? 수업에 못 가는데",
     "졸업 요건 다 채웠는데 다음 학기에도 다닐 수 있어?", "졸업 요건이 다 채워지면 여름에 졸업돼?", "졸업 조건은 모두 충족했는데 더 다녀도 돼?", "졸업 기준을 전부 만족했어요",
@@ -361,9 +361,9 @@ class GraduationTermTests(unittest.TestCase):
                 "인정되는", "반영되는", "면제되는", "쳐 주는", "쳐줘서", "쳐준", "전적대", "다른 과", "다른 학과", "다른 전공", "다른 학교", "다른 대학", "타과", "타 학과", "타전공", "타대", "재입학하면", "교환학생 가면", "학점은행제로", "교직 하려면", "교생 가려면",
                 "대체 이수로", "대체과목으로", "대체 교과목으로", "대체하려면", "대체할 때", "대체해서", "어학 자격증으로", "연수 가면", "실험은", "실습은", "인턴 하려면", "캡스톤 하려면", "세미나는", "특강은", "논문 쓰려면", "시험 보려면", "학군단은", "군사학은",
                 "선수과목", "자율전공은", "자유전공은", "복수학위는", "복수전공", "부전공", "제2전공", "편입생은", "유학생은", "장학금 받으려면", "국장 받으려면", "유지하려면", "평점 받으려면", "평균", "점수", "조기에 마치려면", "조졸하려면", "일찍 마치려면", "빨리 마치려면",
-                "경고 받으면", "학고 받으면", "징계 받으면", "수료하려면", "정원", "인원", "배정받으려면", "정정할 때", "변경하려면", "취소하면", "바꾸면", "바꿔서", "포기하면", "사이버로", "비대면으로", "설계", "학비", "등록금", "대학원", "석사", "박사",
+                "경고 받으면", "학고 받으면", "징계 받으면", "수료하려면", "정원", "인원", "배정받으려면", "지망하려면", "정정할 때", "변경하려면", "취소하면", "바꾸면", "바꿔서", "포기하면", "사이버로", "비대면으로", "설계", "학비", "등록금", "대학원", "석사", "박사",
             )),
-            *(f"전공 몇 학점까지 {verb}" for verb in ("들을 수 있어?", "신청해?", "수강해?", "가능해?", "돼?", "되나요?", "할 수 있어?")), "전공 몇 학점까지만 안내해?",
+            *(f"전공 몇 학점까지 {verb}" for verb in ("들을 수 있어?", "신청해?", "수강해?", "가능해?", "돼?", "되나요?", "할 수 있어?")), "전공 몇 학점까지만 안내해?", "전공을 몇 지망까지 적어 낼 수 있어?",
             *(f"전공 과목 {one} 몇 학점이야?" for one in ("하나에", "하나만", "하나당", "하나 들으면", "하나 듣는 데")), "전공 과목 몇 점 줘?", "전공 과목 몇 점을 줌", "전공 과목 몇 점이 줍니까", "전공 과목은 몇 점 주지?",
             "전공은 몇 학점짜리야?", "전공은 1학점당 얼마나 들어?", "전공 몇 학점에 몇 시수야?", "전공 과목마다 학점 차이가 얼마나 있어야 해?", "교양 몇 과목 들어야 해?", "전공 몇 개 들어야 돼?", "전공 몇 명이 들어?", "전공 몇 번 들어?", "전공 몇 년 들어?", "전공 몇가지 들어?",
             "일반선택 총 몇 학점 들어야 해?", "몇 학점 들어야 해?", "최소 이수 학점", "전공 학점 수업 뭐 있어?", "전공 학점 수강 방법",
@@ -394,6 +394,8 @@ class GraduationTermTests(unittest.TestCase):
                 "몇 년까지 학교 다닐 수 있어?", "학교는 최대 몇 년 다닐 수 있나요", "몇 학기 안에 졸업해야 해?", "졸업 못 하면 언제까지 학교 다닐 수 있어?", "유학생은 몇 년 안에 졸업해야 해요?",
                 "복수전공하면 몇 학기까지 더 다닐 수 있어?", "언제까지 졸업해야 돼?", "언제까지는 꼭 졸업해야 하는 거예요?", "초과학기 몇 번까지 할 수 있어?", "석사 몇 년까지 버틸 수 있어?",
                 "휴학 빼고 몇 년까지 다닐 수 있어?", "휴학 기간은 제외하고 몇 학기까지 다닐 수 있어?", "휴학생은 몇 년 안에 졸업해야 해?", "재학연한이 뭐야?", "재학 연한이 몇 년이야?",
+                "휴학 기간을 제외하고 최대 몇 년까지 학업을 이어갈 수 있나요?", "몇 년까지 학업을 이어나갈 수 있어요?", "몇 년까지 학업 계속할 수 있나요?", "휴학 기간 빼고 몇 년까지 재학할 수 있어?", "몇 학기까지 등록할 수 있어?",
+                "최대 몇 년 공부할 수 있어?", "4년제는 몇 년 차에 쫓겨나?", "학교 몇 년 차까지 다닐 수 있어?", "몇 학기째에 제적돼?", "졸업 못 하고 버틸 수 있는 햇수가 몇 년이야?", "다닐 수 있는 총 학기 수가 몇이야?",
                 # 외국어 질문을 옮긴 말
                 "최대 재적 기간", "최장 재학 가능 기간", "재학 가능 최대 기간", "유학생 학위 취득 최대 연한 연장", "재학 기간 연장", "석사 학위 취득 기한",
                 "최대 이수 학기 수", "최대 이수 학위 과정 기간", "석사 학위 취득 기간", "유학생 학위 취득 최대 기간 연장",
@@ -410,8 +412,10 @@ class GraduationTermTests(unittest.TestCase):
             "휴학은 몇 년까지 하고 졸업할 수 있어?", "교환학생은 몇 학기까지 다닐 수 있어?", "기숙사는 언제까지 다닐 수 있어?", "4년 만에 졸업하려면 뭐 해야 돼?",
             "졸업논문 미루면 어떻게 돼?", "졸업식 연기됐어?", "졸업까지 몇 학기 남았어?", "졸업논문 언제까지 내야 졸업해?", "졸업논문 늦게 내면 어떻게 돼?", "초과학기에 3학점만 들으면 등록금 얼마야?",
             *(f"{matter}은 몇 학기까지 다닐 수 있어?" for matter in ("학점교류", "계절수업", "생활관", "장학생", "현장실습", "인턴")),
+            "몇 학기까지 공부해야 상담을 받아?", "몇 학기까지 등록할 때 등록금을 다 내?", "휴학은 몇 학기까지 등록할 수 있어?", "계절학기는 몇 학기까지 등록할 수 있어?",
             "휴학 최대 기간", "휴학은 최대 몇 년까지 할 수 있어?", "장학금 최대 기간", "도서 대출 최대 기간", "최대 등록 기간", "최대 등록 기한", "최대 기간이 얼마야?", "재학 기간에 군대 갈 수 있어?", "수강 가능 기간",
             "초과학기 등록금은 최대 얼마까지 내?", "초과학기에는 최대 몇 학점 들을 수 있어?",
+            "몇 학기째 다니고 있는지 어떻게 봐?", "몇 학기째까지 장학금 받을 수 있어?", "학사경고 받으면 몇 학기째에 제적돼?", "직장 몇 년 차까지 다니면 경력으로 쳐 줘?", "기숙사 다닐 수 있는 기간이 얼마야?", "다닐 수 있는 기간을 넘기면 어떻게 돼?",
             # 옮긴 말이 다른 일을 함께 적었으면 그 일을 물은 것이다.
             "학위 논문 제출 기간", "마이크로디그리 최대 이수 기간", "최대 등록 학기 등록금", "최대 이수 학점", "최대 등록 기간", "계절학기 최대 이수 학기 수",
             # 얼마나 오래까지인지가 아니라 얼마나 다녀야 하는지를 물은 말
@@ -419,7 +423,7 @@ class GraduationTermTests(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertNotRegex(search_query(question), "유예|재학연한|조기졸업")
-        for question in ("조기 졸업 학위 취득 기간", "학위 취득 유예 기간"):
+        for question in ("조기 졸업 학위 취득 기간", "학위 취득 유예 기간", "졸업논문 몇 학기 안에 끝내야 해?", "재수강은 몇 학기 안에 끝내야 해?"):
             with self.subTest(question=question):
                 self.assertNotIn("재학연한", search_query(question))
 
@@ -431,7 +435,7 @@ class GraduationTermTests(unittest.TestCase):
             "재학연한이 뭐야?", "재학 연한이 몇 년이야?",
         ):
             with self.subTest(question=question):
-                self.assertEqual(search_query(question).split()[-2:], ["재학연한", "수업연한"])
+                self.assertEqual([word for word in search_query(question).split() if word in ("재학연한", "수업연한")], ["재학연한", "수업연한"])
         # 대학원의 재학연한은 햇수로 적혀 있고, 그 기간을 넘기면 어떻게 되는지는 다른 조에 있다.
         for question in (
             "석사는 몇 년까지 다닐 수 있어?", "대학원은 최대 몇 년 다닐 수 있어?", "박사 재학연한이 몇 년이야?",
@@ -446,7 +450,9 @@ class GraduationTermTests(unittest.TestCase):
         self.assertEqual(search_query("졸업학점 몇이야?").split().count("졸업학점"), 1)
 
     def test_other_questions_keep_their_search_words(self):
-        for question in (*OTHER, *(f"졸업하려면 {matter} 어떻게 해야 해?" for matter in OTHER_MATTERS)):
+        # 계절학기로 남은 학점을 채우는 일은 계절수업의 조에 「졸업요건」이라는 말로 적혀 있다(`test_chat_relevance.SeasonWordTests`).
+        matters = [matter for matter in OTHER_MATTERS if matter != "계절학기"]
+        for question in (*OTHER, *(f"졸업하려면 {matter} 어떻게 해야 해?" for matter in matters)):
             with self.subTest(question=question):
                 self.assertNotIn("졸업요건", search_query(question).split())
 
@@ -509,6 +515,11 @@ class GraduationTermTests(unittest.TestCase):
             with self.subTest(run=run):
                 started = perf_counter()
                 keep_topic(run * (20_000 // len(run)), "학점")
+                self.assertLess(perf_counter() - started, 2)
+        for run in ("put", "put ", "put my ", "hold on a  ", "push", "推", "आगे ", "defe"):
+            with self.subTest(run=run):
+                started = perf_counter()
+                keep_unfinished(run * (20_000 // len(run)), "졸업유예 등록금은 얼마인가요?", "졸업유예 등록금")
                 self.assertLess(perf_counter() - started, 2)
 
 
@@ -1028,6 +1039,24 @@ class LacksMoreThanTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertEqual(needed_article(question), "")
 
+    def test_the_two_articles_that_share_the_answer_are_named(self):
+        for question in (
+            "졸업까지 3학점 남았는데 여름 계절로 채우면 졸업돼?", "휴학 중에 계절학기로 졸업요건 채우면 바로 졸업돼?", "방학에 3학점 들으면 졸업돼?", "7학기째인데 계절로 다 채우면 졸업돼?",
+            "막학기인데 3학점이 부족합니다.\n겨울 계절학기로 채우면 졸업이 되나요?", "4학년인데 3학점이 모자라요. 방학 때 하나 들으면 바로 졸업돼요?", "썸머로 마지막 과목 들으면 졸업돼?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(halves_of_the_answer(question), ("수강대상자", "성적인정"))
+        for question in ("계절학기 얼마야?", "계절학기 몇 학점까지 들어?", "졸업하려면 몇 학점 들어야 해?", "막학기인데 3학점만 들어도 돼?", "계절 들으면 졸업인데 한 학기 미루고 싶어요", ""):
+            with self.subTest(question=question):
+                self.assertEqual(halves_of_the_answer(question), ())
+        # 다른 학교에서 듣는 계절학기의 답은 그 절 밖의 조에 있다.
+        for place in ("다른 대학", "타 학교", "타대", "딴 학교", "옆 학교", "집 근처 대학", "인근 대학"):
+            with self.subTest(place=place):
+                self.assertEqual(halves_of_the_answer(f"{place} 계절학기로 3학점 채우면 졸업돼?"), ())
+        for before in ("교환학생 갔다 와서 한 과목 비는데", "어학연수 다녀와서 복학했는데"):
+            with self.subTest(before=before):
+                self.assertEqual(halves_of_the_answer(f"{before} 계절학기로 채우면 졸업돼?"), ("수강대상자", "성적인정"))
+
     def test_the_search_words_stay_as_they_were(self):
         # 제목을 검색어에 더하면 그 조가 이미 와 있던 질문에서도 조문의 차례가 바뀐다.
         for question in ("130 중 122인데 여름 계절만 들어서 졸업 가능?", "3학점 모자란데 이미 통과한 과목을 계절로 재수강해서 채우면 졸업돼?"):
@@ -1255,8 +1284,6 @@ class SemestersLeftTests(unittest.TestCase):
         for question in ("방학 때 수강신청 언제 해?", "방학 지나고 1학기에 3학점만 들으면 졸업돼?", "다른 대학에서 방학에 3학점 들으면 졸업돼?"):
             with self.subTest(question=question):
                 self.assertFalse(finishes_in_the_vacation(question))
-        # 계절학기라고 말한 질문의 검색어는 그대로다.
-        self.assertNotIn("졸업소요학점", search_query("계절학기로 3학점 들으면 졸업돼?"))
 
     def test_putting_the_degree_off_is_found_next_to_the_season(self):
         self.assertIn("학사학위취득유예", search_query("계절까지 들으면 요건이 다 차는데 졸업을 좀 늦추고 싶어요"))

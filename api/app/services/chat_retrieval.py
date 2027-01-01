@@ -8,9 +8,10 @@ from datetime import date
 from typing import Protocol, TypedDict
 
 from app.services.applies_to import card_notes
-from app.services.chat_relevance import ai_candidate_test, needed_article
+from app.services.chat_relevance import ai_candidate_test, by_the_rulebook, halves_of_the_answer, needed_article
 from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
 from app.services.retake_question import seats_beside_season
+from app.services.word_spacing import with_spaces
 
 # AI에 보낼 후보 수의 상한. 본문 합계 제한(3000자)에 걸리면 낮은 순위부터 더 뺀다.
 AI_CANDIDATE_LIMIT = 5
@@ -76,6 +77,12 @@ def _is_seasonal(chunk: SearchChunk) -> bool:
     return "계절수업" in "".join("".join(chunk.headings[-1:]).split())
 
 
+def _is_season_article(hit: SearchHit, title: str) -> bool:
+    """계절수업 절에서 제목에 `title`이 든 조인지."""
+
+    return title in hit.chunk.article_path and _is_seasonal(hit.chunk)
+
+
 def _ai_candidates(hits: Sequence[SearchHit], beside: int) -> list[SearchHit]:
     """앞에서부터 정한 수만큼 고른다. 모두 계절수업 절의 조면 마지막 `beside` 자리는 그 밖에서 가장 앞선 조에 준다.
 
@@ -104,6 +111,8 @@ class ChatRetrieval:
     )
 
     raw_search: Callable[[str], Sequence[SearchHit]] | None = field(default=None, kw_only=True)
+    # 학생이 쓰는 말을 보태지 않고, 조문의 글과 질문의 낱말만으로 찾는 검색
+    text_search: Callable[[str], Sequence[SearchHit]] | None = field(default=None, kw_only=True)
 
     def _citation(self, chunk: SearchChunk, *, question: str = "", lang: str = "ko") -> dict:
         document = (
@@ -129,11 +138,29 @@ class ChatRetrieval:
             citation["applies_to"] = notes
         return citation
 
+    def _candidates(self, asked: str, seats: int, halves: Sequence[str] = ()) -> list[SearchHit]:
+        """AI에 보낼 조문 다섯까지를 순위대로 고른다. `seats`는 계절수업이 아닌 조에 남겨 둘 자리다.
+
+        `halves`는 답을 나누어 적은 두 조의 제목이다. 받았으면 조문의 글만으로 먼저 찾고, 두 조가 그것만으로 다 오면 그 차례를 그대로 쓴다.
+        학생이 쓰는 말까지 보태면 두 조는 그대로 있는데 차례만 바뀌고, 그러면 답이 조금 나빠진다(2027-01-01 실제 모델).
+        """
+
+        is_candidate = ai_candidate_test(asked)
+
+        def picked(search: Callable[[str], Sequence[SearchHit]]) -> list[SearchHit]:
+            return _ai_candidates([hit for hit in search(asked) if is_candidate(hit.chunk)], seats)
+
+        if self.text_search and halves:
+            hits = picked(self.text_search)
+            if all(any(_is_season_article(hit, title) for hit in hits) for title in halves):
+                return hits
+        return picked(self.raw_search or self.search)
+
     def _with_needed(self, hits: list[SearchHit], title: str) -> list[SearchHit]:
         """꼭 있어야 하는 계절수업의 조가 다섯 자리에 들지 못했으면 따로 찾아 맨 앞에 두고 맨 뒤의 조를 뺀다. 이미 들었으면 그대로 둔다."""
 
         def is_needed(hit: SearchHit) -> bool:
-            return title in hit.chunk.article_path and _is_seasonal(hit.chunk)
+            return _is_season_article(hit, title)
 
         if not title or any(map(is_needed, hits)):
             return hits
@@ -161,18 +188,24 @@ class ChatRetrieval:
         exact = [citation for citation in found if paragraph and citation["article_path"].endswith(paragraph)]
         return next(iter(exact or sorted(found, key=lambda citation: len(citation["article_path"]))), None)
 
-    def build_result(self, message: str, session_id: str | None, *, relaxed: bool = False, lang: str = "ko") -> dict:
-        """엄격한 검사는 첫 조각을 인용하고 AI 후보는 순위와 본문 길이로 제한한다."""
+    def build_result(
+        self, message: str, session_id: str | None, *, relaxed: bool = False, lang: str = "ko", translated: bool = False,
+    ) -> dict:
+        """엄격한 검사는 첫 조각을 인용하고 AI 후보는 순위와 본문 길이로 제한한다.
+
+        `translated`는 `message`가 외국어 질문을 옮긴 글이라는 표시다. 옮긴 글은 조문의 글만으로 찾아도 차례가 나아지지 않아 늘 하던 대로 찾는다.
+        """
 
         if message is SKIP_SEARCH:
             hits = []  # 검색기를 부르지 않고, 받은 대화 번호만 담은 근거 없는 결과를 만든다.
         elif relaxed:
-            search = self.raw_search or self.search
-            is_candidate = ai_candidate_test(message)
-            hits = _ai_candidates([hit for hit in search(message) if is_candidate(hit.chunk)], seats_beside_season(message))
-            hits = self._with_needed(hits, needed_article(message))
+            asked = with_spaces(by_the_rulebook(message))
+            halves = () if translated else halves_of_the_answer(asked)
+            hits = self._with_needed(self._candidates(asked, seats_beside_season(message), halves), needed_article(asked))
         else:
-            hits = self.search(message)[:1]
+            # 사진 질문은 아래 줄에 사진에서 읽은 글을 잇는다. 「휴학신청서」 같은 서식의 이름까지 띄우면 그 낱말이 든 조를 답으로 보인다.
+            question, line_break, rest = message.partition("\n")
+            hits = self.search(with_spaces(question) + line_break + rest)[:1]
         answer = refusal_text(lang)
         citations = []
         for hit in hits:

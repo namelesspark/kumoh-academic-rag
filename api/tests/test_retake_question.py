@@ -14,7 +14,7 @@ from api.regulation_app import build_regulations_retrieval
 
 from app.services.chat_relevance import search_query
 from app.services.course_diagnosis import GRADE_POINTS
-from app.services.retake_question import GRADES, plain, read, retake_terms, seats_beside_season, with_retake_terms, written_grades
+from app.services.retake_question import GRADES, keep_retake, plain, read, retake_terms, seats_beside_season, with_retake_terms, written_grades
 
 
 # 외국어 질문은 모델이 만든 한국어 검색어와 함께 읽는다.
@@ -358,16 +358,16 @@ class SureQuestionTests(unittest.TestCase):
                     self.assertEqual(level(question, words), expected)
         self.assert_level("모름", (
             # 과목의 성적이 아닌 글자
-            *each("I got an F on the {}. Can I retake it?", "exam|test|quiz|midterm|mid-term|mid term|final|placement|homework|assignment|project|essay"), "I have an F visa. Can I retake a D+ course?", "I'm in level B0. Can I retake it?", "I'm in section B0. Can I retake it?", "My average is a D+. Can I retake a course?", *each("My GPA {} D+. Can I retake?", "is a|was a|of"), *each("I got {} on it, D+ overall. Retake?", "a zero|a plus|a minus"),
-            "平均成绩是B+，可以重修吗", "我的绩点是B0，可以重修吗", *each("{}得了F，可以重修吗", "考试|测验|测试|补考|期末|期中|作业"), "我是F签证，D+可以重修吗", "我的等级是B0，可以重修吗", "我的水平是B0，可以重修吗",
-            "औसत ग्रेड B0 है, दोबारा?", "औसत B0 है, दोबारा?", *each("{} में F, दोबारा?", "लेवल|टेस्ट|परीक्षा|मिडटर्म|मिड-टर्म|मिड टर्म|फाइनल|असाइनमेंट"), "वीज़ा F है, D+ दोबारा?",
+            *each("I got an F on the {}. Can I retake it?", "exam|test|quiz|midterm|mid-term|mid term|final|placement|homework|assignment|project|essay|poster|presentation"), "I have an F visa. Can I retake a D+ course?", "Immigration saw my D+. Must I go again?", "My work permit needs grades: D+. Again?", "I'm in level B0. Can I retake it?", "I'm in section B0. Can I retake it?", "My average is a D+. Can I retake a course?", *each("My GPA {} D+. Can I retake?", "is a|was a|of"), *each("I got {} on it, D+ overall. Retake?", "a zero|a plus|a minus"),
+            "平均成绩是B+，可以重修吗", "我的绩点是B0，可以重修吗", *each("{}得了F，可以重修吗", "考试|测验|测试|补考|期末|期中|作业|海报|答辩"), "我是F签证，D+可以重修吗", "办打工许可时成绩有D+，要再去一次吗", "出入境看到D+，要重新去吗", "我的等级是B0，可以重修吗", "我的水平是B0，可以重修吗",
+            "औसत ग्रेड B0 है, दोबारा?", "औसत B0 है, दोबारा?", *each("{} में F, दोबारा?", "लेवल|टेस्ट|परीक्षा|मिडटर्म|मिड-टर्म|मिड टर्म|फाइनल|असाइनमेंट|पोस्टर|प्रस्तुति|समीक्षा"), "वीज़ा F है, D+ दोबारा?", "इमिग्रेशन ने D+ देखा, दोबारा?", "वर्क परमिट के लिए D+, दोबारा?",
             # 재수강 조건만으로 답이 되지 않는 사정
-            *each("I got an F because of {}. Can I retake it?", "plagiarism|cheating"), *each("I got a D+ in it. {} Can I retake it?", "I was auditing it.|I dropped it.|I withdrew.|I withdrawn it.|I transferred here.|I was dismissed.|I was expelled.|I graduated.|I am an alumnus.|What if I do it after I graduate?|What about after graduation?|I was readmitted.|I switched departments.|I changed majors.|I quit my major.|I am giving up my major.|It was cancelled.|It was abolished.|It was discontinued.|The curriculum is new.|It is no longer taught.|It isn't taught any more.|It is not offered.|It isn't offered.|They stopped offering it."),
+            *each("I got an F because of {}. Can I retake it?", "plagiarism|cheating"), *each("I got a D+ in it. {} Can I retake it?", "I was auditing it.|I am applying for a minor.|I applied for a double major.|I am going home mid-semester.|I left in the middle of the semester.|I dropped it.|I withdrew.|I withdrawn it.|I transferred here.|I was dismissed.|I was expelled.|I graduated.|I am an alumnus.|What if I do it after I graduate?|What about after graduation?|I was readmitted.|I switched departments.|I changed majors.|I quit my major.|I am giving up my major.|It was cancelled.|It was abolished.|It was discontinued.|The curriculum is new.|It is no longer taught.|It isn't taught any more.|It is not offered.|It isn't offered.|They stopped offering it."),
             *each("I'm a {} with a C+. Can I retake?", "grad student|graduate student|master's student|PhD student|Ph.D. student|doctoral student"), *each("I got a C+ in a graduate {}. Can I retake?", "course|class|school|program"), *each("I got a D+ at {}. Can I retake it here?", "another school|my previous college|my former university|my old school|my home university|the other university"), "Does a retaken D+ course take up credits?",
-            *each("D+，{}，能重修吗", "转专业了|放弃了|退学了|被开除了|复学了|我是研究生|我是硕士生|我是博士生|已经毕业了|课取消了|课停开了|课停课了|课不开了|课废止了|课废除了|课被撤销了|课没有了|改成别的课了|变成别的课了|现在是别的课|在其他学校得的|在别的学校得的|在原来的大学得的|在原来大学得的|在以前的学校得的|在以前学校得的|在之前的学校得的|在之前学校得的|算学分吗"),
-            *each("D+ मिला, {}, दोबारा?", "विभाग बदला|मुझे निकाल दिया|कोर्स बंद हो गया|मैं स्नातकोत्तर हूँ|मास्टर में था|पीएचडी में था|दूसरे विश्वविद्यालय में|पिछली यूनिवर्सिटी में|पिछले कॉलेज में|कितने क्रेडिट"),
+            *each("D+，{}，能重修吗", "转专业了|想申请双专业|学期中途回国了|中途退出了|放弃了|退学了|被开除了|复学了|我是研究生|我是硕士生|我是博士生|已经毕业了|课取消了|课停开了|课停课了|课不开了|课废止了|课废除了|课被撤销了|课没有了|改成别的课了|变成别的课了|现在是别的课|在其他学校得的|在别的学校得的|在原来的大学得的|在原来大学得的|在以前的学校得的|在以前学校得的|在之前的学校得的|在之前学校得的|算学分吗"),
+            *each("D+ मिला, {}, दोबारा?", "विभाग बदला|डबल मेजर के लिए आवेदन किया|बीच सेमेस्टर में घर गया|सेमेस्टर के बीच में घर गया|विदड्रॉ किया|मास्टर्स के कोर्स में|मुझे निकाल दिया|कोर्स बंद हो गया|मैं स्नातकोत्तर हूँ|मास्टर में था|पीएचडी में था|दूसरे विश्वविद्यालय में|पिछली यूनिवर्सिटी में|पिछले कॉलेज में|कितने क्रेडिट"),
         ))
-        self.assert_level("확실", ("I'm an undergraduate student with a D+. Retake?", "Can I retake my previous D+ course?", "My GPA went up. Can I still retake a D+ class?", "My GPA is bad. Can I retake a D+ class?", "我是交换生，韩语课是B0，能重修吗", "平均绩点会变吗？D+重修后", "重修后D+会取消吗", "重修后D+会被删吗", "I got an F because of my attendance. Can I retake it?", *each("I got a D+. Before I give up {}, can I retake it?", "another semester|my semester|a semester|my summer|a year|my winter|my vacation|my job"), "D+ मिला, दोबारा करने पर औसत निकाला जाता है?"))
+        self.assert_level("확실", ("I'm an undergraduate student with a D+. Retake?", "Can I retake my previous D+ course?", "My GPA went up. Can I still retake a D+ class?", "My GPA is bad. Can I retake a D+ class?", "我是交换生，韩语课是B0，能重修吗", "平均绩点会变吗？D+重修后", "重修后D+会取消吗", "重修后D+会被删吗", "I got an F because of my attendance. Can I retake it?", *each("I got a D+. Before I give up {}, can I retake it?", "another semester|my semester|a semester|my summer|a year|my winter|my vacation|my job"), "D+ मिला, दोबारा करने पर औसत निकाला जाता है?", "मास्टर्स के लिए अंक बढ़ाने हैं, D+ का रीटेक होगा?"))
         # 꼭 해야 하는지는 그 과목이 아직 필수인지 헷갈리는 말이 없을 때만 읽는다.
         for question, expected in (
             ("I got an F in a required course. Do I have to retake it?", "확실"), ("必修课得了F，必须重修吗", "확실"), ("अनिवार्य विषय में F, दोबारा लेना ज़रूरी है?", "확실"),
@@ -673,6 +673,40 @@ class SearchTests(unittest.TestCase):
         ):
             with self.subTest(asked=asked, words=words):
                 self.assertEqual(with_retake_terms(asked, words), kept)
+
+    def test_retake_comes_back_when_only_the_translated_question_keeps_it(self):
+        """모델이 옮긴 질문에는 다시 듣는다고 적고 검색어에서는 빠뜨리기도 한다. 검색어에 「재수강」이 없으면 등급을 견주지 않는다."""
+
+        question, words = "My required course: D+. Is it a pass, or do I have to take it again?", "전공 필수 과목 성적 기준"
+        for asked in ("전공 필수 과목에서 D+를 받으면 다시 수강해야 하나요?", "D+ 받은 과목을 다시 들어야 하나요?", "D+인데 그 과목을 또 들어야 해요?", "D+면 재수강해야 하나요?", "D+면 재이수해야 하나요?"):
+            with self.subTest(asked=asked):
+                self.assertEqual(keep_retake(question, asked, words), f"재수강 {words}")
+        self.assertEqual(level(question, words), "모름")
+        self.assertEqual(level(question, keep_retake(question, "D+면 다시 수강해야 하나요?", words)), "확실")
+        for asked, kept in (("D+면 다시 수강해야 하나요?", "재수강 의무"), ("D+면 다시 수강해야 하나요?", "과목 재이수"), ("D+면 졸업할 수 있나요?", words), ("성적이 다시 나오나요?", words), ("", words)):
+            with self.subTest(asked=asked, kept=kept):
+                self.assertEqual(keep_retake(question, asked, kept), kept)
+        # 등급을 대지 않은 질문은 견줄 것이 없으므로 그대로 둔다.
+        self.assertEqual(keep_retake("Can I listen to the recorded lecture again?", "녹화 강의를 다시 들을 수 있나요?", "녹화 강의"), "녹화 강의")
+
+    def test_a_question_about_when_to_apply_is_not_read_as_whether_it_may(self):
+        """언제 신청하는지 물었는데 검색어를 「재수강 가능 여부」라고만 적으면, 되는지만 답한다. 기간을 되살리면 등급을 견주지 않는다."""
+
+        question = "I'm retaking my D+ course. When does registration open?"
+        for asked, words, expected in (
+            ("D+ 과목의 재수강은 언제부터 신청할 수 있나요?", "재수강 가능 여부", "재수강 가능 여부 신청 기간"),
+            ("D+ 과목을 재수강하려면 언제 등록해야 하나요?", "과목 등록", "재수강 과목 등록 신청 기간"),
+            ("D+ 과목 재수강 신청 마감은 며칠인가요?", "재수강", "재수강 신청 기간"),
+        ):
+            with self.subTest(asked=asked):
+                self.assertEqual(keep_retake(question, asked, words), expected)
+                self.assertEqual(level(question, expected), "모름")
+        for asked, words in (
+            # 예전 성적이 언제 지워지는지는 신청하는 때가 아니다. 재수강이 아닌 일의 때는 그 일의 검색어로 찾는다.
+            ("재수강하면 이전 성적은 언제 지워지나요?", "재수강 이전 성적"), ("D+ 과목의 재수강 신청은 언제 하나요?", "재수강 신청 시기"), ("성적 정정은 언제까지 신청하나요?", "성적 정정 기한"),
+        ):
+            with self.subTest(asked=asked):
+                self.assertEqual(keep_retake(question, asked, words), words)
 
 
 if __name__ == "__main__":

@@ -121,6 +121,8 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
     chat_retrieval = state.chat_retrieval
     if chat_retrieval is not None:
         options = {"lang": request.lang} if request.lang != "ko" else {}
+        if query is not None and is_foreign_question(request.message):
+            options["translated"] = True
         result = chat_retrieval.build_result(
             request.message if query is None else query, request.session_id,
             relaxed=getattr(state, "ai_chat", None) is not None, **options

@@ -1,8 +1,8 @@
 """규정 원문을 검색하고 인용하는 앱을 만든다."""
 
 import sys
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
 from pathlib import Path
@@ -22,6 +22,8 @@ from app.services.chat_retrieval import (
     RegulationDocument,
     SearchChunk,
 )
+from app.services.graduate_entry import asks_in_college, asks_in_graduate_school
+from app.services.student_words import rules_for_graduates, with_student_words
 from kumoh_rag_core.chunking import ArticleChunk, chunk_articles
 from kumoh_rag_core.retrieval import BM25Retriever
 
@@ -48,11 +50,27 @@ def _owning_document(chunk: SearchChunk) -> RegulationDocument:
 _CHUNKS_PER_ARTICLE = 2
 
 
-def _searches(retriever: BM25Retriever) -> dict:
+def _searches(chunks: Sequence[ArticleChunk]) -> dict:
     # 검색기에는 서술 어미를 덜어 낸 질의를 넘기고, 근거 판정은 원래 질문으로 한다.
-    retrieve = partial(retriever.retrieve, per_article=_CHUNKS_PER_ARTICLE)
-    first_only = keep_supported(cleaned_search(partial(retrieve, top_k=1)))
-    in_rank_order = keep_supported(cleaned_search(retrieve))
+    everyone, graduates = (BM25Retriever(found).retrieve for found in (chunks, rules_for_graduates(chunks)))
+
+    def ranked(**options) -> Callable[[str], Sequence]:
+        def over(retrieve: Callable, **more) -> Callable[[str], Sequence]:
+            return cleaned_search(partial(retrieve, per_article=_CHUNKS_PER_ARTICLE, **options, **more))
+
+        for_graduates, for_college, for_everyone = over(graduates), over(everyone, favour_graduate=False), over(everyone)
+
+        def search(question: str) -> Sequence:
+            asker = for_graduates if asks_in_graduate_school(question) else for_college if asks_in_college(question) else for_everyone
+            return asker(question)
+
+        return search
+
+    in_the_text = partial(
+        BM25Retriever([replace(chunk, student_words=()) for chunk in chunks]).retrieve, per_article=_CHUNKS_PER_ARTICLE,
+    )
+    first_only = keep_supported(ranked(top_k=1))
+    in_rank_order = keep_supported(ranked())
 
     def supported_search(query: str) -> list:
         # AI 없이 조문을 그대로 인용하는 길이다. 질문 한 줄은 1위가 근거 판정을 통과할 때만 쓴다.
@@ -64,7 +82,8 @@ def _searches(retriever: BM25Retriever) -> dict:
         "search": supported_search,
         # AI 후보는 핵심 낱말이 없는 조각을 한 번 더 걸러 내므로 넉넉히 받는다. 계절학기를 물으면 계절수업 절의
         # 조각(지금 규정에서 열두 개)이 모두 앞에 올 때가 많으므로, 그 밖의 조까지 닿게 더 받는다.
-        "raw_search": cleaned_search(partial(retrieve, top_k=AI_CANDIDATE_LIMIT * 6)),
+        "raw_search": ranked(top_k=AI_CANDIDATE_LIMIT * 6),
+        "text_search": cleaned_search(partial(in_the_text, top_k=AI_CANDIDATE_LIMIT * 6), spoken=False),
     }
 
 
@@ -82,12 +101,15 @@ def build_regulations_retrieval(
         if not chunks:
             raise ValueError(f"documents[{index}]: 검색할 조각을 찾지 못했습니다.")
         indexed_chunks.extend(
-            _DocumentChunk(chunk.text, chunk.article_path, chunk.start, chunk.end, document, headings=chunk.headings)
-            for chunk in chunks
+            _DocumentChunk(
+                chunk.text, chunk.article_path, chunk.start, chunk.end, document,
+                headings=chunk.headings, student_words=chunk.student_words,
+            )
+            for chunk in with_student_words(chunks, document["document_title"])
         )
 
     chat_retrieval = ChatRetrieval(
-        **_searches(BM25Retriever(indexed_chunks)),
+        **_searches(indexed_chunks),
         document_for_chunk=_owning_document,
         **documents[0],
     )
@@ -114,7 +136,7 @@ def create_regulation_app(
         raise ValueError("검색할 조각을 찾지 못했습니다.")
 
     chat_retrieval = ChatRetrieval(
-        **_searches(BM25Retriever(chunks)),
+        **_searches(with_student_words(chunks, document_title)),
         source=source,
         document_title=document_title,
         effective_date=effective_date,
