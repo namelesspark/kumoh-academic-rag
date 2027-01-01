@@ -47,7 +47,7 @@ from app.services.open_case import (
 )
 from app.services.record_questions import RecordQuestion
 from app.services.record_parts import claimed_done, closer, several
-from app.services.record_sorter import MAX_LABELS_CHARS, MAX_LIST_CHARS, RULES, SORT_SECONDS, SORT_SLOT_SECONDS, Asked, Sorting, read_label, read_list, sort_messages
+from app.services.record_sorter import MAX_LABELS_CHARS, MAX_LIST_CHARS, RULES, SORT_SECONDS, SORT_SLOT_SECONDS, Asked, Sorting, by_words, counts_own, read_label, read_list, sort_messages
 from app.services.retake_question import with_retake_terms
 
 
@@ -1721,10 +1721,10 @@ class AiChat:
 
         own이면 낱말표가 이미 기록을 물은 글이라고 한 짧은 글이다. 고르지 않고 바로 나눈다.
 
-        보내는 것은 질문뿐이다. 늦거나 실패하거나 정해 둔 낱말이 아니면 None이라서, 낱말표가 정한 대로 간다.
+        보내는 것은 질문뿐이다. 고르지 못했으면(늦거나 실패하거나 정해 둔 낱말이 아니면) None이라서, 낱말표가 정한 대로 간다.
         """
 
-        started = self._clock()
+        started, one = self._clock(), None
         try:
             async with asyncio.timeout(SORT_SECONDS):
                 await self._slots.acquire(SORT_SLOT_SECONDS)
@@ -1732,16 +1732,23 @@ class AiChat:
                     if own:
                         return read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message)
                     label = read_label(await self._short_answer(message, started, MAX_LABELS_CHARS, previous=previous, sorting="label"), message)
-                    if label == RULES or label is None:
-                        return Sorting(rules=True) if label else None
+                    if label is None:
+                        return None
+                    if label == RULES:
+                        one = Sorting(rules=True)
+                        if not counts_own(message):
+                            return one
+                        listed = read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message)
+                        return listed if listed and listed.asked else one
                     one = Sorting((Asked(closer(label, message), message),), done=tuple(claimed_done(message)))
                     if not several(message):
                         return one
-                    return read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message) or one
+                    listed = read_list(await self._short_answer(message, started, MAX_LIST_CHARS, previous=previous, sorting="list"), message)
+                    return by_words(one, message) if listed is None else listed if listed.asked else one
                 finally:
                     self._slots.release()
         except Exception:
-            return None
+            return by_words(one, message) if one and one.asked else one  # 나누다가 늦거나 끊겼어도 처음에 고른 것은 있다.
 
     async def localized_events(
         self, message: str, mode: str, search: Callable[[str], dict], *, lang: str = "ko", markdown: bool = False,

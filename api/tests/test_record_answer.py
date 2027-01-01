@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import get_args
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -32,11 +32,11 @@ from app.services.curriculum_ce import COURSE_NAMES
 from app.services.demo_login import DEMO_ACCOUNTS
 from app.services.localize import Lang
 from app.services.record_answer import TOPICS, Desk, build_record_answer, render
-from app.services.record_asks import asks, grades_below, spread_over
+from app.services.record_asks import asks, spread_over
 from app.services.record_lead import lead
 from app.services.record_parts import claimed_done, leaves_out, parts, several
-from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asked_grades, periods, read_question, school_year, sharpen
-from app.services.record_sorter import LIST_PROMPT, RULES, SORT_PROMPT, Asked, Sorting, decide, needs_second_look, read_label, read_list, sort_messages, worth_asking
+from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asked_grades, grades_below, periods, read_question, school_year, sharpen
+from app.services.record_sorter import LIST_PROMPT, RULES, SORT_PROMPT, Asked, Sorting, counts_own, decide, needs_second_look, read_label, read_list, sort_messages, worth_asking
 from app.services.student_record import build_student_record, read_progress
 
 
@@ -1050,6 +1050,237 @@ class TogetherTest(unittest.TestCase):
                     self.assertEqual([line for line in set(told) if told.count(line) > 1], [])
 
 
+    def test_words_that_only_narrow_the_question_are_not_another_question(self):
+        """「전공 과목에서 F 받은 거」의 전공은 어느 과목들인지를, 「지난 학기」는 어느 때인지를 말한다. AI가 꺼져 있어도 그렇게 읽는다."""
+        for message, student, first in (
+            ("전공 과목에서 F 받은 거 있어?", "demo-d06", "전공 과목 가운데 F 성적을 받은 과목: 자료구조."),
+            ("지난 학기에 전공 과목에서 F 받은 거 있어?", "demo-d06", "2026학년도 2학기 전공 과목 가운데 F 성적을 받은 과목은 없습니다."),
+            ("내 지난 학기에 전공 평균 학점이 몇 점이야?", "demo-d02", "2026학년도 2학기 전공 과목만 세면 평점평균은 3.50입니다"),
+            ("들은 전공 과목 중에 재수강하면 제일 좋은 과목은?", "demo-d02", "전공 과목 가운데 재수강할 수 있는 과목은 6과목입니다."),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(parts(message), ())
+                answer = build_record_answer(read_question(message) or RecordQuestion("required_courses", "retake"), message, student, None)["answer"]
+                self.assertTrue(answer.startswith(first), answer[:120])
+
+
+class LostWordsTest(unittest.TestCase):
+    """AI가 적은 줄이 글과 꼭 같지 않을 때. 글에 없는 말로 답을 만들면 학생에게 없는 사실을 말하게 된다."""
+
+    def answer(self, message: str, lines: str | None, student: str = "demo-d06", lang: str = "ko") -> str:
+        said = read_list(lines, message) if lines else None
+        sorting = decide(read_question(message), said, message) if said else None
+        return build_record_answer(sorting.asked[0].question if sorting else read_question(message), message, student, None, lang=lang, sorting=sorting)["answer"]
+
+    def test_words_changed_a_little_are_still_read(self):
+        for message, lines, first in (
+            ("내 자료구조 성적이랑 비교과 점수 알려줘", "과목 | 자료구조의 성적은\n비교과 | 비교과 점수", "자료구조(GA3006) 성적은 F입니다"),
+            ("내 １학년 평점이랑 비교과 점수", "성적 | 1학년 평점\n비교과 | 비교과 점수", "1학년 평점평균은 2.25입니다."),
+            ("2학년 때 평점이랑 지금 총학점", "성적 | 2학년 평점평균\n학점 | 지금 총학점", "2학년 평점평균은 2.33입니다."),
+            ("비교과 말고 1학년 때 내 평점 얼마였어?", "성적", "1학년 평점평균은 2.25입니다."),
+        ):
+            with self.subTest(message=message):
+                self.assertTrue(self.answer(message, lines).startswith(first), self.answer(message, lines)[:80])
+        text = self.answer("What was my GPA in freshman year, and how much mileage do I have?", "성적 | freshman year GPA\n비교과 | how much mileage do I have", lang="en")
+        self.assertTrue(text.startswith("Year 1: your GPA is 2.25."), text[:80])
+
+    def test_a_year_or_a_course_the_student_did_not_write_is_not_used(self):
+        said = read_list("성적 | 3학년 때 평점\n학점 | 지금 총학점", "2학년 때 평점이랑 지금 총학점")
+        self.assertEqual([item.question.focus for item in said.asked], ["y2", None])
+        said = read_list("과목 | 운영체제 성적", "자료구조 성적이랑 비교과 점수")
+        self.assertNotIn("운영체제", said.asked[0].words)
+
+    def test_lines_nobody_asked_for_are_dropped(self):
+        said = read_list("전공학점 | 전공 학점\n성적 | 평점\n학사경고 | 본인이 지금 학사경고 상태인지\n논문 | 통과됐는지", "내 전공 학점이랑 평점 알려줘")
+        self.assertEqual([item.question for item in said.asked], [RecordQuestion("credits", "major"), RecordQuestion("grades")])
+
+    def test_numbered_lines_and_short_names_are_read(self):
+        said = read_list("1. 성적 | 평점\n2. 상담 | 상담 횟수", "내 평점이랑 상담 횟수 알려줘")
+        self.assertEqual([item.question for item in said.asked], [RecordQuestion("grades"), RecordQuestion("extracurricular", "counseling"), RecordQuestion("extracurricular", "advisor")])
+        said = read_list("평점 | 평점\n비교과 마일리지 | 비교과 점수", "내 평점이랑 비교과 점수 알려줘")
+        self.assertEqual([item.question for item in said.asked], [RecordQuestion("grades"), RecordQuestion("extracurricular")])
+
+    def test_only_rules(self):
+        """규정을 물은 줄만 있으면 못 읽은 것이 아니라, 기록을 묻지 않았다는 말이다."""
+        self.assertEqual(read_list("규정 | 오늘 학식 뭐야", "내 성적이랑 학점 망했는데 오늘 학식 뭐야?"), Sorting(rules=True))
+        self.assertIsNone(read_list("잘 모르겠습니다", "내 성적이랑 학점 망했는데 오늘 학식 뭐야?"))
+
+    def test_first_is_not_always_a_comparison(self):
+        """「우선」, 「제일」이 있어도 요건을 견준 것이 아니면 졸업 답으로 바꾸지 않는다."""
+        for message, lines, asked in (
+            ("우선 재수강하면 내 평점 얼마나 오르는지 알려줘", "재수강 | 재수강하면 내 평점 얼마나 오르는지", RecordQuestion("required_courses", "retake")),
+            ("재수강하면 평점 제일 많이 오르는 과목 뭐야?", "재수강 | 재수강하면 평점 제일 많이 오르는 과목", RecordQuestion("required_courses", "retake")),
+            ("What grades did I get in my major courses in my first semester?", "성적 | What grades did I get in my major courses in my first semester", RecordQuestion("grades", "y1-1")),
+            ("학점이랑 비교과 중에 뭐가 더 급해?", "학점 | 학점이랑 비교과 중에 뭐가 더 급해", RecordQuestion("graduation")),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual([item.question for item in read_list(lines, message).asked], [asked])
+
+    def test_the_same_verdict_is_told_for_each_course(self):
+        text = self.answer("이산수학이랑 자료구조 재수강 돼?", "과목 | 이산수학 재수강 돼\n과목 | 자료구조 재수강 돼", "demo-d05")
+        self.assertEqual(text.count("C+보다 높아서 재수강할 수 없습니다."), 2)
+
+    def test_what_else_is_short_is_told_after_two_answers_too(self):
+        text = self.answer("전공이랑 비교과만 하면 돼? 얼마나 남았어", "전공학점 | 전공 얼마나 남았어\n비교과 | 비교과 얼마나 남았어")
+        self.assertIn("그 밖에 모자란 요건: 총학점 66학점, 전공필수 4과목, 교양 7학점.", text)
+
+    def test_a_wish_is_not_a_claim(self):
+        for message, lines, student, lang in (
+            ("평점 올리고 싶은데 비교과는 몇 점 남았어?", "비교과 | 비교과는 몇 점 남았어", "demo-d08", "ko"), ("Forget my thesis. How many points of mileage are left?", "비교과 | How many points of mileage are left", "demo-d03", "en"),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(claimed_done(message), [])
+                self.assertNotRegex(self.answer(message, lines, student, lang), "기록에 아직 남아|still shows")
+
+    def test_more_than_eight(self):
+        names = ("비교과 점수", "지도교수 상담", "진로상담", "취업진로교육", "졸업논문", "봉사", "학사경고", "평점", "총학점", "전필 남은 거")
+        labels = ("비교과", "지도교수상담", "진로상담", "취업교육", "논문", "봉사", "학사경고", "성적", "학점", "필수과목")
+        message = ", ".join(names) + " 다 알려줘"
+        text = self.answer(message, "\n".join(f"{label} | {name}" for label, name in zip(labels, names)))
+        self.assertTrue(text.rstrip().endswith("한 번에 여덟 가지까지 답합니다. 나머지는 따로 보내 주세요."), text[-120:])
+
+
+class PartsOfOneQuestionTest(unittest.TestCase):
+    """한 문장에 적은 둘째 물음도 빠뜨리지 않는다."""
+
+    def answer(self, message: str, student: str, lines: str | None = None, lang: str = "ko") -> str:
+        words = read_question(message)
+        said = read_list(lines, message) if lines else None
+        # 낱말표가 못 읽은 글은 AI가 「성적」이라고 고른 것으로 본다. 서버도 그런 글은 AI에게 고르게 한다.
+        sorting = decide(words, said or Sorting((Asked(RecordQuestion("grades"), message),)), message) if said or words is None else None
+        return build_record_answer(sorting.asked[0].question if sorting else read_question(message), message, student, None, lang=lang, sorting=sorting)["answer"]
+
+    def test_it_means_the_course_just_named(self):
+        """「그거」를 이름 없는 다른 과목으로 읽어 「찾지 못했습니다」라고 답한 적이 있다."""
+        message = "알고리즘 성적 뭐였지 글고 그거 재수강 가능?"
+        for lines in ("과목 | 알고리즘 성적 뭐였지\n과목 | 그거 재수강 가능?", "과목 | 알고리즘 성적 뭐였지\n재수강 | 그거 재수강 가능?"):
+            text = self.answer(message, "demo-d02", lines)
+            self.assertTrue(text.startswith("알고리즘1(GA3019) 성적은 C+입니다(2025학년도 1학기)."), text)
+            self.assertIn("C+ 이하라서 원하면 재수강할 수 있습니다.", text)
+            self.assertNotIn("찾지 못했습니다", text)
+        text = self.answer("자료구조 F 받았는데 비교과 몇 점이고 그거 다시 들어야 하나", "demo-d06", "비교과 | 비교과 몇 점이고\n과목 | 그거 다시 들어야 하나")
+        self.assertIn("자료구조(GA3006) 성적은 F입니다(2026학년도 1학기).", text)
+
+    def test_first_sentence(self):
+        for message, student, lang, first in (
+            ("저번학기 평점이랑 그 전학기 평점 알려주시고 오른건지 떨어진건지도요", "demo-d07", "ko", "2026학년도 2학기 평점평균은 3.83이고, 2026학년도 1학기 3.67보다 0.16 높습니다."),
+            ("장학금 신청하려고 하는데 직전학기 성적이 3.0은 넘어야된대서 나 저번학기 넘었음?", "demo-d02", "ko", "2026학년도 2학기 평점평균은 2.97입니다. 3.0에는 못 미칩니다."),
+            ("나 저번학기 평점 3.0 넘었어?", "demo-d04", "ko", "2026학년도 2학기 평점평균은 3.29입니다. 3.0 이상입니다."),
+            ("내가 여태 재수강 몇과목 했냐", "demo-d05", "ko", "재수강한 과목은 없습니다."),
+            ("내가 여태 재수강 몇과목 했냐", "demo-d03", "ko", "재수강한 과목은 4과목입니다: 확률및통계(C0), 자료구조(C+), 운영체제(C0), 컴퓨터구조(C+)."),
+            ("자료구조 재수강했으니까 이제 F 하나도 없는거죠?", "demo-d04", "ko", "F를 받은 기록이 없습니다."),
+            ("자료구조 재수강했으니까 이제 F 하나도 없는거죠?", "demo-d06", "ko", "F로 남은 과목은 자료구조이고, 모두 3학점입니다."),
+            ("에이쁠 몇개 씨 몇개인지 세줘", "demo-d04", "ko", "A+ 성적을 받은 과목은 모두 1과목입니다. C 성적을 받은 과목은 모두 3과목입니다."),
+            ("총 몇학점 들었고 전공은 그중에 몇인지좀", "demo-d04", "ko", "지금까지 이수한 학점은 모두 130학점입니다. F를 받은 과목은 세지 않았습니다. 지금까지 이수한 전공 학점은 75학점입니다."),
+            ("내 성적 젤 망한 학기 언제임 그때 에프도 떴었나", "demo-d03", "ko", "평점평균이 가장 낮은 학기는 2024학년도 2학기, 1.38입니다. 2024학년도 2학기 과목 가운데 F 성적을 받은 과목: 컴퓨터구조. 이 가운데 다시 이수한 과목: 컴퓨터구조."),
+            ("내 성적 젤 망한 학기 언제임 그때 에프도 떴었나", "demo-d02", "ko", "평점평균이 가장 낮은 학기는 2026학년도 1학기, 2.90입니다. 2026학년도 1학기 과목 가운데 F 성적을 받은 과목은 없습니다."),
+            ("졸업까지 몇퍼센트 왔어", "demo-d05", "ko", "졸업 학점으로 보면 53%를 채웠습니다(70/130학점)."), ("how many Fs did I get", "demo-d02", "en", "You have no F on record."),
+            ("c语言跟离散数学我拿了几分", "demo-d03", "zh", "C语言程序设计(CD0060)的成绩为C+"), ("What was my GPA this past semester?", "demo-d05", "en", "Academic year 2026, semester 2: your GPA is 3.67."),
+        ):
+            with self.subTest(message=message, student=student):
+                text = self.answer(message, student, lang=lang)
+                self.assertTrue(text.startswith(first), text[:160])
+
+    def test_a_list_was_asked_for_too(self):
+        text = self.answer("작년 2학기에 들은 과목들 성적 쫙 보여주세요", "demo-d02")
+        self.assertTrue(text.startswith("2026학년도 2학기 평점평균은 2.97입니다."), text)
+        self.assertEqual(text.count("\n· "), 6, text)  # 그 학기에 들은 여섯 과목만 적는다.
+        self.assertNotIn("2023학년도", text)
+        text = self.answer("2학년때 들은 전공 머머있었지? 거기서 제일 못본거는", "demo-d05")
+        self.assertTrue(text.startswith("2학년 전공 과목 가운데 성적이 가장 낮은 과목은 컴퓨터구조입니다(B0)."), text)
+        self.assertIn("이수한 2학년 전공 과목은 10과목, 30학점입니다.", text)
+        message = "전공필수 중에 이미 들은거 쭉 적어주고 안들은것도 따로 적어줘"
+        lines = "들은과목 | 전공필수 중에 이미 들은거 쭉 적어주고\n필수과목 | 안들은것도 따로 적어줘"
+        text = self.answer(message, "demo-d06", lines)
+        self.assertTrue(text.startswith("이수한 전공필수 과목: 디지털공학, 컴퓨터공학입문, 자바프로그래밍, 소프트웨어프로젝트, 인공지능, 컴퓨터구조."), text)
+        self.assertIn("운영체제(GA3020, 3학년 1학기)", text)
+        # 전공필수의 전체 목록을 확인하지 못한 입학연도에도 들은 것은 적는다.
+        text = self.answer(message, "demo-d04", lines)
+        self.assertTrue(text.startswith("이수한 전공필수 과목: 컴퓨터공학입문, "), text)
+        self.assertIn("전공필수 전체 목록을 확인하지 못해 판정하지 않았습니다.", text)
+
+    def test_core_major(self):
+        for message, lines in (
+            ("Also my core major credits and my mileage", "전공학점 | my core major credits\n비교과 | my mileage"), ("核心专业学分多少，里程多少", "전공학점 | 核心专业学分多少\n비교과 | 里程多少"),
+        ):
+            self.assertEqual(read_list(lines, message).asked[0].question, RecordQuestion("credits", "basic_major"), message)
+
+    def test_both_of_them(self):
+        message = "휴학전에 학고 받은적 있는거 같고 F도 있는거 같거든요? 둘다 진짜 있는지 확인 부탁드려요"
+        said = read_list("재수강 | " + message, message)
+        self.assertEqual([item.question for item in said.asked], [RecordQuestion("warning"), RecordQuestion("required_courses", "retake")])
+        text = self.answer(message, "demo-d06", "재수강 | " + message)
+        self.assertTrue(text.startswith("학사경고를 받은 학기가 없습니다.\n\nF로 남은 과목은 자료구조이고, 모두 3학점입니다."), text)
+
+    def test_the_last_sentence_asks_about_now(self):
+        """앞에 적은 「1학년 때」는 사정이고, 묻는 것은 지금의 전체 평점이다. 되짚어 묻는 말이면 그때의 것을 답한다."""
+        story = "아니 내가 1학년때 진짜 놀았거든 학교도 잘 안나오고 그러다가 정신차리고 작년부터 열심히 했단말이야.. "
+        said = Sorting((Asked(RecordQuestion("grades"), ""),))
+        for last, focus in (("나 지금 전체 평점 몇이야", None), ("그때 평점이 몇이었지", "y1")):
+            got = decide(read_question(story + last), said, story + last)
+            self.assertEqual(got.asked[0].question, RecordQuestion("grades", focus), last)
+
+    def test_words_that_count_my_own(self):
+        """AI가 규정이라고 한 글도 본인 것을 세어 달라는 말이 있으면 나누어 본다."""
+        for message in ("비교과 안채우면 어케됨? 아 그리고 내 총학점도", "진로상담은 별개지? 그건 내가 몇번했어", "남는 학점 교양으로 쳐주는거임? 암튼 난 전공 초과한거 몇학점이고"):
+            self.assertTrue(counts_own(message), message)
+        for message in ("전과하려면 평점 얼마 이상이어야 되냐", "친구는 몇 학점 들었대", "재수강은 몇 과목까지 돼?", "내년에 몇 학점까지 신청돼요?"):
+            self.assertFalse(counts_own(message), message)
+
+
+class TermAndGradeTest(unittest.TestCase):
+    """학기와 성적을 여러 가지로 적어도 같은 것으로 읽는다."""
+
+    def first(self, message: str, student: str, lang: str = "ko") -> str:
+        return build_record_answer(read_question(message), message, student, None, lang=lang)["answer"]
+
+    def test_terms(self):
+        for message, student, lang, first in (
+            ("작년 1학기 평점 얼마였어?", "demo-d03", "ko", "2026학년도 1학기 평점평균은 2.31입니다."), ("작년 평점 얼마였어?", "demo-d03", "ko", "2026학년도 평점평균은 2.50입니다."),
+            ("재작년 평점 얼마였어?", "demo-d03", "ko", "2025학년도 평점평균은 2.33입니다."), ("작년 1학기에 몇 학점 들었어?", "demo-d03", "ko", "2026학년도 1학기에 이수한 학점은 8학점입니다."),
+            ("What was my GPA in the first semester of last year?", "demo-d03", "en", "Academic year 2026, semester 1: your GPA is 2.31."), ("What was my GPA in the 1st semester of year 2?", "demo-d03", "en", "Academic year 2024, semester 1: your GPA is 1.97."),
+            ("What was my GPA in the 2nd semester of sophomore year?", "demo-d03", "en", "Academic year 2024, semester 2: your GPA is 1.38."), ("第二学年第一学期的绩点是多少？", "demo-d03", "zh", "2024学年 第1学期的平均绩点为1.97。"),
+            ("大二下学期绩点多少？", "demo-d03", "zh", "2024学年 第2学期的平均绩点为1.38。"), ("二年级下学期绩点多少？", "demo-d03", "zh", "2024学年 第2学期的平均绩点为1.38。"),
+            ("दूसरे वर्ष के द्वितीय सेमेस्टर में मेरा GPA क्या था?", "demo-d03", "hi", "शैक्षणिक वर्ष 2024, सेमेस्टर 2: आपका GPA 1.38 है।"), ("2nd year के 1st semester में मेरा GPA क्या था?", "demo-d03", "hi", "शैक्षणिक वर्ष 2024, सेमेस्टर 1: आपका GPA 1.97 है।"),
+        ):
+            with self.subTest(message=message):
+                self.assertTrue(self.first(message, student, lang).startswith(first), self.first(message, student, lang)[:90])
+        self.assertEqual(read_question("下学期我该选什么课？"), RecordQuestion("required_courses", "next_term"))
+
+    def test_courses_by_grade(self):
+        for message, student, lang, first in (
+            ("Which courses did I get an A in?", "demo-d05", "en", "Courses graded A: "), ("Which classes did I get a D in?", "demo-d08", "en", "Courses graded D: University Mathematics 1 (D+), Java Programming (D+), C++ Programming (D0), Computer Architecture (D0)."),
+            ("Which courses did I get a B+ or higher in?", "demo-d05", "en", "Courses graded A+, A0, B+: "), ("我哪些课拿了A？", "demo-d05", "zh", "成绩为A的课程："), ("मुझे कितने कोर्स में A मिला?", "demo-d05", "hi", "A ग्रेड वाले कोर्स: कुल 13 कोर्स।"),
+            ("C+ या उससे कम ग्रेड वाले कोर्स दिखाओ", "demo-d08", "hi", "C+, C0, D+, D0, F ग्रेड वाले कोर्स: "), ("전공에서 C+ 이하 받은 과목 뭐야?", "demo-d06", "ko", "전공 과목 가운데 C+, C0, D+, D0, F 성적을 받은 과목: "),
+            ("1학년 때 C+ 이하 받은 과목 알려줘", "demo-d06", "ko", "1학년 과목 가운데 C+, C0, D+, D0, F 성적을 받은 과목: 디지털문해력(C+), 대학수학1(C0), 이산수학(D+), 기술과사회(C+), 글로벌커뮤니케이션(C+), 확률및통계(F), 선형대수학(C0), 디지털공학(C+)."),
+            ("A 몇 개 받았어?", "demo-d05", "ko", "A 성적을 받은 과목은 모두 13과목입니다."), ("A 몇 개 받았고 F는 몇 개야?", "demo-d05", "ko", "A 성적을 받은 과목은 모두 13과목입니다.\n\nF를 받은 기록이 없습니다."),
+            ("B0랑 C+ 받은 과목 둘 다 재수강 돼?", "demo-d06", "ko", "B0 성적을 받은 과목은 재수강할 수 없습니다. C+ 성적을 받은 과목은 재수강할 수 있습니다."),
+        ):
+            with self.subTest(message=message):
+                self.assertTrue(self.first(message, student, lang).startswith(first), self.first(message, student, lang)[:150])
+        # 들을 과목이나 다시 들을 과목을 물은 말은 그대로다.
+        for message in ("Which courses do I still have to take?", "C+ 이하 받은 과목 재수강하고 싶은데 뭐 있어?"):
+            self.assertEqual(read_question(message).topic, "required_courses", message)
+
+    def test_what_the_school_requires_and_how_much_is_done(self):
+        for message, question, student, lang, first in (
+            ("졸업하려면 교양은 총 몇 학점이야?", RecordQuestion("credits", "general"), "demo-d05", "ko", "졸업하려면 교양 39학점을 이수해야 합니다."), ("전공필수만 몇 퍼센트 들었는지 알려줘", RecordQuestion("required_courses"), "demo-d05", "ko", "채운 비율: 전공필수 70%(7/10과목)."),
+            ("기본전공은 몇 프로 채운 거야?", RecordQuestion("credits", "basic_major"), "demo-d05", "ko", "채운 비율: 기본전공 65%(26/40학점)."), ("毕业绩点最低要多少？", RecordQuestion("grades"), "demo-d05", "zh", "毕业要求总平均绩点不低于2.00。"),
+        ):
+            with self.subTest(message=message):
+                text = build_record_answer(question, message, student, None, lang=lang)["answer"]
+                self.assertTrue(text.startswith(first), text[:120])
+                self.assertNotIn("成绩最低的课程", text)
+
+    def test_both_my_record_and_a_rule(self):
+        """기록도 함께 물은 글은 AI가 나누게 한다. 규정만 물은 글은 AI에게도 묻지 않는다."""
+        for message, asked in (
+            ("내 평점 몇이야? 장학금은 몇 점부터 줘?", True), ("학사경고 기준이 몇 점 미만이고 나는 지금까지 몇 번 받았어?", True), ("장학금은 몇 점부터 줘?", False), ("진로상담 어디서 신청해요?", False),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(worth_asking(message), asked)
+
+
 class ListTest(unittest.TestCase):
     """AI가 한 줄에 하나씩 나눈 물음. 물은 말은 읽는 데만 쓰고 답에는 적지 않는다."""
 
@@ -1116,8 +1347,19 @@ class ListTest(unittest.TestCase):
             self.assertIn(course, text)
 
     def test_what_is_left_out_is_only_what_was_named(self):
-        for message, left_out in (("비교과 말고 졸업하려면 뭐 남았어?", "extracurricular"), ("상담 말고 졸업하려면 뭐 남았어?", "career"), ("졸업하려면 뭐 남았어?", None)):
-            self.assertEqual(leaves_out(message), left_out)
+        for message, left_out in (
+            ("비교과 말고 졸업하려면 뭐 남았어?", {"extracurricular"}), ("상담 말고 졸업하려면 뭐 남았어?", {"career"}), ("졸업하려면 뭐 남았어?", set()), ("논문이랑 마일리지 말고 졸업까지 뭐 남았어?", {"thesis", "extracurricular"}),
+            ("교양 말고 졸업하려면 뭐 남았어?", {"general"}), ("전공 빼고 뭐 남았어?", {"major", "major_required"}), ("교양은 다 들었고 비교과 말고 뭐 남았어?", {"extracurricular"}),
+            ("Besides the thesis and mileage, what's left for graduation?", {"thesis", "extracurricular"}), ("除了论文和里程，毕业还差什么？", {"thesis", "extracurricular"}),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(leaves_out(message), left_out)
+        # 빼 달라고 한 것은 첫 문장에도, 채우는 방법을 적은 목록에도 적지 않는다. AI가 꺼져 있어도 그렇다.
+        message = "비교과 말고 나 졸업하려면 뭐 남았어"
+        for text in (self.answer(message, f"졸업 | {message}", "demo-d06"), text_of(message, "demo-d06")):
+            with self.subTest(text=text[:40]):
+                self.assertTrue(text.startswith("그 밖에 모자란 요건: 총학점 66학점, 전공 38학점, 전공필수 4과목, 교양 7학점."), text)
+                self.assertNotIn("비교과", text)
         self.assertTrue(self.answer("상담 말고 졸업하려면 뭐 남았어?", "졸업 | 상담 말고 졸업하려면 뭐 남았어?", "demo-d04").startswith("그 밖에 모자란 요건: 비교과 마일리지 120점."))
         self.assertTrue(self.answer("상담 말고 비교과 몇 점 남았어?", "비교과 | 비교과 몇 점 남았어?", "demo-d06").startswith("비교과 마일리지가 690점 부족합니다"))
         self.assertTrue(self.answer("비교과 말고 상담 몇 번 남았어?", "진로상담 | 상담 몇 번 남았어?", "demo-d02").startswith("진로상담은 1회 부족합니다(3/4회)."))
@@ -1354,6 +1596,31 @@ class RouteTest(unittest.TestCase):
         # 두 번째 호출이 끊기면 낱말표로 나누어 답한다.
         cut = self.ask_live(self.app(CallsTransport(sse(delta(content="졸업")), sse(delta(content="비교과 |"), done=False))), message, **self.SIGNED_IN)
         self.assertEqual([block.split("니다")[0] for block in cut["answer"].split("\n\n")[:3]], [block.split("니다")[0] for block in (first, second, third)])
+
+    def test_the_first_label_is_kept_when_splitting_fails(self):
+        """낱말표가 놓친 글이다. AI가 기록이라고 고른 다음 나누다가 끊겨도 규정을 찾으러 가지 않는다."""
+        message = "나 교양이랑 전공 각각 몇 퍼센트 찼어?"
+        self.assertIsNone(read_question(message))
+        body = self.ask_live(self.app(CallsTransport(sse(delta(content="학점")), sse(delta(content="학점 |"), done=False))), message, **self.SIGNED_IN)
+        self.assertTrue(body["answer"].startswith("채운 비율: 전공 100%"), body["answer"])
+
+    def test_a_question_called_a_rule_is_split_when_it_counts_my_own(self):
+        message = "비교과 졸업전까지 안채우면 어케됨? 아 그리고 내 총학점도"
+        self.assertIsNone(read_question(message))
+        calls = CallsTransport(sse(delta(content="규정")), sse(delta(content="규정 | 비교과 졸업전까지 안채우면 어케됨?\n학점 | 내 총학점도")))
+        body = self.ask_live(self.app(calls), message, **self.SIGNED_IN)
+        self.assertTrue(body["answer"].startswith("졸업에 필요한 130학점을 모두 채웠습니다."), body["answer"])
+        self.assertIn("함께 물으신 학교 규정은 이 답에 넣지 못했습니다.", body["answer"])
+        self.assertEqual(len(calls.calls), 2)
+
+    def test_the_menu_is_looked_at_when_the_list_says_it_is_not_my_record(self):
+        message = "내 성적이랑 학점 망했는데 오늘 학식 뭐야?"
+        self.assertEqual(read_question(message).topic, "grades")
+        with patch("app.api.v1.chat._menu_result", AsyncMock(return_value=None)) as menu:
+            transport = CallsTransport(sse(delta(content="규정 | 오늘 학식 뭐야")), sse(delta(content="제3조에 따르면 별빛은 다섯 등급입니다.")))
+            body = self.ask_live(self.app(transport), message, **self.SIGNED_IN)
+        menu.assert_awaited_once()
+        self.assertNotIn("record", body)
 
     def test_a_short_record_question_goes_straight_to_the_list(self):
         """낱말표가 이미 기록 질문으로 읽은 짧은 글은 기록인지 다시 고르지 않고, 물은 것을 나누는 일만 맡긴다."""

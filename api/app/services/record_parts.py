@@ -27,7 +27,7 @@ _OVERALL = _any(
 )
 _OWN_ADVISOR = _any(
     r"(?:지도)?교수님?(?:과|와|랑|이랑|하고|의|한테)?(?:한|하는|받는)?(?:상담|면담)", r"\b(?:advis[oe]r|professor|faculty)(?:'?s)? (?:\w+ )?(?:counsel\w*|consult\w*|meetings?|sessions?|advising)\b|\b(?:counsel\w*|meetings?|sessions?|consult\w*) with (?:my |the )?(?:\w+ )?(?:advis[oe]r|professor)\b|\badvising sessions?\b",
-    r"(?:教授|导师)(?:的)?(?:咨询|面谈|谈话|辅导)|(?:和|与|跟)(?:我的)?(?:指导)?(?:教授|导师)(?:的)?(?:咨询|面谈|谈话)", _whole(r"(?:सलाहकार|प्रोफ[ेै]सर|एडवाइज[रऱ])(?: \S+){0,3} (?:परामर्श|काउंसलिंग|काउंसिलिंग|मीटिंग|मुलाकात)"),
+    r"(?:教授|导师)(?:的)?(?:咨询|面谈|谈话|辅导)|(?:和|与|跟)(?:我的)?(?:指导)?(?:教授|导师)(?:的)?(?:咨询|面谈|谈话)", _whole(r"(?:सलाहकार|प्रोफ[ेै]सर|एडवाइज[रऱ]|advisor)(?: \S+){0,3} (?:परामर्श|काउंसलिंग|काउंसिलिंग|मीटिंग|मुलाकात|counsell?ing|meeting)", r"(?:सलाहकार|प्रोफ[ेै]सर|एडवाइज[रऱ]|advisor) से (?:मिल\S*|बात)"),
 )
 _COUNSEL = _any(r"(?P<career>(?:취업)?진로|취업)?(?<!심리)(?<!고민)(?<!장학)(?<!집단)(?:상담|면담)(?!센터|실|사|원|학기|번학기|때|들어|가기|가야|가는|직전|전에|있는데|있어서|에서|준비)", r"(?P<career2>\bcareer )?\bcounsel(?:l)?ing\b(?! cent)", r"(?P<career3>就业|职业|职涯|生涯)?(?:咨询|面谈)",
                 r"(?P<career4>करियर )?(?:परामर्श|काउंसलिंग|काउंसिलिंग)")
@@ -57,9 +57,11 @@ _ONLY_BEFORE = re.compile(r"(?:\bonly(?: (?!and\b)[a-z']+){0,4} |(?:只(?:想)?(
 # 둘 가운데 하나를 고르거나 바꾸는 말이면 나란히 답하지 않는다.
 _NOT_BOTH = _any(r"대신", r"\binstead of\b", r"代替", _whole(r"के बजाय"))
 
-_BUT_MILEAGE = _any(
-    r"(?:비교과|마일리지|상담|(?:졸업)?논문|졸논)(?:점수|활동|횟수)?(?:은|는|을|를)?(?:다했고|됐고)?(?:말고|빼고|제외|외에|이외)", r"\b(?:except|besides|other than|apart from|aside from|not counting)(?: for)? (?:the |my )?(?:extra ?-?curricular|mileage|counsel\w*|(?:graduation )?thesis)",
-    r"除(?:了|去|开)?(?:课外|非学科|毕业)?(?:里程|活动|咨询|论文)", _whole(r"(?:माइलेज|पाठ्येतर|काउंसलिंग|परामर्श|थीसिस) (?:के (?:अलावा|सिवा)|(?:को )?छोड़ ?कर)"),
+# 「논문이랑 마일리지 말고」: 이름을 나란히 적고 빼 달라고 한 자리
+_ITEM = r"(?:비교과|마일리지|(?:진로|지도교수님?)?상담|취업진로교육|(?:졸업)?논문|졸논|(?:사회)?봉사|전공필수|전필|전공|교양|평점|평균)(?:점수|활동|횟수|학점|과목|요건)?"
+_LEFT_OUT = _any(
+    rf"{_ITEM}(?:(?:이랑|랑|하고|이나|나|와|과|및|,){_ITEM})*(?:은|는|을|를)?(?:다했고|됐고)?(?:말고|빼고|제외|외에|이외)", r"\b(?:except|besides|other than|apart from|aside from|not counting)\b(?: for)?(?: (?!(?:what|how|is|do|am|can|which|anything|i)\b)[a-z'-]+){1,9}",
+    r"除(?:了|去|开)?.{1,16}?(?:以外|之外|外|(?=毕业|还|我|$))", _whole(r"(?:\S+ ){1,6}?(?:के (?:अलावा|सिवा)|(?:को )?छोड़ ?कर)"),
 )
 _ADVISOR_PART = RecordQuestion("extracurricular", "advisor")
 _PARTS: tuple[tuple[str, RecordQuestion, re.Pattern], ...] = (
@@ -75,13 +77,38 @@ _PARTS: tuple[tuple[str, RecordQuestion, re.Pattern], ...] = (
 )
 
 
-_COUNSELING_NAMED = _any(r"상담", r"\bcounsel\w*", r"咨询", _whole(r"काउंसलिंग|परामर्श"))
+_GRADUATE = _any(r"졸업", r"\bgraduat\w*", r"毕业", r"ग्र[ेै]जु[एऐ]\S*")
+_LEFT_OUT_KEYS = (
+    ("extracurricular", _MILEAGE), ("career", _any(r"상담|취업진로", r"\b(?:counsel\w*|career)\b", r"咨询|就业教育", _whole(r"काउंसलिंग|परामर्श|करियर"))), ("thesis", _THESIS), ("volunteering", _VOLUNTEERING),
+    ("major_required", _REQUIRED), ("gpa", _GPA), ("major", _AREA[0][1]), ("general", _AREA[1][1]),
+)
+# 졸업 요건을 견주어 물을 때 견줄 수 있는 것들
+_REQUIREMENT_GROUPS = frozenset({"extracurricular", "career", "thesis", "volunteering", "credits"})
 
 
-def leaves_out(message: str) -> str | None:
-    """「비교과 말고 졸업하려면 뭐 남았어?」처럼 빼고 물은 요건. 비교과면 "extracurricular", 상담이면 "career", 졸업논문이면 "thesis", 빼고 물은 것이 없으면 None이다."""
-    found = _BUT_MILEAGE.search(matching_text(message))
-    return None if found is None else "career" if _COUNSELING_NAMED.search(found[0]) else "thesis" if _THESIS.search(found[0]) else "extracurricular"
+def requirements_named(words: str) -> int:
+    """졸업 요건을 몇 가지나 말했는지. 「학점이랑 비교과 중에 뭐가 더 급해?」는 둘이다. 평점이나 재수강은 세지 않는다."""
+    text, found = _plain(words), set()
+    for group, question, pattern in _PARTS:
+        if pattern.search(text):
+            found.add(question if group == "credits" else group if question != RecordQuestion("required_courses") else question)
+            text = pattern.sub(lambda match: " " * len(match[0]), text)
+    if _CREDITS.search(_AREA_CREDITS.sub(lambda match: " " * len(match[0]), text)):
+        found.add("credits")
+    return sum(item in _REQUIREMENT_GROUPS or isinstance(item, RecordQuestion) for item in found)
+
+
+def leaves_out(message: str) -> frozenset[str]:
+    """「논문이랑 마일리지 말고 졸업까지 뭐 남았어?」처럼 빼고 물은 요건들의 이름(기록표의 key). 빼고 물은 것이 없으면 빈 묶음이다."""
+    found = _LEFT_OUT.search(matching_text(message))
+    if found is None:
+        return frozenset()
+    text, keys = found[0], set()
+    for key, pattern in _LEFT_OUT_KEYS:
+        if pattern.search(text):
+            keys.add(key)
+            text = pattern.sub(" ", text)
+    return frozenset(keys | {"major_required"} if "major" in keys else keys)
 
 
 def only_set_aside(question: RecordQuestion, message: str) -> bool:
@@ -100,7 +127,11 @@ def either_counseling(words: str) -> bool:
 def closer(question: RecordQuestion, words: str) -> RecordQuestion:
     """AI가 고른 갈래를 그것을 물은 말로 한 번 더 본다. 「전필 남은 거」를 기본전공이나 전공 학점으로 고를 때가 있다."""
     text = _ASIDE.sub(" ", matching_text(words))
-    if question.topic == "credits" and _REQUIRED.search(text) and not _CREDITS.search(text):
+    if question.topic == "credits" and question.focus in (None, "major") and _BASIC_MAJOR.search(text) and not _ADVANCED_MAJOR.search(text):
+        return RecordQuestion("credits", "basic_major")  # 「Also my core major credits」
+    if question == RecordQuestion("grades", "taken") and _REQUIRED.search(text):
+        return RecordQuestion("required_courses")  # 「전공필수 중에 이미 들은 거 쭉」
+    if question.topic == "credits" and _REQUIRED.search(text) and not _CREDITS.search(text) and not ("percent" in asks(words) and re.search(r"\bmajor requirement", text)):
         return RecordQuestion("required_courses")
     if question == RecordQuestion("grades") and find_courses(words)[0] and not _GPA_ONLY.search(text):
         return RecordQuestion("grades", "course")  # 「데이터베이스 성적 뭐였지」
@@ -123,15 +154,36 @@ _GPA_ONLY = _any(r"평점|평균|gpa", r"\b(?:c?gpa|average)\b", r"绩点|平均
 _WHOLE_GPA = _any(r"전체", r"\b(?:overall|cumulative|total)\b", r"总", _whole(r"कुल|टोटल|ओवरऑल"))
 # 나란히 이어 묻는 말. 「평점이랑 취득학점 둘 다」처럼 한 줄에 둘이 남았을 때와, 낱말표가 하나만 알아들었을 때(「졸업요견 됐는지. 그리고 평점도」) 본다.
 _JOINED = re.compile(r"[가-힣]도\s*(?:같이|함께)|그리고|글고|그\s?담에|(?<=[가-힣])(?:이랑|랑|하고)(?![가-힣])|[,、，]|\b(?:and|also|plus)\b|和|还有|以及|顺便|(?<![^\s])(?:और|साथ ही)(?![^\s])", re.IGNORECASE)
+# 「학고 받은 적 있는 거 같고 F도 있는 거 같거든요? 둘 다 확인 부탁드려요」
+_EACH_OF = re.compile(r"둘\s?다|각각|모두\s*(?:확인|알려)|\bboth\b|两个都|(?<![^\s])दोनों(?![^\s])", re.IGNORECASE)
 # 물음표나 마침표 뒤에 말이 더 있는 글. 「비교과 몇 점이야? 졸업하는 데 문제 없어?」, 「I retook a class. What is my GPA now?」
 _MORE = re.compile(r"[?？!！。]\s*\w|(?<=[^\W\d])\.\s+\w")
-_NOT_DONE = _any(r"빼고|말고|제외|남[았은]|맞지", r"\b(?:except|besides|not|only|left)\b", r"除|只|剩", _whole(r"अलावा|सिवा|छोड़\S*|सिर्फ़?|बस|बाक[ीि]"))
+# 빼 달라거나, 나중에 하겠다거나, 올리고 싶다고 적은 말은 다 했다고 적은 말이 아니다.
+_NOT_DONE = _any(
+    r"빼고|말고|제외|남[았은]|맞지|올리|높이|안할|(?:쓰|하|내|받)기전", r"\b(?:except|besides|other than|apart from|aside from|not|don't|no need|only|left|forget|ignore|skip)\b", r"除|只|剩|不用|先不管",
+    _whole(r"अलावा|सिवा|छोड़\S*|सिर्फ़?|बस|बाक[ीि]|ज़?रूरत नहीं"),
+)
+
+
+def first_named(words: str) -> RecordQuestion | None:
+    """글이 가리키는 기록표의 항목 하나."""
+    text = matching_text(words)
+    return next((question for _, question, pattern in _PARTS if pattern.search(text)), None) or (RecordQuestion("credits") if _CREDITS.search(text) else None)
+
+
+def names(question: RecordQuestion, message: str) -> bool:
+    """글에 그 항목을 가리키는 말이 있는지. AI가 묻지도 않은 줄을 지어 적었는지 볼 때 쓴다."""
+    text = matching_text(message)
+    if question.topic == "grades" and question.focus != "major":
+        return bool(_GPA.search(text)) or (bool(find_courses(message)[0]) if question.focus == "course" else question.focus == "taken" and names_taken(message))
+    if question == RecordQuestion("credits"):
+        return bool(_CREDITS.search(text))
+    return bool((_GRADUATE if question == RecordQuestion("graduation") else next(pattern for _, named, pattern in _PARTS if named == question)).search(text))
 
 
 def said_done(words: str) -> list[RecordQuestion]:
     """「전공은 다 들었어」처럼 이미 다 했다고 적은 말이 가리키는 것. 빼 달라고 했거나 그것만 남았다고 적은 말이면 빈 목록이다."""
-    text = matching_text(words)
-    return [] if _NOT_DONE.search(text) else [question for _, question, pattern in _PARTS if pattern.search(text)][:1] or [RecordQuestion("credits")] * bool(_CREDITS.search(text))
+    return [] if _NOT_DONE.search(matching_text(words)) or (question := first_named(words)) is None else [question]
 
 
 def claimed_done(message: str) -> list[RecordQuestion]:
@@ -139,9 +191,18 @@ def claimed_done(message: str) -> list[RecordQuestion]:
     return [question for match in _ASIDE.finditer(matching_text(message)) for question in said_done(match[0])]
 
 
+_CLAUSE = re.compile(r"(?<=[가-힣])(?:하고|이랑|고|랑)\s+|[,.?!、，。？！।]+|\b(?:and|also|plus)\b|还有|以及|和|(?<![^\s])और(?![^\s])", re.IGNORECASE)
+
+
+def clause_of(question: RecordQuestion, words: str) -> str:
+    """나란히 물은 것 가운데 하나를 가리키는 마디. 「학고 받은 적 있는 거 같고 F도 있는 거 같거든요?」의 F는 뒷마디다. 하나로 정하지 못하면 빈 글이다."""
+    found = [part.strip() for part in _CLAUSE.split(words) if first_named(part) == question]
+    return found[0] if len(found) == 1 else ""
+
+
 def side_by_side(words: str) -> tuple[RecordQuestion, ...]:
     """한 줄로 옮긴 말에 둘 이상이 나란히 남아 있으면 그것들. 「재수강하면 평점 얼마나 올라?」는 둘을 말했지만 나란히 물은 것이 아니다."""
-    return found if _JOINED.search(words) and len(found := parts(words)) > 1 else ()
+    return found if (_JOINED.search(words) or _EACH_OF.search(words)) and len(found := parts(words)) > 1 else ()
 
 
 def several(message: str) -> bool:
@@ -150,9 +211,14 @@ def several(message: str) -> bool:
     return named > 1 or named == 1 and bool(_JOINED.search(message) or _MORE.search(message) or _ASIDE.search(matching_text(message)))
 
 
+def _plain(message: str) -> str:
+    """「전공 평균 학점」의 학점은 이수한 학점이 아니라 평점이다."""
+    return re.sub(r"평균학점|학점평균", "평점", matching_text(message))
+
+
 def topics_named(message: str) -> int:
     """기록표에 있는 것을 몇 가지나 말했는지."""
-    text, found = matching_text(message), {("course", None)} if find_courses(message)[0] else set()
+    text, found = _plain(message), {("course", None)} if find_courses(message)[0] else set()
     if names_taken(message):
         found.add(("taken", None))
     for group, question, pattern in _PARTS:
@@ -171,11 +237,11 @@ def parts(message: str) -> tuple[RecordQuestion, ...]:
     """
     if (
         find_courses(message)[0] or periods(message) or added_credits(message) is not None or target_gpa(message) or term_load(message) or spread_over(message)
-        or asks(message) & {"biggest", "share"}
+        or asks(message) & {"biggest", "share", "last_term"}
     ):
         return ()
-    whole = matching_text(message)
-    text = _ASIDE.sub(lambda match: " " * len(match[0]), whole)
+    whole = _plain(message)
+    text = _ASIDE.sub(lambda match: " " * len(match[0]), _LEFT_OUT.sub(lambda match: " " * len(match[0]), whole)) if _LEFT_OUT.search(whole) else _ASIDE.sub(lambda match: " " * len(match[0]), whole)
     set_aside = text != whole
     if _NOT_BOTH.search(text):
         return ()
@@ -198,6 +264,8 @@ def parts(message: str) -> tuple[RecordQuestion, ...]:
             found.append((match.start(), "credits", RecordQuestion("credits")))
     if any(group == "grades" for _, group, _ in found) and not _CREDITS.search(text):
         found = [item for item in found if item[1] != "credits"]  # 「교양 평점」은 평점 하나를 물은 말이다. 교양 학점까지 물은 것이 아니다.
+    if any(question.focus == "retake" for _, _, question in found) and not _CREDITS.search(text):
+        found = [item for item in found if item[1] != "credits"]  # 「전공 과목에서 F 받은 거 있어?」의 전공도 어느 과목들인지를 말할 뿐이다.
     asked = tuple(question for _, _, question in sorted(found, key=lambda item: item[0]))
     if only and len(asked) > 1 and (left := tuple(question for question in asked if question in only)) != asked:
         asked, set_aside = left, True

@@ -8,15 +8,16 @@ AI에게는 질문만 보낸다. 학번도 기록도 보내지 않는다. AI가 
 """
 
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from difflib import get_close_matches
+from difflib import SequenceMatcher, get_close_matches
 from unicodedata import normalize
 
 from app.services.course_words import find_courses
 from app.services.record_asks import asks
-from app.services.record_parts import claimed_done, closer, either_counseling, only_set_aside, said_done, several, side_by_side, topics_named
-from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asks_outside_record, sharpen, speaks_of_self
+from app.services.record_parts import clause_of, claimed_done, closer, either_counseling, first_named, names, only_set_aside, parts, requirements_named, said_done, several, side_by_side, topics_named
+from app.services.record_questions import MAX_QUESTION_CHARS, TRADITIONAL, RecordQuestion, asks_outside_record, asks_overall_now, length_read, periods, sharpen, speaks_of_self
 
 
 RULES = "규정"
@@ -47,6 +48,11 @@ _LABELS: tuple[tuple[str, str, RecordQuestion], ...] = (
 )
 _QUESTIONS = {label: question for label, _, question in _LABELS}
 _QUESTIONS |= dict.fromkeys(("기록", "기록 서랍"), RecordQuestion("graduation"))  # 갈래를 고르지 못하고 이렇게만 쓸 때가 있다. 모자란 것을 모두 적는 졸업 답을 낸다.
+# AI가 정해 둔 낱말 대신 쓸 만한 짧은 말
+_ALIASES = {
+    "상담": "진로상담", "면담": "진로상담", "평점": "성적", "평점평균": "성적", "마일리지": "비교과", "비교과 마일리지": "비교과", "비교과마일리지": "비교과", "졸업논문": "논문", "사회봉사": "봉사", "전필": "필수과목", "전공필수": "필수과목",
+    "취업진로교육": "취업교육", "경고": "학사경고", "총학점": "학점", "전공": "전공학점", "교양": "교양학점", "졸업요건": "졸업", "졸업 요건": "졸업",
+}
 MAX_LABEL_CHARS = 12
 MAX_LABELS_CHARS = 40  # 여러 가지를 물으면 낱말을 둘 이상 쓸 때가 있다.
 MAX_LIST_CHARS = 700  # 물은 것마다 한 줄이다. 이보다 길면 시킨 일을 하지 않은 것으로 보고 낱말표대로 간다.
@@ -126,7 +132,7 @@ LIST_PROMPT = (
 
 # 기록표에 있는 것을 가리키는 낱말. 하나도 없으면 AI를 부르지 않는다(「도서관 몇 시까지 해?」).
 _RECORD_WORDS = re.compile(
-    r"졸업|학점|성적|평점|점수|마일리지|비교과|상담|면담|전공|교양|필수|심화|과목|수업|들었|들은|들어야|들을|이수|수강|재수강|학기|학년|학사경고|학고|경고|논문|졸논|봉사|활동|포인트|취업교육|진로|취진|트랙|낙제|에프|(?:에이|비|씨|디)(?:플|쁠|제로)|기록|남[았은아]|부족|모자|채[우웠워]"
+    r"졸업|졸요|학점|성적|평점|점수|마일리지|비교과|상담|면담|전공|교양|필수|심화|과목|수업|들었|들은|들어야|들을|이수|수강|재수강|학기|학년|학사경고|학고|경고|논문|졸논|봉사|활동|포인트|취업교육|진로|취진|트랙|낙제|에프|(?:에이|비|씨|디)(?:플|쁠|제로)|기록|남[았은아]|부족|모자|채[우웠워]"
     r"|(?<![a-z])(?:[a-d][+0]?|f|gpa)(?![a-z])"
     r"|\b(?:graduat\w*|credits?|grades?|gpa|average|mileage|counsel\w*|carr?ee?r|advis\w*|major|electives?|general|required|requirements?|courses?|class(?:es)?|subjects?|semesters?|track|thesis|volunteer\w*|activit\w*|points?|gen ?ed|warning|probation|retake|fail\w*|pass\w*|taken|took|left|lacking|missing|finish\w*|record|progress)\b"
     r"|毕业|畢業|教养|修够|就业教育|学分|學分|成绩|成績|绩点|績點|里程|咨询|諮詢|辅导|专业|專業|通识|通識|必修|课|課|学期|學期|论文|論文|警告|重修|挂科|掛科|修[过了完]|志愿|社会服务|活动|积分|还差|還差|还剩|完成|方向"
@@ -149,17 +155,31 @@ class Asked:
 
 @dataclass(frozen=True)
 class Sorting:
-    """AI가 나눈 것. 기록을 물은 것, 규정도 함께 물었는지, 이미 다 했다고 적은 것."""
+    """AI가 나눈 것. 기록을 물은 것, 규정도 함께 물었는지, 이미 다 했다고 적은 것, 한 번에 답할 수보다 많이 물었는지."""
 
     asked: tuple[Asked, ...] = ()
     rules: bool = False
     done: tuple[RecordQuestion, ...] = ()
+    more: bool = False
 
 
 def is_long(message: str) -> bool:
     """사정과 물음이 섞였을 만큼 긴 글인지."""
 
     return len(message) >= next(limit for letters, limit in _LONG if letters.search(normalize("NFC", message)))
+
+
+# 「나는 몇 번 했어?」, 「내 총학점도」처럼 본인 것을 세어 달라는 말
+_COUNTS_OWN = re.compile(
+    r"(?<![가-힣])(?:나|난|내가|나는|제가|저는|내|제|나의)\s?(?:[가-힣\s]{0,14}?)"
+    r"(?:총\s?학점(?:도|은|이)?\s*(?:$|[,.?!\n]|몇|얼마)|평점(?:도|은)?\s*(?:$|[?\n]|몇|얼마)|몇\s?(?:학점|점|번|과목|개|회)(?:이나|이)?\s?(?:이고|임|이야|이지|이냐|했|들었|받았|부족|모자|남|야\b|째|인지))"
+)
+
+
+def counts_own(message: str) -> bool:
+    """본인 것을 세어 달라는 말이 있는지. AI가 규정이라고 했어도 이런 글은 물은 것을 나누어 본다. 모아 둔 질문 가운데 AI가 규정이라고 한 512개에서 다섯이 걸렸고, 다섯 모두 본인 기록도 물은 글이었다."""
+
+    return bool(_COUNTS_OWN.search(message))
 
 
 def needs_second_look(message: str) -> bool:
@@ -180,13 +200,16 @@ def decide(words: RecordQuestion | None, said: Sorting, message: str) -> Sorting
         mixed = not (only.question.focus == "course" and not find_courses(only.words)[0] or only.question.focus == "next_term" and "lift_gpa" in asks(message))
     by_words = words is not None and words.focus is not None and not only_set_aside(words, message) and (not mixed or words.topic == only.question.topic and only.question.focus is None)
     # 한 가지만 말한 글은 글 전체가 그 물음이다. 여러 가지를 말한 글에서는 그것을 물은 말만 읽는다(「상담 말고 비교과 몇 점 남았어?」).
-    return Sorting((Asked(words if by_words else only.question, only.words if mixed else message),), said.rules, said.done)
+    question, read = words if by_words else only.question, (only.words or message) if mixed else message
+    if question.topic == "grades" and is_long(read) and (last := asks_overall_now(read)):
+        question, read = RecordQuestion("grades"), last
+    return Sorting((Asked(question, read),), said.rules, said.done)
 
 
 def worth_asking(message: str) -> bool:
     """낱말표가 놓친 글을 AI에게 물어볼 만한지. 자기를 가리키는 말이나, 기록표에 있는 것을 가리키는 낱말이나, 과목 이름이 있어야 한다."""
 
-    if len(message) > MAX_QUESTION_CHARS or asks_outside_record(message):
+    if length_read(message) > MAX_QUESTION_CHARS or asks_outside_record(message):
         return False
     return bool(speaks_of_self(message) or _RECORD_WORDS.search(normalize("NFC", normalize("NFKC", message)).casefold()) or find_courses(message)[0])
 
@@ -194,7 +217,8 @@ def worth_asking(message: str) -> bool:
 def _label(text: str) -> str | None:
     """AI가 쓴 낱말. 「전공평점」을 「전평점」처럼 한 글자 빠뜨리고 쓸 때가 있어, 정해 둔 낱말 하나와 아주 비슷하면 그것으로 본다."""
 
-    label = text.strip().strip("「」\"'.。- ")
+    label = re.sub(r"^\s*(?:\d+\s*[.)]|[-*•])\s*", "", text).strip().strip("「」\"'.。- ")
+    label = _ALIASES.get(label, label)
     if label in (RULES, DONE):
         return label
     return next(iter(get_close_matches(label, _QUESTIONS, 1, 0.7)), None) if len(label) <= MAX_LABEL_CHARS else None
@@ -212,6 +236,7 @@ def read_label(text: str, message: str = "") -> RecordQuestion | str | None:
     return label if label == RULES else sharpen(_QUESTIONS[label], message) if label in _QUESTIONS else None
 
 
+_THAT_COURSE = re.compile(r"(?<![가-힣])(?:그거|그건|그걸|이거|이건|이걸|그\s?과목|이\s?과목|걔)|\b(?:it|that (?:one|course|class))\b|[这那]门|(?<![^\s])(?:इसे|उसे|वो|वह)(?![^\s])", re.IGNORECASE)
 _ONLY_TOLD = re.compile(r"(?:[은는인]데|[아어해]서|라서|으?니까|지만|거든요?)\s*$")
 _ASKS = re.compile(
     r"[?？]|얼마|어떻|어떡|언제|어디|누가|누구|무엇|뭐|뭔|뭘|무슨|어느|어떤|몇|왜|[나까]요?\s*$|는지|은지|인지|[돼되]는|있[어나을는]|알려|궁금|가능|필요|보고\s*싶|알고\s*싶|보여|봐|확인|\b(?:what|how|when|where|who|which|why|can|could|do|does|is|are|should|must)\b"
@@ -220,50 +245,112 @@ _ASKS = re.compile(
 
 
 def _letters(text: str) -> str:
-    return re.sub(r"[\W_]", "", normalize("NFC", text)).casefold()
+    return re.sub(r"[\W_]", "", normalize("NFKC", text).translate(TRADITIONAL)).casefold()
+
+
+def _pieces(text: str) -> Counter[str]:
+    """한글과 한자는 글자로, 띄어 쓰는 글은 낱말로 나눈 조각들."""
+    plain = normalize("NFKC", text).translate(TRADITIONAL).casefold()
+    return Counter(re.findall(r"[가-힣一-鿿]|[^\W가-힣一-鿿]+", plain))
+
+
+def _in_order(words: str, message: str) -> bool:
+    letters = iter(_letters(message))
+    return all(letter in letters for letter in _letters(words))
 
 
 def _taken_from(words: str, message: str) -> bool:
-    """words의 글자가 모두 message에 차례대로 있는지. AI가 제 말로 바꿔 적은 것은 쓰지 않는다."""
+    """words가 글에 있는 말인지. 글자가 모두 차례대로 있거나, 토씨나 차례만 조금 바뀌었으면 그렇다. AI가 제 말로 바꿔 적은 것은 쓰지 않는다."""
 
-    letters = iter(_letters(message))
-    return bool(_letters(words)) and all(letter in letters for letter in _letters(words))
+    if not _letters(words):
+        return False
+    if _in_order(words, message):
+        return True
+    mine, given = _pieces(words), _pieces(message)
+    return (
+        (mine & given).total() >= 0.7 * mine.total() and not any(piece not in given for piece in mine if any(letter.isdigit() for letter in piece))
+        and set(periods(words)) <= set(periods(message)) and set(find_courses(words)[0]) <= set(find_courses(message)[0])
+    )
+
+
+def _own_words(words: str, message: str) -> str:
+    """AI가 토씨나 글자를 조금 바꿔 적은 말을 학생이 쓴 말로 되돌린다. 「아니까」를 「아니니까」로 적기만 해도 뜻이 달라지기 때문이다. 글에서 찾지 못하면 빈 글이다."""
+
+    if not _taken_from(words, message):
+        return ""
+    if _in_order(words, message):
+        return words.strip()
+    given = [(letter, at) for at, mark in enumerate(message) for letter in normalize("NFKC", mark).translate(TRADITIONAL).casefold() if letter.isalnum()]
+    wanted = [letter for letter in normalize("NFKC", words).translate(TRADITIONAL).casefold() if letter.isalnum()]
+    same = [block for block in SequenceMatcher(None, wanted, [letter for letter, _ in given], autojunk=False).get_matching_blocks() if block.size > 1]
+    if not same or sum(block.size for block in same) < 0.7 * len(wanted):
+        return words.strip()
+    start, end = same[0].b, same[-1].b + same[-1].size
+    for _ in range(same[0].a):  # 첫 글자나 끝 글자를 바꿔 적었으면, 글에서도 그만큼 앞뒤로 더 읽는다. 낱말을 넘어가지는 않는다.
+        start -= start > 0 and given[start - 1][1] >= given[start][1] - 1
+    for _ in range(len(wanted) - same[-1].a - same[-1].size):
+        end += end < len(given) and given[end][1] <= given[end - 1][1] + 1
+    own = message[given[start][1]:given[end - 1][1] + 1]
+    if end - start > 1.5 * len(wanted) or set(find_courses(own)[0]) != set(find_courses(words)[0]) or set(periods(own)) != set(periods(words)):
+        return words.strip()
+    return own
+
+
+def _whole_if_lost(question: RecordQuestion, words: str, message: str) -> str:
+    """물은 말을 글에서 찾지 못했는데 과목 이름이나 학년은 글에서 읽었으면, 답도 글 전체를 보고 만든다. 빈 글로 만들면 「그때 들은 과목이 없다」고 틀리게 답한다."""
+    return words or (message if question.focus and (question.focus in ("course", "latest") or question.focus[-1].isdigit()) else "")
+
+
+def by_words(one: Sorting, message: str) -> Sorting:
+    """처음에 고른 낱말은 있는데 나누지 못했을 때. 낱말표가 둘 이상을 찾았으면 그것들로, 아니면 고른 것 하나로 답한다."""
+    found = parts(message)
+    return Sorting(tuple(Asked(question) for question in found), done=one.done) if len(found) > 1 else one
 
 
 def read_list(text: str, message: str) -> Sorting | None:
-    """AI가 한 줄에 하나씩 나눈 것을 읽는다. 정해 둔 낱말로 시작하지 않는 줄은 버리고, 기록을 물은 줄이 없으면 None이다."""
+    """AI가 한 줄에 하나씩 나눈 것을 읽는다. 무엇을 가리키는지 모를 줄은 버린다. 규정을 물은 줄만 있으면 `asked`가 비어 있고, 읽을 줄이 하나도 없으면 None이다."""
 
     asked: list[Asked] = []
     told: list[Asked] = []
     done: list[RecordQuestion] = []
-    rules = False
+    rules, lost = False, set()
     for line in text.splitlines():
-        label, _, words = line.partition("|")
-        label = _label(label)
+        label, bar, words = line.replace("｜", "|").partition("|") if re.search("[|｜]", line) else line.partition(":")
+        label = _label(label) or (next((name for name, question in _QUESTIONS.items() if question == first_named(words)), None) if bar and _taken_from(words, message) else None)
         if label == RULES:
             rules = rules or bool(_ASKS.search(words))  # 「장학금 신청서 쓰는데」처럼 까닭만 적은 줄은 물은 것이 아니다.
         elif label == DONE:
             done.extend([_QUESTIONS[named]] if (named := _label(words)) in _QUESTIONS else said_done(words))
         elif label is not None:
-            words = words.strip() if _taken_from(words, message) else ""
+            words = _own_words(words, message)
             if _ONLY_TOLD.search(words) and not _ASKS.search(words):
                 told.append(Asked(_QUESTIONS[label], words))  # 「총학점은 넘긴 거 아는데」처럼 사정만 적은 줄이다.
                 continue
             more = side_by_side(words) if _QUESTIONS[label].topic != "graduation" else ()
-            for item in [Asked(question) for question in more] or [Asked(sharpen(closer(_QUESTIONS[label], words), words or message), words)]:
+            question = sharpen(closer(_QUESTIONS[label], words), words or message)
+            if words and not find_courses(words)[0] and (question.focus == "course" or question.focus == "retake" and _THAT_COURSE.search(words)):
+                if asked and asked[-1].question.focus == "course" and asked[-1].words:
+                    asked[-1] = Asked(asked[-1].question, f"{asked[-1].words} {words}")  # 「알고리즘 성적 뭐였지 글고 그거 재수강 가능?」의 그거는 바로 앞에 이름을 댄 과목이다.
+                    continue
+                if question.focus == "course" and find_courses(message)[0]:
+                    words = message  # 과목 이름이 다른 문장에 있다.
+            for item in [Asked(question, clause_of(question, words)) for question in more] or [Asked(question, _whole_if_lost(question, words, message))]:
                 if all(item.question != other.question or item.words and item.words != other.words for other in asked):
                     asked.append(item)
+                    lost |= set() if words else {item}
+    if len(asked) > len(lost):
+        asked = [item for item in asked if item not in lost or names(item.question, message)]  # 글에 없는 말로 적은 줄은, 그것을 가리키는 낱말이라도 글에 있어야 물은 것으로 본다.
     asked = asked or told[:1]
     advisor = RecordQuestion("extracurricular", "advisor")
     if all(item.question != advisor for item in asked) and (at := next((at for at, item in enumerate(asked) if item.question.focus == "counseling" and either_counseling(item.words)), None)) is not None:
         asked.insert(at + 1, Asked(advisor, asked[at].words))
-    if asked and len({item.words for item in asked}) == 1 and "biggest" in asks(message) and topics_named(asked[0].words or message) > 1:
+    if asked and len({item.words for item in asked}) == 1 and (asked[0].question.topic in ("credits", "extracurricular", "graduation") or asked[0].question == RecordQuestion("required_courses")) and "biggest" in asks(asked[0].words or message) and requirements_named(asked[0].words or message) > 1:
         asked = [Asked(RecordQuestion("graduation"), message)]  # 「학점이랑 비교과 중에 뭐가 더 급해?」는 모자란 것을 견주어 보이는 졸업 답이 맞다.
     done += claimed_done(message)
-    places = [_letters(message).find(_letters(item.words)) if item.words else -1 for item in asked]
+    places = [_letters(message).find(_letters(item.words)) if item.words and item.words != message else -1 for item in asked]
     if min(places, default=-1) >= 0:
         asked = [item for _, item in sorted(zip(places, asked), key=lambda pair: pair[0])]  # AI가 차례를 바꿔 적어도 학생이 물은 차례로 답한다.
-    return Sorting(tuple(asked[:MOST_ASKED]), rules, tuple(dict.fromkeys(done))) if asked else None
+    return Sorting(tuple(asked[:MOST_ASKED]), rules, tuple(dict.fromkeys(done)), len(asked) > MOST_ASKED) if asked or rules else None
 
 
 def sort_messages(message: str, previous: Sequence[str] = (), *, listing: bool = False) -> list[dict]:

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from app.services.course_diagnosis import average_text, planned_label, term_label
 from app.services.record_asks import asks
 from app.services.record_phrases import LABELS
-from app.services.record_questions import names_this_year, periods
+from app.services.record_questions import periods, term_of_year, years_back
 from app.services.student_record import KIND_NAMES, Attempt, grade_average
 
 if TYPE_CHECKING:
@@ -32,9 +32,10 @@ def span(desk: Desk) -> tuple[Terms, str] | None:
         return period(desk, *asked[0])
     if "last_term" in asks(desk.message) or desk.question.focus == "latest":
         return terms[-1:], term_label(terms[-1], lang)
-    if names_this_year(desk.message):
-        year = terms[-1][0]
-        return [term for term in terms if term[0] == year], desk.say("{year}학년도", year=year)
+    if (back := years_back(desk.message)) is not None:
+        year, semester = terms[-1][0] - back, term_of_year(desk.message)
+        if chosen := [term for term in terms if term[0] == year and semester in (None, term[1])]:
+            return chosen, desk.say("{year}학년도", year=year) if semester is None else term_label(chosen[0], lang)
     return None
 
 
@@ -84,6 +85,8 @@ def absent(desk: Desk) -> str | None:
     asked = periods(desk.message)
     if len(asked) == 1 and period(desk, *asked[0]) is None:
         return desk.say("{term}에 들은 과목이 이 기록에 없습니다.", term=period_label(desk, *asked[0]))
+    if not asked and (back := years_back(desk.message)) and span(desk) is None:
+        return desk.say("{term}에 들은 과목이 이 기록에 없습니다.", term=desk.say("{year}학년도", year=desk.progress.terms[-1][0] - back))
     terms, counts, label = scope(desk)
     if label is None or any((terms is None or item.term in terms) and counts(item) for item in desk.progress.attempts):
         return None

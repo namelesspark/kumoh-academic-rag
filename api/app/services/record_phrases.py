@@ -462,6 +462,8 @@ SENTENCES = Phrasebook({
     ),
     # --- 콕 집어 물은 것에 먼저 하는 답(record_lead.py) ---
     "졸업하려면 모두 {required}을 이수해야 합니다.": ("You need {required} in total to graduate.", "毕业总共需要修满{required}。"),
+    "졸업하려면 {label} {required}을 이수해야 합니다.": ("{label}: you need {required} in total to graduate.", "{label}：毕业总共需要修满{required}。"),
+    "한 번에 여덟 가지까지 답합니다. 나머지는 따로 보내 주세요.": ("One answer covers up to eight questions. Please send the rest separately.", "一次最多回答八个问题，其余的请另行发送。"),
     "졸업하려면 전체 평점평균이 {minimum} 이상이어야 합니다.": ("You need a cumulative GPA of at least {minimum} to graduate.", "毕业要求总平均绩点不低于{minimum}。"),
     "한 학기 평점평균이 {threshold} 미만이면 학사경고를 받습니다.": ("A semester GPA below {threshold} brings an academic warning.", "单学期平均绩点低于{threshold}即受学业警告。"),
     "{grade} 성적을 받은 과목은 재수강할 수 있습니다.": ("A course with a {grade} can be retaken.", "成绩为{grade}的课程可以重修。"),

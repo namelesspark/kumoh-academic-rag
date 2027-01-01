@@ -115,7 +115,7 @@ _KO = _Rules(
         r"(?<![려러화측방반])면(?!제|접|담|허|적|서|역|책)", r"경우", r"만약",
         # 때·절차·계산법
         r"언제(?!쯤?졸업)(?<!졸업언제)(?<!졸업은언제)(?<!졸업을언제)", r"기간", r"날짜", r"(?<!할)일정", r"마감", r"며칠", r"절차", r"서류", r"양식", r"누가", r"누구", r"담당", r"문의", r"전화", r"이의", r"정정", r"변경",
-        r"취소", r"철회", r"계산(?!해줘|해주|좀해)", r"산출", r"환산", r"산정", r"반올림", r"상대평가", r"절대평가", r"비율", r"퍼센트", r"%",
+        r"취소", r"철회", r"계산(?!해줘|해주|좀해)", r"산출", r"환산", r"산정", r"반올림", r"상대평가", r"절대평가", r"비율", r"(?<!졸업까지몇)(?<!졸업까지총몇)퍼센트", r"%",
         r"[abcd](?:\+|0|플러스|제로)(?:은|는|이|가)?(?:몇|평점|얼마)", r"올리(?:는|려)", r"높이(?:는|려)", r"바꾸", r"바꿔", r"등록", r"제출", r"신고", r"처리(?:돼|되|해|하)", r"영향",
         r"몇(?:학점|개|점|과목|회|번)?까지(?!들었|땄|채웠|했|이수했|모았)", r"인정(?!받은(?:과목|수업|학점|거|것|게)|된(?:과목|수업|학점|거|것|게)|받았|됐|되었)", r"면제", r"대체", r"개설", r"폐강", r"시험", r"과제", r"심사", r"징계", r"주제", r"다닐수", r"다녀도",
         r"\d+학점(?:넘게|이상|초과|을|까지|도)?(?:들을수|신청할수|들어도|가능)",
@@ -254,7 +254,7 @@ _ZH = _Rules(
         ("grades", _any(_ZH_TAKEN)),
         ("warning", _any(r"学业警告", r"学事警告", r"学业预警", r"学警", r"警告", r"开除", r"除籍", r"劝退", r"被退学")),
         ("extracurricular", _any(r"非学科", r"课外", r"里程", r"第二课堂", r"非教科", r"职(?:业|涯)咨询", r"(?:就业|职业|职涯|生涯)(?:教育|咨询|指导)", r"(?:教授|导师)的?(?:咨询|面谈)", r"biskit")),
-        ("required_courses", _any(r"必修", r"重修", r"挂科", r"挂了", r"不及格", r"(?:下|明年)(?:个|一)?学期(?!(?:我|就|能|不|可以|否|够|顺利|正常)*毕业)", r"(?:什么|哪些|哪几门|几门|哪门)课", r"课(?:程)?(?:没|还没|未)(?:修|上|学)", r"(?:没|未)(?:修|上|学)(?:完)?的课", r"推荐.*课", r"选课推荐")),
+        ("required_courses", _any(r"必修", r"重修", r"挂科", r"挂了", r"不及格", r"(?<!大[一二三四])(?<!大[一二三四]的)(?<!年级)(?<!年级的)(?<!学年)(?<!学年的)(?:下|明年)(?:个|一)?学期(?!(?:我|就|能|不|可以|否|够|顺利|正常)*毕业)", r"(?:什么|哪些|哪几门|几门|哪门)课", r"课(?:程)?(?:没|还没|未)(?:修|上|学)", r"(?:没|未)(?:修|上|学)(?:完)?的课", r"推荐.*课", r"选课推荐")),
         ("grades", _any(r"成绩", r"绩点", r"平均分", r"均分", r"gpa")),
         ("credits", _any(r"学分", r"(?:基础|基本)专业", r"专业基础", r"(?:深化|进阶|高级)专业", r"专业(?:深化|方向)")),
         ("graduation", _any(r"毕业", r"延毕", r"结业", r"论文", r"社会服务", r"毕得了业", r"学籍(?:信息|记录)")),
@@ -271,7 +271,7 @@ _ZH = _Rules(
     ),
     hint=_any(
         r"(?:查看|看看|看一下|查一下|显示|告诉|给).{0,4}(?:成绩|绩点|gpa|学分)", r"成绩单", r"(?:成绩|绩点|gpa|平均分)(?:是)?(?:多少|怎么样|如何|呢)?$", r"(?:上|这|本|最近)(?:个|一)?学期(?:的)?(?:成绩|绩点)", r"(?<!才)能(?:不能)?(?:顺利)?毕业(?:吗)?$", r"可以毕业(?:吗)?$", r"毕业(?:检查|诊断|进度|情况)", r"推荐",
-        r"(?:下|明年)(?:个|一)?学期(?:要|该|应该|需要)?(?:选|修|上|学|听)", r"需要重修(?:的|哪|什么|吗)", r"要重修(?:的|哪|什么)", r"挂(?:科|了)(?:的|哪|几)",
+        r"(?<!大[一二三四])(?<!大[一二三四]的)(?<!年级)(?<!年级的)(?<!学年)(?<!学年的)(?:下|明年)(?:个|一)?学期(?:要|该|应该|需要)?(?:选|修|上|学|听)", r"需要重修(?:的|哪|什么|吗)", r"要重修(?:的|哪|什么)", r"挂(?:科|了)(?:的|哪|几)",
     ),
     rule=_any(r"是什么", r"什么是", r"什么意思", r"含义", r"意思", r"标准", r"条件", r"资格", r"至少", r"最少", r"最低", r"最高", r"以上", r"为什么", r"区别", r"毕业要求(?:有哪些|是|$)", r"有哪些(?:要求|条件)", r"可以吗", r"解释", r"介绍", r"制度"),
     course=_any(r"(?:修|学|上|选|考)(?:过|了|完)", r"成绩", r"重修", r"先修", r"必修", r"没(?:修|学|上|选)", r"通过", r"及格", r"挂", r"要(?:修|学|上|选)"),
@@ -351,6 +351,10 @@ _HI = _Rules(
 # 대화에서 흔한 받침 실수(남앗어 → 남았어). 「무엇」은 맞는 말이라 둔다.
 _TYPO = str.maketrans("앗햇웟왓잇됬됫렷졋쳣셧겟떳땃찻", "았했웠왔있됐됐렸졌쳤셨겠떴땄찼")
 _TYPO_EOT = re.compile(r"(?<!무)엇")
+# 줄여 적은 말: 졸요는 졸업요건이다.
+_SHORT_FOR = re.compile(r"(?<![가-힣])졸요(?=[\s가-힣]|$)")
+# 「how many Fs」의 Fs
+_EN_FS = re.compile(r"(?<![a-z0-9])f'?s(?![a-z])")
 # 그림 글자, ㅠㅠ·ㅋㅋ(NFKC가 다른 낱자 영역으로 바꾼다). 힌디어 모음 기호는 \w가 아니어도 글자라 남긴다.
 _DECORATION = re.compile(r"[^\w\s'\u0900-\u097f]|[\u1100-\u11ff\u3130-\u318f]")
 _HANGUL = re.compile(r"[가-힣ㄱ-ㅎㅏ-ㅣ]")
@@ -405,7 +409,7 @@ class _Read:
 def _read(message: str) -> _Read:
     spaced = _plain(message)
     if _HANGUL.search(spaced):
-        spaced = _TYPO_EOT.sub("었", spaced.translate(_TYPO))
+        spaced = _SHORT_FOR.sub("졸업요건", _TYPO_EOT.sub("었", spaced.translate(_TYPO)))
         text = _SENTENCE_END.sub(" ", spaced)
         text = re.sub(r"\s", "", text)
         return _Read(_KO, spaced, text, _KO_AS_IS.sub("이대로", _KO_RECORDED.sub("반영됐", _KO_POLITE_IF.sub("", text))))
@@ -415,7 +419,7 @@ def _read(message: str) -> _Read:
     if _DEVANAGARI.search(spaced):
         text = " ".join(re.sub(r"[?!.,;:\"()\[\]…।‘’“”]+", " ", one_spelling(spaced)).split())
         return _Read(_HI, text, text, text)
-    text = re.sub(r"\s+", " ", re.sub(r"[?!.,;:\"()\[\]…]+", " ", spaced)).strip()
+    text = re.sub(r"\s+", " ", re.sub(r"[?!.,;:\"()\[\]…]+", " ", _EN_FS.sub("f", spaced))).strip()
     return _Read(_EN, text, text, _EN_ONE_MORE.sub("so far", _EN_CHECK_IF.sub(r"\1", text)))
 
 
@@ -434,25 +438,27 @@ def _asking(message: str) -> list[str]:
 
 
 def _topic(read: _Read) -> RecordTopic | None:
+    if _COURSES_BY_GRADE.search(read.text):
+        return "grades"
     return next((topic for topic, pattern in read.rules.topics if pattern.search(read.text)), None)
 
 
 # --- 콕 집어 물은 것 ---
 
 _RETAKE = _any(r"재수강", r"다시(?:들어야|들을|들으|수강|이수)", r"낙제", _KO_LOW, r"(?<![a-z])f(?![a-z])", r"\bre-?tak", r"\b(?:take|do) (?:\w+ ){0,2}again\b", r"\bfail", r"重修", r"挂", r"不及格", _whole(r"रीटेक", r"री-टेक", r"दोबारा", r"फिर से", r"फेल"))
-_NEXT_TERM = _any(r"(?:다음|담)(?:번)?(?:[12])?학기", r"내년(?:[12])?학기", r"돌아오는학기", r"\bnext (?:semester|sem|term|year)\b", r"(?:下|明年)(?:个|一)?学期", _whole(r"अगले (?:सेमेस्टर|सेम|साल|सत्र)"))
+_NEXT_TERM = _any(r"(?:다음|담)(?:번)?(?:[12])?학기", r"내년(?:[12])?학기", r"돌아오는학기", r"\bnext (?:semester|sem|term|year)\b", r"(?<!大[一二三四])(?<!大[一二三四]的)(?<!年级)(?<!年级的)(?<!学年)(?<!学年的)(?:下|明年)(?:个|一)?学期", _whole(r"अगले (?:सेमेस्टर|सेम|साल|सत्र)"))
 _LATEST = _any(
-    r"(?:이번|지난|저번|직전|최근|마지막)학기", r"\b(?:last|this|previous|latest|current|most recent) (?:semester|term)\b", r"(?:上|这|本|最近|最后)(?:个|一)?学期",
+    r"(?:이번|지난|저번|직전|최근|마지막)학기", r"\b(?:last|this|this past|past|previous|latest|current|most recent) (?:semester|term)\b", r"(?<!大[一二三四])(?<!大[一二三四]的)(?<!年级)(?<!年级的)(?<!学年)(?<!学年的)(?:上|这|本|最近|最后)(?:个|一)?学期",
     _whole(r"(?:पिछले|इस|आखिरी|अंतिम) सेमेस्टर"),
 )
 _YEAR_TERM = _any(
     r"(?P<a>20\d\d)(?:학년도|년도|년|-)?(?P<b>[12])(?:학기|$|\D)", r"\b(?P<c>20\d\d)[ -]?(?:semester|term|s)? ?(?P<d>[12])\b", r"\b(?:semester|term) (?P<f>[12])(?: of| in)? (?P<e>20\d\d)\b", r"(?P<g>20\d\d)(?:学年|年)?第?(?P<h>[12一二])学期",
     _whole(r"(?P<i>20\d\d)(?: (?:के|का|में))? सेमेस्टर (?P<j>[12])"),
 )
-_GRADE_TERM = _any(r"(?P<a>[1-4])학년(?P<b>[12])학기", r"\byear (?P<c>[1-4]) (?:semester|term) (?P<d>[12])\b", r"大(?P<e>[一二三四])(?P<f>上|下)", r"大(?P<k>[一二三四])第?(?P<l>[12一二])学期", r"(?P<g>[1-4一二三四])年级第?(?P<h>[12一二])学期",
+_GRADE_TERM = _any(r"(?P<a>[1-4])학년(?P<b>[12])학기", r"\byear (?P<c>[1-4]) (?:semester|term) (?P<d>[12])\b", r"大(?P<e>[一二三四])(?P<f>上|下)", r"大(?P<k>[一二三四])第?(?P<l>[12一二])学期", r"(?<!\d)(?P<g>[1-4一二三四])(?:年级|学年)(?:的)?第?(?P<h>[12一二])(?:个)?学期", r"(?<!\d)(?P<m>[1-4一二三四])(?:年级|学年)(?:的)?(?P<n>上|下)(?:个)?学期",
                     _whole(r"(?:वर्ष|साल|ईयर) (?P<i>[1-4])(?: (?:के|का|में))? सेमेस्टर (?P<j>[12])"))
 _SCHOOL_YEAR = _any(
-    r"[1-4]학년", r"\b(?:freshman|sophomore|junior|senior|first|second|third|fourth) year\b", r"\byear [1-4]\b", r"大[一二三四]", r"[1-4一二三四]年级",
+    r"[1-4]학년", r"\b(?:freshman|sophomore|junior|senior|first|second|third|fourth) year\b", r"\byear [1-4]\b", r"大[一二三四]", r"[1-4一二三四]年级", r"第[1-4一二三四]学年",
     _whole(r"(?:वर्ष|साल|ईयर) [1-4]", r"(?:पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)"),
 )
 _SCHOOL_YEAR_KO = re.compile(r"[1-4](?=학년)")
@@ -465,11 +471,12 @@ _IN_YEAR = _any(
 _YEAR_WORDS = {
     "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "freshman": 1, "first": 1, "sophomore": 2, "second": 2, "junior": 3, "third": 3, "senior": 4, "fourth": 4, "大一": 1, "大二": 2, "大三": 3, "大四": 4,
     "一": 1, "二": 2, "三": 3, "四": 4, **dict(zip(map(one_spelling, ("पहले", "दूसरे", "तीसरे", "चौथे")), (1, 2, 3, 4))), "pehle": 1, "dusre": 2, "teesre": 3, "chauthe": 4,
+    **dict(zip(map(one_spelling, ("प्रथम", "द्वितीय", "तृतीय", "चतुर्थ")), (1, 2, 3, 4))),
 }
 _SEASON_TERM = re.compile(r"\b(?P<s1>spring|fall|autumn) (?:semester|term)?(?: of| in)?(?: my| the)? ?(?P<y1>freshman|first|sophomore|second|junior|third|senior|fourth|1st|2nd|3rd|4th) year\b|\b(?P<y2>freshman|first|sophomore|second|junior|third|senior|fourth|1st|2nd|3rd|4th)(?: year)? (?P<s2>spring|fall|autumn)\b")
 _TAKEN = _any(_KO_TAKEN, _EN_TAKEN, _ZH_TAKEN, _whole(_HI_TAKEN))
 _MAJOR_GPA = _any(r"전공(?:과목)?(?:들)?(?:만)?(?:의)?(?:따로)?(?:평점|평균|학점평균|성적)", r"\bmajor gpa\b|\b(?:gpa|average) (?:in|for|of|from|across) (?:just |only )?(?:my |the )?major\b|\bmajor (?:courses?|classes|subjects?)\b.*\b(?:gpa|average)\b", r"专业(?:课)?(?:的)?(?:平均)?(?:绩点|平均分|gpa)", _whole(r"मेजर(?: \S+){0,4} (?:gpa|जीपीए|औसत)"))
-_DIGIT = {"一": 1, "二": 2, "三": 3, "四": 4, "上": 1, "下": 2, "first": 1, "second": 2, "spring": 1, "fall": 2, "autumn": 2}
+_DIGIT = {"一": 1, "二": 2, "三": 3, "四": 4, "上": 1, "下": 2, "first": 1, "second": 2, "1st": 1, "2nd": 2, "spring": 1, "fall": 2, "autumn": 2}
 _AREA = (
     # 「컴퓨터공학 전공인데 몇 학점 남았어?」의 전공은 학생이 자기를 밝힌 말이지 전공 학점을 물은 말이 아니다.
     ("major", _any(r"전공(?!생|자|인데|이고|이에요|입니다|이라|이야|학생)", r"(?<!science )(?<!engineering )(?<!computer )(?<!\bcs )(?<!\bce )\bmajor\b", r"(?<!计算机)(?<!工程)(?<!科学)专业", _whole(r"मेजर", r"मुख्य विषय"))),
@@ -490,31 +497,99 @@ _SIGNED_GRADE = re.compile(r"(?<![a-z])(?P<letter>[a-d])(?P<sign>[+0])(?![+\d])(
 
 # 「에이쁠 몇 개야?」. 소리 나는 대로 적은 성적은 뒤에 「받은」이 없어도 부호까지 적었으면 성적이다.
 # 「A학점 몇 개야?」. 부호 없이 적으면 A+와 A0를 모두 센다.
-_COUNTED_GRADE = re.compile(r"(?<![a-z])(?P<letter>[a-df])(?P<sign>)(?P<spoken>)\s*학점\s*(?P<above>이상)?\s*(?:은|는|이|을)?\s*(?:총|모두|전부)?\s*(?=몇\s*(?:개|과목|갠)|개수)")
+_COUNTED_GRADE = re.compile(
+    r"(?<![a-z])(?P<letter>[a-df])(?P<sign>)(?P<spoken>)(?![a-z+\d])\s*(?:학점)?\s*(?P<above>이상)?"
+    r"(?=(?:\s*(?:이랑|랑|하고|와|과|,)\s*[a-df][+0]?(?:\s*학점)?)*\s*(?:은|는|이|가|을|를)?\s*(?:총|모두|전부|각각)?\s*(?:몇\s*(?:개|과목|갠|번)|개수))"
+)
 _SPOKEN_GRADE = re.compile(r"(?<![가-힣])(?P<spoken>에이|비|씨|시|디)\s*(?P<sign>제로|플러스|플|쁠)(?P<letter>)\s*(?P<above>이상)?(?!\s*(?:이하|밑|아래|미만|보다))")
 
 
 _FOREIGN_GRADE = re.compile(
     r"\b(?:got|get|getting|earned|received|with|have|had|many|an|any|every|all)\s+(?:an?\s+|any\s+|my\s+)?(?P<e>[A-D])(?P<es>[+0])?(?:'?s)?(?![A-Za-z+'])|(?:拿|得|考|是)(?:过|了|到)?(?:几个|多少个)?(?P<z>[A-D])(?P<zs>[+0])?(?![A-Za-z+])"
-    r"|(?<![A-Za-z])(?P<h>[A-D])(?P<hs>[+0])?(?:\s*(?:ग्रेड|ग्रेड्स))?\s+(?:आया|आए|आये|आई|मिला|मिले|मिली|वाले|कितने)(?![^\s?,.।])"
+    r"|(?<![A-Za-z])(?P<h>[A-D])(?P<hs>[+0])?(?:\s*(?:ग्रेड|ग्रेड्स))?\s+(?:आया|आए|आये|आई|मिला|मिले|मिली|वाले|कितने)(?![^\s?,.।])|कितने\s+(?P<k>[A-D])(?P<ks>[+0])?(?![A-Za-z+])"
 )
 _FOREIGN_RANGE = re.compile(r"or (?:lower|below|higher|above|better|worse)|以下|以上|低于|高于|से (?:नीचे|कम|ऊपर|ज़्यादा|ज्यादा)|या उससे", re.IGNORECASE)
+_SMALL_GRADE = re.compile(r"\ban a\b(?=\s*(?:$|[?.!,]| in\b| for\b| grade| or\b| last\b| this\b))|(?<=\ba )[b-d]\b(?=\s*(?:$|[?.!,]| in\b| for\b| grade| or\b| last\b| this\b))", re.IGNORECASE)
+# 「Which courses did I get an A in?」, 「我哪些课拿了A？」: 들을 과목이 아니라 그 성적을 받은 과목을 물었다.
+_COURSES_BY_GRADE = _any(
+    r"\b(?:which|what|how many|any|list|show)\b.{0,40}?\b(?:get|got|have|had|receiv\w*|earn\w*|with|getting)\b (?:(?:below|under|above|over|lower than|higher than|better than|worse than) )?(?:an a[+0]?|(?:a )?[b-d][+0]?|a[+0])(?:'?s)?(?= in\b| or (?:lower|below|higher|above|better|worse)\b| grades?\b| last\b|$)",
+    r"(?:哪些|哪几门|什么|几门|多少门)(?:课程|课|科目?).{0,6}?(?:拿|得|考)(?:了|到|过)?[a-d][+0]?(?![a-z])", r"(?:拿|得|考)(?:了|到|过)[a-d][+0]?(?:以上|以下)?的(?:课程|课|科目?)",
+    _whole(r"(?:किन|किस|कितने|कौन ?से|कौन-से) (?:कोर्स\S*|विषय\S*|सब्जेक्ट\S*) में [a-d][+0]?"),
+    r"(?<![a-z])[a-d][+0]?(?:학점)?(?:은|는|이|가)?몇(?:개|과목)(?:나|이나)?(?:받았|맞았|있|야|예요|에요|임|인가)",  # 「A 몇 개 받았어?」
+)
 
 
 def _foreign_grades(message: str) -> tuple[str, ...]:
-    text = normalize("NFKC", message)
+    text = _SMALL_GRADE.sub(lambda match: match[0][:-1] + match[0][-1].upper(), normalize("NFKC", message))
     match = None if _FOREIGN_RANGE.search(text) or re.search("[가-힣]", text) else _FOREIGN_GRADE.search(text)
     if match is None:
         return ()
-    letter, sign = next((match[name], match[name + "s"]) for name in "ezh" if match[name])
+    return _foreign_exact(match)
+
+
+def _foreign_exact(match: re.Match) -> tuple[str, ...]:
+    letter, sign = next((match[name], match[name + "s"]) for name in "ezhk" if match[name])
     return (letter + sign,) if sign else (letter + "+", letter + "0")
+
+
+# 「C+ 이하」, 「C+ या उससे कम」: 그 성적부터 아래를 모두 물은 말
+_OR_LOWER = re.compile(
+    r"(?<![a-z])(?P<letter>[a-d])(?P<sign>[+0])?\s*(?:학점)?\s*(?:이나|나|랑|또는|혹은|and|or|和|或|及|या|और)\s*(?:그|उससे|उस से)?\s*(?:이하|밑|아래|보다\s*(?:낮|못)|以下|更低|(?:lower|below|worse|less)|(?:से )?(?:कम|नीचे))", re.IGNORECASE,
+)
+_LOW_GRADE = re.compile(
+    r"(?<![a-z])(?P<a>[a-d])\s*(?P<sign>[+0])?\s*(?:학점)?\s*(?P<under>밑|아래|미만|보다\s*(?:낮|못|안)|以下|이하|से (?:नीचे|कम))|\b(?:below|under|lower than|worse than) (?:an? )?(?P<b>[a-d])(?P<sign2>[+0])?(?![a-z])"
+    r"|低于\s*(?P<c>[a-d])(?P<sign3>[+0])?|(?<![a-z])(?P<d>[a-d])(?P<sign4>[+0])? or (?P<or>lower|below|worse)", re.IGNORECASE,
+)
+# 「씨쁠 이하」, 「디 밑으로」처럼 소리 나는 대로 적은 성적
+_SPOKEN_LOW = re.compile(r"(?<![가-힣])(비|씨|시|디)\s*(제로|플러스|플|쁠)?(?=\s*(?:학점)?\s*(?:밑|아래|미만|이하))")
+_ORDER = tuple(name + mark for name in "ABCD" for mark in "+0") + ("F",)
+
+
+# 「에이쁠 몇개 씨 몇개」의 씨. 몇 개를 셀 때만 성적으로 읽는다.
+_SPOKEN_COUNT = re.compile(r"(?<![가-힣])(에이|비|씨|디|에프)(?=\s*(?:학점)?\s*(?:은|는|이|가)?\s*몇\s*(?:개|과목))")
+
+
+def _low_spelled(message: str) -> str:
+    message = _SPOKEN_COUNT.sub(lambda match: _GRADE_LETTERS[match[1]], message)
+    return _SPOKEN_LOW.sub(lambda match: {"비": "b", "씨": "c", "시": "c", "디": "d"}[match[1]] + {"제": "0", "플": "+", "쁠": "+"}.get((match[2] or " ")[0], ""), message)
+
+
+def grades_below(message: str) -> tuple[str, ...]:
+    """「C 밑으로 깔린 거」, 「D 이하」가 묻는 성적들. 「이하」는 그 글자까지, 「밑」·「미만」은 그 글자를 뺀다. 없으면 빈 값이다."""
+    message = _low_spelled(message)
+    if match := _OR_LOWER.search(message):
+        return _ORDER[_ORDER.index(match["letter"].upper() + (match["sign"] or "+")):]
+    match = _LOW_GRADE.search(message)
+    if match is None:
+        return ()
+    letter = next(match[name] for name in "abcd" if match[name]).upper()
+    sign = match["sign"] or match["sign2"] or match["sign3"] or match["sign4"]
+    included = match["or"] or (match["under"] or "").casefold() in ("이하", "以下")
+    if included:
+        return _ORDER[_ORDER.index(letter + (sign or "+")):]
+    return _ORDER[_ORDER.index(letter + (sign or "0")) + 1:]
+
+
+def _exact(match: re.Match) -> tuple[str, ...]:
+    letter, sign = (match["letter"] or _GRADE_LETTERS[match["spoken"]]).upper(), match["sign"] or None
+    return ("F",) if letter == "F" else (letter + "+", letter + "0") if sign is None else (letter + ("0" if sign in ("0", "제로") else "+"),)
+
+
+def named_grades(message: str) -> list[tuple[str, ...]]:
+    """「B0랑 C+ 받은 과목」, 「A 몇 개 받았고 B는 몇 개야?」처럼 글에 적은 성적을 적힌 차례대로 모두. 「C+ 이하」의 C+는 빼고 읽는다."""
+    text = _LOW_GRADE.sub(" ", _OR_LOWER.sub(" ", _low_spelled(_plain(message))))
+    found = {match.start(): _exact(match) for pattern in (_COUNTED_GRADE, _SPOKEN_GRADE, _SIGNED_GRADE, _ASKED_GRADE) for match in pattern.finditer(text)}
+    if not found and not re.search("[가-힣]", text):
+        found = {match.start(): _foreign_exact(match) for match in _FOREIGN_GRADE.finditer(_LOW_GRADE.sub(" ", _OR_LOWER.sub(" ", normalize("NFKC", message))))}
+    return list(dict.fromkeys(found[at] for at in sorted(found)))
 
 
 def asked_grades(message: str) -> tuple[str, ...]:
     """「D 받은 과목 있어?」가 묻는 성적. D는 D+와 D0을 모두 뜻한다. 「C+ 이하」처럼 범위를 물은 말은 빈 값이다."""
-    match = next(filter(None, (pattern.search(_plain(message)) for pattern in (_ASKED_GRADE, _SIGNED_GRADE, _SPOKEN_GRADE, _COUNTED_GRADE))), None)
+    text = _LOW_GRADE.sub(" ", _OR_LOWER.sub(" ", _low_spelled(_plain(message))))
+    match = next(filter(None, (pattern.search(text) for pattern in (_ASKED_GRADE, _SIGNED_GRADE, _SPOKEN_GRADE, _COUNTED_GRADE))), None)
     if match is None:
-        return _foreign_grades(message)
+        return () if grades_below(message) else _foreign_grades(message)
     letter, sign = (match["letter"] or _GRADE_LETTERS[match["spoken"]]).upper(), match["sign"] or None
     if letter == "F":
         return ("F",)
@@ -540,7 +615,7 @@ _COUNSELING = _any(r"상담|면담", r"\b(?:counsel|consult)", r"咨询|面谈",
 _CAREER_EDUCATION = _any(r"취업진로", r"진로교육", r"취업교육", r"\bcareer educat", r"(?:就业|职业|职涯|生涯)(?:教育|指导)", _whole(r"करियर शिक्षा", r"करियर एजुकेशन"))
 
 
-_BASIC_MAJOR = _any(r"기본전공", r"\bbasic major\b", r"\bcore major\b", r"(?:基础|基本)专业", r"专业基础", _whole(r"बेसिक मेजर", r"मूल मेजर"))
+_BASIC_MAJOR = _any(r"기본전공", r"\bbasic major\b", r"\bcore major\b", r"(?:基础|基本|核心)专业", r"专业基础", _whole(r"बेसिक मेजर", r"मूल मेजर"))
 _ADVANCED_MAJOR = _any(
     r"심화전공", r"심화트랙", r"트랙", r"\badvanced major\b", r"(?<!lost )(?<!keep )(?<!on )\b(?:major )?tracks?\b", r"(?:深化|进阶|高级)专业", r"专业(?:深化|方向)",
     _whole(r"एडवांस्ड मेजर", r"उन्नत मेजर", r"ट्रैक"),
@@ -600,12 +675,22 @@ def school_year(message: str) -> int | None:
 
 # 「2학년 2학기」, 「1학년 때」, 「大二上」, 「freshman year」처럼 글에 적힌 학년과 학기. 「2026학년도 2학기」는 연도라서 아니다.
 _PERIOD_KO = re.compile(r"(?<!\d)(?P<y>[1-4])학년(?!인데|이고|이에요|입니다|이야|이라|도|마쳤|끝났|재학|올라)(?:때|에)?(?:의)?(?:(?P<s>[12])학기)?|(?<![\d도])(?P<t>[12])학기")
-_PERIOD_ZH = re.compile(r"(?<!是)(?:大(?P<y>[一二三四])|(?P<n>[1-4一二三四])年级)(?!了|学生|的学生|在读)(?:的)?(?:第?(?P<s>[12一二])(?:个)?学期|(?P<u>上|下)(?!课|的课|过|了))?|(?<!年)(?<!年度)第?(?P<t>[12一二])学期")
-_PERIOD_EN = re.compile(r"(?:\b(?P<u>spring|fall|autumn|first|second)(?: (?:semester|term))? (?:of|in) (?:my |the )?)?\b(?P<y>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)(?:,? (?:the )?(?P<s>first|second|spring|fall|autumn)(?: (?:semester|term))?\b(?! year))?"
-                        r"|(?<!i'm in )(?<!i am in )(?<!currently in )(?<!now in )\b(?:year (?P<n>[1-4])\b(?! student)(?:,? (?:semester|term) (?P<m>[12])\b)?|(?P<o>1st|2nd|3rd|4th) year\b(?! student))")
-_PERIOD_HI = _any(_whole(r"(?P<y>पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)(?:(?: (?:के|का|की|में))? (?P<s>पहले|दूसरे) सेमेस्टर)?"))
-_FIRST_TERM = _any(r"(?:첫|처음|맨처음)(?:번째)?학기", r"\b(?:my )?(?:very )?first (?:semester|term)\b", r"第一(?:个)?学期", _whole(r"पहले सेमेस्टर", r"पहला सेमेस्टर"))
-_THIS_YEAR = _any(r"작년|지난해|올해|올한해|금년", r"\b(?:last|this|past) year\b", r"去年|今年", _whole(r"(?:पिछले|इस|बीते) (?:साल|वर्ष)"))
+_PERIOD_ZH = re.compile(r"(?<!是)(?:大(?P<y>[一二三四])|(?<!\d)(?P<n>[1-4一二三四])年级|(?<!\d)(?:第(?P<o>[1-4一二三四])学年|(?P<p>[1-4一二三四])学年(?=(?:的)?第?[12一二上下](?:个)?学期)))(?!了|学生|的学生|在读)(?:的)?(?:第?(?P<s>[12一二])(?:个)?学期|(?P<u>上|下)(?!课|的课|过|了))?|(?<!年)(?<!年度)第?(?P<t>[12一二])学期")
+_TERM_EN = "spring|fall|autumn|first|second|1st|2nd"
+_PERIOD_EN = re.compile(
+    rf"(?:\b(?:(?P<u>{_TERM_EN})(?: (?:semester|term|sem))?|(?:semester|term) (?P<w>[12])) (?:of|in) (?:my |the )?)?"
+    rf"(?:\b(?P<y>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)(?:,? (?:the )?(?P<s>{_TERM_EN})(?: (?:semester|term|sem))?\b(?! year))?"
+    rf"|(?<!i'm in )(?<!i am in )(?<!currently in )(?<!now in )\b(?:year (?P<n>[1-4])\b(?! student)(?:,? (?:(?:semester|term) (?P<m>[12])|(?P<x>{_TERM_EN}) (?:semester|term|sem))\b)?|(?P<o>1st|2nd|3rd|4th) year\b(?! student)(?:,? (?:the )?(?P<z>{_TERM_EN}) (?:semester|term|sem)\b)?))"
+)
+_PERIOD_HI = _any(_whole(r"(?P<y>पहले|दूसरे|तीसरे|चौथे|प्रथम|द्वितीय|तृतीय|चतुर्थ|1st|2nd|3rd|4th) (?:वर्ष|साल|ईयर|year)(?:(?: (?:के|का|की|में))? (?P<s>पहले|दूसरे|प्रथम|द्वितीय|1st|2nd) (?:सेमेस्टर|सेम|semester|sem))?"))
+_FIRST_TERM = _any(r"(?:첫|처음|맨처음)(?:번째)?학기", r"\b(?:my )?(?:very )?first (?:semester|term)\b", r"(?<!学年)(?<!学年的)(?<!年级)(?<!年级的)第一(?:个)?学期", _whole(r"पहले सेमेस्टर", r"पहला सेमेस्टर"))
+_THIS_YEAR = _any(r"(?<!재)(?<!재재)작년|(?<!지)지난해|올해|올한해|금년", r"(?<!before )\b(?:last|this|past) year\b", r"去年|今年", _whole(r"(?:पिछले|इस|बीते) (?:साल|वर्ष)"))
+_YEAR_BEFORE = _any(r"재작년|지지난해|2년전", r"\byear before last\b|\b(?:two|2) years ago\b", r"前年|(?:两|2)年前", _whole(r"(?:दो|2) साल पहले"))
+# 「작년 1학기」의 1학기
+_TERM_OF_YEAR = _any(
+    r"(?:작년|지난해|올해|금년)(?:도)?(?:에|의)?(?P<a>[12])학기", rf"\b(?P<b>{_TERM_EN})(?: (?:semester|term|sem))? (?:of |in )?(?:last|this|past) year\b|\b(?:last|this|past) year(?:'?s)? (?P<c>{_TERM_EN}) (?:semester|term|sem)\b|\blast (?P<d>spring|fall|autumn)\b",
+    r"(?:去年|今年|前年)(?:的)?第?(?P<e>[12一二上下])(?:个)?(?:学期|半年)", _whole(r"(?:पिछले|इस|बीते) (?:साल|वर्ष)(?: (?:के|का|की|में))? (?P<f>पहले|दूसरे|प्रथम|द्वितीय) (?:सेमेस्टर|सेम)"),
+)
 
 
 def periods(message: str) -> list[tuple[int, int | None]]:
@@ -622,15 +707,36 @@ def periods(message: str) -> list[tuple[int, int | None]]:
                 continue
             term = values["t"]
         else:
-            word = values.get("y") or values.get("n") or values["o"]
-            year, term = _YEAR_WORDS.get(word) or int(word), values.get("s") or values.get("u") or values.get("m")
+            word = values.get("y") or values.get("n") or values.get("o") or values["p"]
+            year, term = _YEAR_WORDS.get(word) or int(word), next((values[name] for name in "suwmxz" if values.get(name)), None)
         found.append((year, None if term is None else _DIGIT.get(term) or _YEAR_WORDS.get(term) or int(term)))
-    return list(dict.fromkeys(found)) or ([(1, 1)] if _FIRST_TERM.search(read.text) else [])
+    return list(dict.fromkeys(found)) or ([(1, 1)] if _FIRST_TERM.search(read.text) and not _TERM_OF_YEAR.search(read.text) else [])
 
 
-def names_this_year(message: str) -> bool:
-    """「작년」, 「올해」. 성적표의 마지막 학년도로 답하고, 몇 학년도인지 글에 적는다."""
-    return bool(_THIS_YEAR.search(matching_text(message)))
+def years_back(message: str) -> int | None:
+    """「작년」, 「올해」는 0, 「재작년」은 1. 성적표의 마지막 학년도부터 몇 해 앞인지를 말하고, 답에는 몇 학년도인지 적는다."""
+    text = matching_text(message)
+    return 1 if _YEAR_BEFORE.search(text) else 0 if _THIS_YEAR.search(text) else None
+
+
+def term_of_year(message: str) -> int | None:
+    """「작년 1학기」의 1. 학기를 말하지 않았으면 None이다."""
+    match = _TERM_OF_YEAR.search(matching_text(message))
+    word = match and next(value for value in match.groupdict().values() if value)
+    return None if word is None else _DIGIT.get(word) or _YEAR_WORDS.get(word) or int(word)
+
+
+_NOW_OVERALL = _any(
+    r"(?:지금|현재|전체|총|누적).{0,6}(?:평점|평균|gpa)", r"\b(?:overall|current|cumulative|total) (?:gpa|average)\b|\b(?:gpa|average)\b.{0,12}\b(?:now|right now|overall|currently)\b", r"(?:现在|总|目前).{0,4}(?:绩点|平均)", _whole(r"(?:अभी|कुल)(?: \S+){0,3} (?:gpa|cgpa|जीपीए|सीजीपीए)"),
+)
+_BACK_THEN = _any(r"그때|당시|거기|였|이었|보다", r"\b(?:then|that (?:year|semester|term)|was|than)\b", r"那时|当时|那(?:个)?学期|比", _whole(r"उस", r"तब", r"था", r"थी", r"से"))
+
+
+def asks_overall_now(message: str) -> str:
+    """「1학년 때 진짜 놀았거든. … 나 지금 전체 평점 몇이야」처럼, 앞에 적은 때는 사정이고 묻는 문장은 지금의 전체 평점일 때 그 문장. 아니면 빈 글이다."""
+    last = next((part.strip() for part in reversed(_ASKING_END.split(message)) if part and part.strip(" .!~…ㅠㅜㅋㅎ")), "")
+    text = matching_text(last)
+    return last if last and last != message.strip() and _NOW_OVERALL.search(text) and not _BACK_THEN.search(text) and not periods(last) and years_back(last) is None and not _LATEST.search(text) else ""
 
 
 def names_taken(message: str) -> bool:
@@ -842,9 +948,18 @@ def _judge(read: _Read, message: str, before: RecordQuestion | None) -> RecordQu
     return question if rules.hint.search(read.text) and not rules.place.search(read.text) else None
 
 
+# 「학사경고 기준이 몇 점 미만이고 나는 몇 번 받았어?」의 뒷말
+_MINE_TOO = re.compile(r"(?:이고|고|[,、]).{0,12}?(?:나는|난|내가|저는|전|제가).{0,16}?몇\s*(?:번|점|개|학점|과목)|\band (?:how many|what|am|have|did|do) (?:\w+ )?(?:i|my|me)\b", re.IGNORECASE)
+
+
 def asks_outside_record(message: str) -> bool:
-    """장소·차이·기준점처럼 기록에 없는 것을 묻는지. 이런 글은 AI에게도 묻지 않는다."""
-    return any(_NOT_IN_RECORD.search(_read(sentence).text) for sentence in _asking(message))
+    """장소·차이·기준점처럼 기록에 없는 것만 묻는지. 이런 글은 AI에게도 묻지 않는다. 기록도 함께 물었으면(「내 평점 몇이야? 장학금은 몇 점부터 줘?」) AI가 나누게 한다."""
+    return all(_NOT_IN_RECORD.search(_read(sentence).text) for sentence in _asking(message)) and not _MINE_TOO.search(message)
+
+
+def length_read(message: str) -> int:
+    """규칙이 읽을 글의 길이. 한 글자로 적었어도 여러 글자로 풀리는 글자가 있다."""
+    return len(normalize("NFKC", message))
 
 
 def speaks_of_self(message: str) -> bool:
@@ -855,7 +970,7 @@ def speaks_of_self(message: str) -> bool:
 
 def read_question(message: str, previous: Sequence[str] = ()) -> RecordQuestion | None:
     """기록을 묻는 질문이면 주제를, 아니면 None을 돌려준다. previous는 앞 질문들(오래된 것부터)이다."""
-    if len(message) > MAX_QUESTION_CHARS:
+    if length_read(message) > MAX_QUESTION_CHARS:
         return None
     found = None
     for text in (*previous, message):

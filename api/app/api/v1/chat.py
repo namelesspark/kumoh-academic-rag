@@ -28,7 +28,7 @@ from app.services.menu_answer import build_menu_answer
 from app.services.menu_questions import read_menu_question
 from app.services.record_answer import build_record_answer
 from app.services.record_questions import RecordQuestion, read_question
-from app.services.record_sorter import decide, is_long, needs_second_look, worth_asking
+from app.services.record_sorter import Sorting, decide, is_long, needs_second_look, worth_asking
 from app.services.student_record import is_student
 
 
