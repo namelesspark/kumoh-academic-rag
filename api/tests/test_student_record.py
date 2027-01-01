@@ -5,6 +5,7 @@
 """
 
 import json
+import random
 import re
 import string
 import sys
@@ -411,6 +412,57 @@ class RecordTest(unittest.TestCase):
         # D03의 교양필수 한 과목(LA0299, 2학점)을 빼면 교양선택을 아무리 더 들어도 그 2학점은 남는다. 84 - 2 + 18 = 100학점.
         without = tuple(entry for entry in TRANSCRIPTS["demo-d03"] if entry.code != "LA0299")
         self.assertEqual(general("demo-d03", without + extra), ("100/130학점", "34/36학점", ["2학점", None, None]))
+
+    def test_major_follows_the_same_paths_as_the_diagnosis(self):
+        # 전공은 기본전공 40학점과, 총 전공 70학점·심화전공 둘 가운데 하나를 채우면 된다. 전에는 총 전공 70학점만 보아 진단과 거꾸로 말했다(2027-01-01).
+        cohort = next(history for history in COURSE_HISTORIES if history.student_id == "demo-d05")
+        majors = {course.code for course in curriculum.MAJOR_COURSES}
+        others = tuple(entry for entry in TRANSCRIPTS["demo-d05"] if entry.code not in majors)
+        required = [course.code for course in curriculum.MAJOR_COURSES if course.kind == "전필"]
+        chosen = [code for module in curriculum.BASIC_MAJOR for code in module.elective if code not in required]
+        track = curriculum.TRACKS["system_software"]
+
+        def pick(codes, least, taken=()):
+            """앞에서부터 least학점이 될 때까지 고른다."""
+            picked = list(taken)
+            for code in codes:
+                if sum(curriculum.COURSES[each].credits for each in picked) >= least:
+                    break
+                if code not in picked:
+                    picked.append(code)
+            return picked
+
+        def judged(codes):
+            rows = others + tuple(Enrollment((2026, 2), "B0", code) for code in codes)
+            history = replace(cohort, taken=rows)
+            with patch.dict(TRANSCRIPTS, {"demo-d05": rows}), patch.object(student_record, "COURSE_HISTORIES", (history,)):
+                record = build_student_record("demo-d05")
+            axes = {axis.key: axis for axis in record.axes}
+            met = next(item for item in diagnose(history).items if item.id == "major_paths").status == "met"
+            return axes["major"], axes["major_required"], met
+
+        basic, advanced = pick(chosen, 40, required), pick(track.elective, track.credits, track.choice[:track.choice_courses])
+        # 심화전공으로 채운 학생: 70학점이 안 되어도 채운 것이다.
+        major, _, met = judged(basic + advanced)
+        self.assertTrue(met)
+        self.assertFalse(major.short)
+        self.assertEqual(major.required, track.major_credits)
+        self.assertLess(major.earned, 70)
+        # 전공을 70학점 넘게 들었어도 기본전공이 모자라면 모자란 것이다. 무엇이 모자란지 이름으로 말한다.
+        electives_only = [code for code in majors if code not in {each for module in curriculum.BASIC_MAJOR for each in (*module.required, *module.elective)}]
+        major, _, met = judged(sorted(electives_only))
+        self.assertFalse(met)
+        self.assertGreaterEqual(sum(curriculum.COURSES[code].credits for code in electives_only), 70)
+        self.assertEqual((major.label, major.short, major.required), ("기본전공", True, curriculum.BASIC_MAJOR_CREDITS))
+        # 아무렇게나 들은 학생 300명에서도 두 판정이 같다. 전공필수는 학적 정보에서 따로 보므로 둘을 함께 견준다.
+        dice, results = random.Random(7), set()
+        for _ in range(300):
+            share = dice.random()
+            codes = [course.code for course in curriculum.MAJOR_COURSES if dice.random() < (1 if course.kind == "전필" and share > 0.3 else share)]
+            major, needed, met = judged(codes)
+            self.assertEqual(not major.short and not needed.short, met, codes)
+            results.add(met)
+        self.assertEqual(results, {True, False})
 
     def test_parts_carry_the_length_of_their_bar(self):
         # 화면은 세부 항목에도 큰 항목과 같은 막대를 그린다(2027-01-01). 모자란 항목의 막대는 끝까지 차지 않고, 채운 항목은 꼭 1이다.
