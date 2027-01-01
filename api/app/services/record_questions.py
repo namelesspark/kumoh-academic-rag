@@ -458,11 +458,11 @@ _SCHOOL_YEAR_KO = re.compile(r"[1-4](?=학년)")
 # 「1학년 때」, 「in my first year」, 「大一的时候」처럼 그 학년에 있었던 일을 말하는 꼴. 「저 3학년인데」, 「I'm a first year student」는 지금 학년을 알린 말이라 아니다.
 _IN_YEAR = _any(
     r"(?P<a>[1-4])학년(?!인데|이고|이에요|입니다|이야|이라|마쳤|끝났|재학|올라|복학)(?:[12]학기)?(?:때|에|의|동안|성적|평점|학점|과목|전공|전필|수업|들은|필수)",
-    r"\b(?:in|from|during|of|my|for) (?:the |my )?(?P<b>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)", r"(?P<c>大[一二三四])(?:的|时|学年|上的|修的|成绩|绩点|那年|必修)", r"(?P<d>[一二三四])年级(?:的|时|成绩|绩点|必修)",
+    r"\b(?:in|from|during|of|my|for) (?:the |my )?(?P<b>freshman|first|sophomore|second|junior|third|senior|fourth|1st|2nd|3rd|4th) year\b(?! student)|(?<!i'm )(?<!i am )(?<!currently )(?<!now )\b(?:in|from|during|of|for) (?:my )?year (?P<g>[1-4])\b(?! student)", r"(?P<c>大[一二三四])(?:的|时|学年|上的|修的|成绩|绩点|那年|必修)", r"(?<!是)(?P<d>[1-4一二三四])年级(?!学生|的学生)(?:的|时|成绩|绩点|必修|修|上|学)",
     _whole(r"(?P<e>पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)(?= (?:में|की|के|का)(?! छात्र))", r"(?P<f>pehle|dusre|teesre|chauthe) saal"),
 )
 _YEAR_WORDS = {
-    "freshman": 1, "first": 1, "sophomore": 2, "second": 2, "junior": 3, "third": 3, "senior": 4, "fourth": 4, "大一": 1, "大二": 2, "大三": 3, "大四": 4,
+    "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "freshman": 1, "first": 1, "sophomore": 2, "second": 2, "junior": 3, "third": 3, "senior": 4, "fourth": 4, "大一": 1, "大二": 2, "大三": 3, "大四": 4,
     "一": 1, "二": 2, "三": 3, "四": 4, **dict(zip(map(one_spelling, ("पहले", "दूसरे", "तीसरे", "चौथे")), (1, 2, 3, 4))), "pehle": 1, "dusre": 2, "teesre": 3, "chauthe": 4,
 }
 _SEASON_TERM = re.compile(r"\b(?P<s1>spring|fall|autumn) (?:semester|term)?(?: of| in)?(?: my| the)? ?(?P<y1>freshman|first|sophomore|second|junior|third|senior|fourth) year\b|\b(?P<y2>freshman|first|sophomore|second|junior|third|senior|fourth)(?: year)? (?P<s2>spring|fall|autumn)\b")
@@ -578,8 +578,9 @@ def school_year(message: str) -> int | None:
 
 # 「2학년 2학기」, 「1학년 때」, 「大二上」, 「freshman year」처럼 글에 적힌 학년과 학기. 「2026학년도 2학기」는 연도라서 아니다.
 _PERIOD_KO = re.compile(r"(?<!\d)(?P<y>[1-4])학년(?!인데|이고|이에요|입니다|이야|이라|도|마쳤|끝났|재학|올라)(?:때|에)?(?:의)?(?:(?P<s>[12])학기)?|(?<![\d도])(?P<t>[12])학기")
-_PERIOD_ZH = re.compile(r"大(?P<y>[一二三四])(?:的)?(?:第?(?P<s>[12一二])(?:个)?学期|(?P<u>上|下)(?!课|的课|过|了))?|(?<!年)(?<!年度)第?(?P<t>[12一二])学期")
-_PERIOD_EN = re.compile(r"(?:\b(?P<u>spring|fall|autumn|first|second)(?: (?:semester|term))? (?:of|in) (?:my |the )?)?\b(?P<y>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)(?:,? (?:the )?(?P<s>first|second|spring|fall|autumn)(?: (?:semester|term))?\b(?! year))?")
+_PERIOD_ZH = re.compile(r"(?<!是)(?:大(?P<y>[一二三四])|(?P<n>[1-4一二三四])年级)(?!了|学生|的学生|在读)(?:的)?(?:第?(?P<s>[12一二])(?:个)?学期|(?P<u>上|下)(?!课|的课|过|了))?|(?<!年)(?<!年度)第?(?P<t>[12一二])学期")
+_PERIOD_EN = re.compile(r"(?:\b(?P<u>spring|fall|autumn|first|second)(?: (?:semester|term))? (?:of|in) (?:my |the )?)?\b(?P<y>freshman|first|sophomore|second|junior|third|senior|fourth) year\b(?! student)(?:,? (?:the )?(?P<s>first|second|spring|fall|autumn)(?: (?:semester|term))?\b(?! year))?"
+                        r"|(?<!i'm in )(?<!i am in )(?<!currently in )(?<!now in )\b(?:year (?P<n>[1-4])\b(?! student)(?:,? (?:semester|term) (?P<m>[12])\b)?|(?P<o>1st|2nd|3rd|4th) year\b(?! student))")
 _PERIOD_HI = _any(_whole(r"(?P<y>पहले|दूसरे|तीसरे|चौथे) (?:वर्ष|साल|ईयर)"))
 _FIRST_TERM = _any(r"(?:첫|처음|맨처음)(?:번째)?학기", r"\b(?:my )?(?:very )?first (?:semester|term)\b", r"第一(?:个)?学期", _whole(r"पहले सेमेस्टर", r"पहला सेमेस्टर"))
 _THIS_YEAR = _any(r"작년|지난해|올해|올한해|금년", r"\b(?:last|this|past) year\b", r"去年|今年", _whole(r"(?:पिछले|इस|बीते) (?:साल|वर्ष)"))
@@ -599,8 +600,8 @@ def periods(message: str) -> list[tuple[int, int | None]]:
                 continue
             term = values["t"]
         else:
-            word = values["y"]
-            year, term = _YEAR_WORDS.get(word) or int(word), values.get("s") or values.get("u")
+            word = values.get("y") or values.get("n") or values["o"]
+            year, term = _YEAR_WORDS.get(word) or int(word), values.get("s") or values.get("u") or values.get("m")
         found.append((year, None if term is None else _DIGIT.get(term) or int(term)))
     return list(dict.fromkeys(found)) or ([(1, 1)] if _FIRST_TERM.search(read.text) else [])
 
@@ -625,6 +626,10 @@ def names_both_areas(message: str) -> bool:
     """전공과 교양을 나란히 말했는지. 「교양만 들어서 이제 전공만 들으면 돼?」에는 둘 다 답한다."""
     text = matching_text(message)
     return all(pattern.search(text) for _, pattern in _AREA)
+
+
+def names_free_elective(message: str) -> bool:
+    return bool(_FREE_ELECTIVE.search(matching_text(message)))
 
 
 def names_area(message: str) -> str | None:
@@ -707,12 +712,18 @@ _COURSE_FIRST = _any(r"먼저", r"선수과목", r"선이수", r"들으려면", 
 _COURSE_BLOCKED = _any(
     r"수강신청", r"인원", r"정원", r"자리", r"빠졌", r"빠져", r"어떡", r"어떻게해야", r"공모전", r"강의실", r"몇시", r"족보", r"구입", r"빌려", r"기준", r"조건", r"자격", r"제한", r"차이", r"뜻", r"의미", r"개념", r"방법",
     r"\bdifference\b", r"\bcriteri\w*", r"\bclassroom\b", r"\bseats?\b", r"\bcontest\b", r"\buse\b", r"区别|标准|教室|名额", _whole(r"अंतर", r"क्लासरूम", r"सीट"),
+    r"온라인|비대면|원격|사이버강의", r"\bonline\b|\bremotely\b", r"线上|网上|网课|在线", _whole(r"ऑनलाइन"),
 )
 # 기록에 없는 것을 묻는 말. 「나·내」가 있어도 기록으로 답하지 않는다: 「진로상담 어디서 신청해요? 저 한 번 남았는데」
 _NOT_IN_RECORD = _any(
     r"조기졸업", r"\bgraduat\w* early\b|\bearly graduation\b", r"提前毕业", r"(?:온라인|비대면|화상|전화).*상담.*(?:쳐주|쳐줘|인정|똑같|횟수)", r"(?:线上|网上|在线).*咨询.*(?:算|认可)", r"\bonline counsel\w*.*\bcounts?\b", r"(?:ऑनलाइन|फोन).*काउंसलिंग.*(?:गिन|मान)", r"어디(?:서|로|야|예요|에요|에있|인가)", r"다른(?:가|지|점|건)", r"다르", r"달라(?:요|$|\?)", r"일반적으로", r"넘어가", r"버려", r"몇점(?:부터|이하|이상|미만)", r"부터(?:나오|주는|뜨|받는)", r"졸업(?:을)?안하(?:고|면)", r"더다니",
     r"\bwhere (?:do|can|should|is|are|to)\b(?! i stand)", r"\bwhich (?:building|office|room|website|site)\b", r"在哪", r"哪(?:里|儿|栋|座|个(?:楼|办公室|网站))", r"(?<!\S)(?:कहां|कहाँ|किधर)(?!\S| (?:अटक|खड़|रुक|पहुंच|पहुँच))", r"\b(?:kahan|kahaan|kidhar)\b", r"\bpadh(?:ate|aya|ata|ai)\b", r"(?<!\S)पढ़ा(?:ते|या|ता)", r"(?:假如|如果|要是).*(?:会|吗)",
+    r"몇시간", r"\bhow many hours\b", r"(?:多少|几)个?小时", _whole(r"कितने घंटे"),
 )
+# 이 기록에 없는 처지를 밝히고 묻는 말(「수료생인데 졸업논문 낼 수 있어?」). 가상 학생은 모두 다니고 있으므로 낱말표로는 기록이라고 하지 않는다.
+_OTHER_STANDING = re.compile(r"(?:휴학중|휴학한상태|휴학생|수료생|수료상태|졸업생|편입생|교환학생|유학생|외국인학생)(?:인데|이고|이라|이어서|이면|이에요|입니다|인경우|으로)")
+# 콕 집은 요건에서 「해도 돼?」, 「낼 수 있어?」는 얼마나 채웠는지가 아니라 되는지를 묻는 말이다.
+_PERMISSION = re.compile(r"(?<!안)(?:들어|써|쓰|내|제출해|신청해)도(?:돼|되|될|괜찮)|(?:낼|쓸|제출할|신청할)수있")
 _NAMED_PARTS = ("basic_major", "advanced_major", "thesis", "volunteering")
 _PROGRESS = _any(
     r"얼마나", r"몇", r"남", r"채[우웠워]", r"부족", r"모자", r"통과", r"했", r"냈", r"가까", r"어디까지", r"진행", r"상태", r"완[료성]", r"끝", r"확인", r"기록", r"안들어도", r"다[하된됐]",
@@ -729,6 +740,8 @@ _COURSE_FACT = _any(
 def _next(message: str, before: RecordQuestion | None) -> RecordQuestion | None:
     """질문 하나를 본다. before는 바로 앞 질문의 결과다. 글 전체로 가려지지 않으면 묻는 마디만 떼어 한 번 더 본다."""
     whole = _read(message)
+    if _OTHER_STANDING.search(whole.text) or _PERMISSION.search(whole.text) and any(part.search(whole.text) for part in (_BASIC_MAJOR, _ADVANCED_MAJOR, _THESIS, _VOLUNTEERING)):
+        return None
     found = _judge(whole, message, before)
     if found is not None or whole.rules.others.search(whole.text):
         return found

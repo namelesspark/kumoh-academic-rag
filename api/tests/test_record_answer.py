@@ -730,6 +730,26 @@ class AskedPartsTest(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertEqual(periods(message), expected)
 
+    def test_years_written_with_a_number(self):
+        for message, expected in (
+            ("How many credits did I take in year 1?", [(1, None)]), ("What was my 2nd year GPA?", [(2, None)]), ("my GPA in year 2 semester 1", [(2, 1)]), ("我一年级修了多少学分？", [(1, None)]), ("2年级第1学期的成绩", [(2, 1)]),
+            # 지금 몇 학년인지 알린 말은 물은 때가 아니다.
+            ("I'm in year 2. How many credits have I completed?", []), ("I am a 2nd year student", []), ("我是二年级学生", []), ("How many credits do I have in 2026?", []),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(periods(message), expected)
+
+    def test_rules_asked_with_ones_own_story_are_left_to_the_regulations(self):
+        for message in (
+            "나 휴학 중인데 졸업논문 낼 수 있어?", "나 수료생인데 졸업논문 낼 수 있어?", "나 사회봉사 몇 시간 해야 돼?", "나 편입생인데 사회봉사 해야 돼?", "나 인공지능 온라인으로 들을 수 있어?", "Can I take Operating Systems online?",
+            "क्या मैं Operating System ऑनलाइन ले सकता हूँ?", "나 편입생인데 진로상담 몇 번 해야 돼?", "나 2학년인데 심화전공 과목 들어도 돼?",
+        ):
+            with self.subTest(message=message):
+                self.assertIsNone(read_question(message))
+        for message, focus in (("졸업논문 통과됐어 나?", "thesis"), ("나 심화전공 얼마나 남았어?", "advanced_major"), ("나 사회봉사 했어?", "volunteering")):
+            with self.subTest(message=message):
+                self.assertEqual(read_question(message).focus, focus)
+
     def test_the_number_of_terms_to_spread_over(self):
         for message, expected in (("남은 학점을 두 학기로 나누면 얼마씩이야", 2), ("남은 학점 3학기로 나누면?", 3), ("남은 학점 얼마야", None)):
             with self.subTest(message=message):
@@ -762,6 +782,28 @@ class LeadTest(unittest.TestCase):
             ("credits", "major", "지금까지 전공 몇 학점 들었어?", "demo-d06", "지금까지 이수한 전공 학점은 32학점입니다."),
             ("credits", None, "1학년 때 총 몇 학점 들었어?", "demo-d07", "1학년에 이수한 학점은 31학점입니다."),
             ("credits", None, "이번학기 18학점 다 패스하면 나 총 몇학점 되는거야?", "demo-d07", "18학점을 모두 이수하면 85학점이 되고, 졸업까지 45학점이 남습니다."),
+            # 물은 때와 영역을 함께 좁힌다. 좁힌 값을 전체의 값처럼 말하지 않는다.
+            ("credits", "major", "2학년 때 전공 몇 학점 들었어?", "demo-d02", "2학년에 이수한 전공 학점은 22학점입니다."),
+            ("credits", None, "내가 2학년 때 몇 학점 들었어?", "demo-d02", "2학년에 이수한 학점은 31학점입니다."),
+            ("credits", None, "일반선택은 몇 학점 들었어?", "demo-d02", "지금까지 이수한 일반선택 학점은 19학점입니다."),
+            ("credits", None, "내가 한 학기에 평균 몇 학점씩 들었어?", "demo-d06", "4학기 동안 64학점을 이수해서, 한 학기에 평균 16학점입니다."),
+            ("credits", None, "남은 학점 한 학기에 몇 학점씩 들어야 해?", "demo-d05", "남은 60학점을 4학기로 나누면 한 학기에 15학점씩입니다."),
+            ("credits", None, "남은 학점 한 학기에 몇 학점씩 들어야 해?", "demo-d08", "남은 72학점을 4학기로 나누면 한 학기에 18학점씩입니다. 학사경고가 연속 2회라서 다음 학기(2027학년도 1학기) 수강신청이 최대 15학점으로 제한될 수 있습니다."),
+            ("credits", None, "한 학기에 20학점 넘게 들은 적 있어?", "demo-d02", "한 학기에 가장 많이 들은 것은 18학점입니다(2025학년도 1학기)."),
+            ("graduation", None, "몇 학기 더 다녀야 졸업해?", "demo-d08", "남은 72학점을 채우려면 적어도 4학기를 더 다녀야 합니다(한 학기 최대 18학점). 학사경고로 다음 학기가 15학점으로 제한되면 적어도 5학기가 더 필요합니다."),
+            ("grades", None, "교양 중에서 제일 못 본 과목은?", "demo-d06", "교양 과목 가운데 성적이 가장 낮은 과목은 이산수학입니다(D+)."),
+            ("grades", None, "교양 과목 중에 B+ 받은 거 몇 개야?", "demo-d02", "교양·MSC 과목 가운데 B+ 성적을 받은 과목은 모두 3과목입니다."),
+            ("grades", None, "1학년 때 B+ 몇 개 받았어?", "demo-d06", "1학년 과목 가운데 B+ 성적을 받은 과목은 없습니다."),
+            ("grades", "major", "1학년 때 전공 평점이 몇이었어?", "demo-d06", "1학년 전공 과목만 세면 평점평균은 2.81입니다(8학점)."),
+            ("grades", "major", "전공 평점이 제일 높았던 학기는 언제야?", "demo-d08", "전공 과목만 세면 평점평균이 가장 높은 학기는 2025학년도 2학기, 2.31입니다."),
+            ("grades", "major", "전공 평점이 오르고 있어 떨어지고 있어?", "demo-d08", "전공 과목만 세면 2026학년도 2학기 평점평균은 1.00이고, 2026학년도 1학기 1.40보다 0.40 낮습니다. 평점평균이 가장 높은 학기는 2025학년도 2학기, 2.31입니다. 평점평균이 가장 낮은 학기는 2026학년도 2학기, 1.00입니다. 가장 크게 떨어진 학기는 2026학년도 1학기입니다(2.31 → 1.40)."),
+            ("grades", "major", "전공 평점 3.8 넘어?", "demo-d07", "전공 과목만 세면 평점평균은 3.82입니다(42학점). 3.8 이상입니다."),
+            ("grades", "major", "전공 평점 3.5 넘어?", "demo-d06", "전공 과목만 세면 평점평균은 2.27입니다(35학점). 3.5에는 못 미칩니다. 남은 전공 38학점에서 평균 4.36 이상을 받으면 3.5 이상이 됩니다."),
+            # F를 받은 필수 과목은 남은 학점 안에서 다시 들으므로 그 F를 빼고 센다: (64학점 160.5점 + 63학점 A+ + 3학점 A0) / 130 = 3.508
+            ("grades", None, "내 평점 3.5 넘기려면 얼마나 받아야 해?", "demo-d06", "지금 2.40에서 3.5까지 올리려면 앞으로 듣는 과목에서 평균 4.47 이상을 받아야 합니다. 졸업까지 남은 66학점을 모두 들었을 때로 계산했습니다. F를 받은 필수 과목은 그 안에서 다시 듣고 재수강 성적은 A0까지로 보았습니다: 자료구조."),
+            ("required_courses", "retake", "1학년 때 F 받은 거 있어?", "demo-d06", "1학년 과목 가운데 F 성적을 받은 과목: 확률및통계. 이 가운데 다시 이수한 과목: 확률및통계."),
+            ("required_courses", "retake", "전공 중에 재수강하면 평점 제일 많이 오르는 과목 뭐야?", "demo-d03", "전공 과목 가운데 재수강할 수 있는 과목은 11과목입니다. 평점을 가장 많이 올릴 수 있는 과목: 웹서버프로그래밍. 한 과목을 다시 들어 A0를 받으면 전체 평점평균이 2.43에서 2.52까지 오릅니다."),
+            ("required_courses", None, "2학년 전공 중에 내가 안 들은 과목 뭐야?", "demo-d05", "2026학년도 편성표의 2학년 전공 과목 가운데 이수하지 않은 과목: 전자시스템, 인공지능수학, 멀티미디어공학, IoT기초설계, GUI프로그래밍."),
             ("credits", None, "지난 학기에 몇 학점 들었지", "demo-d08", "2026학년도 2학기에 이수한 학점은 12학점입니다. F를 받은 과목이나 나중에 재수강한 과목까지 세면 15학점을 들었습니다."),
             ("required_courses", "retake", "재수강한 과목 몇개고 내", "demo-d03", "재수강한 과목은 4과목입니다: 확률및통계(C0), 자료구조(C+), 운영체제(C0), 컴퓨터구조(C+)."),
             ("required_courses", "retake", "D나 F 받은 과목 뭐야", "demo-d06", "D, F 성적을 받은 과목: 이산수학(D+), 자료구조(F), 컴퓨터구조(D+)."),
@@ -1027,6 +1069,25 @@ class RouteTest(unittest.TestCase):
         for message, grades in (("4년 동안 A+ 몇 개나 건졌나", ("A+",)), ("我拿过几个A+？", ("A+",)), ("how many A+ did I get", ("A+",)), ("에이쁠 몇개냐 총", ("A+",)), ("비제로 몇 개야", ("B0",)), ("에이스 몇 명", ()), ("C++ 성적", ()), ("C+ 이하 과목", ()), ("a class I took", ())):
             self.assertEqual(asked_grades(message), grades, message)
         self.assertTrue(build_record_answer(RecordQuestion("grades"), "A+ 몇 개야 나", "demo-d05", None)["answer"].startswith("A+ 성적을 받은 과목은 모두 1과목입니다.\n\nA+ 성적을 받은 과목: 컴퓨터공학입문."))
+
+    def test_the_sorter_stops_when_the_browser_leaves(self):
+        """AI가 고르는 동안 브라우저가 연결을 끊으면 그 호출을 바로 멈추고 자리를 돌려준다."""
+        for path in (CHAT, STREAM):
+            with self.subTest(path=path):
+                asked, stopped = asyncio.Event(), []
+
+                async def silent(url, headers, body, timeout):
+                    asked.set()
+                    try:
+                        await asyncio.sleep(60)
+                    finally:
+                        stopped.append(True)
+
+                application = self.app(silent)
+                with patch("app.services.ai_chat.SORT_SECONDS", 30):
+                    call_app(application, "POST", path, json_body={"message": self.MISSED, "session_id": SESSION, **self.SIGNED_IN}, allow_wait=True, disconnect_when=asked.wait)
+                self.assertTrue(stopped)
+                self.assertEqual(application.state.ai_chat.available_slots, 4)
 
     def test_a_slow_sorter_is_not_waited_for(self):
         async def never(url, headers, body, timeout):

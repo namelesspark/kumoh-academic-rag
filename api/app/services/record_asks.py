@@ -70,7 +70,7 @@ _ASKS: dict[str, re.Pattern] = {
     "how_many": _any(r"몇(?:개|과목|번|갠|가지)|개수|몇이나|총몇", r"\bhow many\b|\bnumber of\b", r"几(?:个|门|次)|多少(?:个|门|次)", _whole(r"कितने", r"कितनी", r"कितनी बार")),
     "attended": _any(r"몇학기(?:째|나|를)?(?:다녔|다닌|이수했|이수한|보냈|째|지났)|학기를?몇(?:번|개)|다닌학기", r"\bhow many (?:semesters?|terms?) (?:have|did) i\b(?!.*\b(?:left|need|more)\b)", r"(?:读|上|念)(?:了|过)(?:几|多少)个?学期", _whole(r"कितने सेमेस्टर (?:\S+ )?(?:हो चुके|हो गए|पूरे किए|पढ़ लिए|पढ़े)")),
     "most_credits": _any(
-        r"(?:한학기에|학기중에|학기에).*(?:제일|가장|젤|최대|최고)(?:로)?(?:많이|많은)|(?:제일|가장|젤)많이(?:들은|들었던|이수한|신청한)(?:학기|때)|최대몇학점(?:들었|까지들었)|(?:학점|과목)(?:을|이)?(?:제일|가장|젤)(?:많이|적게)(?:들은|들었던|이수한|신청한)학기", r"\b(?:most|largest|heaviest|maximum)\b.*\b(?:in (?:one|a|a single)|per) (?:semester|term)|\bheaviest (?:semester|term)\b",
+        r"한학기에\d+학점(?:을)?(?:넘게|이상|초과|넘)|(?:한학기에|학기중에|학기에).*(?:제일|가장|젤|최대|최고)(?:로)?(?:많이|많은)|(?:제일|가장|젤)많이(?:들은|들었던|이수한|신청한)(?:학기|때)|최대몇학점(?:들었|까지들었)|(?:학점|과목)(?:을|이)?(?:제일|가장|젤)(?:많이|적게)(?:들은|들었던|이수한|신청한)학기", r"\b(?:most|largest|heaviest|maximum)\b.*\b(?:in (?:one|a|a single)|per) (?:semester|term)|\bheaviest (?:semester|term)\b|\bmore than \d+ credits in (?:one|a|a single) (?:semester|term)\b",
         r"(?:一个?|哪个?)学期.*最多|最多的?(?:一个?)?学期", _whole(r"एक सेमेस्टर में सबसे ज़?्?यादा"),
     ),
     "per_term": _any(r"학기당|한학기에(?:몇|얼마)|(?:으로|로|에)(?:나누|나눠)|매학기|학기마다(?:몇|얼마)", r"\b(?:per|each|every|a) (?:semester|term)\b", r"每(?:个)?学期|平均分到", _whole(r"(?:हर|प्रति|प्रत्येक) सेमेस्टर")),
@@ -86,6 +86,11 @@ _ASKS: dict[str, re.Pattern] = {
     "last_term": _any(r"(?:지난|저번|직전)학기", r"\b(?:last|previous) (?:semester|term)\b", r"上(?:个|一)?学期", _whole(r"पिछले सेमेस्टर")),
     "with_d": _any(r"(?<![a-z])d(?![a-z+0])", _whole(r"डी")),
     "courses": _any(r"들어야|들을|듣고|듣는|과목|수업", r"\b(?:courses?|class(?:es)?|subjects?|take|register)\b", r"课|选|修", _whole(r"कोर्स\S*", r"विषय\S*", r"सब्जेक्ट\S*", r"क्लास\S*")),
+    "average_load": _any(
+        r"(?:한|매)?학기(?:당|에|마다)?평균(?:적으로|으로)?몇학점|평균(?:적으로|으로)?(?:한|매)?학기(?:당|에|마다)?몇학점", r"\b(?:on average|average)\b.*\bcredits?\b.*\b(?:per|a|each|every) (?:semester|term)|\bcredits?\b.*\b(?:per|a|each|every) (?:semester|term) on average",
+        r"平均每个?学期.*学分|每个?学期平均.*学分", _whole(r"औसत(?:न)?(?: \S+){0,4} क्रेडिट"),
+    ),
+    "required": _any(r"필수|전필", r"\brequired\b", r"必修", _whole(r"अनिवार्य")),
     "msc": _any(r"msc", r"\bmsc\b", _whole(r"msc")),
     "kind": _any(r"전공?필수?(?:였|이었|인지|야|인가)|(?:필수|선택)(?:였|이었|인지|인가)", r"\b(?:required|elective)\b", r"必修|选修", _whole(r"अनिवार्य", r"ऐच्छिक")),
 }
@@ -128,8 +133,9 @@ def added_credits(message: str) -> int | None:
 
 
 _SPREAD = (
-    re.compile(r"(?<!\d)(?P<n>한|두|세|네|다섯|여섯|[1-8])학기(?:로|에|동안|만에|안에|정도로)"), re.compile(r"\b(?:in|over|across|into|within) (?:the next )?(?P<n>two|three|four|five|six|[1-8]) (?:more )?(?:semesters|terms)\b"),
-    re.compile(r"(?P<n>两|二|三|四|五|六|[1-8])个?学期"), re.compile(r"(?P<n>दो|तीन|चार|पांच|[1-8]) सेमेस्टर"),
+    # 「한 학기에 몇 학점씩」의 한 학기와 「2학기에」의 2학기는 나누는 수가 아니다.
+    re.compile(r"(?<!\d)(?P<n>(?:한|두|세|네|다섯|여섯|[1-8])(?=(?:개)?학기(?:로|동안|만에|안에|정도로))|(?:두|세|네|다섯|여섯|[3-8])(?=(?:개)?학기에)|[1-8](?=개학기에))"), re.compile(r"\b(?:in|over|across|into|within) (?:the next )?(?P<n>two|three|four|five|six|[1-8]) (?:more )?(?:semesters|terms)\b"),
+    re.compile(r"(?<!第)(?P<n>两|二|三|四|五|六|[2-8])个?学期"), re.compile(r"(?P<n>दो|तीन|चार|पांच|[2-8]) सेमेस्टर"),
 )
 _COUNTS = {
     "한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,

@@ -199,9 +199,26 @@ SENTENCES = Phrasebook({
     ),
     "{grade} 성적을 받은 과목: {courses}.": ("Courses graded {grade}: {courses}.", "成绩为{grade}的课程：{courses}。"),
     "{grade} 성적을 받은 과목은 없습니다.": ("You have no courses graded {grade}.", "没有成绩为{grade}的课程。"),
-    "전공 과목 가운데 {grade} 성적을 받은 과목: {courses}.": ("Major courses graded {grade}: {courses}.", "成绩为{grade}的专业课程：{courses}。"),
-    "전공 과목 가운데 {grade} 성적을 받은 과목은 없습니다.": ("You have no major courses graded {grade}.", "没有成绩为{grade}的专业课程。"),
-    "전공 과목만 세면 평점평균은 {gpa}입니다({credits}).": ("Counting major courses only, your GPA is {gpa} ({credits}).", "仅计算专业课程，平均绩点为{gpa}（{credits}）。"),
+    "{label} 과목 가운데 {grade} 성적을 받은 과목: {courses}.": ("{label} courses graded {grade}: {courses}.", "成绩为{grade}的{label}课程：{courses}。"),
+    "{label} 과목 가운데 {grade} 성적을 받은 과목은 없습니다.": ("You have no {label} courses graded {grade}.", "没有成绩为{grade}的{label}课程。"),
+    "이 가운데 다시 이수한 과목: {courses}.": ("Of these, you have since passed: {courses}.", "其中已重修通过：{courses}。"),
+    "{label} 과목만 세면": ("Counting only {label} courses:", "只计算{label}课程，"),
+    "{goal} 이상입니다.": ("That is {goal} or higher.", "已达到{goal}以上。"),
+    "{goal}에는 못 미칩니다.": ("That is below {goal}.", "未达到{goal}。"),
+    "남은 {label} {credits}에서 평균 {need} 이상을 받으면 {goal} 이상이 됩니다.": (
+        "An average of {need} or higher in the remaining {label} courses ({credits}) would bring it to {goal} or higher.", "剩余{label}课程（{credits}）平均达到{need}以上，即可达到{goal}以上。",
+    ),
+    "남은 {label} {credits}에서 모두 A+를 받아도 {most}입니다.": (
+        "Even with an A+ in all the remaining {label} courses ({credits}), it would be {most}.", "即使剩余{label}课程（{credits}）全部拿A+，也只有{most}。",
+    ),
+    "F를 받은 필수 과목은 그 안에서 다시 듣고 재수강 성적은 {grade}까지로 보았습니다: {courses}.": (
+        "The required courses with an F ({courses}) are counted as retaken within those credits, with {grade} as the highest retake grade.",
+        "获得F的必修课（{courses}）按在这些学分内重修计算，重修成绩最高按{grade}计。",
+    ),
+    "{term}에 이수한 {label} 학점은 {credits}입니다.": ("{label} credits completed in {term}: {credits}.", "{term}修得的{label}学分：{credits}。"),
+    "{semesters} 동안 {total}을 이수해서, 한 학기에 평균 {average}학점입니다.": (
+        "You completed {total} over {semesters}, an average of {average} credits per semester.", "{semesters}共修得{total}，平均每学期{average}学分。",
+    ),
     "이수한 과목은 {count}, {credits}입니다.": ("Completed so far: {count}, {credits}.", "已修完{count}，共{credits}。"),
     "{year}학년": ("Year {year}", "{year}年级"),
     "F를 받아 이수한 것으로 세지 않은 과목: {courses}.": ("Not counted because of an F: {courses}.", "因成绩为F而未计入的课程：{courses}。"),
@@ -595,7 +612,7 @@ SENTENCES = Phrasebook({
         "除学分外没有其他不足。",
     ),
     "기본전공은 어떤 심화전공을 고르든 꼭 채워야 합니다.": (
-        "The basic major is required whichever advanced major you choose.",
+        "The core major is required whichever advanced major you choose.",
         "无论选择哪个深化专业，都必须修满基本专业。",
     ),
     "{term} 전공필수 가운데 남은 과목: {courses}.": (

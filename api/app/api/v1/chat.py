@@ -135,10 +135,11 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
     return result, chat_retrieval is not None
 
 
-async def _ready_result(request: ChatRequest, state, feed: MenuFeed) -> dict | None:
+async def _ready_result(request: ChatRequest, state, feed: MenuFeed, receive) -> dict | None:
     """규정을 찾지 않고 바로 만들 수 있는 답. 로그인한 가상 학생이 자기 기록을 물었으면 기록으로, 식단을 물었으면 식단으로 답한다.
 
     기록을 물었는지는 낱말표가 먼저 본다. 낱말표가 놓쳤거나 길게 적은 글만 AI에게 한 낱말로 고르게 한다. AI가 없거나 늦으면 낱말표대로 간다.
+    기다리는 동안 브라우저가 연결을 끊으면 그 호출을 바로 멈춰 자리를 돌려준다.
     """
 
     signed_in = request.use_academic_data and is_student(request.student_id)
@@ -147,7 +148,8 @@ async def _ready_result(request: ChatRequest, state, feed: MenuFeed) -> dict | N
         return menu
     ai = getattr(state, "ai_chat", None)
     if signed_in and ai is not None and (worth_asking(request.message) if question is None else needs_second_look(request.message)):
-        question = decide(question, await ai.sort_record(request.message, request.previous_questions))
+        _, said = await run_until_disconnect(receive, ai.sort_record(request.message, request.previous_questions))
+        question = decide(question, said)
     return _record_answer(request, state, question) if question is not None else None
 
 
@@ -240,7 +242,7 @@ async def post_chat(request: ChatRequest, http_request: Request, feed: MenuFeed 
     """
 
     state = http_request.app.state
-    if (ready := await _ready_result(request, state, feed)) is not None:
+    if (ready := await _ready_result(request, state, feed, http_request.receive)) is not None:
         return _json_response(ready)
     if _asks_before_search(request, state):
         finished, body = await run_until_disconnect(http_request.receive, _localized_complete(request, state))
@@ -291,7 +293,7 @@ async def post_chat_stream(request: ChatRequest, http_request: Request, feed: Me
     """질문을 받아 답을 조각 전송(SSE, Server-Sent Events)으로 흘려보낸다."""
 
     state = http_request.app.state
-    ready = await _ready_result(request, state, feed)
+    ready = await _ready_result(request, state, feed, http_request.receive)
     if ready is not None:
         return EventStreamResponse(encode_events(static_events(ready, notice=False, lang=request.lang), lang=request.lang))
     if _asks_before_search(request, state):
