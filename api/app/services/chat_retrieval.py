@@ -8,7 +8,7 @@ from datetime import date
 from typing import Protocol, TypedDict
 
 from app.services.applies_to import card_notes
-from app.services.chat_relevance import ai_candidate_test, halves_of_the_answer, needed_article
+from app.services.chat_relevance import ai_candidate_test, by_the_rulebook, halves_of_the_answer, needed_article
 from app.services.chat_stub import UNANSWERABLE_TEXT, ZERO_LATENCY, refusal_text
 from app.services.retake_question import seats_beside_season
 from app.services.word_spacing import with_spaces
@@ -199,7 +199,7 @@ class ChatRetrieval:
         if message is SKIP_SEARCH:
             hits = []  # 검색기를 부르지 않고, 받은 대화 번호만 담은 근거 없는 결과를 만든다.
         elif relaxed:
-            asked = with_spaces(message)
+            asked = with_spaces(by_the_rulebook(message))
             halves = () if translated else halves_of_the_answer(asked)
             hits = self._with_needed(self._candidates(asked, seats_beside_season(message), halves), needed_article(asked))
         else:

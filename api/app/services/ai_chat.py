@@ -35,7 +35,7 @@ from fractions import Fraction
 from app.schemas.chat import Citation
 from app.services.applies_to import SOURCE_WORDS, ai_notes
 from app.services.chat_relevance import (
-    SHORT_NAME, asks_from_when, asks_how_chosen, asks_how_long_to_recover, asks_how_much_missed, counts_absences, drops_a_course, everyday_words, graduates_late, keep_topic,
+    SHORT_NAME, by_the_rulebook, asks_from_when, asks_how_chosen, asks_how_long_to_recover, asks_how_much_missed, counts_absences, drops_a_course, everyday_words, graduates_late, keep_topic,
     keep_unfinished, names_siblings, names_transfer, names_tuition_aid, puts_off_graduation, share_missed, transfer_asked, weighs_the_cost, works_abroad,
 )
 from app.services.chat_retrieval import SKIP_SEARCH
@@ -1042,9 +1042,23 @@ _SERVICE_PROOF = re.compile(r"군입대휴학:\s?([가-힣 ]{2,30}[가-힣])\s*(
 _ILLNESS_LENGTH_NOTE = "병이나 부상으로 쉬는 질병휴학은 몇 학기까지로 정해져 있지 않고, 요양이 필요한 기간만큼 할 수 있다. 이것을 먼저 답한다. 휴학원에는 {proof}를 붙인다."
 # 조문의 주수에 모자라는 진단서를 댄 질문. 질병휴학을 할 수 없으므로 남은 길은 일반휴학이다.
 _CERTIFIED_WEEKS = re.compile(
-    r"(?<!\d)(\d{1,2})\s?주\s?(?:짜리|진단|요양|안정|소견)|(?:진단|전치|소견)\S{0,3}\s*(?:[가-힣]{1,4}\s)?(?<!\d)(\d{1,2})\s?주(?!\s?(?:뒤|후|전|지[나났]|됐|넘|이상))"
+    r"(?<!\d)(\d{1,2})\s?주\s?(?:짜리|(?:(?:분량|분|치|간|동안)의?\s?)?(?:진단|소견)|요양|안정)"
+    r"|(?:진단|전치|소견)\S{0,3}\s*(?:[가-힣]{1,4}\s)?(?<!\d)(\d{1,2})\s?주(?!\s?(?:뒤|후|전|안에|이내|내[에로]|만에|째|마다|걸|지[나났]|됐|넘|이상))"
 )
 _SHORT_CERTIFICATE_NOTE = "질문한 {given}주 진단서는 조문의 {needed}주보다 짧아서 질병휴학에 쓸 수 없다. 이때는 일반휴학이 남아 있어야 더 쉴 수 있다."
+# 처음 쉬려는 학생이 그런 진단서를 댄 질문. 「Can I take sick leave with a two-week medical certificate?」에 4주 이상이 필요하다고 쓴 뒤, 2주짜리도 되는지는
+# 적혀 있지 않다고 스무 번 모두 덧붙였다(2027-01-01 실제 모델). 조문이 주수를 적었으므로 정해진 일이다.
+_TOO_SHORT_NOTE = "질문한 {given}주 진단서는 조문의 {needed}주보다 짧아서 질병휴학에 쓸 수 없다. 이것을 먼저 답한다."
+# 「진단서가 딱 4주인데 휴학돼요?」에 딱 4주는 4주 이상이 아니라고 스무 번 가운데 여덟 번 답했다(2027-01-01 실제 모델). 「4주 진단서로 휴학 돼?」나 6주처럼 넉넉한 진단서에는 바르게 답해서 보내지 않는다.
+_JUST_ENOUGH_NOTE = "질문한 {given}주 진단서는 조문의 「{needed}주 이상」에 들어서 질병휴학에 쓸 수 있다. 이것을 먼저 답한다."
+# 「딱 4주가 안 되는데」는 모자란 것이고, 「딱 4주여야 해?」는 얼마가 필요한지 묻는 글이다.
+_JUST_THAT_LONG = re.compile(r"(?:딱|정확[히하]\S?|마침)\s?\d{1,2}\s?주(?!\S{0,3}\s?(?:안\s?[되돼]|모자|부족|미만|못\s|덜|여야|이어야|필요))")
+# 진단서의 주수가 답을 정하지 않는 질문
+_NOT_BY_THE_WEEKS = re.compile(
+    r"엄마|아빠|어머니|아버지|어머님|아버님|부모|할머니|할아버지|가족|동생|누나|언니|오빠|남편|아내|배우자|아이|아기|아들|딸|일반\s?휴학|진단서[가는도]?\s?없|말고|대신|공결|병결|결석|출석|시험|계절|장학|등록금|복학|졸업|성적|학점|수강|수업|휴학\S{0,2}\s?(?:했|중|하고\s?있)|(?:두|세|여러|[2-9])\s?장|합[쳐치산]|(?:더|다시|새로|또)\s?(?:받|떼|끊|내)"
+)
+# 결석한 수업의 진단서를 물은 질문. 휴학원에 붙이는 진단서의 주수를 공결의 조건처럼 답했다(「2주 진단서면 수업 빠진 거 공결돼?」에 4주 이상이 필요하다고. 2027-01-01 실제 모델).
+_ABOUT_ABSENCE = re.compile(r"^(?!.*(?:휴학|쉬[고는면려]|쉴)).*(?:공결|결석|출석|수업\S{0,2}\s?(?:빠[지진졌질]|못\s?[가간갔들]))", re.DOTALL)
 # 일반휴학을 다 쓴 뒤에 아픈 학생에게는 두 길이 있다. 질병휴학과, 일반휴학을 늘리는 위원회의 심의다.
 _GENERAL_USED_UP = re.compile(r"일반\s?휴학|(?:[3-9]|세|네|다섯|여섯)\s?학기\S{0,2}\s*(?:을\s*|를\s*)?(?:벌써\s*|이미\s*|전부\s*|모두\s*)?다\s?(?:썼|쓴|써|쉬었|채[웠운])")
 # 의무를 마치고 스스로 더 하는 복무. 규정은 군입대휴학에서 직업 군인을 뺀다. 가리지 않고 위의 군대 풀이를 보냈더니, 「전문하사 지원해서 전역이 늦어졌는데 휴학
@@ -1214,6 +1228,19 @@ def _needed_leave_note(result: Mapping, message: str) -> str:
     elif short or _ASKS_BOARD.search(question):
         kinds.append(_LEAVE_BOARD_NOTE)
     return " ".join(kinds)
+
+
+def _certified_weeks_note(result: Mapping, message: str) -> str:
+    """조문이 적은 주수보다 짧거나 딱 그만큼인 진단서로 질병휴학을 할 수 있는지 물었으면, 그 진단서를 쓸 수 있는지 견준 글을 돌려준다. 더 쉬려는 질문에는 `_needed_leave_note`가 적는다."""
+
+    question = _asked_line(result, message)
+    text, needed = _leave_text(message, question), next(filter(None, (_ILLNESS_PROOF.search(citation["snippet"]) for citation in result["citations"])), None)
+    if not needed or not re.search("휴학|쉬[고는면려]|쉴", question) or re.search(_FOR_SERVICE, text) or _OTHER_LEAVE.search(text) or _NOT_BY_THE_WEEKS.search(question):
+        return ""
+    weeks = {int(first or second) for first, second in _CERTIFIED_WEEKS.findall(question)}
+    if len(weeks) != 1 or min(weeks) > int(needed[2]) or min(weeks) == int(needed[2]) and not (_JUST_THAT_LONG.search(question) and asks_whether(question)):
+        return ""
+    return (_TOO_SHORT_NOTE if min(weeks) < int(needed[2]) else _JUST_ENOUGH_NOTE).format(given=min(weeks), needed=needed[2])
 
 
 def _without_the_board(citations: Sequence[Mapping]) -> list[Mapping]:
@@ -1579,9 +1606,10 @@ def _leaves_it_open(result: Mapping, message: str) -> bool:
     빠진 비율을 말한 질문도 조문이 정한 일이다. 「늦잠이 정당한 사유인지는 적혀 있지 않습니다」로 끝나는 답이 많았다.
     정해진 학기를 아직 다니는 학생의 등록금도 조문이 정했다. 몇 학점을 들어도 전액이라고 쓴 뒤에 3학점만 듣는 사정은 적혀 있지 않다고 덧붙였다.
     본인의 결혼과 전과할 수 없는 학과도 조문이 정했다. 「I'm marrying my boyfriend」에 7일까지 공결이라고 쓴 뒤 남자친구와의 결혼이 해당하는지는 적혀 있지 않다고 덧붙였다.
+    질병휴학에 드는 진단서의 주수도 그렇다.
     """
 
-    if _season_credits_note(result, message) or _needed_leave_note(result, message) or _compares_aid_credits(result, message) or _aid_note(result, message) or _extra_fee(result, message) or _pays_in_full(result, message) or _drop_aid_note(result, message):
+    if _season_credits_note(result, message) or _needed_leave_note(result, message) or _certified_weeks_note(result, message) or _compares_aid_credits(result, message) or _aid_note(result, message) or _extra_fee(result, message) or _pays_in_full(result, message) or _drop_aid_note(result, message):
         return False
     if share_missed(_asked_line(result, message)) and _least_attended(result, message):
         return False
@@ -1598,10 +1626,23 @@ _SHORT_NAME_NOTE = f"질문의 「자전」은 {_FULL_NAME}를 줄인 말이다.
 # 전공을 고르고 배정받는 일을 물었을 때 붙이는 풀이. 위의 풀이를 붙이면 모델은 그 학부 학생의 전과를 적은 항으로 답했다(「원하는 전공 떨어지면 아무 과로나
 # 보내나요?」에 세 번 모두).
 _PLACING = "배정"
+_MAJOR_PLACING = re.compile(rf"(?:전공|(?<![가-힣])학?과)\S{{0,2}}\s?{_PLACING}")
 _PLACED_NOTE = (
     f"질문의 「자전」은 {_FULL_NAME}를 줄인 말이다. 전공을 고르고 배정받는 일을 물었으므로 {_FULL_NAME}의 전공{_PLACING}을 적은 항으로 답한다. "
     "전과는 전공을 정한 뒤에 과를 옮기는 일이다."
 )
+# 그 항이 함께 가지 않고 배정의 다른 조만 갈 때. 이것이 없으면 한 학기만 다니고 입대할 학생에게, 전과를 적은 항을 들어 전공을 미리 정해야 한다고
+# 지어냈다(여섯 번 모두, 2027-01-01 실제 모델).
+_PLACED_BY_ARTICLE_NOTE = _PLACED_NOTE.replace(f"{_FULL_NAME}의 전공{_PLACING}을 적은 항", f"{_PLACING}을 적은 조문")
+# 배정받기 전에 휴학하는 학생에게 두 풀이 뒤에 잇는 글. 휴학한 학생의 배정을 적은 조가 함께 가도 모델은 「1학년 말에 합니다」라고만 답하거나
+# 입대하기 전에 정해야 한다고 했다.
+_PLACED_AFTER_RETURN = re.compile(r"휴학으로 학적이 변동된 자는 복학 후[^\n]*배정한다")
+_STOPS_STUDYING = re.compile(r"휴학|쉬[고는다면려었]|쉴|군대|입대|복무|전역|복학")
+_PLACED_AFTER_RETURN_NOTE = " 휴학한 학생은 복학한 뒤에 배정한다({place}). 이것을 먼저 답한다."
+# 배정하는 때를 물은 학생에게 잇는 글. 「자전인데 전공 배정 언제 해?」에 그 학부의 배정은 따로 정한다고만 답하고, 1학년 말이라는 말을 빠뜨렸다.
+_PLACED_WHEN = re.compile(r"배정은 [^\n]{1,12}에 한다")
+_ASKS_WHEN = re.compile(r"언제|시기|몇\s?(?:학년|학기|월)")
+_PLACED_WHEN_NOTE = " 배정하는 때는 {place}에 적혀 있다. 그것을 먼저 답한다."
 
 # 몇 번 빠졌는지 말한 질문(`counts_absences`)에 붙인다. 조문은 출석한 시간의 비율로 정하는데, 모델은 횟수만 보고 「시험을 볼 수 없습니다」라고 단정했다(2026-12-30 실제 모델).
 _ATTENDED_SHARE = re.compile(r"분의\s?\d+\s?(?:이상|미만)[^.\n]{0,12}출석")
@@ -1770,6 +1811,15 @@ _UNWRITTEN_REASON = re.compile(rf"(?:{_UNWRITTEN})\S{{0,2}}\s*(?:때문|땜|공�
 _UNWRITTEN_ASKED = re.compile(
     rf"({_UNWRITTEN})[^.?!\n]{{0,30}}(?:몇|급|점|필요|있어야|있으면|있을|없[으이어]|안\s?[되돼]|못|어떻|어떠|어떡|괜찮|얼마|연장|취소|유지|기준|면제|내야|제출|남[아는]|끊|만료|[되돼]|가능)", re.IGNORECASE,
 )
+# 학자금 대출도 규정에 한 번도 나오지 않는다. 「새내기인데 등록금 대출 받을 수 있어?」에 등록금을 나누어 내는 법으로 답했다(2027-01-01 실제 모델, 네 번 모두).
+# 대출은 사정으로만 말하고 다른 일을 물은 질문에는 붙이지 않는다(「학자금 대출 안 되면 등록금 분할납부 돼요?」, 「대출 받을 건데요. 등록은 언제까지예요?」).
+_LOAN = "대출"
+_ASKS_LOAN = re.compile(
+    r"^(?!.*대출[^.?!]{0,10}(?:데[\s,요.]|려고|[았었했]|받고|하고|[아어해]서|때문|땜|갚|상환|늦))(?!.*(?:분할|나눠|나누어|감면|증명|휴학|복학|자퇴|제적|환불|반환|돌려))"
+    r".*(?:학자금|등록금|학비|수업료|학생)\S{0,2}\s?대출[^.?!]{0,16}(?:받을|받으|받아|돼|되[나는면]|될|가능|신청|어떻|어디|언제|있[어나]|없|얼마|한도|이자|못|조건|자격|나[오와]|하[는려]|알려)"
+    r"[^.?!~]*[.?!~\sㅠㅜㅋㅎ]*$"
+)
+_LOAN_NOTE = "학자금 대출은 조문에 적혀 있지 않다. 등록금을 나누어 내거나 감면하는 조문, 장학금의 조문으로 답하지 않고, 규정에서 찾지 못했다고 답한다."
 # 수수료의 조는 다른 규칙을 따르라고만 적는다. 「한 장에 얼마야?」에 규칙의 이름만 옮겨 금액을 모른다는 말이 없었다.
 _FEE_TITLE = "수수료"
 _ASKS_PRICE = re.compile(
@@ -1816,6 +1866,22 @@ def _paid_as_written(message: str) -> bool:
     """등록금을 낸 뒤 휴학했다가 돌아오는 일을 외국어로 물었는지. 돌려받는 일이나 장학금을 물은 것은 아니다."""
 
     return all(said.search(message) for said in _PAID_WRITTEN) and _MONEY_BACK_WRITTEN.search(message) is None
+
+
+# 신입생의 오리엔테이션에 빠지는 일을 물은 말. 전공을 배정하며 여는 설명회, 동아리의 모임, 수업의 첫 시간(「수업 오티」)은 아니다.
+_SKIPS_ORIENTATION = re.compile(
+    r"^(?![\s\S]*(?:전공|배정|수업|강의|교양|과목|첫\s?주|동아리|[결출]석))"
+    r"(?=[\s\S]*(?:오리엔테이션|신(?:입)?생\s?설명회|(?<![가-힣])오티(?![티스])|(?<![A-Za-z])OT(?![A-Za-z])))"
+    r"[\s\S]*(?:[안못]\s?[가간갈]|빠[지진질져졌]|불참|불이익|꼭|필참|필수|의무|무조건|반드시|참[석가]\S{0,4}\s?(?:안|못|해야|하지))",
+    re.IGNORECASE,
+)
+# 이 항 바로 앞의 항은 등록금과 학적부의 일을 하지 않은 학생의 입학 허가를 취소할 수 있다고 적는다. 모델은 둘을 이어, 「신입생 오티 안 가면 어떻게 돼?」에
+# 입학 허가가 취소될 수 있다고 열 번 모두 답했다. 적혀 있지 않다고만 알려 주면 답을 통째로 미뤘다(다섯 번 모두, 2027-01-01 실제 모델).
+_ORIENTATION_RULE = re.compile("오리엔테이션에 참석하여야 한다")
+_ORIENTATION_NOTE = (
+    "신입생과 편입생은 오리엔테이션에 참석해야 한다({place}). 이것을 먼저 답한다. 참석하지 않으면 어떻게 되는지는 적혀 있지 않다고 덧붙인다. "
+    "입학 허가를 취소하는 것은 등록금을 내지 않거나 학적부의 일을 하지 않은 학생의 일이므로 답에 쓰지 않는다."
+)
 
 
 def _not_written_notes(citations: Sequence[Mapping], said: str, titles: str, message: str) -> list[str]:
@@ -2134,8 +2200,17 @@ def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
         notes.append(_EXTRA_AID_NOTE if asks_aid else _EXTRA_NOTE)
     notes += filter(None, (_cost_note(result, message), getattr(_extra_fee(result, message), "note", ""), _aid_note(result, message) or _no_semester_note(result, message) or _drop_aid_note(result, message)))
     if _SHORT_NAME.search(message) and any(_FULL_NAME in citation["snippet"] for citation in citations):
-        placed = _PLACING in everyday_words(message) and any(f"{_FULL_NAME}의 전공{_PLACING}" in citation["snippet"] for citation in citations)
-        notes.append(_PLACED_NOTE if placed else _SHORT_NAME_NOTE)
+        asks_placing = _PLACING in everyday_words(message) or _MAJOR_PLACING.search(message) is not None  # 질문에 있는 말은 `everyday_words`가 되풀이하지 않는다.
+        own = any(f"{_FULL_NAME}의 전공{_PLACING}" in citation["snippet"] for citation in citations)
+        if asks_placing and (own or any(_PLACING in citation["article_path"] for citation in citations)):
+            more = ""
+            if _STOPS_STUDYING.search(message) and (place := _place(citations, _PLACED_AFTER_RETURN)):
+                more = _PLACED_AFTER_RETURN_NOTE.format(place=place)
+            elif _ASKS_WHEN.search(message) and (place := _place(citations, _PLACED_WHEN)):
+                more = _PLACED_WHEN_NOTE.format(place=place)
+            notes.append((_PLACED_NOTE if own else _PLACED_BY_ARTICLE_NOTE) + more)
+        else:
+            notes.append(_SHORT_NAME_NOTE)
     said = result.get("translated") or with_spaces(message)
     if counts_absences(said) and any(_ATTENDED_SHARE.search(citation["snippet"]) for citation in citations):
         notes.append(_TIMES_MISSED_NOTE)
@@ -2146,11 +2221,15 @@ def _word_notes(result: Mapping, message: str, *, barred: bool) -> str:
             count, unit = int(meetings[1] or meetings[3]), meetings[2] or meetings[4]
             notes[-1] += f" 수업이 모두 {count}{unit}이면 {count * (whole - present) // whole}{unit}까지 빠질 수 있다."
     notes += _misread_notes(citations, said, message)
+    if _ASKS_LOAN.search(" ".join(_asked_line(result, message).split())) and not any(_LOAN in citation["snippet"] for citation in citations):
+        notes.append(_LOAN_NOTE)
+    if _SKIPS_ORIENTATION.search(_asked_line(result, message)) and (orientation := _place(citations, _ORIENTATION_RULE)):  # 옮긴 글의 둘째 줄에는 「오리엔테이션 결석」이라고 적힌다.
+        notes.append(_ORIENTATION_NOTE.format(place=orientation))
     if graduates_late(said) and any(_LATE_TITLE in citation["article_path"].replace(" ", "") for citation in citations) and not _must_go_on(result, message, season_note):
         notes.append(_LATE_NOTE)
     if _asks_more_leave(result, message):
         notes.append(_MORE_LEAVE_NOTE)
-    elif note := _needed_leave_note(result, message):
+    elif note := _needed_leave_note(result, message) or _certified_weeks_note(result, message):
         notes.append(note)
     if _DEFERRED_LEAVE.search(said) and any(_NO_LEAVE_IF_DEFERRED.search(citation["snippet"]) for citation in citations):
         notes.append(_DEFERRED_LEAVE_NOTE.format(place=_place(citations, _NO_LEAVE_RULE)))
@@ -2219,6 +2298,8 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     citations = _fee_of_the_semester(result, message, citations)
     if _GRADUATE_THESIS.search(result.get("translated") or with_spaces(message)):
         citations = [citation for citation in citations if not _about_the_bachelors_thesis(citation)] or citations
+    if _ABOUT_ABSENCE.search(_asked_line(result, message)) and any("공결" in f"{citation['article_path']}{citation['snippet']}" for citation in citations):
+        citations = [citation for citation in citations if not _ILLNESS_PROOF.search(citation["snippet"])]
     result = {**result, "citations": citations}
     notes = ai_notes(result["citations"], result.get("search_words") or message, message)
     grades = compare(notes.snippets, message, result.get("search_words", ""))
@@ -2237,7 +2318,7 @@ def build_messages(result: dict, message: str, *, lang: str = "ko", markdown: bo
     articles = "\n\n".join(_article_text({**citation, "snippet": snippet}) for citation, snippet in zip(result["citations"], snippets))
     if lang in LANGUAGE_NAMES:
         articles = _every_year(_percent_fractions(articles))
-    question, topic = _clean(message), ""
+    question, topic = by_the_rulebook(_clean(message)), ""
     if lang == "hi" and "search_words" in result:
         # 질문만 보내면 모델이 규정에 없는 「기숙사 신청은 언제」를 검색에 걸린 수강신청 조문으로 답하곤 했다(2026-12-28 실제 모델,
         # 40번 가운데 8번). 무엇을 물었는지 조문과 같은 한국어로 함께 적으면 다른 주제임을 알아본다(같은 질문 40번 가운데 0번).
@@ -3162,8 +3243,8 @@ class AiChat:
             foreign = lang in FOREIGN_REFUSALS
             # 지침 문장을 옮겨 적은 문장은 먼저 지운다. 보류 문구만 지우면 그 뒤에 따라 적은 지침이 답으로 남는다.
             source = echo_source(build_messages(result, message, lang=lang, markdown=markdown))
-            # 조문에서 셈한 햇수와, 한 학기를 더 다녀야 하는 학생이 누구인지, 낼 등록금이 얼마인지 적은 풀이는 그대로 옮겨 적어도 정상 답이다.
-            for note in (_stay_note(result, message), _season_note(result, message), getattr(_extra_fee(result, message), "note", "")):
+            # 조문에서 셈한 햇수와, 한 학기를 더 다녀야 하는 학생이 누구인지, 낼 등록금이 얼마인지, 진단서가 짧은지 적은 풀이는 그대로 옮겨 적어도 정상 답이다.
+            for note in (_stay_note(result, message), _season_note(result, message), getattr(_extra_fee(result, message), "note", ""), _certified_weeks_note(result, message)):
                 source = source.replace(_squeezed(note), "")
             # 전과의 학년이 규정에 없다는 문장도 그렇다. 지웠더니 「공고에서 확인해야 한다」만 남았다(2027-01-01 실제 모델). 외국어 답에 섞인 한국어 문장은 지운다.
             if not foreign:

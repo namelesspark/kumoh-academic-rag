@@ -152,6 +152,18 @@ class SearchingTests(unittest.TestCase):
                 self.assertEqual(self.retrieval.build_result(message, None)["answered"], answered)
         self.assertTrue(self.retrieval.build_result("이거 뭐야?\n휴학신청", None, relaxed=True)["answered"])  # AI는 조문을 읽고 가릴 수 있다.
 
+    def test_a_new_student_is_searched_by_the_word_of_the_articles(self):
+        # 「새내기」는 규정에 없는 말이다. 그대로 찾으면 신입생의 조가 뒤로 밀린다.
+        retrieval = build_regulations_retrieval([{
+            "source": "제1조(별지기 명부) 별지기는 등불 명부에 이름을 적는다.\n제2조(신입생 명부) 신입생은 입학하고 사흘 안에 별빛 명부에 이름과 좋아하는 별을 적는다.\n",
+            "document_title": "가상 별빛 규정",
+            "effective_date": date(2099, 5, 6),
+            "source_url": None,
+        }]).chat_retrieval
+        for question in ("새내기 명부 어떻게 적어?", "새내기명부어떻게적어?"):
+            with self.subTest(question):
+                self.assertEqual(retrieval.build_result(question, None, relaxed=True)["citations"][0]["article_path"], "제2조(신입생 명부)")
+
     def test_a_search_that_is_skipped_has_no_text_to_split(self):
         self.assertFalse(self.retrieval.build_result(SKIP_SEARCH, None, relaxed=True)["answered"])
 

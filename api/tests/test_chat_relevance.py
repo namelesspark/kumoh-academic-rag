@@ -1007,6 +1007,10 @@ class WhatIsThereTests(unittest.TestCase):
         for question in ("별빛권 어떤 게 있어?", "별빛권은 어떤 것들이 있나요?", "별빛권 뭐뭐 있어?", "별빛권에는 뭐가 있어요?", "별빛권은 무엇이 있나요?"):
             with self.subTest(question=question):
                 self.assertEqual([word for word in search_query(question).split() if word != "것들"][:2], ["별빛권", "종류"])
+        # 묻는 사람이 누구인지만 말한 낱말은 세지 않는다. 「신입생인데 장학금 뭐 있어?」에 종류가 아니라 누가 받는지를 답했다.
+        for question in ("신입생인데 별빛권 뭐 있어?", "4학년 별빛권 뭐 있어?", "편입생인데요 별빛권 어떤 게 있어?", "새내기 별빛권 뭐뭐 있어?", "신입생은 뭐 있어?"):
+            with self.subTest(question=question):
+                self.assertIn("종류", search_query(question).split())
 
     def test_other_questions_do_not(self):
         for question in (
@@ -1014,7 +1018,7 @@ class WhatIsThereTests(unittest.TestCase):
             "별빛권 받으려면 뭐가 있어야 해?",
             # 낱말이 더 있으면 무엇을 묻는지는 그 낱말이 알려 준다.
             "별빛권 신청 서류 뭐가 있어?",
-            "별빛권 있어?", "뭐 있어?",
+            "별빛권 있어?", "뭐 있어?", "신입생인데 별빛권 신청 서류 뭐가 있어?",
         ):
             with self.subTest(question=question):
                 self.assertNotIn("종류", search_query(question).split())
@@ -1327,10 +1331,32 @@ class SeasonWordTests(unittest.TestCase):
             ("2학년인데 이번에 12학점만 신청했어요. 등록금 덜 내나요?", True), ("신입생 등록금 얼마예요?", True), ("새내기인데 학비 반만 내도 돼?", True), ("4학년 2학기 등록금 전액 내?", True), ("7학기째인데 수업료 줄어?", True),
             ("3학년 때 학점을 적게 들으면 등록금이 깎여요?", True), ("2학년 등록금 언제까지 내?", False), ("등록금 얼마야?", False), ("2학년인데 기숙사비 얼마야?", False), ("9학기째인데 등록금 덜 내?", False), ("5학년인데 등록금 얼마야?", False),
             ("2학년 계절학기 등록금 얼마야?", False), ("3학년인데 장학금으로 등록금 전액 돼?", False), ("4학년인데 초과학기 등록금 얼마야?", False), ("대학원 2학년 등록금 얼마야?", False), ("2학년인데 등록금 얼마 환불돼?", False),
-            ("4학년인데 졸업 못 하면 등록금 얼마야?", False), ("2학기 등록금 얼마야?", False), ("5년째 3학년인데 등록금 얼마야?", False),
+            ("4학년인데 졸업 못 하면 등록금 얼마야?", False), ("2학기 등록금 얼마야?", False), ("5년째 3학년인데 등록금 얼마야?", False), ("4학년인데 9학기째 등록금 얼마야?", False), ("4학년인데 10 학기째 등록금 얼마야?", False),
+            ("2학년인데 6학점만 들으면 등록금 깎아줘?", True), ("신입생인데 한 과목만 들으면 등록금 싸져?", True), ("2학년인데 등록금 깎아줘?", False), ("신입생인데 수업료 할인돼?", False),
+            ("3학년이고 12학점 듣는데 등록금 언제까지 내?", False),  # 얼마인지 묻지 않았다.
         ):
             with self.subTest(question=question):
                 self.assertEqual("관계없이" in search_query(question).split(), added)
+        # 등록금이 바뀌는지 물으면 학기마다 정해 알린다는 항의 말로도 찾는다.
+        for question, added in (
+            ("1년 쉬다가 오면 등록금 바뀌어?", True), ("좀 쉬면 학비 바뀔까?", True), ("쉬면 수업료가 바뀝니까?", True), ("쉬는 동안 등록금 오르나요?", True), ("쉬면 등록금 또 오를까?", True), ("쉬면 등록금이 오릅니까?", True), ("쉬는 동안 등록금 인상돼?", True),
+            ("한 학기 휴학하면 등록금 올라?", True), ("다음 학기에 등록금 달라져?", True), ("2025학년도에 쉬면 등록금 올라?", True), ("2019학기 등록금 올라?", True), ("등록금이 올라서 한 학기 쉬고 싶어", False), ("등록금이 달라서 좀 쉬려고", False), ("한 학기 쉬면 기숙사비 올라?", False),
+            ("복학하면 등록금 올라?", False), ("전과하면 등록금 바뀌어?", False), ("2학년 되면 등록금 올라?", False),
+            *((f"쉬다 와서 {other} 등록금 달라져?", False) for other in (
+                "장학금 받으면", "국장 받으면", "유예하면", "계절학기면", "대학원", "석사", "박사", "환불받을", "반환받을", "분납하면", "초과하면", "추가로 내는", "못 졸업하면", "학점 줄이면", "한 과목이면", "하나만 들으면", "하나만 듣는데", "하나만 듣고",
+                "막학기", "수료하면", "복수전공하면", "복전하면", "부전공하면", "연계전공하면", "융합전공하면", "9학기째", "10 학기째", "5학년은", "6년째인데",
+            )),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual({"등록금액", "공고"} <= {*everyday_words(question)}, added)
+        # 학점을 말하지 않고 깎아 달라고만 하면 감면을 물은 것이다. 「신입생인데 등록금 깎아줘?」에 감면의 조를 찾지 못했다.
+        for question, added in (
+            ("신입생인데 등록금 깎아줘?", True), ("편입생인데 학비 좀 깎아 주나요?", True), ("등록금 할인되는 사람 있어?", True), ("수업료 싸게 내는 방법 있어?", True), ("학비 저렴하게 다니는 방법", True),
+            ("2학년인데 6학점만 들으면 등록금 깎아줘?", False), ("한 과목만 들으면 등록금 깎여?", False), ("장학금 받으면 등록금 깎여?", False), ("9학기째인데 등록금 깎아줘?", False), ("초과학기 등록금 할인돼?", False),
+            ("졸업유예하면 등록금 깎아줘?", False), ("계절학기 등록금 할인돼?", False), ("대학원 등록금 깎아줘?", False), ("등록금 얼마야?", False), ("기숙사비 깎아줘?", False),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual("감면" in search_query(question).split(), added)
         for question, added in (("학점등록제 있어요?", True), ("학점별 등록제인가요?", True), ("학점별 등록금 알려줘", False), ("학점 등록 언제 해?", False)):
             with self.subTest(question=question):
                 self.assertEqual("해당액" in search_query(question).split(), added)
