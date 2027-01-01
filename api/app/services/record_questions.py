@@ -446,7 +446,7 @@ _YEAR_TERM = _any(
     r"(?P<a>20\d\d)(?:학년도|년도|년|-)?(?P<b>[12])(?:학기|$|\D)", r"\b(?P<c>20\d\d)[ -]?(?:semester|term|s)? ?(?P<d>[12])\b", r"\b(?:semester|term) (?P<f>[12])(?: of| in)? (?P<e>20\d\d)\b", r"(?P<g>20\d\d)(?:学年|年)?第?(?P<h>[12一二])学期",
     _whole(r"(?P<i>20\d\d)(?: (?:के|का|में))? सेमेस्टर (?P<j>[12])"),
 )
-_GRADE_TERM = _any(r"(?P<a>[1-4])학년(?P<b>[12])학기", r"\byear (?P<c>[1-4]) (?:semester|term) (?P<d>[12])\b", r"大(?P<e>[一二三四])(?P<f>上|下)", r"(?P<g>[1-4一二三四])年级第?(?P<h>[12一二])学期",
+_GRADE_TERM = _any(r"(?P<a>[1-4])학년(?P<b>[12])학기", r"\byear (?P<c>[1-4]) (?:semester|term) (?P<d>[12])\b", r"大(?P<e>[一二三四])(?P<f>上|下)", r"大(?P<k>[一二三四])第?(?P<l>[12一二])学期", r"(?P<g>[1-4一二三四])年级第?(?P<h>[12一二])学期",
                     _whole(r"(?:वर्ष|साल|ईयर) (?P<i>[1-4])(?: (?:के|का|में))? सेमेस्टर (?P<j>[12])"))
 _SCHOOL_YEAR = _any(
     r"[1-4]학년", r"\b(?:freshman|sophomore|junior|senior|first|second|third|fourth) year\b", r"\byear [1-4]\b", r"大[一二三四]", r"[1-4一二三四]年级",
@@ -469,9 +469,13 @@ _ASKED_GRADE = re.compile(
 )
 
 
+# 「A+ 몇 개야?」, 「拿过几个A+？」처럼 +나 0까지 적은 성적은 뒤에 「받은」이 없어도 성적이다. C++은 아니다.
+_SIGNED_GRADE = re.compile(r"(?<![a-z])(?P<letter>[a-d])(?P<sign>[+0])(?![+\d])(?P<spoken>)\s*(?P<above>이상|以上|or (?:higher|above|better))?(?!\s*(?:학점)?\s*(?:이하|밑|아래|미만|보다|以下|or (?:lower|below)))")
+
+
 def asked_grades(message: str) -> tuple[str, ...]:
     """「D 받은 과목 있어?」가 묻는 성적. D는 D+와 D0을 모두 뜻한다. 「C+ 이하」처럼 범위를 물은 말은 빈 값이다."""
-    match = _ASKED_GRADE.search(_plain(message))
+    match = _ASKED_GRADE.search(_plain(message)) or _SIGNED_GRADE.search(_plain(message))
     if match is None:
         return ()
     letter, sign = (match["letter"] or _GRADE_LETTERS[match["spoken"]]).upper(), match["sign"]
@@ -501,7 +505,7 @@ _CAREER_EDUCATION = _any(r"취업진로", r"진로교육", r"취업교육", r"\b
 
 _BASIC_MAJOR = _any(r"기본전공", r"\bbasic major\b", r"\bcore major\b", r"(?:基础|基本)专业", r"专业基础", _whole(r"बेसिक मेजर", r"मूल मेजर"))
 _ADVANCED_MAJOR = _any(
-    r"심화전공", r"심화트랙", r"트랙", r"\badvanced major\b", r"\b(?:major )?tracks?\b", r"(?:深化|进阶|高级)专业", r"专业(?:深化|方向)",
+    r"심화전공", r"심화트랙", r"트랙", r"\badvanced major\b", r"(?<!lost )(?<!keep )(?<!on )\b(?:major )?tracks?\b", r"(?:深化|进阶|高级)专业", r"专业(?:深化|方向)",
     _whole(r"एडवांस्ड मेजर", r"उन्नत मेजर", r"ट्रैक"),
 )
 _THESIS = _any(r"졸업논문", r"논문", r"졸논", r"졸작", r"졸업작품", r"\bthesis\b", r"论文", _whole(r"थीसिस", r"शोध ?-?प्रबंध"))
@@ -536,6 +540,16 @@ def _focus(topic: RecordTopic, read: _Read) -> str | None:
             return "y%d-%d" % _numbers(match)
         return "latest" if _LATEST.search(read.text) else None
     return None
+
+
+def sharpen(question: RecordQuestion, message: str) -> RecordQuestion:
+    """AI가 고른 「성적」이나 「들은과목」에, 글에 적힌 과목 이름과 학기를 붙인다. 「大二第一学期我上了什么课」는 2학년 1학기다."""
+    if question.topic != "grades" or question.focus not in (None, "taken", "latest"):
+        return question
+    if question.focus == "taken" and find_courses(message)[0]:
+        return RecordQuestion("grades", "course")  # 「캡스톤 한 걸로 나오나」: 이름을 댔으면 목록이 아니라 그 과목을 답한다.
+    focus = _focus("grades", _read(message))
+    return RecordQuestion("grades", focus) if focus and focus[-1].isdigit() else question
 
 
 def _made_of(text: str, words: frozenset[str]) -> bool:
@@ -675,9 +689,14 @@ def _judge(read: _Read, message: str, before: RecordQuestion | None) -> RecordQu
 
 
 def asks_outside_record(message: str) -> bool:
-    """장소·차이·기준점처럼 기록에 없는 것을 묻거나, 친구·다른 학번·가정의 이야기인지. 이런 글은 AI에게도 묻지 않는다."""
-    asked = [_read(sentence) for sentence in _asking(message)]
-    return any(read.rules.others.search(read.text) or _NOT_IN_RECORD.search(read.text) for read in asked)
+    """장소·차이·기준점처럼 기록에 없는 것을 묻는지. 이런 글은 AI에게도 묻지 않는다."""
+    return any(_NOT_IN_RECORD.search(_read(sentence).text) for sentence in _asking(message))
+
+
+def speaks_of_self(message: str) -> bool:
+    """「나·내·제」, I, 我, मैं처럼 자기를 가리키는 말이 있는지."""
+    read = _read(message)
+    return bool(read.rules.own.search(read.spaced))
 
 
 def read_question(message: str, previous: Sequence[str] = ()) -> RecordQuestion | None:

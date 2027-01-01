@@ -31,8 +31,8 @@ from app.services.curriculum_ce import COURSE_NAMES
 from app.services.demo_login import DEMO_ACCOUNTS
 from app.services.localize import Lang
 from app.services.record_answer import TOPICS, build_record_answer
-from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asked_grades, read_question
-from app.services.record_sorter import SORT_PROMPT, read_label, sort_messages, worth_asking
+from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asked_grades, read_question, sharpen
+from app.services.record_sorter import RULES, SORT_PROMPT, decide, read_label, sort_messages, worth_asking
 from app.services.student_record import build_student_record, read_progress
 
 
@@ -824,6 +824,34 @@ class RouteTest(unittest.TestCase):
                 self.assertEqual(body, {**self.ask_live(self.app(CallsTransport(final)), message), "latency_ms": body["latency_ms"]})
                 self.assertEqual(len(transport.calls), 2)
 
+    def test_a_long_question_is_looked_at_twice(self):
+        """길게 적은 글은 낱말표가 기록이라고 해도 AI가 한 번 더 본다. AI가 답하지 못하면 낱말표대로 간다."""
+        message = "진로상담 횟수 모자라면 제가 졸업을 못 하는 건가요, 아니면 그냥 권장 사항인가요?"
+        self.assertIsNotNone(read_question(message))
+        final = sse(delta(content="제3조에 따르면 별빛은 다섯 등급입니다."))
+        for said, topic in ((sse(delta(content="규정")), None), (sse(delta(content="졸업")), "extracurricular"), (b"", "extracurricular"), (sse(delta(content="모름")), "extracurricular")):
+            with self.subTest(said=said):
+                body = self.ask_live(self.app(CallsTransport(said, final)), message, **self.SIGNED_IN)
+                self.assertEqual(body["record"]["topic"] if topic else body.get("record"), topic)
+        self.assertEqual(self.ask(self.app(), message, **self.SIGNED_IN)["record"]["topic"], "extracurricular")  # AI가 없는 서버
+
+    def test_the_more_specific_of_the_two_is_used(self):
+        whole, part, other = RecordQuestion("credits"), RecordQuestion("credits", "major"), RecordQuestion("graduation")
+        self.assertEqual(decide(whole, other), other)
+        self.assertEqual(decide(part, other), part)
+        self.assertEqual(decide(part, None), part)
+        self.assertEqual(decide(None, other), other)
+        self.assertIsNone(decide(part, RULES))
+        self.assertIsNone(decide(None, None))
+        self.assertEqual(sharpen(RecordQuestion("grades", "taken"), "大二第一学期我都上了些什么课来着"), RecordQuestion("grades", "y2-1"))
+        self.assertEqual(sharpen(RecordQuestion("grades", "taken"), "캡스톤 했는걸로 나오나"), RecordQuestion("grades", "course"))
+        self.assertEqual(sharpen(RecordQuestion("grades"), "제일 잘 나온 학기가 언제였지"), RecordQuestion("grades"))
+
+    def test_grades_with_a_sign_are_read_anywhere(self):
+        for message, grades in (("4년 동안 A+ 몇 개나 건졌나", ("A+",)), ("我拿过几个A+？", ("A+",)), ("how many A+ did I get", ("A+",)), ("C++ 성적", ()), ("C+ 이하 과목", ()), ("a class I took", ())):
+            self.assertEqual(asked_grades(message), grades, message)
+        self.assertTrue(build_record_answer(RecordQuestion("grades"), "A+ 몇 개야 나", "demo-d05", None)["answer"].startswith("A+ 성적을 받은 과목: 컴퓨터공학입문."))
+
     def test_a_slow_sorter_is_not_waited_for(self):
         async def never(url, headers, body, timeout):
             await asyncio.sleep(60)
@@ -835,6 +863,10 @@ class RouteTest(unittest.TestCase):
     def test_the_sorter_is_asked_only_for_signed_in_students_and_record_words(self):
         message = self.MISSED
         final = sse(delta(content="제3조에 따르면 별빛은 다섯 등급입니다."))
+        # 짧고 분명한 기록 질문은 낱말표만으로 바로 답한다.
+        short = CallsTransport()
+        self.assertIn("record", self.ask_live(self.app(short), self.OWN_QUESTION, **self.SIGNED_IN))
+        self.assertEqual(short.calls, [])
         for asked, fields in ((message, {}), (message, {"use_academic_data": False, "student_id": "demo-d02"}), ("별빛 등급이 뭐야?", self.SIGNED_IN)):
             with self.subTest(asked=asked, fields=fields):
                 transport = CallsTransport(final)
@@ -851,7 +883,8 @@ class RouteTest(unittest.TestCase):
                 with self.subTest(line=line):
                     self.assertIsNotNone(question)
                     self.assertTrue(build_record_answer(question, "아무 말", "demo-d05", None)["answered"])
-        self.assertIsNone(read_label("규정"))
+        self.assertEqual(read_label("규정"), RULES)
+        self.assertIsNone(read_label("기록"))
         self.assertEqual(read_label("「전공학점」\n"), RecordQuestion("credits", "major"))
 
     def test_the_model_never_receives_the_record(self):

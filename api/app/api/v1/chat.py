@@ -28,7 +28,7 @@ from app.services.menu_answer import build_menu_answer
 from app.services.menu_questions import read_menu_question
 from app.services.record_answer import build_record_answer
 from app.services.record_questions import RecordQuestion, read_question
-from app.services.record_sorter import worth_asking
+from app.services.record_sorter import decide, needs_second_look, worth_asking
 from app.services.student_record import is_student
 
 
@@ -135,33 +135,20 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
     return result, chat_retrieval is not None
 
 
-def _record_result(request: ChatRequest, state) -> dict | None:
-    """로그인한 가상 학생이 자기 기록을 물었으면 기록으로 만든 답을, 아니면 None을 돌려준다. 낱말표만 보고 AI는 부르지 않는다."""
-
-    if not _knows_student(request):
-        return None
-    question = read_question(request.message, request.previous_questions)
-    return _record_answer(request, state, question) if question is not None else None
-
-
-async def _sorted_record_result(request: ChatRequest, state) -> dict | None:
-    """낱말표가 놓친 질문을 AI에게 한 번 더 보인다. 기록표에 있는 것을 가리키는 낱말이 없으면 묻지 않는다."""
-
-    ai = getattr(state, "ai_chat", None)
-    if ai is None or not _knows_student(request) or not worth_asking(request.message):
-        return None
-    question = await ai.sort_record(request.message, request.previous_questions)
-    return _record_answer(request, state, question) if question is not None else None
-
-
-def _knows_student(request: ChatRequest) -> bool:
-    return request.use_academic_data and is_student(request.student_id)
-
-
 async def _ready_result(request: ChatRequest, state, feed: MenuFeed) -> dict | None:
-    """규정을 찾지 않고 바로 만들 수 있는 답. 기록(낱말표) → 식단 → 기록(AI) 차례로 본다."""
+    """규정을 찾지 않고 바로 만들 수 있는 답. 로그인한 가상 학생이 자기 기록을 물었으면 기록으로, 식단을 물었으면 식단으로 답한다.
 
-    return _record_result(request, state) or await _menu_result(request, feed) or await _sorted_record_result(request, state)
+    기록을 물었는지는 낱말표가 먼저 본다. 낱말표가 놓쳤거나 길게 적은 글만 AI에게 한 낱말로 고르게 한다. AI가 없거나 늦으면 낱말표대로 간다.
+    """
+
+    signed_in = request.use_academic_data and is_student(request.student_id)
+    question = read_question(request.message, request.previous_questions) if signed_in else None
+    if question is None and (menu := await _menu_result(request, feed)) is not None:
+        return menu
+    ai = getattr(state, "ai_chat", None)
+    if signed_in and ai is not None and (worth_asking(request.message) if question is None else needs_second_look(request.message)):
+        question = decide(question, await ai.sort_record(request.message, request.previous_questions))
+    return _record_answer(request, state, question) if question is not None else None
 
 
 def _record_answer(request: ChatRequest, state, question: RecordQuestion) -> dict:

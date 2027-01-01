@@ -1715,10 +1715,10 @@ class AiChat:
                         raise AiUnavailable
         return "".join(parts).strip()
 
-    async def sort_record(self, message: str, previous: Sequence[str] = ()) -> RecordQuestion | None:
-        """낱말표가 알아듣지 못한 질문이 이 학생의 기록을 묻는 것인지 AI에게 한 낱말로 고르게 한다.
+    async def sort_record(self, message: str, previous: Sequence[str] = ()) -> RecordQuestion | str | None:
+        """이 학생의 기록을 묻는 글인지 AI에게 한 낱말로 고르게 한다. 규정을 묻는 글이면 record_sorter.RULES다.
 
-        보내는 것은 질문뿐이다. 늦거나 실패하거나 정해 둔 낱말이 아니면 None이라서, 전처럼 규정 검색으로 간다.
+        보내는 것은 질문뿐이다. 늦거나 실패하거나 정해 둔 낱말이 아니면 None이라서, 낱말표가 정한 대로 간다.
         """
 
         started = self._clock()
