@@ -45,6 +45,8 @@ from app.services.open_case import (
     ANSWER_EXAMPLES, OPEN_CASE_FORMATS, asks_for_a_limit, asks_whether, compares_a_number, leaves_open, names_the_matter, only_not_stated,
     open_case_prompt,
 )
+from app.services.record_questions import RecordQuestion
+from app.services.record_sorter import MAX_LABEL_CHARS, SORT_SECONDS, read_label, sort_messages
 from app.services.retake_question import with_retake_terms
 
 
@@ -1613,12 +1615,13 @@ class AiChat:
 
     def request_body(
         self, result: dict, message: str, mode: str, *, lang: str = "ko", translating: bool = False,
-        markdown: bool = False, previous: Sequence[str] = (),
+        markdown: bool = False, previous: Sequence[str] = (), sorting: bool = False,
     ) -> bytes:
         payload = {
             "model": self._settings.model,
             "messages": (
-                follow_up_messages(previous, message) if previous
+                sort_messages(_clean(message), [_clean(question) for question in previous]) if sorting
+                else follow_up_messages(previous, message) if previous
                 else translation_messages(message) if translating
                 else build_messages(result, message, lang=lang, markdown=markdown)
             ),
@@ -1641,7 +1644,7 @@ class AiChat:
     async def _pieces(
         self, result: dict, message: str, mode: str, started: float, *,
         lang: str = "ko", slot_held: bool = False, translating: bool = False, markdown: bool = False,
-        previous: Sequence[str] = (),
+        previous: Sequence[str] = (), sorting: bool = False,
     ) -> AsyncIterator[tuple[str, str]]:
         """자리를 잡고 위쪽에 묻는다. ("thinking" | "answer", 조각)을 차례로 낸다."""
 
@@ -1663,6 +1666,7 @@ class AiChat:
                     self.request_headers(),
                     self.request_body(
                         result, message, mode, lang=lang, translating=translating, markdown=markdown, previous=previous,
+                        sorting=sorting,
                     ),
                     limits.connect,
                 ),
@@ -1710,6 +1714,23 @@ class AiChat:
                     if sum(map(len, parts)) > limit:
                         raise AiUnavailable
         return "".join(parts).strip()
+
+    async def sort_record(self, message: str, previous: Sequence[str] = ()) -> RecordQuestion | None:
+        """낱말표가 알아듣지 못한 질문이 이 학생의 기록을 묻는 것인지 AI에게 한 낱말로 고르게 한다.
+
+        보내는 것은 질문뿐이다. 늦거나 실패하거나 정해 둔 낱말이 아니면 None이라서, 전처럼 규정 검색으로 간다.
+        """
+
+        started = self._clock()
+        try:
+            async with asyncio.timeout(SORT_SECONDS):
+                await self._slots.acquire(SORT_SECONDS)
+                try:
+                    return read_label(await self._short_answer(message, started, MAX_LABEL_CHARS, previous=previous, sorting=True), message)
+                finally:
+                    self._slots.release()
+        except Exception:
+            return None
 
     async def localized_events(
         self, message: str, mode: str, search: Callable[[str], dict], *, lang: str = "ko", markdown: bool = False,

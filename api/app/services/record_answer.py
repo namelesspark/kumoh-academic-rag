@@ -648,15 +648,25 @@ def _course(desk: Desk) -> Reply:
             ))
             continue
         name = desk.course_name(code)
-        facts = [desk.say("{course}: 들은 기록이 없습니다.", course=name)]
+        facts, term = [desk.say("{course}: 들은 기록이 없습니다.", course=name)], term_label(progress.next_term, lang)
+        opens, reason = _open_next(desk, code, passed) if listed_course is not None else (False, None)
+        if listed_course is not None and (asked_next := _NEXT_ASKED.search(desk.message)):
+            # 「다음 학기에 들을 수 있어?」에는 된다, 안 된다부터 말하고 까닭을 잇는다.
+            facts = [
+                desk.say("{course}: 다음 학기({term})에 들을 수 있습니다.", course=name, term=term) if opens
+                else desk.say("{course}: 다음 학기({term})에는 권하지 않습니다.", course=name, term=term),
+                *_before(desk, code, passed), reason,
+            ]
         if listed_course is not None:
             kind, planned = LABELS(_KIND_LABELS[listed_course.kind], lang), planned_label(listed_course.year, listed_course.semester, lang)
             facts.extend(_listing(desk, code)) if former_rules else facts.append(
                 desk.say("{kind} 과목이라 졸업하려면 들어야 합니다({planned} 편성).", kind=kind, planned=planned) if must
                 else desk.say("{kind} 과목이라 꼭 들어야 하는 것은 아닙니다({planned} 편성).", kind=kind, planned=planned)
             )
-            facts.extend(_before(desk, code, passed))
-            facts.extend(_open_next(desk, code, passed))
+            if not asked_next:
+                facts.extend(_before(desk, code, passed))
+                if opens:
+                    facts.append(desk.say("다음 학기({term})에 들을 수 있습니다.", term=term))
         blocks.append(desk.join(*facts))
     graded = any(same_course(attempt.listed_code) in _named_codes(desk) for attempt in progress.attempts)
     return Reply(blocks, articles=[_REGISTRATION] if _RETAKE_ASKED.search(desk.message) else [_GRADES] if graded else [])
@@ -680,19 +690,16 @@ def _before(desk: Desk, code: str, passed: set[str]) -> list[str]:
     return [desk.say("선수과목표에 먼저 들어야 한다고 적힌 과목은 없습니다.")] if _PREREQUISITE.search(desk.message) else []
 
 
-def _open_next(desk: Desk, code: str, passed: set[str]) -> list[str]:
-    """다음 학기에 들을 수 있는지. 들을 수 없을 때는 다음 학기를 물었을 때만 까닭을 적는다."""
-    progress, lang, course = desk.progress, desk.lang, curriculum.COURSES[code]
-    term = term_label(progress.next_term, lang)
+def _open_next(desk: Desk, code: str, passed: set[str]) -> tuple[bool, str | None]:
+    """다음 학기에 들을 수 있는지와, 들을 수 없는 까닭. 선수과목이 까닭이면 `_before`가 이미 적으므로 None이다."""
+    progress, course = desk.progress, curriculum.COURSES[code]
     if progress.can_take_next(code):
-        return [desk.say("다음 학기({term})에 들을 수 있습니다.", term=term)]
-    if not _NEXT_ASKED.search(desk.message):
-        return []
+        return True, None
     if course.semester != progress.next_term[1]:
-        return [desk.say("{semester}학기 과목이라 다음 학기({term}) 편성표에는 없습니다.", semester=course.semester, term=term)]
+        return False, desk.say("편성표에서 {semester}학기에 여는 과목입니다.", semester=course.semester)
     if curriculum.PREREQUISITES.get(code, code) not in {*passed, code}:
-        return [desk.say("그래서 다음 학기({term})에 들을 과목으로는 권하지 않습니다.", term=term)]
-    return [desk.say("편성표에서 {year}학년 과목이라 다음 학기({term})에는 아직 이릅니다.", year=course.year, term=term)]
+        return False, None
+    return False, desk.say("편성표에서 {year}학년 과목이라 아직 이릅니다.", year=course.year)
 
 
 _FACT_ASKED = re.compile(r"필수|전필|몇\s*학년|required|mandatory|which year|必修|几年级|अनिवार्य", re.IGNORECASE)

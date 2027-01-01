@@ -27,7 +27,8 @@ from app.services.chat_stub import build_stub_chat_result
 from app.services.menu_answer import build_menu_answer
 from app.services.menu_questions import read_menu_question
 from app.services.record_answer import build_record_answer
-from app.services.record_questions import read_question
+from app.services.record_questions import RecordQuestion, read_question
+from app.services.record_sorter import worth_asking
 from app.services.student_record import is_student
 
 
@@ -135,13 +136,35 @@ def _search(request: ChatRequest, state, *, query: str | None = None) -> tuple[d
 
 
 def _record_result(request: ChatRequest, state) -> dict | None:
-    """로그인한 가상 학생이 자기 기록을 물었으면 기록으로 만든 답을, 아니면 None을 돌려준다."""
+    """로그인한 가상 학생이 자기 기록을 물었으면 기록으로 만든 답을, 아니면 None을 돌려준다. 낱말표만 보고 AI는 부르지 않는다."""
 
-    if not (request.use_academic_data and is_student(request.student_id)):
+    if not _knows_student(request):
         return None
     question = read_question(request.message, request.previous_questions)
-    if question is None:
+    return _record_answer(request, state, question) if question is not None else None
+
+
+async def _sorted_record_result(request: ChatRequest, state) -> dict | None:
+    """낱말표가 놓친 질문을 AI에게 한 번 더 보인다. 기록표에 있는 것을 가리키는 낱말이 없으면 묻지 않는다."""
+
+    ai = getattr(state, "ai_chat", None)
+    if ai is None or not _knows_student(request) or not worth_asking(request.message):
         return None
+    question = await ai.sort_record(request.message, request.previous_questions)
+    return _record_answer(request, state, question) if question is not None else None
+
+
+def _knows_student(request: ChatRequest) -> bool:
+    return request.use_academic_data and is_student(request.student_id)
+
+
+async def _ready_result(request: ChatRequest, state, feed: MenuFeed) -> dict | None:
+    """규정을 찾지 않고 바로 만들 수 있는 답. 기록(낱말표) → 식단 → 기록(AI) 차례로 본다."""
+
+    return _record_result(request, state) or await _menu_result(request, feed) or await _sorted_record_result(request, state)
+
+
+def _record_answer(request: ChatRequest, state, question: RecordQuestion) -> dict:
     retrieval = state.chat_retrieval
     return build_record_answer(
         question, request.message, request.student_id, request.session_id, lang=request.lang,
@@ -230,10 +253,8 @@ async def post_chat(request: ChatRequest, http_request: Request, feed: MenuFeed 
     """
 
     state = http_request.app.state
-    if (record := _record_result(request, state)) is not None:
-        return _json_response(record)
-    if (menu := await _menu_result(request, feed)) is not None:
-        return _json_response(menu)
+    if (ready := await _ready_result(request, state, feed)) is not None:
+        return _json_response(ready)
     if _asks_before_search(request, state):
         finished, body = await run_until_disconnect(http_request.receive, _localized_complete(request, state))
         if not finished:
@@ -283,7 +304,7 @@ async def post_chat_stream(request: ChatRequest, http_request: Request, feed: Me
     """질문을 받아 답을 조각 전송(SSE, Server-Sent Events)으로 흘려보낸다."""
 
     state = http_request.app.state
-    ready = _record_result(request, state) or await _menu_result(request, feed)
+    ready = await _ready_result(request, state, feed)
     if ready is not None:
         return EventStreamResponse(encode_events(static_events(ready, notice=False, lang=request.lang), lang=request.lang))
     if _asks_before_search(request, state):

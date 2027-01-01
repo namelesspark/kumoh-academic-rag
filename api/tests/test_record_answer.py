@@ -4,6 +4,8 @@
 셋째는 질문 주소 두 개가 로그인한 학생에게만 이 답을 주고 나머지는 전과 똑같이 답하는지다. 학생·규정·AI는 모두 가상이다.
 """
 
+import asyncio
+import json
 import re
 import sys
 import time
@@ -30,6 +32,7 @@ from app.services.demo_login import DEMO_ACCOUNTS
 from app.services.localize import Lang
 from app.services.record_answer import TOPICS, build_record_answer
 from app.services.record_questions import MAX_QUESTION_CHARS, RecordQuestion, asked_grades, read_question
+from app.services.record_sorter import SORT_PROMPT, read_label, sort_messages, worth_asking
 from app.services.student_record import build_student_record, read_progress
 
 
@@ -550,9 +553,10 @@ class AnswerTest(unittest.TestCase):
 
     def test_next_term_question_about_one_course_says_why_not(self):
         answer = text_of("알고리즘 다음 학기에 들을 수 있어?", "demo-d06")
-        self.assertIn("아직 이수하지 않았습니다. 그래서 다음 학기(2027학년도 1학기)에 들을 과목으로는 권하지 않습니다.", answer)
-        self.assertIn("2학기 과목이라 다음 학기(2027학년도 1학기) 편성표에는 없습니다.", answer)
-        self.assertIn("다음 학기(2027학년도 1학기)에 들을 수 있습니다.", text_of("운영체제 다음 학기에 들을 수 있어?", "demo-d05"))
+        first, second = answer.split("\n\n")[:2]
+        self.assertTrue(first.startswith("알고리즘1(GA3019): 다음 학기(2027학년도 1학기)에는 권하지 않습니다. 먼저 들어야 하는 과목은 자료구조(GA3006)이고, 아직 이수하지 않았습니다."), first)
+        self.assertTrue(second.startswith("알고리즘2(GA3042): 다음 학기(2027학년도 1학기)에는 권하지 않습니다. 편성표에서 2학기에 여는 과목입니다."), second)
+        self.assertTrue(text_of("운영체제 다음 학기에 들을 수 있어?", "demo-d05").startswith("운영체제(GA3020): 다음 학기(2027학년도 1학기)에 들을 수 있습니다."))
 
     def test_taken_courses_by_term(self):
         whole = text_of("나 지금까지 뭐 들었어?", "demo-d05")
@@ -779,6 +783,76 @@ class RouteTest(unittest.TestCase):
         for message in ("졸업 요건이 뭐야?", "안녕"):
             with self.subTest(message=message):
                 self.assertEqual(self.ask(self.app(), message, **self.SIGNED_IN), self.ask(self.app(), message))
+
+    # 낱말표로는 알 수 없는 말투. 낱말표가 이 말을 알아듣게 되면 다른 말로 바꾼다.
+    MISSED = "제일 잘 본 학기가 언제였어? ㅋㅋ"
+
+    def ask_live(self, application, message, **fields):
+        """AI를 부르는 요청은 진짜 이벤트 루프가 있는 쪽으로 보낸다."""
+        return json.loads(stream_app(application, CHAT, json_body={"message": message, "session_id": SESSION, **fields}).text())
+
+    def test_a_question_the_word_lists_miss_is_sorted_by_the_model(self):
+        """낱말표가 놓친 질문은 AI가 한 낱말로 고르고, 답은 기록으로 만든다. AI에게는 질문만 간다."""
+        message = self.MISSED
+        self.assertIsNone(read_question(message))
+        for path in (CHAT, STREAM):
+            with self.subTest(path=path):
+                transport = CallsTransport(sse(delta(content="성적")))
+                application = self.app(transport)
+                payload = {"message": message, "session_id": SESSION, "previous_questions": ["휴학은 몇 번 할 수 있어?"], **self.SIGNED_IN}
+                if path == CHAT:
+                    body = json.loads(stream_app(application, CHAT, json_body=payload).text())
+                else:
+                    body = parse_events(stream_app(application, STREAM, json_body=payload).text())[0][1]
+                self.assertEqual(body["record"]["topic"], "grades")
+                self.assertEqual(len(transport.calls), 1)
+                sent = transport.calls[0]
+                self.assertEqual(sent["messages"], sort_messages(message, ["휴학은 몇 번 할 수 있어?"]))
+                self.assertEqual(sent["reasoning_effort"], "none")
+                self.assertNotIn("demo-d02", str(sent))
+                self.assertEqual(application.state.ai_chat.available_slots, 4)
+
+    def test_the_sorter_never_blocks_the_old_answer(self):
+        """AI가 「규정」이라고 하거나, 다른 말을 하거나, 길게 쓰거나, 끊기면 로그인하지 않은 것과 똑같이 답한다."""
+        message = "별빛 과목 등급이 뭐야?"
+        final = sse(delta(content="제3조에 따르면 별빛은 다섯 등급입니다."))
+        for said in (sse(delta(content="규정")), sse(delta(content="모름")), sse(delta(content="졸업을 물은 것으로 보입니다. 규정이 아닙니다.")), sse(delta(content="졸업"), done=False), b""):
+            with self.subTest(said=said):
+                transport = CallsTransport(said, final)
+                body = self.ask_live(self.app(transport), message, **self.SIGNED_IN)
+                self.assertNotIn("record", body)
+                self.assertEqual(body, {**self.ask_live(self.app(CallsTransport(final)), message), "latency_ms": body["latency_ms"]})
+                self.assertEqual(len(transport.calls), 2)
+
+    def test_a_slow_sorter_is_not_waited_for(self):
+        async def never(url, headers, body, timeout):
+            await asyncio.sleep(60)
+        chat = AiChat(SETTINGS, transport=never)
+        with patch("app.services.ai_chat.SORT_SECONDS", 0.05):
+            self.assertIsNone(asyncio.run(chat.sort_record("내 학점 상태 어때 보여")))
+        self.assertEqual(chat.available_slots, 4)
+
+    def test_the_sorter_is_asked_only_for_signed_in_students_and_record_words(self):
+        message = self.MISSED
+        final = sse(delta(content="제3조에 따르면 별빛은 다섯 등급입니다."))
+        for asked, fields in ((message, {}), (message, {"use_academic_data": False, "student_id": "demo-d02"}), ("별빛 등급이 뭐야?", self.SIGNED_IN)):
+            with self.subTest(asked=asked, fields=fields):
+                transport = CallsTransport(final)
+                self.ask_live(self.app(transport), asked, **fields)
+                self.assertNotIn(SORT_PROMPT, str(transport.calls))
+        self.assertFalse(worth_asking("학점 " * 200))
+        for asked in ("도서관 몇 시까지 해?", "Where is the library?", "图书馆几点关门", "셔틀버스 어디서 타?"):
+            self.assertFalse(worth_asking(asked), asked)
+
+    def test_every_label_has_an_answer(self):
+        for line in SORT_PROMPT.split("\n"):
+            if line.startswith("- ") and ": 내" in line:
+                question = read_label(line[2:].split(":")[0])
+                with self.subTest(line=line):
+                    self.assertIsNotNone(question)
+                    self.assertTrue(build_record_answer(question, "아무 말", "demo-d05", None)["answered"])
+        self.assertIsNone(read_label("규정"))
+        self.assertEqual(read_label("「전공학점」\n"), RecordQuestion("credits", "major"))
 
     def test_the_model_never_receives_the_record(self):
         """규정 질문은 로그인했어도 전과 똑같은 글이 AI로 간다. 학생 번호도, 기록도 넣지 않는다."""

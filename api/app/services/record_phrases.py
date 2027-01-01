@@ -237,17 +237,21 @@ SENTENCES = Phrasebook({
         "Its prerequisite is {course}, which you have not completed yet.",
         "先修课程为{course}，你尚未修完。",
     ),
-    "{semester}학기 과목이라 다음 학기({term}) 편성표에는 없습니다.": (
-        "It is a semester {semester} course, so it is not in the course table for next semester ({term}).",
-        "属于第{semester}学期课程，下学期（{term}）的课程编排表中没有。",
+    "{course}: 다음 학기({term})에 들을 수 있습니다.": (
+        "{course}: you can take it next semester ({term}).",
+        "{course}：下学期（{term}）可以修读。",
     ),
-    "그래서 다음 학기({term})에 들을 과목으로는 권하지 않습니다.": (
-        "So it is not recommended for next semester ({term}).",
-        "因此不建议下学期（{term}）修读。",
+    "{course}: 다음 학기({term})에는 권하지 않습니다.": (
+        "{course}: not recommended for next semester ({term}).",
+        "{course}：不建议下学期（{term}）修读。",
     ),
-    "편성표에서 {year}학년 과목이라 다음 학기({term})에는 아직 이릅니다.": (
-        "The course table plans it for year {year}, so next semester ({term}) is still early.",
-        "课程编排表中为{year}年级课程，下学期（{term}）修读为时尚早。",
+    "편성표에서 {semester}학기에 여는 과목입니다.": (
+        "The course table offers it in semester {semester}.",
+        "课程编排表中在第{semester}学期开设。",
+    ),
+    "편성표에서 {year}학년 과목이라 아직 이릅니다.": (
+        "The course table plans it for year {year}, so it is still early.",
+        "课程编排表中为{year}年级课程，现在修读为时尚早。",
     ),
     "선수과목표에 먼저 들어야 한다고 적힌 과목은 없습니다.": (
         "The prerequisite table lists no course you must take before it.",

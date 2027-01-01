@@ -586,6 +586,11 @@ _COURSE_BLOCKED = _any(
     r"수강신청", r"인원", r"정원", r"자리", r"빠졌", r"빠져", r"어떡", r"어떻게해야", r"공모전", r"강의실", r"몇시", r"족보", r"구입", r"빌려", r"기준", r"조건", r"자격", r"제한", r"차이", r"뜻", r"의미", r"개념", r"방법",
     r"\bdifference\b", r"\bcriteri\w*", r"\bclassroom\b", r"\bseats?\b", r"\bcontest\b", r"\buse\b", r"区别|标准|教室|名额", _whole(r"अंतर", r"क्लासरूम", r"सीट"),
 )
+# 기록에 없는 것을 묻는 말. 「나·내」가 있어도 기록으로 답하지 않는다: 「진로상담 어디서 신청해요? 저 한 번 남았는데」
+_NOT_IN_RECORD = _any(
+    r"어디(?:서|로|야|예요|에요|에있|인가)", r"다른(?:가|지|점|건)", r"다르", r"달라(?:요|$|\?)", r"일반적으로", r"넘어가", r"버려", r"몇점(?:부터|이하|이상|미만)", r"부터(?:나오|주는|뜨|받는)", r"졸업(?:을)?안하(?:고|면)", r"더다니",
+    r"\bwhere (?:do|can|should|is|are|to)\b(?! i stand)", r"\bwhich (?:building|office|room|website|site)\b", r"在哪", r"哪(?:里|儿|栋|座|个(?:楼|办公室|网站))", r"(?<!\S)(?:कहां|कहाँ|किधर)(?!\S)", r"\b(?:kahan|kahaan|kidhar)\b", r"\bpadh(?:ate|aya|ata|ai)\b", r"(?<!\S)पढ़ा(?:ते|या|ता)", r"(?:假如|如果|要是).*(?:会|吗)",
+)
 _NAMED_PARTS = ("basic_major", "advanced_major", "thesis", "volunteering")
 _PROGRESS = _any(
     r"얼마나", r"몇", r"남", r"채[우웠워]", r"부족", r"모자", r"통과", r"했", r"냈", r"가까", r"어디까지", r"진행", r"상태", r"완[료성]", r"끝", r"확인", r"기록", r"안들어도", r"다[하된됐]",
@@ -616,7 +621,7 @@ def _next(message: str, before: RecordQuestion | None) -> RecordQuestion | None:
                 answers.append(answer)
                 break
         else:
-            if read.rules.blocked.search(read.judged):
+            if read.rules.blocked.search(read.judged) or _NOT_IN_RECORD.search(read.text):
                 return None  # 물은 것 가운데 하나라도 규정을 묻는 것이면 규정 쪽에 맡긴다.
     return answers[0] if answers else None
 
@@ -624,7 +629,7 @@ def _next(message: str, before: RecordQuestion | None) -> RecordQuestion | None:
 def _within(read: _Read, whole: _Read) -> RecordQuestion | None:
     """묻는 마디만으로는 모자랄 때 앞에 적은 사정에서 주제나 누구의 일인지를 가져온다."""
     rules, topic = read.rules, _topic(read)
-    if rules.blocked.search(read.judged) or read.rules is not whole.rules:
+    if rules.blocked.search(read.judged) or _NOT_IN_RECORD.search(read.text) or read.rules is not whole.rules:
         return None
     asked = _states(read) or bool(rules.hint.search(read.text))
     if topic is None:
@@ -642,7 +647,7 @@ def _judge(read: _Read, message: str, before: RecordQuestion | None) -> RecordQu
     names, rest = find_courses(message)
     # 과목 이름에 든 글자(计算机网络의 计算, 글쓰기와발표의 발표)는 절차를 묻는 말이 아니라서 이름을 뺀 글에서 본다.
     bare = _read(rest) if names and rest.strip() else read
-    if rules.blocked.search(bare.judged):
+    if rules.blocked.search(bare.judged) or _NOT_IN_RECORD.search(bare.text):
         return None
     if names and topic in _COURSE_TOPICS and rules.course.search(read.text) and (_COURSE_FIRST.search(bare.text) or not _OTHER_COURSES.search(bare.text)):
         # 「나 운영체제 들었어?」: 나·내가 없어도 지금 상태나 먼저 들을 과목을 물으면 기록과 편성표로 답한다.
@@ -667,6 +672,12 @@ def _judge(read: _Read, message: str, before: RecordQuestion | None) -> RecordQu
     if before is not None:
         return question
     return question if rules.hint.search(read.text) and not rules.place.search(read.text) else None
+
+
+def asks_outside_record(message: str) -> bool:
+    """장소·차이·기준점처럼 기록에 없는 것을 묻거나, 친구·다른 학번·가정의 이야기인지. 이런 글은 AI에게도 묻지 않는다."""
+    asked = [_read(sentence) for sentence in _asking(message)]
+    return any(read.rules.others.search(read.text) or _NOT_IN_RECORD.search(read.text) for read in asked)
 
 
 def read_question(message: str, previous: Sequence[str] = ()) -> RecordQuestion | None:
