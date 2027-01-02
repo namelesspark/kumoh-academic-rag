@@ -1,0 +1,144 @@
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#0A2540;color:#fff;overflow:hidden;overscroll-behavior:none}
+body{font-family:"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all;-webkit-text-size-adjust:100%}
+.stage{position:fixed;inset:0;overflow:hidden;background:#0A2540;-webkit-user-select:none;user-select:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#gl.drag{cursor:grabbing}
+.shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 46%,rgba(4,16,30,0) 52%,rgba(4,16,30,.42) 100%)}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+
+/* 제목 */
+.head{position:absolute;left:36px;right:36px;top:30px;margin:0;pointer-events:none}
+#hbox{display:inline-block;vertical-align:top;max-width:100%}
+.head h1{margin:0;font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center}
+.head h1::before{content:"";flex:none;width:8px;height:24px;margin:0 38px 0 6px;background:#38BDF8;box-shadow:12px 0 0 #00A3D9,24px 0 0 #005B96;transform:skewX(-24deg)}
+.sub{margin:9px 0 0;padding-bottom:5px;font-size:15px;line-height:1.4;color:#B5CCE2}
+.sub b{color:#fff;font-weight:800;letter-spacing:.02em}
+.sub em{font-style:normal;color:#E4F0FB;padding-bottom:2px;border-bottom:2px solid transparent;transition:color .3s,border-color .3s}
+.sub em.on{color:#38BDF8;border-bottom-color:#38BDF8}
+/* 서비스로 가는 길 */
+.try{position:absolute;right:0;top:0;display:flex;align-items:center;width:max-content;height:38px;padding:0 18px 0 16px;font-size:13px;font-weight:700;color:#EAF4FF;text-decoration:none;white-space:nowrap;background:rgba(7,30,54,.94);clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%);pointer-events:auto;transition:background .2s}
+.try::after{content:"";flex:none;width:7px;height:7px;margin-left:9px;border-top:2px solid #38BDF8;border-right:2px solid #38BDF8;transform:rotate(45deg)}
+.try:hover{background:rgba(0,91,150,.9)}
+.try:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #fff}
+
+/* 아래 묶음: 설명 카드 + 걸음 줄 */
+.dock{position:absolute;left:36px;right:36px;bottom:26px;display:flex;flex-direction:column;align-items:center;gap:14px;pointer-events:none}
+.dock>*{pointer-events:auto}
+.card{align-self:flex-end;width:484px;max-width:100%;padding:1px;background:linear-gradient(135deg,#38BDF8 0,#1C6EA6 42%,#134B78 100%);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)}
+.card-in{padding:16px 22px 18px 20px;background:#0B2A47;clip-path:polygon(0 0,calc(100% - 21.6px) 0,100% 21.6px,100% 100%,0 100%)}
+.card-head{display:flex;align-items:center;gap:10px;margin:0 0 9px;padding-right:14px}
+.count{flex:none;font-size:13px;font-weight:600;color:#8FB3D4;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.count b{display:inline-block;font-size:21px;font-weight:800;color:#fff;letter-spacing:0}
+.cname{margin:0;font-size:19px;line-height:1.3;font-weight:800;letter-spacing:-.01em}
+.rtag{flex:none;margin-left:auto;font-size:12px;line-height:1;font-weight:800;color:#06213A;background:#38BDF8;padding:5px 12px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);white-space:nowrap}
+.rtag[hidden]{display:none}
+.card-body{margin:0;font-size:15px;line-height:1.62;color:#D5E5F4}
+.ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;bottom:0}
+
+.bar{display:flex;align-items:stretch;justify-content:center;gap:8px;max-width:100%}
+.cells{display:flex;list-style:none;margin:0;padding:0}
+.cells li{display:flex}
+.cell,.nav{appearance:none;-webkit-appearance:none;border:0;margin:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cell{position:relative;height:44px;padding:0 15px 0 17px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap;color:#B9D0E6;background:rgba(9,40,70,.86);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);transition:background .2s,color .2s}
+.cell .num{font-size:15px;font-weight:800;color:#38BDF8}
+.cell.done{background:rgba(0,91,150,.55);color:#DCEBF8}
+.cell:hover{background:rgba(0,91,150,.85);color:#fff}
+.cell[aria-current="step"]{background:#005B96;color:#fff}
+.cell[aria-current="step"] .num{color:#fff}
+/* 지금 걸음의 윗줄은 그 걸음의 움직임이 얼마나 지났는지를 보여 줍니다 */
+.cell[aria-current="step"]::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:rgba(56,189,248,.28)}
+.cell[aria-current="step"]::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:#38BDF8;transform:scaleX(var(--p,1));transform-origin:0 50%}
+.nav{height:44px;min-width:62px;padding:0 16px;font-size:13px;font-weight:700;white-space:nowrap;color:#EAF4FF;background:rgba(9,40,70,.86);border-radius:2px;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%);transition:background .2s,opacity .2s}
+.nav:hover{background:rgba(0,91,150,.9)}
+.nav.next{background:#00A3D9;color:#04182B}
+.nav.next:hover{background:#38BDF8}
+.nav[aria-pressed="true"]{background:#fff;color:#0A2540}
+.nav:disabled{opacity:.36;cursor:default}
+.nav:disabled:hover{background:rgba(9,40,70,.86)}
+.nav.next:disabled:hover{background:#00A3D9}
+#bAuto{min-width:98px}
+.cell:focus-visible,.nav:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #fff}
+
+/* 이름표 */
+.lab{position:absolute;left:0;top:0;padding:1px;white-space:nowrap;font-size:13px;line-height:1.25;font-weight:600;background:rgba(56,189,248,.6);clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%);opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s;will-change:transform}
+.lab>span{display:block;padding:4px 11px 4px 9px;background:#0B2B49;color:#E6F1FC;clip-path:polygon(0 0,calc(100% - 6.6px) 0,100% 6.6px,100% 100%,0 100%)}
+.lab.on{opacity:1;visibility:visible;transition:opacity .22s}
+.lab.hot{background:#38BDF8}
+.lab.hot>span{background:#0E3A60;color:#fff}
+/* 낱말 칩의 글자: 칩이 넉넉히 보이면 상자 없이 입체 칩 위에 바로 얹고, 돌려서 칩이 좁게 보이면 상자 이름표(.box)로 바꿉니다 */
+.lab.word,.lab.syn{background:none;font-size:14px}
+.lab.word>span,.lab.syn>span{background:none}
+.lab.word>span{color:#0A2540;font-weight:800}
+.lab.syn>span{color:#A6E1FF;font-weight:700}
+.lab.word.box{background:#fff}
+.lab.word.box>span{background:#F1F7FE}
+.lab.syn.box{background:#38BDF8}
+.lab.syn.box>span{background:#0C3254;color:#8AD8FC}
+.lab.on.dim{opacity:.58}
+.stem,.dot{position:absolute;left:0;top:0;opacity:0;transition:opacity .22s}
+.stem{width:1px;height:1px;background:rgba(56,189,248,.8);transform-origin:0 0}
+.dot{width:6px;height:6px;margin:-3px 0 0 -3px;background:#38BDF8}
+.stem.on,.dot.on{opacity:1}
+
+/* WebGL을 못 쓸 때, 그리고 화면을 읽어 주는 도구를 위한 글 목록 */
+.plain{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nogl #gl,.nogl .dock,.nogl .labels,.nogl .shade{display:none}
+.nogl .plain{position:absolute;inset:118px 36px 30px;width:auto;height:auto;margin:0;overflow:auto;clip-path:none;white-space:normal;max-width:760px;-webkit-user-select:text;user-select:text}
+.plain ol{margin:0;padding:0;list-style:none;counter-reset:s}
+.plain li{counter-increment:s;position:relative;margin:0 0 10px;padding:13px 18px 14px 58px;background:#0B2A47;border-left:3px solid #00A3D9;font-size:15px;line-height:1.6;color:#D5E5F4}
+.plain li::before{content:counter(s);position:absolute;left:18px;top:11px;font-size:22px;font-weight:800;color:#38BDF8}
+.plain li strong{display:block;color:#fff;font-size:16px}
+.plain p{margin:14px 0 0;font-size:14px;line-height:1.6;color:#B5CCE2}
+@media (min-width:900px){
+  .nogl .plain{max-width:1120px}
+  .nogl .plain ol{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .nogl .plain li{margin:0}
+}
+
+@media (max-width:1179px){
+  .bar{flex-wrap:wrap}
+  .cells{order:-1;flex:1 0 100%;justify-content:center}
+}
+@media (max-width:899px){
+  .head{left:16px;top:14px;right:16px}
+  #hbox{display:block}
+  .try{position:static;height:30px;margin-top:8px;padding:0 13px 0 11px;font-size:12px}
+  .head h1{font-size:21px}
+  .head h1::before{width:6px;height:17px;margin:0 27px 0 4px;box-shadow:9px 0 0 #00A3D9,18px 0 0 #005B96}
+  .sub{margin-top:6px;font-size:12.5px}
+  .dock{left:12px;right:12px;bottom:12px;gap:8px}
+  .card{width:100%;align-self:stretch;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+  .card-in{padding:12px 16px 13px 14px;clip-path:polygon(0 0,calc(100% - 17.6px) 0,100% 17.6px,100% 100%,0 100%)}
+  .card-head{margin-bottom:6px;gap:8px;padding-right:10px}
+  .count{font-size:12px}.count b{font-size:18px}
+  .cname{font-size:17px}
+  .rtag{font-size:11.5px;padding:4px 10px}
+  .card-body{font-size:13.5px;line-height:1.55}
+  .bar{gap:6px}
+  .cells{width:100%}
+  .cells li{flex:1 1 0;min-width:0}
+  .cell{width:100%;height:52px;padding:0;flex-direction:column;justify-content:center;gap:2px;font-size:10px;line-height:1.16;letter-spacing:-.03em;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
+  .cell .num{font-size:13px;line-height:1;letter-spacing:0}
+  .cell .nm{display:block;text-align:center}
+  .cell .nm i{display:block}
+  .nav{flex:1 1 0;min-width:0;height:40px;padding:0 4px}
+  #bAuto{min-width:0}
+  .lab{font-size:12px}
+  .lab>span{padding:3px 9px 3px 7px}
+  .lab.word,.lab.syn{font-size:12px}
+  .nogl .plain{inset:124px 16px 16px}
+}
+.cell .nm i{font-style:normal}
+/* 걸음이 바뀔 때 설명 카드가 살짝 올라오고, 움직임이 끝나면 「다음」이 두 번 밝아집니다 */
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.16)}100%{opacity:1;transform:none}}
+@keyframes beat{0%,100%{background:#00A3D9}50%{background:#8ADBFC}}
+.card.swap .count b{animation:pop .36s cubic-bezier(.2,.8,.3,1) both}
+.card.swap .cname,.card.swap .rtag{animation:rise .3s .04s ease-out both}
+.card.swap .card-body{animation:rise .34s .1s ease-out both}
+.nav.next.ready{animation:beat 1.1s ease-in-out 2}
+@media (prefers-reduced-motion:reduce){
+  .lab,.stem,.dot,.cell,.nav,.sub em,.try{transition:none}
+  .card.swap .count b,.card.swap .cname,.card.swap .rtag,.card.swap .card-body,.nav.next.ready{animation:none}
+}

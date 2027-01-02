@@ -64,6 +64,9 @@ CHAT_WEB_MEDIA_TYPES = {
     "favicon.svg": "image/svg+xml",
     # 링크 표지. 카카오톡 같은 곳에 사이트 주소를 보내면 카드에 뜨는 그림이다. 완성한 그림을 저장소에 두어 배포 준비가 필요 없다.
     "link-cover.jpg": "image/jpeg",
+    # 답이 나오는 일곱 걸음을 입체 모형으로 보여 주는 화면(`/how`)의 모양과 움직임. 첫 화면은 이 두 파일을 쓰지 않는다.
+    # 없으면 `/how`만 404로 답하고, 첫 화면과 대화는 그대로 돈다.
+    "how.css": "text/css", "how.js": "text/javascript",
     # 첫 화면 카드 아래의 캠퍼스 지도. JSON은 건물·길 윤곽(OpenStreetMap)과 땅 높이(SRTM)를 담은 지도 자료다.
     # 말풍선에 넣는 장소는 이 파일이 아니라 `/api/v1/campus-map`이 준다.
     "campus-map.css": "text/css", "campus-map-soft.js": "text/javascript", "campus-map-seats.js": "text/javascript", "campus-map-menus.js": "text/javascript", "campus-map.js": "text/javascript", "campus-map-data.json": "application/json",
@@ -110,6 +113,22 @@ CAMPUS_MAP_ASSETS = ("campus-map.css", "campus-map-soft.js", "campus-map-seats.j
 PAGE_EXTRA_ASSETS = ("rich-text.js", "related-notices.js", "student-record.js", "lang-hi.js", "student.css", "student-panel.js", "student-ring.js", "favicon.svg")
 # 링크 표지 그림. 주소를 사이트 이름까지 다 적으므로(og:image) 위의 다른 그림과 따로 지문을 붙인다.
 LINK_COVER = "link-cover.jpg"
+# 답이 나오는 일곱 걸음을 보여 주는 화면(`/how`)의 문서와, 그 화면에 꼭 있어야 하는 스타일·스크립트.
+# 셋 가운데 하나라도 없으면 `/how`만 404로 답한다.
+HOW_PAGE_FILE = "how.html"
+HOW_PAGE_ASSETS = ("how.css", "how.js")
+# 화면의 문서(HTML)에 붙이는 응답 헤더 세 개. 첫 화면과 `/how`가 같은 값을 쓴다.
+# 첫째는 같은 서버의 파일만 읽고 돌리게 하는 보안 정책이다(CSP, Content Security Policy).
+# 그래서 문서 안에 바로 적은 스타일과 스크립트, 바깥 주소의 파일은 브라우저가 막는다.
+# 둘째는 브라우저가 파일의 종류를 짐작해서 바꾸지 못하게 하고, 셋째는 열 때마다 서버에 새 문서인지 묻게 한다.
+PAGE_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; object-src 'none'; base-uri 'none'; "
+        "frame-ancestors 'none'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-cache",
+}
 # 테크모 그림 묶음의 칸 배치를 화면에 넘기는 자리. `index.html`에 정확히 한 번 있어야 한다.
 # 배치 파일은 서버가 읽어 화면에 넣을 뿐, `/chat-assets/` 주소로 내주지 않는다.
 TECHMO_LAYOUT_SLOT = "__TECHMO_LAYOUT__"
@@ -227,14 +246,19 @@ def inject_techmo_layout(html: str, layout_text: str) -> str:
     return html.replace(TECHMO_LAYOUT_SLOT, escape(layout_text.strip(), quote=True))
 
 
-def fingerprint_chat_assets(html: str, css: bytes, script: bytes) -> str:
-    """화면의 두 파일 주소에 내용 지문을 붙임."""
-    for name, content in (("chat.css", css), ("chat.js", script)):
+def fingerprint_required_assets(html: str, contents: Mapping[str, bytes]) -> str:
+    """화면에 꼭 있어야 하는 파일의 주소에 내용 지문을 붙임. 주소가 정확히 한 번 있지 않으면 시작을 멈춤."""
+    for name, content in contents.items():
         address = f"/chat-assets/{name}"
         if html.count(address) != 1:
             raise ValueError(f"{name} 주소는 정확히 한 번 있어야 함")
         html = html.replace(address, f"{address}?v={sha256(content).hexdigest()}")
     return html
+
+
+def fingerprint_chat_assets(html: str, css: bytes, script: bytes) -> str:
+    """화면의 두 파일 주소에 내용 지문을 붙임."""
+    return fingerprint_required_assets(html, {"chat.css": css, "chat.js": script})
 
 
 def fingerprint_composer(html: str) -> str:
@@ -304,6 +328,21 @@ def fingerprint_link_cover(html: str) -> str:
     return html.replace(f'{address}"', f'{address}?v={sha256(cover).hexdigest()}"')
 
 
+def read_how_page() -> str | None:
+    """`/how` 화면의 문서를 읽어 스타일·스크립트 주소에 내용 지문을 붙임. 세 파일 가운데 하나라도 없거나 열 수 없으면 None.
+
+    이 화면은 답이 나오는 과정을 보여 주는 곁가지다. 파일이 없다고 첫 화면과 대화까지 멈추지 않고, `/how`만 404로 답한다.
+    세 파일이 다 있는데 문서에 두 주소가 정확히 한 번씩 있지 않거나 문서가 UTF-8이 아니면 첫 화면과 같이 시작을 멈춘다. 잘못 만든 화면을 내보내지 않으려는 것이다.
+    탭 그림 주소는 첫 화면과 같은 규칙으로 다룬다. 문서에 주소가 있고 파일도 있으면 지문을 붙인다.
+    """
+    try:
+        html = (CHAT_WEB_DIR / HOW_PAGE_FILE).read_text(encoding="utf-8")
+        contents = {name: (CHAT_WEB_DIR / "assets" / name).read_bytes() for name in HOW_PAGE_ASSETS}
+    except OSError:
+        return None
+    return fingerprint_optional_assets(fingerprint_required_assets(html, contents), ("favicon.svg",))
+
+
 def create_app(
     chat_retrieval: ChatRetrieval | None = None, *, chunk_count: int = 0
 ) -> FastAPI:
@@ -321,6 +360,7 @@ def create_app(
     chat_html = fingerprint_link_cover(chat_html)
     chat_html = inject_techmo_layout(
         chat_html, (CHAT_WEB_DIR / TECHMO_LAYOUT_FILE).read_text(encoding="utf-8"))
+    how_html = read_how_page()
     application = FastAPI(title="kumoh-rag API", version="0.1.0")
     application.state.chat_retrieval = chat_retrieval
     application.state.chunk_count = chunk_count
@@ -333,17 +373,14 @@ def create_app(
 
     @application.get("/", include_in_schema=False)
     async def chat_page() -> Response:
-        return Response(
-            content=chat_html, media_type="text/html",
-            headers={
-                "Content-Security-Policy": (
-                    "default-src 'self'; object-src 'none'; base-uri 'none'; "
-                    "frame-ancestors 'none'; form-action 'self'"
-                ),
-                "X-Content-Type-Options": "nosniff",
-                "Cache-Control": "no-cache",
-            },
-        )
+        return Response(content=chat_html, media_type="text/html", headers=PAGE_HEADERS)
+
+    @application.get("/how", include_in_schema=False)
+    async def how_page() -> Response:
+        """답이 나오는 일곱 걸음을 입체 모형으로 보여 주는 화면. 파일을 받은 뒤에는 서버에 묻지 않고 브라우저 안에서만 돈다."""
+        if how_html is None:
+            raise HTTPException(status_code=404, headers={"Cache-Control": "no-cache"})
+        return Response(content=how_html, media_type="text/html", headers=PAGE_HEADERS)
 
     @application.get("/chat-assets/{name}", include_in_schema=False)
     async def chat_asset(name: str) -> FileResponse:
