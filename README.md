@@ -994,7 +994,7 @@ endsolid rag
 
 ## 캠퍼스
 
-공지 지도에 이름이 적힌 건물과 시설 33곳을 실제 지도 위에 그렸습니다. 도형을 누르면 이름이 나옵니다.
+공지 지도에 그린 건물과 시설 가운데 이름이 있는 33곳을 실제 지도 위에 그렸습니다. 도형을 누르면 이름이 나옵니다.
 
 ```geojson
 {"type":"FeatureCollection","features":[
@@ -1034,7 +1034,7 @@ endsolid rag
 ]}
 ```
 
-건물 윤곽 © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)
+건물 윤곽은 [OpenStreetMap](https://www.openstreetmap.org/copyright)에 여러 사람이 올린 지도 자료입니다(© OpenStreetMap contributors). 출처를 밝히면 누구나 쓸 수 있는 ODbL(Open Database License, 공개 데이터베이스 이용 허락) 조건을 따릅니다.
 
 ## 알아 두세요
 

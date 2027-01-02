@@ -243,7 +243,7 @@ function compute(){
   const S={p1:p1,p2:p2,p3:p3,p4:p4,p5:p5,p6:p6,p7:p7};
   // 수레
   const cart=p6>0?cartAt(drive(seg(p6,0,CART_END))):CART0;S.cart=cart;S.rolling=cur===6&&tt>0&&tt<CART_END;
-  const slide=smooth(seg(p6,.57,.81))*4.02;S.slide=slide;
+  const slide=smooth(seg(p6,.63,.84))*4.02;S.slide=slide;
   const qslot=[cart.x+1.22,cart.deck+.02+QH*.45/2,cart.z+.05];
   // 질문 카드
   const q={vis:false,x:.9,y:QY,z:0,s:1,cl:null,sled:true,M:null,top:null};
@@ -278,12 +278,12 @@ function compute(){
   for(let k=0;k<5;k++){const v=smooth(seg(p5,.21+k*.154,.21+(k+1)*.154));TOP5[k].glow*=1-.6*v;}
   S.cargoOn=p5>.2&&slide<2.4;S.cargoTop=P3(cart.M,-.58+slide*.45,.42+PH+.06,.05);
   // 규칙
-  const rd=ease(seg(p6,.46,.57)),ry0=ITOP+BH+.62;S.rules={x:BX0+.62,y:ry0-rd*1.02,z:IZ,cl:{ax:1,lim:(ITOP+BH)-(ry0-rd*1.02),less:false},vis:rd<.99};S.rulesTop=[BX0+.62,ry0+.34,IZ];
+  const rd=ease(seg(p6,.53,.63)),ry0=ITOP+BH+.62;S.rules={x:BX0+.62,y:ry0-rd*1.02,z:IZ,cl:{ax:1,lim:(ITOP+BH)-(ry0-rd*1.02),less:false},vis:rd<.99};S.rulesTop=[BX0+.62,ry0+.34,IZ];
   // AI 상자의 빛
-  S.ai=bump(p6,.81,.94);S.aiIn=Math.max(bump(p6,.46,.59),bump(p6,.57,.83))*.8;
+  S.ai=bump(p6,.84,.95);S.aiIn=Math.max(bump(p6,.53,.65),bump(p6,.63,.86))*.8;
   // 답 카드
-  const an={vis:p6>.88,x:43.55,y:0,z:IZ,h:AH,s:1,tilt:0,yaw:0,pitch:0,cl:null,sled:true,land:0,SM:null};
-  const rv=ease(seg(p6,.885,1));an.x=lerp(BX0+.85,43.55,rv);an.base=IROAD;
+  const an={vis:p6>.895,x:43.55,y:0,z:IZ,h:AH,s:1,tilt:0,yaw:0,pitch:0,cl:null,sled:true,land:0,SM:null};
+  const rv=ease(seg(p6,.90,1));an.x=lerp(BX0+.85,43.55,rv);an.base=IROAD;
   if(p6<1)an.cl={ax:0,lim:BX1-an.x,less:false};
   let sm=tr(an.x,an.base,an.z);S.sled=null;
   if(p7>0){const r=sledAt(drive(seg(p7,0,SLED_END)));S.sled=r;sm=r.M;an.base=r.y;an.yaw=r.yaw;an.pitch=r.pitch;an.h=lerp(AH,.6,smooth(seg(r.x,48.7,50.0)));}
@@ -296,16 +296,17 @@ function compute(){
 
 // ---------------------------------------------------------------- 움직이는 것 그리기
 function cardItem(M,w,h,c,th,face,side,emi,CL){let poly=chamAt(0,0,w,h,c);if(CL)poly=clipPoly(poly,CL);if(poly.length<3)return false;prism(GD.O,M,poly,-th/2,th/2,face,side,emi,.35);return true;}
-function bridge(a,b,hw,br,pos){const Tm=GD.T,A=GD.A,dx=b[0]-a[0],dz=b[2]-a[2],L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L,nx=-uz,nz=ux,dy=b[1]-a[1];
+function bridge(a,b,hw,br,pos,kk){const Tm=GD.T,A=GD.A,dx=b[0]-a[0],dz=b[2]-a[2],L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L,nx=-uz,nz=ux,dy=b[1]-a[1];
   const at=(s,o,up)=>[a[0]+ux*s*L+nx*o,a[1]+dy*s+(up||0),a[2]+uz*s*L+nz*o];
   Tm.quad(at(0,-hw),at(0,hw),at(1,hw),at(1,-hw),[.0,.5,.82,.20+.16*br],1,0);
   for(const o of[-1,1]){const e=o*hw,i=o*(hw-.07);A.quad(at(0,i),at(0,e),at(1,e),at(1,i),[.22,.74,.97,.55+.4*br],1,0);
     const c0=[.1,.62,.95,.20+.22*br],c1=[.1,.62,.95,0];A.quadC(at(0,e),at(1,e),at(1,e,.75),at(0,e,.75),c0,c0,c1,c1);}
-  const n=Math.round(L/.55);for(let i=1;i<n;i++){const s=i/n,w=.035/L*2;A.quad(at(s-w,-hw+.1),at(s+w,-hw+.1),at(s+w+.5/L,hw-.1),at(s-w+.5/L,hw-.1),[.22,.74,.97,.16+.12*br+(pos>-9?.6*Math.exp(-Math.pow((s-pos-.05)*L/1.5,2)):0)],1,0);}}
+  const n=Math.round(L/.55);for(let i=1;i<n;i++){const s=i/n,w=.035/L*2;A.quad(at(s-w,-hw+.1),at(s+w,-hw+.1),at(s+w+.5/L,hw-.1),at(s-w+.5/L,hw-.1),[.22,.74,.97,.16+.12*br+(pos>-9?.6*kk*Math.exp(-Math.pow((s-pos-.05)*L/1.5,2)):0)],1,0);}}
 // 탈것의 그림자와 밑빛: 길바닥의 높이를 따라 깔립니다(다리에서는 비탈에 붙습니다)
 function rideShadow(ms,M,x0,z0,x1,z1,yf,al,sp,col){col=col||SHC;const ci=[col[0],col[1],col[2],al],co=[col[0],col[1],col[2],0],n=Math.max(1,Math.round((x1-x0)/.6)),g=(lx,lz)=>{const w=P3(M,lx,0,lz);return[w[0],yf(w[0],w[2])+.007,w[2]];};
   for(let i=0;i<n;i++){const a=lerp(x0,x1,i/n),b=lerp(x0,x1,(i+1)/n);ms.quadC(g(a,z1),g(b,z1),g(b,z0),g(a,z0),ci,ci,ci,ci);ms.quadC(g(a,z1),g(b,z1),g(b,z1+sp),g(a,z1+sp),ci,ci,co,co);ms.quadC(g(a,z0),g(b,z0),g(b,z0-sp),g(a,z0-sp),ci,ci,co,co);}
-  ms.quadC(g(x0,z1),g(x0,z0),g(x0-sp,z0),g(x0-sp,z1),ci,ci,co,co);ms.quadC(g(x1,z1),g(x1,z0),g(x1+sp,z0),g(x1+sp,z1),ci,ci,co,co);}
+  ms.quadC(g(x0,z1),g(x0,z0),g(x0-sp,z0),g(x0-sp,z1),ci,ci,co,co);ms.quadC(g(x1,z1),g(x1,z0),g(x1+sp,z0),g(x1+sp,z1),ci,ci,co,co);
+  for(const[cx,sx]of[[x0,-sp],[x1,sp]])for(const[cz,sz]of[[z0,-sp],[z1,sp]])ms.quadC(g(cx,cz),g(cx+sx,cz),g(cx+sx,cz+sz),g(cx,cz+sz),ci,co,co,co);}
 // 강조: 바닥에 퍼지는 고리, 마름모 고리
 function ringXZ(x,y,z,r,w,col,al){const A=GD.A,n=28,c1=[col[0],col[1],col[2],al],c0=[col[0],col[1],col[2],0],ri=Math.max(0,r-w),p=(a,rr)=>[x+Math.cos(a)*rr,y,z+Math.sin(a)*rr];
   for(let i=0;i<n;i++){const a0=i/n*6.2832,a1=(i+1)/n*6.2832;A.quadC(p(a0,ri),p(a1,ri),p(a1,r),p(a0,r),c0,c0,c1,c1);A.quadC(p(a0,r),p(a1,r),p(a1,r+w*.35),p(a0,r+w*.35),c1,c1,c0,c0);}}
@@ -380,7 +381,7 @@ function buildDyn(S){
     // 6: 달리는 동안 수레 밑에 빛이 깔립니다
     if(S.rolling)rideShadow(A,M,-1.75,-.5,1.75,.5,roadY,.2*Math.sin(Math.PI*seg(tt,0,CART_END)),.55,C.sky2);}
   // 다리, 지름길
-  bridge(BR1[0],BR1[1],.8,hl[6]*(.55+.45*bump(S.p6,0,CART_END+.02)),S.rolling?ramp1(S.cart.x,S.cart.z):-99);bridge(BR2[0],BR2[1],.62,hl[7]*(.55+.45*bump(S.p7,.05,.42)),cur===7&&tt>0&&S.sled&&S.p7<SLED_END?ramp2(S.sled.x,S.sled.z):-99);
+  bridge(BR1[0],BR1[1],.8,hl[6]*(.55+.45*bump(S.p6,0,CART_END+.02)),S.rolling?ramp1(S.cart.x,S.cart.z):-99,seg(tt,0,.04)*seg(CART_END-tt,0,.03));bridge(BR2[0],BR2[1],.62,hl[7]*(.55+.45*bump(S.p7,.05,.42)),cur===7&&tt>0&&S.sled&&S.p7<SLED_END?ramp2(S.sled.x,S.sled.z):-99,seg(tt,0,.04)*seg(SLED_END-tt,0,.03));
   {const h6=hl[6],c=mix3([.02,.30,.50],C.sky2,h6*.9);for(let x=33.5;x<48.1;x+=.92){fpoly(D,[[x-.07,.26],[x+.47,.26],[x+.47+.18,-.26],[x-.07+.18,-.26]],ROAD-.02,c,lerp(.55,1,h6));}
     for(let x=33.5;x<48.1;x+=.92)shRect(Sh,x-.05,-.28,x+.66,.28,.007,.16,.3);
     if(h6>.02){for(let k=0;k<5;k++){const x=39.3+k*.5,M=tr(x,ROAD+.5,0);prism(Tm,M,chamAt(0,0,PW*.86,PH*.86,.09),-.02,.02,[.5,.82,1,.42*h6],[.3,.66,.9,.3*h6],1,0);}}}
@@ -389,14 +390,14 @@ function buildDyn(S){
   // AI 상자의 빛나는 곳
   {const g=S.ai,fl=g*(.78+.22*Math.sin(timeMs*.011)),idle=.3+.25*hl[6],cx=(BX0+BX1)/2,cy=ITOP+.74,r=.34*(1+.1*fl),z=BZ1+.008,dm=(rr,zz,c,e)=>polyXY(D,null,[[cx-rr,cy],[cx,cy-rr],[cx+rr,cy],[cx,cy+rr]],zz,c,e);
     dm(r,z,mix3(mix3([.0,.3,.5],C.sky,idle),C.white,fl*.85),1);dm(r*.62,z+.004,[.04,.12,.22],.4);dm(r*.3,z+.008,mix3(C.sky2,C.white,fl),1);
-    const ci=mix3([.0,.32,.52],C.sky2,Math.min(1,S.aiIn+fl*.5+idle*.4)),co=mix3([.0,.32,.52],[.8,.95,1],Math.min(1,fl+seg(S.p6,.875,.955)*(1-seg(S.p6,.99,1))*.9+idle*.3));
+    const ci=mix3([.0,.32,.52],C.sky2,Math.min(1,S.aiIn+fl*.5+idle*.4)),co=mix3([.0,.32,.52],[.8,.95,1],Math.min(1,fl+seg(S.p6,.89,.965)*(1-seg(S.p6,.99,1))*.9+idle*.3));
     D.quad([BX0-.006,ITOP+.25,IZ-.45],[BX0-.006,ITOP+.25,IZ+.45],[BX0-.006,ITOP+1.25,IZ+.45],[BX0-.006,ITOP+1.25,IZ-.45],ci,.95,0);
     D.quad([BX1+.006,ITOP+.25,IZ-.45],[BX1+.006,ITOP+.25,IZ+.45],[BX1+.006,ITOP+1.18,IZ+.45],[BX1+.006,ITOP+1.18,IZ-.45],co,.95,0);
-    frect(D,BX0+.16,IZ-.035,BX0+1.08,IZ+.035,ITOP+BH+.009,mix3([.0,.35,.55],C.sky2,Math.min(1,bump(S.p6,.44,.59)+idle*.4)),.95);
+    frect(D,BX0+.16,IZ-.035,BX0+1.08,IZ+.035,ITOP+BH+.009,mix3([.0,.35,.55],C.sky2,Math.min(1,bump(S.p6,.44,.65)+idle*.4)),.95);
     for(let i=0;i<4;i++)for(let j=0;j<2;j++){const tw=fl>0?.5+.5*Math.sin(timeMs*.013+i*1.7+j*2.3):0;frect(D,BX0+.2+i*.26,BZ0+.28+j*.3,BX0+.38+i*.26,BZ0+.46+j*.3,ITOP+BH+.009,mix3([.03,.2,.34],C.sky2,idle*.35+fl*tw*.65),.95);}
     if(fl>.01||idle>.31)glowDisc([cx,cy,BZ1+.1],1.0+.5*fl,C.sky2,.10*hl[6]+.42*fl);
     // 6: 답을 쓰는 동안 마름모 테가 퍼집니다
-    {const e=seg(S.p6,.80,.95);if(cur===6&&e>0&&e<1)for(let k=0;k<2;k++){const ph=(e*2.2+k*.5)%1;diaRing(null,cx,cy,z+.012,.36+ph*.38,.028,C.sky2,.8*(1-ph)*Math.sin(Math.PI*e));}}}
+    {const e=seg(S.p6,.83,.96);if(cur===6&&e>0&&e<1)for(let k=0;k<2;k++){const ph=(e*2.2+k*.5)%1;diaRing(null,cx,cy,z+.012,.36+ph*.38,.028,C.sky2,.8*(1-ph)*Math.sin(Math.PI*e));}}}
   // 답 카드
   const an=S.ans;
   if(an.vis){const M=T(tr(an.x,an.y,an.z),ry(an.yaw),rz(an.pitch),rx(an.tilt),sc(an.s,an.s,an.s)),CL=an.cl,h=an.h;
@@ -441,7 +442,7 @@ mkLab('질문의 낱말','',[4],S=>[S.fx,ROAD+.02,.38],'d',16,S=>S.p4>.1);
 mkLab('점수 높은 순 · 최대 다섯 조각','hot',[5],S=>S.cargoTop,'u',20,S=>S.p5>.3);
 mkLab('질문','',[5],S=>[S.q.x+QW*S.q.s/2+.02,S.q.y,S.q.z],'r',18,S=>S.q.vis&&S.p5>.3);
 mkLab('AI 모델 · 만든 사람의 컴퓨터','hot',[6],()=>[(BX0+BX1)/2,ITOP+.1,BZ1+.02],'d',34);
-mkLab('답하는 규칙','',[6],S=>S.rulesTop,'u',14,S=>S.rules.vis&&S.p6<.49);
+mkLab('답하는 규칙','',[6],S=>S.rulesTop,'u',14,S=>S.rules.vis&&S.p6<.56);
 mkLab('고른 조문 · 질문','',[6],S=>S.cargoTop,'u',18,S=>S.cargoOn&&S.p6>.43&&S.slide<.3);
 mkLab('답','',[6],S=>S.ansTop,'u',14,S=>S.p6>=.995);
 mkLab('AI가 쉴 때 · 찾은 조문 그대로','',[6],()=>[40.3,ROAD,.26],'d',22);
@@ -548,11 +549,11 @@ function home(){follow=false;const p=poseFor(0);if(!touched&&!reduce)cam.yaw+=sw
 
 // ---------------------------------------------------------------- 조작
 let dragging=false;const pts=new Map();let pinch=0;
-function touch(){if(!touched){cam.yaw+=reduce?0:swayOff();touched=true;}if(tween){const th=tween.then;tween=null;if(th)th();follow=false;}else if(follow)freeLook=true;}
+function touch(){if(!touched){cam.yaw+=reduce?0:swayOff();touched=true;}if(tween){const th=tween.then;tween=null;if(th)th();follow=false;}}
 canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;try{canvas.setPointerCapture(e.pointerId);}catch(_){}pts.set(e.pointerId,{x:e.clientX,y:e.clientY});touch();dragging=true;canvas.classList.add('drag');
   if(pts.size===2){const a=[...pts.values()];pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}kick();e.preventDefault();});
 canvas.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
-  if(pts.size===1){cam.yaw-=dx*.005;cam.pitch=clamp(cam.pitch+dy*.0045,rad(10),rad(80));}
+  if(pts.size===1){if(follow&&!tween)freeLook=true;cam.yaw-=dx*.005;cam.pitch=clamp(cam.pitch+dy*.0045,rad(10),rad(80));}
   else if(pts.size===2){const a=[...pts.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch>0&&d>0)cam.zoom=clamp(cam.zoom*pinch/d,.4,2.2);pinch=d;}kick();});
 const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(!pts.size){dragging=false;canvas.classList.remove('drag');}};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);

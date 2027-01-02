@@ -6,6 +6,9 @@
 - 그 보안 정책이 막는 것이 화면에 없는가. 문서 안에 적은 스타일·스크립트, `style` 속성, `on…` 속성, 바깥 주소다.
 - 스타일·스크립트 주소에 파일 내용의 지문이 붙는가.
 - 화면의 파일이 없어도 첫 화면과 다른 주소는 그대로 열리는가.
+- 스크립트가 찾는 요소가 문서에 다 있는가. 일곱 걸음이 칸과 글 목록으로 다 있는가.
+
+스크립트의 문법과, 모형을 그릴 수 없는 기기에서 글 목록으로 넘어가는지는 `api/tests/web/how_page.test.mjs`가 본다.
 
 실행(저장소 맨 위 폴더):
     python -B -m unittest discover -s api/tests -p "test_how_page.py"
@@ -235,6 +238,8 @@ class HowPageTests(unittest.TestCase):
         self.assertIsNone(re.search(r"\beval\s*\(", script))
         self.assertIsNone(re.search(r"\bnew\s+Function\b", script))
         self.assertIsNone(re.search(r"[\"'`]//[^\s\"'`/]", script), "//로 시작하는 주소")
+        # 글자로 적은 그림이나 파일(data:, blob:)도 주소로 쓰지 않는다. 따옴표 바로 뒤에서 시작하는 것만 본다.
+        self.assertIsNone(re.search(r"[\"'`]\s*(?:data|blob):", script, re.IGNORECASE), "data: · blob: 주소")
         # 스크립트는 글자로 스타일이나 HTML을 넣지 않는다. 보안 정책이 그렇게 넣은 스타일을 막아, 모양이 조용히 빠진다.
         # 모양은 `요소.style.이름 = 값`이나 class로만 바꾼다. 글자를 코드로 돌리는 타이머도 쓰지 않는다.
         blocked_ways = (
@@ -245,10 +250,37 @@ class HowPageTests(unittest.TestCase):
         for blocked in blocked_ways:
             with self.subTest(blocked=blocked):
                 self.assertIsNone(re.search(blocked, script))
-        # 이 화면은 파일을 받은 뒤 서버에 아무것도 묻지 않는다(web/docs/UI_NOTES.md). 묻는 도구의 이름이 스크립트에 없다.
+        # 이 화면의 스크립트는 `/api/v1` 주소를 부르지 않는다(web/docs/UI_NOTES.md). 서버에 묻는 도구의 이름이 스크립트에 없다.
         for asking in (r"\bfetch\s*\(", "XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "/api/", r"\bimport\s*\("):
             with self.subTest(asking=asking):
                 self.assertIsNone(re.search(asking, script))
+
+    def test_the_document_has_every_element_the_script_looks_for(self):
+        # 스크립트는 시작하자마자 문서의 요소를 id와 class로 찾아 쓴다. 하나라도 없으면 거기서 멈춰 빈 화면만 남는다.
+        script = HOW_JS.read_text(encoding="utf-8")
+        ids = set(re.findall(r"\$\('([^']+)'\)", script))
+        classes = set(re.findall(r"querySelector(?:All)?\('\.([\w-]+)'\)", script))
+        # 찾는 방법이 바뀌어 하나도 못 찾으면 아무것도 보지 않고 지나간다. 그때는 이 시험을 함께 고친다.
+        self.assertGreaterEqual(len(ids), 15)
+        self.assertGreaterEqual(len(classes), 3)
+        in_page_ids = {node["attrs"].get("id") for node in self.elements.found}
+        in_page_classes = {name for node in self.elements.found for name in (node["attrs"].get("class") or "").split()}
+        self.assertEqual(ids - in_page_ids, set())
+        self.assertEqual(classes - in_page_classes, set())
+        # 같은 id가 두 번 있으면 스크립트는 앞의 것만 찾는다.
+        named = [node["attrs"]["id"] for node in self.elements.found if node["attrs"].get("id")]
+        self.assertEqual(len(named), len(set(named)))
+
+    def test_the_seven_steps_are_there_as_buttons_and_as_plain_text(self):
+        # 걸음 칸은 일곱 개이고 차례대로 1~7이다. 스크립트는 칸의 `data-n`으로 걸음을 고른다.
+        cells = [node for node in self.elements.named("button") if "cell" in (node["attrs"].get("class") or "").split()]
+        self.assertEqual([node["attrs"].get("data-n") for node in cells], [str(number) for number in range(1, 8)])
+        # 모형을 그릴 수 없는 기기와 화면을 읽어 주는 도구는 글 목록을 본다. 걸음마다 이름 하나와 설명이 있다.
+        self.assertEqual(len([node for node in self.elements.found if node["attrs"].get("id") == "plain"]), 1)
+        names = [node["text"].strip() for node in self.elements.named("strong")]
+        self.assertEqual(len(names), 7)
+        self.assertTrue(all(names))
+        self.assertEqual(len(set(names)), 7)
 
     def test_the_first_screen_does_not_load_the_page_files(self):
         first_screen = get(web_main.app, "/").text()
@@ -295,6 +327,13 @@ class HowPageTests(unittest.TestCase):
                         web_main.read_how_page()
                     with self.assertRaisesRegex(ValueError, re.escape(name)):
                         web_main.create_app()
+        # 문서의 글자가 UTF-8이 아니어도 시작을 멈춘다. 파일이 없는 것과 달리 잘못 만든 파일이다.
+        not_utf8 = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "fictional")
+        with files_read_as({HOW_HTML: not_utf8}):
+            with self.assertRaises(UnicodeDecodeError):
+                web_main.read_how_page()
+            with self.assertRaises(UnicodeDecodeError):
+                web_main.create_app()
         # 탭 그림 줄은 없어도 된다. 첫 화면에서도 없어도 되는 파일이다.
         with files_read_as({HOW_HTML: raw.replace(ICON_LINK, "")}):
             self.assertEqual(get(web_main.create_app(), "/how").status, 200)
