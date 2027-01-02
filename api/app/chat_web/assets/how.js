@@ -555,7 +555,7 @@ canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!=
 canvas.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(pts.size===1){if(follow&&!tween&&!freeLook&&Math.hypot(p.x-p.sx,p.y-p.sy)>4)freeLook=true;cam.yaw-=dx*.005;cam.pitch=clamp(cam.pitch+dy*.0045,rad(10),rad(80));}
   else if(pts.size===2){const a=[...pts.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch>0&&d>0)cam.zoom=clamp(cam.zoom*pinch/d,.4,2.2);pinch=d;}kick();});
-const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=0;for(const q of pts.values()){q.sx=q.x;q.sy=q.y;}if(!pts.size){dragging=false;canvas.classList.remove('drag');}};
+const up=e=>{pts.delete(e.pointerId);if(pts.size===2){const a=[...pts.values()];pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}else pinch=0;for(const q of pts.values()){q.sx=q.x;q.sy=q.y;}if(!pts.size){dragging=false;canvas.classList.remove('drag');}};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);
 canvas.addEventListener('wheel',e=>{e.preventDefault();touch();const dy=e.deltaMode===1?e.deltaY*32:e.deltaY;cam.zoom=clamp(cam.zoom*Math.exp(dy*.0013),.4,2.2);kick();},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());

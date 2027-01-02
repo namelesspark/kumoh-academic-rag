@@ -289,10 +289,11 @@ class HowPageTests(unittest.TestCase):
         plain = [node for node in self.elements.found if node["attrs"].get("id") == "plain"]
         self.assertEqual(len(plain), 1)
         # 스타일은 class `plain`으로 목록을 숨기고 `.nogl .plain`으로 보이게 한다. `nogl`은 id가 `stage`인 요소에 붙는다.
-        # 그래서 목록은 그 class를 달고 그 요소 안에 있어야 한다. 아니면 그릴 수 없는 기기에 제목만 남는다.
+        # 그래서 목록은 그 class를 달고 그 요소 바로 안에 있어야 한다. 아니면 그릴 수 없는 기기에 제목만 남는다.
+        # (조작 줄 같은 다른 상자 안에 들어가면 그 상자와 함께 숨는다.)
         self.assertIn("plain", (plain[0]["attrs"].get("class") or "").split())
-        self.assertTrue(self.elements.inside(plain[0], "stage"))
-        # 목록은 일곱 줄이고, 줄마다 이름 하나와 그 뒤의 설명이 있다. 이름은 서로 다르다.
+        self.assertEqual((plain[0]["parent"] or {"attrs": {}})["attrs"].get("id"), "stage")
+        # 목록은 일곱 줄이고, 줄마다 이름 하나와 설명이 있다. 이름은 서로 다르다.
         lines = [node for node in self.elements.named("li") if self.elements.inside(node, "plain")]
         self.assertEqual(len(lines), 7)
         names = []
