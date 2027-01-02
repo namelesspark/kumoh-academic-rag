@@ -119,7 +119,7 @@ class RecommendTest(unittest.TestCase):
         self.assertEqual(tag(date(2027, 2, 16)), "2월 16일까지 수강신청")
         self.assertEqual(tag(date(2027, 2, 17)), "졸업까지 4학기")
         # 날짜는 학사 일정표의 것이다. 지어내지 않는다.
-        third = next(event for event in ACADEMIC_CALENDAR[(2027, 1)] if event.audience == "2·3학년")
+        third = next(event for event in ACADEMIC_CALENDAR[(2027, 1)] if event.audience == "2·3학년 수강신청")
         self.assertEqual((third.starts_on, third.ends_on), (date(2027, 2, 15), date(2027, 2, 16)))
 
     def test_students_past_the_fourth_year_get_no_registration_date(self):

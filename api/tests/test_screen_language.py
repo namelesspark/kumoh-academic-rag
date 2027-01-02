@@ -241,7 +241,7 @@ class ScreenLanguageEndpointTest(unittest.TestCase):
         self.assertIn("छात्र केंद्र", pins["hi"])
 
         calendar = request("GET", "/api/v1/academic-calendar/2027/1?lang=en").json()["events"]
-        self.assertIn("Freshmen and transfer students", [event["audience"] for event in calendar])
+        self.assertIn("New and transfer students' course registration", [event["audience"] for event in calendar])
 
 
 class BuildingNameTableTest(unittest.TestCase):

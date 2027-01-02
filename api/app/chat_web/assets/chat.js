@@ -5679,17 +5679,23 @@ function panelSources(sources, onLink) {
 }
 
 const calendarDayMs = 86_400_000;
+// 시작한 날과 끝나는 날이 이만큼 이상 떨어진 일정, 곧 11일 이상 이어지는 일정은 달력에서 긴 일정으로 본다.
+const calendarLongEventDays = 10;
 const calendarMonthNames = "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월";
 const calendarOfficialSourceUrl = "https://www.kumoh.ac.kr/ko/schedule_reg.do";
 // 서버는 대상 글을 화면 언어로 준다(#116). 다른 언어의 대상 글에서도 같은 분류가 나오도록 그 말을 함께 찾는다.
 const calendarKinds = [
-  ["enroll", /수강\s*신청|course registration|选课|कोर्स\S* का पंजीकरण/i],
+  ["enroll", /수강\s*신청|course registration|选课|कोर्स\S*(?: का)? पंजीकरण/i],
   ["exam", /시험|exam|考试|परीक्षा/i],
   ["holiday", /휴일|holiday|假日|अवकाश|छुट्टी/i],
   ["register", /등록|registration|注册|पंजीकरण/i],
 ];
 
+// 서버가 갈래(kind)를 알려 주면 그대로 쓴다. 알려 주지 않은 일정만 아래처럼 글에서 찾는다.
+const calendarKindNames = ["enroll", "exam", "holiday", "register", "neutral"];
+
 function calendarEventKind(event) {
+  if (calendarKindNames.includes(event.kind)) return event.kind;
   const kind = calendarKinds.find(([, keyword]) => keyword.test(event.audience))?.[0];
   if (kind) return kind;
   const hasOfficialSource = Array.isArray(event.sources) &&
@@ -5834,25 +5840,50 @@ function renderCalendar(content, result, current) {
     const week = element("div", "acal-week");
     week.setAttribute("role", "row");
     const weekEnd = weekStart + 6 * calendarDayMs;
-    const laneEnds = [-Infinity, -Infinity];
+    // 줄마다 요일 일곱 칸이 찼는지 적는다.
+    const taken = [Array(7).fill(false), Array(7).fill(false)];
     const bars = [];
     const hidden = Array(7).fill(0);
-    for (const event of events) {
-      const start = Math.max(event.start, weekStart, first);
-      const end = Math.min(event.end, weekEnd, last);
-      if (start > end) continue;
-      const col = (start - weekStart) / calendarDayMs;
-      const span = (end - start) / calendarDayMs + 1;
-      const lane = laneEnds.findIndex(laneEnd => laneEnd < start);
-      if (lane === -1) {
-        for (let index = col; index < col + span; index++) hidden[index]++;
-        continue;
-      }
-      laneEnds[lane] = end;
+    const freeRun = (lane, col, endCol) => {
+      let run = 0;
+      while (col + run <= endCol && !taken[lane][col + run]) run++;
+      return run;
+    };
+    const draw = (event, lane, col, span) => {
+      taken[lane].fill(true, col, col + span);
       const bar = element("span", "acal-bar", event.audience);
       bar.setAttribute("aria-hidden", "true");
       Object.assign(bar.dataset, { col: String(col + 1), span: String(span), lane: String(lane), kind: event.kind });
       bars.push(bar);
+    };
+    // 이 주에 걸친 일정. 11일 이상 이어지는 긴 일정(휴학 신청 기간 같은 것)은 짧은 일정 뒤에 자리를 준다.
+    // 긴 막대가 줄 하나를 몇 주씩 차지해 개강·수강신청 같은 날이 「+N개」 뒤로 숨던 것을 막는다.
+    const inWeek = events.map(event => ({
+      event, start: Math.max(event.start, weekStart, first), end: Math.min(event.end, weekEnd, last),
+    })).filter(item => item.start <= item.end);
+    const isLong = item => item.event.end - item.event.start >= calendarLongEventDays * calendarDayMs;
+    for (const item of [...inWeek.filter(item => !isLong(item)), ...inWeek.filter(isLong)]) {
+      const col = (item.start - weekStart) / calendarDayMs;
+      const endCol = (item.end - weekStart) / calendarDayMs;
+      const span = endCol - col + 1;
+      const lane = taken.findIndex((_, index) => freeRun(index, col, endCol) === span);
+      if (lane !== -1) {
+        draw(item.event, lane, col, span);
+        continue;
+      }
+      // 통째로 들어갈 줄이 없다. 줄이 비어 있는 날에만 나눠 그리고, 두 줄이 다 찬 날만 「+N개」에 센다.
+      // 그래서 「+N개」가 보이는 칸에는 언제나 막대가 두 개 있다.
+      for (let day = col; day <= endCol;) {
+        const runs = taken.map((_, index) => freeRun(index, day, endCol));
+        const longest = runs.indexOf(Math.max(...runs));
+        if (!runs[longest]) {
+          hidden[day]++;
+          day++;
+          continue;
+        }
+        draw(item.event, longest, day, runs[longest]);
+        day += runs[longest];
+      }
     }
     for (let col = 0; col < 7; col++) {
       const day = weekStart + col * calendarDayMs;

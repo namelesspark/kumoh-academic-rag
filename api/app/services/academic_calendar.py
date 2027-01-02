@@ -1,9 +1,30 @@
-"""학년도와 학기에 해당하는 학부 수강신청 일정을 찾는다."""
+"""학년도와 학기에 해당하는 학부 학사일정을 찾는다.
+
+날짜와 이름은 학교 홈페이지 「학사일정」 목록(`_SOURCE`의 주소)에서 옮겨 적었다. 학교가 목록을 고치면 여기도 사람이 고친다.
+
+- 한 학기에 담는 범위: 앞 학기의 방학이 시작한 날부터 이 학기의 방학이 시작하는 날까지 시작하는 일정이다.
+  2027학년도 1학기는 2026-12-22(겨울방학 시작)부터 2027-06-21(여름방학 시작)까지다. 그래서 겨울 계절수업, 휴학·복학 신청,
+  졸업유예 신청처럼 개강 전에 하는 일도 이 학기에 들어 있다.
+- 2027학년도 2학기는 학교가 아직 9월 말까지만 올려 넣지 않았다. 넣을 때는 화면이 여는 학기(`chat.js`의 `calendarScope`)도
+  날짜에 따라 바뀌게 해야 한다.
+- 이름(`audience`)은 달력에서 읽기 쉽게 팀이 다듬었다. 「1학기 수강신청(1, 4학년)」은 「1·4학년 수강신청」으로,
+  하루짜리 「동계 방학」은 「겨울방학 시작」으로 적었다. 「2026학년도 전기」는 2027년 2월 졸업, 「후기」는 2027년 8월 졸업이다.
+- 학교 목록에서 날짜가 같은 일정 네 쌍(신청 세 쌍과 확정 발표 한 쌍)은 한 건으로 묶어 적었다(49줄이 45건이 된다). 「휴학·복학 신청 (1차)」,
+  「휴학·복학 신청 (2차)」, 「조기졸업·졸업유예 신청」, 「전공배정·전과·복수전공·부전공 확정」이다. 달력은 한 주에 막대를
+  두 줄만 그려, 둘로 두면 한쪽이 늘 「+N개」 뒤로 숨는다.
+- 학교 목록의 「공휴일 지정 보강 기간」은 시작이 2027-06-08인데 끝이 2026-06-11로 적혀 있다. 해를 잘못 적은 것으로 보고
+  2027-06-11로 옮겼다.
+- 같은 날 시작하는 일정은 적은 순서대로 응답에 온다. 달력은 짧은 일정에 먼저, 긴 일정에 그다음으로 막대 줄을 주고,
+  짧은 일정끼리와 긴 일정끼리는 이 순서를 따른다. 그래서 같은 날 시작하는 일정은 학생이 직접 해야 하는 일을 먼저 적는다.
+- `kind`는 달력 막대의 색을 고르는 갈래다. 수강신청과 관계있는 일은 `enroll`, 시험은 `exam`, 방학과 기념일은 `holiday`,
+  등록금은 `register`, 나머지는 `neutral`이다.
+"""
 
 from datetime import date
 from operator import attrgetter
+import re
 
-from app.schemas.academic_calendar import AcademicCalendarEvent
+from app.schemas.academic_calendar import AcademicCalendarEvent, CalendarKind
 from app.schemas.campus_guide import GuideSource
 from app.services.localize import Lang, Phrasebook
 
@@ -11,50 +32,136 @@ from app.services.localize import Lang, Phrasebook
 _SOURCE = GuideSource(
     title="학사일정",
     url="https://www.kumoh.ac.kr/ko/schedule_reg.do",
-    checked_on=date(2026, 11, 13),
+    checked_on=date(2027, 1, 2),
 )
+
+
+def _event(name: str, starts_on: str, ends_on: str | None = None, kind: CalendarKind = "neutral") -> AcademicCalendarEvent:
+    return AcademicCalendarEvent(
+        audience=name,
+        kind=kind,
+        starts_on=date.fromisoformat(starts_on),
+        ends_on=date.fromisoformat(ends_on or starts_on),
+        sources=[_SOURCE],
+    )
+
 
 ACADEMIC_CALENDAR: dict[tuple[int, int], tuple[AcademicCalendarEvent, ...]] = {
     (2027, 1): (
-        AcademicCalendarEvent(
-            audience="1·4학년",
-            starts_on=date(2027, 2, 11),
-            ends_on=date(2027, 2, 12),
-            sources=[_SOURCE],
-        ),
-        AcademicCalendarEvent(
-            audience="2·3학년",
-            starts_on=date(2027, 2, 15),
-            ends_on=date(2027, 2, 16),
-            sources=[_SOURCE],
-        ),
-        AcademicCalendarEvent(
-            audience="신입생·편입생",
-            starts_on=date(2027, 2, 17),
-            ends_on=date(2027, 2, 17),
-            sources=[_SOURCE],
-        ),
-        AcademicCalendarEvent(
-            audience="전체 학년 (타학부·타학년 수강신청)",
-            starts_on=date(2027, 2, 18),
-            ends_on=date(2027, 2, 18),
-            sources=[_SOURCE],
-        ),
+        _event("겨울방학 시작", "2026-12-22", kind="holiday"),
+        _event("겨울 계절수업", "2026-12-23", "2027-01-14"),
+        _event("성적 열람 및 정정", "2026-12-29", "2026-12-31"),
+        _event("성적 확정", "2027-01-05"),
+        _event("재입학 신청", "2027-01-05", "2027-01-08"),
+        _event("조기졸업·졸업유예 신청", "2027-01-11", "2027-01-15"),
+        _event("휴학·복학 신청 (1차)", "2027-01-11", "2027-01-19"),
+        _event("수강꾸러미 수강신청", "2027-01-20", "2027-01-22", "enroll"),
+        _event("전공배정·전과·복수전공·부전공 확정", "2027-01-20"),
+        _event("수강신청 지도", "2027-01-25", "2027-02-03", "enroll"),
+        _event("휴학·복학 신청 (2차)", "2027-01-25", "2027-02-10"),
+        _event("졸업사정 (2026학년도 전기)", "2027-02-01"),
+        _event("복학 신청 마감", "2027-02-10"),
+        _event("1·4학년 수강신청", "2027-02-11", "2027-02-12", "enroll"),
+        _event("휴학 신청 (3차)", "2027-02-11", "2027-03-25"),
+        _event("2·3학년 수강신청", "2027-02-15", "2027-02-16", "enroll"),
+        _event("신입생·편입생 수강신청", "2027-02-17", kind="enroll"),
+        _event("전체 학년 수강신청 (타학부·타학년 과목)", "2027-02-18", kind="enroll"),
+        _event("학위수여식 (2026학년도 전기)", "2027-02-19"),
+        _event("등록금 납부", "2027-02-22", "2027-02-25", "register"),
+        _event("입학식", "2027-02-26"),
+        _event("1학기 개시일", "2027-03-01"),
+        _event("개강", "2027-03-02"),
+        _event("수강신청 확인·변경", "2027-03-02", "2027-03-08", "enroll"),
+        _event("졸업예비사정 (2026학년도 후기)", "2027-03-04", "2027-03-25"),
+        _event("휴학 신청 마감", "2027-03-25"),
+        _event("수업일수 1/4선 (수강 확정)", "2027-03-26"),
+        _event("외부기관 학점 인정 신청 (군 복무 중 취득 학점 등)", "2027-04-01", "2027-04-05"),
+        _event("수업일수 1/3선", "2027-04-05"),
+        _event("수업일수 1/2선", "2027-04-22"),
+        _event("전공배정 신청 (2학기)", "2027-05-04", "2027-05-07"),
+        _event("졸업 전공시험", "2027-05-07", kind="exam"),
+        _event("이수포기 신청 (공학교육인증·복수·부·연계·융합전공)", "2027-05-10", "2027-05-14"),
+        _event("수업일수 2/3선", "2027-05-12"),
+        _event("전과 신청 (2학기)", "2027-05-18", "2027-05-20"),
+        _event("대동제", "2027-05-18", "2027-05-20"),
+        _event("개교기념일", "2027-05-22", kind="holiday"),
+        _event("수업일수 3/4선", "2027-05-24"),
+        _event("강의평가", "2027-06-01", "2027-06-21"),
+        _event("복수전공·부전공 이수 신청 (2학기)", "2027-06-07", "2027-06-11"),
+        _event("공휴일 지정 보강 기간", "2027-06-08", "2027-06-11"),
+        _event("졸업논문 심사결과 제출 (2026학년도 후기 졸업예정자)", "2027-06-09", "2027-06-11"),
+        _event("기말시험", "2027-06-14", "2027-06-18", "exam"),
+        _event("성적 입력", "2027-06-14", "2027-06-25"),
+        _event("여름방학 시작", "2027-06-21", kind="holiday"),
     ),
 }
 
 
-# 대상과 출처 이름의 영어·중국어(#116 화면 언어 설정). 팀이 옮긴 글이다. 화면은 대상 글에 「수강신청」에 해당하는 말
-# (course registration, 选课)이 있으면 수강신청 색으로 칠하므로, 그 말을 옮긴 글에도 남긴다.
+# 일정 이름과 출처 이름의 영어·중국어(#116 화면 언어 설정). 팀이 옮긴 글이다. 힌디어는 같은 열쇠로 hindi.py에 있다.
+# 「2026학년도 전기」「후기」는 다른 나라 학생이 알기 어려워 졸업하는 달(2027년 2월, 8월)로 옮겼다.
 CALENDAR_WORDS = Phrasebook({
-    "1·4학년": ("Years 1 and 4", "1·4年级"),
-    "2·3학년": ("Years 2 and 3", "2·3年级"),
-    "신입생·편입생": ("Freshmen and transfer students", "新生·插班生"),
-    "전체 학년 (타학부·타학년 수강신청)": (
-        "All years (course registration for other schools and years)", "全体年级（跨学部·跨年级选课）",
+    "겨울방학 시작": ("Winter break begins", "寒假开始"),
+    "겨울 계절수업": ("Winter session classes", "冬季季节学期"),
+    "성적 열람 및 정정": ("Grade viewing and correction", "成绩查询及更正"),
+    "성적 확정": ("Grades finalized", "成绩确定"),
+    "재입학 신청": ("Readmission application", "重新入学申请"),
+    "조기졸업·졸업유예 신청": ("Early graduation and graduation deferral applications", "提前毕业·延期毕业申请"),
+    "휴학·복학 신청 (1차)": ("Leave and return applications (round 1)", "休学·复学申请（第1轮）"),
+    "수강꾸러미 수강신청": ("Course basket pre-registration", "选课篮预选课"),
+    "전공배정·전과·복수전공·부전공 확정": ("Major assignment, major change, double majors and minors confirmed", "专业分配·转专业·双专业·辅修名单确定"),
+    "수강신청 지도": ("Course registration advising", "选课指导"),
+    "휴학·복학 신청 (2차)": ("Leave and return applications (round 2)", "休学·复学申请（第2轮）"),
+    "졸업사정 (2026학년도 전기)": ("Graduation review (February 2027 graduates)", "毕业审定（2027年2月毕业生）"),
+    "복학 신청 마감": ("Return deadline", "复学申请截止"),
+    "1·4학년 수강신청": ("Years 1 and 4 course registration", "大一·大四选课"),
+    "휴학 신청 (3차)": ("Leave of absence application (round 3)", "休学申请（第3轮）"),
+    "2·3학년 수강신청": ("Years 2 and 3 course registration", "大二·大三选课"),
+    "신입생·편입생 수강신청": ("New and transfer students' course registration", "新生·插班生选课"),
+    "전체 학년 수강신청 (타학부·타학년 과목)": ("All-years course registration (courses from other departments and years)", "所有年级选课（跨学部·跨年级课程）"),
+    "학위수여식 (2026학년도 전기)": ("Commencement (February 2027)", "学位授予仪式（2027年2月）"),
+    "등록금 납부": ("Tuition payment", "缴纳学费"),
+    "입학식": ("Entrance ceremony", "入学典礼"),
+    "1학기 개시일": ("Semester 1 begins", "第1学期开始日"),
+    "개강": ("Classes begin", "开课"),
+    "수강신청 확인·변경": ("Course add/drop", "选课确认·变更"),
+    "졸업예비사정 (2026학년도 후기)": ("Preliminary graduation review (August 2027 graduates)", "毕业预审（2027年8月毕业生）"),
+    "휴학 신청 마감": ("Leave deadline", "休学申请截止"),
+    "수업일수 1/4선 (수강 확정)": ("1/4 of class days (course registration finalized)", "上课天数1/4线（选课确定）"),
+    "외부기관 학점 인정 신청 (군 복무 중 취득 학점 등)": (
+        "External credit recognition application (such as credits earned during military service)",
+        "校外机构学分认定申请（服兵役期间取得的学分等）",
     ),
+    "수업일수 1/3선": ("1/3 of class days", "上课天数1/3线"),
+    "수업일수 1/2선": ("1/2 of class days", "上课天数1/2线"),
+    "전공배정 신청 (2학기)": ("Major assignment application (semester 2)", "专业分配申请（第2学期）"),
+    "졸업 전공시험": ("Graduation exam in the major", "毕业专业考试"),
+    "이수포기 신청 (공학교육인증·복수·부·연계·융합전공)": (
+        "Application to drop a program (engineering accreditation, double major, minor, linked or convergence major)",
+        "放弃修读申请（工程教育认证·双专业·辅修·联合·融合专业）",
+    ),
+    "수업일수 2/3선": ("2/3 of class days", "上课天数2/3线"),
+    "전과 신청 (2학기)": ("Major change application (semester 2)", "转专业申请（第2学期）"),
+    "대동제": ("Daedongje (campus festival)", "大同祭（校园庆典）"),
+    "개교기념일": ("Foundation day", "校庆日"),
+    "수업일수 3/4선": ("3/4 of class days", "上课天数3/4线"),
+    "강의평가": ("Course evaluation", "课程评价"),
+    "복수전공·부전공 이수 신청 (2학기)": ("Double major and minor application (semester 2)", "双专业·辅修申请（第2学期）"),
+    "공휴일 지정 보강 기간": ("Make-up classes for public holidays", "公休日停课补课期间"),
+    "졸업논문 심사결과 제출 (2026학년도 후기 졸업예정자)": ("Thesis review results due (August 2027 graduates)", "毕业论文审查结果提交（2027年8月毕业生）"),
+    "기말시험": ("Final exams", "期末考试"),
+    "성적 입력": ("Grade entry", "成绩录入"),
+    "여름방학 시작": ("Summer break begins", "暑假开始"),
     _SOURCE.title: ("Academic calendar", "学年日程"),
 })
+
+_REGISTRATION_GRADES = re.compile(r"([1-9](?:·[1-9])*)학년 수강신청")
+
+
+def registration_grades(event: AcademicCalendarEvent) -> tuple[str, ...]:
+    """「1·4학년 수강신청」처럼 학년을 정해 둔 수강신청 일정이면 그 학년들, 아니면 빈 튜플."""
+
+    found = _REGISTRATION_GRADES.fullmatch(event.audience)
+    return tuple(found[1].split("·")) if found else ()
 
 
 def _localize(event: AcademicCalendarEvent, lang: Lang) -> AcademicCalendarEvent:
