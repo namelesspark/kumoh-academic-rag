@@ -377,7 +377,7 @@ def create_app(
 
     @application.get("/how", include_in_schema=False)
     async def how_page() -> Response:
-        """답이 나오는 일곱 걸음을 입체 모형으로 보여 주는 화면. 파일을 받은 뒤에는 서버에 묻지 않고 브라우저 안에서만 돈다."""
+        """답이 나오는 일곱 걸음을 입체 모형으로 보여 주는 화면. 스크립트는 `/api/v1` 주소를 부르지 않고, 파일을 받은 뒤에는 브라우저 안에서만 그린다."""
         if how_html is None:
             raise HTTPException(status_code=404, headers={"Cache-Control": "no-cache"})
         return Response(content=how_html, media_type="text/html", headers=PAGE_HEADERS)

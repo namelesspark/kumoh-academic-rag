@@ -51,7 +51,7 @@ XML_NAME = re.compile(r"http://www\.w3\.org/[^\s\"'`)]*")
 
 
 class Elements(HTMLParser):
-    """문서의 요소를 순서대로 모은다. 요소마다 이름, 속성, 바로 안에 든 글을 남긴다."""
+    """문서의 요소를 순서대로 모은다. 요소마다 이름, 속성, 바로 안에 든 글, 자기를 담은 요소를 남긴다."""
 
     VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
@@ -62,13 +62,13 @@ class Elements(HTMLParser):
         self.close()
 
     def handle_starttag(self, tag, attrs):
-        node = {"tag": tag, "attrs": dict(attrs), "text": ""}
+        node = {"tag": tag, "attrs": dict(attrs), "text": "", "parent": self._open[-1] if self._open else None}
         self.found.append(node)
         if tag not in self.VOID:
             self._open.append(node)
 
     def handle_startendtag(self, tag, attrs):
-        self.found.append({"tag": tag, "attrs": dict(attrs), "text": ""})
+        self.found.append({"tag": tag, "attrs": dict(attrs), "text": "", "parent": self._open[-1] if self._open else None})
 
     def handle_endtag(self, tag):
         for position in range(len(self._open) - 1, -1, -1):
@@ -82,6 +82,16 @@ class Elements(HTMLParser):
 
     def named(self, tag):
         return [node for node in self.found if node["tag"] == tag]
+
+    @staticmethod
+    def inside(node, element_id):
+        """이 요소가 그 id를 가진 요소 안에 들어 있는가."""
+        outer = node["parent"]
+        while outer is not None:
+            if outer["attrs"].get("id") == element_id:
+                return True
+            outer = outer["parent"]
+        return False
 
 
 @contextmanager
@@ -258,8 +268,8 @@ class HowPageTests(unittest.TestCase):
     def test_the_document_has_every_element_the_script_looks_for(self):
         # 스크립트는 시작하자마자 문서의 요소를 id와 class로 찾아 쓴다. 하나라도 없으면 거기서 멈춰 빈 화면만 남는다.
         script = HOW_JS.read_text(encoding="utf-8")
-        ids = set(re.findall(r"\$\('([^']+)'\)", script))
-        classes = set(re.findall(r"querySelector(?:All)?\('\.([\w-]+)'\)", script))
+        ids = set(re.findall(r"""\$\(\s*["'`]([^"'`]+)["'`]\s*\)""", script))
+        classes = set(re.findall(r"""querySelector(?:All)?\(\s*["'`]\.([\w-]+)["'`]\s*\)""", script))
         # 찾는 방법이 바뀌어 하나도 못 찾으면 아무것도 보지 않고 지나간다. 그때는 이 시험을 함께 고친다.
         self.assertGreaterEqual(len(ids), 15)
         self.assertGreaterEqual(len(classes), 3)
@@ -275,10 +285,22 @@ class HowPageTests(unittest.TestCase):
         # 걸음 칸은 일곱 개이고 차례대로 1~7이다. 스크립트는 칸의 `data-n`으로 걸음을 고른다.
         cells = [node for node in self.elements.named("button") if "cell" in (node["attrs"].get("class") or "").split()]
         self.assertEqual([node["attrs"].get("data-n") for node in cells], [str(number) for number in range(1, 8)])
-        # 모형을 그릴 수 없는 기기와 화면을 읽어 주는 도구는 글 목록을 본다. 걸음마다 이름 하나와 설명이 있다.
-        self.assertEqual(len([node for node in self.elements.found if node["attrs"].get("id") == "plain"]), 1)
-        names = [node["text"].strip() for node in self.elements.named("strong")]
-        self.assertEqual(len(names), 7)
+        # 모형을 그릴 수 없는 기기와 화면을 읽어 주는 도구는 글 목록을 본다.
+        plain = [node for node in self.elements.found if node["attrs"].get("id") == "plain"]
+        self.assertEqual(len(plain), 1)
+        # 스타일은 class `plain`으로 목록을 숨기고 `.nogl .plain`으로 보이게 한다. `nogl`은 id가 `stage`인 요소에 붙는다.
+        # 그래서 목록은 그 class를 달고 그 요소 안에 있어야 한다. 아니면 그릴 수 없는 기기에 제목만 남는다.
+        self.assertIn("plain", (plain[0]["attrs"].get("class") or "").split())
+        self.assertTrue(self.elements.inside(plain[0], "stage"))
+        # 목록은 일곱 줄이고, 줄마다 이름 하나와 그 뒤의 설명이 있다. 이름은 서로 다르다.
+        lines = [node for node in self.elements.named("li") if self.elements.inside(node, "plain")]
+        self.assertEqual(len(lines), 7)
+        names = []
+        for line in lines:
+            in_line = [node for node in self.elements.named("strong") if node["parent"] is line]
+            self.assertEqual(len(in_line), 1)
+            names.append(in_line[0]["text"].strip())
+            self.assertTrue(line["text"].strip(), "설명이 없는 줄")
         self.assertTrue(all(names))
         self.assertEqual(len(set(names)), 7)
 
@@ -327,7 +349,7 @@ class HowPageTests(unittest.TestCase):
                         web_main.read_how_page()
                     with self.assertRaisesRegex(ValueError, re.escape(name)):
                         web_main.create_app()
-        # 문서의 글자가 UTF-8이 아니어도 시작을 멈춘다. 파일이 없는 것과 달리 잘못 만든 파일이다.
+        # 문서의 글자가 UTF-8(글자를 저장하는 방식)이 아니어도 시작을 멈춘다. 파일이 없는 것과 달리 잘못 만든 파일이다.
         not_utf8 = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "fictional")
         with files_read_as({HOW_HTML: not_utf8}):
             with self.assertRaises(UnicodeDecodeError):

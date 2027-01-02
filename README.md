@@ -1034,7 +1034,7 @@ endsolid rag
 ]}
 ```
 
-건물 윤곽은 [OpenStreetMap](https://www.openstreetmap.org/copyright)에 여러 사람이 올린 지도 자료입니다(© OpenStreetMap contributors). 출처를 밝히면 누구나 쓸 수 있는 ODbL(Open Database License, 공개 데이터베이스 이용 허락) 조건을 따릅니다.
+건물 윤곽은 [OpenStreetMap](https://www.openstreetmap.org/copyright)에 여러 사람이 올린 지도 자료입니다(© OpenStreetMap contributors). 출처를 밝히면 누구나 쓸 수 있고, 고친 자료를 나눌 때는 같은 조건으로 나눠야 하는 ODbL(Open Database License, 공개 데이터베이스 이용 허락) 조건을 따릅니다.
 
 ## 알아 두세요
 
