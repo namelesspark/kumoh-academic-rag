@@ -339,6 +339,36 @@ test("시작과 끝이 열흘 떨어진 일정부터 긴 일정이고, 아흐레
   assert.deepEqual([5, 6, 7, 8, 9, 10, 11].map(day => page.day(day).dataset.more), [undefined, undefined, "1", undefined, undefined, undefined, undefined]);
 });
 
+test("짧은 일정도 통째로 들어갈 줄이 없으면 빈 날에만 나눠 그리고, 두 줄이 똑같이 비면 윗줄에 그린다", async () => {
+  const drawn = (page, name) => {
+    const week = byClass(page.root, "acal-week").find(row => byClass(row, "acal-bar").some(bar => bar.textContent === name));
+    return byClass(week, "acal-bar").map(bar => [bar.textContent, bar.dataset.col, bar.dataset.span, bar.dataset.lane]);
+  };
+  // 2028년 3월 둘째 주(5일 ~ 11일). 짧은 일정 셋이 월요일에 함께 시작한다. 셋째(월 ~ 목)는 월·화요일에 줄이 없어 수·목요일에만 그린다.
+  // 나눠 그리기가 긴 일정에만 되면 셋째가 통째로 숨어, 수요일은 막대 하나에 「+1개」, 목요일은 막대 없이 「+1개」가 된다.
+  const short = await openCalendar([
+    event("가상 사흘 접수", "2028-03-06", "2028-03-08"),
+    event("가상 이틀 접수", "2028-03-06", "2028-03-07"),
+    event("가상 나흘 접수", "2028-03-06", "2028-03-09"),
+  ], "2028-03-05");
+  assert.deepEqual(drawn(short, "가상 사흘 접수"), [
+    ["가상 사흘 접수", "2", "3", "0"],
+    ["가상 이틀 접수", "2", "2", "1"],
+    ["가상 나흘 접수", "4", "2", "1"],
+  ]);
+  assert.deepEqual([5, 6, 7, 8, 9, 10, 11].map(day => short.day(day).dataset.more), [undefined, "1", "1", undefined, undefined, undefined, undefined]);
+  // 화요일에 하루짜리 일정 둘이 두 줄을 차지한다. 긴 기간은 화요일 앞뒤로 두 줄이 똑같이 비어 있어, 두 토막 모두 윗줄(줄 0)에 그린다.
+  const tie = await openCalendar([
+    event("가상 한 달 기간", "2028-02-20", "2028-03-20"),
+    event("가상 설명회", "2028-03-07"),
+    event("가상 발표회", "2028-03-07"),
+  ], "2028-03-05");
+  assert.deepEqual(drawn(tie, "가상 설명회").filter(bar => bar[0] === "가상 한 달 기간"), [
+    ["가상 한 달 기간", "1", "2", "0"],
+    ["가상 한 달 기간", "4", "4", "0"],
+  ]);
+});
+
 test("긴 일정만 있는 주에는 긴 일정이 시작한 순서대로 줄을 받는다", async () => {
   const page = await openCalendar([
     event("가상 긴 평가 기간", "2028-02-14", "2028-03-24"),
@@ -411,9 +441,10 @@ test("실제 2027학년도 1학기 일정으로 그려도 색이 있는 일정�
   for (const item of real.filter(item => item.kind !== "neutral" || item.audience === "개강")) {
     assert.deepEqual([...shown.get(item.audience)].sort(), days(item), item.audience);
   }
-  // 막대로 한 번도 보이지 않는 일정은 없거나 하나다(같은 날 세 건이 겹치는 곳).
+  // 막대로 한 번도 보이지 않는 일정은 없거나 하나다(사흘 내내 다른 세 일정과 겹치는 「졸업논문 심사결과 제출」).
   assert.ok(real.filter(item => !shown.get(item.audience).size).length <= 1);
-  // 「+N개」가 붙는 날은 한 학기에 서른 날을 넘지 않는다.
+  // 「+N개」가 붙는 날은 한 학기에 서른 날을 넘지 않는다. 이 수는 그리는 규칙이 아니라 날짜로 정해진다(하루에 일정이 셋 이상인 날).
+  // 일정을 더 넣어 붐비는 날이 늘면 여기서 걸린다.
   assert.ok(badges.length <= 30, String(badges.length));
 });
 

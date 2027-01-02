@@ -64,7 +64,7 @@ class AcademicCalendarEndpointTest(unittest.TestCase):
 
         self.assertEqual(response.status, 200)
         events = response.json()["events"]
-        # 학교 목록 49줄 가운데 날짜가 같은 신청 네 쌍을 한 건씩으로 묶어 45건이다.
+        # 학교 목록 49줄 가운데 날짜가 같은 일정 네 쌍(신청 세 쌍, 확정 발표 한 쌍)을 한 건씩으로 묶어 45건이다.
         self.assertEqual(len(events), 45)
         self.assertEqual([event["starts_on"] for event in events], sorted(event["starts_on"] for event in events))
         self.assertEqual(len({(event["audience"], event["starts_on"]) for event in events}), len(events))
@@ -94,7 +94,7 @@ class AcademicCalendarEndpointTest(unittest.TestCase):
         self.assertEqual(grades, {"1·4학년 수강신청": ("1", "4"), "2·3학년 수강신청": ("2", "3")})
 
     def test_same_day_events_keep_the_written_order(self):
-        # 같은 날 시작하는 일정은 코드에 적은 순서로 온다. 달력이 이 순서대로 막대 줄을 주므로, 학생이 직접 하는 신청이 앞이다.
+        # 같은 날 시작하는 일정은 코드에 적은 순서로 온다. 달력은 짧은 일정끼리, 긴 일정끼리 이 순서대로 막대 줄을 주므로, 학생이 직접 하는 신청이 앞이다.
         names = [event["audience"] for event in call_app(app, "GET", f"{CALENDAR}/2027/1").json()["events"] if event["starts_on"] == "2027-01-20"]
 
         self.assertEqual(names, ["수강꾸러미 수강신청", "전공배정·전과·복수전공·부전공 확정"])

@@ -5,8 +5,8 @@
 명세가 예로 드는 세 건을 아래 `EXPECTED_EVENTS`에 옮겨 두고, 문서에서 읽은 값과 글자 그대로 견준다.
 처음(이슈 #49)에는 수강신청 네 건만 있었고, 2027-01-02에 학교 목록의 49줄을 45건으로 옮겼다.
 
-문서 검사는 문서 두 개만 읽고 링크는 열지 않는다. 맨 아래 `DocsMatchTheServerTests`만 앱의 일정 목록을 불러와,
-문서에 적은 건수와 예시 세 건이 서버가 돌려주는 값과 같은지 본다.
+문서 검사는 명세 문서와 출처 문서만 읽고 링크는 열지 않는다. 맨 아래 `DocsMatchTheServerTests`만 앱의 일정 목록을 불러와,
+명세 문서, 출처 문서, README에 적은 건수와 명세의 예시 세 건이 서버가 돌려주는 값과 같은지 본다.
 
 실행(저장소 루트):
     python -B -m unittest api.tests.test_academic_calendar_doc -v
@@ -14,11 +14,17 @@
 
 import json
 import re
+import sys
 import unittest
 from datetime import date
 from pathlib import Path
 
-DOCS = Path(__file__).resolve().parents[1] / "docs"
+API_ROOT = Path(__file__).resolve().parents[1]
+# 이 파일만 돌려도 맨 아래 검사가 앱(app)을 찾도록 api 폴더를 찾는 길에 넣는다.
+if str(API_ROOT) not in sys.path:
+    sys.path.insert(0, str(API_ROOT))
+
+DOCS = API_ROOT / "docs"
 SPEC_DOC = DOCS / "API_SPEC.md"
 SOURCES_DOC = DOCS / "OFFICIAL_SOURCES.md"
 
